@@ -1,13 +1,13 @@
 # Production readiness (owner's master directive)
-- [ ] Audit: public pages, dashboard, data stores, security gaps (dashboard currently public, all data in browser).
-- [ ] Database on the owner's Supabase: rooms, rates, inventory, reservations, payments, audit, website content, FAQs, gallery, settings, guest profiles, roles; RLS on every table.
-- [ ] Seed only legitimate listing content (rooms descriptions, FAQs, photos) — no sample bookings, payments or rooms.
-- [ ] Dashboard protected by staff/admin roles; Users & permissions page; staff invitations by email.
-- [ ] Dashboard and public website read/write the same backend data (replace browser storage).
-- [ ] Public booking created server-side: validation, availability lock, server pricing, idempotency, rate limit, honeypot.
-- [ ] Booking lookup / confirmation / guest cancellation through the server; signed-in guests see their own bookings.
-- [ ] Remove simulated card payments; staff record verified payments/refunds; finance from real records.
-- [ ] Photo uploads to storage with staff-only write.
-- [ ] Remove demo data, sample labels and "local demo" notices.
-- [ ] Tests: unit + database permission checks + browser end-to-end.
+- [x] Audit: dashboard was public, all data lived in each browser, payments simulated, sample bookings seeded.
+- [x] Database on the owner's Supabase with RLS on every table, triggers for frozen prices, status rules, double-booking, audit history.
+- [x] Import legitimate listing content (4 room types, 7 content blocks, 5 FAQs, 63 photos) — no rooms in stock, rates, bookings or payments.
+- [x] Dashboard behind sign-in + staff/admin roles; Users & permissions page with email invitations.
+- [x] Dashboard and website read/write the same database.
+- [x] Public booking created on the server (validation, lock, server pricing, idempotency, rate limit, honeypot, optional Turnstile).
+- [x] Lookup / confirmation / cancellation through the server; signed-in guests see their own bookings.
+- [x] Remove simulated card payments; admins record verified payments/refunds.
+- [ ] Photo uploads to storage (admin only).
+- [ ] Remove remaining demo/"local"/"simulated" wording; integrations page shows real status; finance export.
+- [ ] Database permission tests (anon, guest, staff, admin) + browser end-to-end.
 - [ ] Final report with blockers (owner admin email, CAPTCHA keys, Paymob credentials).
