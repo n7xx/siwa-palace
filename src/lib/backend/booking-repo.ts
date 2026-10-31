@@ -42,7 +42,7 @@ export const toReservation = (r: Row<'reservations'>): Reservation => ({
   ...(r.guest_user_id ? { guestUserId: r.guest_user_id } : {}),
   status: r.status as Reservation['status'], price: r.price as unknown as Reservation['price'],
   ratePlanSnapshot: r.rate_plan_snapshot as unknown as Reservation['ratePlanSnapshot'],
-  createdAt: r.created_at, updatedAt: r.updated_at, notes: r.notes, assignedTo: r.assigned_to, source: r.source as Reservation['source'],
+  createdAt: r.created_at, updatedAt: r.updated_at, notes: r.notes, assignedTo: r.assigned_to, source: r.source === 'staff' ? 'staff' : 'website',
 });
 /** Only columns staff may change; the database freezes everything else. */
 const reservationPatch = (r: Reservation) => ({ status: r.status, room_id: r.roomId, notes: r.notes, assigned_to: r.assignedTo ?? null,
