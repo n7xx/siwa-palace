@@ -18,6 +18,8 @@ export function GuestAuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const navigate = useNavigate();
   useEffect(() => {
+    // Frontend-only phase: without a configured backend there is no session to verify.
+    if (!isSupabaseConfigured) { setUser(null); setLoading(false); return; }
     let active = true;
     let generation = 0;
     const verify = async () => {
@@ -56,8 +58,10 @@ export function GuestAuthProvider({ children }: { children: ReactNode }) {
     await queryClient.cancelQueries();
     queryClient.clear();
     clearGuestDrafts();
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    if (isSupabaseConfigured) {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    }
     await navigate({ to: '/auth', replace: true, search: { next: '/account' } });
   };
   return <AuthContext.Provider value={{ user, loading, recovering, signOut }}>{children}</AuthContext.Provider>;

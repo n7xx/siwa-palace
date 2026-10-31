@@ -22,6 +22,7 @@ function ResetPage() {
   const valid = (recovering || hashRecovery) && !!user;
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setError('');
+    if (!isSupabaseConfigured) { setError(ac('backendPending')); return; }
     if (!valid || !passwordSchema.safeParse(password).success || password !== repeat) { setError(ac('invalid')); return; }
     setBusy(true);
     try { const result = await supabase.auth.updateUser({ password }); if (result.error) throw result.error; setSaved(true); setPassword(''); setRepeat(''); }
@@ -29,6 +30,7 @@ function ResetPage() {
   };
   const field = 'mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-base';
   return <PageShell footerBookingCta={false}><section className="mx-auto max-w-md px-5 py-16"><h1 className="font-display text-4xl">{ac('reset')}</h1>
+    {!isSupabaseConfigured && <p role="status" data-backend-pending className="mt-6 rounded-md border border-border bg-muted/50 px-3 py-3 text-sm leading-relaxed text-muted-foreground">{ac('backendPending')}</p>}
     {saved ? <><p role="status" className="mt-6">{ac('passwordSaved')}</p><Button asChild className="mt-6"><Link to="/account">{ac('account')}</Link></Button></> : loading ? <p className="mt-6">{ac('busy')}</p> : !valid ? <><p role="alert" className="mt-6 text-muted-foreground">{ac('expired')}</p><Button asChild variant="outline" className="mt-6"><Link to="/auth" search={{ mode: 'forgot', next: '/account' }}>{ac('sendLink')}</Link></Button></> : <form onSubmit={submit} className="mt-8 space-y-5"><div><label htmlFor="reset-new">{ac('newPassword')}</label><input id="reset-new" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} className={field} required minLength={8} maxLength={128} /><p className="mt-2 text-xs text-muted-foreground">{ac('passwordHint')}</p></div><div><label htmlFor="reset-repeat">{ac('repeat')}</label><input id="reset-repeat" type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} className={field} required maxLength={128} /></div><Button type="submit" variant="hospitality" disabled={busy} className="h-auto min-h-12 w-full whitespace-normal">{ac(busy ? 'busy' : 'savePassword')}</Button></form>}
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
   </section></PageShell>;
