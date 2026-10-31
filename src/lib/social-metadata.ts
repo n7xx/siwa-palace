@@ -1,6 +1,7 @@
 import socialImage from '@/assets/siwa-palace-social.jpg.asset.json';
 
-const assetOrigin = 'https://id-preview--e41d6a76-71be-4294-b599-1a3db1c3cfa8.lovable.app';
+// Fallback host for the image's owning project; set VITE_SITE_URL for the real public domain.
+const assetOrigin = `https://id-preview--${socialImage.project_id}.lovable.app`;
 
 /** Configure the public host before building externally; never derive crawler tags from browser state. */
 export function socialImageUrl(siteUrl = import.meta.env['VITE_SITE_URL']): string {
