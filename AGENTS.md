@@ -34,7 +34,7 @@
 - `/book` renders `<Outlet />`; search lives in `book.index.tsx`. Why: child booking pages must render independently.
 - No simulated payments. Admins record verified payments/refunds (cash, card terminal, transfer); `online_gateway` rows may only come from a future server-side provider callback. DB triggers freeze prices/dates, enforce status transitions, cap refunds and log audit history. Why: money is never marked paid without verification.
 - Public PageShell owns the mobile dock and measured two-tier header; pages with a closing booking section disable its footer booking banner. Property anchors and page clearance use the measured header height. Shared actions use Button and translated copy. Why: translated navigation can wrap without covering content, with no duplicate booking actions.
-- Contact messages are validated with the shared Zod schema and prepared for user-driven copying/email, never marked as delivered. Why: preserves the frontend-only model and prevents false delivery confirmations.
+- Contact messages go through `contact.functions.ts` (Zod, rate limits, honeypot, Turnstile) into `contact_messages`; staff read them at /admin/messages. Why: messages are kept, never falsely marked as emailed.
 - Missing inventory uses explicitly unconfirmed room-preference cards, passing preferences to the request form rather than creating synthetic rooms. Why: lets visitors express single/double/triple needs without fabricating hotel inventory.
 - Preference cards open `preference-{category}` in the room detail route; all details use the shared Embla gallery with thumbnails and enlarged dialog. Why: adds a visual journey without synthetic inventory.
 - Calendars use engine occupancy, UTC date math and exclusive checkout; booked dates stay red. Writes precede navigation. Search defaults to the nearest sellable stay after loading; URL dates and guest edits win. Why: truthful local tests.
@@ -52,3 +52,8 @@
 
 - Website photos upload to the private `site-media` bucket (admin-only write) and are stored as long-lived signed links, because public buckets are blocked in this workspace. Why: owner uploads without public bucket access.
 - Permission/booking integrity checks: `bun scripts/qa-permissions.ts <creds.json>` against the live database with temporary QA accounts, cleaning up after itself. Why: RLS and triggers need real-database tests.
+- Turnstile is fail-closed (`captcha.server.ts`): without both keys public booking/contact submissions are refused; tokens are single-use via `used_captcha_tokens`. Why: no silent spam bypass.
+- Guest/staff emails are queued by a DB trigger into `email_outbox` (unique dedupe key) and sent by `email.server.ts` via Resend with retries; booking writes never depend on delivery. Why: idempotent, auditable notifications without false delivery claims.
+- Staff manual bookings and rescheduling run in `staff.functions.ts` and the same locked SQL availability check (`app_private.assert_available`) as the website; reschedule keeps payments and logs old/new values. Why: one inventory truth for every channel.
+- Role helpers (`is_staff`, `is_admin`, `has_role`) live in the unexposed `app_private` schema; public availability is served by `availability.functions.ts`, not a public SQL function. Why: no callable security-definer functions in the API schema.
+- Only active, in-service rooms are sellable; rate plans carry min/max nights and non-overlapping seasonal prices validated in DB and engine. Why: maintenance rooms and season rules apply equally online and in the dashboard.
