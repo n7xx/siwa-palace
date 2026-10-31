@@ -13,7 +13,7 @@
 
 - ThemeProvider persists system-default light/dark preferences; BrandLogo uses CSS tokens. Why: consistent themes without hydration-dependent images.
 
-- Frontend-only phase: Lovable Cloud must never be enabled; guest auth/profiles go through `src/lib/backend/` (owner's own Supabase via VITE_SUPABASE_* / SUPABASE_* env), and when unconfigured every account feature shows the `backendPending` notice instead of faking success. Editorial and booking stores remain local demos. Why: the owner will connect their own Supabase later; reference schema lives in `docs/backend-reference/`.
+- Frontend-only phase: guest auth/profiles go through `src/lib/backend/` (owner's own Supabase via VITE_SUPABASE_* / SUPABASE_* env), and when unconfigured every account feature shows the `backendPending` notice instead of faking success. Editorial and booking stores remain local demos. Why: the owner will connect their own Supabase later; reference schema lives in `docs/backend-reference/`.
 - One root GuestAuthProvider verifies identities and owns auth events/cache teardown; account routes use the client-only gate in `_authenticated/route.tsx`. Why: no duplicate subscribers or leaked cached profiles.
 - BookingJourney maps search/rates, details, payment and confirmation to four stages; URL carries selections, account-scoped session drafts preserve guest edits and clear on sign-out/create. Why: resumable journey without changing the booking engine.
 - GuestPropertyBackdrop resolves the owner-managed hero slot for sign-in, account and booking lookup; compact results expose calendars in disclosures. Why: consistent hotel identity and faster comparison without new facts or altered availability rules.
