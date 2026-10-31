@@ -91,9 +91,6 @@ export const rescheduleReservation = createServerFn({ method: 'POST' })
     if (!priced.ok) return { ok: false, error: mapReservationError(priced.error) };
     const oldPrice = r.price as unknown as PriceBreakdown;
     if (!data.confirm) {
-      // Preview still checks availability so staff see conflicts before confirming.
-      const { loadBookingData } = await import('@/lib/backend/booking-repo');
-      void loadBookingData;
       return { ok: true, value: { reference: r.reference, oldPrice, newPrice: priced.price, applied: false } };
     }
     const { error } = await db.rpc('reschedule_reservation' as never, { p_id: r.id, p_check_in: data.checkIn, p_check_out: data.checkOut,
