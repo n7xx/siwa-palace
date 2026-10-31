@@ -24,6 +24,13 @@ export const Route = createFileRoute('/_authenticated/admin/users')({
 
 type Role = 'admin' | 'staff';
 
+/** Re-inviting replaces any earlier invitation so the role is granted again on verified sign-in. */
+async function reinvite(email: string, role: Role) {
+  const removed = await supabase.from('staff_invitations').delete().eq('email', email);
+  if (removed.error) return removed;
+  return supabase.from('staff_invitations').insert({ email, role });
+}
+
 function UsersPage() {
   const dc = useDashboardCopy();
   const role = useStaffRole();
@@ -66,7 +73,7 @@ function UsersPage() {
     e.preventDefault();
     const parsed = inviteSchema.safeParse({ email, role: newRole });
     if (!parsed.success) { toast.error(saveErrorMessage('unknown')); return; }
-    if (await run(() => supabase.from('staff_invitations').upsert({ email: parsed.data.email, role: parsed.data.role }, { onConflict: 'email', ignoreDuplicates: true }))) setEmail('');
+    if (await run(() => reinvite(parsed.data.email, parsed.data.role))) setEmail('');
   };
 
   const data = q.data;
@@ -97,7 +104,7 @@ function UsersPage() {
       <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[640px] text-sm"><tbody>{guests.map(p =>
         <tr key={p.id} className="border-t border-border first:border-0"><td className="p-4"><span className="font-medium">{p.full_name || '—'}</span><span className="block text-xs text-muted-foreground">{p.email}</span></td>
           <td className="p-4 text-muted-foreground">{p.phone || '—'} · {p.country || '—'}</td><td className="p-4 tabular-nums">{bookingsByEmail.get(p.email) ?? 0}</td>
-          <td className="p-4 text-end"><Button variant="outline" size="sm" disabled={busy || !p.email} onClick={() => void run(() => supabase.from('staff_invitations').upsert({ email: p.email, role: 'staff' }, { onConflict: 'email', ignoreDuplicates: true }))}>{dc('staff')}</Button></td></tr>)}</tbody></table></div>}
+          <td className="p-4 text-end"><Button variant="outline" size="sm" disabled={busy || !p.email} onClick={() => void run(() => reinvite(p.email, 'staff'))}>{dc('staff')}</Button></td></tr>)}</tbody></table></div>}
     </section>
   </div>;
 }

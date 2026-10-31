@@ -37,6 +37,7 @@ import { Route as AuthenticatedAdminRatesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminReservationsRouteImport } from './routes/_authenticated/admin.reservations'
 import { Route as AuthenticatedAdminRoomsRouteImport } from './routes/_authenticated/admin.rooms'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as BookConfirmationRefRouteImport } from './routes/book.confirmation.$ref'
 import { Route as BookPaymentRefRouteImport } from './routes/book.payment.$ref'
 import { Route as BookRoomCategoryIdRouteImport } from './routes/book.room.$categoryId'
@@ -187,6 +188,11 @@ const AuthenticatedAdminSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const BookConfirmationRefRoute = BookConfirmationRefRouteImport.update({
   id: '/confirmation/$ref',
   path: '/confirmation/$ref',
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/admin/reservations': typeof AuthenticatedAdminReservationsRoute
   '/admin/rooms': typeof AuthenticatedAdminRoomsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
   '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/admin/reservations': typeof AuthenticatedAdminReservationsRoute
   '/admin/rooms': typeof AuthenticatedAdminRoomsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
   '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/reservations': typeof AuthenticatedAdminReservationsRoute
   '/_authenticated/admin/rooms': typeof AuthenticatedAdminRoomsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
   '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/admin/reservations'
     | '/admin/rooms'
     | '/admin/settings'
+    | '/admin/users'
     | '/book/confirmation/$ref'
     | '/book/payment/$ref'
     | '/book/room/$categoryId'
@@ -358,6 +368,7 @@ export interface FileRouteTypes {
     | '/admin/reservations'
     | '/admin/rooms'
     | '/admin/settings'
+    | '/admin/users'
     | '/book/confirmation/$ref'
     | '/book/payment/$ref'
     | '/book/room/$categoryId'
@@ -391,6 +402,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/reservations'
     | '/_authenticated/admin/rooms'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/users'
     | '/book/confirmation/$ref'
     | '/book/payment/$ref'
     | '/book/room/$categoryId'
@@ -612,6 +624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/book/confirmation/$ref': {
       id: '/book/confirmation/$ref'
       path: '/confirmation/$ref'
@@ -646,6 +665,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminReservationsRoute: typeof AuthenticatedAdminReservationsRoute
   AuthenticatedAdminRoomsRoute: typeof AuthenticatedAdminRoomsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
@@ -659,6 +679,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminReservationsRoute: AuthenticatedAdminReservationsRoute,
   AuthenticatedAdminRoomsRoute: AuthenticatedAdminRoomsRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
 
