@@ -7,17 +7,14 @@ import { useQuery } from '@tanstack/react-query';
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import {
-  categoryAvailability,
-  makeId,
-  makeReference,
-  newHold,
-  nightsBetween,
-  pruneHolds,
-  quote,
-} from "@/lib/booking/engine";
+import { nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
+import { useServerFn } from "@tanstack/react-start";
+import { createReservation as createReservationFn } from "@/lib/booking/reservations.functions";
+import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
+import { useReservationCopy } from "@/lib/booking/reservation-copy";
+import { Captcha, captchaRequired } from "@/components/booking/Captcha";
 import { useBc } from "@/lib/booking/copy";
-import type { GuestInfo, Reservation } from "@/lib/booking/types";
+import type { GuestInfo } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
 import { ArrivalTimePicker } from "@/components/booking/ArrivalTimePicker";
 import { Button } from "@/components/ui/button";
@@ -54,9 +51,9 @@ export const Route = createFileRoute("/book/checkout")({
     meta: [
       ...brandImageMetadata(),
       { title: "Your details — Siwa Palace" },
-      { name: "description", content: "Enter your guest details and review your locally stored test reservation at Siwa Palace." },
+      { name: "description", content: "Enter your guest details and send your reservation request to Siwa Palace." },
       { property: "og:title", content: "Your reservation details — Siwa Palace" },
-      { property: "og:description", content: "Review dates, guests and rates for your Siwa Palace test booking." },
+      { property: "og:description", content: "Review dates, guests and rates for your Siwa Palace reservation request." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -78,7 +75,12 @@ function CheckoutPage() {
   const profile = useQuery({ ...guestProfileOptions(user?.id ?? 'signed-out'), enabled: !!user });
   const cc = useCalendarCopy();
   const { lang } = useI18n();
-  const { data: raw, update } = useBooking();
+  const { data: raw, refresh } = useBooking();
+  const submitReservation = useServerFn(createReservationFn);
+  const rc = useReservationCopy();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [honeypot, setHoneypot] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
   const data = pruneHolds(raw);
 
   const cat = data.categories.find((c) => c.id === s.categoryId);
@@ -137,68 +139,36 @@ function CheckoutPage() {
   const price = q.price;
   const nights = nightsBetween(checkIn, checkOut);
 
-  const createReservation = (e: React.FormEvent) => {
+  const createReservation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return; // duplicate-submission guard
+    if (submitting) return; // duplicate-submission guard (the server is idempotent too)
     const errs: string[] = [];
     if (!g.name.trim()) errs.push(bc("bk.details.errName"));
     if (!EMAIL_RE.test(g.email.trim())) errs.push(bc("bk.details.errEmail"));
     if (g.phone && !PHONE_RE.test(g.phone.trim())) errs.push(bc("bk.details.errPhone"));
+    if (captchaRequired && !captchaToken) errs.push(rc('captcha'));
     setErrors(errs);
     if (errs.length > 0) return;
-
     setSubmitting(true);
-    // Synchronous revalidation against the latest stored data before writing.
-    let createdRef = "";
     try {
-    update((latest) => {
-      const clean = pruneHolds(latest);
-      const free = categoryAvailability(clean, cat.id, checkIn, checkOut);
-      if (free < rooms) return clean; // sold out meanwhile — abort silently, UI re-reads
-      const hold = newHold(cat.id, checkIn, checkOut, rooms, clean.settings.holdMinutes);
-      const ref = makeReference(clean.reservations.map((r) => r.reference));
-      const reservation: Reservation = {
-        id: makeId("res"),
-        reference: ref,
-        categoryId: cat.id,
-        roomId: null,
-        ratePlanId: plan.id,
-        checkIn,
-        checkOut,
-        nights,
-        rooms,
-        adults,
-        children,
-        guest: { ...g, name: g.name.trim(), email: g.email.trim().toLowerCase(), phone: g.phone.trim() },
-        ...(user ? { guestUserId: user.id } : {}),
-        status: plan.payment === "pay_at_property" ? "pending" : "awaiting_payment",
-        price,
-        ratePlanSnapshot: { name: plan.name, cancellation: plan.cancellation, payment: plan.payment },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        notes: "",
-        sample: cat.sample === true,
-      };
-      hold.reservationId = reservation.id;
-      createdRef = ref;
-      return {
-        ...clean,
-        reservations: [...clean.reservations, reservation],
-        holds: [...clean.holds, hold],
-        audit: [...clean.audit, { id: makeId("audit"), at: new Date().toISOString(), action: "reservation_created", detail: ref }],
-      };
-    });
+      const result = await submitReservation({ data: {
+        clientRequestId: requestId, categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults, children, rooms,
+        guest: { name: g.name.trim(), email: g.email.trim().toLowerCase(), phone: g.phone.trim(), country: g.country, arrivalTime: g.arrivalTime, requests: g.requests.trim() },
+        website: honeypot, ...(captchaToken ? { captchaToken } : {}),
+      } });
+      if (!result.ok) {
+        setSubmitting(false);
+        setErrors([rc(result.error)]);
+        await refresh();
+        return;
+      }
+      clearGuestDrafts();
+      rememberGuestLookup(result.value.reference, result.value.email);
+      await refresh();
+      navigate({ to: "/book/confirmation/$ref", params: { ref: result.value.reference } });
     } catch {
       setSubmitting(false);
-      setErrors([cc("saveError")]);
-      return;
-    }
-    if (createdRef) {
-      clearGuestDrafts();
-      navigate({ to: "/book/payment/$ref", params: { ref: createdRef } });
-    } else {
-      setSubmitting(false);
-      setErrors([bc("bk.results.none")]);
+      setErrors([rc('server')]);
     }
   };
 
@@ -213,7 +183,7 @@ function CheckoutPage() {
         {!user && <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-border pb-5"><Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal"><Link to="/auth" search={{ next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}` }}>{ac('autofill')}</Link></Button><span className="text-xs text-muted-foreground">{ac('guest')}</span></div>}
         {user && profile.isError && <p className="mt-4 text-xs text-muted-foreground">{ac('profileError')}</p>}
         <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
-          <form onSubmit={createReservation} noValidate className="grid gap-5 sm:grid-cols-2">
+          <form onSubmit={(e) => void createReservation(e)} noValidate className="relative grid gap-5 sm:grid-cols-2">
             <div><label className={label} htmlFor="g-name">{bc("bk.details.name")}</label>
               <input id="g-name" autoComplete="name" value={g.name} onChange={(e) => set("name", e.target.value)} className={field} /></div>
             <div><label className={label} htmlFor="g-email">{bc("bk.details.email")}</label>
@@ -227,6 +197,9 @@ function CheckoutPage() {
             <div className="sm:col-span-2"><label className={label} htmlFor="g-req">{bc("bk.details.requests")}</label>
               <textarea id="g-req" rows={3} value={g.requests} onChange={(e) => set("requests", e.target.value)} className={field} /></div>
             <p className="text-xs text-muted-foreground sm:col-span-2">{bc("bk.details.privacy")}</p>
+            <div aria-hidden="true" className="absolute -start-[10000px] h-px w-px overflow-hidden"><label htmlFor="g-website">Website</label><input id="g-website" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} /></div>
+            {captchaRequired && <div className="sm:col-span-2"><Captcha onToken={setCaptchaToken} /></div>}
+            <p className="text-xs text-muted-foreground sm:col-span-2">{rc('requestNote')}</p>
             {errors.length > 0 && (
               <ul role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
                 {errors.map((x) => <li key={x}>{x}</li>)}
@@ -234,7 +207,7 @@ function CheckoutPage() {
             )}
             <div className="sm:col-span-2">
               <Button type="submit" variant="hospitality" disabled={submitting} className="h-auto px-8 py-3 text-[13px] font-medium uppercase">
-                {ac('next')}
+                {submitting ? rc('sending') : rc('submit')}
               </Button>
             </div>
           </form>
@@ -271,7 +244,6 @@ function CheckoutPage() {
               {plan.cancellation === "flexible" ? bc("bk.rate.flexible") : bc("bk.rate.nonRefundable")} ·{" "}
               {plan.payment === "pay_at_property" ? bc("bk.rate.payAtProperty") : plan.payment === "full_prepay" ? bc("bk.rate.fullPrepay") : `${plan.depositPercent}% ${bc("bk.rate.deposit")}`}
             </p>
-            <p className="mt-2 text-xs text-muted-foreground">{bc("bk.review.devNote")}</p>
           </aside>
         </div>
       </section>
