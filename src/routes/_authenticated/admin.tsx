@@ -1,7 +1,8 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
-import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, FileText, Settings, Database, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, FileText, Settings, Database, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
+import { useOpsCopy } from '@/lib/ops-copy';
 import { useStaffRole } from '@/lib/backend/roles';
 import { useGuestAuth } from '@/lib/auth-context';
 import { useBooking } from '@/lib/booking/db';
@@ -21,11 +22,13 @@ const NAV = [
   {to:'/admin/inventory',key:'adm.inv.title',icon:BedDouble,group:'operations',staff:true},
   {to:'/admin/rates',key:'adm.rates.title',icon:Banknote,group:'operations'},
   {to:'/admin/payments',key:'adm.pay.title',icon:CreditCard,group:'operations',staff:true},
+  {to:'/admin/messages',key:'ops.messages',icon:Inbox,group:'operations',staff:true},
   {to:'/admin/rooms',key:'admin.rooms',icon:Hotel,group:'website'},
   {to:'/admin/content',key:'admin.content',icon:FileText,group:'website'},
   {to:'/admin/gallery',key:'admin.gallery',icon:Images,group:'website'},
   {to:'/admin/settings',key:'admin.settings',icon:Settings,group:'tools'},
   {to:'/admin/users',key:'dash.users',icon:Users,group:'tools'},
+  {to:'/admin/emails',key:'ops.emails',icon:Mail,group:'tools'},
   {to:'/admin/integrations',key:'admin.integrations',icon:Plug,group:'tools'},
 ] as const;
 function AdminLayout() {
@@ -42,10 +45,11 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   const ui = useInterfaceCopy();
   const {t,lang} = useI18n();
   const dc = useDashboardCopy();
+  const o = useOpsCopy();
   const {dark,toggle} = useTheme();
   const [collapsed,setCollapsed] = useState(false);
   const pathname = useRouterState({select:s=>s.location.pathname});
-  const label = (key:string) => key.startsWith('adm.') ? bookingCopy(lang,key) : key.startsWith('dash.') ? dc(key.slice(5) as 'users') : t(key);
+  const label = (key:string) => key.startsWith('ops.') ? o(key.slice(4) as 'messages') : key.startsWith('adm.') ? bookingCopy(lang,key) : key.startsWith('dash.') ? dc(key.slice(5) as 'users') : t(key);
   const nav = NAV.filter(n => isAdmin || ('staff' in n && n.staff));
   const active = NAV.find(n => n.to === pathname || n.to + '/' === pathname);
   return <div className="admin-shell flex min-h-screen bg-background">

@@ -78,7 +78,7 @@ function EmailsPage() {
     {log.isSuccess && log.data.length === 0 && <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{o("noEmails")}</p>}
     {!!log.data?.length && <div className="mt-3 overflow-x-auto rounded-md border border-border"><table className="w-full text-sm">
       <thead className="bg-secondary"><tr><th className="px-3 py-2 text-start">{o("emails")}</th><th className="px-3 py-2 text-start">{o("guestEmail")}</th>
-        <th className="px-3 py-2 text-start">{o("roomStatus").replace(/.*/, "Status")}</th><th className="px-3 py-2 text-start">{o("attempts")}</th><th className="px-3 py-2" /></tr></thead>
+        <th className="px-3 py-2 text-start">{o("status")}</th><th className="px-3 py-2 text-start">{o("attempts")}</th><th className="px-3 py-2" /></tr></thead>
       <tbody>{log.data.map(r => <tr key={r.id} className="border-t border-border align-top">
         <td className="px-3 py-2">{o(`kind_${r.kind}` as OpsKey)}<span className="block font-mono text-xs text-muted-foreground">{(r.payload as { reference?: string })?.reference ?? ""} · {new Date(r.created_at).toLocaleString(lang)}</span></td>
         <td className="px-3 py-2 break-all">{r.to_email}</td>
