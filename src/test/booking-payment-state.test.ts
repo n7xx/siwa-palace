@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seedBookingData } from '@/lib/booking/seed';
+import { seedBookingData } from './fixtures/booking-fixture';
 import { quote, addCalendarDays, todayISO } from '@/lib/booking/engine';
 import { reservationPaymentState } from '@/lib/booking/payment-state';
 import { paymentQuote } from '@/lib/booking/payment-currency';

@@ -8,7 +8,8 @@ import {
   quote,
   rangesOverlap,
 } from "@/lib/booking/engine";
-import { seedBookingData, emptyBookingData } from "@/lib/booking/seed";
+import { emptyBookingData } from "@/lib/booking/seed";
+import { seedBookingData } from "./fixtures/booking-fixture";
 import type { Reservation } from "@/lib/booking/types";
 
 const future = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);

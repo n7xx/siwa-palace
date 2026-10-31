@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seedBookingData } from '../lib/booking/seed';
+import { seedBookingData } from './fixtures/booking-fixture';
 import { enrichBookingDemo, enrichEditorialDemo } from '../lib/dashboard-demo';
 import { financeSummary, reservationFinance } from '../lib/booking/finance';
 import { connectedSiteData, applySiteChanges } from '../lib/dashboard-data';
