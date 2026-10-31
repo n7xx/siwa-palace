@@ -1,6 +1,6 @@
 // Database permission and booking-integrity checks against the owner's Supabase project.
-// Uses temporary QA accounts (see scripts/qa-users.ts) and removes every QA record it creates.
-// Run: bun ./scripts/qa-permissions.ts /path/to/creds.json
+// Uses temporary QA accounts (admin, staff and two guests on @siwapalace-qa.invalid) and removes every QA record it creates.
+// Run: bun ./scripts/qa-permissions.ts /path/to/creds.json  (creds: {"password", "qa-admin", "qa-staff", "qa-guest", "qa-guest2"} user ids)
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const url = process.env['SUPABASE_URL']!;

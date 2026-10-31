@@ -13,7 +13,7 @@
 
 - ThemeProvider persists system-default light/dark preferences; BrandLogo uses CSS tokens. Why: consistent themes without hydration-dependent images.
 
-- Frontend-only phase: guest auth/profiles go through `src/lib/backend/` (owner's own Supabase via VITE_SUPABASE_* / SUPABASE_* env), and when unconfigured every account feature shows the `backendPending` notice instead of faking success. Editorial and booking stores remain local demos. Why: the owner will connect their own Supabase later; reference schema lives in `docs/backend-reference/`.
+- Backend is the owner's own Supabase (never Lovable Cloud). `src/lib/backend/booking-repo.ts` maps tables to BookingData/StoreData; BookingProvider/StoreProvider load from it and persist dashboard edits as row diffs under RLS. Why: one source of truth for website and dashboard without rewriting every page.
 - One root GuestAuthProvider verifies identities and owns auth events/cache teardown; account routes use the client-only gate in `_authenticated/route.tsx`. Why: no duplicate subscribers or leaked cached profiles.
 - BookingJourney maps search/rates, details, payment and confirmation to four stages; URL carries selections, account-scoped session drafts preserve guest edits and clear on sign-out/create. Why: resumable journey without changing the booking engine.
 - GuestPropertyBackdrop resolves the owner-managed hero slot for sign-in, account and booking lookup; compact results expose calendars in disclosures. Why: consistent hotel identity and faster comparison without new facts or altered availability rules.
@@ -30,9 +30,9 @@
 - Public-site copy lives in `src/lib/site-copy.ts` as 7-language tuples (en, ar, fr, de, it, es, ru); TypeScript enforces every language. Why: guarantees complete translations on public pages.
 - FAQ topics use shared Radix accordion groups with existing localized answers; listed room cards retain source facts and owner images. Why: accessible expandable content and consistent room comparison without invented claims.
 - Destination imagery is labeled illustrative; property images come from owner uploads or the owner-supplied listing. Why: contextual photos are not hotel photos.
-- Booking lives in `src/lib/booking/`, persisted separately as `siwa_palace_booking_v1` via BookingProvider. Engine handles availability, integer-minor-unit prices and state transitions, not components. First visits seed labeled samples; Development tools can reset to empty. Provider starts empty and loads after mount. Why: testable, replaceable logic without hydration mismatches.
+- Booking logic lives in `src/lib/booking/`; the engine prices and checks availability (integer minor units, UTC dates). Public booking, lookup and cancellation run only in `reservations.functions.ts` (service role, rate limits, honeypot, optional Turnstile) calling locked SQL functions; visitors read anonymous occupancy via `public_occupancy()`. Why: the browser is never trusted with inventory or prices.
 - `/book` renders `<Outlet />`; search lives in `book.index.tsx`. Why: child booking pages must render independently.
-- Payments are simulations: records carry `simulated: true`; UI shows "TEST MODE — NO REAL MONEY MOVES"; never collect real card data. Freeze reservation prices; seed records carry `sample: true` and visible labels. Why: no real-payment or production-security claims.
+- No simulated payments. Admins record verified payments/refunds (cash, card terminal, transfer); `online_gateway` rows may only come from a future server-side provider callback. DB triggers freeze prices/dates, enforce status transitions, cap refunds and log audit history. Why: money is never marked paid without verification.
 - Public PageShell owns the mobile dock and measured two-tier header; pages with a closing booking section disable its footer booking banner. Property anchors and page clearance use the measured header height. Shared actions use Button and translated copy. Why: translated navigation can wrap without covering content, with no duplicate booking actions.
 - Contact messages are validated with the shared Zod schema and prepared for user-driven copying/email, never marked as delivered. Why: preserves the frontend-only model and prevents false delivery confirmations.
 - Missing inventory uses explicitly unconfirmed room-preference cards, passing preferences to the request form rather than creating synthetic rooms. Why: lets visitors express single/double/triple needs without fabricating hotel inventory.
@@ -43,9 +43,12 @@
 - Finance uses settled movements and per-booking debts, excluding pending/failed money. Why: cancelled receipts cannot offset another guest’s debt.
 - Payments freeze currency, minor amount, demo FX and EGP equivalent; refunds retain original charge currency/rate. Currency accounts sum original amounts; debts use frozen EGP. Why: no mixed sums or revaluation.
 - Payment-state derives online due from frozen payment terms and settled receipts; booking totals remain visible even when no online payment is due. Why: never show zero as the room price or confuse confirmation with payment.
-- Dashboard samples are additive/version-marked, with fictional contacts and labeled reference media; backups include both stores. Why: preserve owner edits without implying verified facts.
+- Dashboard lives under `_authenticated/admin*` and renders only for `user_roles` staff/admin (has_role/is_staff); staff manage reservations and blocks, admins everything else. Roles come from email invitations applied on verified sign-in. Fictional data exists only in `src/test/fixtures`. Why: RLS enforces access; the UI only hides what RLS already forbids.
 
 - StayDatePicker/ArrivalTimePicker use localized labels and ISO dates/HH:mm. Why: branded inputs preserve booking values.
 
 - Build-only portableAssetsPlugin resolves each pointer through its owning project and packages bytes at original URLs; leaf heads use branded metadata and a configurable public origin. Why: remixes retain portable old/new images and crawler previews without stale source hosts.
 - Listing imports are revision-marked, preserve edits, and add descriptions without stock or rates; sourced records use a translated catalog. Why: facts are not live availability.
+
+- Website photos upload to the private `site-media` bucket (admin-only write) and are stored as long-lived signed links, because public buckets are blocked in this workspace. Why: owner uploads without public bucket access.
+- Permission/booking integrity checks: `bun scripts/qa-permissions.ts <creds.json>` against the live database with temporary QA accounts, cleaning up after itself. Why: RLS and triggers need real-database tests.

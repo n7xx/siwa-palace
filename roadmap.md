@@ -1,13 +1,18 @@
 # Production readiness (owner's master directive)
 - [x] Audit: dashboard was public, all data lived in each browser, payments simulated, sample bookings seeded.
-- [x] Database on the owner's Supabase with RLS on every table, triggers for frozen prices, status rules, double-booking, audit history.
-- [x] Import legitimate listing content (4 room types, 7 content blocks, 5 FAQs, 63 photos) — no rooms in stock, rates, bookings or payments.
-- [x] Dashboard behind sign-in + staff/admin roles; Users & permissions page with email invitations.
+- [x] Database on the owner's Supabase with RLS on every table; triggers for frozen prices, status rules, double-booking, refunds, audit history.
+- [x] Import legitimate listing content (4 room types, 7 content blocks, 5 FAQs, 63 photos) — no stock, rates, bookings or payments.
+- [x] Dashboard behind sign-in + staff/admin roles; Users & permissions with email invitations.
 - [x] Dashboard and website read/write the same database.
-- [x] Public booking created on the server (validation, lock, server pricing, idempotency, rate limit, honeypot, optional Turnstile).
+- [x] Public booking on the server (validation, lock, server pricing, idempotency, rate limit, honeypot, optional Turnstile).
 - [x] Lookup / confirmation / cancellation through the server; signed-in guests see their own bookings.
-- [x] Remove simulated card payments; admins record verified payments/refunds.
-- [ ] Photo uploads to storage (admin only).
-- [ ] Remove remaining demo/"local"/"simulated" wording; integrations page shows real status; finance export.
-- [ ] Database permission tests (anon, guest, staff, admin) + browser end-to-end.
-- [ ] Final report with blockers (owner admin email, CAPTCHA keys, Paymob credentials).
+- [x] Simulated card payments removed; admins record verified payments/refunds.
+- [x] Photo uploads to private storage (admin only).
+- [x] Demo/"simulated" wording removed; integrations page shows real status; finance CSV export; 43 languages updated.
+- [x] Tests: 108 unit tests, 54 live database permission checks, browser end-to-end (booking, dashboard, roles, mobile).
+- [ ] Owner's admin account — waiting for the owner's email (one SQL line in docs/backend-reference/README.md).
+- [ ] CAPTCHA — waiting for Cloudflare Turnstile keys.
+- [ ] Online payments (Paymob) — waiting for sandbox credentials and authorization.
+- [ ] Booking confirmation emails — needs an email provider decision.
+- [ ] Staff rescheduling and staff-created bookings — not built yet.
+- [ ] Contact form messages are still not stored — not built yet.
