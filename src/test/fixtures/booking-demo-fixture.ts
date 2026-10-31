@@ -36,7 +36,7 @@ export function enrichBookingDemo(base: BookingData): BookingData {
     const reservation: Reservation = { id, reference: `SP-DEMO${i+1}`, categoryId: category.id, roomId: null, ratePlanId: plan.id, checkIn, checkOut,
       nights: scenario.nights, rooms: 1, adults: category.maxOccupancy, children: 0,
       guest: {name: names[i] ?? 'Demo guest', email:`guest${i+1}@example.invalid`, phone:'', country:['Egypt','France','Germany','Italy'][i%4] ?? 'Egypt', arrivalTime:'15:00', requests:'Fictional guest for demonstration only'},
-      status: scenario.status, price, ratePlanSnapshot:{name:plan.name,cancellation:plan.cancellation,payment:plan.payment}, createdAt, updatedAt:createdAt, notes:'Fictional sample reservation · no real guest or money', sample:true };
+      status: scenario.status, price, ratePlanSnapshot:{name:plan.name,cancellation:plan.cancellation,payment:plan.payment}, createdAt, updatedAt:createdAt, notes:'Fictional sample reservation · no real guest or money' };
     data.reservations.push(reservation);
     const amount = price.depositMinor || price.totalMinor;
     data.payments.push({id:`demo-payment-${i+1}`,reservationId:id,kind:'payment',amountMinor:amount,currency:'EGP',status:scenario.paid?'succeeded':scenario.status==='payment_failed'?'failed':'pending',createdAt,method:'cash'});
