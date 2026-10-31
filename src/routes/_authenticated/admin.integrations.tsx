@@ -2,10 +2,13 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { useBooking } from "@/lib/booking/db";
+import { captchaRequired } from "@/components/booking/Captcha";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Integrations — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage integrations for Siwa Palace."}, {"property": "og:title", "content": "Integrations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage integrations for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Integrations — Siwa Palace owner workspace"}, {"name": "description", "content": "Connection status of the Siwa Palace database, payments, spam protection and email."}, {"property": "og:title", "content": "Integrations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Connection status of the Siwa Palace database, payments, spam protection and email."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   
   component: AdminIntegrations,
 });
@@ -34,34 +37,31 @@ const SPECS: IntegrationSpec[] = [
 function AdminIntegrations() {
   const ui = useInterfaceCopy();
   const { t } = useI18n();
+  const dc = useDashboardCopy();
+  const { ready, error } = useBooking();
+  const live = [
+    { name: dc('intDatabase'), status: ready && !error ? dc('connected') : dc('loadError'), ok: ready && !error, note: '' },
+    { name: dc('intPayments'), status: dc('notConfigured'), ok: false, note: dc('intPaymentsNeeds') },
+    { name: dc('intCaptcha'), status: captchaRequired ? dc('connected') : dc('partial'), ok: captchaRequired, note: captchaRequired ? '' : dc('intCaptchaNeeds') },
+    { name: dc('intEmail'), status: dc('notConfigured'), ok: false, note: dc('intEmailNeeds') },
+  ];
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-3xl font-semibold">{t("admin.integrations")}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{t("admin.integration.note")}</p>
-      <div className="mt-6 space-y-4">
+      <ul className="mt-6 divide-y divide-border rounded-md border border-border bg-card">
+        {live.map(i => <li key={i.name} className="p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">{i.name}</h2>
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${i.ok ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{i.status}</span></div>
+          {i.note && <p className="mt-2 text-sm text-muted-foreground">{i.note}</p>}</li>)}
+      </ul>
+      <p className="mt-8 text-sm text-muted-foreground">{t("admin.integration.note")}</p>
+      <div className="mt-4 space-y-4">
         {SPECS.map((s) => (
           <div key={s.provider} className="rounded-md border border-border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-semibold">{ui(s.provider)}</h2>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                {t("admin.integration.notConnected")}
-              </span>
+              <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{t("admin.integration.notConnected")}</span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("admin.integration.lastSync")}</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide">{ui('Syncs')}</h3>
-                <ul className="mt-1 list-disc ps-4 text-sm text-muted-foreground">
-                  {s.syncs.map((k) => <li key={k}>{t(k)}</li>)}
-                </ul>
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide">{ui('Required configuration')}</h3>
-                <ul className="mt-1 list-disc ps-4 text-sm text-muted-foreground">
-                  {s.requires.map((r) => <li key={r}>{ui(r)}</li>)}
-                </ul>
-              </div>
-            </div>
+            <ul className="mt-3 list-disc ps-4 text-sm text-muted-foreground">{s.requires.map((r) => <li key={r}>{ui(r)}</li>)}</ul>
           </div>
         ))}
       </div>

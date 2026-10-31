@@ -20,7 +20,7 @@ import { useBc } from "@/lib/booking/copy";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown, FlaskConical } from "lucide-react";
+import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown } from "lucide-react";
 
 export const Route = createFileRoute("/book/")({
   head: () => ({
