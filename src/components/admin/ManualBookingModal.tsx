@@ -36,7 +36,7 @@ export function ManualBookingModal({ onClose, onCreated }: { onClose: () => void
   const cat = data.categories.find(c => c.id === f.categoryId);
   const plan = data.ratePlans.find(p => p.id === planId);
   const freeRooms = useMemo(() => f.checkIn && f.checkOut && f.checkOut > f.checkIn
-    ? availableRooms(data, f.categoryId, f.checkIn, f.checkOut) : data.rooms.filter(r => r.categoryId === f.categoryId && isSellableRoom(r)),
+    ? data.rooms.filter(r => availableRooms(data, f.categoryId, f.checkIn, f.checkOut).includes(r.id)) : data.rooms.filter(r => r.categoryId === f.categoryId && isSellableRoom(r)),
     [data, f.categoryId, f.checkIn, f.checkOut]);
   const q = cat && plan && f.checkIn && f.checkOut ? quote({ category: cat, ratePlan: plan, checkIn: f.checkIn, checkOut: f.checkOut, rooms: f.rooms,
     adults: f.adults, children: f.children, taxPercent: data.settings.taxPercent, serviceFeeMinor: data.settings.serviceFeeMinor }) : null;
