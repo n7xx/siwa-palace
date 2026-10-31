@@ -16,7 +16,7 @@ import { CURRENCIES } from '@/lib/currency';
 import { paymentBaseMinor } from '@/lib/booking/payment-currency';
 export const Route=createFileRoute('/_authenticated/admin/payments')({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Simulated payments — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage simulated payments in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Simulated payments — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage simulated payments in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Payments — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage simulated payments for Siwa Palace."}, {"property": "og:title", "content": "Payments — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage simulated payments for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   component:PaymentsPage});
 function PaymentsPage(){
   const { price, currency } = usePriceDisplay(true);

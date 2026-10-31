@@ -10,7 +10,7 @@ import { LocalizedField, Toast, useToast, inputCls, btnPrimary } from "@/compone
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Settings — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Settings — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Settings — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage Siwa Palace hotel settings, contact details and display currencies."}, {"property": "og:title", "content": "Settings — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage Siwa Palace hotel settings, contact details and display currencies."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   
   component: AdminSettings,
 });
@@ -21,19 +21,17 @@ function AdminSettings() {
   const toast = useToast();
   const [s, setS] = useState<Settings>(structuredClone(data.settings));
   useEffect(() => { setS(structuredClone(data.settings)); }, [data.settings]);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const save = () => {
     if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100 || s.depositPercent < 0 || s.depositPercent > 100 || Object.values(s.demoRates).some(v => !Number.isFinite(v) || v <= 0)) return;
-    update((d) => ({ ...d, settings: s }));
-    toast.show(t("admin.settingsSaved"));
+    void update((d) => ({ ...d, settings: s })).then(ok => { if (ok) toast.show(t("admin.settingsSaved")); });
   };
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "siwa-palace-demo-data.json";
+    a.download = "siwa-palace-website-settings.json";
     a.click();
     URL.revokeObjectURL(a.href);
   };

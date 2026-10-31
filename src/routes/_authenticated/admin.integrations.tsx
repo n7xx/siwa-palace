@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Integrations — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage integrations in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Integrations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage integrations in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Integrations — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage integrations for Siwa Palace."}, {"property": "og:title", "content": "Integrations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage integrations for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   
   component: AdminIntegrations,
 });

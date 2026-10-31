@@ -16,7 +16,7 @@ import { CurrencyAccounts } from '@/components/admin/CurrencyAccounts';
 import { useCurrencyCopy } from '@/lib/booking/currency-copy';
 export const Route = createFileRoute('/_authenticated/admin/')({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Overview — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage overview in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Overview — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage overview in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Overview — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage overview for Siwa Palace."}, {"property": "og:title", "content": "Overview — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage overview for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   component:AdminOverview});
 function AdminOverview() {
   const ui = useInterfaceCopy();
