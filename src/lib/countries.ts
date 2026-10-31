@@ -1,6 +1,6 @@
-import { getAlpha2Codes } from 'i18n-iso-countries';
+import countries from 'i18n-iso-countries';
 
-export const COUNTRY_CODES = [...new Set([...Object.keys(getAlpha2Codes()), 'XK'])].sort();
+export const COUNTRY_CODES = [...new Set([...Object.keys(countries.getAlpha2Codes()), 'XK'])].sort();
 export interface CountryOption { code: string; name: string; english: string }
 
 export function countryOptions(locale: string): CountryOption[] {
