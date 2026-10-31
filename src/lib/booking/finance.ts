@@ -1,0 +1,37 @@
+import type { BookingData, Reservation } from './types';
+import { BLOCKING_STATUSES } from './engine';
+import { paymentBaseMinor } from './payment-currency';
+import { CURRENCIES } from '../currency';
+
+/** Only settled movements count as money; balances are calculated per booking. */
+export function reservationFinance(data: BookingData, reservation: Reservation) {
+  const movements = data.payments.filter(p => p.reservationId === reservation.id);
+  const collected = movements.filter(p => p.kind === 'payment' && p.status === 'simulated_success').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const refunded = movements.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_completed').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const pendingRefund = movements.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_pending').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const net = collected - refunded;
+  const active = BLOCKING_STATUSES.includes(reservation.status);
+  return { collected, refunded, pendingRefund, net, outstanding: active ? Math.max(0, reservation.price.totalMinor - net) : 0,
+    refundAvailable: Math.max(0, net - pendingRefund), booked: active ? reservation.price.totalMinor : 0,
+    tax: active ? reservation.price.taxMinor : 0, fees: active ? reservation.price.feesMinor : 0 };
+}
+
+/** Original currency accounts, never sums different currencies together. */
+export function financeByCurrency(data: BookingData) {
+  const currencies = [...new Set([...CURRENCIES, ...data.payments.map(p => p.currency)])];
+  return currencies.map(currency => {
+    const rows = data.payments.filter(p => p.currency === currency);
+    const collected = rows.filter(p => p.kind === 'payment' && p.status === 'simulated_success').reduce((s, p) => s + p.amountMinor, 0);
+    const refunded = rows.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_completed').reduce((s, p) => s + p.amountMinor, 0);
+    const pendingRefund = rows.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_pending').reduce((s, p) => s + p.amountMinor, 0);
+    return { currency, collected, refunded, pendingRefund, net: collected - refunded };
+  });
+}
+
+export function financeSummary(data: BookingData) {
+  return data.reservations.reduce((total, r) => {
+    const row = reservationFinance(data, r);
+    for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += row[key];
+    return total;
+  }, { collected: 0, refunded: 0, pendingRefund: 0, net: 0, outstanding: 0, refundAvailable: 0, booked: 0, tax: 0, fees: 0 });
+}

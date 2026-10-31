@@ -1,0 +1,47 @@
+import type { StoreData, Room } from './types';
+import type { BookingData } from './booking/types';
+
+/** Booking categories are the source of truth for saleable website rooms. */
+export function connectedSiteData(editorial: StoreData, booking: BookingData): StoreData {
+  const rooms: Room[] = booking.categories.map(c => {
+    const previous = editorial.rooms.find(r => r.id === c.id);
+    const rates = booking.ratePlans.filter(p => p.categoryId === c.id && p.active);
+    return { id: c.id, name: c.name, description: c.description, category: previous?.category ?? (c.maxOccupancy === 1 ? 'single' : c.maxOccupancy === 2 ? 'double' : 'triple'),
+      capacity: c.maxOccupancy, inventory: booking.rooms.filter(r => r.categoryId === c.id && r.active).length,
+      baseRateEGP: rates.length ? Math.min(...rates.map(p => p.nightlyRateMinor)) / 100 : 0,
+      amenities: c.amenities, images: c.photos.map((url, i) => ({id: `${c.id}-${i}`, url, alt: c.name.en, isPlaceholder: false})),
+      active: c.active, sample: c.sample ?? false };
+  });
+  return { ...editorial, rooms: [...rooms, ...editorial.rooms.filter(r => !booking.categories.some(c => c.id === r.id))],
+    settings: { ...editorial.settings, taxPercent: booking.settings.taxPercent, checkInTime: booking.settings.checkInTime,
+      checkOutTime: booking.settings.checkOutTime, contact: { ...editorial.settings.contact, email: booking.settings.contactEmail, phone: booking.settings.contactPhone } } };
+}
+
+export function applySiteChanges(booking: BookingData, before: StoreData, next: StoreData): BookingData {
+  let result = booking;
+  if (before.settings !== next.settings) result = { ...result, settings: { ...result.settings,
+    taxPercent: next.settings.taxPercent, checkInTime: next.settings.checkInTime, checkOutTime: next.settings.checkOutTime,
+    contactEmail: next.settings.contact.email, contactPhone: next.settings.contact.phone } };
+  if (before.rooms !== next.rooms) {
+    const changed = next.rooms.filter(r => JSON.stringify(before.rooms.find(old => old.id === r.id)) !== JSON.stringify(r));
+    for (const room of changed) {
+      const current = result.categories.find(c => c.id === room.id);
+      const category = { id: room.id, name: room.name, description: room.description, maxOccupancy: room.capacity,
+        beds: current?.beds ?? '', amenities: room.amenities, photos: room.images.filter(i => i.url && !i.isPlaceholder).map(i => i.url), active: room.active, sample: room.sample ?? false };
+      const oldRoom = before.rooms.find(r => r.id === room.id);
+      if (oldRoom && oldRoom.baseRateEGP !== room.baseRateEGP) {
+        const cheapest = result.ratePlans.filter(p => p.categoryId === room.id && p.active).sort((a,b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
+        if (cheapest) result = {...result, ratePlans: result.ratePlans.map(p => p.id === cheapest.id ? {...p, nightlyRateMinor: Math.round(room.baseRateEGP * 100), active: room.baseRateEGP > 0} : p)};
+      }
+      const existing = result.rooms.filter(r => r.categoryId === room.id);
+      const addition = Array.from({ length: Math.max(0, room.inventory - existing.length) }, (_, i) => ({ id: `${room.id}-unit-${existing.length + i + 1}`, categoryId: room.id, label: `${room.name.en} ${existing.length + i + 1}`, active: true, sample: room.sample ?? false }));
+      result = { ...result, categories: current ? result.categories.map(c => c.id === room.id ? category : c) : [...result.categories, category],
+        rooms: [...result.rooms.map(r => r.categoryId === room.id ? { ...r, active: existing.findIndex(x => x.id === r.id) < room.inventory } : r), ...addition],
+        ratePlans: result.ratePlans.some(p => p.categoryId === room.id) ? result.ratePlans : [...result.ratePlans, { id: `rate-${room.id}`, categoryId: room.id, name: room.name,
+          nightlyRateMinor: Math.round(room.baseRateEGP * 100), cancellation: 'flexible', payment: 'pay_at_property', depositPercent: 0, active: room.baseRateEGP > 0, sample: room.sample ?? false }] };
+    }
+    const removed = before.rooms.filter(r => !next.rooms.some(n => n.id === r.id));
+    if (removed.length) result = { ...result, categories: result.categories.map(c => removed.some(r => r.id === c.id) ? { ...c, active: false } : c) };
+  }
+  return result;
+}

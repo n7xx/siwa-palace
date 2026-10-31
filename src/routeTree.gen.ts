@@ -10,33 +10,426 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BookRouteImport } from './routes/book'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DestinationRouteImport } from './routes/destination'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as ManageRouteImport } from './routes/manage'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
+import { Route as AdminContentRouteImport } from './routes/admin.content'
+import { Route as AdminDevtoolsRouteImport } from './routes/admin.devtools'
+import { Route as AdminGalleryRouteImport } from './routes/admin.gallery'
+import { Route as AdminIntegrationsRouteImport } from './routes/admin.integrations'
+import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminRatesRouteImport } from './routes/admin.rates'
+import { Route as AdminReservationsRouteImport } from './routes/admin.reservations'
+import { Route as AdminRoomsRouteImport } from './routes/admin.rooms'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AuthIndexRouteImport } from './routes/auth.index'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as BookIndexRouteImport } from './routes/book.index'
+import { Route as BookCheckoutRouteImport } from './routes/book.checkout'
+import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
+import { Route as RoomsRoomIdRouteImport } from './routes/rooms.$roomId'
+import { Route as BookConfirmationRefRouteImport } from './routes/book.confirmation.$ref'
+import { Route as BookPaymentRefRouteImport } from './routes/book.payment.$ref'
+import { Route as BookRoomCategoryIdRouteImport } from './routes/book.room.$categoryId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookRoute = BookRouteImport.update({
+  id: '/book',
+  path: '/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DestinationRoute = DestinationRouteImport.update({
+  id: '/destination',
+  path: '/destination',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GalleryRoute = GalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManageRoute = ManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBookingsRoute = AdminBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentRoute = AdminContentRouteImport.update({
+  id: '/content',
+  path: '/content',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDevtoolsRoute = AdminDevtoolsRouteImport.update({
+  id: '/devtools',
+  path: '/devtools',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGalleryRoute = AdminGalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminIntegrationsRoute = AdminIntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInventoryRoute = AdminInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRatesRoute = AdminRatesRouteImport.update({
+  id: '/rates',
+  path: '/rates',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReservationsRoute = AdminReservationsRouteImport.update({
+  id: '/reservations',
+  path: '/reservations',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRoomsRoute = AdminRoomsRouteImport.update({
+  id: '/rooms',
+  path: '/rooms',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AuthIndexRoute = AuthIndexRouteImport.update({
+  id: '/auth/',
+  path: '/auth/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookIndexRoute = BookIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => BookRoute,
+} as any)
+const BookCheckoutRoute = BookCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => BookRoute,
+} as any)
+const RoomsIndexRoute = RoomsIndexRouteImport.update({
+  id: '/rooms/',
+  path: '/rooms/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoomsRoomIdRoute = RoomsRoomIdRouteImport.update({
+  id: '/rooms/$roomId',
+  path: '/rooms/$roomId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookConfirmationRefRoute = BookConfirmationRefRouteImport.update({
+  id: '/confirmation/$ref',
+  path: '/confirmation/$ref',
+  getParentRoute: () => BookRoute,
+} as any)
+const BookPaymentRefRoute = BookPaymentRefRouteImport.update({
+  id: '/payment/$ref',
+  path: '/payment/$ref',
+  getParentRoute: () => BookRoute,
+} as any)
+const BookRoomCategoryIdRoute = BookRoomCategoryIdRouteImport.update({
+  id: '/room/$categoryId',
+  path: '/room/$categoryId',
+  getParentRoute: () => BookRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/book': typeof BookRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/destination': typeof DestinationRoute
+  '/faq': typeof FaqRoute
+  '/gallery': typeof GalleryRoute
+  '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthenticatedAccountRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/content': typeof AdminContentRoute
+  '/admin/devtools': typeof AdminDevtoolsRoute
+  '/admin/gallery': typeof AdminGalleryRoute
+  '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/inventory': typeof AdminInventoryRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/rates': typeof AdminRatesRoute
+  '/admin/reservations': typeof AdminReservationsRoute
+  '/admin/rooms': typeof AdminRoomsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/book/checkout': typeof BookCheckoutRoute
+  '/rooms/$roomId': typeof RoomsRoomIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/auth/': typeof AuthIndexRoute
+  '/book/': typeof BookIndexRoute
+  '/rooms/': typeof RoomsIndexRoute
+  '/book/confirmation/$ref': typeof BookConfirmationRefRoute
+  '/book/payment/$ref': typeof BookPaymentRefRoute
+  '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
+  '/destination': typeof DestinationRoute
+  '/faq': typeof FaqRoute
+  '/gallery': typeof GalleryRoute
+  '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthenticatedAccountRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/content': typeof AdminContentRoute
+  '/admin/devtools': typeof AdminDevtoolsRoute
+  '/admin/gallery': typeof AdminGalleryRoute
+  '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/inventory': typeof AdminInventoryRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/rates': typeof AdminRatesRoute
+  '/admin/reservations': typeof AdminReservationsRoute
+  '/admin/rooms': typeof AdminRoomsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/book/checkout': typeof BookCheckoutRoute
+  '/rooms/$roomId': typeof RoomsRoomIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/auth': typeof AuthIndexRoute
+  '/book': typeof BookIndexRoute
+  '/rooms': typeof RoomsIndexRoute
+  '/book/confirmation/$ref': typeof BookConfirmationRefRoute
+  '/book/payment/$ref': typeof BookPaymentRefRoute
+  '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/book': typeof BookRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/destination': typeof DestinationRoute
+  '/faq': typeof FaqRoute
+  '/gallery': typeof GalleryRoute
+  '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/admin/bookings': typeof AdminBookingsRoute
+  '/admin/content': typeof AdminContentRoute
+  '/admin/devtools': typeof AdminDevtoolsRoute
+  '/admin/gallery': typeof AdminGalleryRoute
+  '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/inventory': typeof AdminInventoryRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/rates': typeof AdminRatesRoute
+  '/admin/reservations': typeof AdminReservationsRoute
+  '/admin/rooms': typeof AdminRoomsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/book/checkout': typeof BookCheckoutRoute
+  '/rooms/$roomId': typeof RoomsRoomIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/auth/': typeof AuthIndexRoute
+  '/book/': typeof BookIndexRoute
+  '/rooms/': typeof RoomsIndexRoute
+  '/book/confirmation/$ref': typeof BookConfirmationRefRoute
+  '/book/payment/$ref': typeof BookPaymentRefRoute
+  '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/admin'
+    | '/book'
+    | '/contact'
+    | '/destination'
+    | '/faq'
+    | '/gallery'
+    | '/manage'
+    | '/reset-password'
+    | '/account'
+    | '/admin/bookings'
+    | '/admin/content'
+    | '/admin/devtools'
+    | '/admin/gallery'
+    | '/admin/integrations'
+    | '/admin/inventory'
+    | '/admin/payments'
+    | '/admin/rates'
+    | '/admin/reservations'
+    | '/admin/rooms'
+    | '/admin/settings'
+    | '/auth/callback'
+    | '/book/checkout'
+    | '/rooms/$roomId'
+    | '/admin/'
+    | '/auth/'
+    | '/book/'
+    | '/rooms/'
+    | '/book/confirmation/$ref'
+    | '/book/payment/$ref'
+    | '/book/room/$categoryId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/about'
+    | '/contact'
+    | '/destination'
+    | '/faq'
+    | '/gallery'
+    | '/manage'
+    | '/reset-password'
+    | '/account'
+    | '/admin/bookings'
+    | '/admin/content'
+    | '/admin/devtools'
+    | '/admin/gallery'
+    | '/admin/integrations'
+    | '/admin/inventory'
+    | '/admin/payments'
+    | '/admin/rates'
+    | '/admin/reservations'
+    | '/admin/rooms'
+    | '/admin/settings'
+    | '/auth/callback'
+    | '/book/checkout'
+    | '/rooms/$roomId'
+    | '/admin'
+    | '/auth'
+    | '/book'
+    | '/rooms'
+    | '/book/confirmation/$ref'
+    | '/book/payment/$ref'
+    | '/book/room/$categoryId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/about'
+    | '/admin'
+    | '/book'
+    | '/contact'
+    | '/destination'
+    | '/faq'
+    | '/gallery'
+    | '/manage'
+    | '/reset-password'
+    | '/_authenticated/account'
+    | '/admin/bookings'
+    | '/admin/content'
+    | '/admin/devtools'
+    | '/admin/gallery'
+    | '/admin/integrations'
+    | '/admin/inventory'
+    | '/admin/payments'
+    | '/admin/rates'
+    | '/admin/reservations'
+    | '/admin/rooms'
+    | '/admin/settings'
+    | '/auth/callback'
+    | '/book/checkout'
+    | '/rooms/$roomId'
+    | '/admin/'
+    | '/auth/'
+    | '/book/'
+    | '/rooms/'
+    | '/book/confirmation/$ref'
+    | '/book/payment/$ref'
+    | '/book/room/$categoryId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRouteWithChildren
+  BookRoute: typeof BookRouteWithChildren
+  ContactRoute: typeof ContactRoute
+  DestinationRoute: typeof DestinationRoute
+  FaqRoute: typeof FaqRoute
+  GalleryRoute: typeof GalleryRoute
+  ManageRoute: typeof ManageRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  RoomsRoomIdRoute: typeof RoomsRoomIdRoute
+  AuthIndexRoute: typeof AuthIndexRoute
+  RoomsIndexRoute: typeof RoomsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +441,310 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book': {
+      id: '/book'
+      path: '/book'
+      fullPath: '/book'
+      preLoaderRoute: typeof BookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/destination': {
+      id: '/destination'
+      path: '/destination'
+      fullPath: '/destination'
+      preLoaderRoute: typeof DestinationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gallery': {
+      id: '/gallery'
+      path: '/gallery'
+      fullPath: '/gallery'
+      preLoaderRoute: typeof GalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manage': {
+      id: '/manage'
+      path: '/manage'
+      fullPath: '/manage'
+      preLoaderRoute: typeof ManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/bookings': {
+      id: '/admin/bookings'
+      path: '/bookings'
+      fullPath: '/admin/bookings'
+      preLoaderRoute: typeof AdminBookingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/content': {
+      id: '/admin/content'
+      path: '/content'
+      fullPath: '/admin/content'
+      preLoaderRoute: typeof AdminContentRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/devtools': {
+      id: '/admin/devtools'
+      path: '/devtools'
+      fullPath: '/admin/devtools'
+      preLoaderRoute: typeof AdminDevtoolsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/gallery': {
+      id: '/admin/gallery'
+      path: '/gallery'
+      fullPath: '/admin/gallery'
+      preLoaderRoute: typeof AdminGalleryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/integrations': {
+      id: '/admin/integrations'
+      path: '/integrations'
+      fullPath: '/admin/integrations'
+      preLoaderRoute: typeof AdminIntegrationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/inventory': {
+      id: '/admin/inventory'
+      path: '/inventory'
+      fullPath: '/admin/inventory'
+      preLoaderRoute: typeof AdminInventoryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rates': {
+      id: '/admin/rates'
+      path: '/rates'
+      fullPath: '/admin/rates'
+      preLoaderRoute: typeof AdminRatesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reservations': {
+      id: '/admin/reservations'
+      path: '/reservations'
+      fullPath: '/admin/reservations'
+      preLoaderRoute: typeof AdminReservationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rooms': {
+      id: '/admin/rooms'
+      path: '/rooms'
+      fullPath: '/admin/rooms'
+      preLoaderRoute: typeof AdminRoomsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/auth/': {
+      id: '/auth/'
+      path: '/auth'
+      fullPath: '/auth/'
+      preLoaderRoute: typeof AuthIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/': {
+      id: '/book/'
+      path: '/'
+      fullPath: '/book/'
+      preLoaderRoute: typeof BookIndexRouteImport
+      parentRoute: typeof BookRoute
+    }
+    '/book/checkout': {
+      id: '/book/checkout'
+      path: '/checkout'
+      fullPath: '/book/checkout'
+      preLoaderRoute: typeof BookCheckoutRouteImport
+      parentRoute: typeof BookRoute
+    }
+    '/rooms/': {
+      id: '/rooms/'
+      path: '/rooms'
+      fullPath: '/rooms/'
+      preLoaderRoute: typeof RoomsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rooms/$roomId': {
+      id: '/rooms/$roomId'
+      path: '/rooms/$roomId'
+      fullPath: '/rooms/$roomId'
+      preLoaderRoute: typeof RoomsRoomIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/confirmation/$ref': {
+      id: '/book/confirmation/$ref'
+      path: '/confirmation/$ref'
+      fullPath: '/book/confirmation/$ref'
+      preLoaderRoute: typeof BookConfirmationRefRouteImport
+      parentRoute: typeof BookRoute
+    }
+    '/book/payment/$ref': {
+      id: '/book/payment/$ref'
+      path: '/payment/$ref'
+      fullPath: '/book/payment/$ref'
+      preLoaderRoute: typeof BookPaymentRefRouteImport
+      parentRoute: typeof BookRoute
+    }
+    '/book/room/$categoryId': {
+      id: '/book/room/$categoryId'
+      path: '/room/$categoryId'
+      fullPath: '/book/room/$categoryId'
+      preLoaderRoute: typeof BookRoomCategoryIdRouteImport
+      parentRoute: typeof BookRoute
+    }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
+interface AdminRouteChildren {
+  AdminBookingsRoute: typeof AdminBookingsRoute
+  AdminContentRoute: typeof AdminContentRoute
+  AdminDevtoolsRoute: typeof AdminDevtoolsRoute
+  AdminGalleryRoute: typeof AdminGalleryRoute
+  AdminIntegrationsRoute: typeof AdminIntegrationsRoute
+  AdminInventoryRoute: typeof AdminInventoryRoute
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminRatesRoute: typeof AdminRatesRoute
+  AdminReservationsRoute: typeof AdminReservationsRoute
+  AdminRoomsRoute: typeof AdminRoomsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminBookingsRoute: AdminBookingsRoute,
+  AdminContentRoute: AdminContentRoute,
+  AdminDevtoolsRoute: AdminDevtoolsRoute,
+  AdminGalleryRoute: AdminGalleryRoute,
+  AdminIntegrationsRoute: AdminIntegrationsRoute,
+  AdminInventoryRoute: AdminInventoryRoute,
+  AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminRatesRoute: AdminRatesRoute,
+  AdminReservationsRoute: AdminReservationsRoute,
+  AdminRoomsRoute: AdminRoomsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface BookRouteChildren {
+  BookCheckoutRoute: typeof BookCheckoutRoute
+  BookIndexRoute: typeof BookIndexRoute
+  BookConfirmationRefRoute: typeof BookConfirmationRefRoute
+  BookPaymentRefRoute: typeof BookPaymentRefRoute
+  BookRoomCategoryIdRoute: typeof BookRoomCategoryIdRoute
+}
+
+const BookRouteChildren: BookRouteChildren = {
+  BookCheckoutRoute: BookCheckoutRoute,
+  BookIndexRoute: BookIndexRoute,
+  BookConfirmationRefRoute: BookConfirmationRefRoute,
+  BookPaymentRefRoute: BookPaymentRefRoute,
+  BookRoomCategoryIdRoute: BookRoomCategoryIdRoute,
+}
+
+const BookRouteWithChildren = BookRoute._addFileChildren(BookRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AboutRoute: AboutRoute,
+  AdminRoute: AdminRouteWithChildren,
+  BookRoute: BookRouteWithChildren,
+  ContactRoute: ContactRoute,
+  DestinationRoute: DestinationRoute,
+  FaqRoute: FaqRoute,
+  GalleryRoute: GalleryRoute,
+  ManageRoute: ManageRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  RoomsRoomIdRoute: RoomsRoomIdRoute,
+  AuthIndexRoute: AuthIndexRoute,
+  RoomsIndexRoute: RoomsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

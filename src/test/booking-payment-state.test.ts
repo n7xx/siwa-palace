@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { seedBookingData } from '@/lib/booking/seed';
+import { quote, addCalendarDays, todayISO } from '@/lib/booking/engine';
+import { reservationPaymentState } from '@/lib/booking/payment-state';
+import { paymentQuote } from '@/lib/booking/payment-currency';
+import type { PaymentKind, Reservation } from '@/lib/booking/types';
+
+function setup(payment: PaymentKind, categoryId = 'cat-sample-double') {
+  const data = seedBookingData();
+  const category = data.categories.find(c => c.id === categoryId);
+  const ratePlan = data.ratePlans.find(p => p.categoryId === categoryId && p.payment === payment);
+  if (!category || !ratePlan) throw new Error('Missing sample rate');
+  const checkIn = addCalendarDays(todayISO(), 10);
+  const checkOut = addCalendarDays(checkIn, 2);
+  const input = { category, ratePlan, checkIn, checkOut, rooms: 1, adults: 2, children: 0, taxPercent: 14, serviceFeeMinor: 0 };
+  const result = quote(input);
+  if (!result.ok) throw new Error(result.error);
+  const reservation: Reservation = { id: 'r-price', reference: 'SP-PRICE1', categoryId, roomId: null,
+    ratePlanId: ratePlan.id, checkIn, checkOut, nights: 2, rooms: 1, adults: 2, children: 0,
+    guest: { name: 'Test guest', email: 'guest@example.test', phone: '', country: '', arrivalTime: '', requests: '' },
+    status: payment === 'pay_at_property' ? 'pending' : 'awaiting_payment', price: result.price,
+    ratePlanSnapshot: { name: ratePlan.name, cancellation: ratePlan.cancellation, payment },
+    createdAt: '', updatedAt: '', notes: '', sample: true };
+  data.reservations = [reservation]; data.payments = [];
+  return { data, reservation, input };
+}
+
+describe('Payment total versus online due for a two-night stay', () => {
+  it('preserves EGP 4,104 property booking price despite zero online due, without confirming it', () => {
+    const { data, reservation } = setup('pay_at_property');
+    expect(reservationPaymentState(data, reservation)).toMatchObject({ state: 'property', totalMinor: 410400,
+      dueNowMinor: 0, paidMinor: 0, propertyBalanceMinor: 410400 });
+    expect(reservation.status).toBe('pending');
+  });
+  it('full prepayment charges EGP 3,420 from the frozen total even with a legacy zero deposit field', () => {
+    const { data, reservation } = setup('full_prepay');
+    reservation.price.depositMinor = 0;
+    expect(reservationPaymentState(data, reservation)).toMatchObject({ state: 'payable', totalMinor: 342000,
+      dueNowMinor: 342000, propertyBalanceMinor: 0 });
+  });
+  it('30% deposit charges EGP 1,641.60 and leaves EGP 3,830.40 for the property', () => {
+    const { data, reservation } = setup('deposit', 'cat-sample-triple');
+    expect(reservationPaymentState(data, reservation)).toMatchObject({ state: 'payable', totalMinor: 547200,
+      dueNowMinor: 164160, propertyBalanceMinor: 383040 });
+  });
+  it('subtracts only settled receipts and retains the booking total after payment and reload', () => {
+    const { data, reservation } = setup('full_prepay');
+    const rates = { EGP: 1, USD: 0.02, EUR: 0.018, GBP: 0.015 };
+    data.payments.push({ id: 'failed', reservationId: reservation.id, kind: 'payment',
+      ...paymentQuote(342000, 'EGP', rates), status: 'simulated_failed', simulated: true, createdAt: '' });
+    expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(342000);
+    data.payments.push({ id: 'partial', reservationId: reservation.id, kind: 'payment',
+      ...paymentQuote(100000, 'USD', rates), status: 'simulated_success', simulated: true, createdAt: '' });
+    expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(242000);
+    data.payments.push({ id: 'rest', reservationId: reservation.id, kind: 'payment',
+      ...paymentQuote(242000, 'EGP', rates), status: 'simulated_success', simulated: true, createdAt: '' });
+    const reloaded = JSON.parse(JSON.stringify(data));
+    expect(reservationPaymentState(reloaded, reloaded.reservations[0])).toMatchObject({ state: 'paid',
+      totalMinor: 342000, dueNowMinor: 0, paidMinor: 342000 });
+  });
+  it('a confirmed booking without a receipt is not treated as paid', () => {
+    const { data, reservation } = setup('full_prepay');
+    reservation.status = 'confirmed';
+    expect(reservationPaymentState(data, reservation)).toMatchObject({ state: 'payable', dueNowMinor: 342000 });
+  });
+  it('rejects zero or malformed stored prices and zero deposits instead of offering a free checkout', () => {
+    const { data, reservation } = setup('deposit', 'cat-sample-triple');
+    reservation.price.depositMinor = 0;
+    expect(reservationPaymentState(data, reservation).state).toBe('invalid');
+    reservation.price.totalMinor = 0;
+    expect(reservationPaymentState(data, reservation).state).toBe('invalid');
+    reservation.price.totalMinor = Number.NaN;
+    expect(reservationPaymentState(data, reservation).state).toBe('invalid');
+  });
+  it('does not reopen cancelled bookings for payment', () => {
+    const { data, reservation } = setup('full_prepay');
+    reservation.status = 'cancelled';
+    expect(reservationPaymentState(data, reservation).state).toBe('unavailable');
+  });
+  it('rejects zero deposit percentages and negative fees or taxes before booking creation', () => {
+    const { input } = setup('deposit', 'cat-sample-triple');
+    expect(quote({ ...input, ratePlan: { ...input.ratePlan, depositPercent: 0 } }).ok).toBe(false);
+    expect(quote({ ...input, serviceFeeMinor: -1 }).ok).toBe(false);
+    expect(quote({ ...input, taxPercent: -100 }).ok).toBe(false);
+  });
+});

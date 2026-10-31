@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export const AUTH_RETURN_KEY = 'siwapalace.auth.return';
+export const profileSchema = z.object({
+  full_name: z.string().trim().max(120),
+  phone: z.string().trim().max(30),
+  country: z.string().trim().max(80),
+});
+export const passwordSchema = z.string().min(8).max(128);
+export function safeReturnPath(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\s]/.test(value)) return '/account';
+  try {
+    const parsed = new URL(value, 'https://siwa.invalid');
+    if (parsed.origin !== 'https://siwa.invalid' || ['/auth', '/auth/callback', '/reset-password'].includes(parsed.pathname)) return '/account';
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch { return '/account'; }
+}
+
+export function journeyStep(path: string): 1 | 2 | 3 | 4 {
+  if (path.startsWith('/book/confirmation/')) return 4;
+  if (path.startsWith('/book/payment/')) return 3;
+  if (path === '/book/checkout') return 2;
+  return 1;
+}

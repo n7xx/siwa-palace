@@ -1,0 +1,200 @@
+import { brandImageMetadata } from "@/lib/social-metadata";
+import { useInterfaceCopy } from "@/lib/interface-copy";
+import { Button } from "@/components/ui/button";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useI18n, pick } from "@/lib/i18n";
+import { useStore } from "@/lib/store-context";
+import { useBooking } from "@/lib/booking/db";
+import { categoryAvailability } from "@/lib/booking/engine";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { usePriceDisplay } from '@/lib/use-price-display';
+import type { Room, RoomCategory } from "@/lib/types";
+import { importedText } from '@/lib/booking-listing-copy';
+import {
+  Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL,
+  inputCls, btnPrimary, btnOutline, btnDanger,
+} from "@/components/admin/AdminUI";
+
+export const Route = createFileRoute("/admin/rooms")({
+  head: () => ({ meta: [
+      ...brandImageMetadata(),{"title": "Website rooms — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Website rooms — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+  
+  component: AdminRooms,
+});
+
+function newRoom(): Room {
+  return {
+    id: "room-" + Math.random().toString(36).slice(2, 7),
+    name: emptyL(), description: emptyL(), category: "double", capacity: 2, inventory: 1,
+    baseRateEGP: 1500, amenities: [], images: [], active: true,
+  };
+}
+
+function AdminRooms() {
+  const ui = useInterfaceCopy();
+  const { price, currency } = usePriceDisplay();
+  const { t, lang } = useI18n();
+  const { data, update } = useStore();
+  const toast = useToast();
+  const { data: booking } = useBooking();
+  const dc = useDashboardCopy();
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<RoomCategory | "all">("all");
+  const [editing, setEditing] = useState<Room | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [toDelete, setToDelete] = useState<Room | null>(null);
+  const [error, setError] = useState("");
+  const [availIn, setAvailIn] = useState("");
+  const [availOut, setAvailOut] = useState("");
+
+  const rooms = data.rooms.filter((r) =>
+    (cat === "all" || r.category === cat) &&
+    (q === "" || r.id.includes(q.toLowerCase()) || importedText(r.name, lang).toLowerCase().includes(q.toLowerCase())),
+  );
+
+  const save = () => {
+    if (!editing) return;
+    if (!editing.name.en.trim()) { setError(`${t("admin.roomName")} (EN): ${t("common.required")}`); return; }
+    if (editing.capacity < 1 || editing.inventory < 0 || editing.baseRateEGP < 0) { setError(t("error.generic")); return; }
+    update((d) => ({
+      ...d,
+      rooms: isNew ? [...d.rooms, editing] : d.rooms.map((r) => (r.id === editing.id ? editing : r)),
+    }));
+    toast.show(t("admin.settingsSaved"));
+    setEditing(null); setError("");
+  };
+
+  const tryDelete = (r: Room) => {
+    if (data.bookings.some((b) => b.roomId === r.id) || booking.reservations.some(b => b.categoryId === r.id)) { toast.show(t("admin.deleteBlocked")); return; }
+    setToDelete(r);
+  };
+
+  const moveImg = (i: number, dir: -1 | 1) => {
+    if (!editing) return;
+    const imgs = [...editing.images];
+    const j = i + dir;
+    if (j < 0 || j >= imgs.length) return;
+    const a = imgs[i], b = imgs[j];
+    if (!a || !b) return;
+    imgs[i] = b; imgs[j] = a;
+    setEditing({ ...editing, images: imgs });
+  };
+
+  const hasRange = availIn && availOut && availOut > availIn;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{t("admin.rooms")}</h1>
+        <Button variant="ghost" className={btnPrimary} onClick={() => { setEditing(newRoom()); setIsNew(true); }}>+ {t("admin.newRoom")}</Button>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <input className={`${inputCls} max-w-xs`} placeholder={ui('Search…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={ui('Search rooms')} />
+        <select className={`${inputCls} w-auto`} value={cat} onChange={(e) => setCat(e.target.value as RoomCategory | "all")} aria-label={t("admin.category")}>
+          <option value="all">{t("common.all")}</option>
+          <option value="single">{t("rooms.single")}</option>
+          <option value="double">{t("rooms.double")}</option>
+          <option value="triple">{t("rooms.triple")}</option>
+        </select>
+        <label className="text-xs">{t("common.checkIn")}<input type="date" className={inputCls} value={availIn} onChange={(e) => setAvailIn(e.target.value)} /></label>
+        <label className="text-xs">{t("common.checkOut")}<input type="date" className={inputCls} value={availOut} onChange={(e) => setAvailOut(e.target.value)} /></label>
+      </div>
+
+      <div className="mt-6 overflow-x-auto rounded-md border border-border bg-card">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="bg-secondary text-start text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 text-start">{ui('ID')}</th>
+              <th className="px-3 py-2 text-start">{t("admin.roomName")}</th>
+              <th className="px-3 py-2 text-start">{t("admin.category")}</th>
+              <th className="px-3 py-2 text-start">{t("admin.capacity")}</th>
+              <th className="px-3 py-2 text-start">{t("admin.inventory")}</th>
+              <th className="px-3 py-2 text-start">{currency}</th>
+              {hasRange && <th className="px-3 py-2 text-start">{t("rooms.available")}</th>}
+              <th className="px-3 py-2 text-start">{t("common.status")}</th>
+              <th className="px-3 py-2 text-end">{t("common.actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rooms.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-3 py-2 font-mono text-xs">{r.id}</td>
+                <td className="px-3 py-2">{importedText(r.name, lang)}{r.sample && <span className="mt-1 block text-xs text-muted-foreground">{dc("sample")}</span>}</td>
+                <td className="px-3 py-2">{t(`rooms.${r.category}`)}</td>
+                <td className="px-3 py-2">{r.capacity}</td>
+                <td className="px-3 py-2">{r.inventory}</td>
+                <td className="px-3 py-2">{price(r.baseRateEGP * 100)}</td>
+                {hasRange && <td className="px-3 py-2">{categoryAvailability(booking, r.id, availIn, availOut)} / {r.inventory}</td>}
+                <td className="px-3 py-2">
+                  <Button variant="ghost" className={`rounded-full px-2 py-0.5 text-xs ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
+                    onClick={() => update((d) => ({ ...d, rooms: d.rooms.map((x) => x.id === r.id ? { ...x, active: !x.active } : x) }))}>
+                    {r.active ? t("admin.active") : "—"}
+                  </Button>
+                </td>
+                <td className="space-x-2 px-3 py-2 text-end whitespace-nowrap">
+                  <Button variant="ghost" className={btnOutline} onClick={() => { setEditing(structuredClone(r)); setIsNew(false); }}>{t("common.edit")}</Button>
+                  <Button variant="ghost" className={btnDanger} onClick={() => tryDelete(r)}>{t("common.delete")}</Button>
+                </td>
+              </tr>
+            ))}
+            {rooms.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">{t("rooms.empty")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {editing && (
+        <Modal title={isNew ? t("admin.newRoom") : `${t("common.edit")} ${editing.id}`} onClose={() => setEditing(null)}>
+          <div className="space-y-4">
+            <LocalizedField label={t("admin.roomName")} value={editing.name} onChange={(v) => setEditing({ ...editing, name: v })} />
+            <LocalizedField label={ui('Description')} multiline value={editing.description} onChange={(v) => setEditing({ ...editing, description: v })} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <label className="text-sm">{t("admin.category")}
+                <select className={inputCls} value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value as RoomCategory })}>
+                  <option value="single">{t("rooms.single")}</option><option value="double">{t("rooms.double")}</option><option value="triple">{t("rooms.triple")}</option>
+                </select></label>
+              <label className="text-sm">{t("admin.capacity")}<input type="number" min={1} className={inputCls} value={editing.capacity} onChange={(e) => setEditing({ ...editing, capacity: Number(e.target.value) })} /></label>
+              <label className="text-sm">{t("admin.inventory")}<input type="number" min={0} className={inputCls} value={editing.inventory} onChange={(e) => setEditing({ ...editing, inventory: Number(e.target.value) })} /></label>
+              <label className="text-sm">{t("admin.baseRate")} (EGP)<input type="number" min={0} className={inputCls} value={editing.baseRateEGP} onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })} /></label>
+            </div>
+            <label className="block text-sm">{t("room.amenities")} ({ui("comma separated")})
+              <input className={inputCls} value={editing.amenities.join(", ")} onChange={(e) => setEditing({ ...editing, amenities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />{t("admin.active")}</label>
+
+            <div>
+              <p className="text-sm font-medium">{ui('Images')}</p>
+              <div className="mt-2 space-y-2">
+                {editing.images.map((im, i) => (
+                  <div key={im.id} className="flex items-center gap-2">
+                    <input className={inputCls} placeholder={t("admin.imageUrl")} value={im.url}
+                      onChange={(e) => setEditing({ ...editing, images: editing.images.map((x) => x.id === im.id ? { ...x, url: e.target.value, isPlaceholder: !e.target.value } : x) })} />
+                    <Button variant="ghost" type="button" className={btnOutline} onClick={() => moveImg(i, -1)} aria-label={ui('Move up')}>↑</Button>
+                    <Button variant="ghost" type="button" className={btnOutline} onClick={() => moveImg(i, 1)} aria-label={ui('Move down')}>↓</Button>
+                    <Button variant="ghost" type="button" className={btnDanger} onClick={() => setEditing({ ...editing, images: editing.images.filter((x) => x.id !== im.id) })} aria-label={ui('Remove')}>✕</Button>
+                  </div>
+                ))}
+                <Button variant="ghost" type="button" className={btnOutline}
+                  onClick={() => setEditing({ ...editing, images: [...editing.images, { id: crypto.randomUUID(), url: "", alt: editing.name.en, isPlaceholder: true }] })}>
+                  + {ui("Image")}
+                </Button>
+              </div>
+            </div>
+
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>{t("common.cancel")}</Button>
+              <Button variant="ghost" className={btnPrimary} onClick={save}>{t("common.save")}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {toDelete && (
+        <ConfirmDialog message={t("admin.deleteConfirm")} onCancel={() => setToDelete(null)}
+          onConfirm={() => { update((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== toDelete.id) })); setToDelete(null); }} />
+      )}
+      <Toast message={toast.msg} />
+    </div>
+  );
+}
