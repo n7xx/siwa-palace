@@ -1,11 +1,11 @@
 {
-  "asset_id": "1d60eee1-6023-4987-ae72-6a25d823d15a",
-  "content_type": "image/jpeg",
-  "created_at": "2026-10-10T15:42:12Z",
+  "version": 1,
+  "asset_id": "523bf7f3-2c2b-4c88-b2c7-834c59a8a194",
+  "project_id": "cc842be1-f801-46c5-9035-2fb1b7e1133f",
+  "url": "/__l5e/assets-v1/523bf7f3-2c2b-4c88-b2c7-834c59a8a194/room-reference-34645131.jpg",
+  "r2_key": "a/v1/cc842be1-f801-46c5-9035-2fb1b7e1133f/523bf7f3-2c2b-4c88-b2c7-834c59a8a194/room-reference-34645131.jpg",
   "original_filename": "room-reference-34645131.jpg",
-  "project_id": "e41d6a76-71be-4294-b599-1a3db1c3cfa8",
-  "r2_key": "a/v1/e41d6a76-71be-4294-b599-1a3db1c3cfa8/1d60eee1-6023-4987-ae72-6a25d823d15a/room-reference-34645131.jpg",
   "size": 157511,
-  "url": "/__l5e/assets-v1/1d60eee1-6023-4987-ae72-6a25d823d15a/room-reference-34645131.jpg",
-  "version": 1
+  "content_type": "image/jpeg",
+  "created_at": "2026-10-31T14:24:20Z"
 }
