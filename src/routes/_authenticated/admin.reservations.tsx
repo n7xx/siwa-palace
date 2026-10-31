@@ -22,6 +22,11 @@ import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { Modal, inputCls, btnPrimary, btnOutline, useToast, Toast } from "@/components/admin/AdminUI";
+import { useServerFn } from "@tanstack/react-start";
+import { flushEmailOutbox, rescheduleReservation } from "@/lib/booking/staff.functions";
+import { useOpsCopy } from "@/lib/ops-copy";
+import { useReservationCopy } from "@/lib/booking/reservation-copy";
+import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({ meta: [
@@ -42,6 +47,8 @@ function ReservationsPage() {
   const dc = useDashboardCopy();
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const o = useOpsCopy();
   const { msg, show } = useToast();
 
   const list = useMemo(
@@ -76,7 +83,10 @@ function ReservationsPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{bc("adm.res.title")}</h1>
-        <Button variant="ghost" onClick={exportCsv} className={btnOutline} disabled={list.length === 0}>{bc("adm.res.export")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setCreating(true)} className={btnPrimary}>{o("newBooking")}</Button>
+          <Button variant="ghost" onClick={exportCsv} className={btnOutline} disabled={list.length === 0}>{bc("adm.res.export")}</Button>
+        </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-3">
         <input placeholder={bc("adm.res.search")} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls + " max-w-xs"} />
@@ -116,6 +126,7 @@ function ReservationsPage() {
       )}
 
       {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
+      {creating && <ManualBookingModal onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setDetail(id); show(o("created")); }} />}
       <Toast message={msg} />
     </div>
   );
@@ -136,7 +147,27 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
   const [note, setNote] = useState('');
   const [notes, setNotes] = useState(res.notes);
   const [busy, setBusy] = useState(false);
+  const o = useOpsCopy();
+  const rc = useReservationCopy();
+  const flush = useServerFn(flushEmailOutbox);
+  const reschedule = useServerFn(rescheduleReservation);
+  const { refresh } = useBooking();
+  const [newIn, setNewIn] = useState(res.checkIn);
+  const [newOut, setNewOut] = useState(res.checkOut);
+  const [preview, setPreview] = useState<{ old: number; next: number } | null>(null);
+  const [rsError, setRsError] = useState('');
   useEffect(() => setNotes(res.notes), [res.id, res.notes]);
+  useEffect(() => { setNewIn(res.checkIn); setNewOut(res.checkOut); setPreview(null); setRsError(''); }, [res.id, res.checkIn, res.checkOut]);
+  const canReschedule = ['pending', 'awaiting_payment', 'confirmed'].includes(res.status);
+  const runReschedule = async (confirm: boolean) => {
+    setBusy(true); setRsError('');
+    try {
+      const r = await reschedule({ data: { reservationId: res.id, checkIn: newIn, checkOut: newOut, confirm } });
+      if (!r.ok) { setPreview(null); setRsError(r.error === 'forbidden' ? dc('adminOnly') : rc(r.error)); return; }
+      if (!confirm) setPreview({ old: r.value.oldPrice.totalMinor, next: r.value.newPrice.totalMinor });
+      else { setPreview(null); await refresh(); show(o('rescheduled')); }
+    } catch { setRsError(rc('server')); } finally { setBusy(false); }
+  };
   const cat = data.categories.find((c) => c.id === res.categoryId);
   const room = data.rooms.find((r) => r.id === res.roomId);
   const payments = data.payments.filter((p) => p.reservationId === res.id);
@@ -148,7 +179,7 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
     setBusy(true);
     const result = await update((d) => ({ ...d, reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)) }));
     setBusy(false);
-    if (result.ok) show(message);
+    if (result.ok) { show(message); void flush().catch(() => undefined); }
   };
   const setStatus = (to: ReservationStatus) => { if (canTransition(res.status, to)) void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`)); };
   const assign = () => { const free = assignRoom(data, res); if (free) void save((r) => ({ ...r, roomId: free }), free); };
@@ -210,6 +241,19 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
         </select></label>
       </div>
 
+      {canReschedule && <div className="mt-4 rounded-md border border-border p-3">
+        <h3 className="text-xs uppercase tracking-wide text-muted-foreground">{o('changeDates')}</h3>
+        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label className="text-sm">{o('checkIn')}<input type="date" value={newIn} onChange={e => { setNewIn(e.target.value); setPreview(null); }} className={inputCls + ' mt-1'} /></label>
+          <label className="text-sm">{o('checkOut')}<input type="date" value={newOut} min={newIn} onChange={e => { setNewOut(e.target.value); setPreview(null); }} className={inputCls + ' mt-1'} /></label>
+          <Button variant="ghost" disabled={busy || !newIn || !newOut || (newIn === res.checkIn && newOut === res.checkOut)} onClick={() => void runReschedule(false)} className={btnOutline}>{o('preview')}</Button>
+        </div>
+        {preview && <div className="mt-2 text-sm"><p>{o('oldTotal')}: {price(preview.old)} → {o('newTotal')}: <strong>{price(preview.next)}</strong></p>
+          <p className="text-xs text-muted-foreground">{o('paymentsKept')}</p>
+          <Button variant="ghost" disabled={busy} onClick={() => void runReschedule(true)} className={btnPrimary + ' mt-2'}>{o('confirmChange')}</Button></div>}
+        {rsError && <p role="alert" className="mt-2 text-sm text-destructive">{rsError}</p>}
+      </div>}
+
       <label className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground" htmlFor="res-notes">{dc("internalNotes")}</label>
       <textarea id="res-notes" rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
       <Button variant="ghost" disabled={busy || notes === res.notes} onClick={() => void save((r) => ({ ...r, notes }), dc('saved'))} className={btnOutline + ' mt-2'}>{dc('saveNotes')}</Button>
@@ -238,10 +282,17 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
 
       <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">{dc('history')}</h3>
       <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-        {history.map(h => <li key={h.id} className="flex justify-between gap-3"><span>{h.action.startsWith('status_') ? bc(`bk.status.${h.action.slice(7)}`) : h.action.replaceAll('_', ' ')} · {h.actor ? staffName(h.actor) : dc('guest')}</span><span>{new Date(h.at).toLocaleString(lang)}</span></li>)}
+        {history.map(h => <li key={h.id} className="flex justify-between gap-3"><span>{h.action.startsWith('status_') ? bc(`bk.status.${h.action.slice(7)}`) : h.action.replaceAll('_', ' ')} · {h.actor ? staffName(h.actor) : dc('guest')}{h.action === 'rescheduled' && h.data ? ` · ${describeReschedule(h.data, lang)}` : ''}</span><span>{new Date(h.at).toLocaleString(lang)}</span></li>)}
       </ul>
     </Modal>
   );
+}
+
+function describeReschedule(data: Record<string, unknown>, lang: string) {
+  const o = data['old'] as { check_in?: string; check_out?: string } | undefined;
+  const n = data['new'] as { check_in?: string; check_out?: string } | undefined;
+  const f = (d?: string) => (d ? formatDate(d, lang as never) : '—');
+  return `${f(o?.check_in)}–${f(o?.check_out)} → ${f(n?.check_in)}–${f(n?.check_out)}`;
 }
 
 /** Staff members the current user may see (admins see the whole team, staff see themselves). */

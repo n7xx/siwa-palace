@@ -1,4 +1,6 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
+import { useOpsCopy } from "@/lib/ops-copy";
+import type { SeasonalRate } from "@/lib/booking/types";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from '@/lib/use-price-display';
 import { Pencil, CircleCheck, Circle, X } from "lucide-react";
@@ -30,19 +32,17 @@ function RatesPage() {
   useEffect(() => { setS(structuredClone(data.settings)); }, [data.settings]);
   const { msg, show } = useToast();
 
-  const savePlan = (p: RatePlan) => {
-    update((d) => ({ ...d, ratePlans: d.ratePlans.some((x) => x.id === p.id) ? d.ratePlans.map((x) => (x.id === p.id ? p : x)) : [...d.ratePlans, p] }));
-    setEdit(null);
+  const o = useOpsCopy();
+  const savePlan = async (p: RatePlan) => {
+    const r = await update((d) => ({ ...d, ratePlans: d.ratePlans.some((x) => x.id === p.id) ? d.ratePlans.map((x) => (x.id === p.id ? p : x)) : [...d.ratePlans, p] }));
+    show(r.ok ? o("saved") : o("failedSave"));
+    if (r.ok) setEdit(null);
   };
 
-  const saveSettings = () => {
+  const saveSettings = async () => {
     if (s.taxPercent < 0 || s.taxPercent > 100 || s.serviceFeeMinor < 0 || s.holdMinutes < 1) return;
-    update((d) => ({
-      ...d,
-      settings: { ...s },
-      audit: [...d.audit, { id: makeId("audit"), at: new Date().toISOString(), action: "settings_updated", detail: `tax ${s.taxPercent}%` }],
-    }));
-    show(bc("adm.rates.saved"));
+    const r = await update((d) => ({ ...d, settings: { ...s } }));
+    show(r.ok ? bc("adm.rates.saved") : o("failedSave"));
   };
 
   return (
@@ -50,7 +50,7 @@ function RatesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{bc("adm.rates.title")}</h1>
         <Button variant="ghost" className={btnPrimary} disabled={data.categories.length === 0}
-          onClick={() => setEdit({ id: makeId("rate"), categoryId: data.categories[0]?.id ?? "", name: emptyL(), nightlyRateMinor: 100000, cancellation: "flexible", payment: "pay_at_property", depositPercent: 0, active: true })}>
+          onClick={() => setEdit({ id: makeId("rate"), categoryId: data.categories[0]?.id ?? "", name: emptyL(), nightlyRateMinor: 0, cancellation: "flexible", payment: "pay_at_property", depositPercent: 0, active: true, minNights: 1, maxNights: 60, seasonalRates: [] })}>
           {bc("adm.rates.add")}
         </Button>
       </div>
@@ -61,15 +61,18 @@ function RatesPage() {
           return (
             <li key={p.id} className="rounded-md border border-border bg-card p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{pick(p.name, lang) || p.id}{p.sample && <span className="mt-1 block text-xs font-normal text-copper">{bc("bk.results.sample")}</span>}</p>
+                <p className="font-medium">{pick(p.name, lang) || p.id}</p>
                 <div className="flex gap-2">
                   <Button variant="ghost" aria-label={bc("adm.rates.name")} title={bc("adm.rates.name")} className={btnOutline} onClick={() => setEdit(p)}><Pencil size={16}/></Button>
-                  <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => savePlan({ ...p, active: !p.active })}>{p.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
+                  <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => void savePlan({ ...p, active: !p.active })}>{p.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
                 </div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 {c ? pick(c.name, lang) : p.categoryId} · {price(p.nightlyRateMinor)} / {bc("bk.results.perNight")} · {bc(p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable")} · {bc(p.payment === "pay_at_property" ? "bk.rate.payAtProperty" : p.payment === "deposit" ? "bk.rate.deposit" : "bk.rate.fullPrepay")}{p.payment === "deposit" ? ` ${p.depositPercent}%` : ""}
+                {` · ${o("minNights")} ${p.minNights ?? 1} · ${o("maxNights")} ${p.maxNights ?? 60}`}
               </p>
+              {(p.seasonalRates ?? []).length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
+                {(p.seasonalRates ?? []).map((x) => <li key={x.start}>{o("seasons")}: {x.start} → {x.end} · {price(x.nightlyRateMinor)}</li>)}</ul>}
             </li>
           );
         })}
@@ -94,10 +97,10 @@ function RatesPage() {
           <label className="text-sm">{ui('Phone')}
             <input className={inputCls} value={s.contactPhone} onChange={(e) => setS({ ...s, contactPhone: e.target.value })} /></label>
         </div>
-        <Button variant="ghost" className={btnPrimary + " mt-4"} onClick={saveSettings}>{bc("adm.rates.saved").replace(".", "")}</Button>
+        <Button variant="ghost" className={btnPrimary + " mt-4"} onClick={() => void saveSettings()}>{bc("adm.rates.saved").replace(".", "")}</Button>
       </section>
 
-      {edit && <PlanModal plan={edit} onSave={savePlan} onClose={() => setEdit(null)} />}
+      {edit && <PlanModal plan={edit} onSave={(p) => void savePlan(p)} onClose={() => setEdit(null)} />}
       <Toast message={msg} />
     </div>
   );
@@ -108,9 +111,18 @@ function PlanModal({ plan, onSave, onClose }: { plan: RatePlan; onSave: (p: Rate
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useBooking();
+  const o = useOpsCopy();
   const [p, setP] = useState(plan);
-  const [egp, setEgp] = useState(plan.nightlyRateMinor / 100);
-  const valid = p.name.en.trim() && egp > 0 && (p.payment !== "deposit" || (p.depositPercent >= 1 && p.depositPercent <= 100));
+  const [egp, setEgp] = useState(plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "");
+  const [seasons, setSeasons] = useState<{ start: string; end: string; egp: string }[]>(
+    (plan.seasonalRates ?? []).map((x) => ({ start: x.start, end: x.end, egp: String(x.nightlyRateMinor / 100) })));
+  const base = Number(egp);
+  const min = p.minNights ?? 1, max = p.maxNights ?? 60;
+  const parsedSeasons: SeasonalRate[] = seasons.map((x) => ({ start: x.start, end: x.end, nightlyRateMinor: Math.round(Number(x.egp) * 100) }));
+  const seasonsOk = parsedSeasons.every((x, i) => x.start && x.end > x.start && Number.isSafeInteger(x.nightlyRateMinor) && x.nightlyRateMinor > 0
+    && parsedSeasons.every((y, j) => j === i || !(x.start < y.end && y.start < x.end)));
+  const nightsOk = Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max <= 60 && min <= max;
+  const valid = p.name.en.trim() && Number.isFinite(base) && base > 0 && nightsOk && seasonsOk && (p.payment !== "deposit" || (p.depositPercent >= 1 && p.depositPercent <= 100));
   return (
     <Modal title={bc("adm.rates.add")} onClose={onClose}>
       <div className="space-y-4">
@@ -120,7 +132,12 @@ function PlanModal({ plan, onSave, onClose }: { plan: RatePlan; onSave: (p: Rate
             {data.categories.map((c) => <option key={c.id} value={c.id}>{pick(c.name, lang) || c.id}</option>)}
           </select></label>
         <label className="block text-sm">{bc("adm.rates.nightly")}
-          <input type="number" min={1} step="0.01" className={inputCls} value={egp} onChange={(e) => setEgp(Number(e.target.value))} /></label>
+          <input type="number" min={0.01} step="0.01" required className={inputCls} value={egp} onChange={(e) => setEgp(e.target.value)} /></label>
+        {!(base > 0) && <p className="text-xs text-muted-foreground">{o("priceRequired")}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">{o("minNights")}<input type="number" min={1} max={60} className={inputCls} value={min} onChange={(e) => setP({ ...p, minNights: Number(e.target.value) })} /></label>
+          <label className="text-sm">{o("maxNights")}<input type="number" min={1} max={60} className={inputCls} value={max} onChange={(e) => setP({ ...p, maxNights: Number(e.target.value) })} /></label>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">{bc("adm.rates.cancellation")}
             <select className={inputCls} value={p.cancellation} onChange={(e) => setP({ ...p, cancellation: e.target.value as RatePlan["cancellation"] })}>
@@ -128,7 +145,7 @@ function PlanModal({ plan, onSave, onClose }: { plan: RatePlan; onSave: (p: Rate
               <option value="non_refundable">{bc("bk.rate.nonRefundable")}</option>
             </select></label>
           <label className="text-sm">{bc("adm.rates.payment")}
-            <select className={inputCls} value={bc(p.payment === "pay_at_property" ? "bk.rate.payAtProperty" : p.payment === "deposit" ? "bk.rate.deposit" : "bk.rate.fullPrepay")} onChange={(e) => setP({ ...p, payment: e.target.value as RatePlan["payment"] })}>
+            <select className={inputCls} value={p.payment} onChange={(e) => setP({ ...p, payment: e.target.value as RatePlan["payment"] })}>
               <option value="pay_at_property">{bc("bk.rate.payAtProperty")}</option>
               <option value="deposit">{bc("bk.rate.deposit")}</option>
               <option value="full_prepay">{bc("bk.rate.fullPrepay")}</option>
@@ -138,7 +155,19 @@ function PlanModal({ plan, onSave, onClose }: { plan: RatePlan; onSave: (p: Rate
           <label className="block text-sm">{bc("adm.rates.depositPct")}
             <input type="number" min={1} max={100} className={inputCls} value={p.depositPercent} onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })} /></label>
         )}
-        <Button variant="ghost" className={btnPrimary} disabled={!valid} onClick={() => onSave({ ...p, nightlyRateMinor: Math.round(egp * 100) })}>{ui('Save')}</Button>
+        <fieldset className="rounded-md border border-border p-3">
+          <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
+          <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>
+          {seasons.map((x, i) => <div key={i} className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+            <label className="text-xs">{o("from")}<input type="date" className={inputCls} value={x.start} onChange={(e) => setSeasons(seasons.map((y, j) => j === i ? { ...y, start: e.target.value } : y))} /></label>
+            <label className="text-xs">{o("until")}<input type="date" className={inputCls} value={x.end} min={x.start} onChange={(e) => setSeasons(seasons.map((y, j) => j === i ? { ...y, end: e.target.value } : y))} /></label>
+            <label className="text-xs">{o("pricePerNight")}<input type="number" min={0.01} step="0.01" className={inputCls} value={x.egp} onChange={(e) => setSeasons(seasons.map((y, j) => j === i ? { ...y, egp: e.target.value } : y))} /></label>
+            <Button variant="ghost" className={btnOutline} aria-label={o("remove")} onClick={() => setSeasons(seasons.filter((_, j) => j !== i))}>×</Button>
+          </div>)}
+          {!seasonsOk && <p role="alert" className="mt-2 text-xs text-destructive">{o("seasonInvalid")}</p>}
+          <Button variant="ghost" className={btnOutline + " mt-3"} disabled={seasons.length >= 50} onClick={() => setSeasons([...seasons, { start: "", end: "", egp: "" }])}>{o("addSeason")}</Button>
+        </fieldset>
+        <Button variant="ghost" className={btnPrimary} disabled={!valid} onClick={() => onSave({ ...p, minNights: min, maxNights: max, nightlyRateMinor: Math.round(base * 100), seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)) })}>{ui('Save')}</Button>
       </div>
     </Modal>
   );

@@ -4,7 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useBooking } from "@/lib/booking/db";
-import { captchaRequired } from "@/components/booking/Captcha";
+import { useQuery } from "@tanstack/react-query";
+import { getIntegrationStatus } from "@/lib/booking/staff.functions";
+import { useOpsCopy } from "@/lib/ops-copy";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({ meta: [
@@ -39,11 +41,14 @@ function AdminIntegrations() {
   const { t } = useI18n();
   const dc = useDashboardCopy();
   const { ready, error } = useBooking();
+  const o = useOpsCopy();
+  const st = useQuery({ queryKey: ['integration-status'], queryFn: () => getIntegrationStatus() }).data;
   const live = [
     { name: dc('intDatabase'), status: ready && !error ? dc('connected') : dc('loadError'), ok: ready && !error, note: '' },
-    { name: dc('intPayments'), status: dc('notConfigured'), ok: false, note: dc('intPaymentsNeeds') },
-    { name: dc('intCaptcha'), status: captchaRequired ? dc('connected') : dc('partial'), ok: captchaRequired, note: captchaRequired ? '' : dc('intCaptchaNeeds') },
-    { name: dc('intEmail'), status: dc('notConfigured'), ok: false, note: dc('intEmailNeeds') },
+    { name: dc('intPayments'), status: dc('notConfigured'), ok: false, note: o('paymentsNeeds') },
+    { name: dc('intCaptcha'), status: st?.captcha ? o('configured') : o('missing'), ok: !!st?.captcha, note: st?.captcha ? '' : o('captchaNeeds') },
+    { name: dc('intEmail'), status: st?.email ? o('configured') : o('missing'), ok: !!st?.email, note: st?.email ? '' : o('emailNeeds') },
+    { name: o('publicSiteUrl'), status: st?.publicSiteUrl ? o('configured') : o('missing'), ok: !!st?.publicSiteUrl, note: st?.publicSiteUrl ? '' : o('siteUrlNeeds') },
   ];
   return (
     <div className="max-w-3xl">

@@ -19,6 +19,7 @@ export type Database = {
           action: string
           actor: string | null
           at: string
+          data: Json
           detail: string
           id: string
           reservation_id: string | null
@@ -27,6 +28,7 @@ export type Database = {
           action: string
           actor?: string | null
           at?: string
+          data?: Json
           detail?: string
           id?: string
           reservation_id?: string | null
@@ -35,6 +37,7 @@ export type Database = {
           action?: string
           actor?: string | null
           at?: string
+          data?: Json
           detail?: string
           id?: string
           reservation_id?: string | null
@@ -84,6 +87,101 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      contact_messages: {
+        Row: {
+          client_request_id: string | null
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+          phone: string
+          status: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          client_request_id?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          message: string
+          name: string
+          phone?: string
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          client_request_id?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+          phone?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      email_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          last_error: string
+          next_attempt_at: string
+          payload: Json
+          provider_message_id: string | null
+          reservation_id: string | null
+          sent_at: string | null
+          status: string
+          to_email: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          last_error?: string
+          next_attempt_at?: string
+          payload?: Json
+          provider_message_id?: string | null
+          reservation_id?: string | null
+          sent_at?: string | null
+          status?: string
+          to_email: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          last_error?: string
+          next_attempt_at?: string
+          payload?: Json
+          provider_message_id?: string | null
+          reservation_id?: string | null
+          sent_at?: string | null
+          status?: string
+          to_email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_outbox_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       faqs: {
         Row: {
@@ -195,6 +293,48 @@ export type Database = {
           },
         ]
       }
+      notification_settings: {
+        Row: {
+          enabled: boolean
+          id: boolean
+          reply_to: string
+          send_cancelled: boolean
+          send_confirmed: boolean
+          send_dates_changed: boolean
+          send_rejected: boolean
+          send_request_received: boolean
+          sender_name: string
+          staff_alert_email: string
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+          reply_to?: string
+          send_cancelled?: boolean
+          send_confirmed?: boolean
+          send_dates_changed?: boolean
+          send_rejected?: boolean
+          send_request_received?: boolean
+          sender_name?: string
+          staff_alert_email?: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+          reply_to?: string
+          send_cancelled?: boolean
+          send_confirmed?: boolean
+          send_dates_changed?: boolean
+          send_rejected?: boolean
+          send_request_received?: boolean
+          sender_name?: string
+          staff_alert_email?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount_minor: number
@@ -268,6 +408,8 @@ export type Database = {
           created_at: string
           id: string
           label: string
+          notes: string
+          status: string
           updated_at: string
         }
         Insert: {
@@ -276,6 +418,8 @@ export type Database = {
           created_at?: string
           id?: string
           label?: string
+          notes?: string
+          status?: string
           updated_at?: string
         }
         Update: {
@@ -284,6 +428,8 @@ export type Database = {
           created_at?: string
           id?: string
           label?: string
+          notes?: string
+          status?: string
           updated_at?: string
         }
         Relationships: [
@@ -337,9 +483,12 @@ export type Database = {
           created_at: string
           deposit_percent: number
           id: string
+          max_nights: number
+          min_nights: number
           name: Json
           nightly_rate_minor: number
           payment: string
+          seasonal_rates: Json
           updated_at: string
         }
         Insert: {
@@ -349,9 +498,12 @@ export type Database = {
           created_at?: string
           deposit_percent?: number
           id?: string
+          max_nights?: number
+          min_nights?: number
           name?: Json
           nightly_rate_minor?: number
           payment?: string
+          seasonal_rates?: Json
           updated_at?: string
         }
         Update: {
@@ -361,9 +513,12 @@ export type Database = {
           created_at?: string
           deposit_percent?: number
           id?: string
+          max_nights?: number
+          min_nights?: number
           name?: Json
           nightly_rate_minor?: number
           payment?: string
+          seasonal_rates?: Json
           updated_at?: string
         }
         Relationships: [
@@ -641,6 +796,21 @@ export type Database = {
         }
         Relationships: []
       }
+      used_captcha_tokens: {
+        Row: {
+          token_hash: string
+          used_at: string
+        }
+        Insert: {
+          token_hash: string
+          used_at?: string
+        }
+        Update: {
+          token_hash?: string
+          used_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -689,33 +859,15 @@ export type Database = {
         Args: { p_email: string; p_reference: string }
         Returns: string
       }
-      has_role: {
+      reschedule_reservation: {
         Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
+          p_actor: string
+          p_check_in: string
+          p_check_out: string
+          p_id: string
+          p_price: Json
         }
-        Returns: boolean
-      }
-      is_admin: { Args: { _user_id: string }; Returns: boolean }
-      is_staff: { Args: { _user_id: string }; Returns: boolean }
-      public_inventory_blocks: {
-        Args: never
-        Returns: {
-          end_date: string
-          id: string
-          room_id: string
-          start_date: string
-        }[]
-      }
-      public_occupancy: {
-        Args: never
-        Returns: {
-          category_id: string
-          check_in: string
-          check_out: string
-          room_id: string
-          rooms: number
-        }[]
+        Returns: string
       }
       reservation_transition_allowed: {
         Args: { _from: string; _to: string }

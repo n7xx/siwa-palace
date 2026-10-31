@@ -26,15 +26,22 @@ async function allow(bucket: string, rule: { limit: number; windowSeconds: numbe
   return data === true;
 }
 
-/** Verifies a Cloudflare Turnstile token when the owner has configured CAPTCHA keys. */
-async function captchaPasses(token: string | undefined) {
-  const secret = process.env['TURNSTILE_SECRET_KEY'];
-  if (!secret) return true; // CAPTCHA not configured yet; rate limits and honeypot still apply.
-  if (!token) return false;
-  const body = new URLSearchParams({ secret, response: token, remoteip: clientIp() });
-  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
-  const json = await res.json().catch(() => null) as { success?: boolean } | null;
-  return json?.success === true;
+/** Fail-closed CAPTCHA: without Turnstile keys, public submissions are refused. */
+async function captchaError(token: string | undefined, action: string): Promise<ReservationErrorCode | null> {
+  const { verifyCaptcha } = await import('@/lib/backend/captcha.server');
+  const result = await verifyCaptcha(token, clientIp(), action);
+  if (result === 'ok') return null;
+  if (result === 'not_configured' || result === 'unavailable') { console.error('CAPTCHA unavailable:', result); return 'captcha_unavailable'; }
+  return 'captcha';
+}
+
+/** Sends queued emails without letting provider problems affect the booking response. */
+async function flushEmails() {
+  try {
+    const { processEmailOutbox, siteOrigin } = await import('@/lib/backend/email.server');
+    const { getRequestUrl } = await import('@tanstack/react-start/server');
+    await processEmailOutbox(siteOrigin(getRequestUrl().href), 5);
+  } catch (e) { console.error('Email outbox processing failed', e instanceof Error ? e.message : e); }
 }
 
 async function optionalUserId(): Promise<string | null> {
@@ -52,20 +59,13 @@ export const createReservation = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<Result<{ reference: string; email: string }>> => {
     setResponseHeader('Cache-Control', 'no-store');
     if (data.website) return { ok: false, error: 'invalid' };
-    if (!(await captchaPasses(data.captchaToken))) return { ok: false, error: 'captcha' };
     if (!(await allow(`create:ip:${clientIp()}`, RATE_LIMITS.createPerIp)) || !(await allow(`create:email:${data.guest.email}`, RATE_LIMITS.createPerEmail)))
       return { ok: false, error: 'rate_limited' };
+    const captcha = await captchaError(data.captchaToken, 'booking');
+    if (captcha) return { ok: false, error: captcha };
     const db = await admin();
-    const [cat, plan, settings] = await Promise.all([
-      db.from('room_categories').select('*').eq('id', data.categoryId).eq('active', true).maybeSingle(),
-      db.from('rate_plans').select('*').eq('id', data.ratePlanId).eq('category_id', data.categoryId).eq('active', true).maybeSingle(),
-      db.from('booking_settings').select('*').maybeSingle(),
-    ]);
-    if (!cat.data || !plan.data || !settings.data) return { ok: false, error: 'unavailable' };
-    const { quote } = await import('./engine');
-    const { toCategory, toRate } = await import('@/lib/backend/booking-repo');
-    const priced = quote({ category: toCategory(cat.data), ratePlan: toRate(plan.data), checkIn: data.checkIn, checkOut: data.checkOut,
-      rooms: data.rooms, adults: data.adults, children: data.children, taxPercent: Number(settings.data.tax_percent), serviceFeeMinor: Number(settings.data.service_fee_minor) });
+    const { priceStay } = await import('@/lib/backend/pricing.server');
+    const priced = await priceStay(db, data);
     if (!priced.ok) return { ok: false, error: mapReservationError(priced.error) };
     const userId = await optionalUserId();
     const { data: rows, error } = await db.rpc('create_public_reservation', { p: {
@@ -86,6 +86,7 @@ export const createReservation = createServerFn({ method: 'POST' })
     }
     const row = rows?.[0];
     if (!row) return { ok: false, error: 'server' };
+    if (row.out_created) await flushEmails();
     return { ok: true, value: { reference: row.out_reference, email: data.guest.email } };
   });
 
@@ -125,6 +126,7 @@ export const cancelReservation = createServerFn({ method: 'POST' })
     if (!(await allow(`lookup:ip:${clientIp()}`, RATE_LIMITS.lookupPerIp))) return { ok: false, error: 'rate_limited' };
     const { error } = await (await admin()).rpc('guest_cancel_reservation', { p_reference: data.reference, p_email: data.email });
     if (error) return { ok: false, error: 'invalid' };
+    await flushEmails();
     const [view] = await loadGuestView(data);
     return view ? { ok: true, value: view } : { ok: false, error: 'invalid' };
   });

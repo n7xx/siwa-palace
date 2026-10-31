@@ -38,10 +38,13 @@ export const RATE_LIMITS = {
   lookupPerIp: { limit: 30, windowSeconds: 600 },
 } as const;
 
-export type ReservationErrorCode = 'invalid' | 'rate_limited' | 'captcha' | 'sold_out' | 'unavailable' | 'invalid_dates' | 'occupancy' | 'server';
+export type ReservationErrorCode = 'invalid' | 'rate_limited' | 'captcha' | 'captcha_unavailable' | 'sold_out' | 'unavailable' | 'invalid_dates'
+  | 'stay_length' | 'room_unavailable' | 'occupancy' | 'server';
 
 export function mapReservationError(message: string): ReservationErrorCode {
   if (message.includes('sold_out')) return 'sold_out';
+  if (message.includes('room_unavailable') || message.includes('reservations_no_double_room') || message.includes('room_blocked')) return 'room_unavailable';
+  if (message.includes('stay_length')) return 'stay_length';
   if (message.includes('invalid_dates') || message.includes('past_dates')) return 'invalid_dates';
   if (message.includes('occupancy') || message.includes('invalid_rooms')) return 'occupancy';
   if (message.includes('category_unavailable') || message.includes('rate_unavailable') || message.includes('invalid_rate')) return 'unavailable';

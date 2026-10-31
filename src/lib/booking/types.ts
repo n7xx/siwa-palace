@@ -15,11 +15,16 @@ export interface RoomCategory {
   sample?: boolean;
 }
 
+export type RoomStatus = "in_service" | "maintenance" | "out_of_service";
+
 export interface PhysicalRoom {
   id: string;
   categoryId: string;
   label: string;
   active: boolean;
+  /** Operational status; only active, in-service rooms can be sold. */
+  status?: RoomStatus;
+  notes?: string;
   sample?: boolean;
 }
 
@@ -38,7 +43,14 @@ export interface RatePlan {
   depositPercent: number;
   active: boolean;
   sample?: boolean;
+  /** Stay restrictions (nights); default 1–60. */
+  minNights?: number;
+  maxNights?: number;
+  /** Date-range prices [start, end) in minor units that replace the base nightly rate. */
+  seasonalRates?: SeasonalRate[];
 }
+
+export interface SeasonalRate { start: ISODate; end: ISODate; nightlyRateMinor: number; label?: string }
 
 export interface InventoryBlock {
   id: string;
@@ -152,6 +164,8 @@ export interface AuditEvent {
   detail: string;
   reservationId?: string | null;
   actor?: string | null;
+  /** Structured old/new values (e.g. rescheduled dates). */
+  data?: Record<string, unknown>;
 }
 
 export interface BookingSettings {

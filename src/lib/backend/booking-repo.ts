@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
 import type {
   AuditEvent, BookingData, BookingSettings, InventoryBlock, L7, PaymentRecord, PhysicalRoom, RatePlan,
-  Reservation, RoomCategory,
+  Reservation, RoomCategory, SeasonalRate,
 } from '@/lib/booking/types';
 import type { ContentBlock, FAQ, GalleryItem, Settings, StoreData, Currency } from '@/lib/types';
 import { emptyBookingData } from '@/lib/booking/seed';
@@ -22,16 +22,19 @@ export const toCategory = (r: Row<'room_categories'>): RoomCategory => ({ id: r.
 const fromCategory = (c: RoomCategory, sort: number) => ({ id: c.id, name: json(c.name), description: json(c.description),
   max_occupancy: c.maxOccupancy, beds: c.beds, amenities: c.amenities, photos: c.photos, active: c.active, sort_order: sort });
 
-export const toRoom = (r: Pick<Row<'physical_rooms'>, 'id' | 'category_id' | 'label' | 'active'>): PhysicalRoom => ({ id: r.id, categoryId: r.category_id, label: r.label, active: r.active });
-const fromRoom = (r: PhysicalRoom) => ({ id: r.id, category_id: r.categoryId, label: r.label, active: r.active });
+export const toRoom = (r: Pick<Row<'physical_rooms'>, 'id' | 'category_id' | 'label' | 'active' | 'status'> & { notes?: string }): PhysicalRoom => ({ id: r.id, categoryId: r.category_id,
+  label: r.label, active: r.active, status: r.status as PhysicalRoom['status'] & string, ...(r.notes !== undefined ? { notes: r.notes } : {}) });
+const fromRoom = (r: PhysicalRoom) => ({ id: r.id, category_id: r.categoryId, label: r.label.trim(), active: r.active, status: r.status ?? 'in_service', notes: r.notes ?? '' });
 
 export const toRate = (r: Row<'rate_plans'>): RatePlan => ({ id: r.id, categoryId: r.category_id, name: l7(r.name),
   nightlyRateMinor: Number(r.nightly_rate_minor), cancellation: r.cancellation as RatePlan['cancellation'],
-  payment: r.payment as RatePlan['payment'], depositPercent: Number(r.deposit_percent), active: r.active });
+  payment: r.payment as RatePlan['payment'], depositPercent: Number(r.deposit_percent), active: r.active,
+  minNights: r.min_nights, maxNights: r.max_nights, seasonalRates: Array.isArray(r.seasonal_rates) ? r.seasonal_rates as unknown as SeasonalRate[] : [] });
 const fromRate = (p: RatePlan) => ({ id: p.id, category_id: p.categoryId, name: json(p.name), nightly_rate_minor: p.nightlyRateMinor,
-  cancellation: p.cancellation, payment: p.payment, deposit_percent: p.depositPercent, active: p.active });
+  cancellation: p.cancellation, payment: p.payment, deposit_percent: p.depositPercent, active: p.active,
+  min_nights: p.minNights ?? 1, max_nights: p.maxNights ?? 60, seasonal_rates: json(p.seasonalRates ?? []) });
 
-const toBlock = (b: { id: string; room_id: string; start_date: string; end_date: string; reason?: string }): InventoryBlock =>
+export const toBlock = (b: { id: string; room_id: string; start_date: string; end_date: string; reason?: string }): InventoryBlock =>
   ({ id: b.id, roomId: b.room_id, start: b.start_date, end: b.end_date, reason: b.reason ?? '' });
 const fromBlock = (b: InventoryBlock) => ({ id: b.id, room_id: b.roomId, start_date: b.start, end_date: b.end, reason: b.reason });
 
@@ -57,7 +60,8 @@ const fromPayment = (p: PaymentRecord) => ({ id: p.id, reservation_id: p.reserva
   currency: p.currency, status: p.status, method: p.method, base_amount_minor: p.baseAmountMinor ?? p.amountMinor,
   exchange_rate: p.exchangeRate ?? 1, original_payment_id: p.originalPaymentId ?? null, note: p.note ?? '' });
 
-const toAudit = (a: Row<'audit_events'>): AuditEvent => ({ id: a.id, at: a.at, action: a.action, detail: a.detail, reservationId: a.reservation_id, actor: a.actor });
+const toAudit = (a: Row<'audit_events'>): AuditEvent => ({ id: a.id, at: a.at, action: a.action, detail: a.detail, reservationId: a.reservation_id, actor: a.actor,
+  data: (a.data && typeof a.data === 'object' && !Array.isArray(a.data) ? a.data : {}) as Record<string, unknown> });
 
 const toBookingSettings = (s: Row<'booking_settings'> | null): BookingSettings => s ? ({ baseCurrency: 'EGP', taxPercent: Number(s.tax_percent),
   serviceFeeMinor: Number(s.service_fee_minor), holdMinutes: s.hold_minutes, checkInTime: s.check_in_time, checkOutTime: s.check_out_time,
@@ -70,11 +74,22 @@ const must = <T>(res: { data: T | null; error: { message: string } | null }, wha
   return res.data as T;
 };
 
+export interface OccupancyRow { category_id: string; room_id: string | null; check_in: string; check_out: string; rooms: number }
+/** Anonymous stand-ins for availability: dates and room counts only, never guest details. */
+export function occupancyStubs(rows: OccupancyRow[]): Reservation[] {
+  return rows.map((o, i): Reservation => ({ id: `occupied-${i}`, reference: '', categoryId: o.category_id,
+    roomId: o.room_id, ratePlanId: '', checkIn: o.check_in, checkOut: o.check_out, nights: 0, rooms: o.rooms, adults: 1, children: 0,
+    guest: { name: '', email: '', phone: '', country: '', arrivalTime: '', requests: '' }, status: 'confirmed',
+    price: { currency: 'EGP', nightly: [], subtotalMinor: 0, taxPercent: 0, taxMinor: 0, feesMinor: 0, totalMinor: 0, depositMinor: 0, balanceMinor: 0 },
+    ratePlanSnapshot: { name: l7({}), cancellation: 'flexible', payment: 'pay_at_property' }, createdAt: '', updatedAt: '', notes: '' }));
+}
+
 /** Loads booking data. Staff receive full records; visitors receive anonymous occupancy only. */
 export async function fetchBookingData(db: DB, staff: boolean): Promise<BookingData> {
   const [cats, rooms, rates, settings] = await Promise.all([
     db.from('room_categories').select('*').order('sort_order'),
-    db.from('physical_rooms').select('id, category_id, label, active').order('label'),
+    staff ? db.from('physical_rooms').select('id, category_id, label, active, status, notes').order('label')
+      : db.from('physical_rooms').select('id, category_id, label, active, status').order('label'),
     db.from('rate_plans').select('*').order('created_at'),
     db.from('booking_settings').select('*').maybeSingle(),
   ]);
@@ -82,14 +97,9 @@ export async function fetchBookingData(db: DB, staff: boolean): Promise<BookingD
     categories: must(cats, 'Room types').map(toCategory), rooms: must(rooms, 'Rooms').map(toRoom),
     ratePlans: must(rates, 'Rates').map(toRate), settings: toBookingSettings(must(settings, 'Booking settings')) };
   if (!staff) {
-    const [occ, blocks] = await Promise.all([db.rpc('public_occupancy'), db.rpc('public_inventory_blocks')]);
-    // Anonymous stand-ins: dates and room counts only, never guest details.
-    const reservations = must(occ, 'Availability').map((o, i): Reservation => ({ id: `occupied-${i}`, reference: '', categoryId: o.category_id,
-      roomId: o.room_id, ratePlanId: '', checkIn: o.check_in, checkOut: o.check_out, nights: 0, rooms: o.rooms, adults: 1, children: 0,
-      guest: { name: '', email: '', phone: '', country: '', arrivalTime: '', requests: '' }, status: 'confirmed',
-      price: { currency: 'EGP', nightly: [], subtotalMinor: 0, taxPercent: 0, taxMinor: 0, feesMinor: 0, totalMinor: 0, depositMinor: 0, balanceMinor: 0 },
-      ratePlanSnapshot: { name: l7({}), cancellation: 'flexible', payment: 'pay_at_property' }, createdAt: '', updatedAt: '', notes: '' }));
-    return { ...base, reservations, blocks: must(blocks, 'Room blocks').map(toBlock) };
+    const { getPublicAvailability } = await import('@/lib/booking/availability.functions');
+    const avail = await getPublicAvailability();
+    return { ...base, reservations: occupancyStubs(avail.occupancy), blocks: avail.blocks.map(toBlock) };
   }
   const [res, pays, blocks, audit] = await Promise.all([
     db.from('reservations').select('*').order('created_at', { ascending: false }).limit(1000),
@@ -190,6 +200,6 @@ export async function persistSiteDiff(db: DB, before: StoreData, after: StoreDat
 export function backendErrorKey(error: unknown): string {
   const m = error instanceof Error ? error.message : String(error);
   for (const k of ['invalid_status_transition', 'refund_exceeds_payment', 'invalid_refund_source', 'payment_immutable', 'gateway_only',
-    'room_category_mismatch', 'reservations_no_double_room', 'assignee_not_staff', 'last_admin', 'violates foreign key', 'row-level security']) if (m.includes(k)) return k;
+    'room_category_mismatch', 'room_blocked', 'overlapping_seasons', 'invalid_seasons', 'physical_rooms_label_unique', 'rate_plans_nights_order', 'reservations_no_double_room', 'assignee_not_staff', 'last_admin', 'violates foreign key', 'row-level security']) if (m.includes(k)) return k;
   return 'unknown';
 }

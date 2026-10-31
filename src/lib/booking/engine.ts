@@ -53,6 +53,17 @@ export function calendarStayAvailable(data: BookingData, categoryId: string, che
     categoryAvailability(data, categoryId, checkIn, checkOut, now) >= rooms;
 }
 
+/** A room can be sold only when active and in service (maintenance/out-of-service rooms are excluded). */
+export function isSellableRoom(room: { active: boolean; status?: string }): boolean {
+  return room.active && (room.status ?? "in_service") === "in_service";
+}
+
+/** Nightly rate for a date: a seasonal price when one covers the date, else the base rate. */
+export function nightlyRateFor(ratePlan: RatePlan, date: ISODate): number {
+  const season = (ratePlan.seasonalRates ?? []).find((s) => s.start <= date && date < s.end);
+  return season ? season.nightlyRateMinor : ratePlan.nightlyRateMinor;
+}
+
 /** Statuses that block inventory. */
 export const BLOCKING_STATUSES: ReservationStatus[] = ["pending", "awaiting_payment", "confirmed"];
 
@@ -86,7 +97,7 @@ export function availableRooms(
   checkOut: ISODate,
   now = Date.now(),
 ): string[] {
-  const rooms = data.rooms.filter((r) => r.categoryId === categoryId && r.active);
+  const rooms = data.rooms.filter((r) => r.categoryId === categoryId && isSellableRoom(r));
   return rooms
     .filter((room) => {
       const blockedByBlock = data.blocks.some(
@@ -115,7 +126,7 @@ export function categoryAvailability(
   checkOut: ISODate,
   now = Date.now(),
 ): number {
-  const total = data.rooms.filter((r) => r.categoryId === categoryId && r.active).length;
+  const total = data.rooms.filter((r) => r.categoryId === categoryId && isSellableRoom(r)).length;
   if (total === 0 || checkOut <= checkIn) return 0;
   // Worst case per night: unassigned/assigned reservations + holds vs. free rooms.
   const nights = eachNight(checkIn, checkOut);
@@ -132,7 +143,7 @@ export function categoryAvailability(
       .filter((h) => !h.reservationId && h.categoryId === categoryId && h.expiresAt > now && rangesOverlap(h.checkIn, h.checkOut, night, next))
       .reduce((s, h) => s + h.rooms, 0);
     const blockedRooms = new Set(data.blocks.filter((b) =>
-      data.rooms.some((r) => r.id === b.roomId && r.categoryId === categoryId && r.active) &&
+      data.rooms.some((r) => r.id === b.roomId && r.categoryId === categoryId && isSellableRoom(r)) &&
       rangesOverlap(b.start, b.end, night, next),
     ).map(b => b.roomId));
     // An assigned reservation and a maintenance block on the same room consume one room, not two.
@@ -188,6 +199,7 @@ export function quote(input: QuoteInput): QuoteResult {
   if (checkIn < todayISO()) return { ok: false, error: "past_dates" };
   const nights = nightsBetween(checkIn, checkOut);
   if (nights < 1 || nights > 60) return { ok: false, error: "invalid_dates" };
+  if (nights < (ratePlan.minNights ?? 1) || nights > (ratePlan.maxNights ?? 60)) return { ok: false, error: "stay_length" };
   if (rooms < 1 || rooms > 10) return { ok: false, error: "invalid_rooms" };
   if (adults < 1 || adults + children > category.maxOccupancy * rooms) return { ok: false, error: "occupancy" };
   if (ratePlan.categoryId !== category.id || !ratePlan.active) return { ok: false, error: "invalid_rate" };
@@ -199,7 +211,8 @@ export function quote(input: QuoteInput): QuoteResult {
     (ratePlan.payment === 'deposit' && (!Number.isFinite(ratePlan.depositPercent) || ratePlan.depositPercent <= 0 || ratePlan.depositPercent > 100)))
     return { ok: false, error: "invalid_rate" };
 
-  const nightly = eachNight(checkIn, checkOut).map((date) => ({ date, rateMinor: ratePlan.nightlyRateMinor }));
+  const nightly = eachNight(checkIn, checkOut).map((date) => ({ date, rateMinor: nightlyRateFor(ratePlan, date) }));
+  if (!nightly.every((n) => Number.isSafeInteger(n.rateMinor) && n.rateMinor > 0)) return { ok: false, error: "invalid_rate" };
   const subtotalMinor = nightly.reduce((s, n) => s + n.rateMinor, 0) * rooms;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * rooms;

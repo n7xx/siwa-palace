@@ -12,7 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { createReservation as createReservationFn } from "@/lib/booking/reservations.functions";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
-import { Captcha, captchaRequired } from "@/components/booking/Captcha";
+import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
 import { useBc } from "@/lib/booking/copy";
 import type { GuestInfo } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
@@ -81,6 +81,10 @@ function CheckoutPage() {
   const [requestId] = useState(() => crypto.randomUUID());
   const [honeypot, setHoneypot] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaConfig = useCaptchaConfig();
+  const siteKey = captchaConfig.data?.configured ? captchaConfig.data.siteKey : null;
+  const captchaOffline = captchaConfig.isError || (captchaConfig.isSuccess && !siteKey);
   const data = pruneHolds(raw);
 
   const cat = data.categories.find((c) => c.id === s.categoryId);
@@ -147,7 +151,8 @@ function CheckoutPage() {
     if (!g.name.trim()) errs.push(bc("bk.details.errName"));
     if (!EMAIL_RE.test(g.email.trim())) errs.push(bc("bk.details.errEmail"));
     if (g.phone && !PHONE_RE.test(g.phone.trim())) errs.push(bc("bk.details.errPhone"));
-    if (captchaRequired && !captchaToken) errs.push(rc('captcha'));
+    if (captchaOffline) errs.push(rc('captcha_unavailable'));
+    else if (!captchaToken) errs.push(rc('captcha'));
     setErrors(errs);
     if (errs.length > 0) return;
     setSubmitting(true);
@@ -160,6 +165,7 @@ function CheckoutPage() {
       if (!result.ok) {
         setSubmitting(false);
         setErrors([rc(result.error)]);
+        setCaptchaReset(n => n + 1); // tokens are single-use
         await refresh();
         return;
       }
@@ -169,6 +175,7 @@ function CheckoutPage() {
       navigate({ to: "/book/confirmation/$ref", params: { ref: result.value.reference } });
     } catch {
       setSubmitting(false);
+      setCaptchaReset(n => n + 1);
       setErrors([rc('server')]);
     }
   };
@@ -199,7 +206,10 @@ function CheckoutPage() {
               <textarea id="g-req" rows={3} value={g.requests} onChange={(e) => set("requests", e.target.value)} className={field} /></div>
             <p className="text-xs text-muted-foreground sm:col-span-2">{bc("bk.details.privacy")}</p>
             <div aria-hidden="true" className="absolute -start-[10000px] h-px w-px overflow-hidden"><label htmlFor="g-website">Website</label><input id="g-website" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} /></div>
-            {captchaRequired && <div className="sm:col-span-2"><Captcha onToken={setCaptchaToken} /></div>}
+            <div className="sm:col-span-2">
+              {siteKey ? <Captcha siteKey={siteKey} action="booking" resetKey={captchaReset} onToken={setCaptchaToken} />
+                : captchaOffline ? <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{rc('captcha_unavailable')}</p> : null}
+            </div>
             <p className="text-xs text-muted-foreground sm:col-span-2">{rc('requestNote')}</p>
             {errors.length > 0 && (
               <ul role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
@@ -207,7 +217,7 @@ function CheckoutPage() {
               </ul>
             )}
             <div className="sm:col-span-2">
-              <Button type="submit" variant="hospitality" disabled={submitting} className="h-auto px-8 py-3 text-[13px] font-medium uppercase">
+              <Button type="submit" variant="hospitality" disabled={submitting || captchaOffline} className="h-auto px-8 py-3 text-[13px] font-medium uppercase">
                 {submitting ? rc('sending') : rc('submit')}
               </Button>
             </div>
