@@ -1,27 +1,27 @@
-# Backend integration points (awaiting connection)
+# Siwa Palace backend (owner's Supabase project)
 
-This project currently runs as a frontend-only application. No backend is connected.
+The app uses only the owner's Supabase project. Schema, RLS policies, triggers and functions are in `supabase/migrations/`.
 
-## How to connect your own Supabase project later
-Provide these environment variables (do not commit real values):
-- Browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
-- Server: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+## Make yourself the first admin
+1. Sign up on the website (`/auth`) with your email and confirm it.
+2. In Supabase → SQL Editor run:
+   ```sql
+   insert into public.staff_invitations (email, role) values ('you@example.com', 'admin');
+   ```
+   The role is granted immediately if the account exists and the email is verified; otherwise on first verified sign-in.
+3. Open `/admin`. Invite other staff from **Users & permissions**.
 
-Then apply `guest_profiles.sql` (the original `profiles` table, RLS policies and signup trigger)
-to your project and enable the Email / Google / Apple auth providers you want.
+## Before taking real bookings
+- Add physical rooms (Rooms & inventory) and at least one active rate (Rates & policies) for each room type. Room types without rooms and rates are shown but cannot be booked.
+- Set tax, check-in/out times and contact details in Settings.
 
-## Code that waits for the backend
-| Feature | Files |
-| --- | --- |
-| Browser client + `isSupabaseConfigured` flag | `src/lib/backend/supabase-client.ts` |
-| Bearer-token middleware (client + server) | `src/lib/backend/auth-middleware.ts`, registered in `src/start.ts` |
-| Database types | `src/lib/backend/database.types.ts` |
-| Session state / sign-out | `src/lib/auth-context.tsx` |
-| Email sign-in, sign-up, password reset, Google/Apple | `src/components/AuthForm.tsx` |
-| Set new password | `src/routes/reset-password.tsx` |
-| OAuth / email confirmation return | `src/routes/auth.callback.tsx` |
-| Account gate + guest profile page | `src/routes/_authenticated/*` |
-| Profile read/update server functions | `src/lib/guest-profile.functions.ts` |
-| Checkout autofill from saved profile | `src/routes/book.checkout.tsx` |
+## Optional configuration
+- **CAPTCHA:** set `VITE_TURNSTILE_SITE_KEY` (build variable) and `TURNSTILE_SECRET_KEY` (server secret). Rate limits and a honeypot field are always active.
+- **Online payments (Paymob):** not implemented; requires API key, integration IDs, HMAC secret and a sandbox account. Until then guests pay at the property and admins record verified payments.
+- **Booking emails:** not configured; staff confirm by email/phone.
 
-Everything else (bookings, payments simulation, owner dashboard, gallery, content) is stored in the browser's local storage by design.
+## Content import
+`bun --preload ./scripts/bun-glob-shim.ts ./scripts/seed-listing-content.ts` re-imports the owner-supplied listing (room descriptions, FAQs, photos) without overwriting edits. It never creates stock, rates, bookings or payments.
+
+## Permission tests
+`bun scripts/qa-permissions.ts creds.json` runs 54 checks (visitor, guest, staff, admin) against the live database using temporary QA accounts and removes its records.
