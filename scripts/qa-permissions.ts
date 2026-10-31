@@ -19,7 +19,7 @@ const client = (key: string, bearer?: string) => createClient(url, key, { auth: 
 const service = client(serviceKey);
 const anon = client(anonKey);
 async function as(name: string) {
-  const { data, error } = await anon.auth.signInWithPassword({ email: `${name}@siwapalace-qa.invalid`, password: creds['password']! });
+  const { data, error } = await client(anonKey).auth.signInWithPassword({ email: `${name}@siwapalace-qa.invalid`, password: creds['password']! });
   if (error) throw error;
   return client(anonKey, data.session.access_token);
 }
@@ -71,6 +71,8 @@ try {
   check('past dates rejected', (await service.rpc('create_public_reservation', { p: request({ check_in: day(-2), check_out: day(1) }) })).error?.message.includes('invalid_dates') ?? false);
   check('too many guests rejected', (await service.rpc('create_public_reservation', { p: request({ adults: 3 }) })).error?.message.includes('occupancy') ?? false);
   check('unknown room type rejected', (await service.rpc('create_public_reservation', { p: request({ category_id: 'nope' }) })).error?.message.includes('category_unavailable') ?? false);
+  const before = ((await service.from('reservations').select('id').eq('category_id', 'qa-cat').in('status', ['pending', 'confirmed'])).data ?? []).length;
+  check('exactly one room taken before the race', before === 1, String(before));
   // One room left for those dates: three simultaneous requests, exactly one wins.
   const race = await Promise.all([0, 1, 2].map(() => service.rpc('create_public_reservation', { p: request() })));
   check('simultaneous requests cannot oversell', race.filter(r => !r.error).length === 1 && race.filter(r => r.error?.message.includes('sold_out')).length === 2,
