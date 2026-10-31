@@ -1,0 +1,89 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { Modal, inputCls, btnPrimary } from "@/components/admin/AdminUI";
+import { useBooking } from "@/lib/booking/db";
+import { availableRooms, isSellableRoom, quote } from "@/lib/booking/engine";
+import { createStaffReservation } from "@/lib/booking/staff.functions";
+import { useOpsCopy } from "@/lib/ops-copy";
+import { useReservationCopy } from "@/lib/booking/reservation-copy";
+import { useI18n, pick } from "@/lib/i18n";
+import { usePriceDisplay } from "@/lib/use-price-display";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+
+const SOURCES = ["phone", "walk_in", "email", "other"] as const;
+
+/** Staff booking for phone, walk-in or email guests. Priced and availability-checked again on the server. */
+export function ManualBookingModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const o = useOpsCopy();
+  const rc = useReservationCopy();
+  const dc = useDashboardCopy();
+  const { lang } = useI18n();
+  const { price } = usePriceDisplay(true);
+  const { data, refresh } = useBooking();
+  const create = useServerFn(createStaffReservation);
+  const categories = data.categories.filter(c => c.active);
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [f, setF] = useState({ categoryId: categories[0]?.id ?? "", ratePlanId: "", roomId: "", checkIn: "", checkOut: "", rooms: 1, adults: 2, children: 0,
+    status: "confirmed" as "pending" | "confirmed", source: "phone" as (typeof SOURCES)[number], notes: "",
+    name: "", email: "", phone: "", country: "", arrivalTime: "", requests: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF(p => ({ ...p, [k]: v })); setError(""); };
+
+  const plans = data.ratePlans.filter(p => p.categoryId === f.categoryId && p.active);
+  const planId = plans.some(p => p.id === f.ratePlanId) ? f.ratePlanId : plans[0]?.id ?? "";
+  const cat = data.categories.find(c => c.id === f.categoryId);
+  const plan = data.ratePlans.find(p => p.id === planId);
+  const freeRooms = useMemo(() => f.checkIn && f.checkOut && f.checkOut > f.checkIn
+    ? availableRooms(data, f.categoryId, f.checkIn, f.checkOut) : data.rooms.filter(r => r.categoryId === f.categoryId && isSellableRoom(r)),
+    [data, f.categoryId, f.checkIn, f.checkOut]);
+  const q = cat && plan && f.checkIn && f.checkOut ? quote({ category: cat, ratePlan: plan, checkIn: f.checkIn, checkOut: f.checkOut, rooms: f.rooms,
+    adults: f.adults, children: f.children, taxPercent: data.settings.taxPercent, serviceFeeMinor: data.settings.serviceFeeMinor }) : null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!cat || !plan) { setError(rc("unavailable")); return; }
+    if (!f.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) { setError(rc("invalid")); return; }
+    if (q && !q.ok) { setError(rc(q.error === "stay_length" ? "stay_length" : q.error === "occupancy" ? "occupancy" : "invalid_dates")); return; }
+    setBusy(true);
+    try {
+      const r = await create({ data: { clientRequestId: requestId, categoryId: cat.id, ratePlanId: plan.id, ...(f.roomId ? { roomId: f.roomId } : {}),
+        checkIn: f.checkIn, checkOut: f.checkOut, rooms: f.roomId ? 1 : f.rooms, adults: f.adults, children: f.children, status: f.status, source: f.source,
+        notes: f.notes, guest: { name: f.name, email: f.email, phone: f.phone, country: f.country, arrivalTime: f.arrivalTime, requests: f.requests } } });
+      if (!r.ok) { setError(r.error === "forbidden" ? dc("accessDenied") : rc(r.error)); return; }
+      await refresh();
+      onCreated(r.value.id);
+    } catch { setError(rc("server")); } finally { setBusy(false); }
+  };
+
+  const num = (k: "rooms" | "adults" | "children", min: number, max: number) =>
+    <label className="text-sm">{o(k)}<input type="number" min={min} max={max} value={f[k]} disabled={k === "rooms" && !!f.roomId}
+      onChange={e => set(k, Math.max(min, Math.min(max, Number(e.target.value) || min)))} className={inputCls + " mt-1"} /></label>;
+
+  return <Modal title={o("newBooking")} onClose={onClose}>
+    <form onSubmit={e => void submit(e)} noValidate className="grid gap-3 sm:grid-cols-2">
+      <label className="text-sm">{o("roomType")}<select value={f.categoryId} onChange={e => { set("categoryId", e.target.value); set("roomId", ""); }} className={inputCls + " mt-1"}>
+        {categories.map(c => <option key={c.id} value={c.id}>{pick(c.name, lang) || c.id}</option>)}</select></label>
+      <label className="text-sm">{o("rate")}<select value={planId} onChange={e => set("ratePlanId", e.target.value)} className={inputCls + " mt-1"}>
+        {plans.map(p => <option key={p.id} value={p.id}>{pick(p.name, lang) || p.id}</option>)}</select></label>
+      <label className="text-sm">{o("checkIn")}<input type="date" required value={f.checkIn} onChange={e => set("checkIn", e.target.value)} className={inputCls + " mt-1"} /></label>
+      <label className="text-sm">{o("checkOut")}<input type="date" required min={f.checkIn} value={f.checkOut} onChange={e => set("checkOut", e.target.value)} className={inputCls + " mt-1"} /></label>
+      <label className="text-sm sm:col-span-2">{o("specificRoom")}<select value={f.roomId} onChange={e => set("roomId", e.target.value)} className={inputCls + " mt-1"}>
+        <option value="">{o("anyRoom")}</option>{freeRooms.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+      <div className="grid grid-cols-3 gap-2 sm:col-span-2">{num("rooms", 1, 10)}{num("adults", 1, 30)}{num("children", 0, 30)}</div>
+      <label className="text-sm">{o("guestName")}<input required maxLength={100} value={f.name} onChange={e => set("name", e.target.value)} className={inputCls + " mt-1"} /></label>
+      <label className="text-sm">{o("guestEmail")}<input type="email" required maxLength={254} value={f.email} onChange={e => set("email", e.target.value)} className={inputCls + " mt-1"} /></label>
+      <label className="text-sm">{o("guestPhone")}<input type="tel" maxLength={30} value={f.phone} onChange={e => set("phone", e.target.value)} className={inputCls + " mt-1"} /></label>
+      <label className="text-sm">{o("source")}<select value={f.source} onChange={e => set("source", e.target.value as typeof f.source)} className={inputCls + " mt-1"}>
+        {SOURCES.map(s => <option key={s} value={s}>{o(`src_${s}`)}</option>)}</select></label>
+      <label className="text-sm">{o("initialStatus")}<select value={f.status} onChange={e => set("status", e.target.value as typeof f.status)} className={inputCls + " mt-1"}>
+        <option value="confirmed">{o("kind_confirmed")}</option><option value="pending">{o("kind_request_received")}</option></select></label>
+      <label className="text-sm sm:col-span-2">{dc("internalNotes")}<textarea rows={2} maxLength={2000} value={f.notes} onChange={e => set("notes", e.target.value)} className={inputCls + " mt-1"} /></label>
+      {q?.ok && <p className="text-sm sm:col-span-2">{o("total")}: <strong>{price(q.price.totalMinor)}</strong></p>}
+      {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
+      <div className="sm:col-span-2"><Button type="submit" variant="ghost" disabled={busy || !f.checkIn || !f.checkOut} className={btnPrimary}>{o("create")}</Button></div>
+    </form>
+  </Modal>;
+}
