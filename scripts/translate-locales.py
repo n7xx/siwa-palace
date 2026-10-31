@@ -33,6 +33,8 @@ TUPLE_FILES = [
   ("src/lib/exchange-copy.ts", "export const copy"),
   ("src/lib/booking/calendar-copy.ts", "export const copy"),
   ("src/lib/booking/currency-copy.ts", "export const copy"),
+  ("src/lib/booking/reservation-copy.ts", "export const RESERVATION_COPY"),
+  ("src/lib/booking/copy.ts", "const PRODUCTION"),
 ]
 
 def dict_strings(src):
