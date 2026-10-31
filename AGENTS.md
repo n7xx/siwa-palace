@@ -13,11 +13,12 @@
 
 - ThemeProvider persists system-default light/dark preferences; BrandLogo uses CSS tokens. Why: consistent themes without hydration-dependent images.
 
-- Guest authentication and profiles use Cloud Auth with owner-only RLS and authenticated server functions; editorial and booking stores remain local demos. Why: real guest accounts without changing reservation/payment semantics.
-- One root GuestAuthProvider verifies identities and owns auth events/cache teardown; account routes use the Cloud client-only gate. Why: no duplicate subscribers or leaked cached profiles.
+- Frontend-only phase: Lovable Cloud must never be enabled; guest auth/profiles go through `src/lib/backend/` (owner's own Supabase via VITE_SUPABASE_* / SUPABASE_* env), and when unconfigured every account feature shows the `backendPending` notice instead of faking success. Editorial and booking stores remain local demos. Why: the owner will connect their own Supabase later; reference schema lives in `docs/backend-reference/`.
+- One root GuestAuthProvider verifies identities and owns auth events/cache teardown; account routes use the client-only gate in `_authenticated/route.tsx`. Why: no duplicate subscribers or leaked cached profiles.
 - BookingJourney maps search/rates, details, payment and confirmation to four stages; URL carries selections, account-scoped session drafts preserve guest edits and clear on sign-out/create. Why: resumable journey without changing the booking engine.
 - GuestPropertyBackdrop resolves the owner-managed hero slot for sign-in, account and booking lookup; compact results expose calendars in disclosures. Why: consistent hotel identity and faster comparison without new facts or altered availability rules.
 - CountryPicker stores ISO region codes and localizes labels through Intl.DisplayNames; flags use country-flag-icons. Guest history filters explicit guestUserId attribution without email claiming. Why: stable country values and account-separated local demonstrations, not server authorization or cross-device booking storage.
+- Image pointers in `src/assets/*.asset.json` must be owned by this project (re-upload via lovable-assets when importing). Why: pointers owned by another project 404 here.
 - Business logic stays in library modules, never components. Why: testable, replaceable rules.
 - i18n: 7 hand-written catalogs; extras use `src/lib/locales/<code>.json`, regenerated with `python3 scripts/translate-locales.py` after English changes. Owner content stays 7-language; `pick()` never falls back. Why: no mixed-language pages.
 - usePriceDisplay converts EGP prices to selected currency: demo rates for booking, daily API estimates for finance; receipts retain original currency. Why: consistent display without ledger changes.

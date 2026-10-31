@@ -1,3 +1,9 @@
+# Frontend-only migration into this project
+- [x] Import source archive, excluding old backend credentials, project link and migration tooling.
+- [x] Make guest accounts show "awaiting backend integration" with no backend connected (all 43 languages).
+- [x] Re-host all 80 images in this project; verify every route, the test-booking journey and 93 tests.
+- [ ] Connect the owner's own Supabase project — waiting for the owner's instructions.
+
 # Account sign-out and gallery autoplay
 - [x] Move sign-out to a standalone control at the bottom of the account content, on both profile and bookings views.
 - [x] Add opt-in autoplay and pause to enlarged gallery images with safe close/reopen behavior and all 43 languages.
