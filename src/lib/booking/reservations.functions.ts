@@ -48,7 +48,7 @@ async function optionalUserId(): Promise<string | null> {
 
 /** Public booking request: validated, priced and availability-checked on the server only. */
 export const createReservation = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => reservationRequestSchema.parse(input))
+  .validator((input: unknown) => reservationRequestSchema.parse(input))
   .handler(async ({ data }): Promise<Result<{ reference: string; email: string }>> => {
     setResponseHeader('Cache-Control', 'no-store');
     if (data.website) return { ok: false, error: 'invalid' };
@@ -109,7 +109,7 @@ async function loadGuestView(filter: { reference: string; email: string } | { us
 
 /** Reference + email lookup. Returns only guest-safe fields (no internal notes or staff data). */
 export const lookupReservation = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => lookupSchema.parse(input))
+  .validator((input: unknown) => lookupSchema.parse(input))
   .handler(async ({ data }): Promise<Result<GuestBookingView>> => {
     setResponseHeader('Cache-Control', 'no-store');
     if (!(await allow(`lookup:ip:${clientIp()}`, RATE_LIMITS.lookupPerIp))) return { ok: false, error: 'rate_limited' };
@@ -119,7 +119,7 @@ export const lookupReservation = createServerFn({ method: 'POST' })
 
 /** Guest self-service cancellation for flexible bookings before arrival. */
 export const cancelReservation = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => lookupSchema.parse(input))
+  .validator((input: unknown) => lookupSchema.parse(input))
   .handler(async ({ data }): Promise<Result<GuestBookingView>> => {
     setResponseHeader('Cache-Control', 'no-store');
     if (!(await allow(`lookup:ip:${clientIp()}`, RATE_LIMITS.lookupPerIp))) return { ok: false, error: 'rate_limited' };

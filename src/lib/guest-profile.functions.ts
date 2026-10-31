@@ -16,7 +16,7 @@ export const getGuestProfile = createServerFn({ method: 'GET' })
 
 export const updateGuestProfile = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => profileSchema.parse(input))
+  .validator((input: unknown) => profileSchema.parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader('Cache-Control', 'no-store');
     const result = await context.supabase.from('profiles').update(data).eq('id', context.userId)
