@@ -130,6 +130,7 @@ function InventoryPage() {
 function CategoryModal({ cat, onSave, onClose }: { cat: RoomCategory; onSave: (c: RoomCategory) => void; onClose: () => void }) {
   const ui = useInterfaceCopy();
   const bc = useBc();
+  const o = useOpsCopy();
   const [c, setC] = useState(cat);
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
