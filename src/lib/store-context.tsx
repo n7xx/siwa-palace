@@ -1,68 +1,61 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import type { StoreData } from "./types";
-import { loadStore, resetStore, saveStore, seedData } from "./store";
-import { useBooking } from './booking/db';
+import { useBooking, saveErrorMessage } from './booking/db';
 import { applySiteChanges, connectedSiteData } from './dashboard-data';
-import { importListingEditorial } from './booking-listing';
+import { supabase } from '@/lib/backend/supabase-client';
+import { backendErrorKey, defaultSiteSettings, fetchSiteData, persistSiteDiff } from '@/lib/backend/booking-repo';
+import { useStaffRole } from '@/lib/backend/roles';
 
 interface StoreCtx {
   data: StoreData;
-  update: (fn: (d: StoreData) => StoreData) => void;
-  reset: () => void;
+  update: (fn: (d: StoreData) => StoreData) => Promise<boolean>;
   ready: boolean;
 }
 
 const Ctx = createContext<StoreCtx | null>(null);
+const empty: StoreData = { version: 3, rooms: [], bookings: [], gallery: [], content: [], faqs: [], settings: defaultSiteSettings() };
 
-// SSR/first-render fallback: an in-memory seed (never persisted).
-const ssrSeed: StoreData = importListingEditorial(seedData());
-
+/** Website content from the owner's database; dashboard edits persist there and appear publicly at once. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { data: booking, update: updateBooking } = useBooking();
-  const [data, setData] = useState<StoreData>(ssrSeed);
+  const role = useStaffRole();
+  const [data, setData] = useState<StoreData>(empty);
   const [ready, setReady] = useState(false);
+  const latest = useRef(data); latest.current = data;
 
-  useEffect(() => {
-    const refresh = () => setData(loadStore());
-    refresh();
-    setReady(true);
-    window.addEventListener('storage', refresh);
-    window.addEventListener('siwa-editorial-change', refresh);
-    return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('siwa-editorial-change', refresh);
-    };
+  const refresh = useCallback(async () => {
+    try { setData(await fetchSiteData(supabase)); } catch (e) { console.error('Website content unavailable', e); }
+    finally { setReady(true); }
   }, []);
 
-  const update = useCallback((fn: (d: StoreData) => StoreData) => {
-    const previous = connectedSiteData(loadStore(), booking);
+  useEffect(() => { if (!role.loading) void refresh(); }, [refresh, role.loading, role.userId]);
+
+  const update = useCallback(async (fn: (d: StoreData) => StoreData) => {
+    const previous = connectedSiteData(latest.current, booking);
     const next = fn(previous);
-    const updated = applySiteChanges(booking, previous, next);
-    if (updated !== booking) updateBooking(() => updated);
-    saveStore(next);
+    const updatedBooking = applySiteChanges(booking, previous, next);
     setData(next);
-  }, [booking, updateBooking]);
+    try {
+      if (updatedBooking !== booking) {
+        const result = await updateBooking(() => updatedBooking);
+        if (!result.ok) { await refresh(); return false; }
+      }
+      await persistSiteDiff(supabase, previous, next);
+      await refresh();
+      return true;
+    } catch (e) {
+      console.error('Website save refused', e);
+      toast.error(saveErrorMessage(backendErrorKey(e)));
+      await refresh();
+      return false;
+    }
+  }, [booking, updateBooking, refresh]);
 
-  const reset = useCallback(() => {
-    setData(resetStore());
-  }, []);
-
-  return (
-    <Ctx.Provider value={{ data: connectedSiteData(data, booking), update, reset, ready }}>
-      {children}
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ data: connectedSiteData(data, booking), update, ready }}>{children}</Ctx.Provider>;
 }
 
-// Read-only fallback so a provider-less render (e.g. during hot reload) never throws or blanks the page.
-const FALLBACK: StoreCtx = { data: ssrSeed, update: () => {}, reset: () => {}, ready: false };
+const FALLBACK: StoreCtx = { data: empty, update: async () => false, ready: false };
 
 export function useStore(): StoreCtx {
   return useContext(Ctx) ?? FALLBACK;

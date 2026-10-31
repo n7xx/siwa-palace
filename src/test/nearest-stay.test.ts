@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addCalendarDays, nearestAvailableStay, todayISO } from "@/lib/booking/engine";
-import { seedBookingData, emptyBookingData } from "@/lib/booking/seed";
+import { emptyBookingData } from "@/lib/booking/seed";
+import { seedBookingData } from "./fixtures/booking-fixture";
 
 describe("nearest available stay", () => {
   const start = todayISO();

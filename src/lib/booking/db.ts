@@ -1,152 +1,95 @@
-import {
-  createContext,
-  createElement,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import type { BookingData } from "./types";
-import { enrichBookingDemo } from "../dashboard-demo";
-import { seedBookingData, emptyBookingData, BOOKING_SCHEMA_VERSION } from "./seed";
-import { importListingBooking } from '../booking-listing';
+import { emptyBookingData } from "./seed";
+import { supabase } from "@/lib/backend/supabase-client";
+import { backendErrorKey, fetchBookingData, persistBookingDiff } from "@/lib/backend/booking-repo";
+import { useStaffRole } from "@/lib/backend/roles";
+import { useGuestAuth } from "@/lib/auth-context";
 
-export const BOOKING_KEY = "siwa_palace_booking_v1";
-const CHANGE_EVENT = "siwa-booking-change";
-
-function validate(d: unknown): d is BookingData {
-  const b = d as BookingData;
-  return (
-    !!b &&
-    b.version === BOOKING_SCHEMA_VERSION &&
-    Array.isArray(b.categories) &&
-    Array.isArray(b.rooms) &&
-    Array.isArray(b.ratePlans) &&
-    Array.isArray(b.blocks) &&
-    Array.isArray(b.reservations) &&
-    Array.isArray(b.payments) &&
-    Array.isArray(b.holds) &&
-    !!b.settings &&
-    Array.isArray(b.audit)
-  );
-}
-
-export function loadBooking(): BookingData {
-  try {
-    const raw = localStorage.getItem(BOOKING_KEY);
-    if (!raw) {
-      // First visit: pre-load the clearly-labeled sample dataset so the full
-      // booking journey can be tried immediately. Owner can reset to empty
-      // from Admin → Development tools.
-      const fresh = importListingBooking(enrichBookingDemo(seedBookingData()));
-      localStorage.setItem(BOOKING_KEY, JSON.stringify(fresh));
-      localStorage.setItem(BOOKING_KEY + '.dashboard-demo-v1', 'true');
-      return fresh;
-    }
-    const parsed = JSON.parse(raw);
-    if (validate(parsed)) {
-      // Additive top-up: browsers seeded before new sample rooms/rates existed
-      // get the missing sample records merged in; owner edits and existing
-      // bookings are preserved. Marker prevents re-adding deleted samples.
-      if (!localStorage.getItem(BOOKING_KEY + ".seed-v2")) {
-        const sample = seedBookingData();
-        const merged: BookingData = {
-          ...parsed,
-          categories: [...parsed.categories, ...sample.categories.filter((c) => !parsed.categories.some((e) => e.id === c.id))],
-          rooms: [...parsed.rooms, ...sample.rooms.filter((r) => !parsed.rooms.some((e) => e.id === r.id))],
-          ratePlans: [...parsed.ratePlans, ...sample.ratePlans.filter((p) => !parsed.ratePlans.some((e) => e.id === p.id))],
-        };
-        localStorage.setItem(BOOKING_KEY + ".seed-v2", "true");
-        localStorage.setItem(BOOKING_KEY, JSON.stringify(merged));
-        return importListingBooking(merged);
-      }
-      if (!localStorage.getItem(BOOKING_KEY + '.dashboard-demo-v1')) {
-        const enriched = importListingBooking(enrichBookingDemo(parsed));
-        localStorage.setItem(BOOKING_KEY, JSON.stringify(enriched));
-        localStorage.setItem(BOOKING_KEY + '.dashboard-demo-v1', 'true');
-        return enriched;
-      }
-      const imported = importListingBooking(parsed);
-      if (imported !== parsed) localStorage.setItem(BOOKING_KEY, JSON.stringify(imported));
-      return imported;
-    }
-    localStorage.setItem(BOOKING_KEY + ".backup-" + Date.now(), raw);
-    const fresh = importListingBooking(emptyBookingData());
-    localStorage.setItem(BOOKING_KEY, JSON.stringify(fresh));
-    return fresh;
-  } catch {
-    return importListingBooking(emptyBookingData());
-  }
-}
-
-export function saveBooking(data: BookingData): void {
-  // Do not show a successful booking when persistence failed.
-  localStorage.setItem(BOOKING_KEY, JSON.stringify(data));
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
-}
-
-export function resetBooking(withSample: boolean): BookingData {
-  const fresh = importListingBooking(withSample ? enrichBookingDemo(seedBookingData()) : emptyBookingData());
-  localStorage.setItem(BOOKING_KEY + ".dashboard-demo-v1", "true");
-  localStorage.setItem(BOOKING_KEY + ".seed-v2", "true");
-  saveBooking(fresh);
-  return fresh;
-}
-
-export function exportBooking(): string {
-  return JSON.stringify(loadBooking(), null, 2);
-}
-
-export function importBooking(json: string): { ok: boolean; error?: string } {
-  try {
-    const parsed = JSON.parse(json);
-    if (!validate(parsed)) return { ok: false, error: "invalid_schema" };
-    saveBooking(parsed);
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "invalid_json" };
-  }
-}
+export type SaveResult = { ok: true } | { ok: false; reason: string };
 
 interface BookingCtx {
   data: BookingData;
-  update: (fn: (d: BookingData) => BookingData) => void;
+  /** True once the first backend read finished. */
+  ready: boolean;
+  /** Load failure, if the backend could not be reached. */
+  error: string | null;
+  /** Staff/admin edits: applied optimistically, persisted to the database, reverted on refusal. */
+  update: (fn: (d: BookingData) => BookingData) => Promise<SaveResult>;
+  refresh: () => Promise<void>;
 }
 
 const Ctx = createContext<BookingCtx | null>(null);
 
 export function BookingProvider({ children }: { children: ReactNode }) {
-  // Start empty on both server and client to avoid hydration mismatches;
-  // the real (possibly seeded) data loads right after mount.
+  const { user } = useGuestAuth();
+  const role = useStaffRole();
+  const staff = role.isStaff;
   const [data, setData] = useState<BookingData>(() => emptyBookingData());
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(data);
+  latest.current = data;
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await fetchBookingData(supabase, staff);
+      setData(next); setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'unavailable');
+    } finally { setReady(true); }
+  }, [staff]);
 
   useEffect(() => {
-    setData(loadBooking());
-    const onChange = () => setData(loadBooking());
-    window.addEventListener(CHANGE_EVENT, onChange);
-    window.addEventListener("storage", onChange);
-    return () => {
-      window.removeEventListener(CHANGE_EVENT, onChange);
-      window.removeEventListener("storage", onChange);
-    };
-  }, []);
+    if (role.loading) return;
+    void refresh();
+    const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => document.removeEventListener('visibilitychange', onFocus);
+  }, [refresh, role.loading, user?.id]);
 
-  const update = useCallback((fn: (d: BookingData) => BookingData) => {
-    const next = fn(loadBooking());
-    saveBooking(next);
+  const update = useCallback(async (fn: (d: BookingData) => BookingData): Promise<SaveResult> => {
+    const before = latest.current;
+    const next = fn(before);
+    if (next === before) return { ok: true };
+    if (!staff) return { ok: false, reason: 'row-level security' };
     setData(next);
-  }, []);
+    try {
+      await persistBookingDiff(supabase, before, next);
+      await refresh();
+      return { ok: true };
+    } catch (e) {
+      const reason = backendErrorKey(e);
+      console.error('Booking save refused', e);
+      toast.error(saveErrorMessage(reason));
+      await refresh();
+      return { ok: false, reason };
+    }
+  }, [staff, refresh]);
 
-  return createElement(Ctx.Provider, { value: { data, update } }, children);
+  return createElement(Ctx.Provider, { value: { data, ready, error, update, refresh } }, children);
+}
+
+export function saveErrorMessage(reason: string): string {
+  const map: Record<string, string> = {
+    invalid_status_transition: 'That status change is not allowed.',
+    refund_exceeds_payment: 'A refund cannot exceed the original payment.',
+    invalid_refund_source: 'Refunds must reference a settled payment in the same currency.',
+    payment_immutable: 'Recorded payments cannot be edited.',
+    gateway_only: 'Online payments can only be recorded by the payment provider.',
+    room_category_mismatch: 'That room belongs to a different room type.',
+    reservations_no_double_room: 'That room is already booked for these dates.',
+    assignee_not_staff: 'Bookings can only be assigned to staff members.',
+    last_admin: 'At least one admin must remain.',
+    'violates foreign key': 'This item is still used by bookings or rooms. Deactivate it instead.',
+    'row-level security': 'Your account is not allowed to make this change.',
+  };
+  return map[reason] ?? 'The change could not be saved. Please try again.';
 }
 
 export function useBooking(): BookingCtx {
   const ctx = useContext(Ctx);
   if (ctx) return ctx;
-  // Provider-less fallback (hot reload): read-only snapshot.
-  return {
-    data: typeof window === "undefined" ? emptyBookingData() : loadBooking(),
-    update: () => {},
-  };
+  return { data: emptyBookingData(), ready: false, error: null, update: async () => ({ ok: false, reason: 'unknown' }), refresh: async () => {} };
 }

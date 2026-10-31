@@ -12,7 +12,7 @@ import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import { Modal, LocalizedField, emptyL, inputCls, btnPrimary, btnOutline, useToast, Toast } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/rates")({
+export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Rates & policies — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage rates & policies in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Rates & policies — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage rates & policies in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

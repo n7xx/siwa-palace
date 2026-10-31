@@ -3,7 +3,7 @@ import type { Reservation } from './types';
 export type HistoryFilter = 'all' | 'upcoming' | 'history';
 const terminalStatuses = new Set(['cancelled', 'expired', 'refund_pending', 'refunded']);
 
-/** Local demo attribution only, never server authorization or proof of ownership. */
+/** Bookings attributed to this account (the server returns only the caller's own). */
 export function accountBookings(reservations: Reservation[], guestUserId: string): Reservation[] {
   if (!guestUserId) return [];
   return reservations.filter(reservation => reservation.guestUserId === guestUserId)

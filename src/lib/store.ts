@@ -8,7 +8,6 @@ import type {
   StoreData,
 } from "./types";
 import { nightsBetween } from "./currency";
-import { enrichEditorialDemo } from "./dashboard-demo";
 import { importListingEditorial } from './booking-listing';
 
 const STORAGE_KEY = "siwapalace.store.v1";
@@ -147,56 +146,6 @@ function validate(data: unknown): data is StoreData {
     Array.isArray(d.faqs) &&
     !!d.settings
   );
-}
-
-export function loadStore(): StoreData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const fresh = importListingEditorial(enrichEditorialDemo(seedData()));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-      return fresh;
-    }
-    let parsed = JSON.parse(raw);
-    if (parsed && parsed.version === 1) {
-      parsed = migrateV1(parsed);
-      parsed = migrateV2(parsed);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-    }
-    if (parsed && parsed.version === 2) {
-      parsed = migrateV2(parsed);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-    }
-    if (validate(parsed)) {
-      if (!localStorage.getItem(STORAGE_KEY + '.dashboard-demo-v1')) {
-        const next = importListingEditorial(enrichEditorialDemo(parsed));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        localStorage.setItem(STORAGE_KEY + '.dashboard-demo-v1', 'true');
-        return next;
-      }
-      const next = importListingEditorial(parsed);
-      if (next !== parsed) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    }
-    // Malformed or outdated: back up and reseed rather than silently erase.
-    localStorage.setItem(STORAGE_KEY + ".backup-" + Date.now(), raw);
-    const fresh = importListingEditorial(seedData());
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    return fresh;
-  } catch {
-    return importListingEditorial(seedData());
-  }
-}
-
-export function saveStore(data: StoreData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  window.dispatchEvent(new Event('siwa-editorial-change'));
-}
-
-export function resetStore(): StoreData {
-  const fresh = importListingEditorial(seedData());
-  saveStore(fresh);
-  return fresh;
 }
 
 // ---------- Availability ----------

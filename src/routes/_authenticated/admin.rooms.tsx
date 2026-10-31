@@ -16,9 +16,9 @@ import {
   inputCls, btnPrimary, btnOutline, btnDanger,
 } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/rooms")({
+export const Route = createFileRoute("/_authenticated/admin/rooms")({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Website rooms — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Website rooms — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Website rooms — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage website rooms for Siwa Palace."}, {"property": "og:title", "content": "Website rooms — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage website rooms for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   
   component: AdminRooms,
 });
@@ -121,7 +121,7 @@ function AdminRooms() {
             {rooms.map((r) => (
               <tr key={r.id} className="border-t border-border">
                 <td className="px-3 py-2 font-mono text-xs">{r.id}</td>
-                <td className="px-3 py-2">{importedText(r.name, lang)}{r.sample && <span className="mt-1 block text-xs text-muted-foreground">{dc("sample")}</span>}</td>
+                <td className="px-3 py-2">{importedText(r.name, lang)}</td>
                 <td className="px-3 py-2">{t(`rooms.${r.category}`)}</td>
                 <td className="px-3 py-2">{r.capacity}</td>
                 <td className="px-3 py-2">{r.inventory}</td>

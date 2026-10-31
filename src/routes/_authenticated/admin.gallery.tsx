@@ -10,9 +10,9 @@ import type { GalleryItem } from "@/lib/types";
 import { importedText } from '@/lib/booking-listing-copy';
 import { Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL, inputCls, btnPrimary, btnOutline, btnDanger } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/gallery")({
+export const Route = createFileRoute("/_authenticated/admin/gallery")({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Gallery — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage gallery in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Gallery — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage gallery in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+      ...brandImageMetadata(),{"title": "Gallery — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage gallery for Siwa Palace."}, {"property": "og:title", "content": "Gallery — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage gallery for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   
   component: AdminGallery,
 });

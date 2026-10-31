@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seedBookingData } from '@/lib/booking/seed';
+import { seedBookingData } from './fixtures/booking-fixture';
 import { accountBookings, filterBookings } from '@/lib/booking/guest-history';
 import type { Reservation } from '@/lib/booking/types';
 import { quote } from '@/lib/booking/engine';

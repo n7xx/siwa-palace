@@ -97,7 +97,7 @@ export interface Reservation {
   adults: number;
   children: number;
   guest: GuestInfo;
-  /** Account attribution in this browser's local demo; not an authorization boundary. */
+  /** Signed-in guest who made the booking (set by the server). */
   guestUserId?: string;
   status: ReservationStatus;
   /** Frozen at creation: later rate edits never change existing reservations. */
@@ -105,16 +105,16 @@ export interface Reservation {
   ratePlanSnapshot: { name: L7; cancellation: CancellationKind; payment: PaymentKind };
   createdAt: string;
   updatedAt: string;
+  /** Internal staff notes — never shown to guests. */
   notes: string;
-  sample?: boolean;
+  /** Staff member responsible for this booking. */
+  assignedTo?: string | null;
+  source?: "website" | "staff";
 }
 
-export type SimulatedPaymentStatus =
-  | "simulated_success"
-  | "simulated_failed"
-  | "simulated_pending"
-  | "simulated_refund_pending"
-  | "simulated_refund_completed";
+export type PaymentStatus = "succeeded" | "failed" | "pending" | "refund_pending" | "refund_completed";
+export type PaymentMethod = "cash" | "card_terminal" | "bank_transfer" | "online_gateway" | "other";
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card_terminal", "bank_transfer", "other"];
 
 export interface PaymentRecord {
   id: string;
@@ -122,15 +122,17 @@ export interface PaymentRecord {
   kind: "payment" | "refund";
   amountMinor: number;
   currency: string;
-  status: SimulatedPaymentStatus;
-  /** Frozen EGP equivalent and demo FX rate; absent on legacy EGP records. */
+  status: PaymentStatus;
+  /** Frozen EGP equivalent and FX rate at the time money moved. */
   baseAmountMinor?: number;
   exchangeRate?: number;
   /** Refunds retain the currency and rate of the original payment. */
   originalPaymentId?: string;
   createdAt: string;
-  /** Always true — no real money ever moves in this development build. */
-  simulated: true;
+  /** How the money was received; online gateway entries come only from the provider callback. */
+  method: PaymentMethod;
+  note?: string;
+  recordedBy?: string | null;
 }
 
 export interface Hold {
@@ -148,6 +150,8 @@ export interface AuditEvent {
   at: string;
   action: string;
   detail: string;
+  reservationId?: string | null;
+  actor?: string | null;
 }
 
 export interface BookingSettings {

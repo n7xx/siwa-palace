@@ -1,0 +1,259 @@
+import { brandImageMetadata } from "@/lib/social-metadata";
+import { formatDate } from "@/lib/currency";
+import { useInterfaceCopy } from "@/lib/interface-copy";
+import { usePriceDisplay } from '@/lib/use-price-display';
+import { Button } from "@/components/ui/button";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/lib/backend/supabase-client";
+import { useStaffRole } from "@/lib/backend/roles";
+import { paymentStatusKey } from "@/lib/booking/payment-labels";
+import type { Currency } from "@/lib/types";
+import { useI18n, pick } from "@/lib/i18n";
+import { useBooking } from "@/lib/booking/db";
+import { assignRoom, canTransition, TRANSITIONS } from "@/lib/booking/engine";
+import { formatMinor, useBc } from "@/lib/booking/copy";
+import { PAYMENT_METHODS, type PaymentMethod, type PaymentRecord, type Reservation, type ReservationStatus } from "@/lib/booking/types";
+import { reservationFinance } from "@/lib/booking/finance";
+import { createRefundRecords } from "@/lib/booking/payment-currency";
+import { useStore } from "@/lib/store-context";
+import { CURRENCIES } from "@/lib/currency";
+import { useCurrencyCopy } from "@/lib/booking/currency-copy";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { Modal, inputCls, btnPrimary, btnOutline, useToast, Toast } from "@/components/admin/AdminUI";
+
+export const Route = createFileRoute("/_authenticated/admin/reservations")({
+  head: () => ({ meta: [
+      ...brandImageMetadata(),{"title": "Reservations — Siwa Palace owner workspace"}, {"name": "description", "content": "Review, confirm and manage Siwa Palace reservations."}, {"property": "og:title", "content": "Reservations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Review, confirm and manage Siwa Palace reservations."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+  
+  component: ReservationsPage,
+});
+
+const STATUSES: ReservationStatus[] = ["pending", "awaiting_payment", "confirmed", "cancelled", "expired", "payment_failed", "refund_pending", "refunded"];
+
+function ReservationsPage() {
+  const ui = useInterfaceCopy();
+  const { price } = usePriceDisplay(true);
+  const bc = useBc();
+  const { lang } = useI18n();
+  const { data, update } = useBooking();
+  const [q, setQ] = useState("");
+  const dc = useDashboardCopy();
+  const [status, setStatus] = useState("");
+  const [detail, setDetail] = useState<string | null>(null);
+  const { msg, show } = useToast();
+
+  const list = useMemo(
+    () =>
+      data.reservations
+        .filter((r) => !status || r.status === status)
+        .filter((r) => {
+          const needle = q.trim().toLowerCase();
+          return !needle || r.reference.toLowerCase().includes(needle) || r.guest.name.toLowerCase().includes(needle) || r.guest.email.includes(needle);
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [data.reservations, q, status],
+  );
+
+  const exportCsv = () => {
+    const rows = [
+      ["reference", "status", "guest", "email", "check_in", "check_out", "nights", "rooms", "total_egp_minor", "created_at"],
+      ...list.map((r) => [r.reference, r.status, r.guest.name, r.guest.email, r.checkIn, r.checkOut, String(r.nights), String(r.rooms), String(r.price.totalMinor), r.createdAt]),
+    ];
+    const csv = rows.map((row) => row.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "siwa-palace-reservations.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const sel = detail ? data.reservations.find((r) => r.id === detail) : null;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{bc("adm.res.title")}</h1>
+        <Button variant="ghost" onClick={exportCsv} className={btnOutline} disabled={list.length === 0}>{bc("adm.res.export")}</Button>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <input placeholder={bc("adm.res.search")} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls + " max-w-xs"} />
+        <select aria-label={bc("adm.res.filterStatus")} value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls + " w-auto"}>
+          <option value="">{bc("adm.res.all")}</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{bc(`bk.status.${s}`)}</option>)}
+        </select>
+      </div>
+
+      {list.length === 0 ? (
+        <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{bc("adm.res.empty")}</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto rounded-md border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary text-start">
+              <tr>
+                <th className="px-3 py-2 text-start">{bc("bk.conf.reference")}</th>
+                <th className="px-3 py-2 text-start">{bc("adm.res.guest")}</th>
+                <th className="px-3 py-2 text-start">{bc("adm.res.dates")}</th>
+                <th className="px-3 py-2 text-start">{bc("adm.res.filterStatus")}</th>
+                <th className="px-3 py-2 text-end">{bc("adm.res.total")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id} className="cursor-pointer border-t border-border hover:bg-secondary/50" onClick={() => setDetail(r.id)}>
+                  <td className="px-3 py-2 font-mono"><Button variant="link" className="h-auto p-0 font-mono" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>{r.reference}</Button></td>
+                  <td className="px-3 py-2">{r.guest.name}</td>
+                  <td className="px-3 py-2">{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</td>
+                  <td className="px-3 py-2">{bc(`bk.status.${r.status}`)}</td>
+                  <td className="px-3 py-2 text-end">{price(r.price.totalMinor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
+      <Toast message={msg} />
+    </div>
+  );
+}
+
+function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: () => void; show: (m: string) => void }) {
+  const { price } = usePriceDisplay(true);
+  const bc = useBc();
+  const { lang } = useI18n();
+  const { data, update } = useBooking();
+  const { data: site } = useStore(); const cc = useCurrencyCopy();
+  const role = useStaffRole();
+  const dc = useDashboardCopy();
+  const team = useTeam();
+  const [paymentCurrency, setPaymentCurrency] = useState<Currency>('EGP');
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState(res.notes);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setNotes(res.notes), [res.id, res.notes]);
+  const cat = data.categories.find((c) => c.id === res.categoryId);
+  const room = data.rooms.find((r) => r.id === res.roomId);
+  const payments = data.payments.filter((p) => p.reservationId === res.id);
+  const history = data.audit.filter((a) => a.reservationId === res.id);
+  const financial = reservationFinance(data, res);
+  const rate = paymentCurrency === 'EGP' ? 1 : site.settings.demoRates[paymentCurrency];
+
+  const save = async (fn: (r: Reservation) => Reservation, message: string) => {
+    setBusy(true);
+    const result = await update((d) => ({ ...d, reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)) }));
+    setBusy(false);
+    if (result.ok) show(message);
+  };
+  const setStatus = (to: ReservationStatus) => { if (canTransition(res.status, to)) void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`)); };
+  const assign = () => { const free = assignRoom(data, res); if (free) void save((r) => ({ ...r, roomId: free }), free); };
+
+  const recordPayment = async (e: FormEvent) => {
+    e.preventDefault();
+    const amountMinor = Math.round(Number(amount) * 100);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !Number.isFinite(rate) || rate <= 0) { show(cc('invalid')); return; }
+    const record: PaymentRecord = { id: crypto.randomUUID(), reservationId: res.id, kind: 'payment', amountMinor, currency: paymentCurrency,
+      baseAmountMinor: Math.max(1, Math.round(amountMinor / rate)), exchangeRate: rate, status: 'succeeded', method, note: note.trim(), createdAt: new Date().toISOString() };
+    setBusy(true);
+    const result = await update((d) => ({ ...d, payments: [...d.payments, record] }));
+    setBusy(false);
+    if (result.ok) { setAmount(''); setNote(''); show(dc('saved')); }
+  };
+  const recordRefund = async () => {
+    const records = createRefundRecords(data, res.id);
+    if (!records.length) return;
+    setBusy(true);
+    const result = await update((d) => ({ ...d, payments: [...d.payments, ...records.map(r => ({ ...r, id: crypto.randomUUID() }))] }));
+    setBusy(false);
+    if (result.ok) show(dc('refund_completed'));
+  };
+  const staffName = (id: string | null | undefined) => team.find(t => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc('unassigned'));
+
+  return (
+    <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+        <div><dt className="text-muted-foreground">{bc("adm.res.guest")}</dt><dd>{res.guest.name} · {res.guest.email} · {res.guest.phone}</dd></div>
+        <div><dt className="text-muted-foreground">{bc("adm.res.dates")}</dt><dd>{formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} ({res.nights})</dd></div>
+        <div><dt className="text-muted-foreground">{bc("bk.review.room")}</dt><dd>{cat ? pick(cat.name, lang) : "—"} × {res.rooms} · {res.adults + res.children} {bc('bk.search.guests')}</dd></div>
+        <div><dt className="text-muted-foreground">{bc("adm.res.room")}</dt><dd>{room ? room.label : "—"}</dd></div>
+        <div><dt className="text-muted-foreground">{bc("adm.res.total")}</dt><dd>{price(res.price.totalMinor)}</dd></div>
+        <div><dt className="text-muted-foreground">{bc("adm.res.paid")}</dt><dd>{price(financial.net)}</dd></div>
+        <div><dt className="text-muted-foreground">{dc("balance")}</dt><dd>{price(financial.outstanding)}</dd></div>
+        <div><dt className="text-muted-foreground">{dc("refunds")}</dt><dd>{price(financial.refunded)}</dd></div>
+        {res.guest.requests && <div className="sm:col-span-2"><dt className="text-muted-foreground">{bc('bk.details.requests')}</dt><dd className="whitespace-pre-wrap">{res.guest.requests}</dd></div>}
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">{cc("base")}</p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">{bc("adm.res.transition")}:</span>
+        {TRANSITIONS[res.status].map((to) => (
+          <Button variant="ghost" key={to} disabled={busy} onClick={() => setStatus(to)} className={btnOutline}>{bc(`bk.status.${to}`)}</Button>
+        ))}
+        {TRANSITIONS[res.status].length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        {!res.roomId ? (
+          <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>{bc("adm.res.assign")}</Button>
+        ) : (
+          <Button variant="ghost" disabled={busy} onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))} className={btnOutline}>{bc("adm.res.unassign")}</Button>
+        )}
+        <label className="text-sm">{dc('assignee')}<select value={res.assignedTo ?? ''} disabled={busy} onChange={e => void save(r => ({ ...r, assignedTo: e.target.value || null }), dc('saved'))} className={inputCls + ' mt-1 w-auto'}>
+          <option value="">{dc('unassigned')}</option>
+          {team.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          {res.assignedTo && !team.some(t => t.id === res.assignedTo) && <option value={res.assignedTo}>{staffName(res.assignedTo)}</option>}
+        </select></label>
+      </div>
+
+      <label className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground" htmlFor="res-notes">{dc("internalNotes")}</label>
+      <textarea id="res-notes" rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
+      <Button variant="ghost" disabled={busy || notes === res.notes} onClick={() => void save((r) => ({ ...r, notes }), dc('saved'))} className={btnOutline + ' mt-2'}>{dc('saveNotes')}</Button>
+
+      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">{bc("bk.manage.payments")}</h3>
+      {payments.length === 0 ? (
+        <p className="mt-1 text-sm text-muted-foreground">{bc("bk.manage.none")}</p>
+      ) : (
+        <ul className="mt-1 space-y-1 text-sm">
+          {payments.map((p) => (
+            <li key={p.id} className="flex flex-wrap justify-between gap-2"><span>{dc(p.kind)} · {dc(paymentStatusKey(p.status))} · {dc(p.method)}{p.note ? ` · ${p.note}` : ''}</span><span>{formatMinor(p.amountMinor, lang, p.currency)}</span></li>
+          ))}
+        </ul>
+      )}
+      {role.isAdmin ? <form onSubmit={(e) => void recordPayment(e)} className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end">
+        <label className="text-sm">{dc('amount')}<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} placeholder={(financial.outstanding * (rate || 1) / 100).toFixed(2)} className={inputCls + ' mt-1'} /></label>
+        <label className="text-sm">{cc('choose')}<select value={paymentCurrency} onChange={e => setPaymentCurrency(e.target.value as Currency)} className={inputCls + ' mt-1'}>{CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+        <label className="text-sm">{dc('method')}<select value={method} onChange={e => setMethod(e.target.value as PaymentMethod)} className={inputCls + ' mt-1'}>{PAYMENT_METHODS.map(m => <option key={m} value={m}>{dc(m)}</option>)}</select></label>
+        <label className="text-sm">{dc('note')}<input value={note} maxLength={500} onChange={e => setNote(e.target.value)} className={inputCls + ' mt-1'} /></label>
+        {paymentCurrency !== 'EGP' && <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">1 EGP = {rate || '—'} {paymentCurrency}</p>}
+        <div className="flex flex-wrap gap-2 sm:col-span-4">
+          <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary}>{dc('recordPayment')}</Button>
+          {financial.refundAvailable > 0 && financial.pendingRefund === 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => void recordRefund()} className={btnOutline}>{dc('recordRefund')}</Button>}
+        </div>
+      </form> : <p className="mt-2 text-xs text-muted-foreground">{dc('adminOnly')}</p>}
+
+      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">{dc('history')}</h3>
+      <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+        {history.map(h => <li key={h.id} className="flex justify-between gap-3"><span>{h.action.startsWith('status_') ? bc(`bk.status.${h.action.slice(7)}`) : h.action.replaceAll('_', ' ')} · {h.actor ? staffName(h.actor) : dc('guest')}</span><span>{new Date(h.at).toLocaleString(lang)}</span></li>)}
+      </ul>
+    </Modal>
+  );
+}
+
+/** Staff members the current user may see (admins see the whole team, staff see themselves). */
+function useTeam() {
+  const q = useQuery({ queryKey: ['team'], staleTime: 60_000, queryFn: async () => {
+    const roles = await supabase.from('user_roles').select('user_id');
+    if (roles.error) throw roles.error;
+    const ids = [...new Set(roles.data.map(r => r.user_id))];
+    if (!ids.length) return [];
+    const profiles = await supabase.from('profiles').select('id, full_name, email').in('id', ids);
+    if (profiles.error) throw profiles.error;
+    return profiles.data.map(p => ({ id: p.id, label: p.full_name || p.email }));
+  } });
+  return q.data ?? [];
+}

@@ -9,7 +9,7 @@ import type { ContentBlock, ContentStatus, FAQ } from "@/lib/types";
 import { Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL, inputCls, btnPrimary, btnOutline, btnDanger } from "@/components/admin/AdminUI";
 import { importedText } from '@/lib/booking-listing-copy';
 
-export const Route = createFileRoute("/admin/content")({
+export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Content & FAQs — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage content & faqs in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Content & FAQs — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage content & faqs in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

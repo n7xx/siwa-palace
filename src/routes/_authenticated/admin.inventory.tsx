@@ -14,7 +14,7 @@ import { Modal, LocalizedField, emptyL, inputCls, btnPrimary, btnOutline, btnDan
 import { importedText, useListingCopy } from '@/lib/booking-listing-copy';
 import { listedRoom } from '@/lib/booking-listing';
 
-export const Route = createFileRoute("/admin/inventory")({
+export const Route = createFileRoute("/_authenticated/admin/inventory")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Rooms & inventory — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage rooms & inventory in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Rooms & inventory — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage rooms & inventory in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

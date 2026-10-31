@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seedBookingData } from '@/lib/booking/seed';
+import { seedBookingData } from './fixtures/booking-fixture';
 import { quote, addCalendarDays, todayISO } from '@/lib/booking/engine';
 import { reservationPaymentState } from '@/lib/booking/payment-state';
 import { paymentQuote } from '@/lib/booking/payment-currency';
@@ -20,7 +20,7 @@ function setup(payment: PaymentKind, categoryId = 'cat-sample-double') {
     guest: { name: 'Test guest', email: 'guest@example.test', phone: '', country: '', arrivalTime: '', requests: '' },
     status: payment === 'pay_at_property' ? 'pending' : 'awaiting_payment', price: result.price,
     ratePlanSnapshot: { name: ratePlan.name, cancellation: ratePlan.cancellation, payment },
-    createdAt: '', updatedAt: '', notes: '', sample: true };
+    createdAt: '', updatedAt: '', notes: '' };
   data.reservations = [reservation]; data.payments = [];
   return { data, reservation, input };
 }
@@ -47,13 +47,13 @@ describe('Payment total versus online due for a two-night stay', () => {
     const { data, reservation } = setup('full_prepay');
     const rates = { EGP: 1, USD: 0.02, EUR: 0.018, GBP: 0.015 };
     data.payments.push({ id: 'failed', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(342000, 'EGP', rates), status: 'simulated_failed', simulated: true, createdAt: '' });
+      ...paymentQuote(342000, 'EGP', rates), status: 'failed', method: 'cash', createdAt: '' });
     expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(342000);
     data.payments.push({ id: 'partial', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(100000, 'USD', rates), status: 'simulated_success', simulated: true, createdAt: '' });
+      ...paymentQuote(100000, 'USD', rates), status: 'succeeded', method: 'cash', createdAt: '' });
     expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(242000);
     data.payments.push({ id: 'rest', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(242000, 'EGP', rates), status: 'simulated_success', simulated: true, createdAt: '' });
+      ...paymentQuote(242000, 'EGP', rates), status: 'succeeded', method: 'cash', createdAt: '' });
     const reloaded = JSON.parse(JSON.stringify(data));
     expect(reservationPaymentState(reloaded, reloaded.reservations[0])).toMatchObject({ state: 'paid',
       totalMinor: 342000, dueNowMinor: 0, paidMinor: 342000 });

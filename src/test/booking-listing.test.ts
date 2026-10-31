@@ -4,7 +4,7 @@ import { importListingBooking, importListingEditorial, listedRooms, listedRoomPh
 import { listingCopy, importedText } from '@/lib/booking-listing-copy';
 import { EXTRA_LANGUAGES, loadExtraLang } from '@/lib/locales';
 import { seedData } from '@/lib/store';
-import { seedBookingData } from '@/lib/booking/seed';
+import { seedBookingData } from './fixtures/booking-fixture';
 import { categoryAvailability } from '@/lib/booking/engine';
 
 describe('Owner supplied property content import',()=>{
