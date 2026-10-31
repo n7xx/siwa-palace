@@ -1,4 +1,5 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
+import { useOpsCopy } from "@/lib/ops-copy";
 import { Pencil, CircleCheck, Circle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
@@ -32,17 +33,19 @@ function InventoryPage() {
   const [editBlock, setEditBlock] = useState<InventoryBlock | null>(null);
   const { msg, show } = useToast();
 
-  const saveCat = (c: RoomCategory) => {
-    update((d) => ({ ...d, categories: d.categories.some((x) => x.id === c.id) ? d.categories.map((x) => (x.id === c.id ? c : x)) : [...d.categories, c] }));
-    setEditCat(null);
+  const o = useOpsCopy();
+  const done = (ok: boolean) => show(ok ? o("saved") : o("failedSave"));
+  const saveCat = async (c: RoomCategory) => {
+    const r = await update((d) => ({ ...d, categories: d.categories.some((x) => x.id === c.id) ? d.categories.map((x) => (x.id === c.id ? c : x)) : [...d.categories, c] }));
+    done(r.ok); if (r.ok) setEditCat(null);
   };
-  const saveRoom = (r: PhysicalRoom) => {
-    update((d) => ({ ...d, rooms: d.rooms.some((x) => x.id === r.id) ? d.rooms.map((x) => (x.id === r.id ? r : x)) : [...d.rooms, r] }));
-    setEditRoom(null);
+  const saveRoom = async (room: PhysicalRoom) => {
+    const r = await update((d) => ({ ...d, rooms: d.rooms.some((x) => x.id === room.id) ? d.rooms.map((x) => (x.id === room.id ? room : x)) : [...d.rooms, room] }));
+    done(r.ok); if (r.ok) setEditRoom(null);
   };
-  const saveBlock = (b: InventoryBlock) => {
-    update((d) => ({ ...d, blocks: [...d.blocks, b] }));
-    setEditBlock(null);
+  const saveBlock = async (b: InventoryBlock) => {
+    const r = await update((d) => ({ ...d, blocks: [...d.blocks, b] }));
+    done(r.ok); if (r.ok) setEditBlock(null);
   };
 
   return (
@@ -60,10 +63,10 @@ function InventoryPage() {
               <img src={c.photos[0] ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={importedText(c.name, lang)} className="mb-3 aspect-[16/7] w-full rounded-md object-cover"/>
               {!c.photos.length && <p className="mb-2 text-xs text-copper">{bc("bk.results.sample")} · {ui("Style reference, not the property")}</p>}
               <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{importedText(c.name, lang) || c.id}{c.sample && <span className="mt-1 block text-xs font-normal text-copper">{bc("bk.results.sample")}</span>}</p>
+                <p className="font-medium">{importedText(c.name, lang) || c.id}</p>
                 <div className="flex gap-2">
                   <Button variant="ghost" aria-label={bc("adm.inv.category")} title={bc("adm.inv.category")} className={btnOutline} onClick={() => setEditCat(c)}><Pencil size={16}/></Button>
-                  <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => saveCat({ ...c, active: !c.active })}>{c.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
+                  <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => void saveCat({ ...c, active: !c.active })}>{c.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
                 </div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{listedRoom(c.id) ? `${l(listedRoom(c.id)?.beds===2?'twoBeds':'threeBeds')} · ${l('roomNote')}` : `≤ ${c.maxOccupancy} · ${ui(c.beds)} · ${c.amenities.map(ui).join(', ')}`}</p>
@@ -75,7 +78,7 @@ function InventoryPage() {
       <section className="mt-10">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xl">{bc("adm.inv.rooms")}</h2>
-          <Button variant="ghost" className={btnPrimary} disabled={data.categories.length === 0} onClick={() => setEditRoom({ id: makeId("room"), categoryId: data.categories[0]?.id ?? "", label: "", active: true })}>{bc("adm.inv.addRoom")}</Button>
+          <Button variant="ghost" className={btnPrimary} disabled={data.categories.length === 0} onClick={() => setEditRoom({ id: makeId("room"), categoryId: data.categories[0]?.id ?? "", label: "", active: true, status: "in_service", notes: "" })}>{bc("adm.inv.addRoom")}</Button>
         </div>
         <ul className="mt-3 grid gap-3 sm:grid-cols-3">
           {data.rooms.map((r) => {
@@ -83,13 +86,15 @@ function InventoryPage() {
             return (
               <li key={r.id} className="rounded-md border border-border bg-card p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">{r.label}{r.sample && <span className="mt-1 block text-xs font-normal text-copper">{bc("bk.results.sample")}</span>}</p>
+                  <p className="font-medium">{r.label}</p>
                   <div className="flex gap-2">
                     <Button variant="ghost" aria-label={bc("adm.inv.label")} title={bc("adm.inv.label")} className={btnOutline} onClick={() => setEditRoom(r)}><Pencil size={16}/></Button>
-                    <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => saveRoom({ ...r, active: !r.active })}>{r.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
+                    <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => void saveRoom({ ...r, active: !r.active })}>{r.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{c ? importedText(c.name, lang) : r.categoryId}</p>
+                <p className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs ${(r.status ?? "in_service") === "in_service" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{o(`rs_${r.status ?? "in_service"}`)}</p>
+                {r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}
               </li>
             );
           })}
@@ -106,17 +111,17 @@ function InventoryPage() {
             const r = data.rooms.find((x) => x.id === b.roomId);
             return (
               <li key={b.id} className="flex items-center justify-between rounded-md border border-border bg-card px-4 py-2 text-sm">
-                <span>{r?.label ?? b.roomId}: {b.start} → {b.end} — {b.reason === "Sample · routine maintenance" ? ui(b.reason) : b.reason}</span>
-                <Button variant="ghost" className={btnDanger} onClick={() => { update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) })); show("✓"); }}><X size={16}/></Button>
+                <span>{r?.label ?? b.roomId}: {b.start} → {b.end} — {b.reason}</span>
+                <Button variant="ghost" className={btnDanger} onClick={async () => { const res = await update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) })); done(res.ok); }}><X size={16}/></Button>
               </li>
             );
           })}
         </ul>
       </section>
 
-      {editCat && <CategoryModal cat={editCat} onSave={saveCat} onClose={() => setEditCat(null)} />}
-      {editRoom && <RoomModal room={editRoom} onSave={saveRoom} onClose={() => setEditRoom(null)} />}
-      {editBlock && <BlockModal block={editBlock} onSave={saveBlock} onClose={() => setEditBlock(null)} />}
+      {editCat && <CategoryModal cat={editCat} onSave={(c) => void saveCat(c)} onClose={() => setEditCat(null)} />}
+      {editRoom && <RoomModal room={editRoom} onSave={(r) => void saveRoom(r)} onClose={() => setEditRoom(null)} />}
+      {editBlock && <BlockModal block={editBlock} onSave={(b) => void saveBlock(b)} onClose={() => setEditBlock(null)} />}
       <Toast message={msg} />
     </div>
   );
@@ -139,7 +144,7 @@ function CategoryModal({ cat, onSave, onClose }: { cat: RoomCategory; onSave: (c
         </div>
         <label className="block text-sm">{bc("adm.inv.amenities")}
           <input className={inputCls} value={c.amenities.map(ui).join(", ")} onChange={(e) => setC({ ...c, amenities: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>
-        <Button variant="ghost" className={btnPrimary} disabled={!c.name.en.trim() || !Number.isInteger(c.maxOccupancy) || c.maxOccupancy < 1 || c.maxOccupancy > 10} onClick={() => onSave(c)}>{bc("adm.rates.saved").replace(".", "") || "Save"}</Button>
+        <Button variant="ghost" className={btnPrimary} disabled={!c.name.en.trim() || !Number.isInteger(c.maxOccupancy) || c.maxOccupancy < 1 || c.maxOccupancy > 10} onClick={() => onSave(c)}>{o("save")}</Button>
       </div>
     </Modal>
   );
@@ -149,6 +154,7 @@ function RoomModal({ room, onSave, onClose }: { room: PhysicalRoom; onSave: (r: 
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useBooking();
+  const o = useOpsCopy();
   const [r, setR] = useState(room);
   return (
     <Modal title={bc("adm.inv.addRoom")} onClose={onClose}>
@@ -159,7 +165,14 @@ function RoomModal({ room, onSave, onClose }: { room: PhysicalRoom; onSave: (r: 
           <select className={inputCls} value={r.categoryId} onChange={(e) => setR({ ...r, categoryId: e.target.value })}>
             {data.categories.map((c) => <option key={c.id} value={c.id}>{importedText(c.name, lang) || c.id}</option>)}
           </select></label>
-        <Button variant="ghost" className={btnPrimary} disabled={!r.label.trim()} onClick={() => onSave(r)}>Save</Button>
+        <label className="block text-sm">{o("roomStatus")}
+          <select className={inputCls} value={r.status ?? "in_service"} onChange={(e) => setR({ ...r, status: e.target.value as NonNullable<PhysicalRoom["status"]> })}>
+            {(["in_service", "maintenance", "out_of_service"] as const).map((v) => <option key={v} value={v}>{o(`rs_${v}`)}</option>)}
+          </select>
+          {(r.status ?? "in_service") !== "in_service" && <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>}</label>
+        <label className="block text-sm">{o("roomNotes")}
+          <input className={inputCls} maxLength={500} value={r.notes ?? ""} onChange={(e) => setR({ ...r, notes: e.target.value })} /></label>
+        <Button variant="ghost" className={btnPrimary} disabled={!r.label.trim()} onClick={() => onSave(r)}>{o("save")}</Button>
       </div>
     </Modal>
   );
@@ -170,6 +183,7 @@ function BlockModal({ block, onSave, onClose }: { block: InventoryBlock; onSave:
   const bc = useBc();
   const { data } = useBooking();
   const [b, setB] = useState(block);
+  const o = useOpsCopy();
   const valid = b.start && b.end > b.start && b.reason.trim();
   return (
     <Modal title={bc("adm.inv.addBlock")} onClose={onClose}>
@@ -185,8 +199,8 @@ function BlockModal({ block, onSave, onClose }: { block: InventoryBlock; onSave:
             <input type="date" className={inputCls} value={b.end} onChange={(e) => setB({ ...b, end: e.target.value })} /></label>
         </div>
         <label className="block text-sm">{bc("adm.inv.reason")}
-          <input className={inputCls} value={b.reason === "Sample · routine maintenance" ? ui(b.reason) : b.reason} onChange={(e) => setB({ ...b, reason: e.target.value })} /></label>
-        <Button variant="ghost" className={btnPrimary} disabled={!valid} onClick={() => onSave(b)}>Save</Button>
+          <input className={inputCls} value={b.reason} onChange={(e) => setB({ ...b, reason: e.target.value })} /></label>
+        <Button variant="ghost" className={btnPrimary} disabled={!valid} onClick={() => onSave(b)}>{o("save")}</Button>
       </div>
     </Modal>
   );
