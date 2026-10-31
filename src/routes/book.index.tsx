@@ -20,7 +20,7 @@ import { useBc } from "@/lib/booking/copy";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown, FlaskConical } from "lucide-react";
+import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown } from "lucide-react";
 
 export const Route = createFileRoute("/book/")({
   head: () => ({
@@ -140,7 +140,6 @@ function BookPage() {
     <PageShell>
       <section className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
         <h1 className="mb-3 font-display text-4xl md:text-5xl">{bc('bk.search.title')}</h1>
-        <p className="mb-8 flex max-w-2xl items-start gap-2 text-xs leading-relaxed text-muted-foreground"><FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-copper" />{bc('bk.devBanner')}</p>
         {/* Search bar — one connected strip, like the big booking sites */}
         <form onSubmit={submit} noValidate className="stay-search rounded-lg border border-copper/50 bg-card">
           <div className="grid gap-px overflow-hidden rounded-md bg-border sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
