@@ -5,6 +5,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
+import { toast as sonner } from "sonner";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import type { GalleryItem } from "@/lib/types";
 import { importedText } from '@/lib/booking-listing-copy';
@@ -27,6 +30,19 @@ function AdminGallery() {
   const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
 
   const items = [...data.gallery].sort((a, b) => a.order - b.order);
+  const dc = useDashboardCopy();
+  const [uploading, setUploading] = useState(false);
+  const onUpload = async (file: File) => {
+    if (!editing) return;
+    setUploading(true);
+    try {
+      const url = await uploadSiteMedia(file);
+      setEditing(cur => cur ? { ...cur, url, isPlaceholder: false, type: file.type.startsWith('video/') ? 'video' : 'image' } : cur);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      sonner.error(msg === 'media_size' ? '10 MB max' : msg === 'media_type' ? 'JPG, PNG, WebP, AVIF, MP4, WebM' : dc('failed'));
+    } finally { setUploading(false); }
+  };
 
   const move = (id: string, dir: -1 | 1) => {
     const idx = items.findIndex((g) => g.id === id);
@@ -42,8 +58,8 @@ function AdminGallery() {
 
   const save = () => {
     if (!editing) return;
-    update((d) => ({ ...d, gallery: isNew ? [...d.gallery, editing] : d.gallery.map((g) => (g.id === editing.id ? editing : g)) }));
-    setEditing(null); toast.show(t("admin.settingsSaved"));
+    if (!editing.url) return;
+    void update((d) => ({ ...d, gallery: isNew ? [...d.gallery, editing] : d.gallery.map((g) => (g.id === editing.id ? editing : g)) })).then(ok => { if (ok) { setEditing(null); toast.show(t("admin.settingsSaved")); } });
   };
 
   return (
@@ -52,9 +68,6 @@ function AdminGallery() {
         <h1 className="font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
         <Button variant="ghost" className={btnPrimary} onClick={() => { setEditing({ id: crypto.randomUUID(), url: "", type: "image", category: "rooms", caption: emptyL(), alt: "", visible: true, order: items.length + 1, isPlaceholder: true }); setIsNew(true); }}>+ {t("admin.newGalleryItem")}</Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {ui("This demo uses media links only; file uploads are not available.")}
-      </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((g) => (
@@ -84,6 +97,9 @@ function AdminGallery() {
       {editing && (
         <Modal title={t("admin.newGalleryItem")} onClose={() => setEditing(null)}>
           <div className="space-y-4">
+            <label className="block text-sm">{dc('upload')}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" disabled={uploading} className={inputCls + ' mt-1'} onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUpload(f); e.target.value = ''; }} /></label>
+            {uploading && <p role="status" className="text-xs text-muted-foreground">{dc('uploading')}</p>}
+            {editing.url && editing.type === 'image' && <img src={editing.url} alt="" className="max-h-40 rounded-md object-cover" />}
             <label className="block text-sm">{t("admin.imageUrl")}<input className={inputCls} value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value, isPlaceholder: !e.target.value })} /></label>
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">{ui('Type')}
