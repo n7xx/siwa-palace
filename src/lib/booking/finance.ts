@@ -6,9 +6,9 @@ import { CURRENCIES } from '../currency';
 /** Only settled movements count as money; balances are calculated per booking. */
 export function reservationFinance(data: BookingData, reservation: Reservation) {
   const movements = data.payments.filter(p => p.reservationId === reservation.id);
-  const collected = movements.filter(p => p.kind === 'payment' && p.status === 'simulated_success').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
-  const refunded = movements.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_completed').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
-  const pendingRefund = movements.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_pending').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const collected = movements.filter(p => p.kind === 'payment' && p.status === 'succeeded').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const refunded = movements.filter(p => p.kind === 'refund' && p.status === 'refund_completed').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
+  const pendingRefund = movements.filter(p => p.kind === 'refund' && p.status === 'refund_pending').reduce((sum, p) => sum + paymentBaseMinor(p), 0);
   const net = collected - refunded;
   const active = BLOCKING_STATUSES.includes(reservation.status);
   return { collected, refunded, pendingRefund, net, outstanding: active ? Math.max(0, reservation.price.totalMinor - net) : 0,
@@ -21,9 +21,9 @@ export function financeByCurrency(data: BookingData) {
   const currencies = [...new Set([...CURRENCIES, ...data.payments.map(p => p.currency)])];
   return currencies.map(currency => {
     const rows = data.payments.filter(p => p.currency === currency);
-    const collected = rows.filter(p => p.kind === 'payment' && p.status === 'simulated_success').reduce((s, p) => s + p.amountMinor, 0);
-    const refunded = rows.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_completed').reduce((s, p) => s + p.amountMinor, 0);
-    const pendingRefund = rows.filter(p => p.kind === 'refund' && p.status === 'simulated_refund_pending').reduce((s, p) => s + p.amountMinor, 0);
+    const collected = rows.filter(p => p.kind === 'payment' && p.status === 'succeeded').reduce((s, p) => s + p.amountMinor, 0);
+    const refunded = rows.filter(p => p.kind === 'refund' && p.status === 'refund_completed').reduce((s, p) => s + p.amountMinor, 0);
+    const pendingRefund = rows.filter(p => p.kind === 'refund' && p.status === 'refund_pending').reduce((s, p) => s + p.amountMinor, 0);
     return { currency, collected, refunded, pendingRefund, net: collected - refunded };
   });
 }

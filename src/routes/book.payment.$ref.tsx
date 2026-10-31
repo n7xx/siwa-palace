@@ -78,7 +78,7 @@ function PaymentPage() {
         reservationId: cur.id,
         kind: "payment",
         ...quote,
-        status: outcome === "success" ? "simulated_success" : outcome === "failed" ? "simulated_failed" : "simulated_pending",
+        status: outcome === "success" ? "succeeded" : outcome === "failed" ? "failed" : "pending",
         createdAt: new Date().toISOString(),
         simulated: true,
       };

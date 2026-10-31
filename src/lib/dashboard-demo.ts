@@ -38,8 +38,8 @@ export function enrichBookingDemo(base: BookingData): BookingData {
       status: scenario.status, price, ratePlanSnapshot:{name:plan.name,cancellation:plan.cancellation,payment:plan.payment}, createdAt, updatedAt:createdAt, notes:'Fictional sample reservation · no real guest or money', sample:true };
     data.reservations.push(reservation);
     const amount = price.depositMinor || price.totalMinor;
-    data.payments.push({id:`demo-payment-${i+1}`,reservationId:id,kind:'payment',amountMinor:amount,currency:'EGP',status:scenario.paid?'simulated_success':scenario.status==='payment_failed'?'simulated_failed':'simulated_pending',createdAt,simulated:true});
-    if (scenario.refund || scenario.pending) data.payments.push({id:`demo-refund-${i+1}`,reservationId:id,kind:'refund',amountMinor:amount,currency:'EGP',status:scenario.refund?'simulated_refund_completed':'simulated_refund_pending',createdAt,simulated:true});
+    data.payments.push({id:`demo-payment-${i+1}`,reservationId:id,kind:'payment',amountMinor:amount,currency:'EGP',status:scenario.paid?'succeeded':scenario.status==='payment_failed'?'failed':'pending',createdAt,simulated:true});
+    if (scenario.refund || scenario.pending) data.payments.push({id:`demo-refund-${i+1}`,reservationId:id,kind:'refund',amountMinor:amount,currency:'EGP',status:scenario.refund?'refund_completed':'refund_pending',createdAt,simulated:true});
     data.audit.push({id:`demo-audit-${i+1}`,at:createdAt,action:`sample_${scenario.status}`,detail:reservation.reference});
   });
   const room = data.rooms.find(r => r.sample && r.categoryId.includes('triple'));

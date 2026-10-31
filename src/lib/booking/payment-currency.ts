@@ -24,13 +24,13 @@ export function paymentBaseMinor(payment: PaymentRecord): number {
 /** Refund each original charge in its own currency, with its frozen base value. */
 export function refundablePayments(data: BookingData, reservationId: string) {
   const payments = data.payments.filter(p => p.reservationId === reservationId);
-  const refunds = payments.filter(p => p.kind === 'refund' && ['simulated_refund_completed', 'simulated_refund_pending'].includes(p.status));
+  const refunds = payments.filter(p => p.kind === 'refund' && ['refund_completed', 'refund_pending'].includes(p.status));
   const legacy = new Map<string, { amount: number; base: number }>();
   for (const refund of refunds.filter(p => !p.originalPaymentId)) {
     const row = legacy.get(refund.currency) ?? { amount: 0, base: 0 };
     row.amount += refund.amountMinor; row.base += paymentBaseMinor(refund); legacy.set(refund.currency, row);
   }
-  return payments.filter(p => p.kind === 'payment' && p.status === 'simulated_success').flatMap(payment => {
+  return payments.filter(p => p.kind === 'payment' && p.status === 'succeeded').flatMap(payment => {
     const linked = refunds.filter(r => r.originalPaymentId === payment.id);
     const remaining = Math.max(0, payment.amountMinor - linked.reduce((sum, r) => sum + r.amountMinor, 0));
     const baseRemaining = Math.max(0, paymentBaseMinor(payment) - linked.reduce((sum, r) => sum + paymentBaseMinor(r), 0));
@@ -47,6 +47,6 @@ export function createRefundRecords(data: BookingData, reservationId: string): P
   return refundablePayments(data, reservationId).map(({ payment, amountMinor, baseAmountMinor }) => ({
     id: makeId('pay'), reservationId, kind: 'refund', amountMinor, currency: payment.currency,
     baseAmountMinor, exchangeRate: payment.exchangeRate ?? 1, originalPaymentId: payment.id,
-    status: 'simulated_refund_completed', createdAt: new Date().toISOString(), simulated: true,
+    status: 'refund_completed', createdAt: new Date().toISOString(), simulated: true,
   }));
 }

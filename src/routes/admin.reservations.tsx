@@ -161,7 +161,7 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
       const amount = summary.collected === 0 && cur.price.depositMinor > 0 ? Math.min(cur.price.depositMinor, summary.outstanding) : summary.outstanding;
       const record: PaymentRecord = {
         id: makeId("pay"), reservationId: cur.id, kind: "payment", ...paymentQuote(amount, isPaymentCurrency(paymentCurrency) ? paymentCurrency : "EGP", site.settings.demoRates),
-        status: outcome === "success" ? "simulated_success" : "simulated_failed", createdAt: new Date().toISOString(), simulated: true,
+        status: outcome === "success" ? "succeeded" : "failed", createdAt: new Date().toISOString(), simulated: true,
       };
       let st = cur.status;
       if (outcome === "success" && canTransition(cur.status, "confirmed")) st = "confirmed";

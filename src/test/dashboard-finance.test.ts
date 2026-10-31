@@ -19,8 +19,8 @@ describe('Integrated local dashboard',()=>{
  it('excludes failed and pending payments and only counts completed refunds',()=>{
   const data=enrichBookingDemo(seedBookingData());
   const summary=financeSummary(data);
-  expect(summary.collected).toBe(data.payments.filter(p=>p.kind==='payment'&&p.status==='simulated_success').reduce((s,p)=>s+p.amountMinor,0));
-  expect(summary.refunded).toBe(data.payments.filter(p=>p.kind==='refund'&&p.status==='simulated_refund_completed').reduce((s,p)=>s+p.amountMinor,0));
+  expect(summary.collected).toBe(data.payments.filter(p=>p.kind==='payment'&&p.status==='succeeded').reduce((s,p)=>s+p.amountMinor,0));
+  expect(summary.refunded).toBe(data.payments.filter(p=>p.kind==='refund'&&p.status==='refund_completed').reduce((s,p)=>s+p.amountMinor,0));
   expect(summary.pendingRefund).toBeGreaterThan(0);
   expect(summary.net).toBe(summary.collected-summary.refunded);
   const refunded=data.reservations.find(r=>r.status==='refunded');

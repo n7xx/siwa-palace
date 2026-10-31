@@ -36,11 +36,11 @@ export const dashboardText = {
   fees: ['Fees on active bookings','رسوم الحجوزات النشطة','Frais des réservations actives','Gebühren aktiver Buchungen','Commissioni prenotazioni attive','Cargos de reservas activas','Сборы активных бронирований'],
   payment: ['Payment','دفع','Paiement','Zahlung','Pagamento','Pago','Платёж'],
   refund: ['Refund','استرداد','Remboursement','Erstattung','Rimborso','Reembolso','Возврат'],
-  simulated_success: ['Settled · simulated','مكتمل · تجريبي','Réglé · simulé','Gebucht · simuliert','Completato · simulato','Completado · simulado','Проведён · симуляция'],
-  simulated_failed: ['Failed · simulated','فشل · تجريبي','Échec · simulé','Fehlgeschlagen · simuliert','Fallito · simulato','Fallido · simulado','Ошибка · симуляция'],
-  simulated_pending: ['Pending · simulated','قيد الانتظار · تجريبي','En attente · simulé','Ausstehend · simuliert','In attesa · simulato','Pendiente · simulado','Ожидается · симуляция'],
-  simulated_refund_pending: ['Refund pending · simulated','الاسترداد منتظر · تجريبي','Remboursement en attente · simulé','Erstattung ausstehend · simuliert','Rimborso in attesa · simulato','Reembolso pendiente · simulado','Возврат ожидается · симуляция'],
-  simulated_refund_completed: ['Refunded · simulated','تم الاسترداد · تجريبي','Remboursé · simulé','Erstattet · simuliert','Rimborsato · simulato','Reembolsado · simulado','Возвращён · симуляция'],
+  succeeded: ['Settled · simulated','مكتمل · تجريبي','Réglé · simulé','Gebucht · simuliert','Completato · simulato','Completado · simulado','Проведён · симуляция'],
+  failed: ['Failed · simulated','فشل · تجريبي','Échec · simulé','Fehlgeschlagen · simuliert','Fallito · simulato','Fallido · simulado','Ошибка · симуляция'],
+  pending: ['Pending · simulated','قيد الانتظار · تجريبي','En attente · simulé','Ausstehend · simuliert','In attesa · simulato','Pendiente · simulado','Ожидается · симуляция'],
+  refund_pending: ['Refund pending · simulated','الاسترداد منتظر · تجريبي','Remboursement en attente · simulé','Erstattung ausstehend · simuliert','Rimborso in attesa · simulato','Reembolso pendiente · simulado','Возврат ожидается · симуляция'],
+  refund_completed: ['Refunded · simulated','تم الاسترداد · تجريبي','Remboursé · simulé','Erstattet · simuliert','Rimborsato · simulato','Reembolsado · simulado','Возвращён · симуляция'],
 } satisfies Record<string, Tuple>;
 export type DashboardKey = keyof typeof dashboardText;
 export function useDashboardCopy() {

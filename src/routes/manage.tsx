@@ -107,7 +107,7 @@ function ManagePage() {
             ) : (
               <ul className="mt-2 space-y-1 text-sm">
                 {payments.map((p) => {
-                  const statusKey = p.status === "simulated_success" ? "bk.status.confirmed" : p.status === "simulated_failed" ? "bk.status.payment_failed" : "bk.status.awaiting_payment";
+                  const statusKey = p.status === "succeeded" ? "bk.status.confirmed" : p.status === "failed" ? "bk.status.payment_failed" : "bk.status.awaiting_payment";
                   return (
                   <li key={p.id} className="flex justify-between">
                     <span>{bc(statusKey)}</span>
