@@ -164,6 +164,8 @@ export interface AuditEvent {
   detail: string;
   reservationId?: string | null;
   actor?: string | null;
+  /** Structured old/new values (e.g. rescheduled dates). */
+  data?: Record<string, unknown>;
 }
 
 export interface BookingSettings {

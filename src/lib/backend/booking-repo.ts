@@ -60,7 +60,8 @@ const fromPayment = (p: PaymentRecord) => ({ id: p.id, reservation_id: p.reserva
   currency: p.currency, status: p.status, method: p.method, base_amount_minor: p.baseAmountMinor ?? p.amountMinor,
   exchange_rate: p.exchangeRate ?? 1, original_payment_id: p.originalPaymentId ?? null, note: p.note ?? '' });
 
-const toAudit = (a: Row<'audit_events'>): AuditEvent => ({ id: a.id, at: a.at, action: a.action, detail: a.detail, reservationId: a.reservation_id, actor: a.actor });
+const toAudit = (a: Row<'audit_events'>): AuditEvent => ({ id: a.id, at: a.at, action: a.action, detail: a.detail, reservationId: a.reservation_id, actor: a.actor,
+  data: (a.data && typeof a.data === 'object' && !Array.isArray(a.data) ? a.data : {}) as Record<string, unknown> });
 
 const toBookingSettings = (s: Row<'booking_settings'> | null): BookingSettings => s ? ({ baseCurrency: 'EGP', taxPercent: Number(s.tax_percent),
   serviceFeeMinor: Number(s.service_fee_minor), holdMinutes: s.hold_minutes, checkInTime: s.check_in_time, checkOutTime: s.check_out_time,
