@@ -47,6 +47,6 @@ export function createRefundRecords(data: BookingData, reservationId: string): P
   return refundablePayments(data, reservationId).map(({ payment, amountMinor, baseAmountMinor }) => ({
     id: makeId('pay'), reservationId, kind: 'refund', amountMinor, currency: payment.currency,
     baseAmountMinor, exchangeRate: payment.exchangeRate ?? 1, originalPaymentId: payment.id,
-    status: 'refund_completed', createdAt: new Date().toISOString(), simulated: true,
+    status: 'refund_completed', createdAt: new Date().toISOString(), method: payment.method,
   }));
 }
