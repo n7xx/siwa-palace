@@ -14,16 +14,716 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_events: {
+        Row: {
+          action: string
+          actor: string | null
+          at: string
+          detail: string
+          id: string
+          reservation_id: string | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          at?: string
+          detail?: string
+          id?: string
+          reservation_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          at?: string
+          detail?: string
+          id?: string
+          reservation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_settings: {
+        Row: {
+          check_in_time: string
+          check_out_time: string
+          contact_email: string
+          contact_phone: string
+          hold_minutes: number
+          id: boolean
+          service_fee_minor: number
+          tax_percent: number
+          updated_at: string
+        }
+        Insert: {
+          check_in_time?: string
+          check_out_time?: string
+          contact_email?: string
+          contact_phone?: string
+          hold_minutes?: number
+          id?: boolean
+          service_fee_minor?: number
+          tax_percent?: number
+          updated_at?: string
+        }
+        Update: {
+          check_in_time?: string
+          check_out_time?: string
+          contact_email?: string
+          contact_phone?: string
+          hold_minutes?: number
+          id?: boolean
+          service_fee_minor?: number
+          tax_percent?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      faqs: {
+        Row: {
+          answer: Json
+          created_at: string
+          id: string
+          question: Json
+          sort_order: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          answer?: Json
+          created_at?: string
+          id?: string
+          question?: Json
+          sort_order?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          answer?: Json
+          created_at?: string
+          id?: string
+          question?: Json
+          sort_order?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      gallery_items: {
+        Row: {
+          alt: string
+          caption: Json
+          category: string
+          created_at: string
+          id: string
+          is_placeholder: boolean
+          sort_order: number
+          type: string
+          updated_at: string
+          url: string
+          visible: boolean
+        }
+        Insert: {
+          alt?: string
+          caption?: Json
+          category?: string
+          created_at?: string
+          id?: string
+          is_placeholder?: boolean
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          url: string
+          visible?: boolean
+        }
+        Update: {
+          alt?: string
+          caption?: Json
+          category?: string
+          created_at?: string
+          id?: string
+          is_placeholder?: boolean
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          url?: string
+          visible?: boolean
+        }
+        Relationships: []
+      }
+      inventory_blocks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          end_date: string
+          id: string
+          reason: string
+          room_id: string
+          start_date: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          end_date: string
+          id?: string
+          reason?: string
+          room_id: string
+          start_date: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string
+          id?: string
+          reason?: string
+          room_id?: string
+          start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_blocks_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "physical_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount_minor: number
+          base_amount_minor: number
+          created_at: string
+          currency: string
+          exchange_rate: number
+          external_reference: string | null
+          id: string
+          kind: string
+          method: string
+          note: string
+          original_payment_id: string | null
+          recorded_by: string | null
+          reservation_id: string
+          status: string
+        }
+        Insert: {
+          amount_minor: number
+          base_amount_minor: number
+          created_at?: string
+          currency: string
+          exchange_rate: number
+          external_reference?: string | null
+          id?: string
+          kind: string
+          method?: string
+          note?: string
+          original_payment_id?: string | null
+          recorded_by?: string | null
+          reservation_id: string
+          status: string
+        }
+        Update: {
+          amount_minor?: number
+          base_amount_minor?: number
+          created_at?: string
+          currency?: string
+          exchange_rate?: number
+          external_reference?: string | null
+          id?: string
+          kind?: string
+          method?: string
+          note?: string
+          original_payment_id?: string | null
+          recorded_by?: string | null
+          reservation_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_original_payment_id_fkey"
+            columns: ["original_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      physical_rooms: {
+        Row: {
+          active: boolean
+          category_id: string
+          created_at: string
+          id: string
+          label: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          category_id: string
+          created_at?: string
+          id?: string
+          label?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          category_id?: string
+          created_at?: string
+          id?: string
+          label?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "physical_rooms_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "room_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string
+          country: string
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          phone: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string
+          country?: string
+          created_at?: string
+          email?: string
+          full_name?: string
+          id: string
+          phone?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string
+          country?: string
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rate_plans: {
+        Row: {
+          active: boolean
+          cancellation: string
+          category_id: string
+          created_at: string
+          deposit_percent: number
+          id: string
+          name: Json
+          nightly_rate_minor: number
+          payment: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          cancellation?: string
+          category_id: string
+          created_at?: string
+          deposit_percent?: number
+          id?: string
+          name?: Json
+          nightly_rate_minor?: number
+          payment?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          cancellation?: string
+          category_id?: string
+          created_at?: string
+          deposit_percent?: number
+          id?: string
+          name?: Json
+          nightly_rate_minor?: number
+          payment?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_plans_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "room_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      request_rate_limits: {
+        Row: {
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          hits?: number
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      reservations: {
+        Row: {
+          adults: number
+          assigned_to: string | null
+          category_id: string
+          check_in: string
+          check_out: string
+          children: number
+          client_request_id: string | null
+          created_at: string
+          guest_arrival_time: string
+          guest_country: string
+          guest_email: string
+          guest_name: string
+          guest_phone: string
+          guest_requests: string
+          guest_user_id: string | null
+          id: string
+          nights: number
+          notes: string
+          price: Json
+          rate_plan_id: string
+          rate_plan_snapshot: Json
+          reference: string
+          room_id: string | null
+          rooms: number
+          source: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          adults: number
+          assigned_to?: string | null
+          category_id: string
+          check_in: string
+          check_out: string
+          children?: number
+          client_request_id?: string | null
+          created_at?: string
+          guest_arrival_time?: string
+          guest_country?: string
+          guest_email: string
+          guest_name: string
+          guest_phone?: string
+          guest_requests?: string
+          guest_user_id?: string | null
+          id?: string
+          nights: number
+          notes?: string
+          price: Json
+          rate_plan_id: string
+          rate_plan_snapshot: Json
+          reference: string
+          room_id?: string | null
+          rooms: number
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          adults?: number
+          assigned_to?: string | null
+          category_id?: string
+          check_in?: string
+          check_out?: string
+          children?: number
+          client_request_id?: string | null
+          created_at?: string
+          guest_arrival_time?: string
+          guest_country?: string
+          guest_email?: string
+          guest_name?: string
+          guest_phone?: string
+          guest_requests?: string
+          guest_user_id?: string | null
+          id?: string
+          nights?: number
+          notes?: string
+          price?: Json
+          rate_plan_id?: string
+          rate_plan_snapshot?: Json
+          reference?: string
+          room_id?: string | null
+          rooms?: number
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "room_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_rate_plan_id_fkey"
+            columns: ["rate_plan_id"]
+            isOneToOne: false
+            referencedRelation: "rate_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "physical_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_categories: {
+        Row: {
+          active: boolean
+          amenities: string[]
+          beds: string
+          created_at: string
+          description: Json
+          id: string
+          max_occupancy: number
+          name: Json
+          photos: string[]
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          amenities?: string[]
+          beds?: string
+          created_at?: string
+          description?: Json
+          id?: string
+          max_occupancy?: number
+          name?: Json
+          photos?: string[]
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          amenities?: string[]
+          beds?: string
+          created_at?: string
+          description?: Json
+          id?: string
+          max_occupancy?: number
+          name?: Json
+          photos?: string[]
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      site_content: {
+        Row: {
+          body: Json
+          created_at: string
+          id: string
+          key: string
+          sort_order: number
+          status: string
+          title: Json
+          updated_at: string
+        }
+        Insert: {
+          body?: Json
+          created_at?: string
+          id?: string
+          key: string
+          sort_order?: number
+          status?: string
+          title?: Json
+          updated_at?: string
+        }
+        Update: {
+          body?: Json
+          created_at?: string
+          id?: string
+          key?: string
+          sort_order?: number
+          status?: string
+          title?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      site_settings: {
+        Row: {
+          cancellation_policy: Json
+          children_enabled: boolean
+          contact_address: string
+          contact_map_url: string
+          deposit_percent: number
+          display_rates: Json
+          id: boolean
+          max_occupancy_per_room: number
+          updated_at: string
+        }
+        Insert: {
+          cancellation_policy?: Json
+          children_enabled?: boolean
+          contact_address?: string
+          contact_map_url?: string
+          deposit_percent?: number
+          display_rates?: Json
+          id?: boolean
+          max_occupancy_per_room?: number
+          updated_at?: string
+        }
+        Update: {
+          cancellation_policy?: Json
+          children_enabled?: boolean
+          contact_address?: string
+          contact_map_url?: string
+          deposit_percent?: number
+          display_rates?: Json
+          id?: boolean
+          max_occupancy_per_room?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      staff_invitations: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          invited_by?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_staff_invitation: {
+        Args: { _email: string; _user_id: string }
+        Returns: undefined
+      }
+      consume_rate_limit: {
+        Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
+        Returns: boolean
+      }
+      create_public_reservation: {
+        Args: { p: Json }
+        Returns: {
+          out_created: boolean
+          out_reference: string
+        }[]
+      }
+      guest_cancel_reservation: {
+        Args: { p_email: string; p_reference: string }
+        Returns: string
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_staff: { Args: { _user_id: string }; Returns: boolean }
+      public_inventory_blocks: {
+        Args: never
+        Returns: {
+          end_date: string
+          id: string
+          room_id: string
+          start_date: string
+        }[]
+      }
+      public_occupancy: {
+        Args: never
+        Returns: {
+          category_id: string
+          check_in: string
+          check_out: string
+          room_id: string
+          rooms: number
+        }[]
+      }
+      reservation_transition_allowed: {
+        Args: { _from: string; _to: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "staff"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +850,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "staff"],
+    },
   },
 } as const
