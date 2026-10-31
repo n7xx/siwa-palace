@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 
 function AdminSettings() {
   const { t } = useI18n();
-  const { data, update, reset } = useStore();
+  const { data, update } = useStore();
   const toast = useToast();
   const [s, setS] = useState<Settings>(structuredClone(data.settings));
   useEffect(() => { setS(structuredClone(data.settings)); }, [data.settings]);
@@ -96,15 +96,6 @@ function AdminSettings() {
       <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="ghost" className={btnPrimary} onClick={save}>{t("common.save")}</Button>
         <Button variant="ghost" className="rounded-sm border border-input px-4 py-2 text-sm" onClick={exportJson}>{t("admin.export")}</Button>
-        {!confirmReset ? (
-          <Button variant="ghost" className="rounded-sm border border-destructive/50 px-4 py-2 text-sm text-destructive" onClick={() => setConfirmReset(true)}>{t("admin.resetDemo")}</Button>
-        ) : (
-          <span className="flex items-center gap-2 rounded-sm border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {t("admin.resetConfirm")}
-            <Button variant="ghost" className="font-semibold underline" onClick={() => { reset(); setS(structuredClone(data.settings)); setConfirmReset(false); toast.show(t("admin.settingsSaved")); }}>{t("common.confirm")}</Button>
-            <Button variant="ghost" className="underline" onClick={() => setConfirmReset(false)}>{t("common.cancel")}</Button>
-          </span>
-        )}
       </div>
       <Toast message={toast.msg} />
     </div>
