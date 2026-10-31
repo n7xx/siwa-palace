@@ -16,7 +16,7 @@ import {
   inputCls, btnPrimary, btnOutline, btnDanger,
 } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/rooms")({
+export const Route = createFileRoute("/_authenticated/admin/rooms")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Website rooms — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Website rooms — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage website rooms in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

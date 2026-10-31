@@ -8,7 +8,7 @@ import { CURRENCIES } from "@/lib/currency";
 import type { Settings } from "@/lib/types";
 import { LocalizedField, Toast, useToast, inputCls, btnPrimary } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/settings")({
+export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Settings — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Settings — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

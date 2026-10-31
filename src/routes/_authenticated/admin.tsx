@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import lightLogo from '@/assets/siwa-logo-light.png.asset.json';
 import darkLogo from '@/assets/siwa-logo-dark.png.asset.json';
 
-export const Route = createFileRoute('/admin')({ component: AdminLayout });
+export const Route = createFileRoute('/_authenticated/admin')({ component: AdminLayout });
 const NAV = [
   {to:'/admin',key:'admin.overview',icon:LayoutDashboard,group:'operations'},
   {to:'/admin/reservations',key:'adm.res.title',icon:CalendarCheck,group:'operations'},

@@ -18,7 +18,7 @@ import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { Modal, inputCls, btnPrimary, btnOutline, useToast, Toast } from "@/components/admin/AdminUI";
 
-export const Route = createFileRoute("/admin/reservations")({
+export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Reservations — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage reservations in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Reservations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage reservations in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   

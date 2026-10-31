@@ -14,7 +14,7 @@ import { CurrencyAccounts } from '@/components/admin/CurrencyAccounts';
 import { useCurrencyCopy } from '@/lib/booking/currency-copy';
 import { CURRENCIES } from '@/lib/currency';
 import { paymentBaseMinor } from '@/lib/booking/payment-currency';
-export const Route=createFileRoute('/admin/payments')({
+export const Route=createFileRoute('/_authenticated/admin/payments')({
   head: () => ({ meta: [
       ...brandImageMetadata(),{"title": "Simulated payments — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage simulated payments in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Simulated payments — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage simulated payments in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
   component:PaymentsPage});
