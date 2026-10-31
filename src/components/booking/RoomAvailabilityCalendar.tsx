@@ -72,7 +72,6 @@ export function RoomAvailabilityCalendar({ categoryId, checkIn, checkOut, rooms 
       {range?.from && <Button variant="ghost" size="sm" onClick={() => setRange(undefined)}><RotateCcw />{c("reset")}</Button>}
     </div>
     <p className="mt-2 text-sm text-muted-foreground">{pick(category.name, lang)} · {c("category")}</p>
-    <p className="mt-2 text-xs text-copper">{category.sample ? `${bc("bk.results.sample")} · ` : ""}{bc("bk.devBanner")}</p>
     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
       <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />{c("available")}</span>
       <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-destructive" />{c("booked")} / {c("occupied")}</span>
