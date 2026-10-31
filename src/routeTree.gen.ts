@@ -39,7 +39,6 @@ import { Route as AuthenticatedAdminRoomsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as BookConfirmationRefRouteImport } from './routes/book.confirmation.$ref'
-import { Route as BookPaymentRefRouteImport } from './routes/book.payment.$ref'
 import { Route as BookRoomCategoryIdRouteImport } from './routes/book.room.$categoryId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -198,11 +197,6 @@ const BookConfirmationRefRoute = BookConfirmationRefRouteImport.update({
   path: '/confirmation/$ref',
   getParentRoute: () => BookRoute,
 } as any)
-const BookPaymentRefRoute = BookPaymentRefRouteImport.update({
-  id: '/payment/$ref',
-  path: '/payment/$ref',
-  getParentRoute: () => BookRoute,
-} as any)
 const BookRoomCategoryIdRoute = BookRoomCategoryIdRouteImport.update({
   id: '/room/$categoryId',
   path: '/room/$categoryId',
@@ -238,7 +232,6 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
-  '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -269,7 +262,6 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
-  '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
 }
@@ -304,7 +296,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/book/confirmation/$ref': typeof BookConfirmationRefRoute
-  '/book/payment/$ref': typeof BookPaymentRefRoute
   '/book/room/$categoryId': typeof BookRoomCategoryIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
 }
@@ -339,7 +330,6 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/book/confirmation/$ref'
-    | '/book/payment/$ref'
     | '/book/room/$categoryId'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -370,7 +360,6 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/book/confirmation/$ref'
-    | '/book/payment/$ref'
     | '/book/room/$categoryId'
     | '/admin'
   id:
@@ -404,7 +393,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/users'
     | '/book/confirmation/$ref'
-    | '/book/payment/$ref'
     | '/book/room/$categoryId'
     | '/_authenticated/admin/'
   fileRoutesById: FileRoutesById
@@ -638,13 +626,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BookConfirmationRefRouteImport
       parentRoute: typeof BookRoute
     }
-    '/book/payment/$ref': {
-      id: '/book/payment/$ref'
-      path: '/payment/$ref'
-      fullPath: '/book/payment/$ref'
-      preLoaderRoute: typeof BookPaymentRefRouteImport
-      parentRoute: typeof BookRoute
-    }
     '/book/room/$categoryId': {
       id: '/book/room/$categoryId'
       path: '/room/$categoryId'
@@ -703,7 +684,6 @@ interface BookRouteChildren {
   BookCheckoutRoute: typeof BookCheckoutRoute
   BookIndexRoute: typeof BookIndexRoute
   BookConfirmationRefRoute: typeof BookConfirmationRefRoute
-  BookPaymentRefRoute: typeof BookPaymentRefRoute
   BookRoomCategoryIdRoute: typeof BookRoomCategoryIdRoute
 }
 
@@ -711,7 +691,6 @@ const BookRouteChildren: BookRouteChildren = {
   BookCheckoutRoute: BookCheckoutRoute,
   BookIndexRoute: BookIndexRoute,
   BookConfirmationRefRoute: BookConfirmationRefRoute,
-  BookPaymentRefRoute: BookPaymentRefRoute,
   BookRoomCategoryIdRoute: BookRoomCategoryIdRoute,
 }
 
