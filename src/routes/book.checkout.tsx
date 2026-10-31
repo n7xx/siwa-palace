@@ -75,7 +75,7 @@ function CheckoutPage() {
   const profile = useQuery({ ...guestProfileOptions(user?.id ?? 'signed-out'), enabled: !!user });
   const cc = useCalendarCopy();
   const { lang } = useI18n();
-  const { data: raw, refresh } = useBooking();
+  const { data: raw, refresh, ready } = useBooking();
   const submitReservation = useServerFn(createReservationFn);
   const rc = useReservationCopy();
   const [requestId] = useState(() => crypto.randomUUID());
@@ -114,6 +114,7 @@ function CheckoutPage() {
     setG(current => ({ ...current, name: current.name || profile.data?.full_name || '', email: current.email || user.email || '', phone: current.phone || profile.data?.phone || '', country: current.country || profile.data?.country || '' }));
   }, [user, profile.data]);
 
+  if (!ready) return <PageShell><p role="status" className="mx-auto max-w-2xl px-5 py-24 text-center text-muted-foreground">{rc('loading')}</p></PageShell>;
   if (!cat || !plan || !checkIn || !checkOut) {
     return (
       <PageShell>
