@@ -11,8 +11,13 @@
 - [x] Demo/"simulated" wording removed; integrations page shows real status; finance CSV export; 43 languages updated.
 - [x] Tests: 108 unit tests, 54 live database permission checks, browser end-to-end (booking, dashboard, roles, mobile).
 - [ ] Owner's admin account — waiting for the owner's email (one SQL line in docs/backend-reference/README.md).
-- [ ] CAPTCHA — waiting for Cloudflare Turnstile keys.
-- [ ] Online payments (Paymob) — waiting for sandbox credentials and authorization.
-- [ ] Booking confirmation emails — needs an email provider decision.
-- [ ] Staff rescheduling and staff-created bookings — not built yet.
-- [ ] Contact form messages are still not stored — not built yet.
+- [x] CAPTCHA built (fail-closed, single-use tokens) on booking + contact.
+- [ ] CAPTCHA live — waiting for Cloudflare Turnstile keys (TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY); forms refuse until then.
+- [x] Guest emails: templates, queue, dedupe, retries, delivery log, settings page.
+- [ ] Emails delivered — waiting for Resend key + verified sender (RESEND_API_KEY, EMAIL_FROM).
+- [x] Staff rescheduling (price preview, locked availability, history) and staff-created bookings.
+- [x] Contact messages stored + staff inbox.
+- [x] Room status (maintenance/out of service), min/max nights, seasonal prices.
+- [x] Security warnings: public definer functions removed/moved; server-only tables explicitly locked.
+- [ ] Real rooms and prices — waiting for the owner (no rooms or rates exist; nothing invented).
+- [ ] Online payments (Paymob) — excluded by the owner.
