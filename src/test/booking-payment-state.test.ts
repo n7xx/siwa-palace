@@ -47,13 +47,13 @@ describe('Payment total versus online due for a two-night stay', () => {
     const { data, reservation } = setup('full_prepay');
     const rates = { EGP: 1, USD: 0.02, EUR: 0.018, GBP: 0.015 };
     data.payments.push({ id: 'failed', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(342000, 'EGP', rates), status: 'failed', simulated: true, createdAt: '' });
+      ...paymentQuote(342000, 'EGP', rates), status: 'failed', method: 'cash', createdAt: '' });
     expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(342000);
     data.payments.push({ id: 'partial', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(100000, 'USD', rates), status: 'succeeded', simulated: true, createdAt: '' });
+      ...paymentQuote(100000, 'USD', rates), status: 'succeeded', method: 'cash', createdAt: '' });
     expect(reservationPaymentState(data, reservation).dueNowMinor).toBe(242000);
     data.payments.push({ id: 'rest', reservationId: reservation.id, kind: 'payment',
-      ...paymentQuote(242000, 'EGP', rates), status: 'succeeded', simulated: true, createdAt: '' });
+      ...paymentQuote(242000, 'EGP', rates), status: 'succeeded', method: 'cash', createdAt: '' });
     const reloaded = JSON.parse(JSON.stringify(data));
     expect(reservationPaymentState(reloaded, reloaded.reservations[0])).toMatchObject({ state: 'paid',
       totalMinor: 342000, dueNowMinor: 0, paidMinor: 342000 });

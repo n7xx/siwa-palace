@@ -21,29 +21,6 @@ const L = (en: string, ar: string): L7 => {
   return { en, ar, fr: row[0] ?? en, de: row[1] ?? en, it: row[2] ?? en, es: row[3] ?? en, ru: row[4] ?? en };
 };
 
-function _unusedEmpty(): BookingData {
-  return {
-    version: BOOKING_SCHEMA_VERSION,
-    categories: [],
-    rooms: [],
-    ratePlans: [],
-    blocks: [],
-    reservations: [],
-    payments: [],
-    holds: [],
-    settings: {
-      baseCurrency: "EGP",
-      taxPercent: 14,
-      serviceFeeMinor: 0,
-      holdMinutes: 30,
-      checkInTime: "14:00",
-      checkOutTime: "12:00",
-      contactEmail: "",
-      contactPhone: "",
-    },
-    audit: [],
-  };
-}
 
 
 import { emptyBookingData } from '@/lib/booking/seed';

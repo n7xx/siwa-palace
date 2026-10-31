@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { seedBookingData } from './fixtures/booking-fixture';
-import { enrichBookingDemo, enrichEditorialDemo } from '../lib/dashboard-demo';
+import { enrichBookingDemo } from './fixtures/booking-demo-fixture';
 import { financeSummary, reservationFinance } from '../lib/booking/finance';
 import { connectedSiteData, applySiteChanges } from '../lib/dashboard-data';
 import { seedData } from '../lib/store';
@@ -10,11 +10,7 @@ describe('Integrated local dashboard',()=>{
   const data=enrichBookingDemo(seedBookingData());
   expect(data.reservations.length).toBe(8);
   expect(enrichBookingDemo(data)).toEqual(data);
-  expect(data.payments.every(p=>p.simulated)).toBe(true);
   expect(data.reservations.every(r=>data.categories.some(c=>c.id===r.categoryId))).toBe(true);
-  const site=enrichEditorialDemo(seedData());
-  expect(enrichEditorialDemo(site)).toEqual(site);
-  expect(site.content.filter(c=>c.sample).every(c=>c.body.en.includes('fictional'))).toBe(true);
  });
  it('excludes failed and pending payments and only counts completed refunds',()=>{
   const data=enrichBookingDemo(seedBookingData());

@@ -22,9 +22,7 @@ import { Route as ManageRouteImport } from './routes/manage'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
-import { Route as AdminDevtoolsRouteImport } from './routes/admin.devtools'
 import { Route as AdminGalleryRouteImport } from './routes/admin.gallery'
 import { Route as AdminIntegrationsRouteImport } from './routes/admin.integrations'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
@@ -107,19 +105,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminBookingsRoute = AdminBookingsRouteImport.update({
-  id: '/bookings',
-  path: '/bookings',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminContentRoute = AdminContentRouteImport.update({
   id: '/content',
   path: '/content',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDevtoolsRoute = AdminDevtoolsRouteImport.update({
-  id: '/devtools',
-  path: '/devtools',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminGalleryRoute = AdminGalleryRouteImport.update({
@@ -220,9 +208,7 @@ export interface FileRoutesByFullPath {
   '/manage': typeof ManageRoute
   '/reset-password': typeof ResetPasswordRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/content': typeof AdminContentRoute
-  '/admin/devtools': typeof AdminDevtoolsRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
   '/admin/inventory': typeof AdminInventoryRoute
@@ -252,9 +238,7 @@ export interface FileRoutesByTo {
   '/manage': typeof ManageRoute
   '/reset-password': typeof ResetPasswordRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/content': typeof AdminContentRoute
-  '/admin/devtools': typeof AdminDevtoolsRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
   '/admin/inventory': typeof AdminInventoryRoute
@@ -288,9 +272,7 @@ export interface FileRoutesById {
   '/manage': typeof ManageRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/admin/bookings': typeof AdminBookingsRoute
   '/admin/content': typeof AdminContentRoute
-  '/admin/devtools': typeof AdminDevtoolsRoute
   '/admin/gallery': typeof AdminGalleryRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
   '/admin/inventory': typeof AdminInventoryRoute
@@ -324,9 +306,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/reset-password'
     | '/account'
-    | '/admin/bookings'
     | '/admin/content'
-    | '/admin/devtools'
     | '/admin/gallery'
     | '/admin/integrations'
     | '/admin/inventory'
@@ -356,9 +336,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/reset-password'
     | '/account'
-    | '/admin/bookings'
     | '/admin/content'
-    | '/admin/devtools'
     | '/admin/gallery'
     | '/admin/integrations'
     | '/admin/inventory'
@@ -391,9 +369,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/reset-password'
     | '/_authenticated/account'
-    | '/admin/bookings'
     | '/admin/content'
-    | '/admin/devtools'
     | '/admin/gallery'
     | '/admin/integrations'
     | '/admin/inventory'
@@ -525,25 +501,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/bookings': {
-      id: '/admin/bookings'
-      path: '/bookings'
-      fullPath: '/admin/bookings'
-      preLoaderRoute: typeof AdminBookingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/content': {
       id: '/admin/content'
       path: '/content'
       fullPath: '/admin/content'
       preLoaderRoute: typeof AdminContentRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/devtools': {
-      id: '/admin/devtools'
-      path: '/devtools'
-      fullPath: '/admin/devtools'
-      preLoaderRoute: typeof AdminDevtoolsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/gallery': {
@@ -680,9 +642,7 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteChildren {
-  AdminBookingsRoute: typeof AdminBookingsRoute
   AdminContentRoute: typeof AdminContentRoute
-  AdminDevtoolsRoute: typeof AdminDevtoolsRoute
   AdminGalleryRoute: typeof AdminGalleryRoute
   AdminIntegrationsRoute: typeof AdminIntegrationsRoute
   AdminInventoryRoute: typeof AdminInventoryRoute
@@ -695,9 +655,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminBookingsRoute: AdminBookingsRoute,
   AdminContentRoute: AdminContentRoute,
-  AdminDevtoolsRoute: AdminDevtoolsRoute,
   AdminGalleryRoute: AdminGalleryRoute,
   AdminIntegrationsRoute: AdminIntegrationsRoute,
   AdminInventoryRoute: AdminInventoryRoute,
