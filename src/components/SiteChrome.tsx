@@ -1,0 +1,312 @@
+import { useInterfaceCopy } from "@/lib/interface-copy";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, ArrowUp, MapPin, Mail, Phone, Instagram, Facebook, Menu, X, Sun, Moon, House, BedDouble, CalendarDays, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { LanguagePickerDialog } from "@/components/LanguagePickerDialog";
+import { CURRENCIES } from "@/lib/currency";
+import { useStore } from "@/lib/store-context";
+import { useCopy, type CopyKey } from "@/lib/site-copy";
+import { useBc } from "@/lib/booking/copy";
+import darkLogo from "@/assets/siwa-logo-white-text.png";
+import lightLogo from "@/assets/siwa-logo-light.png.asset.json";
+import { useTheme } from "@/lib/theme";
+import type { Currency } from "@/lib/types";
+import { listingRecord, useListingCopy } from '@/lib/booking-listing-copy';
+import { AccountControl } from '@/components/AccountControl';
+import { BookingJourney } from '@/components/booking/BookingJourney';
+
+const selectCls =
+  "rounded-md border border-current/20 bg-transparent px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring [&>option]:bg-card [&>option]:text-foreground";
+
+function ThemeToggle() {
+  const { dark, toggle } = useTheme();
+  const c = useCopy();
+  const label = c(dark ? "theme.light" : "theme.dark");
+  return <Button variant="ghost" size="icon" onClick={toggle} aria-label={label} title={label} className="h-11 w-11 shrink-0 rounded-lg border border-current/25 text-current hover:bg-current/10 hover:text-current">
+    {dark ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
+  </Button>;
+}
+
+export function BrandLogo({ className }: { className: string }) {
+  const ui = useInterfaceCopy();
+  return <span className={`inline-grid shrink-0 place-items-center ${className}`}>
+    <img src={lightLogo.url} alt={ui('Siwa Palace')} className="h-full w-full object-contain dark:hidden" width={80} height={80} />
+    <img src={darkLogo} alt={ui('Siwa Palace')} className="hidden h-full w-full object-contain dark:block" width={80} height={80} />
+  </span>;
+}
+
+export function LanguageSwitcher() {
+  return <LanguagePickerDialog />;
+}
+
+export function CurrencySwitcher() {
+  const ui = useInterfaceCopy();
+  const { currency, setCurrency } = useI18n();
+  const c = useCopy();
+  return (
+    <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={selectCls} aria-label={c("common.currency")}>
+      {CURRENCIES.map((cur) => (
+        <option key={cur} value={cur}>{ui(cur)}</option>
+      ))}
+    </select>
+  );
+}
+
+export const NAV: { to: "/" | "/rooms" | "/destination" | "/gallery" | "/about" | "/faq" | "/contact"; key: CopyKey }[] = [
+  { to: "/", key: "nav.home" },
+  { to: "/rooms", key: "nav.stay" },
+  { to: "/destination", key: "nav.destination" },
+  { to: "/gallery", key: "nav.gallery" },
+  { to: "/about", key: "nav.about" },
+  { to: "/faq", key: "nav.faq" },
+  { to: "/contact", key: "nav.contact" },
+];
+
+export function Header({ overlay = false }: { overlay?: boolean }) {
+  const ui = useInterfaceCopy();
+  const c = useCopy();
+  const bc = useBc();
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const measure = () => document.documentElement.style.setProperty('--site-header-height', `${header.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setOpen(false); menuButton.current?.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 40);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
+  const transparent = overlay && !scrolled && !open;
+  return (
+    <header
+      ref={headerRef}
+      className={`site-header fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+        transparent ? "header-overlay text-ink-foreground" : "border-b border-border bg-background/95 text-foreground backdrop-blur-xl"
+      }`}
+    >
+      <div className="header-utilities hidden border-b border-current/15 lg:block">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-8">
+          <span className="flex min-w-0 items-center gap-2 text-xs opacity-85"><MapPin size={14} className="shrink-0 text-copper" aria-hidden /><span className="truncate">{c('hero.eyebrow')}</span></span>
+          <div className="flex shrink-0 items-center gap-1"><AccountControl /><Button asChild variant="ghost" className="h-auto min-h-9 max-w-44 whitespace-normal px-3 text-xs text-current hover:bg-current/10 hover:text-current"><Link to="/manage"><CalendarDays aria-hidden />{bc('bk.manage.title')}</Link></Button><div className="ms-3 flex items-center gap-2 border-s border-current/15 ps-3"><LanguageSwitcher /><CurrencySwitcher /><ThemeToggle /></div></div>
+        </div>
+      </div>
+      <div className="header-main mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-8 lg:px-8">
+        <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={ui('Siwa Palace')}>
+          <BrandLogo className="h-12 w-12 lg:h-14 lg:w-14" />
+          <span className="flex min-w-0 flex-col leading-none">
+            <span className="truncate font-display text-2xl font-semibold">{ui('Siwa Palace')}</span>
+            <span className="mt-1 truncate text-[10px] uppercase opacity-70">{ui('Ecolodges Houses')}</span>
+          </span>
+        </Link>
+
+        <nav className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 lg:flex xl:gap-x-5" aria-label={c('nav.menu')}>
+          {NAV.map((n) => (
+            <Button key={n.to} asChild variant="ghost" className="header-nav-link h-auto min-h-10 rounded-md px-1 py-2 text-current hover:text-current">
+            <Link to={n.to} activeOptions={{ exact: n.to === '/' }}>
+              {n.to === '/' && <House aria-hidden />}
+              {c(n.key)}
+            </Link></Button>
+          ))}
+        </nav>
+
+        <div className="hidden shrink-0 items-center lg:flex">
+          <Button asChild variant="hospitality" className="h-auto min-h-12 max-w-48 whitespace-normal px-5 py-3 text-sm"><Link to="/book">
+            {c("nav.enquire")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
+          </Link></Button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
+        <AccountControl compact />
+        <ThemeToggle />
+        <Button ref={menuButton} variant="ghost" size="icon" className="h-11 w-11 border border-current/30 bg-transparent text-current hover:bg-current/10 lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-navigation" aria-label={open ? c("nav.close") : c("nav.menu")}>
+          {open ? <X aria-hidden /> : <Menu aria-hidden />}
+        </Button>
+        </div>
+      </div>
+
+      {open && (
+        <div id="mobile-navigation" className="max-h-[calc(100svh-190px)] overflow-y-auto border-t border-border bg-background px-5 pb-8 pt-4 text-foreground lg:hidden">
+          <nav className="flex flex-col" aria-label={c('nav.menu')}>
+            {NAV.map((n) => (
+              <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === '/' }} onClick={() => setOpen(false)} className="border-b border-border py-3 font-display text-2xl data-[status=active]:text-copper">
+                {c(n.key)}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <LanguageSwitcher />
+            <CurrencySwitcher />
+          </div>
+          <Button asChild variant="hospitality" className="mt-6 h-12 w-full"><Link to="/book" onClick={() => setOpen(false)}>
+            {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+          </Link></Button>
+          <Link to="/manage" onClick={() => setOpen(false)} className="mt-3 block text-center text-sm uppercase tracking-[0.16em] opacity-80">{bc("bk.manage.title")}</Link>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export const SOCIAL = [
+  { label: "Instagram", href: "https://www.instagram.com/siwa_palace/" },
+  { label: "Facebook", href: "https://www.facebook.com/siwapalace/" },
+];
+
+function MobileBottomNav() {
+  const c = useCopy();
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  const items = [
+    { to: "/", key: "nav.home", icon: House },
+    { to: "/rooms", key: "nav.stay", icon: BedDouble },
+    { to: "/book", key: "nav.enquire", icon: CalendarDays },
+    { to: "/about", key: "nav.about", icon: Info },
+    { to: "/contact", key: "nav.contact", icon: Phone },
+  ] as const;
+  return <nav className="mobile-bottom-nav md:hidden" aria-label={c("nav.menu")}>
+    {items.map(({to, key, icon: Icon}, i) => {
+      const active = to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+      return <Button key={to} asChild variant="ghost" className={`mobile-nav-item ${i === 2 ? "mobile-nav-book" : ""}`}>
+        <Link to={to} aria-label={c(key)} aria-current={active ? "page" : undefined} title={c(key)}>
+          <span className="mobile-nav-symbol"><Icon size={21} strokeWidth={1.7} aria-hidden /></span>
+          <span className="mobile-nav-label">{c(key)}</span>
+        </Link>
+      </Button>;
+    })}
+  </nav>;
+}
+
+export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) {
+  const ui = useInterfaceCopy();
+  const l = useListingCopy();
+  const c = useCopy();
+  const bc = useBc();
+  const { data } = useStore();
+  const ct = data.settings.contact;
+  const footerLink = "inline-flex min-h-11 items-center gap-2 text-sm text-footer-muted transition-colors hover:text-footer-accent focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent";
+  return (
+    <footer className="bg-footer text-footer-foreground [&_select>option]:bg-footer [&_select>option]:text-footer-foreground">
+      {showBookingCta && <div className="mx-auto max-w-7xl px-5 lg:px-8">
+        <div className="flex flex-col justify-between gap-6 border-b border-footer-border py-10 md:flex-row md:items-center md:py-12">
+          <div>
+            <h2 className="font-display text-3xl leading-tight md:text-4xl">{c("footer.plan")}</h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-footer-muted">{c("footer.planNote")}</p>
+          </div>
+          <Button asChild variant="outline" className="h-12 shrink-0 rounded-lg border-footer-accent bg-transparent px-6 text-footer-accent hover:bg-footer-accent hover:text-footer"><Link to="/book">{c("nav.enquire")}<ArrowUpRight aria-hidden className="rtl:-scale-x-100"/></Link></Button>
+        </div>
+      </div>}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-x-10 gap-y-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:px-8">
+        <div className="sm:col-span-2 lg:col-span-4">
+          <Link to="/" aria-label={ui('Siwa Palace')} className="inline-flex items-center gap-4">
+            <img src={darkLogo} alt="" width={80} height={80} className="h-20 w-20 object-contain" />
+            <div>
+              <p className="font-display text-3xl">{ui('Siwa Palace')}</p>
+              <p className="mt-1 text-xs uppercase text-footer-muted">{ui('Ecolodges Houses')}</p>
+            </div>
+          </Link>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-footer-muted">{c("footer.tagline")}</p>
+          <div className="mt-6 flex gap-3" aria-label={c("footer.follow")}>
+            {SOCIAL.map((s, i) => <Button key={s.label} asChild variant="outline" size="icon" className="size-11 rounded-full border-footer-border bg-transparent text-footer-foreground hover:border-footer-accent hover:bg-footer-accent/10 hover:text-footer-accent"><a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={ui(s.label)} title={ui(s.label)}>{i === 0 ? <Instagram aria-hidden size={19}/> : <Facebook aria-hidden size={19}/>}</a></Button>)}
+          </div>
+        </div>
+        <nav className="lg:col-span-2" aria-label={c("footer.explore")}>
+          <h2 className="text-sm font-semibold">{c("footer.explore")}</h2>
+          <ul className="mt-3">
+            {NAV.filter(n => n.to !== '/faq' && n.to !== '/contact').map((n) => (
+              <li key={n.to}><Link to={n.to} className={footerLink}>{c(n.key)}</Link></li>
+            ))}
+          </ul>
+        </nav>
+        <nav className="lg:col-span-3" aria-label={c("footer.guest")}>
+          <h2 className="text-sm font-semibold">{c("footer.guest")}</h2>
+          <ul className="mt-3">
+            <li><Link to="/book" className={footerLink}>{c("nav.enquire")}</Link></li>
+            <li><Link to="/manage" className={footerLink}>{bc("bk.manage.title")}</Link></li>
+            <li><Link to="/faq" className={footerLink}>{c("nav.faq")}</Link></li>
+            <li><Link to="/contact" className={footerLink}>{c("nav.contact")}</Link></li>
+          </ul>
+        </nav>
+        <div className="min-w-0 lg:col-span-3">
+          <h2 className="text-sm font-semibold">{c("contact.title")}</h2>
+          <ul className="mt-3 space-y-3">
+            <li className="flex items-start gap-3 pt-3 text-sm leading-relaxed text-footer-muted"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-footer-accent"/><span>{ct.address === listingRecord('address').en ? l('address') : ct.address || c("contact.locationBody")}</span></li>
+            {ct.phone && <li><a href={`tel:${ct.phone}`} className={footerLink}><Phone aria-hidden className="size-4 shrink-0 text-footer-accent"/><bdi>{ct.phone}</bdi></a></li>}
+            {ct.email && <li><a href={`mailto:${ct.email}`} className={`${footerLink} break-all`}><Mail aria-hidden className="size-4 shrink-0 text-footer-accent"/><bdi>{ct.email}</bdi></a></li>}
+          </ul>
+        </div>
+      </div>
+      <div className="mx-auto max-w-7xl px-5 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-footer-border py-5">
+          <div className="flex flex-wrap items-center gap-3" aria-label={c("footer.preferences")}><LanguageSwitcher/><CurrencySwitcher/><ThemeToggle/></div>
+          <Button variant="ghost" onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})} className="text-footer-muted hover:bg-footer-accent/10 hover:text-footer-accent">{c("footer.backTop")}<ArrowUp aria-hidden size={16}/></Button>
+        </div>
+        <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">{c("footer.imagery")}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
+          <span>© {new Date().getFullYear()} {ui('Siwa Palace')}. {c("footer.rights")}</span>
+          <Link to="/admin" className="inline-flex min-h-11 items-center gap-2 hover:text-footer-accent">{c("footer.owner")}<ArrowUpRight aria-hidden size={14} className="rtl:-scale-x-100"/></Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function PageShell({ children, overlay = false, footerBookingCta = true }: { children: React.ReactNode; overlay?: boolean; footerBookingCta?: boolean }) {
+  const path = useRouterState({ select: state => state.location.pathname });
+  const booking = path === '/book' || path.startsWith('/book/');
+  return (
+    <div className="public-page-shell flex min-h-screen flex-col">
+      <Header overlay={overlay} />
+      <main className={`flex-1 ${overlay ? "" : "pt-[var(--site-header-height)]"}`}>{booking && <BookingJourney />}{children}</main>
+      <Footer showBookingCta={booking ? false : footerBookingCta} />
+      <MobileBottomNav />
+    </div>
+  );
+}
+
+/** Editorial page header used on interior pages. */
+export function PageIntro({ eyebrow, title, lead, image }: { eyebrow?: string; title: string; lead?: string; image?: { src: string; alt: string } }) {
+  if (image) {
+    return (
+      <section className="interior-hero relative -mt-[var(--site-header-height)] flex min-h-[62vh] items-end overflow-hidden bg-ink text-ink-foreground">
+        <img src={image.src} alt={image.alt} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
+        <div className="hero-overlay absolute inset-0" />
+        <div className="relative mx-auto w-full max-w-7xl px-5 pb-14 pt-40 lg:px-8">
+          {eyebrow && <p className="animate-fade-up text-xs uppercase tracking-[0.3em] text-sand">{eyebrow}</p>}
+          <h1 className="animate-fade-up-late mt-3 max-w-3xl font-display text-5xl font-medium leading-[1.05] md:text-7xl">{title}</h1>
+          {lead && <p className="animate-fade-up-latest mt-5 max-w-2xl text-base opacity-85 md:text-lg">{lead}</p>}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="mx-auto max-w-7xl px-5 pb-10 pt-16 lg:px-8">
+      {eyebrow && <p className="text-xs uppercase tracking-[0.3em] text-copper">{eyebrow}</p>}
+      <h1 className="mt-3 max-w-3xl font-display text-5xl font-medium leading-[1.05] md:text-6xl">{title}</h1>
+      {lead && <p className="mt-5 max-w-2xl text-lg text-muted-foreground">{lead}</p>}
+    </section>
+  );
+}

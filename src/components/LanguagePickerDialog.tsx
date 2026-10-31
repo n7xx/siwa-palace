@@ -1,0 +1,58 @@
+import { useState } from "react";
+import { Check, Globe } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ALL_LANGUAGES, useI18n, type SiteLang } from "@/lib/i18n";
+import { useCopy } from "@/lib/site-copy";
+import { useInterfaceCopy } from "@/lib/interface-copy";
+
+const SUGGESTED: SiteLang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
+
+function Flag({ code }: { code: string }) {
+  return <img src={`https://flagcdn.com/${code}.svg`} alt="" width={22} height={22} loading="lazy"
+    className="size-[22px] shrink-0 rounded-full border border-border object-cover" />;
+}
+
+function LanguageOption({ code, label, flag, active, onPick }: { code: SiteLang; label: string; flag: string; active: boolean; onPick: (c: SiteLang) => void }) {
+  return <Button variant="ghost" type="button" lang={code} onClick={() => onPick(code)} aria-current={active ? "true" : undefined}
+    className={`flex min-h-12 w-full items-center justify-start gap-3 rounded-lg px-3 text-start text-sm transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring ${active ? "bg-secondary font-medium text-copper" : ""}`}>
+    <Flag code={flag} />
+    <span className="min-w-0 flex-1 truncate">{label}</span>
+    {active && <Check className="size-4 shrink-0 text-copper" aria-hidden />}
+  </Button>;
+}
+
+/** Booking-style language window with suggested and full language lists. */
+export function LanguagePickerDialog({ className = "" }: { className?: string }) {
+  const { lang, setLang } = useI18n();
+  const c = useCopy();
+  const ui = useInterfaceCopy();
+  const [open, setOpen] = useState(false);
+  const current = ALL_LANGUAGES.find((l) => l.code === lang) ?? ALL_LANGUAGES.find((l) => l.code === 'en');
+  if (!current) return null;
+  const pickLang = (code: SiteLang) => { setLang(code); setOpen(false); };
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild>
+      <Button type="button" variant="ghost" aria-label={c("common.language")} title={c("common.language")}
+        className={`h-11 gap-2 rounded-lg border border-current/25 px-2.5 text-xs text-current hover:bg-current/10 hover:text-current ${className}`}>
+        <Flag code={current.flag} /><span className="max-w-24 truncate">{current.label}</span>
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[88svh] max-w-5xl overflow-y-auto siwa-scrollbar">
+      <DialogHeader><DialogTitle className="flex items-center gap-2 font-display text-2xl"><Globe className="size-5 text-copper" aria-hidden />{c("common.language")}</DialogTitle></DialogHeader>
+      <section aria-label={ui("Suggested")}>
+        <h3 className="mb-2 text-sm font-semibold">{ui("Suggested")}</h3>
+        <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
+          {SUGGESTED.map((code) => { const l = ALL_LANGUAGES.find((x) => x.code === code); return l ? <LanguageOption key={code} {...l} active={lang === code} onPick={pickLang} /> : null; })}
+        </div>
+      </section>
+      <section aria-label={ui("All languages")} className="mt-4">
+        <h3 className="mb-2 text-sm font-semibold">{ui("All languages")}</h3>
+        <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
+          {ALL_LANGUAGES.map((l) => <LanguageOption key={l.code} {...l} active={lang === l.code} onPick={pickLang} />)}
+        </div>
+      </section>
+      <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">{ui("Machine translation note")}</p>
+    </DialogContent>
+  </Dialog>;
+}

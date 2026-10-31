@@ -1,0 +1,116 @@
+import { brandImageMetadata } from "@/lib/social-metadata";
+import { useInterfaceCopy } from "@/lib/interface-copy";
+import { Button } from "@/components/ui/button";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useI18n, pick } from "@/lib/i18n";
+import { useStore } from "@/lib/store-context";
+import { PlaceholderImage } from "@/components/PlaceholderImage";
+import type { GalleryItem } from "@/lib/types";
+import { importedText } from '@/lib/booking-listing-copy';
+import { Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL, inputCls, btnPrimary, btnOutline, btnDanger } from "@/components/admin/AdminUI";
+
+export const Route = createFileRoute("/admin/gallery")({
+  head: () => ({ meta: [
+      ...brandImageMetadata(),{"title": "Gallery — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage gallery in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Gallery — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage gallery in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+  
+  component: AdminGallery,
+});
+
+function AdminGallery() {
+  const ui = useInterfaceCopy();
+  const { t, lang } = useI18n();
+  const { data, update } = useStore();
+  const toast = useToast();
+  const [editing, setEditing] = useState<GalleryItem | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
+
+  const items = [...data.gallery].sort((a, b) => a.order - b.order);
+
+  const move = (id: string, dir: -1 | 1) => {
+    const idx = items.findIndex((g) => g.id === id);
+    const j = idx + dir;
+    if (j < 0 || j >= items.length) return;
+    const arr = [...items];
+    const a = arr[idx], b = arr[j];
+    if (!a || !b) return;
+    arr[idx] = b; arr[j] = a;
+    const reordered = arr.map((g, i) => ({ ...g, order: i + 1 }));
+    update((d) => ({ ...d, gallery: reordered }));
+  };
+
+  const save = () => {
+    if (!editing) return;
+    update((d) => ({ ...d, gallery: isNew ? [...d.gallery, editing] : d.gallery.map((g) => (g.id === editing.id ? editing : g)) }));
+    setEditing(null); toast.show(t("admin.settingsSaved"));
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
+        <Button variant="ghost" className={btnPrimary} onClick={() => { setEditing({ id: crypto.randomUUID(), url: "", type: "image", category: "rooms", caption: emptyL(), alt: "", visible: true, order: items.length + 1, isPlaceholder: true }); setIsNew(true); }}>+ {t("admin.newGalleryItem")}</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {ui("This demo uses media links only; file uploads are not available.")}
+      </p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((g) => (
+          <div key={g.id} className="overflow-hidden rounded-md border border-border bg-card">
+            <div className="aspect-video">
+              {g.url && !g.isPlaceholder ? (
+                g.type === "video" ? <video src={g.url} className="h-full w-full object-cover" preload="metadata" muted /> : <img src={g.url} alt={importedText(g.caption, lang)} className="h-full w-full object-cover" />
+              ) : (
+                <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
+              )}
+            </div>
+            <div className="p-3">
+              <p className="text-sm font-medium">{importedText(g.caption, lang) || "—"}</p>
+              <p className="text-xs capitalize text-muted-foreground">{ui(g.category)} · #{g.order} · {g.visible ? t("admin.visible") : "—"}</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Button variant="ghost" className={btnOutline} onClick={() => move(g.id, -1)} aria-label={ui('Move up')}>↑</Button>
+                <Button variant="ghost" className={btnOutline} onClick={() => move(g.id, 1)} aria-label={ui('Move down')}>↓</Button>
+                <Button variant="ghost" className={btnOutline} onClick={() => update((d) => ({ ...d, gallery: d.gallery.map((x) => x.id === g.id ? { ...x, visible: !x.visible } : x) }))}>{g.visible ? "👁" : "○"}</Button>
+                <Button variant="ghost" className={btnOutline} onClick={() => { setEditing(structuredClone(g)); setIsNew(false); }}>{t("common.edit")}</Button>
+                <Button variant="ghost" className={btnDanger} onClick={() => setToDelete(g)}>{t("common.delete")}</Button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {editing && (
+        <Modal title={t("admin.newGalleryItem")} onClose={() => setEditing(null)}>
+          <div className="space-y-4">
+            <label className="block text-sm">{t("admin.imageUrl")}<input className={inputCls} value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value, isPlaceholder: !e.target.value })} /></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">{ui('Type')}
+                <select className={inputCls} value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as "image" | "video" })}>
+                  <option value="image">{ui('Image')}</option><option value="video">{ui('Video')}</option>
+                </select></label>
+              <label className="text-sm">{t("admin.category")}
+                <select className={inputCls} value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })}>
+                  {["hero", "experience", "about-story", "architecture", "rooms", "grounds", "surroundings"].map((c) => (
+                    <option key={c} value={c}>{ui(c)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="block text-sm">{ui('Alt text')}<input className={inputCls} value={editing.alt} onChange={(e) => setEditing({ ...editing, alt: e.target.value })} /></label>
+            <LocalizedField label={t("admin.caption")} value={editing.caption} onChange={(v) => setEditing({ ...editing, caption: v })} />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.visible} onChange={(e) => setEditing({ ...editing, visible: e.target.checked })} />{t("admin.visible")}</label>
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>{t("common.cancel")}</Button>
+              <Button variant="ghost" className={btnPrimary} onClick={save}>{t("common.save")}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {toDelete && <ConfirmDialog message={t("admin.deleteConfirm")} onCancel={() => setToDelete(null)} onConfirm={() => { update((d) => ({ ...d, gallery: d.gallery.filter((g) => g.id !== toDelete.id) })); setToDelete(null); }} />}
+      <Toast message={toast.msg} />
+    </div>
+  );
+}

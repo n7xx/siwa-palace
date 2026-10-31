@@ -1,0 +1,112 @@
+import { brandImageMetadata } from "@/lib/social-metadata";
+import { Button } from "@/components/ui/button";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import { useStore } from "@/lib/store-context";
+import { CURRENCIES } from "@/lib/currency";
+import type { Settings } from "@/lib/types";
+import { LocalizedField, Toast, useToast, inputCls, btnPrimary } from "@/components/admin/AdminUI";
+
+export const Route = createFileRoute("/admin/settings")({
+  head: () => ({ meta: [
+      ...brandImageMetadata(),{"title": "Settings — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:title", "content": "Settings — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage settings in the local Siwa Palace demonstration workspace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+  
+  component: AdminSettings,
+});
+
+function AdminSettings() {
+  const { t } = useI18n();
+  const { data, update, reset } = useStore();
+  const toast = useToast();
+  const [s, setS] = useState<Settings>(structuredClone(data.settings));
+  useEffect(() => { setS(structuredClone(data.settings)); }, [data.settings]);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const save = () => {
+    if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100 || s.depositPercent < 0 || s.depositPercent > 100 || Object.values(s.demoRates).some(v => !Number.isFinite(v) || v <= 0)) return;
+    update((d) => ({ ...d, settings: s }));
+    toast.show(t("admin.settingsSaved"));
+  };
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "siwa-palace-demo-data.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const num = (v: string) => (v === "" ? 0 : Number(v));
+
+  return (
+    <div className="max-w-3xl">
+      <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
+
+      <section className="mt-6 rounded-md border border-border bg-card p-5">
+        <h2 className="font-semibold">{t("admin.demoRates")}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">{t("common.demoRatesNote")}</p>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {CURRENCIES.map((c) => (
+            <label key={c} className="text-sm">{c}
+              <input type="number" step="0.0001" min={0} className={inputCls} value={s.demoRates[c]}
+                onChange={(e) => setS({ ...s, demoRates: { ...s.demoRates, [c]: num(e.target.value) } })} /></label>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-md border border-border bg-card p-5">
+          <label className="text-sm font-medium">{t("admin.taxPercent")}
+            <input type="number" min={0} max={100} className={`${inputCls} mt-1`} value={s.taxPercent} onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })} /></label>
+        </div>
+        <div className="rounded-md border border-border bg-card p-5">
+          <label className="text-sm font-medium">{t("admin.depositPercent")}
+            <input type="number" min={0} max={100} className={`${inputCls} mt-1`} value={s.depositPercent} onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })} /></label>
+        </div>
+        <div className="rounded-md border border-border bg-card p-5">
+          <label className="text-sm font-medium">{t("admin.checkInTime")}
+            <input type="time" className={`${inputCls} mt-1`} value={s.checkInTime} onChange={(e) => setS({ ...s, checkInTime: e.target.value })} /></label>
+        </div>
+        <div className="rounded-md border border-border bg-card p-5">
+          <label className="text-sm font-medium">{t("admin.checkOutTime")}
+            <input type="time" className={`${inputCls} mt-1`} value={s.checkOutTime} onChange={(e) => setS({ ...s, checkOutTime: e.target.value })} /></label>
+        </div>
+        <label className="flex items-center gap-2 rounded-md border border-border bg-card p-5 text-sm">
+          <input type="checkbox" checked={s.childrenEnabled} onChange={(e) => setS({ ...s, childrenEnabled: e.target.checked })} />
+          {t("common.children")}
+        </label>
+      </section>
+
+      <section className="mt-4 rounded-md border border-border bg-card p-5">
+        <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">{t("contact.phone")}<input className={inputCls} value={s.contact.phone} onChange={(e) => setS({ ...s, contact: { ...s.contact, phone: e.target.value } })} /></label>
+          <label className="text-sm">{t("contact.email")}<input type="email" className={inputCls} value={s.contact.email} onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })} /></label>
+          <label className="text-sm">{t("contact.address")}<input className={inputCls} value={s.contact.address} onChange={(e) => setS({ ...s, contact: { ...s.contact, address: e.target.value } })} /></label>
+          <label className="text-sm">{t("contact.map")} URL<input className={inputCls} value={s.contact.mapUrl} onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })} /></label>
+        </div>
+      </section>
+
+      <section className="mt-4 rounded-md border border-border bg-card p-5">
+        <LocalizedField label={t("admin.cancellationPolicy")} multiline value={s.cancellationPolicy} onChange={(v) => setS({ ...s, cancellationPolicy: v })} />
+      </section>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button variant="ghost" className={btnPrimary} onClick={save}>{t("common.save")}</Button>
+        <Button variant="ghost" className="rounded-sm border border-input px-4 py-2 text-sm" onClick={exportJson}>{t("admin.export")}</Button>
+        {!confirmReset ? (
+          <Button variant="ghost" className="rounded-sm border border-destructive/50 px-4 py-2 text-sm text-destructive" onClick={() => setConfirmReset(true)}>{t("admin.resetDemo")}</Button>
+        ) : (
+          <span className="flex items-center gap-2 rounded-sm border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {t("admin.resetConfirm")}
+            <Button variant="ghost" className="font-semibold underline" onClick={() => { reset(); setS(structuredClone(data.settings)); setConfirmReset(false); toast.show(t("admin.settingsSaved")); }}>{t("common.confirm")}</Button>
+            <Button variant="ghost" className="underline" onClick={() => setConfirmReset(false)}>{t("common.cancel")}</Button>
+          </span>
+        )}
+      </div>
+      <Toast message={toast.msg} />
+    </div>
+  );
+}

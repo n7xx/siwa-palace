@@ -1,0 +1,143 @@
+import { brandImageMetadata } from "@/lib/social-metadata";
+import { usePriceDisplay } from '@/lib/use-price-display';
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { PageShell } from "@/components/SiteChrome";
+import { useI18n, pick } from "@/lib/i18n";
+import { useBooking } from "@/lib/booking/db";
+import { canTransition, makeId } from "@/lib/booking/engine";
+import { formatMinor, useBc } from "@/lib/booking/copy";
+import { Button } from "@/components/ui/button";
+import { GuestPropertyBackdrop } from '@/components/GuestPropertyBackdrop';
+import { ArrowRight, CalendarDays, Hash, Mail, Search, Printer, X, BedDouble, Info } from 'lucide-react';
+import { useCopy } from '@/lib/site-copy';
+
+export const Route = createFileRoute("/manage")({
+  head: () => ({
+    meta: [
+      ...brandImageMetadata(),
+      { title: "Manage your booking — Siwa Palace" },
+      { name: "description", content: "View and manage a reservation stored in this browser. Development version." },
+      { property: "og:title", content: "Manage your booking — Siwa Palace" },
+      { property: "og:description", content: "View a locally stored Siwa Palace reservation." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: ManagePage,
+});
+
+function ManagePage() {
+  const { price } = usePriceDisplay();
+  const bc = useBc();
+  const c = useCopy();
+  const { lang } = useI18n();
+  const { data, update } = useBooking();
+  const [ref, setRef] = useState("");
+  const [email, setEmail] = useState("");
+  const [found, setFound] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+
+  const lookup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const r = data.reservations.find(
+      (x) => x.reference.toUpperCase() === ref.trim().toUpperCase() && x.guest.email === email.trim().toLowerCase(),
+    );
+    setFound(r ? r.id : null);
+    setError(!r);
+  };
+
+  const res = found ? data.reservations.find((r) => r.id === found) : null;
+  const cat = res ? data.categories.find((c) => c.id === res.categoryId) : null;
+  const payments = res ? data.payments.filter((p) => p.reservationId === res.id) : [];
+
+  const cancel = () => {
+    if (!res) return;
+    update((d) => ({
+      ...d,
+      reservations: d.reservations.map((r) =>
+        r.id === res.id && canTransition(r.status, "cancelled")
+          ? { ...r, status: "cancelled" as const, updatedAt: new Date().toISOString() }
+          : r,
+      ),
+      audit: [...d.audit, { id: makeId("audit"), at: new Date().toISOString(), action: "guest_cancel", detail: res.reference }],
+    }));
+  };
+
+  const field = "public-form-field ps-11";
+  const label = "mb-2 block text-sm font-medium";
+
+  return (
+    <PageShell footerBookingCta={false}>
+      <section className="relative isolate overflow-hidden bg-ink text-ink-foreground">
+        <GuestPropertyBackdrop />
+        <div className="relative mx-auto max-w-6xl px-5 py-12 lg:px-8 lg:py-16"><p className="mb-4 flex items-center gap-2 text-xs text-sand"><CalendarDays size={16} aria-hidden />{c('hero.eyebrow')}</p><h1 className="max-w-3xl font-display text-4xl sm:text-5xl">{bc("bk.manage.title")}</h1></div>
+      </section>
+      <section className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:px-8 lg:py-16">
+        <aside className="order-2 min-w-0 lg:order-none"><span className="mb-5 grid size-12 place-items-center rounded-lg bg-secondary/50 text-primary"><CalendarDays size={24} aria-hidden /></span><p className="max-w-md text-lg leading-relaxed">{bc("bk.manage.lookup")}</p><p className="mt-5 flex max-w-md items-start gap-3 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground"><Info className="mt-0.5 size-4 shrink-0 text-copper" aria-hidden />{bc("bk.manage.localOnly")}</p><Button asChild variant="link" className="mt-5 h-auto justify-start whitespace-normal px-0"><Link to="/book">{c('nav.enquire')}<ArrowRight className="rtl:rotate-180" aria-hidden /></Link></Button></aside>
+        <div className="order-1 min-w-0 lg:order-none">
+        <form onSubmit={lookup} className="grid gap-5 border-t border-copper pt-6">
+          <div><label className={label} htmlFor="m-ref">{bc("bk.manage.reference")}</label>
+            <div className="relative"><Hash className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground" aria-hidden /><input id="m-ref" autoCapitalize="characters" autoComplete="off" required value={ref} onChange={(e) => setRef(e.target.value)} className={`${field} font-mono`} /></div></div>
+          <div><label className={label} htmlFor="m-email">{bc("bk.manage.email")}</label>
+            <div className="relative"><Mail className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground" aria-hidden /><input id="m-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></div></div>
+          <Button type="submit" variant="hospitality" className="h-auto min-h-12 justify-between whitespace-normal px-5 py-3">
+            <span className="flex items-center gap-2"><Search aria-hidden />{bc("bk.manage.find")}</span><ArrowRight className="rtl:rotate-180" aria-hidden />
+          </Button>
+          {error && <p role="alert" className="text-sm text-destructive">{bc("bk.manage.notFound")}</p>}
+        </form>
+
+        {res && (
+          <div className="mt-8 overflow-hidden rounded-lg border border-border bg-card p-5 sm:p-6">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-5">
+              <h2 className="min-w-0 break-all font-mono text-xl">{res.reference}</h2>
+              <span className="max-w-40 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium">{bc(`bk.status.${res.status}`)}</span>
+            </div>
+            {cat?.photos[0] && <div className="mt-5 grid grid-cols-[80px_minmax(0,1fr)] items-center gap-4"><img src={cat.photos[0]} alt={pick(cat.name, lang)} className="aspect-square w-20 rounded-md object-cover" /><div className="min-w-0"><BedDouble aria-hidden className="size-4 text-copper" /><h3 className="mt-2 font-display text-2xl">{pick(cat.name, lang)}</h3></div></div>}
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted-foreground">{bc("bk.review.room")}</dt><dd>{cat ? pick(cat.name, lang) : "—"}</dd></div>
+              <div><dt className="text-muted-foreground">{bc("bk.review.dates")}</dt><dd>{res.checkIn} → {res.checkOut}</dd></div>
+              <div><dt className="text-muted-foreground">{bc("bk.review.total")}</dt><dd className="font-semibold">{price(res.price.totalMinor)}</dd></div>
+              <div><dt className="text-muted-foreground">{bc("bk.review.terms")}</dt><dd>{res.ratePlanSnapshot.cancellation === "flexible" ? bc("bk.rate.flexible") : bc("bk.rate.nonRefundable")}</dd></div>
+            </dl>
+
+            <h3 className="mt-6 text-xs font-medium text-muted-foreground">{bc("bk.manage.payments")}</h3>
+            {payments.length === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">{bc("bk.manage.none")}</p>
+            ) : (
+              <ul className="mt-2 space-y-1 text-sm">
+                {payments.map((p) => {
+                  const statusKey = p.status === "simulated_success" ? "bk.status.confirmed" : p.status === "simulated_failed" ? "bk.status.payment_failed" : "bk.status.awaiting_payment";
+                  return (
+                  <li key={p.id} className="flex justify-between">
+                    <span>{bc(statusKey)}</span>
+                    <span>{formatMinor(p.amountMinor, lang, p.currency)}</span>
+                  </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              {(res.status === "awaiting_payment" || res.status === "payment_failed") && (
+                <Button asChild variant="hospitality" className="h-auto px-5 py-2.5 text-[13px] font-medium uppercase"><Link to="/book/payment/$ref" params={{ ref: res.reference }}>
+                  {bc("bk.manage.payNow")}
+                </Link></Button>
+              )}
+              {canTransition(res.status, "cancelled") && res.ratePlanSnapshot.cancellation === "flexible" && (
+                <Button type="button" variant="outline" onClick={cancel} className="h-auto min-h-11 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"><X aria-hidden />{bc("bk.manage.cancel")}</Button>
+              )}
+              {(!canTransition(res.status, "cancelled") || res.ratePlanSnapshot.cancellation === "non_refundable") && (
+                <p className="text-xs text-muted-foreground">{bc("bk.manage.notCancellable")}</p>
+              )}
+              <Button type="button" variant="outline" onClick={() => window.print()} className="h-auto min-h-11 whitespace-normal"><Printer aria-hidden />{bc("bk.conf.print")}</Button>
+            </div>
+          </div>
+        )}
+        </div>
+      </section>
+    </PageShell>
+  );
+}
+
+// regen
