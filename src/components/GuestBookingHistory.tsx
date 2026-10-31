@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { listMyReservations } from '@/lib/booking/reservations.functions';
+import { rememberGuestLookup } from '@/lib/booking/guest-lookup';
 import { filterBookings, type HistoryFilter } from '@/lib/booking/guest-history';
 import { todayISO } from '@/lib/booking/engine';
 import { useI18n, pick } from '@/lib/i18n';
@@ -40,7 +41,7 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
         <div className="grid gap-5 p-5 sm:grid-cols-[100px_minmax(0,1fr)]">
           {category?.photo ? <img src={category.photo} alt={pick(category.name, lang)} loading="lazy" className="aspect-[4/3] w-full rounded-md object-cover sm:aspect-square" /> : <span className="grid aspect-square place-items-center rounded-md bg-secondary"><BedDouble aria-hidden className="size-7 text-primary" /></span>}
           <div className="min-w-0"><h3 className="font-display text-2xl">{category ? pick(category.name, lang) : bc('bk.review.room')}</h3><p className="mt-2 text-sm text-muted-foreground">{formatDate(reservation.checkIn, lang)} → {formatDate(reservation.checkOut, lang)}</p><p className="mt-1 text-xs text-muted-foreground">{reservation.nights} {bc('bk.results.nights')} · {reservation.adults + reservation.children} {bc('bk.search.guests')} · {reservation.rooms} {bc('bk.search.rooms')}</p>
-            <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs text-muted-foreground">{bc('bk.review.total')}</p><p className="mt-1 font-display text-2xl">{price(reservation.price.totalMinor)}</p>{!terminal && payment.state !== 'invalid' && <p className="mt-1 text-xs text-muted-foreground">{bc('bk.review.balance')}: {price(payment.outstandingMinor)}</p>}</div><Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal"><Link to="/book/confirmation/$ref" params={{ ref: reservation.reference }}>{ac('viewBooking')}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button></div>
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs text-muted-foreground">{bc('bk.review.total')}</p><p className="mt-1 font-display text-2xl">{price(reservation.price.totalMinor)}</p>{!terminal && payment.state !== 'invalid' && <p className="mt-1 text-xs text-muted-foreground">{bc('bk.review.balance')}: {price(payment.outstandingMinor)}</p>}</div><Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal"><Link to="/book/confirmation/$ref" params={{ ref: reservation.reference }} onClick={() => rememberGuestLookup(reservation.reference, reservation.guest.email)}>{ac('viewBooking')}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button></div>
           </div>
         </div>
       </li>;
