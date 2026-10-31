@@ -121,7 +121,7 @@ function AdminRooms() {
             {rooms.map((r) => (
               <tr key={r.id} className="border-t border-border">
                 <td className="px-3 py-2 font-mono text-xs">{r.id}</td>
-                <td className="px-3 py-2">{importedText(r.name, lang)}{r.sample && <span className="mt-1 block text-xs text-muted-foreground">{dc("sample")}</span>}</td>
+                <td className="px-3 py-2">{importedText(r.name, lang)}</td>
                 <td className="px-3 py-2">{t(`rooms.${r.category}`)}</td>
                 <td className="px-3 py-2">{r.capacity}</td>
                 <td className="px-3 py-2">{r.inventory}</td>

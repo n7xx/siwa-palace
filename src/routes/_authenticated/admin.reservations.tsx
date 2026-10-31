@@ -98,7 +98,7 @@ function ReservationsPage() {
             <tbody>
               {list.map((r) => (
                 <tr key={r.id} className="cursor-pointer border-t border-border hover:bg-secondary/50" onClick={() => setDetail(r.id)}>
-                  <td className="px-3 py-2 font-mono"><Button variant="link" className="h-auto p-0 font-mono" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>{r.reference}</Button>{r.sample && <span className="mt-1 block text-[11px] text-muted-foreground">{dc("sample")}</span>}</td>
+                  <td className="px-3 py-2 font-mono"><Button variant="link" className="h-auto p-0 font-mono" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>{r.reference}</Button></td>
                   <td className="px-3 py-2">{r.guest.name}</td>
                   <td className="px-3 py-2">{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</td>
                   <td className="px-3 py-2">{bc(`bk.status.${r.status}`)}</td>

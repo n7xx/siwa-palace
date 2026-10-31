@@ -20,7 +20,7 @@ function setup(payment: PaymentKind, categoryId = 'cat-sample-double') {
     guest: { name: 'Test guest', email: 'guest@example.test', phone: '', country: '', arrivalTime: '', requests: '' },
     status: payment === 'pay_at_property' ? 'pending' : 'awaiting_payment', price: result.price,
     ratePlanSnapshot: { name: ratePlan.name, cancellation: ratePlan.cancellation, payment },
-    createdAt: '', updatedAt: '', notes: '', sample: true };
+    createdAt: '', updatedAt: '', notes: '' };
   data.reservations = [reservation]; data.payments = [];
   return { data, reservation, input };
 }
