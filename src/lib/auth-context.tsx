@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { User } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from '@/lib/backend/supabase-client';
 import { AUTH_RETURN_KEY, safeReturnPath } from '@/lib/auth-rules';
 import { clearGuestDrafts } from '@/lib/booking/guest-draft';
 

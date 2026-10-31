@@ -1,4 +1,5 @@
 // Database types for the guest `profiles` table (see docs/backend-reference/guest_profiles.sql). Regenerate when the owner connects their own Supabase project.
+export type Json =
   | string
   | number
   | boolean

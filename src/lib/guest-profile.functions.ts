@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { queryOptions } from '@tanstack/react-query';
-import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { requireSupabaseAuth } from '@/lib/backend/auth-middleware';
 import { profileSchema } from './auth-rules';
 
 export const getGuestProfile = createServerFn({ method: 'GET' })

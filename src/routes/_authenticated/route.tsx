@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
-import { supabase } from '@/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from '@/lib/backend/supabase-client';
 
 // Cloud authentication gate: session is browser-owned; protected server functions validate separately.
 export const Route = createFileRoute('/_authenticated')({

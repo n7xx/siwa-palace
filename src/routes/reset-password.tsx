@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useGuestAuth } from '@/lib/auth-context';
 import { useGuestCopy } from '@/lib/guest-copy';
 import { passwordSchema } from '@/lib/auth-rules';
-import { supabase } from '@/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from '@/lib/backend/supabase-client';
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({ meta: [

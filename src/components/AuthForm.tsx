@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Eye, EyeOff, ArrowRight, CheckCircle2, Mail, LockKeyhole, UserRound, LoaderCircle } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable';
+import { isSupabaseConfigured, supabase } from '@/lib/backend/supabase-client';
 import { AUTH_RETURN_KEY, passwordSchema, safeReturnPath } from '@/lib/auth-rules';
 import { useGuestCopy } from '@/lib/guest-copy';
 import { Button } from '@/components/ui/button';
