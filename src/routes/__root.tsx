@@ -19,6 +19,7 @@ import { StoreProvider } from "../lib/store-context";
 import { ThemeProvider } from "../lib/theme";
 import { BookingProvider } from "../lib/booking/db";
 import { GuestAuthProvider } from '@/lib/auth-context';
+import { Toaster } from '@/components/ui/sonner';
 
 function NotFoundComponent() {
   const ui = useInterfaceCopy();
@@ -138,6 +139,7 @@ function RootComponent() {
           <StoreProvider>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
+            <Toaster richColors position="bottom-right" />
           </StoreProvider>
         </BookingProvider>
       </ThemeProvider>
