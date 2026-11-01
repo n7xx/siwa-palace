@@ -6,6 +6,9 @@ import { applySiteChanges, connectedSiteData } from './dashboard-data';
 import { supabase } from '@/lib/backend/supabase-client';
 import { backendErrorKey, defaultSiteSettings, fetchSiteData, persistSiteDiff } from '@/lib/backend/booking-repo';
 import { useStaffRole } from '@/lib/backend/roles';
+import { useTableChanges } from '@/lib/backend/realtime';
+
+const SITE_TABLES = ['site_content', 'faqs', 'gallery_items', 'site_settings'] as const;
 
 interface StoreCtx {
   data: StoreData;
@@ -30,6 +33,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { if (!role.loading) void refresh(); }, [refresh, role.loading, role.userId]);
+  useTableChanges(SITE_TABLES, () => { void refresh(); }, !role.loading);
 
   const update = useCallback(async (fn: (d: StoreData) => StoreData) => {
     const previous = connectedSiteData(latest.current, booking);
