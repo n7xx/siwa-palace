@@ -13,35 +13,41 @@ const schema = z.object({
   targets: z.array(langCode).min(1).max(ALL_SITE_LANGS.length),
 });
 
-const GATEWAY = 'https://ai.gateway.lovable.dev/v1/chat/completions';
-const MODEL = 'google/gemini-3-flash-preview';
+const MODEL = 'openai/gpt-6-astra';
 const nameOf = (code: string) => {
   const entry = ALL_LANGUAGES.find(l => l.code === code);
   return `${new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code}${entry ? ` (${entry.label})` : ''}`;
 };
+const INSTRUCTIONS = 'You translate short hotel website texts (room names, descriptions, captions, policies) for Siwa Palace, an eco-lodge in Siwa Oasis, Egypt. Translate faithfully and naturally for guests. Keep the meaning exact: never add, remove or embellish facts, numbers, prices or amenities. Keep proper names (Siwa, Siwa Palace, Shali, Cleopatra) recognisable. Keep line breaks. Fill every requested language code with its translation.';
 
-async function translateBatch(key: string, text: string, source: string, targets: string[]): Promise<Record<string, string> | TranslateResult> {
-  const properties = Object.fromEntries(targets.map(code => [code, { type: 'string', description: `Translation into ${nameOf(code)}` }]));
-  const response = await fetch(GATEWAY, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: 'system', content: 'You translate short hotel website texts (room names, descriptions, captions, policies) for Siwa Palace, an eco-lodge in Siwa Oasis, Egypt. Translate faithfully and naturally for guests. Keep the meaning exact: never add, remove or embellish facts, numbers, prices or amenities. Keep proper names (Siwa, Siwa Palace, Shali, Cleopatra) recognisable. Keep line breaks. Return every requested language.' },
-        { role: 'user', content: `Source language: ${nameOf(source)}\n\nText:\n${text}` },
-      ],
-      tools: [{ type: 'function', function: { name: 'save_translations', description: 'Return the translations keyed by language code.', parameters: { type: 'object', properties, required: targets, additionalProperties: false } } }],
-      tool_choice: { type: 'function', function: { name: 'save_translations' } },
-    }),
+type Failure = Extract<TranslateResult, { ok: false }>;
+async function translateBatch(key: string, text: string, source: string, targets: string[]): Promise<Record<string, string> | Failure> {
+  const { createOpenAI } = await import('@ai-sdk/openai');
+  const { streamText, Output, jsonSchema, NoObjectGeneratedError, APICallError } = await import('ai');
+  const provider = createOpenAI({ baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, headers: { 'Lovable-API-Key': key, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' } });
+  const schema = jsonSchema<Record<string, string>>({
+    type: 'object',
+    properties: Object.fromEntries(targets.map(code => [code, { type: 'string', description: `Translation into ${nameOf(code)}` }])),
+    required: targets, additionalProperties: false,
   });
-  if (response.status === 429) return { ok: false, error: 'rate_limited' };
-  if (response.status === 402) return { ok: false, error: 'credits' };
-  if (!response.ok) { console.error('Translation gateway error', response.status, (await response.text()).slice(0, 300)); return { ok: false, error: 'failed' }; }
-  const body = await response.json() as { choices?: { message?: { tool_calls?: { function?: { arguments?: string } }[] } }[] };
-  const args = body.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
-  if (!args) return { ok: false, error: 'failed' };
-  try { return JSON.parse(args) as Record<string, string>; } catch { return { ok: false, error: 'failed' }; }
+  try {
+    const result = streamText({
+      model: provider.responses(MODEL),
+      instructions: INSTRUCTIONS,
+      messages: [{ role: 'user', content: `Source language: ${nameOf(source)}\nTarget language codes: ${targets.join(', ')}\n\nText:\n${text}` }],
+      output: Output.object({ schema }),
+      providerOptions: { openai: { forceReasoning: true, reasoningEffort: 'low', reasoningSummary: 'auto', store: false, include: ['reasoning.encrypted_content'] } },
+    });
+    return await result.output;
+  } catch (e) {
+    if (APICallError.isInstance(e)) {
+      if (e.statusCode === 429) return { ok: false, error: 'rate_limited' };
+      if (e.statusCode === 402) return { ok: false, error: 'credits' };
+    }
+    if (NoObjectGeneratedError.isInstance(e)) console.error('Translation returned no usable text');
+    else console.error('Translation gateway error', e instanceof Error ? e.message : e);
+    return { ok: false, error: 'failed' };
+  }
 }
 
 /** Dashboard-only automatic translation of owner-written text into the website languages. */
@@ -59,7 +65,7 @@ export const translateText = createServerFn({ method: 'POST' })
     const batches = [targets.slice(0, half), targets.slice(half)].filter(b => b.length);
     try {
       const results = await Promise.all(batches.map(batch => translateBatch(key, data.text, data.source, batch)));
-      const failure = results.find((r): r is Extract<TranslateResult, { ok: false }> => 'ok' in r && r.ok === false);
+      const failure = results.find((r): r is Failure => 'ok' in r && (r as Failure).ok === false);
       if (failure) return failure;
       const translations: Record<string, string> = {};
       for (const r of results as Record<string, unknown>[]) for (const code of targets) if (typeof r[code] === 'string' && (r[code] as string).trim()) translations[code] = (r[code] as string).trim();
