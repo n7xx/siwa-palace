@@ -283,3 +283,16 @@ export function assignRoom(data: BookingData, reservation: Reservation): string 
 export function minorToMajor(minor: number): number {
   return minor / 100;
 }
+
+export type BookingVisibilityIssue = "inactive" | "no_rate" | "no_rooms";
+
+/** Why a room type is (not) offered on the public booking page. Empty list = shown to guests. */
+export function bookingVisibilityIssues(data: BookingData, categoryId: string): BookingVisibilityIssue[] {
+  const category = data.categories.find((c) => c.id === categoryId);
+  if (!category) return ["inactive", "no_rate", "no_rooms"];
+  const issues: BookingVisibilityIssue[] = [];
+  if (!category.active) issues.push("inactive");
+  if (!data.ratePlans.some((p) => p.categoryId === categoryId && p.active && p.nightlyRateMinor > 0)) issues.push("no_rate");
+  if (!data.rooms.some((r) => r.categoryId === categoryId && isSellableRoom(r))) issues.push("no_rooms");
+  return issues;
+}

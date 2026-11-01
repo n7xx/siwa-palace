@@ -15,6 +15,7 @@ import {
   Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL,
   inputCls, btnPrimary, btnOutline, btnDanger,
 } from "@/components/admin/AdminUI";
+import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
 
 export const Route = createFileRoute("/_authenticated/admin/rooms")({
   head: () => ({ meta: [
@@ -27,7 +28,7 @@ function newRoom(): Room {
   return {
     id: "room-" + Math.random().toString(36).slice(2, 7),
     name: emptyL(), description: emptyL(), category: "double", capacity: 2, inventory: 1,
-    baseRateEGP: 1500, amenities: [], images: [], active: true,
+    baseRateEGP: 0, amenities: [], images: [], active: true,
   };
 }
 
@@ -132,6 +133,7 @@ function AdminRooms() {
                     onClick={() => update((d) => ({ ...d, rooms: d.rooms.map((x) => x.id === r.id ? { ...x, active: !x.active } : x) }))}>
                     {r.active ? t("admin.active") : "—"}
                   </Button>
+                  <BookingVisibilityNote categoryId={r.id} />
                 </td>
                 <td className="space-x-2 px-3 py-2 text-end whitespace-nowrap">
                   <Button variant="ghost" className={btnOutline} onClick={() => { setEditing(structuredClone(r)); setIsNew(false); }}>{t("common.edit")}</Button>
