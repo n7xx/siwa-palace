@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { stableContext } from '@/lib/stable-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { User } from '@supabase/supabase-js';
@@ -7,7 +8,7 @@ import { AUTH_RETURN_KEY, safeReturnPath } from '@/lib/auth-rules';
 import { clearGuestDrafts } from '@/lib/booking/guest-draft';
 
 interface GuestAuth { user: User | null; loading: boolean; recovering: boolean; signOut: () => Promise<void> }
-const AuthContext = createContext<GuestAuth | undefined>(undefined);
+const AuthContext = stableContext<GuestAuth | undefined>('GuestAuth', undefined);
 
 /** One root subscriber owns session identity, recovery events and cache transitions. */
 export function GuestAuthProvider({ children }: { children: ReactNode }) {

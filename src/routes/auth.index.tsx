@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { PageShell, BrandLogo } from '@/components/SiteChrome';
 import { AuthForm } from '@/components/AuthForm';
 import { useGuestAuth } from '@/lib/auth-context';
-import { AUTH_RETURN_KEY, safeReturnPath } from '@/lib/auth-rules';
+import { AUTH_RETURN_KEY, postSignInPath, safeReturnPath } from '@/lib/auth-rules';
+import { useStaffRole } from '@/lib/backend/roles';
 import { GuestPropertyBackdrop } from '@/components/GuestPropertyBackdrop';
 import { Button } from '@/components/ui/button';
 import { useCopy } from '@/lib/site-copy';
@@ -25,8 +26,9 @@ function AuthPage() {
   const next = search.next ?? '/account';
   const mode = search.mode ?? 'signin';
   const { user, loading } = useGuestAuth();
+  const role = useStaffRole();
   const navigate = useNavigate();
-  useEffect(() => { if (!loading && user) { sessionStorage.removeItem(AUTH_RETURN_KEY); void navigate({ href: next, replace: true }); } }, [user, loading, next, navigate]);
+  useEffect(() => { if (!loading && user && !role.loading) { sessionStorage.removeItem(AUTH_RETURN_KEY); void navigate({ href: postSignInPath(next, role.isStaff), replace: true }); } }, [user, loading, role.loading, role.isStaff, next, navigate]);
   return <PageShell footerBookingCta={false}>
     <section className="guest-auth-scene relative isolate overflow-hidden bg-ink">
       <GuestPropertyBackdrop />

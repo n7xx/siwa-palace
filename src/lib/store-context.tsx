@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { stableContext } from '@/lib/stable-context';
 import { toast } from "sonner";
 import type { StoreData } from "./types";
 import { useBooking, saveErrorMessage } from './booking/db';
@@ -16,7 +17,7 @@ interface StoreCtx {
   ready: boolean;
 }
 
-const Ctx = createContext<StoreCtx | null>(null);
+const Ctx = stableContext<StoreCtx | null>('Store', null);
 const empty: StoreData = { version: 3, rooms: [], bookings: [], gallery: [], content: [], faqs: [], settings: defaultSiteSettings() };
 
 /** Website content from the owner's database; dashboard edits persist there and appear publicly at once. */
