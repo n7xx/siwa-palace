@@ -22,3 +22,9 @@ export function journeyStep(path: string): 1 | 2 | 3 | 4 {
   if (path === '/book/checkout') return 2;
   return 1;
 }
+/** Where to land after sign-in: admins and staff always open the dashboard; guests return to where they were. */
+export function postSignInPath(target: unknown, isStaff: boolean): string {
+  const path = safeReturnPath(target);
+  if (!isStaff) return path;
+  return path === '/admin' || path.startsWith('/admin/') ? path : '/admin';
+}
