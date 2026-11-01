@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Eye, EyeOff, ArrowRight, CheckCircle2, Mail, LockKeyhole, UserRound, LoaderCircle } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '@/lib/backend/supabase-client';
-import { AUTH_RETURN_KEY, passwordSchema, safeReturnPath } from '@/lib/auth-rules';
+import { AUTH_RETURN_KEY, passwordSchema, postSignInPath, safeReturnPath } from '@/lib/auth-rules';
+import { fetchIsStaff } from '@/lib/backend/roles';
 import { useGuestCopy } from '@/lib/guest-copy';
 import { Button } from '@/components/ui/button';
 import { SocialProviderLogo } from '@/components/SocialProviderLogo';
@@ -37,13 +38,14 @@ export function AuthForm({ next, initialMode = 'signin' }: { next: string; initi
         sessionStorage.setItem(AUTH_RETURN_KEY, next);
         const result = await supabase.auth.signUp({ email: address, password, options: { data: { full_name: name.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` } });
         if (result.error) throw result.error;
-        if (result.data.session) await navigate({ href: next, replace: true });
+        if (result.data.session) await navigate({ href: postSignInPath(next, await fetchIsStaff(result.data.session.user.id)), replace: true });
         else { setSent('confirm'); setPassword(''); }
       } else {
         const result = await supabase.auth.signInWithPassword({ email: address, password });
         if (result.error) { setError(ac('wrong')); return; }
         sessionStorage.removeItem(AUTH_RETURN_KEY);
-        await navigate({ href: next, replace: true });
+        // Admins and staff open the dashboard directly; guests return where they were.
+        await navigate({ href: postSignInPath(next, await fetchIsStaff(result.data.user.id)), replace: true });
       }
     } catch { setError(ac('error')); }
     finally { setBusy(false); }
