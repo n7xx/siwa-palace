@@ -1,4 +1,5 @@
-import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { stableContext } from '@/lib/stable-context';
 import { toast } from "sonner";
 import type { BookingData } from "./types";
 import { emptyBookingData } from "./seed";
@@ -24,7 +25,7 @@ interface BookingCtx {
   refresh: () => Promise<void>;
 }
 
-const Ctx = createContext<BookingCtx | null>(null);
+const Ctx = stableContext<BookingCtx | null>('Booking', null);
 
 export function BookingProvider({ children }: { children: ReactNode }) {
   const { user } = useGuestAuth();

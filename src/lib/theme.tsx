@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { stableContext } from '@/lib/stable-context';
 
 const KEY = "siwapalace.theme";
-const ThemeContext = createContext({ dark: false, toggle: () => {} });
+const ThemeContext = stableContext('Theme', { dark: false, toggle: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [dark, setDark] = useState(false);
