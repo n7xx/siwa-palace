@@ -24,7 +24,7 @@ Subdirectories have their own `AGENTS.md` (`src/lib/booking/`, `src/components/`
 - i18n: 7 hand-written catalogs; extras in `src/lib/locales/<code>.json`, regenerated with `python3 scripts/translate-locales.py`. Public copy in `src/lib/site-copy.ts`, dashboard copy in typed 7-language tuples; `pick()` never falls back. Why: no mixed-language pages.
 - usePriceDisplay converts EGP to the selected currency; receipts keep their original currency. Why: display without ledger changes.
 - Theme roles live in `src/styles.css`; components use semantic tokens; photo overlays use ink-foreground. Why: both themes stay readable.
-- Image pointers in `src/assets/*.asset.json` must be owned by this project; build-only portableAssetsPlugin packages bytes at original URLs. Why: foreign pointers 404 and remixes keep images.
+- Image pointers in `src/assets/**/*.asset.json` must be owned by this project; build-only portableAssetsPlugin packages bytes at original URLs. Why: foreign pointers 404 and remixes keep images.
 - Property photos come only from owner uploads or the owner listing; room style references and destination imagery are labeled. Website photos use the private `site-media` bucket with long-lived signed links. Why: never misrepresent the hotel; public buckets are blocked.
 - Content/FAQ status: draft → needs_verification → approved → published; only published is public. Listing imports add facts, never stock or rates. Missing inventory shows unconfirmed preference cards, never synthetic rooms. Fictional data only in `src/test/fixtures`. Why: no invented hotel claims.
 - Live permission/booking checks: `bun scripts/qa-permissions.ts <creds.json>` with temporary QA accounts, self-cleaning. Why: RLS and triggers need real-database tests.
