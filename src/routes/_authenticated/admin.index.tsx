@@ -1,44 +1,149 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { formatDate } from "@/lib/currency";
-import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from '@/lib/use-price-display';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { CalendarCheck, LogIn, LogOut, BedDouble, ArrowUpRight, Wallet, Images, FileText, Hotel } from 'lucide-react';
-import { useI18n } from '@/lib/i18n';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarCheck, LogIn, LogOut, BedDouble, ArrowUpRight, Wallet, Images, FileText, Hotel, BellRing, Inbox, EyeOff, CheckCircle2, Activity, CalendarRange, Clock } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useI18n, pick } from '@/lib/i18n';
 import { useStore } from '@/lib/store-context';
 import { useBooking } from '@/lib/booking/db';
-import { calendarBookedRooms, todayISO } from '@/lib/booking/engine';
+import { addCalendarDays, bookingVisibilityIssues, calendarBookedRooms, isSellableRoom, todayISO } from '@/lib/booking/engine';
 import { financeSummary } from '@/lib/booking/finance';
 import { useBc } from '@/lib/booking/copy';
 import { useDashboardCopy } from '@/lib/dashboard-copy';
+import { useOpsCopy } from '@/lib/ops-copy';
+import { supabase } from '@/lib/backend/supabase-client';
 import { Button } from '@/components/ui/button';
 import { CurrencyAccounts } from '@/components/admin/CurrencyAccounts';
 import { useCurrencyCopy } from '@/lib/booking/currency-copy';
+import { Badge, EmptyState, Initials, PageHeader, Panel, StatCard, statusTone } from '@/components/admin/DashboardUI';
+import type { BookingData, Reservation } from '@/lib/booking/types';
+
 export const Route = createFileRoute('/_authenticated/admin/')({
   head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Overview — Siwa Palace owner workspace"}, {"name": "description", "content": "Manage overview for Siwa Palace."}, {"property": "og:title", "content": "Overview — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Manage overview for Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
-  component:AdminOverview});
+      ...brandImageMetadata(),{"title": "Overview — Siwa Palace owner workspace"}, {"name": "description", "content": "Today's arrivals, occupancy and bookings at Siwa Palace."}, {"property": "og:title", "content": "Overview — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Today's arrivals, occupancy and bookings at Siwa Palace."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
+  component: AdminOverview});
+
+const ACTIVE = ['pending', 'awaiting_payment', 'confirmed'];
+
+/** Booked vs free sellable rooms for each of the next `days` nights. */
+function occupancyForecast(bk: BookingData, start: string, days: number) {
+  const sellable = bk.rooms.filter(isSellableRoom).length;
+  return Array.from({ length: days }, (_, i) => {
+    const date = addCalendarDays(start, i);
+    const booked = Math.min(sellable, bk.categories.reduce((sum, c) => sum + calendarBookedRooms(bk, c.id, date), 0));
+    return { date, booked, free: Math.max(0, sellable - booked) };
+  });
+}
+
 function AdminOverview() {
-  const ui = useInterfaceCopy();
   const { price, currency } = usePriceDisplay(true);
-  const {t,lang} = useI18n(); const bc=useBc(); const dc=useDashboardCopy();
-  const {data}=useStore(); const {data:bk}=useBooking(); const today=todayISO();
-  const finance=financeSummary(bk); const cc=useCurrencyCopy();
-  const occupied=bk.categories.reduce((sum,c)=>sum+calendarBookedRooms(bk,c.id,today),0);
-  const physical=bk.rooms.filter(r=>r.active).length;
-  const stats=[
-    {label:bc('adm.dash.arrivals'),value:bk.reservations.filter(r=>r.status==='confirmed'&&r.checkIn===today).length,icon:LogIn},
-    {label:bc('adm.dash.departures'),value:bk.reservations.filter(r=>r.status==='confirmed'&&r.checkOut===today).length,icon:LogOut},
-    {label:dc('occupancy'),value:`${occupied} / ${physical}`,icon:BedDouble},
-    {label:bc('adm.dash.upcoming'),value:bk.reservations.filter(r=>['pending','awaiting_payment','confirmed'].includes(r.status)&&r.checkIn>today).length,icon:CalendarCheck},
-  ];
-  const recent=[...bk.reservations].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,5);
-  return <div>
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium uppercase text-copper">{dc('today')} · {new Date(today+'T12:00:00Z').toLocaleDateString(lang,{weekday:'long',month:'short',day:'numeric'})}</p><h1>{t('admin.overview')}</h1></div><Button asChild><Link to="/admin/reservations">{bc('adm.res.title')}<ArrowUpRight/></Link></Button></div>
-    <div className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">{stats.map(s=><div key={s.label} className="rounded-lg border border-border bg-card p-5"><div className="flex items-center justify-between gap-2"><p className="text-sm text-muted-foreground">{s.label}</p><s.icon className="shrink-0 text-primary" size={20}/></div><p className="mt-4 text-3xl font-semibold tabular-nums">{s.value}</p></div>)}</div>
-    <CurrencyAccounts data={bk}/>
-    <section className="mt-9"><div className="flex items-center justify-between gap-3"><h2>{dc('finance')}</h2><Button asChild variant="link"><Link to="/admin/payments">{dc('ledger')}<ArrowUpRight/></Link></Button></div><p className="mt-2 text-xs text-muted-foreground">{cc('base')} · {currency}</p><div className="mt-4 grid grid-cols-2 gap-5 xl:grid-cols-4">{[{label:bc('adm.dash.bookedValue'),value:finance.booked},{label:dc('net'),value:finance.net},{label:dc('balance'),value:finance.outstanding},{label:dc('refunds'),value:finance.refunded}].map((s,i)=><div key={s.label} className={`border-s-2 py-2 ps-4 ${i===1?'border-primary':'border-border'}`}><p className="flex items-center gap-2 text-xs text-muted-foreground">{i===1&&<Wallet size={14}/>} {s.label}</p><p className="mt-2 text-xl font-semibold tabular-nums">{price(s.value)}</p></div>)}</div></section>
-    <section className="mt-10"><div className="flex items-center justify-between"><h2>{dc('recent')}</h2><Button asChild variant="link"><Link to="/admin/reservations">{dc('all')}<ArrowUpRight/></Link></Button></div><div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full min-w-[620px] text-sm"><thead><tr><th>{bc('adm.res.guest')}</th><th>{bc('adm.res.dates')}</th><th>{bc('adm.res.filterStatus')}</th><th className="text-end">{bc('adm.res.total')}</th></tr></thead><tbody>{recent.map(r=><tr key={r.id}><td><Link to="/admin/reservations" className="font-medium text-primary">{r.guest.name}</Link><span className="mt-1 block text-xs text-muted-foreground">{r.reference}</span></td><td>{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</td><td><span className={`admin-status ${r.status==='confirmed'?'bg-primary/10 text-primary':'bg-secondary text-secondary-foreground'}`}>{bc(`bk.status.${r.status}`)}</span></td><td className="text-end tabular-nums">{price(r.price.totalMinor)}</td></tr>)}</tbody></table>{!recent.length&&<p className="p-8 text-sm text-muted-foreground">{bc('adm.res.empty')}</p>}</div></section>
-    <div className="mt-10 grid gap-8 xl:grid-cols-2"><section><h2>{dc('readiness')}</h2><div className="mt-4 divide-y divide-border">{[{label:t('admin.rooms'),value:data.rooms.length,to:'/admin/rooms' as const,icon:Hotel},{label:t('admin.gallery'),value:data.gallery.filter(g=>g.visible).length,to:'/admin/gallery' as const,icon:Images},{label:t('admin.content'),value:`${data.content.filter(c=>c.status==='published').length} / ${data.content.length}`,to:'/admin/content' as const,icon:FileText}].map(s=><Link key={s.to} to={s.to} className="flex items-center gap-4 py-4 text-sm hover:text-primary"><s.icon size={20} className="text-muted-foreground"/><span>{s.label}</span><span className="ms-auto font-semibold">{s.value}</span><ArrowUpRight size={16}/></Link>)}</div></section><section><h2>{dc('activity')}</h2><ul className="mt-4 divide-y divide-border">{[...bk.audit].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,4).map(a=><li key={a.id} className="flex gap-3 py-3 text-sm"><CalendarCheck size={16} className="mt-1 shrink-0 text-primary"/><div><p>{/^SP-/.test(a.detail) ? a.detail : dc("activity")}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(a.at).toLocaleString(lang)}</p></div></li>)}</ul></section></div>
+  const { t, lang } = useI18n(); const bc = useBc(); const dc = useDashboardCopy(); const o = useOpsCopy();
+  const { data } = useStore(); const { data: bk } = useBooking(); const today = todayISO();
+  const finance = financeSummary(bk); const cc = useCurrencyCopy();
+  const sellable = bk.rooms.filter(isSellableRoom).length;
+  const occupied = Math.min(sellable, bk.categories.reduce((sum, c) => sum + calendarBookedRooms(bk, c.id, today), 0));
+  const rate = sellable ? Math.round((occupied / sellable) * 100) : 0;
+  const arrivals = bk.reservations.filter(r => ACTIVE.includes(r.status) && r.checkIn === today);
+  const departures = bk.reservations.filter(r => ACTIVE.includes(r.status) && r.checkOut === today);
+  const upcoming = bk.reservations.filter(r => ACTIVE.includes(r.status) && r.checkIn > today);
+  const pending = bk.reservations.filter(r => r.status === 'pending');
+  const hidden = bk.categories.filter(c => c.active && bookingVisibilityIssues(bk, c.id).length > 0);
+  const forecast = useMemo(() => occupancyForecast(bk, today, 14), [bk, today]);
+  const newMessages = useQuery({ queryKey: ['contact-messages-new-count'], queryFn: async () => {
+    const r = await supabase.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'new');
+    if (r.error) throw r.error; return r.count ?? 0;
+  } }).data ?? 0;
+  const recent = [...bk.reservations].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const catName = (id: string) => { const c = bk.categories.find(x => x.id === id); return c ? pick(c.name, lang) || c.id : id; };
+  const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(lang, { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+  const attention = [
+    pending.length > 0 && { icon: BellRing, label: dc('pendingRequests'), count: pending.length, to: '/admin/reservations' as const },
+    newMessages > 0 && { icon: Inbox, label: o('messages'), count: newMessages, to: '/admin/messages' as const },
+    hidden.length > 0 && { icon: EyeOff, label: dc('hiddenTypes'), count: hidden.length, to: '/admin/inventory' as const },
+  ].filter(Boolean) as { icon: typeof BellRing; label: string; count: number; to: '/admin/reservations' | '/admin/messages' | '/admin/inventory' }[];
+
+  return <div className="space-y-6">
+    <PageHeader eyebrow={`${dc('today')} · ${new Date(today + 'T12:00:00Z').toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`}
+      title={t('admin.overview')} description={dc('liveHint')}
+      actions={<Button asChild><Link to="/admin/reservations">{bc('adm.res.title')}<ArrowUpRight /></Link></Button>} />
+
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard label={bc('adm.dash.arrivals')} value={arrivals.length} icon={LogIn} hint={arrivals[0] ? arrivals.map(r => r.guest.name).join(', ') : dc('nothingToday')} />
+      <StatCard label={bc('adm.dash.departures')} value={departures.length} icon={LogOut} tone="copper" hint={departures[0] ? departures.map(r => r.guest.name).join(', ') : dc('nothingToday')} />
+      <StatCard label={dc('occupancyRate')} value={`${rate}%`} icon={BedDouble} progress={rate} hint={`${occupied} / ${sellable} ${dc('units')}`} />
+      <StatCard label={bc('adm.dash.upcoming')} value={upcoming.length} icon={CalendarCheck} tone="neutral" hint={upcoming[0] ? `${formatDate([...upcoming].sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0]!.checkIn, lang)} · ${dc('upcoming')}` : dc('nothingToday')} />
+    </div>
+
+    <div className="grid gap-6 xl:grid-cols-3">
+      <Panel title={dc('forecast')} icon={CalendarRange} className="xl:col-span-2" bodyClassName="p-3 pt-5 sm:p-5">
+        {sellable === 0 ? <EmptyState icon={BedDouble} title={dc('noRoomsYet')} action={<Button asChild variant="outline" size="sm"><Link to="/admin/inventory">{bc('adm.inv.title')}</Link></Button>} /> :
+        <div className="h-64" role="img" aria-label={dc('forecast')}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={forecast} margin={{ top: 4, right: 8, left: -18, bottom: 0 }} barCategoryGap="22%">
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis dataKey="date" tickFormatter={dayLabel} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} interval="preserveStartEnd" />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} domain={[0, Math.max(1, sellable)]} />
+              <Tooltip cursor={{ fill: 'var(--muted)', opacity: 0.5 }} labelFormatter={(d) => formatDate(String(d), lang)}
+                contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--foreground)', fontSize: 12 }}
+                formatter={(v, name) => [v as number, name === 'booked' ? dc('bookedRooms') : dc('freeRooms')]} />
+              <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 4, 4]} />
+              <Bar dataKey="free" stackId="a" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>}
+        {sellable > 0 && <div className="mt-2 flex gap-5 px-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-primary" />{dc('bookedRooms')}</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-accent" />{dc("freeRooms")}</span></div>}
+      </Panel>
+
+      <Panel title={dc('needsAttention')} icon={BellRing} bodyClassName="p-2">
+        {attention.length === 0 ? <EmptyState icon={CheckCircle2} title={dc('allClear')} /> :
+          <ul>{attention.map(a => <li key={a.to}><Link to={a.to} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper"><a.icon size={17} /></span>
+            <span className="min-w-0 flex-1">{a.label}</span><Badge tone="copper">{a.count}</Badge><ArrowUpRight size={15} className="text-muted-foreground" /></Link></li>)}</ul>}
+      </Panel>
+    </div>
+
+    <div className="grid gap-6 lg:grid-cols-2">
+      <DayList title={dc('arrivingToday')} icon={LogIn} list={arrivals} catName={catName} empty={dc('nothingToday')} />
+      <DayList title={dc('leavingToday')} icon={LogOut} list={departures} catName={catName} empty={dc('nothingToday')} />
+    </div>
+
+    <Panel title={dc('recent')} icon={Clock} bodyClassName="p-0" action={<Button asChild variant="ghost" size="sm"><Link to="/admin/reservations">{dc('all')}<ArrowUpRight /></Link></Button>}>
+      {recent.length === 0 ? <EmptyState icon={CalendarCheck} title={bc('adm.res.empty')} hint={dc('emptyHint')} /> :
+      <div className="admin-scroll overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr><th>{bc('adm.res.guest')}</th><th>{bc('adm.res.dates')}</th><th>{bc('adm.res.filterStatus')}</th><th className="text-end">{bc('adm.res.total')}</th></tr></thead>
+        <tbody>{recent.map(r => <tr key={r.id}><td><div className="flex items-center gap-3"><Initials name={r.guest.name} /><div className="min-w-0"><p className="truncate font-medium">{r.guest.name}</p><p className="font-mono text-xs text-muted-foreground">{r.reference}</p></div></div></td>
+          <td><p>{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</p><p className="text-xs text-muted-foreground">{catName(r.categoryId)} · {r.nights} {bc('bk.results.nights')}</p></td>
+          <td><Badge tone={statusTone(r.status)} dot>{bc(`bk.status.${r.status}`)}</Badge></td><td className="text-end font-medium tabular-nums">{price(r.price.totalMinor)}</td></tr>)}</tbody></table></div>}
+    </Panel>
+
+    <Panel title={dc('finance')} icon={Wallet} action={<Button asChild variant="ghost" size="sm"><Link to="/admin/payments">{dc('ledger')}<ArrowUpRight /></Link></Button>}>
+      <p className="-mt-1 mb-4 text-xs text-muted-foreground">{cc('base')} · {currency}</p>
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[{ label: bc('adm.dash.bookedValue'), value: finance.booked }, { label: dc('net'), value: finance.net }, { label: dc('balance'), value: finance.outstanding }, { label: dc('refunds'), value: finance.refunded }].map((s, i) =>
+        <div key={s.label} className={`rounded-xl p-4 ${i === 1 ? 'bg-primary/10' : 'bg-secondary/50'}`}><p className="text-xs text-muted-foreground">{s.label}</p><p className="mt-2 text-xl font-semibold tabular-nums">{price(s.value)}</p></div>)}</div>
+    </Panel>
+
+    <CurrencyAccounts data={bk} />
+
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Panel title={dc('readiness')} icon={FileText} bodyClassName="p-2">
+        {[{ label: t('admin.rooms'), value: data.rooms.length, to: '/admin/rooms' as const, icon: Hotel }, { label: t('admin.gallery'), value: data.gallery.filter(g => g.visible).length, to: '/admin/gallery' as const, icon: Images }, { label: t('admin.content'), value: `${data.content.filter(c => c.status === 'published').length} / ${data.content.length}`, to: '/admin/content' as const, icon: FileText }].map(s =>
+          <Link key={s.to} to={s.to} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary"><span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground"><s.icon size={17} /></span><span>{s.label}</span><span className="ms-auto font-semibold tabular-nums">{s.value}</span><ArrowUpRight size={15} className="text-muted-foreground" /></Link>)}
+      </Panel>
+      <Panel title={dc('activity')} icon={Activity} bodyClassName="px-5 py-2">
+        {bk.audit.length === 0 ? <EmptyState icon={Activity} title={dc('nothingToday')} /> :
+        <ol className="relative">{[...bk.audit].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map(a => <li key={a.id} className="flex gap-3 border-b border-border py-3 text-sm last:border-0">
+          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden /><div className="min-w-0"><p className="truncate">{a.action.startsWith('status_') ? bc(`bk.status.${a.action.slice(7)}`) : a.action.replaceAll('_', ' ')}{/^SP-/.test(a.detail) ? ` · ${a.detail}` : ''}</p><p className="mt-0.5 text-xs text-muted-foreground">{new Date(a.at).toLocaleString(lang)}</p></div></li>)}</ol>}
+      </Panel>
+    </div>
   </div>;
+}
+
+function DayList({ title, icon, list, catName, empty }: { title: string; icon: typeof LogIn; list: Reservation[]; catName: (id: string) => string; empty: string }) {
+  const bc = useBc();
+  return <Panel title={title} icon={icon} bodyClassName="p-2" action={<Badge>{list.length}</Badge>}>
+    {list.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">{empty}</p> :
+      <ul>{list.map(r => <li key={r.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5"><Initials name={r.guest.name} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{r.guest.name}</p><p className="truncate text-xs text-muted-foreground">{catName(r.categoryId)} × {r.rooms} · {r.adults + r.children} {bc('bk.search.guests')}{r.guest.arrivalTime ? ` · ${r.guest.arrivalTime}` : ''}</p></div><Badge tone={statusTone(r.status)} dot>{bc(`bk.status.${r.status}`)}</Badge></li>)}</ul>}
+  </Panel>;
 }

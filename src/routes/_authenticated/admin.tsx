@@ -1,7 +1,7 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
-import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, FileText, Settings, Database, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, FileText, Settings, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
 import { useOpsCopy } from '@/lib/ops-copy';
 import { useStaffRole } from '@/lib/backend/roles';
 import { useGuestAuth } from '@/lib/auth-context';
@@ -12,6 +12,9 @@ import { useDashboardCopy } from '@/lib/dashboard-copy';
 import { useTheme } from '@/lib/theme';
 import { LanguageSwitcher, CurrencySwitcher } from '@/components/SiteChrome';
 import { Button } from '@/components/ui/button';
+import { Initials, LiveIndicator } from '@/components/admin/DashboardUI';
+import { useTableChanges } from '@/lib/backend/realtime';
+import { useQueryClient } from '@tanstack/react-query';
 import lightLogo from '@/assets/siwa-logo-light.png.asset.json';
 import darkLogo from '@/assets/siwa-logo-dark.png.asset.json';
 
@@ -40,7 +43,8 @@ function AdminLayout() {
   return <AdminShell isAdmin={role.isAdmin} />;
 }
 function AdminShell({ isAdmin }: { isAdmin: boolean }) {
-  const { signOut } = useGuestAuth();
+  const { signOut, user } = useGuestAuth();
+  useDashboardLive();
   const { error } = useBooking();
   const ui = useInterfaceCopy();
   const {t,lang} = useI18n();
@@ -52,32 +56,42 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   const label = (key:string) => key.startsWith('ops.') ? o(key.slice(4) as 'messages') : key.startsWith('adm.') ? bookingCopy(lang,key) : key.startsWith('dash.') ? dc(key.slice(5) as 'users') : t(key);
   const nav = NAV.filter(n => isAdmin || ('staff' in n && n.staff));
   const active = NAV.find(n => n.to === pathname || n.to + '/' === pathname);
+  const email = user?.email ?? '';
   return <div className="admin-shell flex min-h-screen bg-background">
-    <aside className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed?'w-20':'w-64'}`}>
-      <Link to="/admin" className="flex h-24 items-center gap-3 border-b border-border px-5">
-        <img src={lightLogo.url} alt={ui("Siwa Palace")} className="h-14 w-14 object-contain dark:hidden"/>
-        <img src={darkLogo.url} alt={ui("Siwa Palace")} className="hidden h-14 w-14 object-contain dark:block"/>
-        {!collapsed && <span><span className="block text-sm font-semibold">{ui("Siwa Palace")}</span><span className="text-xs text-muted-foreground">{dc('workspace')}</span></span>}
+    <aside className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed?'w-[76px]':'w-64'}`}>
+      <Link to="/admin" className={`flex h-20 items-center gap-3 border-b border-border ${collapsed?'justify-center px-2':'px-5'}`}>
+        <img src={lightLogo.url} alt={ui("Siwa Palace")} className="h-11 w-11 shrink-0 object-contain dark:hidden"/>
+        <img src={darkLogo.url} alt={ui("Siwa Palace")} className="hidden h-11 w-11 shrink-0 object-contain dark:block"/>
+        {!collapsed && <span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{ui("Siwa Palace")}</span><span className="block truncate text-xs text-muted-foreground">{dc('workspace')}</span></span>}
       </Link>
-      <nav className="flex-1 overflow-y-auto p-3" aria-label={dc('workspace')}>
+      <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-4" aria-label={dc('workspace')}>
         {(['operations','website','tools'] as const).filter(g=>nav.some(n=>n.group===g)).map(group=><div key={group} className="mb-5">
-          {!collapsed&&<p className="mb-2 px-3 text-[11px] font-medium uppercase text-muted-foreground">{dc(group)}</p>}
+          {!collapsed ? <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">{dc(group)}</p> : <div className="mx-3 mb-2 border-t border-border" aria-hidden/>}
           {nav.filter(n=>n.group===group).map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} title={label(n.key)}
-            className="mb-1 flex min-h-11 items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground data-[status=active]:bg-primary data-[status=active]:font-medium data-[status=active]:text-primary-foreground"><n.icon size={18} className="shrink-0"/>{!collapsed&&<span>{label(n.key)}</span>}</Link>)}
+            className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed?'justify-center':''}`}><n.icon size={18} className="shrink-0"/>{!collapsed&&<span className="truncate">{label(n.key)}</span>}</Link>)}
         </div>)}
       </nav>
-      <Button asChild variant="ghost" className="mx-3 justify-start"><Link to="/"><ExternalLink/>{!collapsed&&t('admin.backToSite')}</Link></Button>
-      <Button variant="ghost" className="mx-3 mb-4 justify-start" onClick={() => void signOut()}><LogOut/>{!collapsed&&dc('signOut')}</Button>
+      <div className="border-t border-border p-3">
+        {!collapsed && email && <div className="mb-2 flex items-center gap-3 rounded-lg bg-secondary/60 px-3 py-2.5"><Initials name={email}/><div className="min-w-0"><p className="truncate text-xs font-medium">{email}</p><p className="text-[11px] text-muted-foreground">{dc(isAdmin?'admin':'staff')}</p></div></div>}
+        <Button asChild variant="ghost" size="sm" className={`w-full text-muted-foreground ${collapsed?'justify-center px-0':'justify-start'}`}><Link to="/" title={t('admin.backToSite')}><ExternalLink/>{!collapsed&&t('admin.backToSite')}</Link></Button>
+        <Button variant="ghost" size="sm" title={dc('signOut')} className={`w-full text-muted-foreground ${collapsed?'justify-center px-0':'justify-start'}`} onClick={() => void signOut()}><LogOut/>{!collapsed&&dc('signOut')}</Button>
+      </div>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="sticky top-0 z-30 flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 lg:px-8">
-        <div className="flex items-center gap-3"><Button variant="ghost" size="icon" title={dc(collapsed?'expand':'collapse')} aria-label={dc(collapsed?'expand':'collapse')} onClick={()=>setCollapsed(!collapsed)} className="hidden md:inline-flex">{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</Button><div><p className="text-xs text-muted-foreground">{ui("Siwa Palace")} / {dc('workspace')}</p><p className="mt-1 text-sm font-semibold">{active?label(active.key):t('admin.title')}</p></div></div>
-        <div className="flex items-center gap-2"><Button variant="ghost" size="icon" onClick={toggle} title={dc('theme')} aria-label={dc('theme')}>{dark?<Sun/>:<Moon/>}</Button><LanguageSwitcher/><CurrencySwitcher/><Button asChild variant="outline" className="hidden lg:inline-flex"><Link to="/">{t('admin.backToSite')}<ExternalLink/></Link></Button></div>
+      <header className="sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
+        <div className="flex min-w-0 items-center gap-3"><Button variant="ghost" size="icon" title={dc(collapsed?'expand':'collapse')} aria-label={dc(collapsed?'expand':'collapse')} onClick={()=>setCollapsed(!collapsed)} className="hidden shrink-0 md:inline-flex">{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</Button><div className="min-w-0"><p className="truncate text-[11px] text-muted-foreground">{ui("Siwa Palace")} / {dc('workspace')}</p><p className="truncate text-sm font-semibold">{active?label(active.key):t('admin.title')}</p></div></div>
+        <div className="flex items-center gap-2"><span className="hidden sm:inline-flex"><LiveIndicator/></span><Button variant="ghost" size="icon" onClick={toggle} title={dc('theme')} aria-label={dc('theme')}>{dark?<Sun/>:<Moon/>}</Button><LanguageSwitcher/><CurrencySwitcher/></div>
       </header>
-      <nav className="flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden" aria-label={dc('workspace')}>{nav.map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"><n.icon size={16}/>{label(n.key)}</Link>)}</nav>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-8"><Database size={14} className="text-primary"/><span>{dc('local')}</span><span className="ms-auto">{dc(isAdmin?'admin':'staff')}</span></div>
+      <nav className="admin-scroll flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden" aria-label={dc('workspace')}>{nav.map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"><n.icon size={16}/>{label(n.key)}</Link>)}</nav>
       {error && <p role="alert" className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8">{dc('loadError')}</p>}
-      <main className="admin-content mx-auto max-w-[1500px] p-4 lg:p-8"><Outlet/></main>
+      <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8"><Outlet/></main>
     </div>
   </div>;
+}
+
+/** Keeps inbox and email log screens current without a refresh. */
+function useDashboardLive() {
+  const qc = useQueryClient();
+  useTableChanges(['contact_messages'], () => { void qc.invalidateQueries({ queryKey: ['contact-messages'] }); void qc.invalidateQueries({ queryKey: ['contact-messages-new-count'] }); });
+  useTableChanges(['email_outbox'], () => { void qc.invalidateQueries({ queryKey: ['email-outbox'] }); });
 }

@@ -6,6 +6,10 @@ import { supabase } from "@/lib/backend/supabase-client";
 import { backendErrorKey, fetchBookingData, persistBookingDiff } from "@/lib/backend/booking-repo";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
+import { useTableChanges } from "@/lib/backend/realtime";
+
+const STAFF_TABLES = ["reservations", "payments", "audit_events", "physical_rooms", "room_categories", "rate_plans", "inventory_blocks", "booking_settings"] as const;
+const PUBLIC_TABLES = ["physical_rooms", "room_categories", "rate_plans", "inventory_blocks", "booking_settings"] as const;
 
 export type SaveResult = { ok: true } | { ok: false; reason: string };
 
@@ -48,6 +52,15 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', onFocus);
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, [refresh, role.loading, user?.id]);
+
+  // Live updates: staff hear every booking change; visitors hear room, price and closure changes.
+  useTableChanges(staff ? STAFF_TABLES : PUBLIC_TABLES, () => { void refresh(); }, !role.loading);
+  // Visitors cannot read other guests' bookings, so occupancy is re-checked every minute while the tab is visible.
+  useEffect(() => {
+    if (role.loading || staff) return;
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 60_000);
+    return () => clearInterval(id);
+  }, [refresh, role.loading, staff]);
 
   const update = useCallback(async (fn: (d: BookingData) => BookingData): Promise<SaveResult> => {
     const before = latest.current;

@@ -1,13 +1,17 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useOpsCopy } from "@/lib/ops-copy";
-import { Pencil, CircleCheck, Circle, X } from "lucide-react";
+import { Pencil, CircleCheck, Circle, X, Plus, Layers, BedDouble, Wrench, CalendarOff, DoorOpen, Users } from "lucide-react";
+import { Badge, EmptyState, PageHeader, Panel, StatCard } from "@/components/admin/DashboardUI";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { formatDate } from "@/lib/currency";
+import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
-import { makeId } from "@/lib/booking/engine";
+import { isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import type { InventoryBlock, PhysicalRoom, RoomCategory } from "@/lib/booking/types";
@@ -35,6 +39,7 @@ function InventoryPage() {
   const { msg, show } = useToast();
 
   const o = useOpsCopy();
+  const dc = useDashboardCopy();
   const done = (ok: boolean) => show(ok ? o("saved") : o("failedSave"));
   const saveCat = async (c: RoomCategory) => {
     const r = await update((d) => ({ ...d, categories: d.categories.some((x) => x.id === c.id) ? d.categories.map((x) => (x.id === c.id ? c : x)) : [...d.categories, c] }));
@@ -49,77 +54,87 @@ function InventoryPage() {
     done(r.ok); if (r.ok) setEditBlock(null);
   };
 
+  const today = todayISO();
+  const inService = data.rooms.filter(isSellableRoom).length;
+  const outOfService = data.rooms.filter((r) => r.active && !isSellableRoom(r)).length;
+  const closedToday = new Set(data.blocks.filter((b) => b.start <= today && b.end > today).map((b) => b.roomId)).size;
+  const fmt = (d: string) => formatDate(d, lang);
+  const sortedBlocks = [...data.blocks].sort((a, b) => a.start.localeCompare(b.start));
+
   return (
-    <div>
-      <h1 className="font-display text-3xl font-semibold">{bc("adm.inv.title")}</h1>
+    <div className="space-y-6">
+      <PageHeader title={bc("adm.inv.title")} description={dc("liveHint")} />
 
-      <section className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">{bc("adm.inv.categories")}</h2>
-          <Button variant="ghost" className={btnPrimary} onClick={() => setEditCat({ id: makeId("cat"), name: emptyL(), description: emptyL(), maxOccupancy: 2, beds: "", amenities: [], photos: [], active: true })}>{bc("adm.inv.addCategory")}</Button>
-        </div>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {data.categories.map((c) => (
-            <li key={c.id} className="overflow-hidden rounded-md border border-border bg-card p-4">
-              <img src={c.photos[0] ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={importedText(c.name, lang)} className="mb-3 aspect-[16/7] w-full rounded-md object-cover"/>
-              {!c.photos.length && <p className="mb-2 text-xs text-copper">{bc("bk.results.sample")} · {ui("Style reference, not the property")}</p>}
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{importedText(c.name, lang) || c.id}</p>
-                <div className="flex gap-2">
-                  <Button variant="ghost" aria-label={bc("adm.inv.category")} title={bc("adm.inv.category")} className={btnOutline} onClick={() => setEditCat(c)}><Pencil size={16}/></Button>
-                  <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => void saveCat({ ...c, active: !c.active })}>{c.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
-                </div>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">{listedRoom(c.id) ? `${l(listedRoom(c.id)?.beds===2?'twoBeds':'threeBeds')} · ${l('roomNote')}` : `≤ ${c.maxOccupancy} · ${ui(c.beds)} · ${c.amenities.map(ui).join(', ')}`}</p>
-              <BookingVisibilityNote categoryId={c.id} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={dc("roomTypes")} value={`${data.categories.filter((c) => c.active).length} / ${data.categories.length}`} hint={bc("adm.inv.active")} icon={Layers} tone="neutral" />
+        <StatCard label={dc("inService")} value={inService} icon={BedDouble} />
+        <StatCard label={dc("outOfService")} value={outOfService} icon={Wrench} tone={outOfService ? "danger" : "neutral"} />
+        <StatCard label={dc("closedNow")} value={closedToday} icon={CalendarOff} tone={closedToday ? "copper" : "neutral"} />
+      </div>
 
-      <section className="mt-10">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">{bc("adm.inv.rooms")}</h2>
-          <Button variant="ghost" className={btnPrimary} disabled={data.categories.length === 0} onClick={() => setEditRoom({ id: makeId("room"), categoryId: data.categories[0]?.id ?? "", label: "", active: true, status: "in_service", notes: "" })}>{bc("adm.inv.addRoom")}</Button>
-        </div>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-          {data.rooms.map((r) => {
-            const c = data.categories.find((x) => x.id === r.categoryId);
+      <Panel title={bc("adm.inv.categories")} icon={Layers} action={<Button size="sm" onClick={() => setEditCat({ id: makeId("cat"), name: emptyL(), description: emptyL(), maxOccupancy: 2, beds: "", amenities: [], photos: [], active: true })}><Plus />{bc("adm.inv.addCategory")}</Button>}>
+        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {data.categories.map((c) => {
+            const units = data.rooms.filter((r) => r.categoryId === c.id);
             return (
-              <li key={r.id} className="rounded-md border border-border bg-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">{r.label}</p>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" aria-label={bc("adm.inv.label")} title={bc("adm.inv.label")} className={btnOutline} onClick={() => setEditRoom(r)}><Pencil size={16}/></Button>
-                    <Button variant="ghost" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} className={btnOutline} onClick={() => void saveRoom({ ...r, active: !r.active })}>{r.active ? <CircleCheck size={16}/> : <Circle size={16}/>}</Button>
+              <li key={c.id} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}>
+                <div className="relative">
+                  <img src={c.photos[0] ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={importedText(c.name, lang)} className="aspect-[16/8] w-full object-cover" loading="lazy" />
+                  <span className="absolute start-3 top-3 rounded-full bg-card shadow-sm"><Badge tone={c.active ? "primary" : "neutral"} dot>{c.active ? bc("adm.inv.active") : "—"}</Badge></span>
+                  {!c.photos.length && <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">{ui("Style reference, not the property")}</span>}
+                </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="truncate font-semibold">{importedText(c.name, lang) || c.id}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground"><Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} · {units.filter(isSellableRoom).length}/{units.length} {dc("units")}</p></div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="ghost" size="icon" aria-label={bc("adm.inv.category")} title={bc("adm.inv.category")} onClick={() => setEditCat(c)}><Pencil size={16}/></Button>
+                      <Button variant="ghost" size="icon" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} onClick={() => void saveCat({ ...c, active: !c.active })}>{c.active ? <CircleCheck size={16} className="text-primary"/> : <Circle size={16}/>}</Button>
+                    </div>
                   </div>
+                  <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{listedRoom(c.id) ? `${l(listedRoom(c.id)?.beds===2?'twoBeds':'threeBeds')} · ${l('roomNote')}` : [ownerLabel(lang, c.beds), ...c.amenities.map((a) => ownerLabel(lang, a))].filter(Boolean).join(' · ')}</p>
+                  <div className="mt-auto pt-3"><BookingVisibilityNote categoryId={c.id} /></div>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">{c ? importedText(c.name, lang) : r.categoryId}</p>
-                <p className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs ${(r.status ?? "in_service") === "in_service" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{o(`rs_${r.status ?? "in_service"}`)}</p>
-                {r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}
               </li>
             );
           })}
         </ul>
-      </section>
+        {data.categories.length === 0 && <EmptyState icon={Layers} title={bc("adm.inv.categories")} />}
+      </Panel>
 
-      <section className="mt-10">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">{bc("adm.inv.blocks")}</h2>
-          <Button variant="ghost" className={btnPrimary} disabled={data.rooms.length === 0} onClick={() => setEditBlock({ id: makeId("block"), roomId: data.rooms[0]?.id ?? "", start: "", end: "", reason: "" })}>{bc("adm.inv.addBlock")}</Button>
-        </div>
-        <ul className="mt-3 space-y-2">
-          {data.blocks.map((b) => {
-            const r = data.rooms.find((x) => x.id === b.roomId);
-            return (
-              <li key={b.id} className="flex items-center justify-between rounded-md border border-border bg-card px-4 py-2 text-sm">
-                <span>{r?.label ?? b.roomId}: {b.start} → {b.end} — {b.reason}</span>
-                <Button variant="ghost" className={btnDanger} onClick={async () => { const res = await update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) })); done(res.ok); }}><X size={16}/></Button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <Panel title={bc("adm.inv.rooms")} icon={DoorOpen} bodyClassName="p-0" action={<Button size="sm" disabled={data.categories.length === 0} onClick={() => setEditRoom({ id: makeId("room"), categoryId: data.categories[0]?.id ?? "", label: "", active: true, status: "in_service", notes: "" })}><Plus />{bc("adm.inv.addRoom")}</Button>}>
+        {data.rooms.length === 0 ? <EmptyState icon={DoorOpen} title={dc("noRoomsYet")} /> :
+        <div className="admin-scroll overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+          <thead><tr><th>{bc("adm.inv.label")}</th><th>{bc("adm.inv.category")}</th><th>{bc("adm.pay.status")}</th><th className="text-end"><span className="sr-only">{bc("adm.inv.label")}</span></th></tr></thead>
+          <tbody>{data.rooms.map((r) => {
+            const c = data.categories.find((x) => x.id === r.categoryId);
+            const closed = data.blocks.find((b) => b.roomId === r.id && b.start <= today && b.end > today);
+            const st = r.status ?? "in_service";
+            return <tr key={r.id} className={r.active ? "" : "opacity-60"}>
+              <td><p className="font-medium">{r.label}</p>{r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}</td>
+              <td>{c ? importedText(c.name, lang) : r.categoryId}</td>
+              <td><div className="flex flex-wrap gap-1.5"><Badge tone={!r.active ? "neutral" : st === "in_service" ? "primary" : "danger"} dot>{r.active ? o(`rs_${st}`) : "—"}</Badge>{closed && <Badge tone="copper">{dc("closedNow")} → {fmt(closed.end)}</Badge>}</div></td>
+              <td className="text-end whitespace-nowrap">
+                <Button variant="ghost" size="icon" aria-label={bc("adm.inv.label")} title={bc("adm.inv.label")} onClick={() => setEditRoom(r)}><Pencil size={16}/></Button>
+                <Button variant="ghost" size="icon" title={bc("adm.pay.status")} aria-label={bc("adm.pay.status")} onClick={() => void saveRoom({ ...r, active: !r.active })}>{r.active ? <CircleCheck size={16} className="text-primary"/> : <Circle size={16}/>}</Button>
+              </td>
+            </tr>;
+          })}</tbody></table></div>}
+      </Panel>
+
+      <Panel title={bc("adm.inv.blocks")} icon={CalendarOff} bodyClassName="p-2" action={<Button size="sm" variant="outline" disabled={data.rooms.length === 0} onClick={() => setEditBlock({ id: makeId("block"), roomId: data.rooms[0]?.id ?? "", start: "", end: "", reason: "" })}><Plus />{bc("adm.inv.addBlock")}</Button>}>
+        {sortedBlocks.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">{dc("noBlocks")}</p> :
+        <ul>{sortedBlocks.map((b) => {
+          const r = data.rooms.find((x) => x.id === b.roomId);
+          const phase = b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
+          return <li key={b.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper"><CalendarOff size={16} /></span>
+            <div className="min-w-0 flex-1"><p className="truncate font-medium">{r?.label ?? b.roomId} · {fmt(b.start)} → {fmt(b.end)}</p>{b.reason && <p className="truncate text-xs text-muted-foreground">{b.reason}</p>}</div>
+            <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
+            <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={bc("adm.inv.blocks")} onClick={async () => { const res = await update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) })); done(res.ok); }}><X size={16}/></Button>
+          </li>;
+        })}</ul>}
+      </Panel>
 
       {editCat && <CategoryModal cat={editCat} onSave={(c) => void saveCat(c)} onClose={() => setEditCat(null)} />}
       {editRoom && <RoomModal room={editRoom} onSave={(r) => void saveRoom(r)} onClose={() => setEditRoom(null)} />}
