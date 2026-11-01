@@ -1,7 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { isExtraLang } from "@/lib/locales";
-import { useState, type ReactNode } from "react";
-import { LANGUAGES, useI18n, missingLangs } from "@/lib/i18n";
+import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
+import { useRef, useState, type ReactNode } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Languages, LoaderCircle } from "lucide-react";
+import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
+import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
+import { translateText } from "@/lib/backend/translate.functions";
+import { mergeTranslations, missingSiteLangs, translationTargets, type LocalizedText } from "@/lib/translation-rules";
 import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
@@ -40,35 +45,78 @@ export function ConfirmDialog({ message, onConfirm, onCancel }: { message: strin
   );
 }
 
-/** Edits a Record<Lang,string> one language at a time and flags missing translations. */
+/**
+ * Edits owner text for every website language. Writing in one language and leaving the box
+ * fills the empty languages automatically; the button re-translates all others from the shown one.
+ */
 export function LocalizedField({
   label, value, onChange, multiline = false,
 }: { label: string; value: Record<Lang, string>; onChange: (v: Record<Lang, string>) => void; multiline?: boolean }) {
-  const { t, lang } = useI18n();
-  const [edit, setEdit] = useState<Lang>(isExtraLang(lang) ? "en" : lang);
-  const languageName = (code: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(code) ?? code;
-  const missing = missingLangs(value);
+  const { lang } = useI18n();
+  const d = useDashboardCopy();
+  const translate = useServerFn(translateText);
+  const [edit, setEdit] = useState<SiteLang>(lang);
+  const [status, setStatus] = useState<{ kind: 'busy' | 'done' | 'error'; text: string } | null>(null);
+  const latest = useRef(value);
+  latest.current = value;
+  const focusText = useRef('');
+  const rec = value as LocalizedText;
+  const languageName = (code: string) => new Intl.DisplayNames([intlLocale(lang)], { type: "language" }).of(code) ?? code;
+  const missing = missingSiteLangs(rec);
+  const extras = ALL_LANGUAGES.filter(l => l.machine);
+  const dir = ALL_LANGUAGES.find(l => l.code === edit)?.dir ?? "ltr";
+  const errorText: Record<string, DashboardKey> = { not_configured: 'translateNotConfigured', rate_limited: 'translateRateLimited', credits: 'translateCredits' };
+
+  const run = async (source: SiteLang, overwrite: boolean) => {
+    const text = (latest.current as LocalizedText)[source]?.trim() ?? '';
+    if (!text) { setStatus({ kind: 'error', text: d('translateNoSource') }); return; }
+    const targets = translationTargets(latest.current as LocalizedText, source, overwrite);
+    if (!targets.length) return;
+    setStatus({ kind: 'busy', text: d('translating') });
+    try {
+      const result = await translate({ data: { text, source, targets } });
+      if (!result.ok) { setStatus({ kind: 'error', text: d(errorText[result.error] ?? 'translateFailed') }); return; }
+      // Merge into the newest value so typing that happened meanwhile is kept.
+      const fresh = translationTargets(latest.current as LocalizedText, source, overwrite);
+      onChange(mergeTranslations(latest.current, result.translations, overwrite ? targets : fresh));
+      setStatus({ kind: 'done', text: d('translatedAll') });
+    } catch { setStatus({ kind: 'error', text: d('translateFailed') }); }
+  };
+  const fieldProps = {
+    dir, className: inputCls, value: rec[edit] ?? "",
+    onFocus: () => { focusText.current = rec[edit] ?? ''; },
+    onBlur: () => { const now = (latest.current as LocalizedText)[edit]?.trim() ?? ''; if (now && now !== focusText.current.trim()) void run(edit, false); },
+    onChange: (e: { target: { value: string } }) => onChange({ ...value, [edit]: e.target.value } as Record<Lang, string>),
+  };
   return (
     <div>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("admin.editLanguage")}>
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={languageName(edit)}>
           {LANGUAGES.map((l) => (
-            <Button variant="ghost" type="button" key={l.code} onClick={() => setEdit(l.code)}
-              className={`rounded-sm px-1.5 py-0.5 text-[11px] uppercase ${edit === l.code ? "bg-primary text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
-              title={missing.includes(l.code) ? t("admin.missingTranslation") : languageName(l.code)}>
+            <Button variant="ghost" type="button" key={l.code} role="tab" aria-selected={edit === l.code} onClick={() => setEdit(l.code)}
+              className={`h-auto rounded-sm px-1.5 py-0.5 text-[11px] uppercase ${edit === l.code ? "bg-primary text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
+              title={languageName(l.code)}>
               {languageName(l.code)}{missing.includes(l.code) ? "!" : ""}
             </Button>
           ))}
+          <select aria-label={d('moreLanguages')} value={isExtraLang(edit) ? edit : ""} onChange={e => e.target.value && setEdit(e.target.value as SiteLang)}
+            className={`min-h-7 rounded-sm border border-input px-1.5 text-[11px] ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}>
+            <option value="">{d('moreLanguages')} ({extras.length})</option>
+            {extras.map(l => <option key={l.code} value={l.code}>{l.label}{missing.includes(l.code) ? " !" : ""}</option>)}
+          </select>
         </div>
       </div>
-      {multiline ? (
-        <textarea rows={3} dir={edit === "ar" ? "rtl" : "ltr"} className={inputCls} value={value[edit] ?? ""} onChange={(e) => onChange({ ...value, [edit]: e.target.value })} />
-      ) : (
-        <input dir={edit === "ar" ? "rtl" : "ltr"} className={inputCls} value={value[edit] ?? ""} onChange={(e) => onChange({ ...value, [edit]: e.target.value })} />
-      )}
-      {missing.length > 0 && (
-        <p className="mt-1 text-[11px] text-destructive">{t("admin.missingTranslation")}: {missing.map(languageName).join(", ")}</p>
+      {multiline ? <textarea rows={3} {...fieldProps} /> : <input {...fieldProps} />}
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-muted-foreground">{d('translateNote')}</p>
+        <Button type="button" variant="outline" size="sm" disabled={status?.kind === 'busy' || !rec[edit]?.trim()} onClick={() => void run(edit, true)} className="h-auto min-h-8 gap-1.5 whitespace-normal px-2.5 py-1 text-xs">
+          {status?.kind === 'busy' ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <Languages aria-hidden className="size-3.5" />}{d('autoTranslate')}
+        </Button>
+      </div>
+      {status && <p role={status.kind === 'error' ? 'alert' : 'status'} className={`mt-1 text-[11px] ${status.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{status.text}</p>}
+      {missing.length > 0 && status?.kind !== 'busy' && (
+        <p className="mt-1 text-[11px] text-destructive">{d('stillEmpty')} {missing.length} {d('languagesCount')}: {missing.slice(0, 6).map(languageName).join(", ")}{missing.length > 6 ? "…" : ""}</p>
       )}
     </div>
   );
