@@ -36,6 +36,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     let disposed = false;
     channel.subscribe((status) => {
       if (disposed) return;
+      console.info("[live]", name.slice(0, 30), status);
       channelStates.set(name, status === "SUBSCRIBED" ? "live" : status === "CLOSED" ? "connecting" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
       recompute();
       // After a reconnect, catch up on anything missed while disconnected.
