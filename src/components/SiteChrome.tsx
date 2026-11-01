@@ -267,7 +267,6 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
         <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">{c("footer.imagery")}</p>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>© {new Date().getFullYear()} {ui('Siwa Palace')}. {c("footer.rights")}</span>
-          <Link to="/admin" className="inline-flex min-h-11 items-center gap-2 hover:text-footer-accent">{c("footer.owner")}<ArrowUpRight aria-hidden size={14} className="rtl:-scale-x-100"/></Link>
         </div>
       </div>
     </footer>
