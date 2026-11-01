@@ -11,9 +11,11 @@ export function assetSourceUrl(pointer) {
   return new URL(pointer.url, `https://id-preview--${pointer.project_id}.lovable.app`);
 }
 
+// Recursive: photos live in subfolders (e.g. src/assets/booking) and must ship too.
 export async function listAssetPointers(root) {
   const directory = path.join(root, 'src/assets');
-  const files = (await readdir(directory)).filter(file => file.endsWith('.asset.json'));
+  const entries = await readdir(directory, { recursive: true });
+  const files = entries.filter(file => file.endsWith('.asset.json'));
   return Promise.all(files.map(async file => JSON.parse(await readFile(path.join(directory, file), 'utf8'))));
 }
 

@@ -21,6 +21,16 @@ describe('Deployment media', () => {
     expect(() => assetSourceUrl({ project_id: 'untrusted.example', url: '/__l5e/assets-v1/logo.png' })).toThrow('Unexpected asset pointer project');
     expect(() => assetSourceUrl({ project_id: 'e41d6a76-71be-4294-b599-1a3db1c3cfa8', url: 'https://untrusted.example/logo.png' })).toThrow('Unexpected asset pointer path');
   });
+  it('finds image pointers in subfolders such as the property photo gallery', async () => {
+    const urls = new Set((await listAssetPointers(process.cwd())).map(pointer => pointer.url));
+    const { readdir, readFile } = await import('node:fs/promises');
+    const galleryFiles = (await readdir('src/assets/booking')).filter(file => file.endsWith('.asset.json'));
+    expect(galleryFiles.length).toBeGreaterThan(0);
+    for (const file of galleryFiles) {
+      const pointer = JSON.parse(await readFile(`src/assets/booking/${file}`, 'utf8'));
+      expect(urls.has(pointer.url)).toBe(true);
+    }
+  });
   it('packages every pointer from its owning project at the same static path', async () => {
     const pointers = await listAssetPointers(process.cwd());
     const emitted: Array<{ fileName: string }> = [];
