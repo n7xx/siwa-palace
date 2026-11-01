@@ -1,11 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useRef, useState, type ReactNode } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
-import { translateText } from "@/lib/backend/translate.functions";
+import { translateWithGoogle } from "@/lib/google-translate";
 import { mergeTranslations, missingSiteLangs, translationTargets, type LocalizedText } from "@/lib/translation-rules";
 import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -54,7 +53,6 @@ export function LocalizedField({
 }: { label: string; value: Record<Lang, string>; onChange: (v: Record<Lang, string>) => void; multiline?: boolean }) {
   const { lang } = useI18n();
   const d = useDashboardCopy();
-  const translate = useServerFn(translateText);
   const [edit, setEdit] = useState<SiteLang>(lang);
   const [status, setStatus] = useState<{ kind: 'busy' | 'done' | 'error'; text: string } | null>(null);
   const latest = useRef(value);
