@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installStaleChunkReload, isStaleChunkError, reloadForStaleChunk } from "../lib/stale-chunk-reload";
 import { I18nProvider } from "../lib/i18n";
 import { StoreProvider } from "../lib/store-context";
 import { ThemeProvider } from "../lib/theme";
@@ -49,6 +50,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    // A page file from an older version: reload once instead of leaving a blank screen.
+    if (isStaleChunkError(error) && reloadForStaleChunk()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -130,6 +133,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => installStaleChunkReload(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

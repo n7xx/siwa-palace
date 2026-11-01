@@ -592,7 +592,7 @@ export function useI18n(): I18nCtx {
 
 /** Never substitute another language for missing editorial translations. */
 export function pick(rec: Partial<Record<Lang, string>>, lang: SiteLang): string {
-  return isExtraLang(lang) ? "" : rec[lang]?.trim() || "";
+  return (rec as Partial<Record<SiteLang, string>>)[lang]?.trim() || "";
 }
 
 /** List languages missing a non-empty value for a localized record. */
