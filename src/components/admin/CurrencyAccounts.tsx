@@ -14,10 +14,10 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
   const { lang } = useI18n(); const cc = useCurrencyCopy(); const dc = useDashboardCopy();
   const rates = useExchangeRates(); const ec = useExchangeCopy(); const rows = financeByCurrency(data);
   const { price, currency } = usePriceDisplay(true);
-  return <section className="mt-8"><h2>{cc('accounts')}</h2>
+  return <section className="admin-card p-5"><h2>{cc('accounts')}</h2>
     <ExchangeRateConverter snapshot={rates.data} loading={rates.isFetching || rates.isPending} error={rates.isError} refresh={()=>{void rates.refetch();}}/>
     <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    {rows.map(row => <div key={row.currency} className="min-w-0 rounded-lg border border-border bg-card p-5">
+    {rows.map(row => <div key={row.currency} className="min-w-0 rounded-xl bg-secondary/50 p-5">
       <h3 className="font-semibold text-primary" dir="ltr">{row.currency}</h3>
       <p className="mt-4 text-xs text-muted-foreground">{dc('net')}</p><p className="mt-1 break-words text-xl font-semibold tabular-nums">{formatMinor(row.net, lang, row.currency)}</p>
       {rates.data && <p className="mt-2 text-xs text-muted-foreground">{ec('equivalent')}: ≈ {formatMinor(estimateMinor(row.net,row.currency,rates.data),lang)}</p>}

@@ -92,6 +92,6 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
 /** Keeps inbox and email log screens current without a refresh. */
 function useDashboardLive() {
   const qc = useQueryClient();
-  useTableChanges(['contact_messages'], () => { void qc.invalidateQueries({ queryKey: ['contact-messages'] }); });
+  useTableChanges(['contact_messages'], () => { void qc.invalidateQueries({ queryKey: ['contact-messages'] }); void qc.invalidateQueries({ queryKey: ['contact-messages-new-count'] }); });
   useTableChanges(['email_outbox'], () => { void qc.invalidateQueries({ queryKey: ['email-outbox'] }); });
 }
