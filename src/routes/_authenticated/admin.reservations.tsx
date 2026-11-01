@@ -27,6 +27,8 @@ import { flushEmailOutbox, rescheduleReservation } from "@/lib/booking/staff.fun
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
+import { Badge, EmptyState, Initials, PageHeader, Segmented, StatCard, statusTone } from "@/components/admin/DashboardUI";
+import { BellRing, CalendarDays, CheckCircle2, Download, Plus, Search, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({ meta: [
@@ -79,51 +81,73 @@ function ReservationsPage() {
 
   const sel = detail ? data.reservations.find((r) => r.id === detail) : null;
 
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map((st) => [st, data.reservations.filter((r) => r.status === st).length])), [data.reservations]);
+  const today = new Date().toISOString().slice(0, 10);
+  const confirmedUpcoming = data.reservations.filter((r) => r.status === "confirmed" && r.checkOut >= today).length;
+  const bookedValue = data.reservations.filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status)).reduce((sum, r) => sum + r.price.totalMinor, 0);
+  const tabs = [{ value: "", label: bc("adm.res.all"), count: data.reservations.length },
+    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({ value: st, label: bc(`bk.status.${st}`), count: counts[st] }))];
+  const catName = (id: string) => { const c = data.categories.find((x) => x.id === id); return c ? pick(c.name, lang) || c.id : id; };
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{bc("adm.res.title")}</h1>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={() => setCreating(true)} className={btnPrimary}>{o("newBooking")}</Button>
-          <Button variant="ghost" onClick={exportCsv} className={btnOutline} disabled={list.length === 0}>{bc("adm.res.export")}</Button>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <input placeholder={bc("adm.res.search")} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls + " max-w-xs"} />
-        <select aria-label={bc("adm.res.filterStatus")} value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls + " w-auto"}>
-          <option value="">{bc("adm.res.all")}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{bc(`bk.status.${s}`)}</option>)}
-        </select>
+    <div className="space-y-6">
+      <PageHeader title={bc("adm.res.title")} description={dc("emptyHint")} actions={<>
+        <Button onClick={() => setCreating(true)}><Plus />{o("newBooking")}</Button>
+        <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}><Download />{bc("adm.res.export")}</Button>
+      </>} />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={dc("allBookings")} value={data.reservations.length} icon={CalendarDays} tone="neutral" />
+        <StatCard label={dc("pendingRequests")} value={counts["pending"] ?? 0} icon={BellRing} tone="copper" />
+        <StatCard label={dc("confirmedUpcoming")} value={confirmedUpcoming} icon={CheckCircle2} />
+        <StatCard label={bc("adm.dash.bookedValue")} value={<span className="text-2xl">{price(bookedValue)}</span>} icon={Wallet} tone="neutral" />
       </div>
 
-      {list.length === 0 ? (
-        <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{bc("adm.res.empty")}</p>
-      ) : (
-        <div className="mt-4 overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-secondary text-start">
-              <tr>
-                <th className="px-3 py-2 text-start">{bc("bk.conf.reference")}</th>
-                <th className="px-3 py-2 text-start">{bc("adm.res.guest")}</th>
-                <th className="px-3 py-2 text-start">{bc("adm.res.dates")}</th>
-                <th className="px-3 py-2 text-start">{bc("adm.res.filterStatus")}</th>
-                <th className="px-3 py-2 text-end">{bc("adm.res.total")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((r) => (
-                <tr key={r.id} className="cursor-pointer border-t border-border hover:bg-secondary/50" onClick={() => setDetail(r.id)}>
-                  <td className="px-3 py-2 font-mono"><Button variant="link" className="h-auto p-0 font-mono" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>{r.reference}</Button></td>
-                  <td className="px-3 py-2">{r.guest.name}</td>
-                  <td className="px-3 py-2">{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</td>
-                  <td className="px-3 py-2">{bc(`bk.status.${r.status}`)}</td>
-                  <td className="px-3 py-2 text-end">{price(r.price.totalMinor)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="admin-card">
+        <div className="grid gap-3 border-b border-border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,320px)] lg:items-center">
+          <Segmented label={bc("adm.res.filterStatus")} value={status} onChange={setStatus} options={tabs} />
+          <label className="relative block">
+            <span className="sr-only">{bc("adm.res.search")}</span>
+            <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input placeholder={bc("adm.res.search")} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls + " ps-9"} />
+          </label>
         </div>
-      )}
+        {list.length === 0 ? (
+          data.reservations.length === 0
+            ? <EmptyState icon={CalendarDays} title={bc("adm.res.empty")} hint={dc("emptyHint")} action={<Button onClick={() => setCreating(true)}><Plus />{o("newBooking")}</Button>} />
+            : <EmptyState icon={Search} title={dc("noMatch")} />
+        ) : (
+          <div className="admin-scroll overflow-x-auto">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead>
+                <tr>
+                  <th>{bc("adm.res.guest")}</th>
+                  <th>{bc("adm.res.dates")}</th>
+                  <th>{bc("bk.review.room")}</th>
+                  <th>{bc("adm.res.filterStatus")}</th>
+                  <th className="text-end">{bc("adm.res.total")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((r) => (
+                  <tr key={r.id} className="cursor-pointer" onClick={() => setDetail(r.id)}>
+                    <td>
+                      <button type="button" className="flex items-center gap-3 text-start" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>
+                        <Initials name={r.guest.name} />
+                        <span className="min-w-0"><span className="block truncate font-medium">{r.guest.name}</span><span className="block font-mono text-xs text-muted-foreground">{r.reference} · {r.source === "staff" ? dc("byStaff") : dc("website")}</span></span>
+                      </button>
+                    </td>
+                    <td><p className="whitespace-nowrap">{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</p><p className="text-xs text-muted-foreground">{r.nights} {bc("bk.results.nights")}</p></td>
+                    <td><p className="truncate">{catName(r.categoryId)} × {r.rooms}</p><p className="text-xs text-muted-foreground">{r.adults + r.children} {bc("bk.search.guests")}{r.roomId ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}` : ""}</p></td>
+                    <td><Badge tone={statusTone(r.status)} dot>{bc(`bk.status.${r.status}`)}</Badge></td>
+                    <td className="text-end font-medium tabular-nums">{price(r.price.totalMinor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
       {creating && <ManualBookingModal onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setDetail(id); show(o("created")); }} />}
