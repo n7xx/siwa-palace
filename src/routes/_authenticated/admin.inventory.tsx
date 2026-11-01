@@ -14,6 +14,7 @@ import type { InventoryBlock, PhysicalRoom, RoomCategory } from "@/lib/booking/t
 import { Modal, LocalizedField, emptyL, inputCls, btnPrimary, btnOutline, btnDanger, useToast, Toast } from "@/components/admin/AdminUI";
 import { importedText, useListingCopy } from '@/lib/booking-listing-copy';
 import { listedRoom } from '@/lib/booking-listing';
+import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
 
 export const Route = createFileRoute("/_authenticated/admin/inventory")({
   head: () => ({ meta: [
