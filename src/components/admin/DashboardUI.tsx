@@ -1,0 +1,124 @@
+import type { ComponentType, ReactNode } from "react";
+import type { ReservationStatus } from "@/lib/booking/types";
+import { useLiveState } from "@/lib/backend/realtime";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+
+type Icon = ComponentType<{ size?: number; className?: string }>;
+
+/** Page title row: optional eyebrow, title, one-line description and actions. */
+export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: ReactNode; title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="grid gap-4 sm:flex sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">{eyebrow}</p>}
+        <h1 className="truncate">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+const tones = {
+  primary: "bg-primary/12 text-primary",
+  copper: "bg-copper/15 text-copper",
+  danger: "bg-destructive/12 text-destructive",
+  neutral: "bg-secondary text-secondary-foreground",
+} as const;
+export type Tone = keyof typeof tones;
+
+/** Metric tile with icon, big number and an optional hint or progress bar. */
+export function StatCard({ label, value, hint, icon: I, tone = "primary", progress }: { label: string; value: ReactNode; hint?: ReactNode; icon: Icon; tone?: Tone; progress?: number }) {
+  return (
+    <div className="admin-card group relative overflow-hidden p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-[13px] font-medium text-muted-foreground">{label}</p>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${tones[tone]}`}><I size={18} /></span>
+      </div>
+      <p className="mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
+      {progress !== undefined && (
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+        </div>
+      )}
+      {hint && <p className="mt-3 truncate text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/** Titled surface used for every dashboard block. */
+export function Panel({ title, icon: I, action, children, className = "", bodyClassName = "p-5" }: { title?: ReactNode; icon?: Icon; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
+  return (
+    <div className={`admin-card ${className}`}>
+      {(title || action) && (
+        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-semibold">{I && <I size={16} className="shrink-0 text-muted-foreground" />}{title}</h2>
+          {action}
+        </div>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </div>
+  );
+}
+
+export function EmptyState({ icon: I, title, hint, action }: { icon: Icon; title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="grid place-items-center px-6 py-14 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-secondary text-muted-foreground"><I size={22} /></span>
+      <p className="mt-4 text-sm font-medium">{title}</p>
+      {hint && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p>}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function Badge({ tone = "neutral", children, dot = false }: { tone?: Tone; children: ReactNode; dot?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone]}`}>
+      {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}{children}
+    </span>
+  );
+}
+
+export function statusTone(status: ReservationStatus): Tone {
+  if (status === "confirmed") return "primary";
+  if (status === "pending" || status === "awaiting_payment" || status === "refund_pending") return "copper";
+  if (status === "payment_failed") return "danger";
+  return "neutral";
+}
+
+export function Initials({ name }: { name: string }) {
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
+  return <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground" aria-hidden>{letters}</span>;
+}
+
+/** Live-connection pill: green pulse when realtime updates are flowing. */
+export function LiveIndicator() {
+  const live = useLiveState();
+  const dc = useDashboardCopy();
+  const label = live === "live" ? dc("live") : live === "offline" ? dc("liveOffline") : dc("liveConnecting");
+  return (
+    <span title={dc("liveHint")} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${live === "offline" ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground"}`}>
+      <span className="relative flex size-2">
+        {live === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />}
+        <span className={`relative inline-flex size-2 rounded-full ${live === "live" ? "bg-primary" : live === "offline" ? "bg-destructive" : "bg-muted-foreground"}`} />
+      </span>
+      {label}
+    </span>
+  );
+}
+
+/** Segmented filter with counts. */
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
+      {options.map((o) => (
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
+          className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors ${value === o.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
+          {o.label}
+          {o.count !== undefined && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${value === o.value ? "bg-primary-foreground/20" : "bg-secondary"}`}>{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
