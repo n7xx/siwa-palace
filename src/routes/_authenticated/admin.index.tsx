@@ -128,7 +128,7 @@ function AdminOverview() {
 
     <div className="grid gap-6 xl:grid-cols-2">
       <Panel title={dc('readiness')} icon={FileText} bodyClassName="p-2">
-        {[{ label: t('admin.rooms'), value: data.rooms.length, to: '/admin/rooms' as const, icon: Hotel }, { label: t('admin.gallery'), value: data.gallery.filter(g => g.visible).length, to: '/admin/gallery' as const, icon: Images }, { label: t('admin.content'), value: `${data.content.filter(c => c.status === 'published').length} / ${data.content.length}`, to: '/admin/content' as const, icon: FileText }].map(s =>
+        {[{ label: t('admin.rooms'), value: data.rooms.length, to: '/admin/rooms' as const, icon: Hotel }, { label: t('admin.gallery'), value: data.gallery.filter(g => g.visible).length, to: '/admin/gallery' as const, icon: Images }].map(s =>
           <Link key={s.to} to={s.to} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary"><span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground"><s.icon size={17} /></span><span>{s.label}</span><span className="ms-auto font-semibold tabular-nums">{s.value}</span><ArrowUpRight size={15} className="text-muted-foreground" /></Link>)}
       </Panel>
       <Panel title={dc('activity')} icon={Activity} bodyClassName="px-5 py-2">

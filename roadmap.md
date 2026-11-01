@@ -21,3 +21,6 @@
 - [x] Security warnings: public definer functions removed/moved; server-only tables explicitly locked.
 - [ ] Real rooms and prices — waiting for the owner (no rooms or rates exist; nothing invented).
 - [ ] Online payments (Paymob) — excluded by the owner.
+- [x] Dashboard redesign (menu, overview, reservations, inventory) + live updates without refresh.
+- [x] Content page removed from the dashboard (owner request).
+- [x] Arabic training catalog + full status report (PDF).

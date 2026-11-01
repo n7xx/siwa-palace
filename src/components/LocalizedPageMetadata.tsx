@@ -18,7 +18,7 @@ export function LocalizedPageMetadata() {
       '/gallery': 'gal.title', '/about': 'about.title', '/contact': 'contact.title', '/faq': 'faq.title',
     };
     const adminKeys: Record<string, string> = {
-      '/admin': 'admin.overview', '/admin/rooms': 'admin.rooms', '/admin/content': 'admin.content',
+      '/admin': 'admin.overview', '/admin/rooms': 'admin.rooms',
       '/admin/gallery': 'admin.gallery', '/admin/settings': 'admin.settings', '/admin/integrations': 'admin.integrations',
     };
     const bookingKeys: Record<string, string> = {
