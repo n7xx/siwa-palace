@@ -66,7 +66,7 @@ function InventoryPage() {
       <PageHeader title={bc("adm.inv.title")} description={dc("liveHint")} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={dc("roomTypes")} value={data.categories.filter((c) => c.active).length} hint={`${data.categories.length} ${bc("adm.res.all").toLowerCase()}`} icon={Layers} tone="neutral" />
+        <StatCard label={dc("roomTypes")} value={`${data.categories.filter((c) => c.active).length} / ${data.categories.length}`} hint={bc("adm.inv.active")} icon={Layers} tone="neutral" />
         <StatCard label={dc("inService")} value={inService} icon={BedDouble} />
         <StatCard label={dc("outOfService")} value={outOfService} icon={Wrench} tone={outOfService ? "danger" : "neutral"} />
         <StatCard label={dc("closedNow")} value={closedToday} icon={CalendarOff} tone={closedToday ? "copper" : "neutral"} />
@@ -80,7 +80,7 @@ function InventoryPage() {
               <li key={c.id} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}>
                 <div className="relative">
                   <img src={c.photos[0] ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={importedText(c.name, lang)} className="aspect-[16/8] w-full object-cover" loading="lazy" />
-                  <span className="absolute start-3 top-3"><Badge tone={c.active ? "primary" : "neutral"} dot>{c.active ? bc("adm.inv.active") : "—"}</Badge></span>
+                  <span className="absolute start-3 top-3 rounded-full bg-card shadow-sm"><Badge tone={c.active ? "primary" : "neutral"} dot>{c.active ? bc("adm.inv.active") : "—"}</Badge></span>
                   {!c.photos.length && <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">{ui("Style reference, not the property")}</span>}
                 </div>
                 <div className="flex flex-1 flex-col p-4">

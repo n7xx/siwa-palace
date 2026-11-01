@@ -33,13 +33,16 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, fire);
     }
     channelStates.set(name, "connecting"); recompute();
+    let disposed = false;
     channel.subscribe((status) => {
+      if (disposed) return;
       channelStates.set(name, status === "SUBSCRIBED" ? "live" : status === "CLOSED" ? "connecting" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
       recompute();
       // After a reconnect, catch up on anything missed while disconnected.
       if (status === "SUBSCRIBED") fire();
     });
     return () => {
+      disposed = true;
       clearTimeout(timer);
       channelStates.delete(name); recompute();
       void supabase.removeChannel(channel);
