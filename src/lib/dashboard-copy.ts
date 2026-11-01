@@ -60,7 +60,6 @@ export const dashboardText = {
   ended: ['Ended','انتهت','Terminée','Beendet','Terminata','Finalizado','Завершено'],
   noBlocks: ['No closed dates. Rooms are open for booking.','مفيش أيام مقفولة. الغرف متاحة للحجز.','Aucune date fermée.','Keine Sperrzeiten.','Nessuna data chiusa.','Sin fechas cerradas.','Нет закрытых дат.'],
   noRoomsYet: ['No rooms yet. Add a room so guests can book this type.','مفيش غرف لسه. ضيف غرفة عشان الضيوف يقدروا يحجزوا.','Aucune chambre. Ajoutez-en une.','Noch keine Zimmer.','Nessuna camera.','Aún no hay habitaciones.','Номеров пока нет.'],
-  website: ['Website','الموقع','Site web','Website','Sito web','Sitio web','Сайт'],
   byStaff: ['Staff','الموظفين','Équipe','Team','Staff','Personal','Персонал'],
   signedInAs: ['Signed in as','داخل باسم','Connecté en tant que','Angemeldet als','Accesso come','Sesión de','Вы вошли как'],
   units: ['rooms','غرف','chambres','Zimmer','camere','habitaciones','номеров'],
