@@ -90,11 +90,11 @@ function AdminOverview() {
                 contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--foreground)', fontSize: 12 }}
                 formatter={(v, name) => [v as number, name === 'booked' ? dc('bookedRooms') : dc('freeRooms')]} />
               <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 4, 4]} />
-              <Bar dataKey="free" stackId="a" fill="var(--muted)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="free" stackId="a" fill="var(--accent)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>}
-        {sellable > 0 && <div className="mt-2 flex gap-5 px-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-primary" />{dc('bookedRooms')}</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-muted" />{dc('freeRooms')}</span></div>}
+        {sellable > 0 && <div className="mt-2 flex gap-5 px-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-primary" />{dc('bookedRooms')}</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-accent" />{dc("freeRooms")}</span></div>}
       </Panel>
 
       <Panel title={dc('needsAttention')} icon={BellRing} bodyClassName="p-2">
