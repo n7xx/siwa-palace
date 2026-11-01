@@ -86,7 +86,7 @@ function ReservationsPage() {
   const confirmedUpcoming = data.reservations.filter((r) => r.status === "confirmed" && r.checkOut >= today).length;
   const bookedValue = data.reservations.filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status)).reduce((sum, r) => sum + r.price.totalMinor, 0);
   const tabs = [{ value: "", label: bc("adm.res.all"), count: data.reservations.length },
-    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({ value: st, label: bc(`bk.status.${st}`), count: counts[st] }))];
+    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({ value: st, label: bc(`bk.status.${st}`), count: counts[st] ?? 0 }))];
   const catName = (id: string) => { const c = data.categories.find((x) => x.id === id); return c ? pick(c.name, lang) || c.id : id; };
 
   return (
