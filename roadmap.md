@@ -23,4 +23,4 @@
 - [ ] Online payments (Paymob) — excluded by the owner.
 - [x] Dashboard redesign (menu, overview, reservations, inventory) + live updates without refresh.
 - [x] Content page removed from the dashboard (owner request).
-- [ ] Arabic training catalog + full status report (PDF).
+- [x] Arabic training catalog + full status report (PDF).
