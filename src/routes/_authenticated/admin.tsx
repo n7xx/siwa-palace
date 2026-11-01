@@ -1,7 +1,7 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
-import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, FileText, Settings, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, Settings, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
 import { useOpsCopy } from '@/lib/ops-copy';
 import { useStaffRole } from '@/lib/backend/roles';
 import { useGuestAuth } from '@/lib/auth-context';
