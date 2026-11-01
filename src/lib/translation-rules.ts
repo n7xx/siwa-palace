@@ -1,8 +1,9 @@
-import { LANGUAGE_CODES_7, type Lang } from './lang-codes';
+import type { Lang } from './types';
 import { EXTRA_LANGUAGES, type SiteLang } from './locales';
 
 /** Every language the public website offers: the seven hand-written ones plus the machine-translated extras. */
-export const ALL_SITE_LANGS: SiteLang[] = [...LANGUAGE_CODES_7, ...EXTRA_LANGUAGES.map(l => l.code)];
+const HAND_WRITTEN: Lang[] = ['ar', 'en', 'fr', 'de', 'it', 'es', 'ru'];
+export const ALL_SITE_LANGS: SiteLang[] = [...HAND_WRITTEN, ...EXTRA_LANGUAGES.map(l => l.code)];
 
 export type LocalizedText = Partial<Record<SiteLang, string>>;
 
@@ -29,5 +30,3 @@ export function mergeTranslations<T extends LocalizedText>(rec: T, translated: R
   }
   return next as T;
 }
-
-export type { Lang };
