@@ -21,3 +21,10 @@ export function useStaffRole(): StaffRole {
   const isAdmin = roles.includes('admin');
   return { loading: loading || (!!user && q.isLoading), isAdmin, isStaff: isAdmin || roles.includes('staff'), userId: user?.id ?? null };
 }
+
+/** One-off role lookup right after sign-in, before the cached hook has refreshed. */
+export async function fetchIsStaff(userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
+  if (error) return false;
+  return data.some(r => r.role === 'admin' || r.role === 'staff');
+}
