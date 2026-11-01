@@ -8,6 +8,7 @@ export const guestCopy = {
   signUp: ['Create an account', 'إنشاء حساب', 'Créer un compte', 'Konto erstellen', 'Crea un account', 'Crear cuenta', 'Создать аккаунт'],
   welcome: ['Welcome to Siwa Palace', 'أهلاً بك في قصر سيوة', 'Bienvenue à Siwa Palace', 'Willkommen im Siwa Palace', 'Benvenuto a Siwa Palace', 'Bienvenido a Siwa Palace', 'Добро пожаловать в Сива Палас'],
   account: ['Your account', 'حسابك', 'Votre compte', 'Ihr Konto', 'Il tuo account', 'Tu cuenta', 'Ваш аккаунт'],
+  dashboard: ['Dashboard', 'لوحة التحكم', 'Tableau de bord', 'Dashboard', 'Dashboard', 'Panel de control', 'Панель управления'],
   google: ['Continue with Google', 'المتابعة باستخدام Google', 'Continuer avec Google', 'Mit Google fortfahren', 'Continua con Google', 'Continuar con Google', 'Продолжить с Google'],
   apple: ['Continue with Apple', 'المتابعة باستخدام Apple', 'Continuer avec Apple', 'Mit Apple fortfahren', 'Continua con Apple', 'Continuar con Apple', 'Продолжить с Apple'],
   or: ['or with email', 'أو بالبريد الإلكتروني', 'ou par e-mail', 'oder per E-Mail', 'oppure via email', 'o con correo electrónico', 'или по электронной почте'],
