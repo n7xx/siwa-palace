@@ -27,7 +27,6 @@ const NAV = [
   {to:'/admin/payments',key:'adm.pay.title',icon:CreditCard,group:'operations',staff:true},
   {to:'/admin/messages',key:'ops.messages',icon:Inbox,group:'operations',staff:true},
   {to:'/admin/rooms',key:'admin.rooms',icon:Hotel,group:'website'},
-  {to:'/admin/content',key:'admin.content',icon:FileText,group:'website'},
   {to:'/admin/gallery',key:'admin.gallery',icon:Images,group:'website'},
   {to:'/admin/settings',key:'admin.settings',icon:Settings,group:'tools'},
   {to:'/admin/users',key:'dash.users',icon:Users,group:'tools'},
