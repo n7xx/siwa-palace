@@ -1,11 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useRef, useState, type ReactNode } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
-import { translateText } from "@/lib/backend/translate.functions";
+import { translateWithGoogle } from "@/lib/google-translate";
 import { mergeTranslations, missingSiteLangs, translationTargets, type LocalizedText } from "@/lib/translation-rules";
 import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -54,7 +53,6 @@ export function LocalizedField({
 }: { label: string; value: Record<Lang, string>; onChange: (v: Record<Lang, string>) => void; multiline?: boolean }) {
   const { lang } = useI18n();
   const d = useDashboardCopy();
-  const translate = useServerFn(translateText);
   const [edit, setEdit] = useState<SiteLang>(lang);
   const [status, setStatus] = useState<{ kind: 'busy' | 'done' | 'error'; text: string } | null>(null);
   const latest = useRef(value);
@@ -65,7 +63,6 @@ export function LocalizedField({
   const missing = missingSiteLangs(rec);
   const extras = ALL_LANGUAGES.filter(l => l.machine);
   const dir = ALL_LANGUAGES.find(l => l.code === edit)?.dir ?? "ltr";
-  const errorText: Record<string, DashboardKey> = { not_configured: 'translateNotConfigured', rate_limited: 'translateRateLimited', credits: 'translateCredits' };
 
   const run = async (source: SiteLang, overwrite: boolean) => {
     const text = (latest.current as LocalizedText)[source]?.trim() ?? '';
@@ -74,12 +71,12 @@ export function LocalizedField({
     if (!targets.length) return;
     setStatus({ kind: 'busy', text: d('translating') });
     try {
-      const result = await translate({ data: { text, source, targets } });
-      if (!result.ok) { setStatus({ kind: 'error', text: d(errorText[result.error] ?? 'translateFailed') }); return; }
+      const result = await translateWithGoogle(text, source, targets);
       // Merge into the newest value so typing that happened meanwhile is kept.
       const fresh = translationTargets(latest.current as LocalizedText, source, overwrite);
       onChange(mergeTranslations(latest.current, result.translations, overwrite ? targets : fresh));
-      setStatus({ kind: 'done', text: d('translatedAll') });
+      const key: DashboardKey = result.failed.length === 0 ? 'translatedAll' : result.rateLimited ? 'translateRateLimited' : 'translateFailed';
+      setStatus({ kind: result.failed.length ? 'error' : 'done', text: d(key) });
     } catch { setStatus({ kind: 'error', text: d('translateFailed') }); }
   };
   const fieldProps = {
