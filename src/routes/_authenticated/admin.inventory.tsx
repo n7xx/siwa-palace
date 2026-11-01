@@ -71,6 +71,7 @@ function InventoryPage() {
                 </div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{listedRoom(c.id) ? `${l(listedRoom(c.id)?.beds===2?'twoBeds':'threeBeds')} · ${l('roomNote')}` : `≤ ${c.maxOccupancy} · ${ui(c.beds)} · ${c.amenities.map(ui).join(', ')}`}</p>
+              <BookingVisibilityNote categoryId={c.id} />
             </li>
           ))}
         </ul>
