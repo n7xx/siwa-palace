@@ -4,7 +4,8 @@ import { PageShell } from '@/components/SiteChrome';
 import { Button } from '@/components/ui/button';
 import { useGuestAuth } from '@/lib/auth-context';
 import { useGuestCopy } from '@/lib/guest-copy';
-import { safeReturnPath, AUTH_RETURN_KEY } from '@/lib/auth-rules';
+import { postSignInPath, AUTH_RETURN_KEY } from '@/lib/auth-rules';
+import { useStaffRole } from '@/lib/backend/roles';
 
 export const Route = createFileRoute('/auth/callback')({
   validateSearch: (search: Record<string, unknown>): { next?: string } => typeof search['next'] === 'string' ? { next: safeReturnPath(search['next']) } : {},
@@ -17,14 +18,15 @@ export const Route = createFileRoute('/auth/callback')({
 function CallbackPage() {
   const { next } = Route.useSearch();
   const { user, loading } = useGuestAuth();
+  const role = useStaffRole();
   const ac = useGuestCopy(); const navigate = useNavigate(); const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (user && !loading) {
-      const target = safeReturnPath(next ?? sessionStorage.getItem(AUTH_RETURN_KEY)); sessionStorage.removeItem(AUTH_RETURN_KEY);
+    if (user && !loading && !role.loading) {
+      const target = postSignInPath(next ?? sessionStorage.getItem(AUTH_RETURN_KEY), role.isStaff); sessionStorage.removeItem(AUTH_RETURN_KEY);
       void navigate({ href: target, replace: true }); return;
     }
     const timer = window.setTimeout(() => setFailed(true), 15_000);
     return () => window.clearTimeout(timer);
-  }, [user, loading, navigate, next]);
+  }, [user, loading, role.loading, role.isStaff, navigate, next]);
   return <PageShell footerBookingCta={false}><div className="mx-auto max-w-md px-5 py-20 text-center"><p role={failed ? 'alert' : 'status'}>{ac(failed ? 'error' : 'busy')}</p>{failed && <Button asChild variant="outline" className="mt-6"><Link to="/auth" search={{ next: '/account' }}>{ac('back')}</Link></Button>}</div></PageShell>;
 }
