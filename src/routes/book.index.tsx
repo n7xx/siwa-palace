@@ -225,7 +225,7 @@ function BookPage() {
                             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{pick(cat.description, lang)}</p>
                             <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                               <BedDouble className="size-4 shrink-0 text-copper" aria-hidden />
-                              {ui(cat.beds)} · ≤ {cat.maxOccupancy} · {cat.amenities.map(ui).join(" · ")}
+                              {[cat.beds.trim() ? ui(cat.beds) : "", `≤ ${cat.maxOccupancy}`, cat.amenities.filter(a => a.trim()).map(ui).join(" · ")].filter(Boolean).join(" · ")}
                             </p>
                             <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary"><span className="size-1.5 rounded-full bg-primary" aria-hidden />{available} {bc("bk.results.available")}</p>
                           </div>
