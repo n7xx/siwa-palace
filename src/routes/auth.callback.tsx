@@ -4,7 +4,7 @@ import { PageShell } from '@/components/SiteChrome';
 import { Button } from '@/components/ui/button';
 import { useGuestAuth } from '@/lib/auth-context';
 import { useGuestCopy } from '@/lib/guest-copy';
-import { postSignInPath, AUTH_RETURN_KEY } from '@/lib/auth-rules';
+import { postSignInPath, safeReturnPath, AUTH_RETURN_KEY } from '@/lib/auth-rules';
 import { useStaffRole } from '@/lib/backend/roles';
 
 export const Route = createFileRoute('/auth/callback')({
