@@ -72,6 +72,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const onBookingPage = useRouterState({ select: state => state.location.pathname === "/book" || state.location.pathname.startsWith("/book/") });
 
   useEffect(() => {
     const header = headerRef.current;
@@ -135,9 +136,9 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
         </nav>
 
         <div className="hidden shrink-0 items-center lg:flex">
-          <Button asChild variant="hospitality" className="h-auto min-h-12 max-w-48 whitespace-normal px-5 py-3 text-sm"><Link to="/book">
+          {!onBookingPage && <Button asChild variant="hospitality" className="h-auto min-h-12 max-w-48 whitespace-normal px-5 py-3 text-sm"><Link to="/book">
             {c("nav.enquire")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
-          </Link></Button>
+          </Link></Button>}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
@@ -162,9 +163,9 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
             <LanguageSwitcher />
             <CurrencySwitcher />
           </div>
-          <Button asChild variant="hospitality" className="mt-6 h-12 w-full"><Link to="/book" onClick={() => setOpen(false)}>
+          {!onBookingPage && <Button asChild variant="hospitality" className="mt-6 h-12 w-full"><Link to="/book" onClick={() => setOpen(false)}>
             {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
-          </Link></Button>
+          </Link></Button>}
           <Link to="/manage" onClick={() => setOpen(false)} className="mt-3 block text-center text-sm uppercase tracking-[0.16em] opacity-80">{bc("bk.manage.title")}</Link>
         </div>
       )}
