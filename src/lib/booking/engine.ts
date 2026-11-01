@@ -296,3 +296,24 @@ export function bookingVisibilityIssues(data: BookingData, categoryId: string): 
   if (!data.rooms.some((r) => r.categoryId === categoryId && isSellableRoom(r))) issues.push("no_rooms");
   return issues;
 }
+
+/**
+ * When every in-service room of a type is closed by a block today, the first date a guest can check in
+ * (exclusive block end). Null when at least one room is open today or the type has no sellable room.
+ */
+export function closedUntil(data: BookingData, categoryId: string, today: ISODate = todayISO()): ISODate | null {
+  const rooms = data.rooms.filter((r) => r.categoryId === categoryId && isSellableRoom(r));
+  if (rooms.length === 0) return null;
+  let earliest: ISODate | null = null;
+  for (const room of rooms) {
+    let free = today;
+    for (let guard = 0; guard < 1000; guard++) {
+      const covering = data.blocks.find((b) => b.roomId === room.id && b.start <= free && b.end > free);
+      if (!covering) break;
+      free = covering.end;
+    }
+    if (free === today) return null;
+    if (!earliest || free < earliest) earliest = free;
+  }
+  return earliest;
+}
