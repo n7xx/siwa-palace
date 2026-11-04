@@ -54,6 +54,8 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     const fail = () => {
       if (disposed) return;
       clearTimeout(joinTimer); joinTimer = undefined;
+      // A socket stuck half-open never recovers by itself; drop it so the retry opens a fresh one.
+      if (!supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
       setState("connecting");
       if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
       clearTimeout(retryTimer);
