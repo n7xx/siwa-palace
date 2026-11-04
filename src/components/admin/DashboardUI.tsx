@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { ReservationStatus } from "@/lib/booking/types";
-import { useLiveState } from "@/lib/backend/realtime";
+import { retryLiveNow, useLiveState } from "@/lib/backend/realtime";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 
 type Icon = ComponentType<{ size?: number; className?: string }>;
@@ -92,19 +92,21 @@ export function Initials({ name }: { name: string }) {
   return <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground" aria-hidden>{letters}</span>;
 }
 
-/** Live-connection pill: green pulse when realtime updates are flowing. */
+/** Live-connection pill: pulse when instant updates flow; otherwise shows the 30-second refresh and retries on click. */
 export function LiveIndicator() {
   const live = useLiveState();
   const dc = useDashboardCopy();
   const label = live === "live" ? dc("live") : live === "offline" ? dc("liveOffline") : dc("liveConnecting");
+  const hint = live === "offline" ? dc("liveOfflineHint") : dc("liveHint");
   return (
-    <span title={dc("liveHint")} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${live === "offline" ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground"}`}>
+    <button type="button" onClick={retryLiveNow} disabled={live === "live"} title={hint} aria-label={`${label}. ${hint}`}
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-default ${live === "offline" ? "border-accent text-foreground hover:bg-secondary" : "border-border text-muted-foreground"}`}>
       <span className="relative flex size-2">
         {live === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />}
-        <span className={`relative inline-flex size-2 rounded-full ${live === "live" ? "bg-primary" : live === "offline" ? "bg-destructive" : "bg-muted-foreground"}`} />
+        <span className={`relative inline-flex size-2 rounded-full ${live === "live" ? "bg-primary" : live === "offline" ? "bg-accent" : "bg-muted-foreground"}`} />
       </span>
       {label}
-    </span>
+    </button>
   );
 }
 
