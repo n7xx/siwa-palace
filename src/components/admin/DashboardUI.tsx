@@ -100,10 +100,10 @@ export function LiveIndicator() {
   const hint = live === "offline" ? dc("liveOfflineHint") : dc("liveHint");
   return (
     <button type="button" onClick={retryLiveNow} disabled={live === "live"} title={hint} aria-label={`${label}. ${hint}`}
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-default ${live === "offline" ? "border-accent text-foreground hover:bg-secondary" : "border-border text-muted-foreground"}`}>
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-default ${live === "offline" ? "border-copper/50 text-foreground hover:bg-secondary" : "border-border text-muted-foreground"}`}>
       <span className="relative flex size-2">
         {live === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />}
-        <span className={`relative inline-flex size-2 rounded-full ${live === "live" ? "bg-primary" : live === "offline" ? "bg-accent" : "bg-muted-foreground"}`} />
+        <span className={`relative inline-flex size-2 rounded-full ${live === "live" ? "bg-primary" : live === "offline" ? "bg-copper" : "bg-muted-foreground"}`} />
       </span>
       {label}
     </button>
