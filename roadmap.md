@@ -27,6 +27,6 @@
 
 # Full end-to-end QA (owner request)
 - [x] Temporary QA admin/staff/guest accounts; QA data clearly labelled "QA test" and KEPT afterwards (owner asked not to delete it)
-- [ ] Dashboard: room types, rooms, rates, photos, gallery, settings text, users, blocks
-- [ ] Bookings: staff-created, confirm, reschedule, payment, cancel; guest view; public search
-- [ ] Website pages, contact, languages; report of findings + fixes
+- [x] Dashboard: room types, rooms, rates, photos, gallery, settings text, users, blocks
+- [x] Bookings: staff-created, confirm, reschedule, payment, cancel; guest view; public search
+- [x] Website pages, contact, languages; report of findings + fixes
