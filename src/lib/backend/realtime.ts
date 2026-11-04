@@ -51,11 +51,12 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     const setState = (s: LiveState) => { channelStates.set(name, s); recompute(); };
 
     /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
-    const fail = () => {
+    const fail = (stalled = false) => {
       if (disposed) return;
       clearTimeout(joinTimer); joinTimer = undefined;
-      // A socket stuck half-open never recovers by itself; drop it so the retry opens a fresh one.
-      if (!supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
+      // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
+      // the retry opens a fresh one instead of queueing behind the dead socket forever.
+      if (stalled || !supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
       setState("connecting");
       if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
       clearTimeout(retryTimer);
@@ -78,7 +79,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
         }
         channel = next;
         // A join that never answers would otherwise leave the badge on "connecting" forever.
-        joinTimer = setTimeout(() => { if (channel === next) fail(); }, JOIN_TIMEOUT_MS);
+        joinTimer = setTimeout(() => { if (channel === next) fail(true); }, JOIN_TIMEOUT_MS);
         next.subscribe((status) => {
           if (disposed || channel !== next) return;
           if (status === "SUBSCRIBED") {
@@ -89,7 +90,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
             fire(); // catch up on anything missed while disconnected
             return;
           }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail();
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail(status === "TIMED_OUT");
         });
       } catch (e) {
         console.error("Live updates could not start", e instanceof Error ? e.message : e);
