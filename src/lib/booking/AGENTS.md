@@ -9,3 +9,4 @@
 - Finance uses settled movements and per-booking debts, excluding pending/failed money. Why: one guest's receipts never offset another's debt.
 - Payment-state derives online due from frozen terms and settled receipts; totals stay visible when nothing is due online. Why: never show zero as the room price.
 - Calendars use engine occupancy; booked dates stay red; writes precede navigation; search defaults to the nearest sellable stay, URL dates and guest edits win. Why: truthful availability.
+- Guest account bookings = rows made while signed in plus rows under the account's verified email (staff phone/walk-in bookings). Why: guests see every stay booked for them; unverified emails never match.

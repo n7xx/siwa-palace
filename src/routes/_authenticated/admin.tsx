@@ -33,6 +33,10 @@ const NAV = [
   {to:'/admin/emails',key:'ops.emails',icon:Mail,group:'tools'},
   {to:'/admin/integrations',key:'admin.integrations',icon:Plug,group:'tools'},
 ] as const;
+/** Staff only see operations pages; admin-only pages show a notice even when opened by direct link. */
+function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
+  return isAdmin || !page || ('staff' in page && page.staff);
+}
 function AdminLayout() {
   const role = useStaffRole();
   const dc = useDashboardCopy();
@@ -83,7 +87,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
       </header>
       <nav className="admin-scroll flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden" aria-label={dc('workspace')}>{nav.map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"><n.icon size={16}/>{label(n.key)}</Link>)}</nav>
       {error && <p role="alert" className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8">{dc('loadError')}</p>}
-      <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8"><Outlet/></main>
+      <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8">{canOpen(active, isAdmin) ? <Outlet/> : <div className="grid min-h-[40vh] place-items-center text-center"><div><ShieldAlert className="mx-auto text-copper" size={28} aria-hidden/><p className="mt-3 text-sm text-muted-foreground">{dc('adminOnly')}</p></div></div>}</main>
     </div>
   </div>;
 }
