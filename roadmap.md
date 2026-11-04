@@ -26,7 +26,7 @@
 - [x] Arabic training catalog + full status report (PDF).
 
 # Full end-to-end QA (owner request)
-- [ ] Temporary QA admin/staff/guest accounts; all QA data marked and removed afterwards
+- [x] Temporary QA admin/staff/guest accounts; QA data clearly labelled "QA test" and KEPT afterwards (owner asked not to delete it)
 - [ ] Dashboard: room types, rooms, rates, photos, gallery, settings text, users, blocks
 - [ ] Bookings: staff-created, confirm, reschedule, payment, cancel; guest view; public search
 - [ ] Website pages, contact, languages; report of findings + fixes
