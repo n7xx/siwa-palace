@@ -23,6 +23,9 @@ export function reconnectDelayMs(attempt: number): number {
 /** A short drop (sleeping laptop, background tab, Wi-Fi blip) shows "connecting"; only a lasting one shows offline. */
 export const OFFLINE_AFTER_MS = 15_000;
 
+/** A join that gets no answer within this time counts as failed and is retried. */
+export const JOIN_TIMEOUT_MS = 12_000;
+
 /**
  * Calls `onChange` (debounced) whenever any row in the given public tables changes.
  * Row-level security applies: a subscriber only hears about rows it may read.
@@ -100,7 +103,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       disposed = true;
-      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer);
+      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer); clearTimeout(joinTimer);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
       channelStates.delete(name); recompute();
