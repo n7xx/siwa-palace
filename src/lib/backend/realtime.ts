@@ -23,6 +23,9 @@ export function reconnectDelayMs(attempt: number): number {
 /** A short drop (sleeping laptop, background tab, Wi-Fi blip) shows "connecting"; only a lasting one shows offline. */
 export const OFFLINE_AFTER_MS = 15_000;
 
+/** A join that gets no answer within this time counts as failed and is retried. */
+export const JOIN_TIMEOUT_MS = 12_000;
+
 /**
  * Calls `onChange` (debounced) whenever any row in the given public tables changes.
  * Row-level security applies: a subscriber only hears about rows it may read.
@@ -39,39 +42,60 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let joinTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
+    let topicSeq = 0;
     let disposed = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     const fire = () => { clearTimeout(timer); timer = setTimeout(() => cb.current(), debounceMs); };
     const setState = (s: LiveState) => { channelStates.set(name, s); recompute(); };
 
+    /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
+    const fail = (stalled = false) => {
+      if (disposed) return;
+      clearTimeout(joinTimer); joinTimer = undefined;
+      // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
+      // the retry opens a fresh one instead of queueing behind the dead socket forever.
+      if (stalled || !supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
+      setState("connecting");
+      if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(open, reconnectDelayMs(attempt++));
+    };
+
     const open = () => {
       if (disposed) return;
       clearTimeout(retryTimer);
+      clearTimeout(joinTimer);
       const previous = channel;
+      channel = null;
       if (previous) void supabase.removeChannel(previous);
-      // Each attempt gets its own topic so a half-closed old channel can never be reused.
-      let next = supabase.channel(`${name}-${attempt}`);
-      for (const table of key.split(",")) {
-        next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
+      try {
+        // Every attempt gets a never-reused topic: the client hands back an existing channel
+        // for a known topic, and a half-closed one would never report "connected".
+        let next = supabase.channel(`${name}-${topicSeq++}`);
+        for (const table of key.split(",")) {
+          next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
+        }
+        channel = next;
+        // A join that never answers would otherwise leave the badge on "connecting" forever.
+        joinTimer = setTimeout(() => { if (channel === next) fail(true); }, JOIN_TIMEOUT_MS);
+        next.subscribe((status) => {
+          if (disposed || channel !== next) return;
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            clearTimeout(joinTimer); joinTimer = undefined;
+            clearTimeout(offlineTimer); offlineTimer = undefined;
+            setState("live");
+            fire(); // catch up on anything missed while disconnected
+            return;
+          }
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail(status === "TIMED_OUT");
+        });
+      } catch (e) {
+        console.error("Live updates could not start", e instanceof Error ? e.message : e);
+        fail();
       }
-      channel = next;
-      next.subscribe((status) => {
-        if (disposed || channel !== next) return;
-        if (status === "SUBSCRIBED") {
-          attempt = 0;
-          clearTimeout(offlineTimer); offlineTimer = undefined;
-          setState("live");
-          fire(); // catch up on anything missed while disconnected
-          return;
-        }
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setState("connecting");
-          if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
-          clearTimeout(retryTimer);
-          retryTimer = setTimeout(open, reconnectDelayMs(attempt++));
-        }
-      });
     };
     const wake = () => { if (!disposed && channelStates.get(name) !== "live") { attempt = 0; open(); } };
     const onVisible = () => { if (document.visibilityState === "visible") wake(); };
@@ -82,7 +106,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       disposed = true;
-      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer);
+      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer); clearTimeout(joinTimer);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
       channelStates.delete(name); recompute();
