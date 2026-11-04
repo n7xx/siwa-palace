@@ -39,39 +39,57 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let joinTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
+    let topicSeq = 0;
     let disposed = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     const fire = () => { clearTimeout(timer); timer = setTimeout(() => cb.current(), debounceMs); };
     const setState = (s: LiveState) => { channelStates.set(name, s); recompute(); };
 
+    /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
+    const fail = () => {
+      if (disposed) return;
+      clearTimeout(joinTimer); joinTimer = undefined;
+      setState("connecting");
+      if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(open, reconnectDelayMs(attempt++));
+    };
+
     const open = () => {
       if (disposed) return;
       clearTimeout(retryTimer);
+      clearTimeout(joinTimer);
       const previous = channel;
+      channel = null;
       if (previous) void supabase.removeChannel(previous);
-      // Each attempt gets its own topic so a half-closed old channel can never be reused.
-      let next = supabase.channel(`${name}-${attempt}`);
-      for (const table of key.split(",")) {
-        next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
+      try {
+        // Every attempt gets a never-reused topic: the client hands back an existing channel
+        // for a known topic, and a half-closed one would never report "connected".
+        let next = supabase.channel(`${name}-${topicSeq++}`);
+        for (const table of key.split(",")) {
+          next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
+        }
+        channel = next;
+        // A join that never answers would otherwise leave the badge on "connecting" forever.
+        joinTimer = setTimeout(() => { if (channel === next) fail(); }, JOIN_TIMEOUT_MS);
+        next.subscribe((status) => {
+          if (disposed || channel !== next) return;
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            clearTimeout(joinTimer); joinTimer = undefined;
+            clearTimeout(offlineTimer); offlineTimer = undefined;
+            setState("live");
+            fire(); // catch up on anything missed while disconnected
+            return;
+          }
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail();
+        });
+      } catch (e) {
+        console.error("Live updates could not start", e instanceof Error ? e.message : e);
+        fail();
       }
-      channel = next;
-      next.subscribe((status) => {
-        if (disposed || channel !== next) return;
-        if (status === "SUBSCRIBED") {
-          attempt = 0;
-          clearTimeout(offlineTimer); offlineTimer = undefined;
-          setState("live");
-          fire(); // catch up on anything missed while disconnected
-          return;
-        }
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setState("connecting");
-          if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
-          clearTimeout(retryTimer);
-          retryTimer = setTimeout(open, reconnectDelayMs(attempt++));
-        }
-      });
     };
     const wake = () => { if (!disposed && channelStates.get(name) !== "live") { attempt = 0; open(); } };
     const onVisible = () => { if (document.visibilityState === "visible") wake(); };
