@@ -1,0 +1,1 @@
+UPDATE public.site_content SET status = 'published' WHERE key IN ('home.listing', 'about.listing', 'about.listingLocation');
