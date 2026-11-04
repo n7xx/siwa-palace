@@ -56,7 +56,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     let disposed = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     const fire = () => { clearTimeout(timer); timer = setTimeout(() => cb.current(), debounceMs); };
-    const setState = (s: LiveState) => { channelStates.set(name, s); recompute(); };
+    const setState = (s: LiveState) => { console.log("Live DBG", name.slice(0, 30), s); channelStates.set(name, s); recompute(); };
 
     /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
     const fail = (stalled = false, reason?: string) => {
