@@ -56,7 +56,6 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
       clearTimeout(joinTimer); joinTimer = undefined;
       // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
       // the retry opens a fresh one instead of queueing behind the dead socket forever.
-      console.warn("LIVEDBG fail", stalled, supabase.realtime.connectionState());
       if (stalled || !supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
       setState("connecting");
       if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
