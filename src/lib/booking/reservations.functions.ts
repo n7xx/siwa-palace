@@ -90,12 +90,16 @@ export const createReservation = createServerFn({ method: 'POST' })
     return { ok: true, value: { reference: row.out_reference, email: data.guest.email } };
   });
 
-async function loadGuestView(filter: { reference: string; email: string } | { userId: string }): Promise<GuestBookingView[]> {
+async function loadGuestView(filter: { reference: string; email: string } | { userId: string; verifiedEmail: string | null }): Promise<GuestBookingView[]> {
   const db = await admin();
-  let q = db.from('reservations').select('*').order('check_in', { ascending: false }).limit(200);
-  q = 'userId' in filter ? q.eq('guest_user_id', filter.userId) : q.eq('reference', filter.reference).eq('guest_email', filter.email);
-  const { data: rows, error } = await q;
-  if (error) throw new Error('Bookings unavailable');
+  const base = () => db.from('reservations').select('*').order('check_in', { ascending: false }).limit(200);
+  const queries = 'userId' in filter
+    // Account bookings: made while signed in, or made by staff (phone, walk-in) under the account's verified email.
+    ? [base().eq('guest_user_id', filter.userId), ...(filter.verifiedEmail ? [base().eq('guest_email', filter.verifiedEmail)] : [])]
+    : [base().eq('reference', filter.reference).eq('guest_email', filter.email)];
+  const results = await Promise.all(queries);
+  if (results.some(r => r.error)) throw new Error('Bookings unavailable');
+  const rows = [...new Map(results.flatMap(r => r.data ?? []).map(r => [r.id, r])).values()].sort((a, b) => b.check_in.localeCompare(a.check_in));
   if (!rows.length) return [];
   const ids = rows.map(r => r.id);
   const [pays, cats] = await Promise.all([
@@ -131,10 +135,13 @@ export const cancelReservation = createServerFn({ method: 'POST' })
     return view ? { ok: true, value: view } : { ok: false, error: 'invalid' };
   });
 
-/** Bookings made while signed in to this guest account. */
+/** Bookings for this guest account: made while signed in, or under its verified email address. */
 export const listMyReservations = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     setResponseHeader('Cache-Control', 'no-store');
-    return loadGuestView({ userId: context.userId });
+    const { data } = await (await admin()).auth.admin.getUserById(context.userId);
+    const user = data.user;
+    const verifiedEmail = user?.email && user.email_confirmed_at ? user.email.trim().toLowerCase() : null;
+    return loadGuestView({ userId: context.userId, verifiedEmail });
   });
