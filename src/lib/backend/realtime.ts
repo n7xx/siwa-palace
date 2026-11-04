@@ -26,6 +26,13 @@ export const OFFLINE_AFTER_MS = 15_000;
 /** A join that gets no answer within this time counts as failed and is retried. */
 export const JOIN_TIMEOUT_MS = 12_000;
 
+/** While the live link is down (some networks block it), data is re-read this often instead. */
+export const FALLBACK_REFRESH_MS = 30_000;
+
+/** Asks every live channel to reconnect now (the dashboard badge is clickable). */
+const retryHandlers = new Set<() => void>();
+export function retryLiveNow() { retryHandlers.forEach((h) => h()); }
+
 /**
  * Calls `onChange` (debounced) whenever any row in the given public tables changes.
  * Row-level security applies: a subscriber only hears about rows it may read.
@@ -43,6 +50,7 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let offlineTimer: ReturnType<typeof setTimeout> | undefined;
     let joinTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
     let attempt = 0;
     let topicSeq = 0;
     let disposed = false;
@@ -51,19 +59,29 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
     const setState = (s: LiveState) => { channelStates.set(name, s); recompute(); };
 
     /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
-    const fail = (stalled = false) => {
+    const fail = (stalled = false, reason?: string) => {
       if (disposed) return;
+      if (reason) console.warn("Live updates interrupted:", reason);
       clearTimeout(joinTimer); joinTimer = undefined;
       // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
       // the retry opens a fresh one instead of queueing behind the dead socket forever.
       if (stalled || !supabase.realtime.isConnected()) void supabase.realtime.disconnect().catch(() => undefined);
       setState("connecting");
       if (!offlineTimer) offlineTimer = setTimeout(() => { if (!disposed) setState("offline"); }, OFFLINE_AFTER_MS);
+      // Keep the data fresh by re-reading it until the live link is back.
+      if (!pollTimer) pollTimer = setInterval(() => { if (document.visibilityState === "visible") cb.current(); }, FALLBACK_REFRESH_MS);
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(open, reconnectDelayMs(attempt++));
+      retryTimer = setTimeout(() => void open(), reconnectDelayMs(attempt++));
     };
 
-    const open = () => {
+    const open = async () => {
+      if (disposed) return;
+      // A token that expired while the laptop slept is refused by the live server: hand it the current one.
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (disposed) return;
+        await supabase.realtime.setAuth(data.session?.access_token ?? null);
+      } catch { /* keep the previous token */ }
       if (disposed) return;
       clearTimeout(retryTimer);
       clearTimeout(joinTimer);
@@ -80,33 +98,35 @@ export function useTableChanges(tables: readonly string[], onChange: () => void,
         channel = next;
         // A join that never answers would otherwise leave the badge on "connecting" forever.
         joinTimer = setTimeout(() => { if (channel === next) fail(true); }, JOIN_TIMEOUT_MS);
-        next.subscribe((status) => {
+        next.subscribe((status, err) => {
           if (disposed || channel !== next) return;
           if (status === "SUBSCRIBED") {
             attempt = 0;
             clearTimeout(joinTimer); joinTimer = undefined;
             clearTimeout(offlineTimer); offlineTimer = undefined;
+            clearInterval(pollTimer); pollTimer = undefined;
             setState("live");
             fire(); // catch up on anything missed while disconnected
             return;
           }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail(status === "TIMED_OUT");
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") fail(status === "TIMED_OUT", `${status}${err?.message ? ` ${err.message}` : ""}`);
         });
       } catch (e) {
-        console.error("Live updates could not start", e instanceof Error ? e.message : e);
-        fail();
+        fail(false, e instanceof Error ? e.message : String(e));
       }
     };
-    const wake = () => { if (!disposed && channelStates.get(name) !== "live") { attempt = 0; open(); } };
+    const wake = () => { if (!disposed && channelStates.get(name) !== "live") { attempt = 0; void open(); } };
     const onVisible = () => { if (document.visibilityState === "visible") wake(); };
 
     setState("connecting");
-    open();
+    void open();
+    retryHandlers.add(wake);
     window.addEventListener("online", wake);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       disposed = true;
-      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer); clearTimeout(joinTimer);
+      clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(offlineTimer); clearTimeout(joinTimer); clearInterval(pollTimer);
+      retryHandlers.delete(wake);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
       channelStates.delete(name); recompute();
