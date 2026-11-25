@@ -1,0 +1,288 @@
+{
+  "places": [
+    {
+      "id": "shali",
+      "category": "history",
+      "sources": [
+        "rough",
+        "sis"
+      ],
+      "mapQuery": "Shali Fortress Siwa Egypt"
+    },
+    {
+      "id": "oracle",
+      "category": "history",
+      "sources": [
+        "oracleOfficial",
+        "unesco"
+      ],
+      "mapQuery": "Temple of the Oracle Aghurmi Siwa Egypt"
+    },
+    {
+      "id": "mawta",
+      "category": "history",
+      "sources": [
+        "mawtaOfficial"
+      ],
+      "mapQuery": "Mountain of the Dead Siwa Egypt"
+    },
+    {
+      "id": "umm",
+      "category": "history",
+      "sources": [
+        "ummSource",
+        "unesco"
+      ],
+      "mapQuery": "Umm Ubayda Temple Siwa Egypt"
+    },
+    {
+      "id": "salt",
+      "category": "water",
+      "sources": [
+        "experiences",
+        "rough"
+      ],
+      "mapQuery": "Salt Lakes Siwa Egypt"
+    },
+    {
+      "id": "cleopatra",
+      "category": "water",
+      "sources": [
+        "frommers",
+        "sis"
+      ],
+      "mapQuery": "Cleopatra Spring Siwa Egypt"
+    },
+    {
+      "id": "fatnas",
+      "category": "water",
+      "sources": [
+        "rough",
+        "localGuide"
+      ],
+      "mapQuery": "Fatnas Island Siwa Egypt"
+    },
+    {
+      "id": "dunes",
+      "category": "adventure",
+      "sources": [
+        "experiences",
+        "frommers"
+      ],
+      "mapQuery": "Great Sand Sea Siwa Egypt"
+    },
+    {
+      "id": "dakrour",
+      "category": "adventure",
+      "sources": [
+        "rough",
+        "dakrourSource"
+      ],
+      "mapQuery": "Dakrour Mountain Siwa Egypt"
+    },
+    {
+      "id": "reserve",
+      "category": "adventure",
+      "sources": [
+        "reserveOfficial",
+        "unTourism"
+      ],
+      "mapQuery": "Siwa Protected Area Egypt"
+    },
+    {
+      "id": "bir",
+      "category": "adventure",
+      "sources": [
+        "frommers",
+        "experiences"
+      ],
+      "mapQuery": "Bir Wahed Siwa Egypt"
+    },
+    {
+      "id": "museum",
+      "category": "culture",
+      "sources": [
+        "museumSource",
+        "unTourism"
+      ],
+      "mapQuery": "Traditional Siwa House Museum Egypt"
+    }
+  ],
+  "sources": [
+    {
+      "id": "sis",
+      "url": "https://www.sis.gov.eg/Story/1145/Siwa?lang=en-us",
+      "title": "Egypt State Information Service · Siwa"
+    },
+    {
+      "id": "rough",
+      "url": "https://www.roughguides.com/egypt/siwa-oasis/",
+      "title": "Rough Guides · Siwa Oasis"
+    },
+    {
+      "id": "oracleOfficial",
+      "url": "https://mota.gov.eg/ar/الآثار-والمتاحف/المجلس-الأعلى-للآثار/دليل-المواقع-الأثرية-المفتوحة-للزيارة-جديد/معبد-الوحي/",
+      "title": "Ministry of Tourism and Antiquities · Temple of the Oracle"
+    },
+    {
+      "id": "mawtaOfficial",
+      "url": "https://mota.gov.eg/ar/الآثار-والمتاحف/المجلس-الأعلى-للآثار/دليل-المواقع-الأثرية-المفتوحة-للزيارة-جديد/مقابر-جبل-الموتى/",
+      "title": "Ministry of Tourism and Antiquities · Mountain of the Dead"
+    },
+    {
+      "id": "unesco",
+      "url": "https://whc.unesco.org/en/tentativelists/186/",
+      "title": "UNESCO · Siwa archaeological area, Tentative List"
+    },
+    {
+      "id": "ummSource",
+      "url": "https://siwaoasistours.com/places-of-interest/umubeyda-temple/",
+      "title": "Siwa Oasis Tours · Umm Ubayda Temple"
+    },
+    {
+      "id": "experiences",
+      "url": "https://siwa.com/experiences/",
+      "title": "Siwa.com · Experiences and expeditions"
+    },
+    {
+      "id": "frommers",
+      "url": "https://www.frommers.com/destinations/siwa/things-to-do/",
+      "title": "Frommer’s · Things to do in Siwa"
+    },
+    {
+      "id": "reserveOfficial",
+      "url": "https://beta.sis.gov.eg/en/egypt/tourism/environmental-tourism/siwa-nature-reserve-matrouh-governorate/",
+      "title": "Egypt State Information Service · Siwa Nature Reserve"
+    },
+    {
+      "id": "unTourism",
+      "url": "https://tourism-villages.unwto.org/en/villages/siwa/",
+      "title": "UN Tourism · Siwa Oasis"
+    },
+    {
+      "id": "museumSource",
+      "url": "https://discoversiwa.com/siwan-house-museum",
+      "title": "Discover Siwa · Siwan House Museum"
+    },
+    {
+      "id": "localGuide",
+      "url": "https://siwaguide.com/en/attractions",
+      "title": "Siwa Tourist Guide · Attractions"
+    },
+    {
+      "id": "dakrourSource",
+      "url": "https://rambulatory.com/2018/03/21/fossils-tombs-and-demons-exploring-gebel-el-dakrur/",
+      "title": "Rambulatory · Gebel el Dakrur"
+    }
+  ],
+  "photos": {
+    "shali": {
+      "source": "https://commons.wikimedia.org/wiki/File:Shali_(Historic_Center_of_Siwa)_02.JPG",
+      "author": "Michael Hermann",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "description": "Siwa Oasis, Egypt, Shali (Old Town), famous for its kersheef (Mud brick) architecture.",
+      "width": 1600,
+      "height": 1065
+    },
+    "mawta": {
+      "source": "https://commons.wikimedia.org/wiki/File:Gebel_el-Mawta_08.jpg",
+      "author": "Marsupium",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "description": "Gebel el-Mawta in Siwa Oasis, Egypt",
+      "width": 1600,
+      "height": 1200
+    },
+    "oracle": {
+      "source": "https://commons.wikimedia.org/wiki/File:Oracle_Temple_Siwa0-0.jpg",
+      "author": "ولاء",
+      "license": "Public domain",
+      "licenseUrl": "",
+      "description": "Oracle Temple in Siwa Oasis (Temple Of Amun), Marsa Matrouh Governorate, Egypt.",
+      "width": 1600,
+      "height": 1200
+    },
+    "salt": {
+      "source": "https://commons.wikimedia.org/wiki/File:Siwa_Salt_pools01.jpg",
+      "author": "ولاء",
+      "license": "Public domain",
+      "licenseUrl": "",
+      "description": "Siwa Salt Lakes in Siwa Oasis, Marsa Matrouh Governorate, Egypt.",
+      "width": 1200,
+      "height": 1600
+    },
+    "fatnas": {
+      "source": "https://commons.wikimedia.org/wiki/File:Fatnas_Island11.jpg",
+      "author": "ولاء",
+      "license": "Public domain",
+      "licenseUrl": "",
+      "description": "Fatnas Island in Siwa Oasis, Marsa Matrouh Governorate, Egypt.",
+      "width": 1600,
+      "height": 1200
+    },
+    "cleopatra": {
+      "source": "https://commons.wikimedia.org/wiki/File:Cleopatra%27s_Pool_-_Spring_of_Juba.jpg",
+      "author": "Ahmed Emad Hamdy",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "description": "Cleopatra's Pool - Spring of Juba from Siwa Oasis",
+      "width": 1600,
+      "height": 1199
+    },
+    "umm": {
+      "source": "https://commons.wikimedia.org/wiki/File:SiwaUbeidaEastWall2.jpg",
+      "author": "Roland Unger",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "description": "East wall of the Temple of Amun, Umm Ubeida, Siwa depression, Egypt",
+      "width": 960,
+      "height": 1441
+    },
+    "dakrour": {
+      "source": "https://commons.wikimedia.org/wiki/File:Dakrour_Mountain_Siwa_Oases_Egypt.jpg",
+      "author": "HassanKamel52",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "description": "This is a photo of Dakrour mountain a famous landmark of Siwa Oases located in western desert of Egypt",
+      "width": 1600,
+      "height": 1067
+    },
+    "dunes": {
+      "source": "https://commons.wikimedia.org/wiki/File:Great_Sand_Sea_-_Siwa_(10259).jpg",
+      "author": "Amr F.Nagy",
+      "license": "Public domain",
+      "licenseUrl": "",
+      "description": "This work was uploaded within an activity of Egypt Wikimedians User Group . Feel free to drop your question on the workshop discussion page.",
+      "width": 1600,
+      "height": 1200
+    },
+    "reserve": {
+      "source": "https://commons.wikimedia.org/wiki/File:SiwaShiyataLake1.jpg",
+      "author": "Roland Unger",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "description": "South bank of the Shiyata Lake, Siwa depressen, Egypt",
+      "width": 1280,
+      "height": 853
+    },
+    "museum": {
+      "source": "https://commons.wikimedia.org/wiki/File:SiwaMuseumRoom.jpg",
+      "author": "Roland Unger",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "description": "Winter room, Siwa House, town of Siwa, Siwa depression, Egypt",
+      "width": 960,
+      "height": 640
+    },
+    "bir": {
+      "source": "https://commons.wikimedia.org/wiki/File:SiwaBirWahid2011Pool.jpg",
+      "author": "Roland Unger",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "description": "Bir Wahed, Well One, Siwa, Ägypten",
+      "width": 960,
+      "height": 640
+    }
+  }
+}

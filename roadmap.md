@@ -1,4 +1,5 @@
 # Production readiness (owner's master directive)
+- [ ] Expand Siwa Oasis into a researched guide covering all 13 requested places in four categories, with real attributed photographs, visitor advice and sources.
 - [x] Audit: dashboard was public, all data lived in each browser, payments simulated, sample bookings seeded.
 - [x] Database on the owner's Supabase with RLS on every table; triggers for frozen prices, status rules, double-booking, refunds, audit history.
 - [x] Import legitimate listing content (4 room types, 7 content blocks, 5 FAQs, 63 photos) — no stock, rates, bookings or payments.
