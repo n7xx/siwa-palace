@@ -9,10 +9,16 @@ import {
   type Mailer,
 } from "./auth.js";
 import type { BackendConfig } from "./config.js";
-import { createDb, createPool, type Db } from "./db/index.js";
+import { attachPoolErrorHandler, createDb, createPool, type Db } from "./db/index.js";
+import { randomUUID } from "node:crypto";
 import { EventHub } from "./events.js";
 import { deny } from "./identity.js";
-import { EmailOutboxDispatcher, createOutboxMailer, type OutboxMailer } from "./email.js";
+import {
+  EmailOutboxDispatcher,
+  EmailOutboxWorker,
+  createOutboxMailer,
+  type OutboxMailer,
+} from "./email.js";
 import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
 import { createTurnstileVerifier, type TurnstileVerifier } from "./turnstile.js";
 import { registerAccountRoutes } from "./routes/account.js";
@@ -47,6 +53,7 @@ export interface BuiltApp {
   storage: StorageService;
   events: EventHub;
   emailOutbox: EmailOutboxDispatcher;
+  emailWorker: EmailOutboxWorker;
   /** Present only when Turnstile env config is complete. */
   turnstile?: TurnstileVerifier;
   close: () => Promise<void>;
@@ -61,7 +68,16 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * (provider callbacks exempted; Better Auth state/PKCE protects those).
  */
 export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): BuiltApp {
-  const pool = options.pool ?? createPool(config.databaseUrl);
+  const pool =
+    options.pool ??
+    createPool(config.databaseUrl, {
+      ...(config.dbPoolMax ? { max: config.dbPoolMax } : {}),
+      ...(config.dbStatementTimeoutMs ? { statementTimeoutMs: config.dbStatementTimeoutMs } : {}),
+      ...(config.dbQueryTimeoutMs ? { queryTimeoutMs: config.dbQueryTimeoutMs } : {}),
+      ...(config.dbIdleInTransactionTimeoutMs
+        ? { idleInTransactionTimeoutMs: config.dbIdleInTransactionTimeoutMs }
+        : {}),
+    });
   const db = createDb(pool);
   const outboxMailer = options.outboxMailer ?? createOutboxMailer(config.email);
   const mailer =
@@ -90,11 +106,64 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   });
 
   const app = Fastify({
-    logger: options.logger ?? false,
+    logger:
+      options.logger === true
+        ? {
+            level: config.logLevel ?? "info",
+            // Defense in depth: Fastify's default serializers do not log
+            // headers, but any future serializer/hook that adds them must
+            // still never emit credentials or session cookies.
+            redact: {
+              paths: [
+                "req.headers.authorization",
+                "req.headers.cookie",
+                "res.headers['set-cookie']",
+                "*.password",
+                "*.token",
+                "*.secret",
+              ],
+              censor: "[redacted]",
+            },
+          }
+        : false,
     // Socket-peer-first (U09): forwarding headers are never trusted here.
     // A future proxy topology must resolve the client IP explicitly.
     trustProxy: false,
     bodyLimit: 1_048_576,
+    // Server-generated request ids only: a client-supplied id is never
+    // echoed into logs, so log lines cannot be forged or correlated by
+    // an attacker. The id is returned as x-request-id for support.
+    genReqId: () => randomUUID(),
+    requestIdHeader: false,
+    // Bound how long a client may take to deliver a request (slow-loris)
+    // without killing long-lived SSE responses: requestTimeout covers
+    // request receipt, and no socket inactivity timeout is set because
+    // SSE heartbeats are the liveness mechanism there.
+    requestTimeout: 30_000,
+    keepAliveTimeout: 75_000,
+    maxRequestsPerSocket: 1_000,
+  });
+  attachPoolErrorHandler(pool, (message) => app.log.error(message));
+
+  const emailWorker = new EmailOutboxWorker(emailOutbox, {
+    ...(config.email?.workerIntervalMs ? { intervalMs: config.email.workerIntervalMs } : {}),
+    ...(config.email?.workerBatchSize ? { batchSize: config.email.workerBatchSize } : {}),
+    onSummary: (summary) => {
+      if (summary.sent || summary.failed || summary.skipped) {
+        app.log.info(
+          {
+            provider: summary.provider,
+            claimed: summary.claimed,
+            sent: summary.sent,
+            failed: summary.failed,
+            skipped: summary.skipped,
+            pending: summary.pending,
+          },
+          "email outbox worker flush",
+        );
+      }
+    },
+    onError: (error) => app.log.error({ err: error }, "email outbox worker failed"),
   });
 
   // Apple posts callbacks as form_post.
@@ -118,6 +187,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   }
 
   app.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
+    reply.header("x-request-id", req.id);
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
     reply.header("cache-control", "no-store");
@@ -148,33 +218,54 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
 
   app.setNotFoundHandler((_req, reply) => deny(reply, 404, "not_found"));
   app.setErrorHandler((error, req, reply) => {
-    req.log.error(error);
     const status = (error as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
-      return deny(reply, status, "bad_request");
+      // Client errors are expected traffic: warn without a stack, and
+      // keep stable machine codes without echoing parser internals.
+      req.log.warn({ status, code: (error as { code?: string }).code }, "client error");
+      const code =
+        status === 413
+          ? "payload_too_large"
+          : status === 415
+            ? "unsupported_media_type"
+            : status === 429
+              ? "rate_limited"
+              : "bad_request";
+      return deny(reply, status, code);
     }
+    req.log.error(error);
     return deny(reply, 500, "internal_error");
   });
 
   app.get("/healthz", async () => ({ status: "ok" }));
 
   app.get("/readyz", async (_req, reply) => {
+    // One round trip, hard 2 s budget: readiness must answer (negatively)
+    // even when the database is wedged, or orchestrators cannot act.
+    let timer: NodeJS.Timeout | undefined;
     try {
-      const version = await pool.query<{ server_version: string }>(
-        `SELECT current_setting('server_version') AS server_version`,
-      );
-      const migrations = await pool.query<{ count: string }>(
-        `SELECT count(*)::text AS count FROM schema_migrations`,
-      );
-      const major = Number.parseInt(version.rows[0]?.server_version ?? "0", 10);
+      const result = await Promise.race([
+        pool.query<{ server_version: string; count: string }>(
+          `SELECT current_setting('server_version') AS server_version,
+                  (SELECT count(*)::text FROM schema_migrations) AS count`,
+        ),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error("readyz_timeout")), 2_000);
+          timer.unref?.();
+        }),
+      ]);
+      const major = Number.parseInt(result.rows[0]?.server_version ?? "0", 10);
       return {
         status: "ready",
         database: "ok",
         postgresMajor: major,
-        migrationsApplied: Number(migrations.rows[0]?.count ?? 0),
+        migrationsApplied: Number(result.rows[0]?.count ?? 0),
+        pool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
       };
     } catch {
       return deny(reply, 503, "not_ready");
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   });
 
@@ -265,8 +356,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     storage,
     events,
     emailOutbox,
+    emailWorker,
     ...(turnstile ? { turnstile } : {}),
     close: async () => {
+      await emailWorker.stop();
       await events.close();
       await app.close();
       await pool.end();

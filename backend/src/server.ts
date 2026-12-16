@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { installGracefulShutdown } from "./shutdown.js";
 
 const config = loadConfig();
 const built = buildApp(config, { logger: true });
@@ -18,13 +19,11 @@ if (config.bootstrapTokenSha256) {
     });
 }
 
-const shutdown = async (signal: string) => {
-  built.app.log.info({ signal }, "shutting down");
-  await built.close();
-  process.exit(0);
-};
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
-process.on("SIGINT", () => void shutdown("SIGINT"));
+installGracefulShutdown({
+  close: () => built.close(),
+  log: (message) => built.app.log.info(message),
+  exit: (code) => process.exit(code),
+});
 
 // Migrations are an explicit operator step as siwa_migrator
 // (node dist/migrate.js); the runtime role has no DDL rights by design.
@@ -32,9 +31,9 @@ await built.storage.init().catch(() => {
   built.app.log.warn("storage root not writable; uploads will fail until it is");
 });
 
-// Ops posture at boot (booleans/names only, never secret values). No
-// background flush or sweep runs here: both are explicit admin actions
-// under /api/admin/ops/* until a scheduler is separately approved.
+// Ops posture at boot (booleans/names only, never secret values). The
+// email outbox worker is the automatic consumer for booking/contact rows;
+// storage sweep remains an explicit admin action.
 built.app.log.info(
   {
     turnstileConfigured: Boolean(built.turnstile),
@@ -45,4 +44,6 @@ built.app.log.info(
   "ops configuration",
 );
 
+const emailWorkerStarted = config.email?.workerEnabled !== false && built.emailWorker.start();
+built.app.log.info({ emailWorkerStarted }, "email outbox worker");
 await built.app.listen({ host: config.host, port: config.port });

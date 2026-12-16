@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -8,14 +8,67 @@ import { schema } from "./schema.js";
 
 export type Db = NodePgDatabase<typeof schema>;
 
-export function createPool(databaseUrl: string): Pool {
-  return new Pool({
+export interface PoolOptions {
+  max?: number;
+  statementTimeoutMs?: number;
+  queryTimeoutMs?: number;
+  idleInTransactionTimeoutMs?: number;
+  applicationName?: string;
+}
+
+/**
+ * Runtime pool defaults. Every wait is bounded so a dead or saturated
+ * database fails requests fast instead of piling up sockets behind it:
+ * connect 5 s, server statement 15 s, client query 20 s, idle-in-
+ * transaction 30 s (a leaked transaction must not hold locks or a pool
+ * slot forever). The SSE LISTEN client is the one deliberate exception:
+ * it holds no transaction, so idle-in-transaction does not apply to it.
+ *
+ * Sizing: max 10 against the siwa_runtime CONNECTION LIMIT 20 leaves room
+ * for the LISTEN client, operator sessions, and a second instance during
+ * a rolling restart. Raising DB_POOL_MAX without raising the role limit
+ * (bootstrap-roles.sql) just moves the queue into PostgreSQL.
+ */
+export function poolConfig(databaseUrl: string, options: PoolOptions = {}): PoolConfig {
+  return {
     connectionString: databaseUrl,
-    max: 10,
-    // Fail fast instead of hanging readiness checks behind a dead database.
+    max: options.max ?? 10,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    // Recycle clients periodically so a silently broken socket or a
+    // changed server-side setting cannot pin a connection forever.
+    maxUses: 7_500,
+    statement_timeout: options.statementTimeoutMs ?? 15_000,
+    query_timeout: options.queryTimeoutMs ?? 20_000,
+    idle_in_transaction_session_timeout: options.idleInTransactionTimeoutMs ?? 30_000,
+    application_name: options.applicationName ?? "siwa-backend",
+  };
+}
+
+const POOL_ERROR_HANDLER = Symbol.for("siwa.poolErrorHandler");
+
+/**
+ * An idle-client error (database restart, network drop) is emitted on the
+ * pool; with no listener Node treats it as an uncaught exception and the
+ * process dies. Log the error class only (messages can carry connection
+ * details) and let the pool replace the client on the next checkout.
+ */
+export function attachPoolErrorHandler(
+  pool: Pool,
+  log: (message: string) => void = (message) => console.error(message),
+): void {
+  const marked = pool as Pool & Record<symbol, boolean>;
+  if (marked[POOL_ERROR_HANDLER]) return;
+  marked[POOL_ERROR_HANDLER] = true;
+  pool.on("error", (error: Error & { code?: string }) => {
+    log(`postgres pool idle-client error code=${error.code ?? "unknown"}`);
   });
+}
+
+export function createPool(databaseUrl: string, options: PoolOptions = {}): Pool {
+  const pool = new Pool(poolConfig(databaseUrl, options));
+  attachPoolErrorHandler(pool);
+  return pool;
 }
 
 export function createDb(pool: Pool): Db {
@@ -29,21 +82,58 @@ export interface MigrationResult {
   alreadyApplied: string[];
 }
 
+const MIGRATION_FILE = /^(\d{4})_[a-z0-9_]+\.sql$/;
+
 /**
- * Forward-only SQL migrations. Each file runs in its own transaction under an
- * advisory lock; applied files are recorded with a SHA-256 checksum and a
- * changed checksum aborts the run instead of silently drifting.
+ * Validate the migration set before touching the database: names must be
+ * NNNN_name.sql and prefixes unique, so ordering is unambiguous and a
+ * stray .sql file cannot silently become a migration.
+ */
+export function validateMigrationFiles(files: string[]): string[] {
+  const sorted = [...files].sort();
+  const seen = new Set<string>();
+  for (const file of sorted) {
+    const match = MIGRATION_FILE.exec(file);
+    if (!match) {
+      throw new Error(`Migration file ${file} does not match NNNN_name.sql; refusing to run`);
+    }
+    if (seen.has(match[1] as string)) {
+      throw new Error(`Duplicate migration prefix ${match[1]}; refusing to run`);
+    }
+    seen.add(match[1] as string);
+  }
+  return sorted;
+}
+
+/**
+ * Forward-only SQL migrations. Each file runs in its own transaction under
+ * an advisory lock; applied files are recorded with a SHA-256 checksum and
+ * a changed checksum aborts the run instead of silently drifting.
+ *
+ * Timeouts: acquiring the advisory lock is bounded (10 s) so a stuck
+ * migrator fails the deploy step visibly instead of hanging it. Inside a
+ * migration transaction, lock_timeout is 5 s (fail rather than queue
+ * behind application traffic holding ACCESS SHARE) while statement_timeout
+ * is disabled, because a legitimate index build on a grown table may run
+ * longer than the runtime budget. That also means CREATE INDEX here takes
+ * a write lock for its duration: on large production tables, add indexes
+ * CONCURRENTLY in a separately reviewed operator step instead (see
+ * docs/database-review.md).
  */
 export async function runMigrations(
   pool: Pool,
   dir: string = MIGRATIONS_DIR,
 ): Promise<MigrationResult> {
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const files = validateMigrationFiles((await readdir(dir)).filter((f) => f.endsWith(".sql")));
   const client = await pool.connect();
   const applied: string[] = [];
   const alreadyApplied: string[] = [];
+  let locked = false;
   try {
+    await client.query("SET statement_timeout = '10s'");
     await client.query("SELECT pg_advisory_lock($1)", [727_001]);
+    locked = true;
+    await client.query("SET statement_timeout = '0'");
     await client.query(
       `CREATE TABLE IF NOT EXISTS schema_migrations (
          name text PRIMARY KEY,
@@ -69,6 +159,8 @@ export async function runMigrations(
       }
       await client.query("BEGIN");
       try {
+        await client.query("SET LOCAL lock_timeout = '5s'");
+        await client.query("SET LOCAL statement_timeout = '0'");
         await client.query(sql);
         await client.query("INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)", [
           file,
@@ -84,7 +176,9 @@ export async function runMigrations(
       }
     }
   } finally {
-    await client.query("SELECT pg_advisory_unlock($1)", [727_001]).catch(() => undefined);
+    if (locked) {
+      await client.query("SELECT pg_advisory_unlock($1)", [727_001]).catch(() => undefined);
+    }
     client.release();
   }
   return { applied, alreadyApplied };

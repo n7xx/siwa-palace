@@ -43,6 +43,14 @@ interface Client {
 
 export interface EventHubOptions {
   heartbeatMs?: number;
+  /** Hard cap on simultaneous SSE clients (public stream is anonymous). */
+  maxClients?: number;
+}
+
+export class EventHubFullError extends Error {
+  constructor() {
+    super("event_stream_full");
+  }
 }
 
 export class EventHub {
@@ -52,12 +60,14 @@ export class EventHub {
   private reconnectTimer: NodeJS.Timeout | null = null;
   private closed = false;
   readonly heartbeatMs: number;
+  readonly maxClients: number;
 
   constructor(
     private readonly pool: Pool,
     options: EventHubOptions = {},
   ) {
     this.heartbeatMs = options.heartbeatMs ?? 15_000;
+    this.maxClients = options.maxClients ?? 1_000;
   }
 
   get clientCount(): number {
@@ -156,6 +166,10 @@ export class EventHub {
       revalidate?: () => Promise<boolean>;
     } = {},
   ): Promise<void> {
+    // Anonymous public subscribers must not be able to exhaust sockets or
+    // heartbeat timers; excess subscribers get a clean 503 from the route
+    // and can fall back to polling.
+    if (this.clients.size >= this.maxClients) throw new EventHubFullError();
     await this.ensureListener();
 
     let lastId: bigint;

@@ -11,7 +11,7 @@ import { hashToken } from "../src/identity.js";
 
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
-const ROOT = `/tmp/siwa-backend-test-runtime-${process.pid}`;
+const ROOT = `${process.env.TEST_TMP_ROOT ?? "/tmp"}/siwa-backend-test-runtime-${process.pid}`;
 const DATA = join(ROOT, "data");
 const SOCK = join(ROOT, "sockets");
 const PORT = 20000 + (process.pid % 40000);
@@ -57,7 +57,7 @@ before(async () => {
     if (process.getuid?.() === 0 && BIN.startsWith(homedir())) {
       // The home directory is not traversable by nobody; run PostgreSQL from
       // a /tmp copy of the prefix instead (same approach as the U12 spike).
-      const copied = "/tmp/siwa-backend-pgprefix";
+      const copied = `${process.env.TEST_TMP_ROOT ?? "/tmp"}/siwa-backend-pgprefix`;
       if (!existsSync(join(copied, "bin", "initdb"))) {
         rmSync(copied, { recursive: true, force: true });
         execFileSync("cp", ["-a", join(BIN, ".."), copied]);
@@ -106,10 +106,11 @@ before(async () => {
     "0004_booking.sql",
     "0005_storage_events_roles.sql",
     "0006_u15a_inventory_validation.sql",
+    "0007_query_indexes.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 6);
+  assert.equal(second.alreadyApplied.length, 7);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -151,6 +152,7 @@ interface TestJson {
   grant: string;
   messages: unknown[];
   migrationsApplied: number;
+  pool: { total: number; idle: number; waiting: number };
   postgresMajor: number;
   replay: boolean;
   reservations: unknown[];
@@ -227,7 +229,16 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 6);
+  assert.equal(r.json.migrationsApplied, 7);
+  assert.equal(typeof r.json.pool.total, "number");
+  assert.equal(typeof r.json.pool.waiting, "number");
+  const indexes = await built.pool.query<{ indexname: string }>(
+    `SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+      AND indexname IN ('site_content_published_idx','gallery_items_visible_idx',
+        'reservations_guest_checkin_idx','email_outbox_created_idx',
+        'used_captcha_tokens_used_idx')`,
+  );
+  assert.equal(indexes.rows.length, 5, "migration 0007 indexes must exist");
   r = await req("GET", "/api/unknown-resource", { origin: null });
   assert.equal(r.status, 404);
   assert.equal(r.json.error, "not_found");

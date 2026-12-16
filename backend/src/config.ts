@@ -50,6 +50,12 @@ export interface EmailConfig {
   from?: string;
   /** Server-only Resend credential. Never sent to the browser or logged. */
   resendApiKey?: string;
+  /** Automatic outbox worker switch. Defaults to true when a provider is configured. */
+  workerEnabled?: boolean;
+  /** Poll interval for due outbox rows. */
+  workerIntervalMs?: number;
+  /** Maximum rows claimed per worker batch. */
+  workerBatchSize?: number;
 }
 
 export interface BackendConfig {
@@ -80,6 +86,17 @@ export interface BackendConfig {
   /** Absent means captcha stays fail-closed (503 on public submissions). */
   turnstile?: TurnstileConfig;
   email?: EmailConfig;
+  /** PostgreSQL pool ceiling (DB_POOL_MAX). One backend instance only;
+   *  scale-out must re-budget against the siwa_runtime connection limit. */
+  dbPoolMax?: number;
+  /** Server-side statement timeout for runtime queries (ms). */
+  dbStatementTimeoutMs?: number;
+  /** Client-side query timeout for runtime queries (ms). */
+  dbQueryTimeoutMs?: number;
+  /** Kill transactions idle too long so locks/pool slots cannot leak. */
+  dbIdleInTransactionTimeoutMs?: number;
+  /** Pino log level (LOG_LEVEL). */
+  logLevel?: string;
 }
 
 export interface MigrationConfig {
@@ -239,11 +256,28 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   if (provider === "resend" && (!resendApiKey || !from)) {
     throw new Error("EMAIL_PROVIDER=resend requires RESEND_API_KEY and EMAIL_FROM together");
   }
+  const workerEnabledRaw = env.EMAIL_WORKER_ENABLED?.trim().toLowerCase();
+  if (workerEnabledRaw && workerEnabledRaw !== "true" && workerEnabledRaw !== "false") {
+    throw new Error('EMAIL_WORKER_ENABLED must be "true" or "false"');
+  }
   return {
     provider,
     ...(from ? { from } : {}),
     ...(resendApiKey ? { resendApiKey } : {}),
+    workerEnabled: workerEnabledRaw !== "false",
+    workerIntervalMs: boundedInteger(env, "EMAIL_WORKER_INTERVAL_MS", 15_000, 1_000, 300_000),
+    workerBatchSize: boundedInteger(env, "EMAIL_WORKER_BATCH_SIZE", 20, 1, 100),
   };
+}
+
+const LOG_LEVELS = new Set(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
+
+function logLevelConfig(env: NodeJS.ProcessEnv): string {
+  const raw = env.LOG_LEVEL?.trim().toLowerCase() || "info";
+  if (!LOG_LEVELS.has(raw)) {
+    throw new Error("LOG_LEVEL must be one of fatal, error, warn, info, debug, trace, silent");
+  }
+  return raw;
 }
 
 /**
@@ -324,6 +358,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     storageSweepDeleteEnabled: optionalBoolean(env, "STORAGE_SWEEP_DELETE_ENABLED"),
     ...(turnstile ? { turnstile } : {}),
     email: emailConfig(env, nodeEnv),
+    dbPoolMax: boundedInteger(env, "DB_POOL_MAX", 10, 1, 50),
+    dbStatementTimeoutMs: boundedInteger(env, "DB_STATEMENT_TIMEOUT_MS", 15_000, 1_000, 60_000),
+    dbQueryTimeoutMs: boundedInteger(env, "DB_QUERY_TIMEOUT_MS", 20_000, 1_000, 120_000),
+    dbIdleInTransactionTimeoutMs: boundedInteger(
+      env,
+      "DB_IDLE_IN_TRANSACTION_TIMEOUT_MS",
+      30_000,
+      1_000,
+      300_000,
+    ),
+    logLevel: logLevelConfig(env),
   };
 }
 

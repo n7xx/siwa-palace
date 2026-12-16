@@ -17,22 +17,36 @@ const contactSchema = z.object({
 /**
  * Public projections only (U07): published content, visible gallery, active
  * rooms/plans. Draft/private rows and internal columns never leave here.
+ *
+ * Every projection is LIMIT-bounded. The caps are far above any plausible
+ * hotel content volume; they exist so a data-entry accident (or a future
+ * import bug) cannot turn the homepage payload into an unbounded scan and
+ * multi-megabyte response. Hitting a cap truncates by sort order, which
+ * the dashboard can detect by counting rows against these constants.
  */
+export const PUBLIC_CONTENT_LIMIT = 500;
+export const PUBLIC_FAQ_LIMIT = 500;
+export const PUBLIC_GALLERY_LIMIT = 1_000;
+export const PUBLIC_CATEGORY_LIMIT = 200;
+export const PUBLIC_RATE_PLAN_LIMIT = 500;
 export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/public/site", async () => {
     const [content, faqs, gallery, settings] = await Promise.all([
       ctx.pool.query(
         `SELECT key, title, body, sort_order FROM site_content
-          WHERE status = 'published' ORDER BY sort_order, key`,
+          WHERE status = 'published' ORDER BY sort_order, key LIMIT $1`,
+        [PUBLIC_CONTENT_LIMIT],
       ),
       ctx.pool.query(
         `SELECT id, question, answer, sort_order FROM faqs
-          WHERE status = 'published' ORDER BY sort_order, id`,
+          WHERE status = 'published' ORDER BY sort_order, id LIMIT $1`,
+        [PUBLIC_FAQ_LIMIT],
       ),
       ctx.pool.query(
         `SELECT id, url, storage_object_id, type, category, caption, alt,
                 sort_order, is_placeholder
-           FROM gallery_items WHERE visible = true ORDER BY sort_order, id`,
+           FROM gallery_items WHERE visible = true ORDER BY sort_order, id LIMIT $1`,
+        [PUBLIC_GALLERY_LIMIT],
       ),
       ctx.pool.query(
         `SELECT display_rates, deposit_percent, children_enabled,
@@ -67,12 +81,14 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
          LEFT JOIN physical_rooms r ON r.category_id = c.id
         WHERE c.active = true
         GROUP BY c.id
-        ORDER BY c.sort_order, c.id`,
+        ORDER BY c.sort_order, c.id LIMIT $1`,
+      [PUBLIC_CATEGORY_LIMIT],
     );
     const plans = await ctx.pool.query(
       `SELECT id, category_id, name, nightly_rate_minor, cancellation, payment,
               deposit_percent, min_nights, max_nights, seasonal_rates
-         FROM rate_plans WHERE active = true ORDER BY id`,
+         FROM rate_plans WHERE active = true ORDER BY id LIMIT $1`,
+      [PUBLIC_RATE_PLAN_LIMIT],
     );
     const settings = await ctx.pool.query(
       `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
