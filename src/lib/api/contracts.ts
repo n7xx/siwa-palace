@@ -147,21 +147,14 @@ export async function apiSendVerificationEmail(email: string, callbackURL: strin
   await apiJson<unknown>("/auth/send-verification-email", { json: { email, callbackURL } });
 }
 
+export type ApiSocialProvider = "google" | "apple";
+
 /**
- * Start a social sign-in. Returns the provider URL the browser must
- * navigate to. Only an https URL is accepted: a compromised or
+ * Only an https provider URL is accepted: a compromised or
  * misconfigured backend must not bounce the browser to a javascript:
- * or plain-http destination. Provider availability is decided by the
- * backend configuration; an unconfigured provider errors here.
+ * or plain-http destination.
  */
-export async function apiSocialSignInUrl(
-  provider: "google" | "apple",
-  callbackURL: string,
-  errorCallbackURL: string,
-): Promise<string> {
-  const value = await apiJson<unknown>("/auth/sign-in/social", {
-    json: { provider, callbackURL, errorCallbackURL, disableRedirect: true },
-  });
+function parseProviderUrl(value: unknown): string {
   if (!isRecord(value) || typeof value["url"] !== "string") throw invalidResponse();
   let url: URL;
   try {
@@ -171,6 +164,77 @@ export async function apiSocialSignInUrl(
   }
   if (url.protocol !== "https:") throw invalidResponse();
   return url.toString();
+}
+
+/**
+ * Start a social sign-in. Returns the provider URL the browser must
+ * navigate to. Provider availability is decided by the backend
+ * configuration; an unconfigured provider errors here.
+ */
+export async function apiSocialSignInUrl(
+  provider: ApiSocialProvider,
+  callbackURL: string,
+  errorCallbackURL: string,
+): Promise<string> {
+  return parseProviderUrl(
+    await apiJson<unknown>("/auth/sign-in/social", {
+      json: { provider, callbackURL, errorCallbackURL, disableRedirect: true },
+    }),
+  );
+}
+
+/**
+ * Start explicitly linking a social provider to the signed-in account.
+ * The caller must first mint a single-use link reauth grant with
+ * apiReauth(password, "link", provider); the backend refuses the link
+ * at OAuth callback time when no live grant exists, when either email
+ * is unverified, or when the provider is already linked. There is no
+ * implicit linking on a matching email.
+ */
+export async function apiLinkSocialUrl(
+  provider: ApiSocialProvider,
+  callbackURL: string,
+  errorCallbackURL: string,
+): Promise<string> {
+  return parseProviderUrl(
+    await apiJson<unknown>("/auth/link-social", {
+      json: { provider, callbackURL, errorCallbackURL, disableRedirect: true },
+    }),
+  );
+}
+
+/** One login method row from GET /api/auth/list-accounts. */
+export interface ApiLinkedAccount {
+  /** Better Auth account row id; this is what unlink takes. */
+  id: string;
+  providerId: string;
+  accountId: string;
+}
+
+export async function apiListLinkedAccounts(): Promise<ApiLinkedAccount[]> {
+  const value = await apiJson<unknown>("/auth/list-accounts");
+  if (!Array.isArray(value)) throw invalidResponse();
+  return value.map((row) => {
+    if (!isRecord(row)) throw invalidResponse();
+    return {
+      id: requireString(row, "id"),
+      providerId: requireString(row, "providerId"),
+      accountId: optionalString(row, "accountId"),
+    };
+  });
+}
+
+/**
+ * Unlink one login method by its account row id. The backend refuses
+ * to unlink the last remaining method and requires a fresh session
+ * (signed in within the backend fresh-age window); a stale session
+ * fails with code SESSION_NOT_FRESH instead of unlinking.
+ */
+export async function apiUnlinkAccount(accountRowId: string): Promise<void> {
+  const value = await apiJson<unknown>("/auth/unlink-account", {
+    json: { accountId: accountRowId },
+  });
+  if (!isRecord(value) || value["status"] !== true) throw invalidResponse();
 }
 
 // ---------- Account ----------
@@ -498,10 +562,88 @@ export interface ApiContactMessage {
   created_at: string;
 }
 
-export async function apiListContactMessages(): Promise<ApiContactMessage[]> {
-  const value = await apiJson<unknown>("/admin/contact-messages");
+/** Offset page request for staff queues; backend caps limit at 100. */
+export interface ApiPageOptions {
+  limit?: number;
+  offset?: number;
+  status?: string;
+}
+
+export interface ApiPage<T> {
+  items: T[];
+  limit: number;
+  offset: number;
+  total: number;
+  hasMore: boolean;
+}
+
+function pageQuery(options: ApiPageOptions): string {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+  if (options.status !== undefined) params.set("status", options.status);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+function parsePage<T>(value: Record<string, unknown>, items: T[]): ApiPage<T> {
+  // Tolerate a pre-pagination backend response (rows only).
+  const limit = Number(value["limit"]) || 50;
+  const offset = Number(value["offset"]) || 0;
+  const total = Number(value["total"]) || items.length;
+  return {
+    items,
+    limit,
+    offset,
+    total,
+    hasMore:
+      typeof value["hasMore"] === "boolean" ? value["hasMore"] : offset + items.length < total,
+  };
+}
+
+/** Backend page cap for staff queues and admin CRUD lists. */
+const PAGE_SIZE = 100;
+/** Hard bound for fetch-all loops: 100 pages = 10,000 rows. */
+const MAX_PAGES = 100;
+
+/**
+ * Drain an offset-paginated endpoint safely: stops on hasMore=false, an
+ * empty page, or reaching total; dedupes by id when rows carry one (a
+ * row inserted mid-scan can shift offsets); throws invalid_response if
+ * the backend makes no progress or exceeds MAX_PAGES, so a broken or
+ * hostile upstream cannot loop the dashboard forever.
+ */
+async function fetchAllPages<T extends { id?: unknown }>(
+  fetchPage: (offset: number) => Promise<ApiPage<T>>,
+): Promise<T[]> {
+  const all: T[] = [];
+  const seen = new Set<string>();
+  let offset = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await fetchPage(offset);
+    let added = 0;
+    for (const item of result.items) {
+      const id = typeof item.id === "string" ? item.id : null;
+      if (id !== null) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      all.push(item);
+      added++;
+    }
+    offset += result.items.length;
+    if (!result.hasMore || result.items.length === 0 || offset >= result.total) return all;
+    if (added === 0) throw invalidResponse();
+  }
+  throw invalidResponse();
+}
+
+export async function apiListContactMessagesPage(
+  options: ApiPageOptions = {},
+): Promise<ApiPage<ApiContactMessage>> {
+  const value = await apiJson<unknown>(`/admin/contact-messages${pageQuery(options)}`);
   if (!isRecord(value) || !Array.isArray(value["messages"])) throw invalidResponse();
-  return value["messages"].map((row) => {
+  const items: ApiContactMessage[] = value["messages"].map((row) => {
     if (!isRecord(row)) throw invalidResponse();
     const status = row["status"];
     if (status !== "new" && status !== "read" && status !== "archived") throw invalidResponse();
@@ -516,6 +658,27 @@ export async function apiListContactMessages(): Promise<ApiContactMessage[]> {
       created_at: optionalString(row, "created_at"),
     };
   });
+  return parsePage(value, items);
+}
+
+/** First page by default (historical behavior); pass limit/offset to page. */
+export async function apiListContactMessages(
+  options: ApiPageOptions = {},
+): Promise<ApiContactMessage[]> {
+  return (await apiListContactMessagesPage(options)).items;
+}
+
+/**
+ * Every contact message, paging at the backend cap (100). Bounded and
+ * progress-checked: a backend that repeats pages or never ends throws
+ * instead of looping forever or growing memory without limit.
+ */
+export async function apiListAllContactMessages(
+  options: Omit<ApiPageOptions, "limit" | "offset"> = {},
+): Promise<ApiContactMessage[]> {
+  return fetchAllPages((offset) =>
+    apiListContactMessagesPage({ ...options, limit: PAGE_SIZE, offset }),
+  );
 }
 
 export async function apiSetContactMessageStatus(
@@ -579,13 +742,115 @@ export async function apiRevokeUserSessions(userId: string, grant: string): Prom
 /** Full reservation row as returned by GET /api/admin/reservations (staff). */
 export type ApiAdminReservationRow = Record<string, unknown>;
 
-export async function apiListAdminReservations(): Promise<ApiAdminReservationRow[]> {
-  const value = await apiJson<unknown>("/admin/reservations?limit=50");
+export async function apiListAdminReservationsPage(
+  options: ApiPageOptions = {},
+): Promise<ApiPage<ApiAdminReservationRow>> {
+  const query = pageQuery(options);
+  const value = await apiJson<unknown>(`/admin/reservations${query || "?limit=50"}`);
   if (!isRecord(value) || !Array.isArray(value["reservations"])) throw invalidResponse();
-  return value["reservations"].map((row) => {
+  const items = value["reservations"].map((row) => {
     if (!isRecord(row)) throw invalidResponse();
     return row;
   });
+  return parsePage(value, items);
+}
+
+/** First 50 by default (historical behavior); pass limit/offset to page. */
+export async function apiListAdminReservations(
+  options: ApiPageOptions = {},
+): Promise<ApiAdminReservationRow[]> {
+  return (await apiListAdminReservationsPage(options)).items;
+}
+
+/** Every staff reservation, paging at the backend cap (100); see fetchAllPages. */
+export async function apiListAllAdminReservations(
+  options: Omit<ApiPageOptions, "limit" | "offset"> = {},
+): Promise<ApiAdminReservationRow[]> {
+  return fetchAllPages((offset) =>
+    apiListAdminReservationsPage({ ...options, limit: PAGE_SIZE, offset }),
+  );
+}
+
+export interface ApiRescheduleResult {
+  id: string;
+  reference: string;
+  status: string;
+  applied: boolean;
+  replay: boolean;
+  available: boolean;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  oldPrice: unknown;
+  newPrice: unknown;
+}
+
+/**
+ * Staff reschedule. confirm=false previews the server-repriced stay and
+ * availability without writing; confirm=true (default) applies it under
+ * the backend category lock and returns old/new prices.
+ */
+export async function apiRescheduleAdminReservation(
+  id: string,
+  input: { checkIn: string; checkOut: string; confirm?: boolean },
+): Promise<ApiRescheduleResult> {
+  const value = await apiJson<unknown>(`/admin/reservations/${encodeURIComponent(id)}/reschedule`, {
+    method: "PATCH",
+    json: input,
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  return {
+    id: requireString(value, "id"),
+    reference: requireString(value, "reference"),
+    status: requireString(value, "status"),
+    applied: value["applied"] === true,
+    replay: value["replay"] === true,
+    available: value["available"] === true,
+    oldCheckIn: requireString(value, "oldCheckIn"),
+    oldCheckOut: requireString(value, "oldCheckOut"),
+    checkIn: requireString(value, "checkIn"),
+    checkOut: requireString(value, "checkOut"),
+    nights: Number(value["nights"]) || 0,
+    oldPrice: value["oldPrice"],
+    newPrice: value["newPrice"],
+  };
+}
+
+export interface ApiGuestDetailsResult {
+  id: string;
+  reference: string;
+  status: string;
+  replay: boolean;
+  guest: ApiGuestInput;
+}
+
+/** Staff correction of guest contact details (partial; omitted = kept). */
+export async function apiUpdateAdminReservationGuest(
+  id: string,
+  guest: Partial<ApiGuestInput>,
+): Promise<ApiGuestDetailsResult> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(id)}/guest-details`,
+    { method: "PATCH", json: guest },
+  );
+  if (!isRecord(value) || !isRecord(value["guest"])) throw invalidResponse();
+  const g = value["guest"];
+  return {
+    id: requireString(value, "id"),
+    reference: requireString(value, "reference"),
+    status: requireString(value, "status"),
+    replay: value["replay"] === true,
+    guest: {
+      name: optionalString(g, "name"),
+      email: optionalString(g, "email"),
+      phone: optionalString(g, "phone"),
+      country: optionalString(g, "country"),
+      arrivalTime: optionalString(g, "arrivalTime"),
+      requests: optionalString(g, "requests"),
+    },
+  };
 }
 
 export async function apiSetAdminReservationStatus(id: string, status: string): Promise<void> {
@@ -619,14 +884,32 @@ function parseItem(value: unknown): Record<string, unknown> {
   return value["item"];
 }
 
-/** Full list via offset pagination (backend caps each page at 100). */
+/**
+ * Full list via offset pagination (backend caps each page at 100).
+ * Same safety bounds as fetchAllPages: dedupe by id, stop on a short or
+ * empty page, and throw instead of looping past MAX_PAGES.
+ */
 export async function apiListAll(path: string): Promise<Record<string, unknown>[]> {
   const all: Record<string, unknown>[] = [];
-  for (let offset = 0; ; offset += 100) {
-    const page = parseItems(await apiJson<unknown>(`${path}?limit=100&offset=${offset}`));
-    all.push(...page);
-    if (page.length < 100) return all;
+  const seen = new Set<string>();
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const rows = parseItems(
+      await apiJson<unknown>(`${path}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`),
+    );
+    let added = 0;
+    for (const row of rows) {
+      const id = typeof row["id"] === "string" ? row["id"] : null;
+      if (id !== null) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      all.push(row);
+      added++;
+    }
+    if (rows.length < PAGE_SIZE) return all;
+    if (added === 0) throw invalidResponse();
   }
+  throw invalidResponse();
 }
 
 export const apiListResource = (resource: ApiCrudResource) => apiListAll(`/admin/${resource}`);
@@ -795,11 +1078,34 @@ export async function apiUploadStorageObject(file: File): Promise<ApiUploadedObj
   return { id, ref: `storage://${id}`, signedUrl: optionalString(value, "signedUrl") };
 }
 
+const STORAGE_REF =
+  /^storage:\/\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
+
+/** Object id inside a durable storage:// reference, or null for any other URL. */
+export function storageObjectIdFromRef(ref: string): string | null {
+  return STORAGE_REF.exec(ref.trim())?.[1]?.toLowerCase() ?? null;
+}
+
+/**
+ * Mint a short-lived signed download path for one storage object.
+ * Only the same-origin download path shape the backend issues is
+ * accepted, so a malformed response cannot point an <img> at an
+ * arbitrary or script URL. Signed paths expire within 5 minutes and
+ * must never be persisted; callers re-sign instead.
+ */
 export async function apiSignStorageObject(id: string): Promise<string> {
   const value = await apiJson<unknown>(`/admin/storage/objects/${encodeURIComponent(id)}/sign`, {
     method: "POST",
     json: {},
   });
   if (!isRecord(value) || typeof value["signedUrl"] !== "string") throw invalidResponse();
-  return value["signedUrl"];
+  const signedUrl = value["signedUrl"];
+  if (
+    !/^\/api\/storage\/objects\/[0-9a-fA-F-]{36}\/download\?exp=\d+&sig=[A-Za-z0-9_-]+$/.test(
+      signedUrl,
+    )
+  ) {
+    throw invalidResponse();
+  }
+  return signedUrl;
 }

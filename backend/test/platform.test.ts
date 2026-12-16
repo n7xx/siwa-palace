@@ -17,10 +17,10 @@ import { sniffContentType } from "../src/storage.js";
  */
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
-const ROOT = "/tmp/siwa-platform-test-runtime";
+const ROOT = `/tmp/siwa-platform-test-runtime-${process.pid}`;
 const DATA = join(ROOT, "data");
 const SOCK = join(ROOT, "sockets");
-const PORT = 55442;
+const PORT = 20000 + (process.pid % 40000);
 let BIN =
   process.env.TEST_PG_BIN ??
   join(homedir(), "workspace/siwa-palace-audit/phase1c4a10b-runtime-18.7/prefix/bin");
@@ -144,6 +144,7 @@ after(async () => {
       spawnSync(join(BIN, "pg_ctl"), args, { stdio: "pipe" });
     }
   }
+  rmSync(ROOT, { recursive: true, force: true });
 });
 
 async function req(
@@ -274,6 +275,40 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   assert.equal(r.status, 201, r.body);
   planId = r.json.item.id;
 
+  // Staff read the catalog (categories, rooms, rate plans) list + detail,
+  // but writes stay admin-only and guests stay out.
+  for (const [resource, id] of [
+    ["room-categories", categoryId],
+    ["physical-rooms", roomId],
+    ["rate-plans", planId],
+  ] as const) {
+    r = await req("GET", `/api/admin/${resource}`, { cookie: staffCookie, origin: null });
+    assert.equal(r.status, 200, `staff list ${resource}`);
+    assert.ok(r.json.items.some((item: { id: string }) => item.id === id));
+    r = await req("GET", `/api/admin/${resource}/${id}`, { cookie: staffCookie, origin: null });
+    assert.equal(r.status, 200, `staff detail ${resource}`);
+    assert.equal(r.json.item.id, id);
+    r = await req("GET", `/api/admin/${resource}`, { cookie: guestCookie, origin: null });
+    assert.equal(r.status, 403, `guest list ${resource}`);
+    r = await req("PATCH", `/api/admin/${resource}/${id}`, {
+      cookie: staffCookie,
+      body: {},
+    });
+    assert.equal(r.status, 403, `staff patch ${resource}`);
+    r = await req("DELETE", `/api/admin/${resource}/${id}`, { cookie: staffCookie });
+    assert.equal(r.status, 403, `staff delete ${resource}`);
+  }
+  r = await req("POST", "/api/admin/physical-rooms", {
+    cookie: staffCookie,
+    body: { categoryId, label: "102" },
+  });
+  assert.equal(r.status, 403, "staff create room");
+  r = await req("POST", "/api/admin/rate-plans", {
+    cookie: staffCookie,
+    body: { categoryId, name: { en: "Nope" }, nightlyRateMinor: 1 },
+  });
+  assert.equal(r.status, 403, "staff create rate plan");
+
   r = await req("PATCH", `/api/admin/room-categories/${categoryId}`, {
     cookie: adminCookie,
     body: { beds: "1 king" },
@@ -392,7 +427,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
       exchangeRate: 1,
     },
   });
-  assert.equal(r.status, 403, "payments are admin-only");
+  assert.equal(r.status, 403, "payment writes are admin-only");
   r = await req("POST", "/api/admin/payments", {
     cookie: adminCookie,
     body: {
@@ -443,6 +478,27 @@ test("payments: recording, refund ceiling, no delete", async () => {
     origin: null,
   });
   assert.equal(r.json.items.length, 2);
+
+  // Staff read payments (list + detail) but cannot record or mutate them.
+  r = await req("GET", "/api/admin/payments?reservationId=res-pay", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, "staff list payments");
+  assert.equal(r.json.items.length, 2);
+  r = await req("GET", `/api/admin/payments/${paymentId}`, {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, "staff payment detail");
+  assert.equal(r.json.item.id, paymentId);
+  r = await req("GET", "/api/admin/payments", { cookie: guestCookie, origin: null });
+  assert.equal(r.status, 403, "guest list payments");
+  r = await req("PATCH", `/api/admin/payments/${paymentId}`, {
+    cookie: staffCookie,
+    body: { status: "failed" },
+  });
+  assert.equal(r.status, 403, "staff patch payment");
   r = await req("DELETE", `/api/admin/payments/${paymentId}`, { cookie: adminCookie });
   assert.equal(r.status, 404, "financial records have no delete route");
 

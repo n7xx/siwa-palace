@@ -3,8 +3,10 @@ import {
   apiCreateResource,
   apiDeleteResource,
   apiGetSettings,
-  apiListAdminReservations,
   apiListAll,
+  apiListAllAdminReservations,
+  apiRescheduleAdminReservation,
+  apiUpdateAdminReservationGuest,
   apiListResource,
   apiPatchAdminReservation,
   apiPatchPaymentStatus,
@@ -40,14 +42,19 @@ import {
  * - Creates are server-id only (strict schemas reject a client id), so
  *   a diff that creates a category and a room for it in one update
  *   remaps the client id to the returned server id before dependents.
- * - Reservation patches cover status, notes, assignee and room only.
- *   Any other reservation field change (guest details, dates) is
- *   refused before anything is written, never silently dropped.
+ * - Reservation patches cover status, notes, assignee, room, guest
+ *   contact details (PATCH .../guest-details) and stay dates
+ *   (PATCH .../reschedule, server-repriced). Any other reservation
+ *   field change is refused before anything is written, never
+ *   silently dropped. Derived fields the server recomputes (nights,
+ *   price, updatedAt) may differ in the local diff and are ignored.
  * - Payments are create/status only; removals are ignored exactly as
  *   the legacy diff ignored them (financial records are never deleted).
- * - Category/room/plan/payment/settings/content CRUD is admin-only on
- *   the backend; blocks and reservations are staff. A staff (non-admin)
- *   save that touches admin resources fails with the backend 403.
+ * - Catalog rows (categories, rooms, rate plans) and payments are
+ *   staff-readable on the backend but admin-only to write; settings,
+ *   content and audit stay admin-only. Blocks and reservations are
+ *   staff. A staff (non-admin) save that touches admin resources
+ *   fails with the backend 403.
  */
 
 type Row = Record<string, unknown>;
@@ -167,41 +174,41 @@ const mapApiAudit = (row: Row): AuditEvent => ({
 // ---------- Booking fetch (staff / admin) ----------
 
 /**
- * Overlay staff/admin rows on the public base. Staff get reservations
- * and blocks; admins additionally get the full catalog, rooms,
- * payments, booking settings and audit history. The admin reservation
- * list is capped at 50 by the backend contract (recorded gap).
+ * Overlay staff/admin rows on the public base. Staff and admins both
+ * get every reservation (all pages), blocks, the full catalog
+ * (categories, physical rooms, rate plans; staff-readable) and
+ * payments (staff-readable, so balances render). Admins additionally
+ * get booking settings and audit history, which stay admin-only;
+ * staff keep the public booking settings from the base.
  */
 export async function fetchApiStaffBookingData(
   base: BookingData,
   admin: boolean,
 ): Promise<BookingData> {
-  const [reservationRows, blockRows] = await Promise.all([
-    apiListAdminReservations(),
+  const [reservationRows, blockRows, categories, rooms, rates, payments] = await Promise.all([
+    apiListAllAdminReservations(),
     apiListResource("inventory-blocks"),
-  ]);
-  const reservations = reservationRows.map(mapApiAdminReservation);
-  const next: BookingData = {
-    ...base,
-    reservations,
-    blocks: blockRows.map(mapApiBlock),
-    rooms: [],
-  };
-  if (!admin) return next;
-  const [categories, rooms, rates, payments, audit, settings] = await Promise.all([
     apiListResource("room-categories"),
     apiListResource("physical-rooms"),
     apiListResource("rate-plans"),
     apiListAll("/admin/payments"),
+  ]);
+  const next: BookingData = {
+    ...base,
+    reservations: reservationRows.map(mapApiAdminReservation),
+    blocks: blockRows.map(mapApiBlock),
+    categories: categories.map(mapApiCategory),
+    rooms: rooms.map(mapApiRoom),
+    ratePlans: rates.map(mapApiRate),
+    payments: payments.map(mapApiPayment),
+  };
+  if (!admin) return next;
+  const [audit, settings] = await Promise.all([
     apiListAll("/admin/audit-events"),
     apiGetSettings("booking-settings"),
   ]);
   return {
     ...next,
-    categories: categories.map(mapApiCategory),
-    rooms: rooms.map(mapApiRoom),
-    ratePlans: rates.map(mapApiRate),
-    payments: payments.map(mapApiPayment),
     audit: audit.map(mapApiAudit),
     settings: settings
       ? {
@@ -286,6 +293,13 @@ export async function persistApiBookingDiff(
       notes: next.notes,
       assignedTo: next.assignedTo,
       roomId: next.roomId,
+      guest: next.guest,
+      checkIn: next.checkIn,
+      checkOut: next.checkOut,
+      // Server-recomputed on reschedule; the local values are not sent.
+      nights: next.nights,
+      price: next.price,
+      updatedAt: next.updatedAt,
     };
     if (!same(allowed, next)) throw new Error("api_reservation_patch_not_implemented");
   }
@@ -355,6 +369,24 @@ export async function persistApiBookingDiff(
 
   for (const next of resDiff.changed) {
     const prev = oldRes.get(next.id)!;
+    // Dates first: the backend reprices and re-checks availability
+    // under its category lock and refuses unavailable stays, so a
+    // combined edit cannot half-apply guest/status changes onto a
+    // stay that could not move.
+    if (prev.checkIn !== next.checkIn || prev.checkOut !== next.checkOut) {
+      await apiRescheduleAdminReservation(next.id, {
+        checkIn: next.checkIn,
+        checkOut: next.checkOut,
+        confirm: true,
+      });
+    }
+    const guestPatch: Partial<typeof next.guest> = {};
+    for (const key of ["name", "email", "phone", "country", "arrivalTime", "requests"] as const) {
+      if (prev.guest[key] !== next.guest[key]) guestPatch[key] = next.guest[key];
+    }
+    if (Object.keys(guestPatch).length) {
+      await apiUpdateAdminReservationGuest(next.id, guestPatch);
+    }
     if (prev.status !== next.status) await apiSetAdminReservationStatus(next.id, next.status);
     const patch: { notes?: string; assignedTo?: string | null; roomId?: string | null } = {};
     if (prev.notes !== next.notes) patch.notes = next.notes;

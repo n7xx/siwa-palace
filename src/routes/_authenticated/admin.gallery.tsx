@@ -9,6 +9,7 @@ import { toast as sonner } from "sonner";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
+import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
 import type { GalleryItem } from "@/lib/types";
 import { importedText } from "@/lib/booking-listing-copy";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -144,20 +145,12 @@ function AdminGallery() {
           <div key={g.id} className="overflow-hidden rounded-md border border-border bg-card">
             <div className="aspect-video">
               {g.url && !g.isPlaceholder ? (
-                g.type === "video" ? (
-                  <video
-                    src={g.url}
-                    className="h-full w-full object-cover"
-                    preload="metadata"
-                    muted
-                  />
-                ) : (
-                  <img
-                    src={g.url}
-                    alt={importedText(g.caption, lang)}
-                    className="h-full w-full object-cover"
-                  />
-                )
+                <GalleryMediaPreview
+                  url={g.url}
+                  type={g.type}
+                  alt={importedText(g.caption, lang)}
+                  placeholderLabel={pick(g.caption, lang)}
+                />
               ) : (
                 <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
               )}
@@ -240,8 +233,14 @@ function AdminGallery() {
                 {dc("uploading")}
               </p>
             )}
-            {editing.url && editing.type === "image" && !editing.isPlaceholder && (
-              <img src={editing.url} alt="" className="max-h-40 rounded-md object-cover" />
+            {editing.url && !editing.isPlaceholder && (
+              <GalleryMediaPreview
+                url={editing.url}
+                type={editing.type}
+                alt=""
+                className="max-h-40 rounded-md object-cover"
+                placeholderClassName="h-40 max-w-64 rounded-md"
+              />
             )}
             {editing.isPlaceholder && (
               <p className="text-xs text-muted-foreground">{t("common.placeholderPhoto")}</p>

@@ -65,6 +65,16 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("POST", "/api/auth/sign-in/email")).toBe(true);
     expect(isAllowedApiRoute("GET", "/api/auth/callback/google")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/users/abc-123/revoke-sessions")).toBe(true);
+    expect(isAllowedApiRoute("PATCH", "/api/admin/reservations/abc-123/reschedule")).toBe(true);
+    expect(isAllowedApiRoute("PATCH", "/api/admin/reservations/abc-123/guest-details")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/ops/status")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/ops/email-outbox")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/ops/email-outbox/flush")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/ops/email-outbox/abc-123/retry")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/ops/storage/sweep")).toBe(true);
+    expect(isAllowedApiRoute("DELETE", "/api/admin/ops/email-outbox/abc-123")).toBe(false);
+    expect(isAllowedApiRoute("GET", "/api/admin/ops/storage/sweep")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/admin/reservations/abc-123/reschedule")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/healthz")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/readyz")).toBe(false);
     expect(isAllowedApiRoute("DELETE", "/api/me")).toBe(false);

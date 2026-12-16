@@ -3,6 +3,32 @@ export interface SocialProviderConfig {
   clientSecret: string;
 }
 
+export interface TurnstileConfig {
+  /** Public site key (also exposed to the browser as VITE_TURNSTILE_SITE_KEY). */
+  siteKey: string;
+  /** Server-only secret. Never sent to the browser or logged. */
+  secretKey: string;
+  /** Hostnames accepted in a siteverify response; defaults to APP_ORIGIN's. */
+  allowedHostnames: string[];
+  /** Widget actions accepted by the legacy captcha adapter. */
+  allowedActions: string[];
+}
+
+export type EmailProvider = "none" | "mock" | "resend";
+
+export interface EmailConfig {
+  /**
+   * `none` (default) and `resend` both dispatch through the no-op mailer in
+   * this phase: no real provider adapter or credential use is wired yet, so
+   * delivery fails closed and outbox rows stay pending. `mock` records sends
+   * in memory and is refused in production.
+   */
+  provider: EmailProvider;
+  from?: string;
+  /** Env-name reservation only; never used to send in this phase. */
+  resendApiKey?: string;
+}
+
 export interface BackendConfig {
   databaseUrl: string;
   authSecret: string;
@@ -18,6 +44,18 @@ export interface BackendConfig {
   storageRoot?: string;
   /** Optional dedicated HMAC key for signed storage URLs (32+ chars). */
   storageSigningSecret?: string;
+  /** Minimum age before an on-disk file with no metadata row is an orphan. */
+  storageOrphanMinAgeHours?: number;
+  /** Days an unreferenced storage object is kept before sweep eligibility. */
+  storageUnreferencedRetentionDays?: number;
+  /**
+   * Master switch for destructive storage sweeps. Default false: the sweep
+   * endpoint is dry-run only until an operator explicitly enables deletion.
+   */
+  storageSweepDeleteEnabled?: boolean;
+  /** Absent means captcha stays fail-closed (503 on public submissions). */
+  turnstile?: TurnstileConfig;
+  email?: EmailConfig;
 }
 
 export interface MigrationConfig {
@@ -53,6 +91,95 @@ function optionalPair(
     throw new Error(`${idName} and ${secretName} must be set together or both left empty`);
   }
   return { clientId, clientSecret };
+}
+
+function optionalBoolean(env: NodeJS.ProcessEnv, name: string): boolean {
+  const raw = env[name]?.trim().toLowerCase();
+  if (!raw) return false;
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  throw new Error(`${name} must be "true" or "false"`);
+}
+
+function boundedInteger(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function csvList(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Turnstile is all-or-nothing like the social providers: a half-configured
+ * pair is a startup error, and no pair at all keeps public forms fail-closed
+ * rather than silently unprotected.
+ */
+function turnstileConfig(env: NodeJS.ProcessEnv, origin: URL): TurnstileConfig | undefined {
+  const siteKey = env.TURNSTILE_SITE_KEY?.trim();
+  const secretKey = env.TURNSTILE_SECRET_KEY?.trim();
+  if (!siteKey && !secretKey) return undefined;
+  if (!siteKey || !secretKey) {
+    throw new Error(
+      "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together or both left empty",
+    );
+  }
+  const allowedHostnames = csvList(env.TURNSTILE_ALLOWED_HOSTNAMES);
+  for (const hostname of allowedHostnames) {
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(hostname)) {
+      throw new Error("TURNSTILE_ALLOWED_HOSTNAMES must be comma-separated hostnames");
+    }
+  }
+  const allowedActions = csvList(env.TURNSTILE_ALLOWED_ACTIONS);
+  for (const action of allowedActions) {
+    if (!/^[a-z0-9_-]{1,64}$/.test(action)) {
+      throw new Error("TURNSTILE_ALLOWED_ACTIONS must be comma-separated action names");
+    }
+  }
+  return {
+    siteKey,
+    secretKey,
+    allowedHostnames: allowedHostnames.length ? allowedHostnames : [origin.hostname],
+    allowedActions: allowedActions.length ? allowedActions : ["booking", "contact"],
+  };
+}
+
+function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
+  const providerRaw = env.EMAIL_PROVIDER?.trim().toLowerCase() || "none";
+  if (providerRaw !== "none" && providerRaw !== "mock" && providerRaw !== "resend") {
+    throw new Error('EMAIL_PROVIDER must be "none", "mock", or "resend"');
+  }
+  const provider = providerRaw as EmailProvider;
+  if (provider === "mock" && nodeEnv === "production") {
+    throw new Error("EMAIL_PROVIDER=mock is refused in production");
+  }
+  const from = env.EMAIL_FROM?.trim() || undefined;
+  if (from && (from.length > 254 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(from))) {
+    throw new Error("EMAIL_FROM must be a single email address");
+  }
+  const resendApiKey = env.RESEND_API_KEY?.trim() || undefined;
+  if (provider === "resend" && (!resendApiKey || !from)) {
+    throw new Error("EMAIL_PROVIDER=resend requires RESEND_API_KEY and EMAIL_FROM together");
+  }
+  return {
+    provider,
+    ...(from ? { from } : {}),
+    ...(resendApiKey ? { resendApiKey } : {}),
+  };
 }
 
 /**
@@ -106,6 +233,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   }
   const google = optionalPair(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
   const apple = optionalPair(env, "APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET");
+  const turnstile = turnstileConfig(env, origin);
   return {
     databaseUrl,
     authSecret,
@@ -119,6 +247,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     ...(bootstrapTokenSha256 ? { bootstrapTokenSha256 } : {}),
     storageRoot: env.STORAGE_ROOT?.trim() || "storage-data",
     ...(storageSigningSecret ? { storageSigningSecret } : {}),
+    storageOrphanMinAgeHours: boundedInteger(env, "STORAGE_ORPHAN_MIN_AGE_HOURS", 24, 1, 8760),
+    storageUnreferencedRetentionDays: boundedInteger(
+      env,
+      "STORAGE_UNREFERENCED_RETENTION_DAYS",
+      30,
+      1,
+      3650,
+    ),
+    storageSweepDeleteEnabled: optionalBoolean(env, "STORAGE_SWEEP_DELETE_ENABLED"),
+    ...(turnstile ? { turnstile } : {}),
+    email: emailConfig(env, nodeEnv),
   };
 }
 

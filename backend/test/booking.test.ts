@@ -18,10 +18,10 @@ import { runMigrations } from "../src/db/index.js";
 
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
-const ROOT = "/tmp/siwa-booking-test-runtime";
+const ROOT = `/tmp/siwa-booking-test-runtime-${process.pid}`;
 const DATA = join(ROOT, "data");
 const SOCK = join(ROOT, "sockets");
-const PORT = 55442;
+const PORT = 20000 + (process.pid % 40000);
 let BIN =
   process.env.TEST_PG_BIN ??
   join(homedir(), "workspace/siwa-palace-audit/phase1c4a10b-runtime-18.7/prefix/bin");
@@ -179,6 +179,7 @@ after(async () => {
       spawnSync(join(BIN, "pg_ctl"), args, { stdio: "pipe" });
     }
   }
+  rmSync(ROOT, { recursive: true, force: true });
 });
 
 async function req(
@@ -836,4 +837,452 @@ test("creation rate limit per IP is enforced", async () => {
   });
   assert.equal(r.status, 429);
   assert.equal(r.json.error, "rate_limited");
+});
+
+test("staff reschedule preview/apply, guest-detail edits, audit and integrity", async () => {
+  const staffCookie = await signupVerified("reschedule-staff@siwa.test");
+  const staffRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'reschedule-staff@siwa.test'`,
+  );
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')`, [
+    staffRow.rows[0].id,
+  ]);
+  const plainCookie = await signupVerified("reschedule-plain@siwa.test");
+
+  const created = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...stay(200, 2),
+      clientRequestId: randomUUID(),
+      guest: guest("move-me@siwa.test"),
+      roomId: "room-b1",
+      status: "confirmed",
+      sourceChannel: "phone",
+      notes: "",
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const id = created.json.id;
+  assert.equal(created.json.price.totalMinor, 229000);
+
+  // Authz: anonymous 401, verified non-staff 403, on both endpoints.
+  let r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213), confirm: false },
+  });
+  assert.equal(r.status, 401);
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213), confirm: false },
+    cookie: plainCookie,
+  });
+  assert.equal(r.status, 403);
+  r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
+    body: { name: "Nope" },
+    cookie: plainCookie,
+  });
+  assert.equal(r.status, 403);
+
+  // Preview reprices (3 nights) and reports availability without writing.
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213), confirm: false },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.applied, false);
+  assert.equal(r.json.available, true);
+  assert.equal(r.json.nights, 3);
+  assert.equal(r.json.oldPrice.totalMinor, 229000);
+  assert.equal(r.json.newPrice.totalMinor, 343000);
+  let row = await built.pool.query(
+    `SELECT check_in::text AS check_in, nights FROM reservations WHERE id = $1`,
+    [id],
+  );
+  assert.equal(row.rows[0].check_in, day(200), "preview does not move dates");
+  let counted = await built.pool.query(
+    `SELECT count(*)::int AS n FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.rescheduled'`,
+    [id],
+  );
+  assert.equal(counted.rows[0].n, 0, "preview writes no audit");
+
+  // Apply (confirm omitted) commits dates, nights, price, audit, outbox.
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.applied, true);
+  assert.equal(r.json.oldCheckIn, day(200));
+  row = await built.pool.query(
+    `SELECT check_in::text AS check_in, check_out::text AS check_out, nights,
+            price, room_id FROM reservations WHERE id = $1`,
+    [id],
+  );
+  assert.equal(row.rows[0].check_in, day(210));
+  assert.equal(row.rows[0].check_out, day(213));
+  assert.equal(row.rows[0].nights, 3);
+  assert.equal(row.rows[0].price.totalMinor, 343000);
+  assert.equal(row.rows[0].room_id, "room-b1", "room assignment kept");
+  const auditRows = await built.pool.query(
+    `SELECT actor_id, detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.rescheduled'`,
+    [id],
+  );
+  assert.equal(auditRows.rows.length, 1);
+  assert.equal(auditRows.rows[0].actor_id, staffRow.rows[0].id);
+  assert.equal(auditRows.rows[0].detail.old.checkIn, day(200));
+  assert.equal(auditRows.rows[0].detail.new.totalMinor, 343000);
+  const outbox = await built.pool.query(
+    `SELECT to_email, payload FROM email_outbox WHERE reservation_id = $1 AND kind = 'dates_changed'`,
+    [id],
+  );
+  assert.equal(outbox.rows.length, 1);
+  assert.equal(outbox.rows[0].to_email, "move-me@siwa.test");
+  assert.equal(outbox.rows[0].payload.old_check_in, day(200));
+  assert.equal(outbox.rows[0].payload.old_total_minor, 229000);
+
+  // Same dates again: idempotent no-op, no second audit/outbox.
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.replay, true);
+  assert.equal(r.json.applied, false);
+  counted = await built.pool.query(
+    `SELECT count(*)::int AS n FROM email_outbox
+      WHERE reservation_id = $1 AND kind = 'dates_changed'`,
+    [id],
+  );
+  assert.equal(counted.rows[0].n, 1);
+
+  // Sold out on the target dates refuses and leaves dates untouched.
+  const blocker = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...stay(220, 2, { rooms: 2 }),
+      clientRequestId: randomUUID(),
+      guest: guest("blocker@siwa.test"),
+      status: "pending",
+      sourceChannel: "phone",
+      notes: "",
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(blocker.status, 201, JSON.stringify(blocker.json));
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(220), checkOut: day(222), confirm: false },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.available, false, "preview reports sold out");
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(220), checkOut: day(222) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "sold_out");
+
+  // Assigned-room conflict refuses even when category capacity remains.
+  const roomBlocker = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...stay(230, 2),
+      clientRequestId: randomUUID(),
+      guest: guest("room-blocker@siwa.test"),
+      roomId: "room-b1",
+      status: "confirmed",
+      sourceChannel: "phone",
+      notes: "",
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(roomBlocker.status, 201, JSON.stringify(roomBlocker.json));
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(231), checkOut: day(233) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "room_unavailable");
+  row = await built.pool.query(
+    `SELECT check_in::text AS check_in FROM reservations WHERE id = $1`,
+    [id],
+  );
+  assert.equal(row.rows[0].check_in, day(210), "failed reschedules do not move dates");
+
+  // Validation and state guards.
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(240), checkOut: day(240) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_dates");
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(-1), checkOut: day(2) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_dates");
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(240), checkOut: day(241) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "stay_length", "plan min nights still enforced");
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(240), checkOut: day(242), price: 1 },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 400, "client price rejected by strict schema");
+  r = await req("PATCH", "/api/admin/reservations/no-such-id/reschedule", {
+    body: { checkIn: day(240), checkOut: day(242) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 404);
+
+  const cancelled = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...stay(240, 2),
+      clientRequestId: randomUUID(),
+      guest: guest("cancelled-move@siwa.test"),
+      status: "pending",
+      sourceChannel: "phone",
+      notes: "",
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(cancelled.status, 201);
+  r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/status`, {
+    body: { status: "cancelled" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/reschedule`, {
+    body: { checkIn: day(245), checkOut: day(247) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "not_reschedulable");
+  r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/guest-details`, {
+    body: { name: "Too Late" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "reservation_not_editable", "terminal record is historical");
+
+  // A stay that already started cannot be moved.
+  await built.pool.query(
+    `UPDATE reservations SET check_in = $2, check_out = $3, nights = 2 WHERE id = $1`,
+    [blocker.json.id, day(-1), day(1)],
+  );
+  r = await req("PATCH", `/api/admin/reservations/${blocker.json.id}/reschedule`, {
+    body: { checkIn: day(250), checkOut: day(252) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "not_reschedulable");
+
+  // Guest-detail correction: partial patch keeps omitted fields, email is
+  // normalized, ownership does not follow the email, audit names fields
+  // without duplicating guest PII values.
+  r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
+    body: { name: "Corrected Guest", email: "Corrected@Siwa.Test" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.guest.name, "Corrected Guest");
+  assert.equal(r.json.guest.email, "corrected@siwa.test");
+  assert.equal(r.json.guest.phone, "+201000000000", "omitted phone kept, not blanked");
+  assert.equal(r.json.guest.country, "EG");
+  row = await built.pool.query(
+    `SELECT guest_email, guest_user_id FROM reservations WHERE id = $1`,
+    [id],
+  );
+  assert.equal(row.rows[0].guest_email, "corrected@siwa.test");
+  assert.equal(row.rows[0].guest_user_id, null, "email change never relinks ownership");
+  const guestAudit = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.guest_details_updated'`,
+    [id],
+  );
+  assert.equal(guestAudit.rows.length, 1);
+  assert.deepEqual(guestAudit.rows[0].detail.fields, ["name", "email"]);
+  assert.equal(guestAudit.rows[0].detail.emailChanged, true);
+  assert.ok(!JSON.stringify(guestAudit.rows[0].detail).includes("corrected@siwa.test"));
+
+  // Lookup follows the corrected email only.
+  r = await req("POST", "/api/public/reservations/lookup", {
+    body: { reference: created.json.reference, email: "corrected@siwa.test" },
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 200);
+  r = await req("POST", "/api/public/reservations/lookup", {
+    body: { reference: created.json.reference, email: "move-me@siwa.test" },
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 404);
+
+  // No-op patch replays without a second audit row; bad patches refuse.
+  r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
+    body: { name: "Corrected Guest" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.replay, true);
+  counted = await built.pool.query(
+    `SELECT count(*)::int AS n FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.guest_details_updated'`,
+    [id],
+  );
+  assert.equal(counted.rows[0].n, 1);
+  for (const body of [{}, { guestUserId: "x" }, { email: "not-an-email" }, { status: "x" }]) {
+    r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
+      body,
+      cookie: staffCookie,
+    });
+    assert.equal(r.status, 400, JSON.stringify(body));
+  }
+  r = await req("PATCH", "/api/admin/reservations/no-such-id/guest-details", {
+    body: { name: "Ghost" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 404);
+
+  // Repricing honors the booking's own rate plan even after deactivation.
+  await built.pool.query(`UPDATE rate_plans SET active = false WHERE id = 'plan-flex'`);
+  try {
+    r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+      body: { checkIn: day(250), checkOut: day(252) },
+      cookie: staffCookie,
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.applied, true);
+  } finally {
+    await built.pool.query(`UPDATE rate_plans SET active = true WHERE id = 'plan-flex'`);
+  }
+});
+
+test("staff queues paginate beyond 50 with capped limit and stable order", async () => {
+  const staffCookie = await signupVerified("pagination-staff@siwa.test");
+  const staffRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'pagination-staff@siwa.test'`,
+  );
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')`, [
+    staffRow.rows[0].id,
+  ]);
+  const plainCookie = await signupVerified("pagination-plain@siwa.test");
+
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in,
+       check_out, nights, rooms, adults, guest_name, guest_email, status, price,
+       rate_plan_snapshot, created_at)
+     SELECT 'page-res-' || lpad(i::text, 2, '0'), 'SP-P' || lpad(i::text, 5, '0'),
+            'cat-book', 'plan-flex', $1::date + i, $1::date + i + 2, 2, 1, 2,
+            'Page Guest', 'page@siwa.test',
+            CASE WHEN i < 5 THEN 'expired' ELSE 'pending' END,
+            '{"totalMinor":1}', '{}', now() + (i || ' minutes')::interval
+       FROM generate_series(0, 54) AS i`,
+    [day(300)],
+  );
+  await built.pool.query(
+    `INSERT INTO contact_messages (name, email, subject, message, status, created_at)
+     SELECT 'Page Guest', 'page@siwa.test', 'page-msg-' || i,
+            'A sufficiently long message.',
+            CASE WHEN i < 3 THEN 'archived' ELSE 'new' END,
+            now() + (i || ' minutes')::interval
+       FROM generate_series(0, 54) AS i`,
+  );
+
+  // Backward compatible default: first 50, same rows key, plus page meta.
+  let r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.reservations.length, 50);
+  assert.equal(r.json.limit, 50);
+  assert.equal(r.json.offset, 0);
+  assert.ok(r.json.total >= 55);
+  assert.equal(r.json.hasMore, true);
+  assert.equal(r.json.reservations[0].id, "page-res-54", "latest check-in first");
+  const firstPageIds = new Set(r.json.reservations.map((row: { id: string }) => row.id));
+  const total = r.json.total;
+
+  r = await req("GET", "/api/admin/reservations?limit=100&offset=50", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.reservations.length, total - 50);
+  assert.equal(r.json.hasMore, false);
+  for (const row of r.json.reservations) {
+    assert.ok(!firstPageIds.has(row.id), "pages do not repeat rows");
+  }
+  const seen = new Set([
+    ...firstPageIds,
+    ...r.json.reservations.map((row: { id: string }) => row.id),
+  ]);
+  for (let i = 0; i < 55; i++) {
+    assert.ok(seen.has(`page-res-${String(i).padStart(2, "0")}`), `seeded row ${i} reachable`);
+  }
+
+  // Limit is capped at 100; offset past the end is an empty page with total.
+  r = await req("GET", "/api/admin/reservations?limit=500", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.limit, 100);
+  assert.ok(r.json.reservations.length <= 100);
+  r = await req("GET", "/api/admin/reservations?offset=1000000", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.deepEqual(r.json.reservations, []);
+  assert.equal(r.json.total, total);
+  assert.equal(r.json.hasMore, false);
+
+  // Status filter composes with pagination.
+  r = await req("GET", "/api/admin/reservations?status=expired&limit=100", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.total, 5);
+  assert.ok(r.json.reservations.every((row: { status: string }) => row.status === "expired"));
+
+  // Contact messages: same contract.
+  r = await req("GET", "/api/admin/contact-messages", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.messages.length, 50);
+  assert.equal(r.json.limit, 50);
+  assert.ok(r.json.total >= 55);
+  assert.equal(r.json.hasMore, true);
+  assert.equal(r.json.messages[0].subject, "page-msg-54");
+  const messageTotal = r.json.total;
+  const firstMessageIds = new Set(r.json.messages.map((row: { id: string }) => row.id));
+  r = await req("GET", "/api/admin/contact-messages?limit=100&offset=50", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.messages.length, messageTotal - 50);
+  assert.equal(r.json.hasMore, false);
+  for (const row of r.json.messages) {
+    assert.ok(!firstMessageIds.has(row.id), "message pages do not repeat rows");
+  }
+  r = await req("GET", "/api/admin/contact-messages?limit=500", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.limit, 100);
+  r = await req("GET", "/api/admin/contact-messages?status=archived", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.total, 3);
+  assert.ok(r.json.messages.every((row: { status: string }) => row.status === "archived"));
+
+  // Queues stay staff-only.
+  r = await req("GET", "/api/admin/reservations?limit=100&offset=50", {
+    cookie: plainCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 403);
+  r = await req("GET", "/api/admin/contact-messages?limit=100&offset=50", {
+    cookie: plainCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 403);
 });

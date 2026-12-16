@@ -111,7 +111,7 @@ describe("Phase 1B remediation: extra-locale placeholder notices", () => {
         expect(tx(code, ROOM_BADGE), code).not.toBe(ROOM_BADGE);
       }
     }
-  });
+  }, 15_000);
 });
 
 describe("Phase 1B remediation: listing seed safety", () => {

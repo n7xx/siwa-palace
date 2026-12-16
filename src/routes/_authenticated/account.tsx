@@ -12,6 +12,7 @@ import {
   Save,
   CheckCircle2,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,9 @@ import { useBc } from "@/lib/booking/copy";
 import { CountryPicker } from "@/components/CountryPicker";
 import { PhoneInput } from "@/components/PhoneInput";
 import { GuestBookingHistory } from "@/components/GuestBookingHistory";
+import { AccountSecurity } from "@/components/AccountSecurity";
+import { useSecurityCopy } from "@/components/account-security-copy";
+import { independentApiEnabled } from "@/lib/api/config";
 
 export const Route = createFileRoute("/_authenticated/account")({
   loader: ({ context }) =>
@@ -65,11 +69,19 @@ function AccountError({ reset }: { reset: () => void }) {
   );
 }
 function AccountPage() {
-  const [view, setView] = useState<"profile" | "bookings">("profile");
+  // Security exists only on the independent backend. The provider
+  // link callback returns to /account#security.
+  const apiMode = independentApiEnabled();
+  const [view, setView] = useState<"profile" | "bookings" | "security">(() =>
+    apiMode && typeof window !== "undefined" && window.location.hash === "#security"
+      ? "security"
+      : "profile",
+  );
   const { guestUser } = Route.useRouteContext();
   const { data } = useSuspenseQuery(guestProfileOptions(guestUser.id));
   const queryClient = useQueryClient();
   const ac = useGuestCopy();
+  const sc = useSecurityCopy();
   const { signOut } = useGuestAuth();
   const c = useCopy();
   const bc = useBc();
@@ -158,7 +170,7 @@ function AccountPage() {
       <section className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:px-8 lg:py-12">
         <aside className="min-w-0 border-b border-border pb-5 md:border-b-0 md:border-e md:pe-6">
           <nav
-            className="grid grid-cols-2 gap-1 rounded-lg border border-border/65 bg-muted/35 p-1 md:grid-cols-1"
+            className={`grid ${apiMode ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-lg border border-border/65 bg-muted/35 p-1 md:grid-cols-1`}
             aria-label={ac("account")}
           >
             <Button
@@ -181,6 +193,18 @@ function AccountPage() {
               <CalendarDays aria-hidden />
               <span className="min-w-0">{ac("bookings")}</span>
             </Button>
+            {apiMode && (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-pressed={view === "security"}
+                onClick={() => setView("security")}
+                className={`h-auto min-h-12 min-w-0 justify-center whitespace-normal rounded-md border px-3 py-3 text-xs leading-relaxed md:justify-start md:text-sm ${view === "security" ? "border-border bg-card text-copper shadow-sm hover:bg-card hover:text-copper" : "border-transparent text-muted-foreground"}`}
+              >
+                <ShieldCheck aria-hidden />
+                <span className="min-w-0">{sc("security")}</span>
+              </Button>
+            )}
           </nav>
           <div className="mt-3 md:mt-5 md:border-t md:border-border md:pt-4">
             <Button
@@ -198,6 +222,8 @@ function AccountPage() {
         </aside>
         {view === "bookings" ? (
           <GuestBookingHistory guestUserId={guestUser.id} />
+        ) : view === "security" && apiMode ? (
+          <AccountSecurity />
         ) : (
           <form onSubmit={submit} className="min-w-0 max-w-2xl">
             <div className="mb-7 flex items-center gap-3 border-b border-border pb-5">

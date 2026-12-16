@@ -14,6 +14,8 @@ import {
   nightsBetween,
   quoteStay,
   releaseHold,
+  rescheduleReservation,
+  updateReservationGuestDetails,
   type CreateReservationInput,
   type StayInput,
 } from "../booking.js";
@@ -101,6 +103,39 @@ const staffReservationSchema = staySchema
     notes: z.string().trim().max(2000).default(""),
   })
   .strict();
+
+const rescheduleSchema = z
+  .object({
+    checkIn: isoDate,
+    checkOut: isoDate,
+    // Legacy preview/apply split: confirm=false reprices and reports
+    // availability without writing; omitted means apply.
+    confirm: z.boolean().default(true),
+  })
+  .strict();
+
+// Explicit partial guest schema: guestSchema.partial() would still apply
+// the creation defaults and silently blank omitted fields on a patch.
+const guestDetailsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    email: z.string().trim().toLowerCase().email().max(254).optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[+()\-. \d]*$/)
+      .optional(),
+    country: z.string().trim().max(80).optional(),
+    arrivalTime: z
+      .string()
+      .trim()
+      .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    requests: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "at least one guest field is required");
 
 const lookupSchema = z
   .object({
@@ -377,6 +412,61 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       return reply
         .code(reservation.created ? 201 : 200)
         .send({ ...reservation, replay: !reservation.created });
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  // Staff reschedule: confirm=false previews the repriced stay and its
+  // availability; confirm=true (default) applies under the category lock.
+  // Price, status, category, and room assignment are never client-supplied.
+  app.patch("/api/admin/reservations/:id/reschedule", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = rescheduleSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reschedule_request");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `staff-reschedule:${identity.userId}`,
+      60,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const { id } = req.params as { id: string };
+    try {
+      return await rescheduleReservation(ctx.pool, {
+        reservationId: id,
+        actorId: identity.userId,
+        checkIn: parsed.data.checkIn,
+        checkOut: parsed.data.checkOut,
+        confirm: parsed.data.confirm,
+      });
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  // Staff guest-detail correction: contact fields only, audited, and
+  // account ownership never follows an email change.
+  app.patch("/api/admin/reservations/:id/guest-details", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = guestDetailsSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_guest_details");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `staff-guest-edit:${identity.userId}`,
+      60,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const { id } = req.params as { id: string };
+    try {
+      return await updateReservationGuestDetails(ctx.pool, {
+        reservationId: id,
+        actorId: identity.userId,
+        guest: parsed.data,
+      });
     } catch (error) {
       return sendBookingError(reply, error);
     }

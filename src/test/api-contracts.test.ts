@@ -4,15 +4,24 @@ import { ApiError } from "@/lib/api/client";
 import { resolveIndependentApiEnabled } from "@/lib/api/config";
 import {
   apiAcceptInvitation,
+  apiBootstrapClaim,
   apiCreateInvitation,
+  apiLinkSocialUrl,
+  apiListAllAdminReservations,
+  apiListAllContactMessages,
   apiListContactMessages,
+  apiListLinkedAccounts,
   apiReauth,
+  apiRevokeAllSessions,
   apiRevokeRole,
   apiSignInEmail,
+  apiSignStorageObject,
   apiSocialSignInUrl,
   apiSubmitContact,
+  apiUnlinkAccount,
   fetchApiMe,
   parseApiMe,
+  storageObjectIdFromRef,
 } from "@/lib/api/contracts";
 import { fetchApiBookingData, fetchApiSiteData, mapApiMyReservation } from "@/lib/api/public-data";
 
@@ -228,73 +237,146 @@ describe("public data mapping", () => {
 
   it("maps public rooms and staff reservations onto BookingData", async () => {
     mockFetch((url) =>
-      url.includes("/admin/inventory-blocks")
-        ? Response.json({ items: [], limit: 100, offset: 0 })
-        : url.endsWith("/public/rooms")
+      url.includes("/admin/physical-rooms")
+        ? Response.json({
+            items: [
+              {
+                id: "room1",
+                category_id: "c1",
+                label: "101",
+                active: true,
+                status: "in_service",
+                notes: "",
+              },
+            ],
+            limit: 100,
+            offset: 0,
+          })
+        : url.includes("/admin/payments")
           ? Response.json({
-              categories: [
+              items: [
                 {
-                  id: "c1",
-                  name: { en: "Room" },
-                  description: { en: "Desc" },
-                  max_occupancy: 2,
-                  beds: "1 queen",
-                  amenities: ["wifi"],
-                  photos: [],
-                  sort_order: 1,
-                  ratePlans: [
+                  id: "pay1",
+                  reservation_id: "res1",
+                  kind: "payment",
+                  amount_minor: 100000,
+                  currency: "EGP",
+                  status: "succeeded",
+                  base_amount_minor: 100000,
+                  exchange_rate: 1,
+                  created_at: "2026-12-16T00:00:00Z",
+                  method: "cash",
+                  note: "",
+                  recorded_by: null,
+                },
+              ],
+              limit: 100,
+              offset: 0,
+            })
+          : url.includes("/admin/room-categories")
+            ? Response.json({
+                items: [
+                  {
+                    id: "c1",
+                    name: { en: "Room" },
+                    description: { en: "Desc" },
+                    max_occupancy: 2,
+                    beds: "1 queen",
+                    amenities: ["wifi"],
+                    photos: [],
+                    active: true,
+                  },
+                ],
+                limit: 100,
+                offset: 0,
+              })
+            : url.includes("/admin/rate-plans")
+              ? Response.json({
+                  items: [
                     {
                       id: "r1",
                       category_id: "c1",
                       name: { en: "Flexible" },
-                      nightly_rate_minor: "150000",
+                      nightly_rate_minor: 150000,
                       cancellation: "flexible",
                       payment: "pay_at_property",
-                      deposit_percent: "0",
+                      deposit_percent: 0,
                       min_nights: 1,
                       max_nights: 30,
                       seasonal_rates: [],
+                      active: true,
                     },
                   ],
-                },
-              ],
-            })
-          : Response.json({
-              reservations: [
-                {
-                  id: "res1",
-                  reference: "SP-ABC123",
-                  category_id: "c1",
-                  room_id: null,
-                  rate_plan_id: "r1",
-                  check_in: "2027-01-10",
-                  check_out: "2027-01-12",
-                  nights: 2,
-                  rooms: 1,
-                  adults: 2,
-                  children: 0,
-                  guest_name: "Guest",
-                  guest_email: "g@example.com",
-                  guest_phone: "",
-                  guest_country: "",
-                  guest_arrival_time: "",
-                  guest_requests: "",
-                  guest_user_id: "u1",
-                  status: "confirmed",
-                  price: { currency: "EGP", totalMinor: 300000 },
-                  rate_plan_snapshot: {
-                    name: { en: "Flexible" },
-                    cancellation: "flexible",
-                    payment: "pay_at_property",
-                  },
-                  notes: "",
-                  assigned_to: null,
-                  source: "website",
-                  created_at: "2026-12-16T00:00:00Z",
-                  updated_at: "2026-12-16T00:00:00Z",
-                },
-              ],
-            }),
+                  limit: 100,
+                  offset: 0,
+                })
+              : url.includes("/admin/inventory-blocks")
+                ? Response.json({ items: [], limit: 100, offset: 0 })
+                : url.endsWith("/public/rooms")
+                  ? Response.json({
+                      categories: [
+                        {
+                          id: "c1",
+                          name: { en: "Room" },
+                          description: { en: "Desc" },
+                          max_occupancy: 2,
+                          beds: "1 queen",
+                          amenities: ["wifi"],
+                          photos: [],
+                          sort_order: 1,
+                          ratePlans: [
+                            {
+                              id: "r1",
+                              category_id: "c1",
+                              name: { en: "Flexible" },
+                              nightly_rate_minor: "150000",
+                              cancellation: "flexible",
+                              payment: "pay_at_property",
+                              deposit_percent: "0",
+                              min_nights: 1,
+                              max_nights: 30,
+                              seasonal_rates: [],
+                            },
+                          ],
+                        },
+                      ],
+                    })
+                  : Response.json({
+                      reservations: [
+                        {
+                          id: "res1",
+                          reference: "SP-ABC123",
+                          category_id: "c1",
+                          room_id: null,
+                          rate_plan_id: "r1",
+                          check_in: "2027-01-10",
+                          check_out: "2027-01-12",
+                          nights: 2,
+                          rooms: 1,
+                          adults: 2,
+                          children: 0,
+                          guest_name: "Guest",
+                          guest_email: "g@example.com",
+                          guest_phone: "",
+                          guest_country: "",
+                          guest_arrival_time: "",
+                          guest_requests: "",
+                          guest_user_id: "u1",
+                          status: "confirmed",
+                          price: { currency: "EGP", totalMinor: 300000 },
+                          rate_plan_snapshot: {
+                            name: { en: "Flexible" },
+                            cancellation: "flexible",
+                            payment: "pay_at_property",
+                          },
+                          notes: "",
+                          assigned_to: null,
+                          source: "website",
+                          created_at: "2026-12-16T00:00:00Z",
+                          updated_at: "2026-12-16T00:00:00Z",
+                        },
+                      ],
+                    }),
     );
     const data = await fetchApiBookingData(true);
     expect(data.categories).toHaveLength(1);
@@ -304,9 +386,9 @@ describe("public data mapping", () => {
       guestUserId: "u1",
       status: "confirmed",
     });
-    // No endpoint yet: stays empty, never fabricated.
-    expect(data.rooms).toEqual([]);
-    expect(data.payments).toEqual([]);
+    // Staff-readable catalog and payments: real rows, not fabricated.
+    expect(data.rooms).toMatchObject([{ id: "room1", label: "101" }]);
+    expect(data.payments).toMatchObject([{ id: "pay1", amountMinor: 100000 }]);
   });
 
   it("maps a guest reservation without inventing payment state", () => {
@@ -556,11 +638,287 @@ describe("admin diff persistence", () => {
     const before = { ...emptyBookingData(), reservations: [reservation] };
     const after = {
       ...before,
-      reservations: [{ ...reservation, checkIn: "2027-01-11" }],
+      reservations: [{ ...reservation, adults: 3 }],
     };
     await expect(persistApiBookingDiff(before, after)).rejects.toThrow(
       "api_reservation_patch_not_implemented",
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("pagination fetch-all", () => {
+  it("pages contact messages past 100 and dedupes shifted rows", async () => {
+    const row = (i: number) => ({
+      id: `m${i}`,
+      name: "Guest",
+      email: "g@example.com",
+      phone: "",
+      subject: "Stay",
+      message: "Hello",
+      status: "new",
+      created_at: "2026-12-16T00:00:00Z",
+    });
+    const fetchMock = mockFetch((url) => {
+      const offset = Number(new URL(url, "https://hotel.example").searchParams.get("offset"));
+      const items =
+        offset === 0
+          ? Array.from({ length: 100 }, (_, i) => row(i))
+          : [row(99), row(100), row(101)];
+      return Response.json({
+        messages: items,
+        limit: 100,
+        offset,
+        total: 102,
+        hasMore: offset === 0,
+      });
+    });
+    const all = await apiListAllContactMessages();
+    expect(all).toHaveLength(102);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws instead of looping when a page repeats with hasMore", async () => {
+    mockFetch((url) => {
+      const offset = Number(new URL(url, "https://hotel.example").searchParams.get("offset"));
+      return Response.json({
+        reservations: [{ id: "r1" }],
+        limit: 100,
+        offset,
+        total: 500,
+        hasMore: true,
+      });
+    });
+    await expect(apiListAllAdminReservations()).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("reschedule and guest-edit diff persistence", () => {
+  it("sends only changed guest fields and the new dates", async () => {
+    const calls: Array<[string, string, Record<string, unknown>]> = [];
+    mockFetch((url, init) => {
+      calls.push([
+        url,
+        init.method ?? "GET",
+        init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+      ]);
+      if (url.endsWith("/reschedule")) {
+        return Response.json({
+          id: "res1",
+          reference: "SP-ABC123",
+          status: "confirmed",
+          applied: true,
+          replay: false,
+          available: true,
+          oldCheckIn: "2027-01-10",
+          oldCheckOut: "2027-01-12",
+          checkIn: "2027-01-11",
+          checkOut: "2027-01-13",
+          nights: 2,
+          oldPrice: { totalMinor: 100 },
+          newPrice: { totalMinor: 120 },
+        });
+      }
+      return Response.json({
+        id: "res1",
+        reference: "SP-ABC123",
+        status: "confirmed",
+        replay: false,
+        guest: {
+          name: "Guest",
+          email: "new@example.com",
+          phone: "+201000000000",
+          country: "",
+          arrivalTime: "",
+          requests: "",
+        },
+      });
+    });
+    const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
+    const { emptyBookingData } = await import("@/lib/booking/seed");
+    const reservation = {
+      id: "res1",
+      reference: "SP-ABC123",
+      categoryId: "c1",
+      roomId: null,
+      ratePlanId: "r1",
+      checkIn: "2027-01-10",
+      checkOut: "2027-01-12",
+      nights: 2,
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      guest: {
+        name: "Guest",
+        email: "g@example.com",
+        phone: "",
+        country: "",
+        arrivalTime: "",
+        requests: "",
+      },
+      status: "confirmed" as const,
+      price: {
+        currency: "EGP",
+        nightly: [],
+        subtotalMinor: 0,
+        taxPercent: 0,
+        taxMinor: 0,
+        feesMinor: 0,
+        totalMinor: 0,
+        depositMinor: 0,
+        balanceMinor: 0,
+      },
+      ratePlanSnapshot: {
+        name: {} as never,
+        cancellation: "flexible" as const,
+        payment: "pay_at_property" as const,
+      },
+      createdAt: "",
+      updatedAt: "",
+      notes: "",
+      assignedTo: null,
+      source: "website" as const,
+    };
+    const before = { ...emptyBookingData(), reservations: [reservation] };
+    const after = {
+      ...before,
+      reservations: [
+        {
+          ...reservation,
+          checkIn: "2027-01-11",
+          checkOut: "2027-01-13",
+          guest: { ...reservation.guest, email: "new@example.com", phone: "+201000000000" },
+        },
+      ],
+    };
+    await persistApiBookingDiff(before, after);
+    expect(calls).toEqual([
+      [
+        "/api/admin/reservations/res1/reschedule",
+        "PATCH",
+        { checkIn: "2027-01-11", checkOut: "2027-01-13", confirm: true },
+      ],
+      [
+        "/api/admin/reservations/res1/guest-details",
+        "PATCH",
+        { email: "new@example.com", phone: "+201000000000" },
+      ],
+    ]);
+  });
+});
+
+describe("account security contracts", () => {
+  it("starts explicit linking through Better Auth and only accepts https provider URLs", async () => {
+    const fetchMock = mockFetch(() =>
+      Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1", redirect: true }),
+    );
+    await expect(
+      apiLinkSocialUrl(
+        "google",
+        "https://hotel.example/account#security",
+        "https://hotel.example/account?linkError=1#security",
+      ),
+    ).resolves.toContain("https://accounts.google.com/");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/auth/link-social");
+    expect(JSON.parse(String(init.body))).toEqual({
+      provider: "google",
+      callbackURL: "https://hotel.example/account#security",
+      errorCallbackURL: "https://hotel.example/account?linkError=1#security",
+      disableRedirect: true,
+    });
+    mockFetch(() => Response.json({ url: "http://accounts.google.com/auth" }));
+    await expect(
+      apiLinkSocialUrl("google", "https://hotel.example/account", "https://hotel.example/account"),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("lists login methods and unlinks by account row id", async () => {
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/auth/list-accounts")
+        ? Response.json([
+            { id: "row-cred", providerId: "credential", accountId: "u1" },
+            { id: "row-google", providerId: "google", accountId: "g-123" },
+          ])
+        : Response.json({ status: true }),
+    );
+    await expect(apiListLinkedAccounts()).resolves.toEqual([
+      { id: "row-cred", providerId: "credential", accountId: "u1" },
+      { id: "row-google", providerId: "google", accountId: "g-123" },
+    ]);
+    await apiUnlinkAccount("row-google");
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/auth/unlink-account");
+    expect(JSON.parse(String(init.body))).toEqual({ accountId: "row-google" });
+    mockFetch(() => Response.json({ status: false }));
+    await expect(apiUnlinkAccount("row-google")).rejects.toBeInstanceOf(ApiError);
+    mockFetch(() => Response.json([{ id: 1, providerId: "google" }]));
+    await expect(apiListLinkedAccounts()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("mints a provider-bound link grant and sends sensitive grants for revoke-all", async () => {
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/reauth")
+        ? Response.json({ grant: "grant-1", expiresIn: 120, purpose: "link" })
+        : Response.json({ ok: true, revoked: 3 }),
+    );
+    await apiReauth("password-password", "link", "apple");
+    expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({
+      password: "password-password",
+      purpose: "link",
+      providerId: "apple",
+    });
+    const grant = await apiReauth("password-password", "sensitive");
+    await apiRevokeAllSessions(grant);
+    const [url, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/me/revoke-all-sessions");
+    expect(new Headers(init.headers).get("x-reauth-grant")).toBe("grant-1");
+  });
+
+  it("claims bootstrap with the token in the body and the idempotency key in its header", async () => {
+    const fetchMock = mockFetch(() => Response.json({ ok: true, role: "admin" }, { status: 201 }));
+    await apiBootstrapClaim("one-time-token", "claim-key-1");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/bootstrap/claim");
+    expect(JSON.parse(String(init.body))).toEqual({ token: "one-time-token" });
+    expect(new Headers(init.headers).get("idempotency-key")).toBe("claim-key-1");
+  });
+});
+
+describe("storage reference contracts", () => {
+  const objectId = "123e4567-e89b-12d3-a456-426614174000";
+
+  it("parses only well-formed storage:// references", () => {
+    expect(storageObjectIdFromRef(`storage://${objectId}`)).toBe(objectId);
+    expect(storageObjectIdFromRef(`storage://${objectId.toUpperCase()}`)).toBe(objectId);
+    for (const bad of [
+      "https://example.com/photo.jpg",
+      "storage://not-a-uuid",
+      `storage://${objectId}/extra`,
+      `storage://${objectId}?x=1`,
+      "/placeholder.svg",
+      "",
+    ]) {
+      expect(storageObjectIdFromRef(bad)).toBeNull();
+    }
+  });
+
+  it("signs a storage object and only accepts the same-origin download path", async () => {
+    const fetchMock = mockFetch(() =>
+      Response.json({
+        signedUrl: `/api/storage/objects/${objectId}/download?exp=1893456000&sig=abc-DEF_123`,
+        expiresInSeconds: 300,
+      }),
+    );
+    await expect(apiSignStorageObject(objectId)).resolves.toBe(
+      `/api/storage/objects/${objectId}/download?exp=1893456000&sig=abc-DEF_123`,
+    );
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(
+      `/api/admin/storage/objects/${objectId}/sign`,
+    );
+    mockFetch(() => Response.json({ signedUrl: "javascript:alert(1)" }));
+    await expect(apiSignStorageObject(objectId)).rejects.toBeInstanceOf(ApiError);
+    mockFetch(() => Response.json({ signedUrl: "https://evil.example/download?exp=1&sig=x" }));
+    await expect(apiSignStorageObject(objectId)).rejects.toBeInstanceOf(ApiError);
   });
 });

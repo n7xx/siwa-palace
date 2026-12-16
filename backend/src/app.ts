@@ -6,19 +6,26 @@ import type { BackendConfig } from "./config.js";
 import { createDb, createPool, type Db } from "./db/index.js";
 import { EventHub } from "./events.js";
 import { deny } from "./identity.js";
+import { EmailOutboxDispatcher, createOutboxMailer, type OutboxMailer } from "./email.js";
 import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
+import { createTurnstileVerifier, type TurnstileVerifier } from "./turnstile.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
 import { registerBookingRoutes } from "./routes/booking.js";
 import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
+import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerStorageRoutes } from "./routes/storage.js";
 
 export interface BuildAppOptions {
   mailer?: Mailer;
   captchaVerifier?: CaptchaVerifier;
+  /** Outbox provider override (tests inject a MockOutboxMailer). */
+  outboxMailer?: OutboxMailer;
+  /** Turnstile fetch override for tests; production uses global fetch. */
+  turnstileFetch?: typeof fetch;
   pool?: Pool;
   logger?: boolean;
   /** SSE heartbeat/revalidation interval; tests shorten it. */
@@ -33,6 +40,9 @@ export interface BuiltApp {
   config: BackendConfig;
   storage: StorageService;
   events: EventHub;
+  emailOutbox: EmailOutboxDispatcher;
+  /** Present only when Turnstile env config is complete. */
+  turnstile?: TurnstileVerifier;
   close: () => Promise<void>;
 }
 
@@ -50,6 +60,23 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   const mailer = options.mailer ?? createOutboxIntentMailer(pool);
   const auth = createAuth(config, pool, db, mailer);
   const storage = new StorageService(pool, config);
+  // Ops wiring, all fail-closed by default: the outbox dispatcher sends only
+  // through an injected/configured mock in this phase (no real provider),
+  // and Turnstile guards public forms only when its env pair is complete.
+  // An injected captchaVerifier (tests) takes precedence over Turnstile.
+  const emailOutbox = new EmailOutboxDispatcher(
+    pool,
+    options.outboxMailer ?? createOutboxMailer(config.email),
+    { ...(config.email?.from ? { from: config.email.from } : {}) },
+  );
+  const turnstile = config.turnstile
+    ? createTurnstileVerifier(config.turnstile, {
+        pool,
+        ...(options.turnstileFetch ? { fetchFn: options.turnstileFetch } : {}),
+      })
+    : undefined;
+  const captchaVerifier =
+    options.captchaVerifier ?? (turnstile ? turnstile.asCaptchaVerifier() : undefined);
   const events = new EventHub(pool, {
     ...(options.sseHeartbeatMs ? { heartbeatMs: options.sseHeartbeatMs } : {}),
   });
@@ -188,7 +215,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     auth,
     storage,
     events,
-    ...(options.captchaVerifier ? { captchaVerifier: options.captchaVerifier } : {}),
+    ...(captchaVerifier ? { captchaVerifier } : {}),
   };
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
@@ -197,6 +224,11 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerAdminCrudRoutes(app, ctx);
   registerStorageRoutes(app, ctx);
   registerEventRoutes(app, ctx);
+  registerOpsRoutes(app, {
+    ...ctx,
+    emailOutbox,
+    turnstileConfigured: Boolean(captchaVerifier),
+  });
 
   return {
     app,
@@ -206,6 +238,8 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     config,
     storage,
     events,
+    emailOutbox,
+    ...(turnstile ? { turnstile } : {}),
     close: async () => {
       await events.close();
       await app.close();

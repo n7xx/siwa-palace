@@ -11,10 +11,10 @@ import { hashToken } from "../src/identity.js";
 
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
-const ROOT = "/tmp/siwa-backend-test-runtime";
+const ROOT = `/tmp/siwa-backend-test-runtime-${process.pid}`;
 const DATA = join(ROOT, "data");
 const SOCK = join(ROOT, "sockets");
-const PORT = 55441;
+const PORT = 20000 + (process.pid % 40000);
 let BIN =
   process.env.TEST_PG_BIN ??
   join(homedir(), "workspace/siwa-palace-audit/phase1c4a10b-runtime-18.7/prefix/bin");
@@ -135,6 +135,7 @@ after(async () => {
       spawnSync(join(BIN, "pg_ctl"), args, { stdio: "pipe" });
     }
   }
+  rmSync(ROOT, { recursive: true, force: true });
 });
 
 // The fields these tests read from JSON responses. Declaring the shape keeps

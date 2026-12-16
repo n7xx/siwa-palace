@@ -95,6 +95,10 @@ const EXACT_ROUTES = new Set([
   "POST /api/admin/payments",
   "GET /api/admin/storage/objects",
   "POST /api/admin/storage/objects",
+  "GET /api/admin/ops/status",
+  "GET /api/admin/ops/email-outbox",
+  "POST /api/admin/ops/email-outbox/flush",
+  "POST /api/admin/ops/storage/sweep",
 ]);
 
 /** Admin CRUD resources (backend/src/routes/admin-crud.ts). */
@@ -121,6 +125,9 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/reschedule$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/guest-details$/ },
+  { method: "POST", pattern: /^\/api\/admin\/ops\/email-outbox\/[A-Za-z0-9_-]+\/retry$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+\/status$/ },
   { method: "POST", pattern: /^\/api\/public\/holds\/[A-Za-z0-9_-]+\/release$/ },
   { method: "GET", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },

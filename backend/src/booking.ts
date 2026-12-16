@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomInt } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { audit, hashToken, safeHashEqual } from "./identity.js";
 
@@ -407,11 +407,12 @@ export async function availableRoomsForStay(
 }
 
 async function assertRoomAvailable(
-  client: PoolClient,
+  client: DbLike,
   categoryId: string,
   roomId: string,
   checkIn: string,
   checkOut: string,
+  excludeReservationId?: string,
 ): Promise<void> {
   const room = await client.query(
     `SELECT 1 FROM physical_rooms
@@ -426,8 +427,9 @@ async function assertRoomAvailable(
      SELECT 1 FROM reservations
       WHERE room_id = $1 AND status IN ('pending', 'awaiting_payment', 'confirmed')
         AND check_in < $3::date AND $2::date < check_out
+        AND id IS DISTINCT FROM $4
      LIMIT 1`,
-    [roomId, checkIn, checkOut],
+    [roomId, checkIn, checkOut, excludeReservationId ?? null],
   );
   if (conflict.rowCount) fail(409, "room_unavailable");
 }
@@ -470,6 +472,10 @@ export interface ReservationEmailFacts {
   totalMinor: unknown;
   currency: string;
   source: string;
+  /** Set only for dates_changed intents (old stay the guest was told). */
+  oldCheckIn?: string;
+  oldCheckOut?: string;
+  oldTotalMinor?: unknown;
 }
 
 /**
@@ -479,12 +485,19 @@ export interface ReservationEmailFacts {
  */
 export async function enqueueReservationEmails(
   client: PoolClient,
-  kind: "request_received" | "confirmed" | "cancelled" | "rejected",
+  kind: "request_received" | "confirmed" | "cancelled" | "rejected" | "dates_changed",
   facts: ReservationEmailFacts,
   options: { staffAlert?: boolean } = {},
 ): Promise<void> {
+  // dates_changed can legitimately recur (A->B->A->B), so each applied
+  // reschedule mints its own dedupe key; the same-dates no-op in
+  // rescheduleReservation is what makes a client retry safe.
   const dedupeKey =
-    kind === "cancelled" || kind === "rejected" ? `${facts.id}:cancelled` : `${facts.id}:${kind}`;
+    kind === "cancelled" || kind === "rejected"
+      ? `${facts.id}:cancelled`
+      : kind === "dates_changed"
+        ? `${facts.id}:dates:${randomUUID()}`
+        : `${facts.id}:${kind}`;
   const payload = {
     reference: facts.reference,
     guest_name: facts.guestName,
@@ -498,6 +511,13 @@ export async function enqueueReservationEmails(
     status: facts.status,
     total_minor: facts.totalMinor,
     currency: facts.currency,
+    ...(kind === "dates_changed"
+      ? {
+          old_check_in: facts.oldCheckIn ?? null,
+          old_check_out: facts.oldCheckOut ?? null,
+          old_total_minor: facts.oldTotalMinor ?? null,
+        }
+      : {}),
   };
   await client.query(
     `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
@@ -855,6 +875,27 @@ function newReference(): string {
 }
 
 /**
+ * Recheck the staff actor inside the write transaction: verified email and
+ * a staff/admin role row, taken FOR SHARE so a concurrent role revocation
+ * cannot commit underneath the write. The route guard alone is not enough
+ * because the role can be revoked between guard and commit.
+ */
+async function assertStaffActor(client: PoolClient, actorId: string): Promise<void> {
+  const actor = await client.query(
+    `SELECT 1 FROM user_roles
+      WHERE user_id = $1 AND role IN ('staff', 'admin') FOR SHARE`,
+    [actorId],
+  );
+  const verified = await client.query<{ email_verified: boolean }>(
+    `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
+    [actorId],
+  );
+  if (!actor.rowCount || !verified.rows[0]?.email_verified) {
+    fail(403, "staff_required");
+  }
+}
+
+/**
  * Create a reservation in one transaction: idempotency check, category
  * serialization, hold consumption, server pricing, locked availability,
  * insert, audit, and email outbox intents commit or roll back together.
@@ -889,18 +930,7 @@ export async function createReservation(
     }
     if (input.source === "staff") {
       if (!input.actorId) fail(403, "staff_required");
-      const actor = await client.query(
-        `SELECT 1 FROM user_roles
-          WHERE user_id = $1 AND role IN ('staff', 'admin') FOR SHARE`,
-        [input.actorId],
-      );
-      const verified = await client.query<{ email_verified: boolean }>(
-        `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
-        [input.actorId],
-      );
-      if (!actor.rowCount || !verified.rows[0]?.email_verified) {
-        fail(403, "staff_required");
-      }
+      await assertStaffActor(client, input.actorId as string);
     }
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
       `reservation-category:${input.categoryId}`,
@@ -1270,6 +1300,392 @@ export async function guestCancelReservation(
     const view = await guestView(client, next);
     await client.query("COMMIT");
     return { ...view, alreadyCancelled: false };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// --- Staff reschedule and guest-detail edits -----------------------------------
+
+const RESCHEDULABLE_STATUSES = ["pending", "awaiting_payment", "confirmed"] as const;
+const TERMINAL_STATUSES = ["cancelled", "expired", "refunded"] as const;
+
+interface StaffReservationRow {
+  id: string;
+  reference: string;
+  category_id: string;
+  room_id: string | null;
+  rate_plan_id: string;
+  check_in: string;
+  check_out: string;
+  nights: number;
+  rooms: number;
+  adults: number;
+  children: number;
+  guest_name: string;
+  guest_email: string;
+  guest_phone: string;
+  guest_country: string;
+  guest_arrival_time: string;
+  guest_requests: string;
+  status: string;
+  price: PriceBreakdown;
+  source: string;
+}
+
+const STAFF_RESERVATION_COLUMNS = `
+  id, reference, category_id, room_id, rate_plan_id, check_in::text AS check_in,
+  check_out::text AS check_out, nights, rooms, adults, children, guest_name,
+  guest_email, guest_phone, guest_country, guest_arrival_time, guest_requests,
+  status, price, source`;
+
+export interface RescheduleResult {
+  id: string;
+  reference: string;
+  status: string;
+  /** True only when the new dates were committed by this call. */
+  applied: boolean;
+  /** True when the requested dates already were the reservation's dates. */
+  replay: boolean;
+  /** Sellable for the new dates (preview signal; apply rechecks under lock). */
+  available: boolean;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  oldPrice: PriceBreakdown;
+  newPrice: PriceBreakdown;
+}
+
+function assertReschedulable(row: StaffReservationRow): void {
+  if (!(RESCHEDULABLE_STATUSES as readonly string[]).includes(row.status)) {
+    fail(409, "not_reschedulable");
+  }
+  // A stay that has already started cannot be moved by reschedule;
+  // extending an in-house stay is a different operation.
+  if (row.check_in < todayUtc()) fail(409, "not_reschedulable");
+}
+
+async function roomFreeForReschedule(
+  db: DbLike,
+  row: StaffReservationRow,
+  checkIn: string,
+  checkOut: string,
+): Promise<boolean> {
+  if (!row.room_id) return true;
+  try {
+    await assertRoomAvailable(db, row.category_id, row.room_id, checkIn, checkOut, row.id);
+    return true;
+  } catch (error) {
+    if (error instanceof BookingError && error.code === "room_unavailable") return false;
+    throw error;
+  }
+}
+
+/**
+ * Staff reschedule, ported from the legacy reschedule_reservation RPC plus
+ * its preview step. Preview (confirm=false) reprices and reports
+ * availability without writing. Apply runs in one transaction under the
+ * category advisory lock (documented lock order: category, then the
+ * reservation row): staff role rechecked, status must be blocking and the
+ * stay not yet started, repriced with the booking's own rate plan even if
+ * deactivated (snapshot terms stay frozen), availability and any assigned
+ * room rechecked excluding the reservation itself, then dates/nights/price,
+ * audit, and the dates_changed email intent commit together. Payments are
+ * kept as recorded; a price drop does not auto-refund.
+ */
+export async function rescheduleReservation(
+  pool: Pool,
+  input: {
+    reservationId: string;
+    actorId: string;
+    checkIn: string;
+    checkOut: string;
+    confirm: boolean;
+  },
+): Promise<RescheduleResult> {
+  if (!input.confirm) {
+    const found = await pool.query<StaffReservationRow>(
+      `SELECT ${STAFF_RESERVATION_COLUMNS} FROM reservations WHERE id = $1`,
+      [input.reservationId],
+    );
+    const row = found.rows[0];
+    if (!row) fail(404, "reservation_not_found");
+    const current = row as StaffReservationRow;
+    assertReschedulable(current);
+    const base = {
+      id: current.id,
+      reference: current.reference,
+      status: current.status,
+      applied: false,
+      oldCheckIn: current.check_in,
+      oldCheckOut: current.check_out,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      oldPrice: current.price,
+    };
+    if (input.checkIn === current.check_in && input.checkOut === current.check_out) {
+      return {
+        ...base,
+        replay: true,
+        available: true,
+        nights: current.nights,
+        newPrice: current.price,
+      };
+    }
+    const quoted = await quoteStay(
+      pool,
+      {
+        categoryId: current.category_id,
+        ratePlanId: current.rate_plan_id,
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        rooms: current.rooms,
+        adults: current.adults,
+        children: current.children,
+      },
+      { includeInactiveRate: true },
+    );
+    const availableRooms = await availableRoomsForStay(
+      pool,
+      current.category_id,
+      input.checkIn,
+      input.checkOut,
+      { excludeReservationId: current.id },
+    );
+    const roomFree = await roomFreeForReschedule(pool, current, input.checkIn, input.checkOut);
+    return {
+      ...base,
+      replay: false,
+      available: availableRooms >= current.rooms && roomFree,
+      nights: nightsBetween(input.checkIn, input.checkOut),
+      newPrice: quoted.price,
+    };
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await assertStaffActor(client, input.actorId);
+    const probe = await client.query<{ category_id: string }>(
+      `SELECT category_id FROM reservations WHERE id = $1`,
+      [input.reservationId],
+    );
+    if (!probe.rows[0]) fail(404, "reservation_not_found");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-category:${probe.rows[0]?.category_id}`,
+    ]);
+    const locked = await client.query<StaffReservationRow>(
+      `SELECT ${STAFF_RESERVATION_COLUMNS} FROM reservations WHERE id = $1 FOR UPDATE`,
+      [input.reservationId],
+    );
+    const row = locked.rows[0] as StaffReservationRow;
+    assertReschedulable(row);
+    const base = {
+      id: row.id,
+      reference: row.reference,
+      status: row.status,
+      oldCheckIn: row.check_in,
+      oldCheckOut: row.check_out,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      oldPrice: row.price,
+    };
+    if (input.checkIn === row.check_in && input.checkOut === row.check_out) {
+      await client.query("COMMIT");
+      return {
+        ...base,
+        applied: false,
+        replay: true,
+        available: true,
+        nights: row.nights,
+        newPrice: row.price,
+      };
+    }
+    await pruneExpiredHolds(client, row.category_id);
+    const quoted = await quoteStay(
+      client,
+      {
+        categoryId: row.category_id,
+        ratePlanId: row.rate_plan_id,
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        rooms: row.rooms,
+        adults: row.adults,
+        children: row.children,
+      },
+      { lock: true, includeInactiveRate: true },
+    );
+    const availableRooms = await availableRoomsForStay(
+      client,
+      row.category_id,
+      input.checkIn,
+      input.checkOut,
+      { excludeReservationId: row.id },
+    );
+    if (availableRooms < row.rooms) fail(409, "sold_out");
+    if (row.room_id) {
+      await assertRoomAvailable(
+        client,
+        row.category_id,
+        row.room_id,
+        input.checkIn,
+        input.checkOut,
+        row.id,
+      );
+    }
+    const nights = nightsBetween(input.checkIn, input.checkOut);
+    try {
+      await client.query(
+        `UPDATE reservations
+            SET check_in = $2, check_out = $3, nights = $4, price = $5,
+                updated_at = now()
+          WHERE id = $1`,
+        [row.id, input.checkIn, input.checkOut, nights, JSON.stringify(quoted.price)],
+      );
+    } catch (error) {
+      // The room exclusion constraint is the backstop against a concurrent
+      // room assignment that did not take the category lock.
+      if ((error as { code?: string }).code === "23P01") fail(409, "room_unavailable");
+      throw error;
+    }
+    await audit(client, input.actorId, "reservation.rescheduled", row.id, {
+      old: {
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        totalMinor: row.price?.totalMinor ?? null,
+      },
+      new: {
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        totalMinor: quoted.price.totalMinor,
+      },
+    });
+    await enqueueReservationEmails(client, "dates_changed", {
+      id: row.id,
+      reference: row.reference,
+      guestName: row.guest_name,
+      guestEmail: row.guest_email,
+      roomName: quoted.category.name,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      nights,
+      adults: row.adults,
+      children: row.children,
+      rooms: row.rooms,
+      status: row.status,
+      totalMinor: quoted.price.totalMinor,
+      currency: quoted.price.currency,
+      source: row.source,
+      oldCheckIn: row.check_in,
+      oldCheckOut: row.check_out,
+      oldTotalMinor: row.price?.totalMinor ?? null,
+    });
+    await client.query("COMMIT");
+    return {
+      ...base,
+      applied: true,
+      replay: false,
+      available: true,
+      nights,
+      newPrice: quoted.price,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export type GuestDetailsPatch = { [K in keyof GuestInput]?: string | undefined };
+
+export interface GuestDetailsResult {
+  id: string;
+  reference: string;
+  status: string;
+  replay: boolean;
+  guest: GuestInput;
+}
+
+const GUEST_DETAIL_COLUMNS: Record<keyof GuestInput, string> = {
+  name: "guest_name",
+  email: "guest_email",
+  phone: "guest_phone",
+  country: "guest_country",
+  arrivalTime: "guest_arrival_time",
+  requests: "guest_requests",
+};
+
+/**
+ * Staff correction of guest contact details. Terminal reservations are
+ * historical records and refuse edits. Ownership (guest_user_id) never
+ * moves with an email change: account linkage comes from the booking
+ * session only, never from matching an email. The audit trail records
+ * which fields changed, not their values, so guest PII is not duplicated
+ * into audit_events. A patch that changes nothing is an idempotent no-op.
+ */
+export async function updateReservationGuestDetails(
+  pool: Pool,
+  input: { reservationId: string; actorId: string; guest: GuestDetailsPatch },
+): Promise<GuestDetailsResult> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await assertStaffActor(client, input.actorId);
+    const locked = await client.query<StaffReservationRow>(
+      `SELECT ${STAFF_RESERVATION_COLUMNS} FROM reservations WHERE id = $1 FOR UPDATE`,
+      [input.reservationId],
+    );
+    const row = locked.rows[0];
+    if (!row) fail(404, "reservation_not_found");
+    const current = row as StaffReservationRow;
+    if ((TERMINAL_STATUSES as readonly string[]).includes(current.status)) {
+      fail(409, "reservation_not_editable");
+    }
+    const guest: GuestInput = {
+      name: current.guest_name,
+      email: current.guest_email,
+      phone: current.guest_phone,
+      country: current.guest_country,
+      arrivalTime: current.guest_arrival_time,
+      requests: current.guest_requests,
+    };
+    const changed = (Object.keys(GUEST_DETAIL_COLUMNS) as Array<keyof GuestInput>).filter(
+      (field) => input.guest[field] !== undefined && input.guest[field] !== guest[field],
+    );
+    if (!changed.length) {
+      await client.query("COMMIT");
+      return {
+        id: current.id,
+        reference: current.reference,
+        status: current.status,
+        replay: true,
+        guest,
+      };
+    }
+    for (const field of changed) guest[field] = input.guest[field] as string;
+    const sets = changed.map((field, index) => `${GUEST_DETAIL_COLUMNS[field]} = $${index + 2}`);
+    await client.query(
+      `UPDATE reservations SET ${sets.join(", ")}, updated_at = now() WHERE id = $1`,
+      [current.id, ...changed.map((field) => guest[field])],
+    );
+    await audit(client, input.actorId, "reservation.guest_details_updated", current.id, {
+      fields: changed,
+      emailChanged: changed.includes("email"),
+    });
+    await client.query("COMMIT");
+    return {
+      id: current.id,
+      reference: current.reference,
+      status: current.status,
+      replay: false,
+      guest,
+    };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;

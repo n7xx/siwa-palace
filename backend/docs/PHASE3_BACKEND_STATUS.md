@@ -1,9 +1,10 @@
 # Phase 3 Backend Integration — Status
 
-Scope executed in `backend/` only. CI, Docker, and frontend files were
-deliberately not touched (parallel work). No commit, push, deploy, DNS, or
-real secret was involved. Better Auth remains conditional, not production
-approved; U15/Phase 1C.4B owner gates still apply.
+Backend scope of the Phase 2/3 branch, integrated with the frontend
+cutover wiring, the `/api` proxy allowlist, and staging compose env
+pass-through in the same PR. No deploy, DNS, or real secret was involved.
+Better Auth remains conditional, not production approved; U15/Phase 1C.4B
+owner gates still apply.
 
 ## Done and verified locally
 
@@ -60,7 +61,14 @@ approved; U15/Phase 1C.4B owner gates still apply.
   revoke-all-sessions, bootstrap claim (idempotent replay), invitation
   accept, admin invitations create/revoke, role revoke (reauth + last
   admin + suspend pending admin invitations), admin session revocation,
-  staff reservation list/status transitions, staff contact inbox.
+  staff reservation list/status transitions, staff contact inbox,
+  staff reschedule (preview/apply, server-repriced) and guest-detail
+  edits, offset pagination with total/hasMore on the staff queues
+  (reservations, contact messages; limit capped at 100), staff-readable
+  catalog rows (room categories, physical rooms, rate plans) and
+  payments with writes staying admin-only, and the admin ops surface
+  (`GET /api/admin/ops/status`, email outbox list/retry/flush, storage
+  sweep). The web-tier proxy allowlist forwards all of these.
 - Booking (ported from `create_public_reservation`,
   `guest_cancel_reservation`, `assert_available`, and the pricing engine):
   `POST /api/public/quote` (server pricing incl. seasonal rates, tax,
@@ -105,41 +113,55 @@ approved; U15/Phase 1C.4B owner gates still apply.
   `bootstrap-roles.sql`) creating LOGIN roles from operator passwords and
   transferring ownership to the migrator. Production config refuses a
   non-runtime DATABASE_URL; the migration runner refuses runtime/backup.
+- Turnstile verifier wired from env (`TURNSTILE_SITE_KEY`/
+  `TURNSTILE_SECRET_KEY` pair, optional hostname/action allowlists):
+  public contact/booking/hold submissions verify single-use tokens
+  with replay pre-check; unset means fail-closed 503 as before.
+- Email outbox dispatcher: list/retry/flush over the queued intents
+  with backoff, stuck-sending recovery, and auth intents never
+  dispatched from the outbox. Default mailer is a fail-closed no-op;
+  mock mailer is tests/local only and refused in production.
+- Storage retention/orphan sweep: dry-run plan by default; deletion
+  needs explicit confirmation, an actor, and
+  `STORAGE_SWEEP_DELETE_ENABLED=true`, with bounded orphan-age and
+  unreferenced-retention knobs. Audited.
+- Staging compose passes the Turnstile/email/storage-sweep env names
+  through to the backend service (interpolation only, empty =
+  fail-closed defaults).
 - Tests: `npm run typecheck` and `npm run build` pass; `npm test` passes
-  30/30 on disposable PostgreSQL 18 clusters (synthetic data only),
+  49/49 on disposable PostgreSQL 18 clusters (synthetic data only),
   including platform tests for CRUD authorization/validation/conflicts,
   payment refund ceiling, storage magic bytes + signed-URL expiry/tamper/
   reference protection, SSE audience filtering/replay/no-PII/revocation,
-  and live DB-role checks (runtime DML-only, backup read-only, PUBLIC
-  cannot connect).
+  live DB-role checks (runtime DML-only, backup read-only, PUBLIC
+  cannot connect), reschedule/guest-edit integrity, staff pagination
+  beyond 50, Turnstile hostname/action/replay rejection, outbox
+  flush/retry/backoff, and sweep dry-run/delete/master-switch refusal.
 
 ## Not done / explicit gaps
 
-- Guest/staff reschedule is not ported yet. Holds freeze the quoted price
-  for their lifetime; rotating `BETTER_AUTH_SECRET` invalidates outstanding
-  hold tokens (bounded by `hold_minutes`). "Today" for date rules is the
-  UTC date, matching the previous server; switching to Africa/Cairo is an
-  owner decision.
-- Email delivery is not integrated (U12): the default mailer records an
-  outbox intent row with status `skipped` and never stores the token URL,
-  so verification/reset mail is not delivered until a provider mailer is
-  injected. Invitation tokens are returned once to the inviting admin.
-- Captcha verification is an injection point only; no Turnstile verifier
-  is wired, so public contact and booking/hold creation stay fail-closed
-  (503) by default.
+- No real email provider adapter: `EMAIL_PROVIDER=resend` validates
+  `RESEND_API_KEY`/`EMAIL_FROM` env names but still dispatches through
+  the fail-closed no-op mailer (`email_provider_adapter_not_implemented`),
+  so verification/reset/invitation/notification mail is not delivered
+  until the adapter is implemented and owner-approved. Invitation
+  tokens are returned once to the inviting admin. The frontend
+  emails/integrations pages do not consume the ops endpoints yet.
+- Turnstile needs real keys in the backend env plus the site key in
+  the web build; without them public forms stay fail-closed. Real
+  Cloudflare validation is untested.
+- Holds freeze the quoted price for their lifetime; rotating
+  `BETTER_AUTH_SECRET` invalidates outstanding hold tokens (bounded by
+  `hold_minutes`). "Today" for date rules is the UTC date, matching the
+  previous server; switching to Africa/Cairo is an owner decision.
 - Real Google/Apple validation (callbacks, Private Relay, revocation,
   form_post) is untested: no credentials were used. This is the U15 gate.
   Provider-only sign-up for a brand-new guest is allowed when the provider
   email is verified; linking to an existing account always needs a grant.
-  Unlink and provider-revocation endpoints from U04 are not ported.
-- SSR identity forwarding (U08) and proxy topology beyond
-  socket-peer-first (U09) are not integrated. The web-tier `/api` proxy
-  allowlist does not yet forward the new storage/SSE/admin-CRUD routes
-  (frontend change, deliberately out of scope here), and its 1 MiB JSON
-  body cap cannot carry storage uploads or SSE streams as-is.
 - Storage is a single-host filesystem volume: it needs its own off-host
-  backup next to the database dump, an orphan-file sweep, and a restore
-  rehearsal. Signed URLs are bearer capabilities for their 5-minute life.
+  backup next to the database dump and a restore rehearsal. The sweep
+  endpoint exists but has no scheduler. Signed URLs are bearer
+  credentials for their 5-minute life.
 - `domain_events` retention/pruning is not automated yet (index exists;
   prune by migrator cron before the log grows unbounded).
 - TLS to PostgreSQL, external backup copy + restore drill, Dokploy

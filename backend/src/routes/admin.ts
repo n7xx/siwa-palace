@@ -26,6 +26,22 @@ const roleRevokeSchema = z.object({
   role: z.enum(["staff", "admin"]),
 });
 
+/**
+ * Offset pagination for staff queues. Backward compatible: no query keeps
+ * the historical first page of 50 and the same response keys; limit is
+ * capped at 100 (the admin-crud page cap) and limit/offset/total/hasMore
+ * are added alongside the rows so clients can page beyond 50.
+ */
+function queuePagination(query: { limit?: string; offset?: string }): {
+  limit: number;
+  offset: number;
+} {
+  return {
+    limit: Math.min(Math.max(Math.floor(Number(query.limit ?? 50)) || 50, 1), 100),
+    offset: Math.min(Math.max(Math.floor(Number(query.offset ?? 0)) || 0, 0), 1_000_000),
+  };
+}
+
 // Reservation state machine: shared with the booking service
 // (RESERVATION_TRANSITIONS in ../booking.ts, ported from the old schema).
 
@@ -204,15 +220,32 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   app.get("/api/admin/reservations", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const query = req.query as { status?: string; limit?: string };
-    const limit = Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 50);
-    const rows = query.status
-      ? await ctx.pool.query(
-          `SELECT * FROM reservations WHERE status = $1 ORDER BY check_in DESC LIMIT $2`,
-          [query.status, limit],
-        )
-      : await ctx.pool.query(`SELECT * FROM reservations ORDER BY check_in DESC LIMIT $1`, [limit]);
-    return { reservations: rows.rows };
+    const query = req.query as { status?: string; limit?: string; offset?: string };
+    const { limit, offset } = queuePagination(query);
+    // Deterministic order (check_in, then created_at, then id) so offset
+    // pages cannot repeat or skip rows that share a check-in date.
+    const where = query.status ? "WHERE status = $1" : "";
+    const filterParams = query.status ? [query.status] : [];
+    const [rows, counted] = await Promise.all([
+      ctx.pool.query(
+        `SELECT * FROM reservations ${where}
+          ORDER BY check_in DESC, created_at DESC, id DESC
+          LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
+        [...filterParams, limit, offset],
+      ),
+      ctx.pool.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM reservations ${where}`,
+        filterParams,
+      ),
+    ]);
+    const total = counted.rows[0]?.total ?? 0;
+    return {
+      reservations: rows.rows,
+      limit,
+      offset,
+      total,
+      hasMore: offset + rows.rows.length < total,
+    };
   });
 
   app.patch("/api/admin/reservations/:id/status", async (req, reply) => {
@@ -310,11 +343,31 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   app.get("/api/admin/contact-messages", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const rows = await ctx.pool.query(
-      `SELECT id, name, email, phone, subject, message, status, created_at
-         FROM contact_messages ORDER BY created_at DESC LIMIT 50`,
-    );
-    return { messages: rows.rows };
+    const query = req.query as { status?: string; limit?: string; offset?: string };
+    const { limit, offset } = queuePagination(query);
+    const where = query.status ? "WHERE status = $1" : "";
+    const filterParams = query.status ? [query.status] : [];
+    const [rows, counted] = await Promise.all([
+      ctx.pool.query(
+        `SELECT id, name, email, phone, subject, message, status, created_at
+           FROM contact_messages ${where}
+          ORDER BY created_at DESC, id DESC
+          LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
+        [...filterParams, limit, offset],
+      ),
+      ctx.pool.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM contact_messages ${where}`,
+        filterParams,
+      ),
+    ]);
+    const total = counted.rows[0]?.total ?? 0;
+    return {
+      messages: rows.rows,
+      limit,
+      offset,
+      total,
+      hasMore: offset + rows.rows.length < total,
+    };
   });
 
   app.patch("/api/admin/contact-messages/:id/status", async (req, reply) => {

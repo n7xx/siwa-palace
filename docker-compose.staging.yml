@@ -140,6 +140,19 @@ services:
       # Private storage volume (see volumes below); never web-served.
       STORAGE_ROOT: /var/lib/siwa/storage
       STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
+      # Optional Turnstile / email / storage-sweep config (backend/src/config.ts).
+      # Empty means fail-closed defaults: no captcha verifier, no mailer,
+      # sweep delete disabled. Values come from Dokploy/.env.staging only.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_ALLOWED_HOSTNAMES: ${TURNSTILE_ALLOWED_HOSTNAMES:-}
+      TURNSTILE_ALLOWED_ACTIONS: ${TURNSTILE_ALLOWED_ACTIONS:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      STORAGE_ORPHAN_MIN_AGE_HOURS: ${STORAGE_ORPHAN_MIN_AGE_HOURS:-}
+      STORAGE_UNREFERENCED_RETENTION_DAYS: ${STORAGE_UNREFERENCED_RETENTION_DAYS:-}
+      STORAGE_SWEEP_DELETE_ENABLED: ${STORAGE_SWEEP_DELETE_ENABLED:-}
     volumes:
       - storage-data:/var/lib/siwa/storage
     depends_on:

@@ -9,7 +9,7 @@ import { ConfirmDialog, btnOutline, btnDanger, useToast, Toast } from "@/compone
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiListContactMessages, apiSetContactMessageStatus } from "@/lib/api/contracts";
+import { apiListAllContactMessages, apiSetContactMessageStatus } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
   head: () => ({
@@ -43,7 +43,7 @@ function MessagesPage() {
   const q = useQuery({
     queryKey: ["contact-messages"],
     queryFn: async () => {
-      if (independentApiEnabled()) return apiListContactMessages();
+      if (independentApiEnabled()) return apiListAllContactMessages();
       const res = await supabase
         .from("contact_messages")
         .select("*")

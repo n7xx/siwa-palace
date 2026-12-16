@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, stat, unlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename, stat, unlink } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -112,15 +112,78 @@ export function parseStorageRef(value: unknown): string | null {
   return STORAGE_REF.exec(value)?.[1]?.toLowerCase() ?? null;
 }
 
+export interface StorageSweepOptions {
+  /** Default true. Deletion additionally requires the config master switch. */
+  dryRun?: boolean;
+  orphanMinAgeHours?: number;
+  tempMinAgeHours?: number;
+  unreferencedRetentionDays?: number;
+  /** Per-category cap on listed/deleted candidates (default 100, max 500). */
+  limit?: number;
+  /** Required for a non-dry-run sweep; recorded in the audit log. */
+  actorId?: string;
+  now?: Date;
+}
+
+export interface SweepFileCandidate {
+  name: string;
+  sizeBytes: number;
+  modifiedAt: string;
+}
+
+export interface SweepObjectCandidate {
+  id: string;
+  objectKey: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface StorageSweepPlan {
+  dryRun: boolean;
+  deleteEnabled: boolean;
+  bucket: string;
+  bucketMissing: boolean;
+  scannedFiles: number;
+  scannedObjects: number;
+  referencedObjects: number;
+  /** On-disk files with no metadata row, older than the orphan age floor. */
+  orphanFiles: SweepFileCandidate[];
+  /** Abandoned `.tmp-*` upload fragments older than the temp age floor. */
+  tempFiles: SweepFileCandidate[];
+  /** Orphans younger than the age floor; counted, never candidates. */
+  youngOrphanFiles: number;
+  /** Metadata rows past retention with no gallery/category reference. */
+  unreferencedObjects: SweepObjectCandidate[];
+  /** Metadata rows whose binary is absent. Report-only, never auto-deleted:
+   *  a missing volume must not turn into metadata loss. */
+  missingFiles: { id: string; objectKey: string }[];
+  /** Directories/symlinks/other entries: never touched by the sweep. */
+  skippedEntries: number;
+  truncated: boolean;
+}
+
+export interface StorageSweepResult extends StorageSweepPlan {
+  deletedOrphanFiles: number;
+  deletedTempFiles: number;
+  deletedUnreferencedObjects: number;
+  errors: { target: string; code: string }[];
+}
+
 export class StorageService {
   readonly root: string;
+  readonly sweepDeleteEnabled: boolean;
   private readonly signingKey: Buffer;
+  private readonly orphanMinAgeHours: number;
+  private readonly unreferencedRetentionDays: number;
 
   constructor(
     private readonly pool: Pool,
     config: BackendConfig,
   ) {
     this.root = resolve(config.storageRoot?.trim() || "storage-data");
+    this.sweepDeleteEnabled = config.storageSweepDeleteEnabled ?? false;
+    this.orphanMinAgeHours = config.storageOrphanMinAgeHours ?? 24;
+    this.unreferencedRetentionDays = config.storageUnreferencedRetentionDays ?? 30;
     // Domain-separated key: a dedicated secret when provided, otherwise
     // derived from the auth secret so the two uses never share raw key bytes.
     this.signingKey = createHmac("sha256", config.storageSigningSecret ?? config.authSecret)
@@ -320,6 +383,223 @@ export class StorageService {
       client.release();
     }
     await unlink(this.objectPath(objectKey)).catch(() => undefined);
+  }
+
+  /**
+   * Retention/orphan sweep plan (read-only). Candidates are:
+   *  - orphan files: binaries on disk with no metadata row, past the age
+   *    floor (a just-finished upload whose metadata insert is in flight is
+   *    younger than the floor and only counted);
+   *  - temp fragments from interrupted uploads, past a shorter age floor;
+   *  - unreferenced objects: metadata past the retention window that no
+   *    gallery item or category photo references.
+   * Referenced objects, young files, directories, and symlinks are never
+   * candidates. Missing binaries are reported only.
+   */
+  async planSweep(options: StorageSweepOptions = {}): Promise<StorageSweepPlan> {
+    const now = options.now ?? new Date();
+    const orphanMinAgeMs = (options.orphanMinAgeHours ?? this.orphanMinAgeHours) * 3600_000;
+    const tempMinAgeMs = (options.tempMinAgeHours ?? 1) * 3600_000;
+    const retentionMs =
+      (options.unreferencedRetentionDays ?? this.unreferencedRetentionDays) * 86_400_000;
+    const limit = Math.min(Math.max(Math.floor(options.limit ?? 100) || 100, 1), 500);
+
+    const objects = await this.pool.query<{
+      id: string;
+      object_key: string;
+      size_bytes: string;
+      created_at: Date;
+    }>(`SELECT id, object_key, size_bytes, created_at FROM storage_objects WHERE bucket = $1`, [
+      STORAGE_BUCKET,
+    ]);
+    const galleryRefs = await this.pool.query<{ id: string }>(
+      `SELECT storage_object_id::text AS id FROM gallery_items
+        WHERE storage_object_id IS NOT NULL`,
+    );
+    const categoryRefs = await this.pool.query<{ ref: string }>(
+      `SELECT unnest(photos) AS ref FROM room_categories`,
+    );
+    const referenced = new Set<string>(galleryRefs.rows.map((r) => r.id.toLowerCase()));
+    for (const row of categoryRefs.rows) {
+      const id = parseStorageRef(row.ref);
+      if (id) referenced.add(id);
+    }
+    const knownKeys = new Set(objects.rows.map((r) => r.object_key));
+
+    const bucketRoot = join(this.root, STORAGE_BUCKET);
+    let entries: import("node:fs").Dirent[] | null = null;
+    try {
+      entries = await readdir(bucketRoot, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+
+    const orphanFiles: SweepFileCandidate[] = [];
+    const tempFiles: SweepFileCandidate[] = [];
+    let youngOrphanFiles = 0;
+    let skippedEntries = 0;
+    let scannedFiles = 0;
+    const presentNames = new Set<string>();
+    for (const entry of entries ?? []) {
+      presentNames.add(entry.name);
+      if (!entry.isFile()) {
+        skippedEntries += 1;
+        continue;
+      }
+      scannedFiles += 1;
+      const info = await lstat(join(bucketRoot, entry.name)).catch(() => null);
+      if (!info?.isFile()) {
+        skippedEntries += 1;
+        continue;
+      }
+      const ageMs = now.getTime() - info.mtimeMs;
+      const candidate: SweepFileCandidate = {
+        name: entry.name,
+        sizeBytes: info.size,
+        modifiedAt: info.mtime.toISOString(),
+      };
+      if (entry.name.startsWith(".tmp-")) {
+        if (ageMs >= tempMinAgeMs) tempFiles.push(candidate);
+      } else if (!knownKeys.has(entry.name)) {
+        if (ageMs >= orphanMinAgeMs) orphanFiles.push(candidate);
+        else youngOrphanFiles += 1;
+      }
+    }
+    const byAge = (a: SweepFileCandidate, b: SweepFileCandidate) =>
+      a.modifiedAt.localeCompare(b.modifiedAt);
+    orphanFiles.sort(byAge);
+    tempFiles.sort(byAge);
+
+    const unreferencedObjects: SweepObjectCandidate[] = [];
+    const missingFiles: { id: string; objectKey: string }[] = [];
+    let referencedObjects = 0;
+    for (const row of objects.rows) {
+      if (referenced.has(row.id.toLowerCase())) referencedObjects += 1;
+      else if (now.getTime() - new Date(row.created_at).getTime() >= retentionMs) {
+        unreferencedObjects.push({
+          id: row.id,
+          objectKey: row.object_key,
+          sizeBytes: Number(row.size_bytes),
+          createdAt: new Date(row.created_at).toISOString(),
+        });
+      }
+      if (!presentNames.has(row.object_key)) {
+        missingFiles.push({ id: row.id, objectKey: row.object_key });
+      }
+    }
+    unreferencedObjects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+    const truncated =
+      orphanFiles.length > limit ||
+      tempFiles.length > limit ||
+      unreferencedObjects.length > limit ||
+      missingFiles.length > limit;
+    return {
+      dryRun: options.dryRun ?? true,
+      deleteEnabled: this.sweepDeleteEnabled,
+      bucket: STORAGE_BUCKET,
+      bucketMissing: entries === null,
+      scannedFiles,
+      scannedObjects: objects.rows.length,
+      referencedObjects,
+      orphanFiles: orphanFiles.slice(0, limit),
+      tempFiles: tempFiles.slice(0, limit),
+      youngOrphanFiles,
+      unreferencedObjects: unreferencedObjects.slice(0, limit),
+      missingFiles: missingFiles.slice(0, limit),
+      skippedEntries,
+      truncated,
+    };
+  }
+
+  /**
+   * Run the sweep. Dry-run is the default and mutates nothing. A real run
+   * requires STORAGE_SWEEP_DELETE_ENABLED=true plus an actor, refuses to
+   * act when the bucket directory is missing or suspiciously empty (volume
+   * not mounted), and rechecks every candidate immediately before deleting
+   * it: orphan files must still have no metadata row, unreferenced objects
+   * go through deleteObject's reference recheck.
+   */
+  async runSweep(options: StorageSweepOptions = {}): Promise<StorageSweepResult> {
+    const dryRun = options.dryRun ?? true;
+    const plan = await this.planSweep({ ...options, dryRun });
+    const result: StorageSweepResult = {
+      ...plan,
+      deletedOrphanFiles: 0,
+      deletedTempFiles: 0,
+      deletedUnreferencedObjects: 0,
+      errors: [],
+    };
+    if (dryRun) return result;
+    if (!this.sweepDeleteEnabled) {
+      throw new StorageError(403, "storage_sweep_delete_disabled");
+    }
+    if (!options.actorId) throw new StorageError(400, "actor_required");
+    if (plan.bucketMissing) throw new StorageError(409, "storage_bucket_missing");
+    if (plan.scannedObjects > 0 && plan.scannedFiles === 0) {
+      throw new StorageError(409, "storage_volume_suspect_empty");
+    }
+
+    const orphanMinAgeMs = (options.orphanMinAgeHours ?? this.orphanMinAgeHours) * 3600_000;
+    const tempMinAgeMs = (options.tempMinAgeHours ?? 1) * 3600_000;
+    const nowMs = (options.now ?? new Date()).getTime();
+
+    const deleteFile = async (
+      candidate: SweepFileCandidate,
+      minAgeMs: number,
+      requireNoMetadata: boolean,
+    ): Promise<boolean> => {
+      if (candidate.name.includes("/") || candidate.name.includes("\\")) return false;
+      const path = this.objectPath(candidate.name);
+      const info = await lstat(path).catch(() => null);
+      if (!info?.isFile() || nowMs - info.mtimeMs < minAgeMs) return false;
+      if (requireNoMetadata) {
+        const row = await this.pool.query(
+          `SELECT 1 FROM storage_objects WHERE bucket = $1 AND object_key = $2`,
+          [STORAGE_BUCKET, candidate.name],
+        );
+        if (row.rowCount) return false;
+      }
+      await unlink(path);
+      return true;
+    };
+
+    for (const candidate of plan.orphanFiles) {
+      try {
+        if (await deleteFile(candidate, orphanMinAgeMs, true)) {
+          result.deletedOrphanFiles += 1;
+        }
+      } catch {
+        result.errors.push({ target: candidate.name, code: "orphan_delete_failed" });
+      }
+    }
+    for (const candidate of plan.tempFiles) {
+      try {
+        if (await deleteFile(candidate, tempMinAgeMs, false)) {
+          result.deletedTempFiles += 1;
+        }
+      } catch {
+        result.errors.push({ target: candidate.name, code: "temp_delete_failed" });
+      }
+    }
+    for (const candidate of plan.unreferencedObjects) {
+      try {
+        await this.deleteObject(candidate.id, options.actorId);
+        result.deletedUnreferencedObjects += 1;
+      } catch (error) {
+        result.errors.push({
+          target: candidate.id,
+          code: error instanceof StorageError ? error.code : "object_delete_failed",
+        });
+      }
+    }
+    await audit(this.pool, options.actorId, "storage.sweep_completed", null, {
+      deletedOrphanFiles: result.deletedOrphanFiles,
+      deletedTempFiles: result.deletedTempFiles,
+      deletedUnreferencedObjects: result.deletedUnreferencedObjects,
+      errors: result.errors.length,
+    });
+    return result;
   }
 }
 

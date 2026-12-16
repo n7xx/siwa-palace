@@ -32,4 +32,17 @@ await built.storage.init().catch(() => {
   built.app.log.warn("storage root not writable; uploads will fail until it is");
 });
 
+// Ops posture at boot (booleans/names only, never secret values). No
+// background flush or sweep runs here: both are explicit admin actions
+// under /api/admin/ops/* until a scheduler is separately approved.
+built.app.log.info(
+  {
+    turnstileConfigured: Boolean(built.turnstile),
+    emailProvider: built.emailOutbox.status().provider,
+    emailDispatchConfigured: built.emailOutbox.status().configured,
+    storageSweepDeleteEnabled: built.storage.sweepDeleteEnabled,
+  },
+  "ops configuration",
+);
+
 await built.app.listen({ host: config.host, port: config.port });

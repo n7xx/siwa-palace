@@ -40,3 +40,85 @@ test("config: social provider pairs must be complete", () => {
 test("config: bootstrap hash must be sha256 hex", () => {
   assert.throws(() => loadConfig({ ...base, BOOTSTRAP_TOKEN_SHA256: "nope" }), /SHA-256/);
 });
+
+test("config: ops defaults are fail-closed", () => {
+  const config = loadConfig({ ...base });
+  assert.equal(config.turnstile, undefined);
+  assert.equal(config.email?.provider, "none");
+  assert.equal(config.storageSweepDeleteEnabled, false);
+  assert.equal(config.storageOrphanMinAgeHours, 24);
+  assert.equal(config.storageUnreferencedRetentionDays, 30);
+});
+
+test("config: turnstile pair must be complete, defaults derive from origin", () => {
+  assert.throws(() => loadConfig({ ...base, TURNSTILE_SECRET_KEY: "s" }), /together/);
+  assert.throws(() => loadConfig({ ...base, TURNSTILE_SITE_KEY: "k" }), /together/);
+  const config = loadConfig({
+    ...base,
+    TURNSTILE_SITE_KEY: "site",
+    TURNSTILE_SECRET_KEY: "secret",
+  });
+  assert.deepEqual(config.turnstile?.allowedHostnames, ["app.example.com"]);
+  assert.deepEqual(config.turnstile?.allowedActions, ["booking", "contact"]);
+  const custom = loadConfig({
+    ...base,
+    TURNSTILE_SITE_KEY: "site",
+    TURNSTILE_SECRET_KEY: "secret",
+    TURNSTILE_ALLOWED_HOSTNAMES: "Example.com, www.example.com",
+    TURNSTILE_ALLOWED_ACTIONS: "booking",
+  });
+  assert.deepEqual(custom.turnstile?.allowedHostnames, ["example.com", "www.example.com"]);
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        TURNSTILE_SITE_KEY: "site",
+        TURNSTILE_SECRET_KEY: "secret",
+        TURNSTILE_ALLOWED_HOSTNAMES: "https://bad.example.com",
+      }),
+    /hostnames/,
+  );
+});
+
+test("config: email provider validation", () => {
+  assert.throws(() => loadConfig({ ...base, EMAIL_PROVIDER: "smtp" }), /EMAIL_PROVIDER/);
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        EMAIL_PROVIDER: "mock",
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://siwa_runtime:pw@127.0.0.1:5432/siwa",
+      }),
+    /mock/,
+  );
+  assert.throws(() => loadConfig({ ...base, EMAIL_PROVIDER: "resend" }), /RESEND_API_KEY/);
+  assert.throws(
+    () => loadConfig({ ...base, EMAIL_PROVIDER: "resend", RESEND_API_KEY: "k" }),
+    /EMAIL_FROM/,
+  );
+  assert.throws(() => loadConfig({ ...base, EMAIL_FROM: "not-an-email" }), /EMAIL_FROM/);
+  const config = loadConfig({
+    ...base,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "k",
+    EMAIL_FROM: "stay@example.com",
+  });
+  assert.equal(config.email?.provider, "resend");
+});
+
+test("config: storage sweep knobs are bounded", () => {
+  assert.throws(() => loadConfig({ ...base, STORAGE_SWEEP_DELETE_ENABLED: "yes" }), /true/);
+  assert.throws(() => loadConfig({ ...base, STORAGE_ORPHAN_MIN_AGE_HOURS: "0" }), /between/);
+  assert.throws(
+    () => loadConfig({ ...base, STORAGE_UNREFERENCED_RETENTION_DAYS: "1.5" }),
+    /between/,
+  );
+  const config = loadConfig({
+    ...base,
+    STORAGE_SWEEP_DELETE_ENABLED: "true",
+    STORAGE_ORPHAN_MIN_AGE_HOURS: "48",
+  });
+  assert.equal(config.storageSweepDeleteEnabled, true);
+  assert.equal(config.storageOrphanMinAgeHours, 48);
+});

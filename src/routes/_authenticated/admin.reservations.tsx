@@ -51,7 +51,7 @@ import {
 } from "@/components/admin/DashboardUI";
 import { BellRing, CalendarDays, CheckCircle2, Download, Plus, Search, Wallet } from "lucide-react";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiListUsers } from "@/lib/api/contracts";
+import { apiListUsers, apiRescheduleAdminReservation } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({
@@ -388,7 +388,33 @@ function ReservationDetail({
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   const runReschedule = async (confirm: boolean) => {
     if (independentApiEnabled()) {
-      setRsError(rc("server"));
+      setBusy(true);
+      setRsError("");
+      try {
+        const r = await apiRescheduleAdminReservation(res.id, {
+          checkIn: newIn,
+          checkOut: newOut,
+          confirm,
+        });
+        const total = (price: unknown) =>
+          typeof price === "object" && price !== null && "totalMinor" in price
+            ? Number((price as { totalMinor: unknown }).totalMinor) || 0
+            : 0;
+        if (!confirm) {
+          if (!r.available) {
+            setPreview(null);
+            setRsError(rc("sold_out"));
+          } else setPreview({ old: total(r.oldPrice), next: total(r.newPrice) });
+        } else {
+          setPreview(null);
+          await refresh();
+          show(o("rescheduled"));
+        }
+      } catch {
+        setRsError(rc("server"));
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     setBusy(true);

@@ -7,9 +7,12 @@ import type { RouteContext } from "./context.js";
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
  * settings, payments) plus dashboard reads. Authorization follows the house
- * rule: staff manage reservations, inventory blocks, and messages; everything
- * else is admin-only. Every write is allowlist-column, zod-strict, audited,
- * and emits an SSE invalidation through the domain_events triggers.
+ * rule: staff manage reservations, inventory blocks, and messages; catalog
+ * rows (room categories, physical rooms, rate plans) and payments are
+ * staff-readable so the staff dashboard can render inventory and balances,
+ * but every write to them stays admin-only, as does everything else. Every
+ * write is allowlist-column, zod-strict, audited, and emits an SSE
+ * invalidation through the domain_events triggers.
  */
 
 const localized = z
@@ -132,7 +135,10 @@ interface Resource {
   path: string;
   table: string;
   auditName: string;
+  /** Staff may read and write (inventory blocks). */
   staff?: boolean;
+  /** Staff may read list/detail; writes remain admin-only. */
+  staffRead?: boolean;
   createSchema: z.ZodType<Record<string, unknown>>;
   columns: Record<string, string>;
   filters?: Record<string, string>;
@@ -158,6 +164,7 @@ const RESOURCES: Resource[] = [
     path: "room-categories",
     table: "room_categories",
     auditName: "room_category",
+    staffRead: true,
     createSchema: roomCategorySchema,
     columns: {
       name: "name",
@@ -176,6 +183,7 @@ const RESOURCES: Resource[] = [
     path: "physical-rooms",
     table: "physical_rooms",
     auditName: "physical_room",
+    staffRead: true,
     createSchema: physicalRoomSchema,
     columns: {
       categoryId: "category_id",
@@ -191,6 +199,7 @@ const RESOURCES: Resource[] = [
     path: "rate-plans",
     table: "rate_plans",
     auditName: "rate_plan",
+    staffRead: true,
     createSchema: ratePlanSchema,
     columns: {
       categoryId: "category_id",
@@ -331,6 +340,18 @@ async function guard(
     : requireAdmin(ctx.auth, ctx.pool, req, reply);
 }
 
+/** Read guard: staffRead resources open list/detail to staff, never writes. */
+async function readGuard(
+  ctx: RouteContext,
+  resource: Resource,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  return resource.staff || resource.staffRead
+    ? requireStaff(ctx.auth, ctx.pool, req, reply)
+    : requireAdmin(ctx.auth, ctx.pool, req, reply);
+}
+
 function toRow(resource: Resource, data: Record<string, unknown>): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   for (const [field, column] of Object.entries(resource.columns)) {
@@ -354,7 +375,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
     const base = `/api/admin/${resource.path}`;
 
     app.get(base, async (req, reply) => {
-      const identity = await guard(ctx, resource, req, reply);
+      const identity = await readGuard(ctx, resource, req, reply);
       if (!identity) return;
       const { limit, offset } = pagination(req);
       const query = req.query as Record<string, string | undefined>;
@@ -379,7 +400,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
     });
 
     app.get(`${base}/:id`, async (req, reply) => {
-      const identity = await guard(ctx, resource, req, reply);
+      const identity = await readGuard(ctx, resource, req, reply);
       if (!identity) return;
       const { id } = req.params as { id: string };
       const rows = await ctx.pool.query(`SELECT * FROM ${resource.table} WHERE id = $1`, [id]);
@@ -682,12 +703,14 @@ const paymentPatchSchema = z
 
 /**
  * Payments are financial records: create/read/status-update only, never
- * delete. Refunds must reference a succeeded payment on the same reservation
- * and cannot exceed its un-refunded remainder.
+ * delete. Reads are staff-visible (front desk needs balances); recording
+ * and status changes stay admin-only. Refunds must reference a succeeded
+ * payment on the same reservation and cannot exceed its un-refunded
+ * remainder.
  */
 function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/payments", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = pagination(req);
     const query = req.query as { reservationId?: string };
@@ -705,7 +728,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   });
 
   app.get("/api/admin/payments/:id", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
