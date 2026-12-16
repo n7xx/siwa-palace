@@ -5,14 +5,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import {
-  addCalendarDays,
-  calendarBookedRooms,
-  categoryAvailability,
-  nightsBetween,
-  pruneHolds,
-  quote,
-} from "@/lib/booking/engine";
+import { categoryAvailability, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
@@ -78,13 +71,7 @@ function RatePage() {
   }
 
   const nights = nightsBetween(checkIn, checkOut);
-  let crossesBooked = false;
-  for (let d = checkIn; d < checkOut; d = addCalendarDays(d, 1))
-    if (calendarBookedRooms(data, cat.id, d) > 0) {
-      crossesBooked = true;
-      break;
-    }
-  const available = crossesBooked ? 0 : categoryAvailability(data, cat.id, checkIn, checkOut);
+  const available = categoryAvailability(data, cat.id, checkIn, checkOut);
   const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && p.active);
 
   return (

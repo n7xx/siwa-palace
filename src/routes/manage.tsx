@@ -39,6 +39,7 @@ export const Route = createFileRoute("/manage")({
     meta: [
       ...brandImageMetadata(),
       { title: "Manage your booking — Siwa Palace" },
+      { name: "robots", content: "noindex, nofollow" },
       {
         name: "description",
         content:
