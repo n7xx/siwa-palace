@@ -60,6 +60,14 @@
 
 name: siwa-palace-staging
 
+# Bounded container logs: json-file rotation so a chatty service cannot
+# fill the VPS disk silently (see docs/operations.md).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   web:
     build:
@@ -79,6 +87,7 @@ services:
         APP_ENV: staging
     image: siwa-palace-web:staging
     restart: unless-stopped
+    logging: *default-logging
     environment:
       NODE_ENV: production
       APP_ENV: staging
@@ -122,6 +131,7 @@ services:
       dockerfile: Dockerfile
     image: siwa-palace-backend:staging
     restart: unless-stopped
+    logging: *default-logging
     environment:
       NODE_ENV: production
       APP_ENV: staging
@@ -200,6 +210,7 @@ services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.staging}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in Dokploy or .env.staging}
