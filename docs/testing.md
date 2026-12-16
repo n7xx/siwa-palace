@@ -5,6 +5,8 @@
 Backend (`cd backend && npm test`): Node test runner, one disposable
 PostgreSQL 18 cluster per test file (binaries via `TEST_PG_BIN`, or an
 external database via `TEST_DATABASE_URL` / `TEST_BOOKING_DATABASE_URL`).
+`TEST_TMP_ROOT` relocates the disposable clusters (default `/tmp`) when
+`/tmp` is small or shared.
 No mocks for the database: migrations, constraints, triggers, roles, and
 concurrency are exercised for real.
 

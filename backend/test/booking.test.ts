@@ -18,7 +18,7 @@ import { runMigrations } from "../src/db/index.js";
 
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
-const ROOT = `/tmp/siwa-booking-test-runtime-${process.pid}`;
+const ROOT = `${process.env.TEST_TMP_ROOT ?? "/tmp"}/siwa-booking-test-runtime-${process.pid}`;
 const DATA = join(ROOT, "data");
 const SOCK = join(ROOT, "sockets");
 const PORT = 20000 + (process.pid % 40000);
@@ -66,7 +66,7 @@ before(async () => {
       `PostgreSQL binaries not found in ${BIN}; set TEST_PG_BIN or TEST_BOOKING_DATABASE_URL`,
     );
     if (process.getuid?.() === 0 && BIN.startsWith(homedir())) {
-      const copied = "/tmp/siwa-backend-pgprefix";
+      const copied = `${process.env.TEST_TMP_ROOT ?? "/tmp"}/siwa-backend-pgprefix`;
       if (!existsSync(join(copied, "bin", "initdb"))) {
         rmSync(copied, { recursive: true, force: true });
         execFileSync("cp", ["-a", join(BIN, ".."), copied]);
