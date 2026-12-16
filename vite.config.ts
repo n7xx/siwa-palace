@@ -56,6 +56,28 @@ export default defineConfig(async ({ command, mode }) => {
         // NITRO_PRESET environment variable explicitly overrides both
         // automatic detection and this default.
         defaultPreset: "node-server",
+        // Nitro serves static assets before src/server.ts, so static files
+        // need the same baseline headers at the Nitro layer. Dynamic HTML
+        // and API responses also get them from security-headers.server.ts.
+        routeRules: {
+          "/**": {
+            headers: {
+              "content-security-policy":
+                "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com https://appleid.apple.com; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss:; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
+              "cross-origin-opener-policy": "same-origin",
+              "cross-origin-resource-policy": "same-origin",
+              "permissions-policy":
+                "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+              "referrer-policy": "strict-origin-when-cross-origin",
+              "strict-transport-security": "max-age=31536000; includeSubDomains",
+              "x-content-type-options": "nosniff",
+              "x-frame-options": "DENY",
+              ...(process.env["APP_ENV"] === "staging"
+                ? { "x-robots-tag": "noindex, nofollow, noarchive" }
+                : {}),
+            },
+          },
+        },
       }),
     );
   }

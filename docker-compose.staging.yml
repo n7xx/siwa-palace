@@ -76,6 +76,7 @@ services:
         # backend is migrated and ready to serve identity/data.
         VITE_BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
         VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+        APP_ENV: staging
     image: siwa-palace-web:staging
     restart: unless-stopped
     environment:

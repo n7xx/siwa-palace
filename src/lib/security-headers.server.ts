@@ -53,12 +53,17 @@ export function securityHeaders(
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
   });
-  try {
-    if (new URL(request.url).protocol === "https:") {
-      headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  const appEnv = env["APP_ENV"]?.trim().toLowerCase();
+  let https = appEnv === "staging" || appEnv === "production";
+  if (!https) {
+    try {
+      https = new URL(request.url).protocol === "https:";
+    } catch {
+      https = false;
     }
-  } catch {
-    // A malformed request URL still gets the non-transport headers.
+  }
+  if (https) {
+    headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
   if (isStagingRequest(request, env)) {
     headers.set("x-robots-tag", "noindex, nofollow, noarchive");
