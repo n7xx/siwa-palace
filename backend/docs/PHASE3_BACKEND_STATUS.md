@@ -117,9 +117,12 @@ owner gates still apply.
   `TURNSTILE_SECRET_KEY` pair, optional hostname/action allowlists):
   public contact/booking/hold submissions verify single-use tokens
   with replay pre-check; unset means fail-closed 503 as before.
-- Email outbox dispatcher: list/retry/flush over the queued intents
-  with backoff, stuck-sending recovery, and auth intents never
-  dispatched from the outbox. Default mailer is a fail-closed no-op;
+- Email outbox dispatcher and automatic worker: booking/contact rows are
+  drained immediately at backend startup and then polled (default 15s,
+  batch 20) when a provider is configured; list/retry/flush remain admin
+  diagnostics. Backoff, stuck-sending recovery, SKIP LOCKED claims, and
+  provider idempotency prevent duplicate logical sends. Auth intents are
+  never dispatched from the outbox. Default mailer is a fail-closed no-op;
   mock mailer is tests/local only and refused in production.
 - Storage retention/orphan sweep: dry-run plan by default; deletion
   needs explicit confirmation, an actor, and

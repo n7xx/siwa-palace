@@ -122,3 +122,27 @@ test("config: storage sweep knobs are bounded", () => {
   assert.equal(config.storageSweepDeleteEnabled, true);
   assert.equal(config.storageOrphanMinAgeHours, 48);
 });
+
+test("config: email worker defaults and bounds", () => {
+  const defaults = loadConfig({
+    ...base,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "k",
+    EMAIL_FROM: "stay@example.com",
+  });
+  assert.equal(defaults.email?.workerEnabled, true);
+  assert.equal(defaults.email?.workerIntervalMs, 15000);
+  assert.equal(defaults.email?.workerBatchSize, 20);
+  const custom = loadConfig({
+    ...base,
+    EMAIL_WORKER_ENABLED: "false",
+    EMAIL_WORKER_INTERVAL_MS: "5000",
+    EMAIL_WORKER_BATCH_SIZE: "50",
+  });
+  assert.equal(custom.email?.workerEnabled, false);
+  assert.equal(custom.email?.workerIntervalMs, 5000);
+  assert.equal(custom.email?.workerBatchSize, 50);
+  assert.throws(() => loadConfig({ ...base, EMAIL_WORKER_ENABLED: "yes" }), /EMAIL_WORKER_ENABLED/);
+  assert.throws(() => loadConfig({ ...base, EMAIL_WORKER_INTERVAL_MS: "999" }), /between/);
+  assert.throws(() => loadConfig({ ...base, EMAIL_WORKER_BATCH_SIZE: "101" }), /between/);
+});

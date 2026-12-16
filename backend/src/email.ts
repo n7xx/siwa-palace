@@ -377,7 +377,9 @@ export class EmailOutboxDispatcher {
   private async dueCount(): Promise<number> {
     const result = await this.pool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM email_outbox
-        WHERE status = 'pending' AND next_attempt_at <= now()`,
+        WHERE status = 'pending' AND next_attempt_at <= now()
+          AND kind = ANY($1::text[])`,
+      [DISPATCHABLE_KINDS],
     );
     return Number(result.rows[0]?.count ?? 0);
   }
@@ -442,11 +444,12 @@ export class EmailOutboxDispatcher {
         WHERE id IN (
           SELECT id FROM email_outbox
            WHERE status = 'pending' AND next_attempt_at <= now()
+             AND kind = ANY($2::text[])
            ORDER BY created_at LIMIT $1
            FOR UPDATE SKIP LOCKED
         )
         RETURNING *`,
-      [limit],
+      [limit, DISPATCHABLE_KINDS],
     );
 
     let sent = 0;
@@ -528,5 +531,97 @@ export class EmailOutboxDispatcher {
       });
     }
     return summary;
+  }
+}
+
+// --- Automatic worker --------------------------------------------------------
+
+export interface EmailOutboxWorkerOptions {
+  intervalMs?: number;
+  batchSize?: number;
+  maxBatchesPerTick?: number;
+  onSummary?: (summary: FlushSummary) => void;
+  onError?: (error: unknown) => void;
+}
+
+type FlushableOutbox = Pick<EmailOutboxDispatcher, "flush" | "status">;
+
+/**
+ * Polling consumer for booking/contact outbox rows.
+ *
+ * Booking writes only enqueue rows in their transaction. Without this
+ * worker, a configured Resend provider still sends nothing until an admin
+ * manually calls the flush endpoint. The worker runs once immediately at
+ * startup (draining rows queued before a deploy/restart, including a
+ * booking created just before the provider was enabled), then polls for
+ * due rows and retries. Claims use SKIP LOCKED in the dispatcher, so
+ * concurrent app replicas cannot double-send a row; the provider also
+ * receives the row id as its idempotency key.
+ */
+export class EmailOutboxWorker {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private inFlight: Promise<void> | null = null;
+  private stopped = true;
+  private readonly intervalMs: number;
+  private readonly batchSize: number;
+  private readonly maxBatchesPerTick: number;
+
+  constructor(
+    private readonly dispatcher: FlushableOutbox,
+    private readonly options: EmailOutboxWorkerOptions = {},
+  ) {
+    this.intervalMs = Math.min(
+      Math.max(Math.floor(options.intervalMs ?? 15_000) || 15_000, 10),
+      300_000,
+    );
+    this.batchSize = Math.min(Math.max(Math.floor(options.batchSize ?? 20) || 20, 1), 100);
+    this.maxBatchesPerTick = Math.min(
+      Math.max(Math.floor(options.maxBatchesPerTick ?? 5) || 5, 1),
+      20,
+    );
+  }
+
+  get running(): boolean {
+    return !this.stopped;
+  }
+
+  /** Returns false when no provider is configured; rows remain pending. */
+  start(): boolean {
+    if (!this.dispatcher.status().configured) return false;
+    if (!this.stopped) return true;
+    this.stopped = false;
+    this.schedule(0);
+    return true;
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    await this.inFlight?.catch(() => undefined);
+  }
+
+  private schedule(delayMs: number): void {
+    if (this.stopped) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.inFlight = this.tick()
+        .catch((error) => this.options.onError?.(error))
+        .finally(() => {
+          this.inFlight = null;
+          this.schedule(this.intervalMs);
+        });
+    }, delayMs);
+    this.timer.unref?.();
+  }
+
+  /** One bounded drain. Exposed for tests and operator diagnostics. */
+  async tick(): Promise<void> {
+    if (!this.dispatcher.status().configured) return;
+    for (let batch = 0; batch < this.maxBatchesPerTick; batch += 1) {
+      const summary = await this.dispatcher.flush({ limit: this.batchSize });
+      if (summary.claimed > 0) this.options.onSummary?.(summary);
+      if (summary.claimed < this.batchSize) return;
+    }
   }
 }

@@ -289,3 +289,85 @@ test("email: rendering allowlists fields and escapes html", () => {
   assert.equal(renderOutboxEmail("auth_verify-email", {}), null);
   assert.equal(renderOutboxEmail("something_else", {}), null);
 });
+
+test("email worker: drains queued booking rows automatically and stops cleanly", async () => {
+  const { EmailOutboxWorker } = await import("../src/email.js");
+  let flushes = 0;
+  const summaries: unknown[] = [];
+  const dispatcher = {
+    status: () => ({ provider: "resend", configured: true }),
+    flush: async () => {
+      flushes += 1;
+      return {
+        provider: "resend",
+        configured: true,
+        dryRun: false,
+        due: flushes === 1 ? 2 : 0,
+        claimed: flushes === 1 ? 2 : 0,
+        sent: flushes === 1 ? 2 : 0,
+        failed: 0,
+        skipped: 0,
+        pending: 0,
+      };
+    },
+  };
+  const worker = new EmailOutboxWorker(dispatcher as never, {
+    intervalMs: 10,
+    batchSize: 2,
+    onSummary: (summary) => summaries.push(summary),
+  });
+  assert.equal(worker.start(), true);
+  await new Promise((resolve) => setTimeout(resolve, 35));
+  await worker.stop();
+  assert.ok(flushes >= 2, "startup drain plus polling flush");
+  assert.equal(summaries.length, 1);
+  assert.equal(worker.running, false);
+});
+
+test("email worker: unconfigured provider never starts and errors do not kill polling", async () => {
+  const { EmailOutboxWorker } = await import("../src/email.js");
+  const unconfigured = new EmailOutboxWorker(
+    {
+      status: () => ({
+        provider: "none",
+        configured: false,
+        reason: "email_provider_not_configured",
+      }),
+      flush: async () => {
+        throw new Error("must not flush");
+      },
+    } as never,
+    { intervalMs: 10 },
+  );
+  assert.equal(unconfigured.start(), false);
+  assert.equal(unconfigured.running, false);
+
+  let calls = 0;
+  const errors: unknown[] = [];
+  const worker = new EmailOutboxWorker(
+    {
+      status: () => ({ provider: "resend", configured: true }),
+      flush: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("db temporarily unavailable");
+        return {
+          provider: "resend",
+          configured: true,
+          dryRun: false,
+          due: 0,
+          claimed: 0,
+          sent: 0,
+          failed: 0,
+          skipped: 0,
+          pending: 0,
+        };
+      },
+    } as never,
+    { intervalMs: 10, onError: (error) => errors.push(error) },
+  );
+  assert.equal(worker.start(), true);
+  await new Promise((resolve) => setTimeout(resolve, 35));
+  await worker.stop();
+  assert.ok(calls >= 2);
+  assert.equal(errors.length, 1);
+});

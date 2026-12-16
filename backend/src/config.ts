@@ -50,6 +50,12 @@ export interface EmailConfig {
   from?: string;
   /** Server-only Resend credential. Never sent to the browser or logged. */
   resendApiKey?: string;
+  /** Automatic outbox worker switch. Defaults to true when a provider is configured. */
+  workerEnabled?: boolean;
+  /** Poll interval for due outbox rows. */
+  workerIntervalMs?: number;
+  /** Maximum rows claimed per worker batch. */
+  workerBatchSize?: number;
 }
 
 export interface BackendConfig {
@@ -250,10 +256,17 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   if (provider === "resend" && (!resendApiKey || !from)) {
     throw new Error("EMAIL_PROVIDER=resend requires RESEND_API_KEY and EMAIL_FROM together");
   }
+  const workerEnabledRaw = env.EMAIL_WORKER_ENABLED?.trim().toLowerCase();
+  if (workerEnabledRaw && workerEnabledRaw !== "true" && workerEnabledRaw !== "false") {
+    throw new Error('EMAIL_WORKER_ENABLED must be "true" or "false"');
+  }
   return {
     provider,
     ...(from ? { from } : {}),
     ...(resendApiKey ? { resendApiKey } : {}),
+    workerEnabled: workerEnabledRaw !== "false",
+    workerIntervalMs: boundedInteger(env, "EMAIL_WORKER_INTERVAL_MS", 15_000, 1_000, 300_000),
+    workerBatchSize: boundedInteger(env, "EMAIL_WORKER_BATCH_SIZE", 20, 1, 100),
   };
 }
 

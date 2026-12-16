@@ -13,7 +13,12 @@ import { attachPoolErrorHandler, createDb, createPool, type Db } from "./db/inde
 import { randomUUID } from "node:crypto";
 import { EventHub } from "./events.js";
 import { deny } from "./identity.js";
-import { EmailOutboxDispatcher, createOutboxMailer, type OutboxMailer } from "./email.js";
+import {
+  EmailOutboxDispatcher,
+  EmailOutboxWorker,
+  createOutboxMailer,
+  type OutboxMailer,
+} from "./email.js";
 import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
 import { createTurnstileVerifier, type TurnstileVerifier } from "./turnstile.js";
 import { registerAccountRoutes } from "./routes/account.js";
@@ -48,6 +53,7 @@ export interface BuiltApp {
   storage: StorageService;
   events: EventHub;
   emailOutbox: EmailOutboxDispatcher;
+  emailWorker: EmailOutboxWorker;
   /** Present only when Turnstile env config is complete. */
   turnstile?: TurnstileVerifier;
   close: () => Promise<void>;
@@ -138,6 +144,27 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     maxRequestsPerSocket: 1_000,
   });
   attachPoolErrorHandler(pool, (message) => app.log.error(message));
+
+  const emailWorker = new EmailOutboxWorker(emailOutbox, {
+    ...(config.email?.workerIntervalMs ? { intervalMs: config.email.workerIntervalMs } : {}),
+    ...(config.email?.workerBatchSize ? { batchSize: config.email.workerBatchSize } : {}),
+    onSummary: (summary) => {
+      if (summary.sent || summary.failed || summary.skipped) {
+        app.log.info(
+          {
+            provider: summary.provider,
+            claimed: summary.claimed,
+            sent: summary.sent,
+            failed: summary.failed,
+            skipped: summary.skipped,
+            pending: summary.pending,
+          },
+          "email outbox worker flush",
+        );
+      }
+    },
+    onError: (error) => app.log.error({ err: error }, "email outbox worker failed"),
+  });
 
   // Apple posts callbacks as form_post.
   app.addContentTypeParser(
@@ -329,8 +356,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     storage,
     events,
     emailOutbox,
+    emailWorker,
     ...(turnstile ? { turnstile } : {}),
     close: async () => {
+      await emailWorker.stop();
       await events.close();
       await app.close();
       await pool.end();
