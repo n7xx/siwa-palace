@@ -140,6 +140,15 @@ deploying only a bare static folder breaks server functions. Set
 `VITE_SITE_URL` to the public domain before building so social image
 tags use your own host. The build fetches no image bytes from any CDN.
 
+Dual deployment: the same application code builds for two targets, and
+Nitro selects the preset from the build environment. Vercel preview
+deployments use Nitro's automatically detected `vercel` preset.
+Hostinger VPS production uses the standalone `node-server` preset,
+which is also the default for local builds. Hostinger production builds
+should still set `NITRO_PRESET=node-server` explicitly so the output
+can never change by environment accident. Setting `NITRO_PRESET`
+explicitly overrides automatic detection on either platform.
+
 ## Node server build and local run
 
 For a standalone Node.js server (the intended self-hosted shape):

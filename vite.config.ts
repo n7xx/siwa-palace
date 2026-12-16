@@ -6,8 +6,10 @@
 // production Node.js server build, and the React plugin.
 //
 // Production target: a normal Node.js server (Nitro "node-server" preset),
-// intended for self-hosting on a VPS. No hosted preview, sandbox, or CDN
-// integration is required to develop, build, test, or deploy this app.
+// intended for self-hosting on a VPS. Vercel preview deployments are also
+// supported from the same codebase through Nitro's provider auto-detection.
+// No hosted editor, sandbox, or CDN integration is required to develop,
+// build, test, or deploy this app.
 import { defineConfig, loadEnv, type PluginOption } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
@@ -46,11 +48,14 @@ export default defineConfig(async ({ command, mode }) => {
     const { nitro } = await import("nitro/vite");
     plugins.push(
       nitro({
-        // Explicit Node.js server preset for VPS self-hosting. The
-        // NITRO_PRESET environment variable can still override it for
-        // local verification, but the default never targets a hosted
-        // edge platform.
-        preset: process.env["NITRO_PRESET"] || "node-server",
+        // Dual-deployment preset selection. Nitro automatically detects
+        // known hosting providers from the build environment, so Vercel
+        // builds use the "vercel" preset. Everywhere else, including
+        // Hostinger VPS production and local builds, the default is the
+        // standalone Node.js server ("node-server"). Setting the
+        // NITRO_PRESET environment variable explicitly overrides both
+        // automatic detection and this default.
+        defaultPreset: "node-server",
       }),
     );
   }
