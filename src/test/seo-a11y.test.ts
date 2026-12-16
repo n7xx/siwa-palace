@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { crawlerResponse } from "@/lib/security-headers.server";
 import { canonicalMetadata, canonicalUrl, lodgingJsonLd } from "@/lib/social-metadata";
 import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
 
@@ -27,15 +28,35 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("offers");
   });
 
-  it("keeps robots, sitemap, manifest and llms.txt consistent", () => {
-    const robots = publicFile("robots.txt");
+  it("keeps robots, sitemap, manifest and llms.txt consistent", async () => {
+    // robots.txt and sitemap.xml are served by the dynamic crawler handler
+    // so staging can deny crawlers; static copies in public/ would shadow
+    // it and ship demo room slugs in the sitemap.
+    expect(existsSync("public/robots.txt")).toBe(false);
+    expect(existsSync("public/sitemap.xml")).toBe(false);
+    const stagingRobots = crawlerResponse(
+      new Request("https://staging.siwapalace.com/robots.txt"),
+      {},
+    );
+    expect(await stagingRobots?.text()).toContain("Disallow: /");
+    const stagingSitemap = crawlerResponse(
+      new Request("https://staging.siwapalace.com/sitemap.xml"),
+      {},
+    );
+    expect(stagingSitemap?.status).toBe(404);
+    const robots = await crawlerResponse(
+      new Request("https://siwapalace.com/robots.txt"),
+      {},
+    )?.text();
     expect(robots).toContain("Sitemap: https://siwapalace.com/sitemap.xml");
     expect(robots).toContain("Disallow: /admin");
-    const sitemap = publicFile("sitemap.xml");
+    const sitemap = await crawlerResponse(
+      new Request("https://siwapalace.com/sitemap.xml"),
+      {},
+    )?.text();
     for (const path of [
       "/",
       "/rooms",
-      "/rooms/listing-double",
       "/destination",
       "/about",
       "/gallery",
@@ -46,6 +67,7 @@ describe("SEO and AEO metadata", () => {
       expect(sitemap).toContain(`<loc>https://siwapalace.com${path}</loc>`);
     }
     expect(sitemap).not.toContain("/admin");
+    expect(sitemap).not.toContain("listing-");
     const manifest = JSON.parse(publicFile("manifest.webmanifest")) as {
       name: string;
       theme_color: string;
