@@ -324,8 +324,8 @@ function pgErrorStatus(error: unknown): { status: number; code: string } | null 
 function pagination(req: FastifyRequest): { limit: number; offset: number } {
   const query = req.query as { limit?: string; offset?: string };
   return {
-    limit: Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 100),
-    offset: Math.max(Number(query.offset ?? 0) || 0, 0),
+    limit: Math.min(Math.max(Math.floor(Number(query.limit ?? 50)) || 50, 1), 100),
+    offset: Math.min(Math.max(Math.floor(Number(query.offset ?? 0)) || 0, 0), 1_000_000),
   };
 }
 
@@ -933,6 +933,15 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       if (parsed.data.assignedTo !== undefined) {
         params.push(parsed.data.assignedTo);
         sets.push(`assigned_to = $${params.length}`);
+      }
+      if (parsed.data.roomId !== undefined && parsed.data.roomId !== null) {
+        const room = await ctx.pool.query(
+          `SELECT 1 FROM reservations r
+             JOIN physical_rooms pr ON pr.id = $2 AND pr.category_id = r.category_id
+            WHERE r.id = $1`,
+          [id, parsed.data.roomId],
+        );
+        if (!room.rowCount) return deny(reply, 400, "room_category_mismatch");
       }
       if (parsed.data.roomId !== undefined) {
         params.push(parsed.data.roomId);
