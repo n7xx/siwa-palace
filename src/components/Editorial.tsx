@@ -27,6 +27,8 @@ export function DestFigure({
       <div className={`editorial-photo overflow-hidden bg-sand ${ratio}`}>
         <img
           src={img.src}
+          srcSet={img.srcSet}
+          sizes="(max-width: 768px) 100vw, 50vw"
           alt={c(img.caption)}
           width={img.w}
           height={img.h}

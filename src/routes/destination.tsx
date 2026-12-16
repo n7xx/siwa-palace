@@ -1,3 +1,4 @@
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
@@ -29,6 +30,8 @@ import { useDestinationCopy } from "@/lib/destination/copy";
 export const Route = createFileRoute("/destination")({
   head: () => ({
     meta: [
+      ...brandImageMetadata(),
+      ...canonicalMetadata("/destination").meta,
       { title: "Siwa Oasis — Destination guide | Siwa Palace" },
       {
         name: "description",
@@ -44,6 +47,7 @@ export const Route = createFileRoute("/destination")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/destination").links,
   }),
   component: DestinationPage,
 });

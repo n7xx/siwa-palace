@@ -25,7 +25,8 @@ import { CURRENCIES } from "@/lib/currency";
 import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
-import brandLogo from "@/assets/siwa-logo-white-text.png";
+import brandLogo from "@/assets/siwa-logo.webp";
+import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
 import { useTheme } from "@/lib/theme";
 import type { Currency } from "@/lib/types";
 import { listingRecord, useListingCopy } from "@/lib/booking-listing-copy";
@@ -54,12 +55,11 @@ function ThemeToggle() {
 }
 
 export function BrandLogo({ className }: { className: string }) {
-  const ui = useInterfaceCopy();
   return (
     <span className={`inline-grid shrink-0 place-items-center ${className}`}>
       <img
         src={brandLogo}
-        alt={ui("Siwa Palace")}
+        alt=""
         className="h-full w-full rounded-md object-contain"
         width={80}
         height={80}
@@ -193,7 +193,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
         </div>
       </div>
       <div className="header-main mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-8 lg:px-8">
-        <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={ui("Siwa Palace")}>
+        <Link to="/" className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-12 w-12 lg:h-14 lg:w-14" />
           <span className="flex min-w-0 flex-col leading-none">
             <span className="truncate font-display text-2xl font-semibold">
@@ -214,9 +214,13 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
               key={n.to}
               asChild
               variant="ghost"
-              className="header-nav-link h-auto min-h-10 rounded-md px-1 py-2 text-current hover:text-current"
+              className="header-nav-link h-auto min-h-11 rounded-md px-2 py-2 text-current hover:text-current"
             >
-              <Link to={n.to} activeOptions={{ exact: n.to === "/" }}>
+              <Link
+                to={n.to}
+                activeOptions={{ exact: n.to === "/" }}
+                activeProps={{ "aria-current": "page" }}
+              >
                 {n.to === "/" && <House aria-hidden />}
                 {c(n.key)}
               </Link>
@@ -267,6 +271,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
                 key={n.to}
                 to={n.to}
                 activeOptions={{ exact: n.to === "/" }}
+                activeProps={{ "aria-current": "page" }}
                 onClick={() => setOpen(false)}
                 className="border-b border-border py-3 font-display text-2xl data-[status=active]:text-copper"
               >
@@ -380,7 +385,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
       )}
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-x-10 gap-y-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:px-8">
         <div className="sm:col-span-2 lg:col-span-4">
-          <Link to="/" aria-label={ui("Siwa Palace")} className="inline-flex items-center gap-4">
+          <Link to="/" className="inline-flex items-center gap-4">
             <img
               src={brandLogo}
               alt=""
@@ -512,8 +517,11 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             <ArrowUp aria-hidden size={16} />
           </Button>
         </div>
-        <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
+        <p className="max-w-3xl pb-2 text-xs leading-relaxed text-footer-muted">
           {c("footer.imagery")}
+        </p>
+        <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
+          {EDITORIAL_CREDITS.join(" · ")}. Resized and converted to WebP.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>
@@ -534,12 +542,32 @@ export function PageShell({
   overlay?: boolean;
   footerBookingCta?: boolean;
 }) {
+  const { lang } = useI18n();
+  const skipLabel =
+    (
+      {
+        en: "Skip to main content",
+        ar: "تخطَّ إلى المحتوى الرئيسي",
+        fr: "Aller au contenu principal",
+        de: "Zum Hauptinhalt springen",
+        it: "Vai al contenuto principale",
+        es: "Saltar al contenido principal",
+        ru: "Перейти к основному содержанию",
+      } as Record<string, string>
+    )[lang] ?? "Skip to main content";
   const path = useRouterState({ select: (state) => state.location.pathname });
   const booking = path === "/book" || path.startsWith("/book/");
   return (
     <div className="public-page-shell flex min-h-screen flex-col">
+      <a href="#main-content" className="skip-link">
+        {skipLabel}
+      </a>
       <Header overlay={overlay} />
-      <main className={`flex-1 ${overlay ? "" : "pt-[var(--site-header-height)]"}`}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`flex-1 outline-none ${overlay ? "" : "pt-[var(--site-header-height)]"}`}
+      >
         {booking && <BookingJourney />}
         {children}
       </main>
@@ -559,14 +587,18 @@ export function PageIntro({
   eyebrow?: string;
   title: string;
   lead?: string;
-  image?: { src: string; alt: string };
+  image?: { src: string; srcSet?: string | undefined; alt: string };
 }) {
   if (image) {
     return (
       <section className="interior-hero relative -mt-[var(--site-header-height)] flex min-h-[62vh] items-end overflow-hidden bg-ink text-ink-foreground">
         <img
           src={image.src}
+          srcSet={image.srcSet}
+          sizes="100vw"
           alt={image.alt}
+          width={1600}
+          height={900}
           className="absolute inset-0 h-full w-full object-cover"
           fetchPriority="high"
         />

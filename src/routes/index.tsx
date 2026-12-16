@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata, lodgingJsonLd } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/").meta,
       { title: "Siwa Palace Lodge — Hotel, Rooms & Pool in Siwa Oasis" },
       {
         name: "description",
@@ -50,6 +51,8 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/").links,
+    scripts: [lodgingJsonLd()],
   }),
   component: HomePage,
 });
@@ -83,9 +86,11 @@ function HomePage() {
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
         <img
           src={ownerHero?.url || DEST.hero.src}
+          srcSet={ownerHero ? undefined : DEST.hero.srcSet}
+          sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
-          width={1920}
-          height={1088}
+          width={1600}
+          height={900}
           fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -347,10 +352,12 @@ function HomePage() {
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
         <img
           src={DEST.dunes.src}
+          srcSet={DEST.dunes.srcSet}
+          sizes="100vw"
           alt={c("img.dunes")}
           loading="lazy"
-          width={1600}
-          height={1072}
+          width={1400}
+          height={933}
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="hero-overlay absolute inset-0" />
@@ -393,7 +400,7 @@ function HomePage() {
         <div className="mt-12 grid gap-10 md:grid-cols-3">
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
-              <Link to="/destination" aria-label={c(p.key)} className="block">
+              <Link to="/destination" className="block">
                 <DestFigure img={DEST[p.img]} ratio="aspect-[4/5]" />
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
@@ -513,8 +520,13 @@ function HomePage() {
       >
         <img
           src={ownerHero?.url || DEST.hero.src}
+          srcSet={ownerHero ? undefined : DEST.hero.srcSet}
+          sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
+          width={1600}
+          height={900}
           loading="lazy"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="closing-scrim absolute inset-0" />

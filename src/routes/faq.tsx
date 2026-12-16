@@ -1,7 +1,7 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata, jsonLdScript } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
-import { useCopy, type CopyKey } from "@/lib/site-copy";
+import { copyFor, useCopy, type CopyKey } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, MessageCircle, Compass, CreditCard, Hotel } from "lucide-react";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/faq")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/faq").meta,
       { title: "FAQ — Siwa Palace, Siwa Oasis" },
       {
         name: "description",
@@ -25,6 +26,26 @@ export const Route = createFileRoute("/faq")({
       { property: "og:description", content: "Planning a stay at Siwa Palace in Siwa Oasis." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: canonicalMetadata("/faq").links,
+    scripts: [
+      jsonLdScript({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: (
+          [
+            ["faq.q1", "faq.a1"],
+            ["faq.q2", "faq.a2"],
+            ["faq.q3", "prac.arriveBody"],
+            ["faq.q4", "prac.seasonBody"],
+            ["faq.q5", "faq.a5"],
+          ] as [CopyKey, CopyKey][]
+        ).map(([question, answer]) => ({
+          "@type": "Question",
+          name: copyFor("en", question),
+          acceptedAnswer: { "@type": "Answer", text: copyFor("en", answer) },
+        })),
+      }),
     ],
   }),
   component: FaqPage,

@@ -1,20 +1,29 @@
-import socialImage from "@/assets/siwa-logo-white-text.png";
-
 // Public origin used when VITE_SITE_URL is not configured. Set
 // VITE_SITE_URL to the real public domain before a production build.
 const FALLBACK_ORIGIN = "https://siwapalace.com";
+const SOCIAL_IMAGE_PATH = "/og-image.jpg";
 
-/** Configure the public host before building externally; never derive crawler tags from browser state. */
-export function socialImageUrl(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
+/** Canonical public origin. Never derive crawler tags from browser state. */
+export function siteOrigin(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
   if (siteUrl) {
     try {
       const origin = new URL(siteUrl);
-      if (origin.protocol === "https:") return new URL(socialImage, origin.origin).href;
+      if (origin.protocol === "https:") return origin.origin;
     } catch {
-      /* An invalid origin must not produce broken image tags. */
+      /* An invalid origin must not produce broken crawler tags. */
     }
   }
-  return new URL(socialImage, FALLBACK_ORIGIN).href;
+  return FALLBACK_ORIGIN;
+}
+
+export function canonicalUrl(path = "/"): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return new URL(normalized, `${siteOrigin()}/`).href;
+}
+
+/** Configure the public host before building externally; never derive crawler tags from browser state. */
+export function socialImageUrl(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
+  return new URL(SOCIAL_IMAGE_PATH, `${siteOrigin(siteUrl)}/`).href;
 }
 
 export function brandImageMetadata() {
@@ -22,9 +31,77 @@ export function brandImageMetadata() {
   return [
     { property: "og:image", content: url },
     { property: "og:image:secure_url", content: url },
-    { property: "og:image:type", content: "image/png" },
-    { property: "og:image:alt", content: "Siwa Palace logo" },
+    { property: "og:image:type", content: "image/jpeg" },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    {
+      property: "og:image:alt",
+      content: "Old Shali and palm groves in Siwa Oasis at sunset",
+    },
+    { property: "og:site_name", content: "Siwa Palace" },
+    { property: "og:locale", content: "en_US" },
     { name: "twitter:image", content: url },
-    { name: "twitter:image:alt", content: "Siwa Palace logo" },
+    {
+      name: "twitter:image:alt",
+      content: "Old Shali and palm groves in Siwa Oasis at sunset",
+    },
   ];
+}
+
+/** Canonical link plus matching Open Graph URL for one public path. */
+export function canonicalMetadata(path: string) {
+  return {
+    meta: [{ property: "og:url", content: canonicalUrl(path) }],
+    links: [{ rel: "canonical", href: canonicalUrl(path) }],
+  };
+}
+
+export function jsonLdScript(data: Record<string, unknown>) {
+  return {
+    type: "application/ld+json",
+    children: JSON.stringify(data).replace(/</g, "\\u003c"),
+  };
+}
+
+/** Factual lodging structured data. No rates, ratings, or availability are claimed. */
+export function lodgingJsonLd() {
+  const origin = siteOrigin();
+  return jsonLdScript({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${origin}/#website`,
+        url: `${origin}/`,
+        name: "Siwa Palace",
+        inLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
+      },
+      {
+        "@type": ["LodgingBusiness", "Hotel"],
+        "@id": `${origin}/#lodging`,
+        name: "Siwa Palace Ecolodges Houses",
+        alternateName: "Siwa Palace Lodge",
+        url: `${origin}/`,
+        image: socialImageUrl(),
+        description:
+          "An eco-lodge in Siwa Oasis, Egypt, with double and triple rooms, an outdoor pool and a hot spring bath. Stay requests are confirmed directly by the lodge.",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "Siwa Oasis",
+          addressRegion: "Matrouh Governorate",
+          addressCountry: "EG",
+        },
+        sameAs: ["https://www.instagram.com/siwa_palace/", "https://www.facebook.com/siwapalace/"],
+        amenityFeature: [
+          { "@type": "LocationFeatureSpecification", name: "Outdoor pool" },
+          { "@type": "LocationFeatureSpecification", name: "Hot spring bath" },
+        ],
+        makesOffer: {
+          "@type": "Offer",
+          itemOffered: { "@type": "LodgingReservation", name: "Stay request" },
+          url: `${origin}/book`,
+        },
+      },
+    ],
+  });
 }

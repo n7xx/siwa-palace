@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, BrandLogo } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/about").meta,
       { title: "About — Siwa Palace Ecolodges Houses" },
       {
         name: "description",
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/about")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/about").links,
   }),
   component: AboutPage,
 });
@@ -53,6 +55,7 @@ function AboutPage() {
         lead={l("distance")}
         image={{
           src: story?.url ?? DEST.shali.src,
+          srcSet: story ? undefined : DEST.shali.srcSet,
           alt: story ? importedText(story.caption, lang) : c("img.shali"),
         }}
       />

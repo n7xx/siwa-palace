@@ -1,5 +1,5 @@
 import { PropertyFactsBar } from "@/components/BookingProperty";
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/contact").meta,
       { title: "Contact — Siwa Palace, Siwa Oasis" },
       {
         name: "description",
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/contact")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/contact").links,
   }),
   component: ContactPage,
 });
@@ -41,7 +43,7 @@ function ContactPage() {
       <PageIntro
         title={c("contact.title")}
         lead={c("contact.lead")}
-        image={{ src: DEST.palms.src, alt: c("img.palms") }}
+        image={{ src: DEST.palms.src, srcSet: DEST.palms.srcSet, alt: c("img.palms") }}
       />
       <PropertyFactsBar />
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">

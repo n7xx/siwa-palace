@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { useQueryClient } from "@tanstack/react-query";
-import brandLogo from "@/assets/siwa-logo-white-text.png";
+import brandLogo from "@/assets/siwa-logo.webp";
 
 export const Route = createFileRoute("/_authenticated/admin")({ component: AdminLayout });
 const NAV = [

@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/rooms/")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/rooms").meta,
       { title: "Accommodation — Siwa Palace, Siwa Oasis" },
       {
         name: "description",
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/rooms/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/rooms").links,
   }),
   component: StayPage,
 });
@@ -61,6 +63,7 @@ function StayPage() {
         lead={l("roomNote")}
         image={{
           src: photograph?.url ?? DEST.dusk.src,
+          srcSet: photograph ? undefined : DEST.dusk.srcSet,
           alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
         }}
       />
