@@ -11,6 +11,7 @@ import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import type { GalleryItem } from "@/lib/types";
 import { importedText } from '@/lib/booking-listing-copy';
+import { classifyPersistedMedia } from '@/lib/legacy-media';
 import { Modal, ConfirmDialog, LocalizedField, Toast, useToast, emptyL, inputCls, btnPrimary, btnOutline, btnDanger } from "@/components/admin/AdminUI";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery")({
@@ -81,7 +82,7 @@ function AdminGallery() {
             </div>
             <div className="p-3">
               <p className="text-sm font-medium">{importedText(g.caption, lang) || "—"}</p>
-              <p className="text-xs capitalize text-muted-foreground">{ui(g.category)} · #{g.order} · {g.visible ? t("admin.visible") : "—"}</p>
+              <p className="text-xs capitalize text-muted-foreground">{ui(g.category)} · #{g.order} · {g.visible ? t("admin.visible") : "—"}{g.isPlaceholder ? ` · ${t("common.placeholderPhoto")}` : ""}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Button variant="ghost" className={btnOutline} onClick={() => move(g.id, -1)} aria-label={ui('Move up')}>↑</Button>
                 <Button variant="ghost" className={btnOutline} onClick={() => move(g.id, 1)} aria-label={ui('Move down')}>↓</Button>
@@ -99,8 +100,9 @@ function AdminGallery() {
           <div className="space-y-4">
             <label className="block text-sm">{dc('upload')}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" disabled={uploading} className={inputCls + ' mt-1'} onChange={(e) => { const f = e.target.files?.[0]; if (f) void onUpload(f); e.target.value = ''; }} /></label>
             {uploading && <p role="status" className="text-xs text-muted-foreground">{dc('uploading')}</p>}
-            {editing.url && editing.type === 'image' && <img src={editing.url} alt="" className="max-h-40 rounded-md object-cover" />}
-            <label className="block text-sm">{t("admin.imageUrl")}<input className={inputCls} value={editing.url} onChange={(e) => setEditing({ ...editing, url: e.target.value, isPlaceholder: !e.target.value })} /></label>
+            {editing.url && editing.type === 'image' && !editing.isPlaceholder && <img src={editing.url} alt="" className="max-h-40 rounded-md object-cover" />}
+            {editing.isPlaceholder && <p className="text-xs text-muted-foreground">{t("common.placeholderPhoto")}</p>}
+            <label className="block text-sm">{t("admin.imageUrl")}<input className={inputCls} value={editing.url} onChange={(e) => { const media = classifyPersistedMedia(e.target.value, !e.target.value); setEditing({ ...editing, url: media.url, isPlaceholder: media.isPlaceholder }); }} /></label>
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">{ui('Type')}
                 <select className={inputCls} value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as "image" | "video" })}>

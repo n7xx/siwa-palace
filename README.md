@@ -26,10 +26,16 @@ the architecture:
 - All data in the current Supabase project is Demo/QA data only. There
   are no real customers, reservations, payments, or users in it, and it
   must not be treated as Production data.
-- The build still uses `@lovable.dev/vite-tanstack-config` and still
-  fetches some `.asset.json` images from a CDN at build time. Removing
-  those two build-time dependencies is a separate, later phase; do not
-  delete them without a tested replacement, or the build breaks.
+- The build is fully independent: `vite.config.ts` wires the official
+  Vite, TanStack Start, Tailwind CSS, and Nitro plugins directly, with
+  the Nitro Node.js server preset as the production target. No hosted
+  editor, preview, sandbox, or image CDN is needed to develop, build,
+  test, or deploy.
+- Photographs that were formerly served from a hosted CDN were retired
+  intentionally. The affected galleries, room references, destination
+  guide, and logos currently resolve to a local placeholder
+  (`public/placeholder.svg`) or existing local image files until new
+  owner photography is added.
 
 ## Prerequisites
 
@@ -95,9 +101,8 @@ Rules:
 bun run dev
 ```
 
-Then open the URL Vite prints (by default http://localhost:5173).
-The dev server needs network access on first build to fetch the
-`.asset.json` image bytes described above.
+Then open the URL Vite prints (the dev server is configured for
+http://localhost:8080). No network access to any image CDN is needed.
 
 ## Typecheck
 
@@ -129,15 +134,20 @@ temporary QA accounts and self-cleans.
 bun run build
 ```
 
-This produces the client and server output under `.output/`. Deploy the
-whole generated public output, including the `/__l5e/assets-v1/...`
-image directory the build packages; deploying only a bare static folder
-breaks images and server functions. Set `VITE_SITE_URL` to the public
-domain before building so social image tags use your own host.
+This produces the client and server output under `.output/` using the
+Nitro Node.js server preset. Deploy the whole generated output;
+deploying only a bare static folder breaks server functions. Set
+`VITE_SITE_URL` to the public domain before building so social image
+tags use your own host. The build fetches no image bytes from any CDN.
 
-The build needs network access to retrieve CDN image bytes and fails if
-a photo is unavailable. That dependency is scheduled for removal in a
-later phase.
+Dual deployment: the same application code builds for two targets, and
+Nitro selects the preset from the build environment. Vercel preview
+deployments use Nitro's automatically detected `vercel` preset.
+Hostinger VPS production uses the standalone `node-server` preset,
+which is also the default for local builds. Hostinger production builds
+should still set `NITRO_PRESET=node-server` explicitly so the output
+can never change by environment accident. Setting `NITRO_PRESET`
+explicitly overrides automatic detection on either platform.
 
 ## Node server build and local run
 
@@ -167,13 +177,12 @@ src/
     locales/     Extra language catalogs
   integrations/
     supabase/    Supabase client and auth middleware
-  assets/        Bundled images plus .asset.json image pointers
+  assets/        Local bundled images and the photo placeholder
   test/          Vitest suites and fictional fixtures
 supabase/
   migrations/    SQL migrations for the current database (see below)
   config.toml    Supabase CLI configuration
-scripts/         Build asset packaging, QA permission checks, seeding,
-                 locale translation tooling
+scripts/         QA permission checks and seeding tooling
 docs/            Project documentation
 public/          Static files served as-is (icons, robots.txt)
 ```

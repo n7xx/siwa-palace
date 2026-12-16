@@ -35,13 +35,13 @@ describe('Owner supplied property content import',()=>{
     before.gallery=[{id:'owner-photo',url:'/owner.jpg',type:'image',category:'hero',caption:{en:'Owner',ar:'',fr:'',de:'',it:'',es:'',ru:''},alt:'Owner',visible:true,order:0,isPlaceholder:false}];
     const after=importListingEditorial(before);expect(after.settings.contact.address).toBe('Owner address');expect(after.gallery[0]?.id).toBe('owner-photo');
   });
-  it('keeps all 63 photographs and source-associated room galleries',()=>{
+  it('keeps all 63 photo identifiers and source-associated room galleries',()=>{
     expect(listingSource.photoIds).toHaveLength(63);
     expect(listedRoomPhotos('listing-double')).toHaveLength(4);
     expect(listedRoomPhotos('listing-triple')).toHaveLength(2);
     expect(listedRoomPhotos('listing-deluxe-double')).toHaveLength(5);
     expect(listedRoomPhotos('listing-deluxe-triple')).toHaveLength(5);
-    expect(listedRoomPhotos('listing-double').every(photo=>photo.url.startsWith('/__l5e/assets-v1/'))).toBe(true);
+    expect(listedRoomPhotos('listing-double').every(photo=>photo.url.includes('placeholder'))).toBe(true);
   });
   it('has complete extra-language translations for the new property catalog',()=>{
     for(const {code} of EXTRA_LANGUAGES){const dict=JSON.parse(readFileSync(`src/lib/locales/${code}.json`,'utf8'));

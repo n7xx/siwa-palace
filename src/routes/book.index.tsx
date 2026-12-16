@@ -18,7 +18,10 @@ import {
 } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
+import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
+import { classifyPersistedMedia } from "@/lib/legacy-media";
+import { useCopy } from "@/lib/site-copy";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown } from "lucide-react";
 
@@ -56,6 +59,7 @@ function BookPage() {
   const s = Route.useSearch();
   const navigate = useNavigate();
   const bc = useBc();
+  const siteCopy = useCopy();
   const { lang } = useI18n();
   const { data: raw } = useBooking();
   const data = pruneHolds(raw);
@@ -209,13 +213,15 @@ function BookPage() {
               <ul className="mt-6 space-y-5">
                 {results.map(({ cat, cheapest, available }) => {
                   const reference = roomReferencePhotos(cat.maxOccupancy <= 1 ? "single" : cat.maxOccupancy === 2 ? "double" : "triple")[0];
-                  const photo = cat.photos[0] || reference?.url;
+                  const realPhoto = cat.photos.map(url => classifyPersistedMedia(url, false)).find(media => media.url && !media.isPlaceholder)?.url;
+                  const photo = realPhoto || reference?.url;
                   return (
                     <li key={cat.id} className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow">
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <Link to="/book/room/$categoryId" params={{ categoryId: cat.id }} search={{ checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children, rooms: f.rooms }} aria-label={pick(cat.name, lang)} className="group relative min-h-52 overflow-hidden bg-secondary">
-                          {photo && <img src={photo} alt={pick(cat.name, lang)} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />}
-                        </Link>
+                        <RoomPhotoLink to="/book/room/$categoryId" params={{ categoryId: cat.id }} search={{ checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children, rooms: f.rooms }} name={pick(cat.name, lang)} hasRealPhoto={!!realPhoto} className="group relative min-h-52 overflow-hidden bg-secondary">
+                          {photo && <img src={photo} alt={realPhoto ? pick(cat.name, lang) : ""} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />}
+                          {!realPhoto && <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">{siteCopy("room.photoBadge")}</span>}
+                        </RoomPhotoLink>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">

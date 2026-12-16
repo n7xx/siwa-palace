@@ -2,6 +2,7 @@ import type { L7, PaymentRecord, Reservation } from './types';
 import { canTransition, todayISO } from './engine';
 import { reservationPaymentState } from './payment-state';
 import { emptyBookingData } from './seed';
+import { classifyPersistedMedia } from '@/lib/legacy-media';
 
 export interface GuestBookingView {
   reservation: Reservation;
@@ -19,7 +20,7 @@ export function guestView(reservation: Reservation, payments: PaymentRecord[], c
   return {
     reservation: safe,
     payments: safePayments,
-    category: category ? { id: category.id, name: category.name as L7, photo: category.photos[0] ?? '' } : null,
+    category: category ? { id: category.id, name: category.name as L7, photo: category.photos.map(url => classifyPersistedMedia(url, false)).find(photo => photo.url && !photo.isPlaceholder)?.url ?? '' } : null,
     cancellable: canTransition(safe.status, 'cancelled') && safe.ratePlanSnapshot.cancellation === 'flexible' && safe.checkIn > today,
     payment: reservationPaymentState(data, safe),
   };

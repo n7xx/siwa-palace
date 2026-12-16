@@ -8,6 +8,8 @@ import { useCopy } from '@/lib/site-copy';
 import { importedText, listingRecord, useListingCopy, type ListingCopyKey } from '@/lib/booking-listing-copy';
 import { listedRoom, listingPhoto, listingFacilities } from '@/lib/booking-listing';
 import type { Room } from '@/lib/types';
+import { PlaceholderImage } from './PlaceholderImage';
+import { RoomPhotoLink } from './RoomPhotoLink';
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: 'overview', hash: 'property-overview' }, { key: 'rooms', hash: 'property-rooms' },
@@ -51,6 +53,7 @@ export function PropertyOverview() {
       </div>
       <div className="mt-9 grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
         <div className="property-photo-grid relative grid grid-cols-2 gap-2 lg:col-span-8 sm:grid-cols-4">
+          {photos.length === 0 && <PlaceholderImage className="col-span-2 aspect-[4/3] rounded-lg sm:col-span-4" />}
           {photos.map((photo,i) => <Link key={photo.id} to="/gallery" aria-label={l('allPhotos')} className={`group relative overflow-hidden rounded-lg bg-secondary ${i===0?'col-span-2 row-span-2':''}`}><img src={photo.url} alt={importedText(photo.caption,lang)} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" /><span className="photo-expand absolute end-3 top-3 grid size-8 place-items-center rounded-full bg-ink/50 text-ink-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Expand size={16} aria-hidden /></span>{i===4&&<span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-ink/80 px-3 py-3 text-sm text-ink-foreground"><Camera size={16} aria-hidden />{l('allPhotos')}</span>}</Link>)}
         </div>
         <div className="flex min-w-0 flex-col lg:col-span-4"><div className="flex items-center gap-3"><MapPin className="shrink-0 text-copper" size={24} strokeWidth={1.4} aria-hidden /><h3 className="font-display text-3xl">{l('location')}</h3></div>{overview&&<p className="mt-5 text-base leading-relaxed text-muted-foreground">{importedText(overview.body,lang)}</p>}<p className="mt-5 flex items-start gap-2 border-t border-border pt-5 text-sm"><MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />{l('distance')}</p><Button asChild variant="hospitality" className="mt-6 h-auto min-h-12 justify-between whitespace-normal px-5 py-3"><Link to="/book">{c('nav.enquire')}<ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden /></Link></Button><p className="mt-4 text-xs leading-relaxed text-muted-foreground">{l('ratesNote')}</p></div>
@@ -66,12 +69,13 @@ export function ListedRoomCard({ room }: { room: Room }) {
   const spec = listedRoom(room.id);
   if (!spec) return null;
   const cover = listingPhoto(spec.coverId);
-  const url = room.images.find(photo=>photo.url===cover&&!photo.isPlaceholder)?.url ?? room.images.find(photo=>photo.url&&!photo.isPlaceholder)?.url;
+  const realPhotos = room.images.filter(photo=>photo.url&&!photo.isPlaceholder);
+  const url = realPhotos.find(photo=>photo.url===cover)?.url ?? realPhotos[0]?.url;
   return <article className="room-card listed-room-card flex h-full min-w-0 flex-col">
-    <Link to="/rooms/$roomId" params={{roomId:room.id}} className="group relative block min-w-0 overflow-hidden bg-secondary" aria-label={importedText(room.name,lang)}>
-      <img src={url} alt={importedText(room.name,lang)} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
-      <span className="absolute bottom-4 end-4 flex items-center gap-2 rounded-md bg-ink/80 px-3 py-2 text-xs text-ink-foreground"><Camera size={15} aria-hidden />{room.images.length}</span>
-    </Link>
+    <RoomPhotoLink to="/rooms/$roomId" params={{roomId:room.id}} className="group relative block min-w-0 overflow-hidden bg-secondary" name={importedText(room.name,lang)} hasRealPhoto={!!url}>
+      {url ? <img src={url} alt={importedText(room.name,lang)} loading="lazy" className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" /> : <PlaceholderImage className="aspect-[16/10] w-full" />}
+      {realPhotos.length > 0 && <span className="absolute bottom-4 end-4 flex items-center gap-2 rounded-md bg-ink/80 px-3 py-2 text-xs text-ink-foreground"><Camera size={15} aria-hidden />{realPhotos.length}</span>}
+    </RoomPhotoLink>
     <div className="flex min-w-0 flex-col p-5 sm:p-6">
       <h3 className="font-display text-3xl leading-tight"><Link to="/rooms/$roomId" params={{roomId:room.id}} className="transition-colors hover:text-copper">{importedText(room.name,lang)}</Link></h3>
       <dl className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-secondary/20 p-3">

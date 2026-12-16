@@ -8,6 +8,7 @@ import type {
 } from '@/lib/booking/types';
 import type { ContentBlock, FAQ, GalleryItem, Settings, StoreData, Currency } from '@/lib/types';
 import { emptyBookingData } from '@/lib/booking/seed';
+import { classifyPersistedMedia, normalizeLegacyMediaUrl, PLACEHOLDER_CAPTION } from '@/lib/legacy-media';
 
 type DB = SupabaseClient<Database>;
 type Tables = Database['public']['Tables'];
@@ -18,7 +19,7 @@ const json = (v: unknown) => v as Json;
 
 // ---------- Row mappers ----------
 export const toCategory = (r: Row<'room_categories'>): RoomCategory => ({ id: r.id, name: l7(r.name), description: l7(r.description),
-  maxOccupancy: r.max_occupancy, beds: r.beds, amenities: r.amenities, photos: r.photos, active: r.active });
+  maxOccupancy: r.max_occupancy, beds: r.beds, amenities: r.amenities, photos: r.photos.map(url => normalizeLegacyMediaUrl(url)), active: r.active });
 const fromCategory = (c: RoomCategory, sort: number) => ({ id: c.id, name: json(c.name), description: json(c.description),
   max_occupancy: c.maxOccupancy, beds: c.beds, amenities: c.amenities, photos: c.photos, active: c.active, sort_order: sort });
 
@@ -151,8 +152,17 @@ const toContent = (c: Row<'site_content'>): ContentBlock => ({ id: c.id, key: c.
 const fromContent = (c: ContentBlock, i: number) => ({ id: c.id, key: c.key, title: json(c.title), body: json(c.body), status: c.status, sort_order: i });
 const toFaq = (f: Row<'faqs'>): FAQ => ({ id: f.id, question: l7(f.question), answer: l7(f.answer), status: f.status as FAQ['status'] });
 const fromFaq = (f: FAQ, i: number) => ({ id: f.id, question: json(f.question), answer: json(f.answer), status: f.status, sort_order: i });
-const toGallery = (g: Row<'gallery_items'>): GalleryItem => ({ id: g.id, url: g.url, type: g.type as GalleryItem['type'], category: g.category,
-  caption: l7(g.caption), alt: g.alt, visible: g.visible, order: g.sort_order, isPlaceholder: g.is_placeholder });
+export const toGallery = (g: Row<'gallery_items'>): GalleryItem => {
+  const media = classifyPersistedMedia(g.url, g.is_placeholder, g.id);
+  const caption = l7(g.caption);
+  // Retired listing photographs were imported with a "Hotel photographs"
+  // caption; once they resolve to a placeholder that claim must not remain.
+  // Any other owner caption is preserved exactly.
+  const honestCaption = media.isPlaceholder && caption.en === 'Hotel photographs' ? { ...PLACEHOLDER_CAPTION } : caption;
+  return { id: g.id, url: media.url, type: g.type as GalleryItem['type'], category: g.category,
+    caption: honestCaption, alt: media.isPlaceholder && g.alt === 'Hotel photographs' ? PLACEHOLDER_CAPTION.en : g.alt,
+    visible: g.visible, order: g.sort_order, isPlaceholder: media.isPlaceholder };
+};
 const fromGallery = (g: GalleryItem) => ({ id: g.id, url: g.url, type: g.type, category: g.category, caption: json(g.caption), alt: g.alt,
   visible: g.visible, sort_order: g.order, is_placeholder: g.isPlaceholder });
 

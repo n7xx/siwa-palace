@@ -9,6 +9,7 @@ import { useBooking } from "@/lib/booking/db";
 import { categoryAvailability } from "@/lib/booking/engine";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { usePriceDisplay } from '@/lib/use-price-display';
+import { classifyPersistedMedia } from '@/lib/legacy-media';
 import type { Room, RoomCategory } from "@/lib/types";
 import { importedText } from '@/lib/booking-listing-copy';
 import {
@@ -170,7 +171,8 @@ function AdminRooms() {
                 {editing.images.map((im, i) => (
                   <div key={im.id} className="flex items-center gap-2">
                     <input className={inputCls} placeholder={t("admin.imageUrl")} value={im.url}
-                      onChange={(e) => setEditing({ ...editing, images: editing.images.map((x) => x.id === im.id ? { ...x, url: e.target.value, isPlaceholder: !e.target.value } : x) })} />
+                      onChange={(e) => setEditing({ ...editing, images: editing.images.map((x) => { if (x.id !== im.id) return x; const media = classifyPersistedMedia(e.target.value, !e.target.value); return { ...x, url: media.url, isPlaceholder: media.isPlaceholder }; }) })} />
+                    {im.isPlaceholder && <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-[11px] text-muted-foreground">{t("common.placeholderPhoto")}</span>}
                     <Button variant="ghost" type="button" className={btnOutline} onClick={() => moveImg(i, -1)} aria-label={ui('Move up')}>↑</Button>
                     <Button variant="ghost" type="button" className={btnOutline} onClick={() => moveImg(i, 1)} aria-label={ui('Move down')}>↓</Button>
                     <Button variant="ghost" type="button" className={btnDanger} onClick={() => setEditing({ ...editing, images: editing.images.filter((x) => x.id !== im.id) })} aria-label={ui('Remove')}>✕</Button>

@@ -1,11 +1,24 @@
-// One-time, idempotent import of the owner-supplied listing content (room
-// descriptions, FAQs, photos, settings) into the owner's Supabase project.
-// Never creates rooms in stock, rates, bookings or payments.
+// One-time import of the owner-supplied listing content (room descriptions,
+// FAQs, photos, settings) into the owner's Supabase project. Never creates
+// rooms in stock, rates, bookings or payments.
+//
+// Safety: this script refuses to run when any target table already contains
+// rows, because a rerun could silently resurrect gallery/category records
+// the owner deleted. Set SEED_LISTING_ALLOW_EXISTING=1 only when recreating
+// missing seeded rows is explicitly intended. Existing rows are never
+// overwritten or deleted (ignoreDuplicates upserts only).
 // Run: bun --preload ./scripts/bun-glob-shim.ts scripts/seed-listing-content.ts
 import { createClient } from '@supabase/supabase-js';
 import { importListingBooking, importListingEditorial } from '../src/lib/booking-listing';
 import { emptyBookingData } from '../src/lib/booking/seed';
 import { seedData } from '../src/lib/store';
+import {
+  LISTING_SEED_TABLES,
+  assertListingSeedAllowed,
+  buildListingSeedRows,
+  listingSeedAllowExisting,
+  type ListingSeedTable,
+} from '../src/lib/listing-seed';
 
 const url = process.env['SUPABASE_URL'];
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
@@ -15,24 +28,28 @@ const db = createClient(url, key, {
   global: { fetch: (input, init) => { const h = new Headers(init?.headers); if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization'); h.set('apikey', key); return fetch(input, { ...init, headers: h }); } },
 });
 
-const booking = importListingBooking(emptyBookingData());
-const editorial = importListingEditorial(seedData());
+const existingCounts: Partial<Record<ListingSeedTable, number>> = {};
+for (const table of LISTING_SEED_TABLES) {
+  const { count, error } = await db.from(table).select('id', { count: 'exact', head: true });
+  if (error) throw new Error(`${table} count: ${error.message}`);
+  existingCounts[table] = count ?? 0;
+}
+assertListingSeedAllowed(
+  existingCounts,
+  listingSeedAllowExisting(process.env['SEED_LISTING_ALLOW_EXISTING']),
+);
 
-async function insert(table: string, rows: Record<string, unknown>[], conflict: string) {
-  const { error } = await db.from(table).upsert(rows, { onConflict: conflict, ignoreDuplicates: true });
+const rows = buildListingSeedRows(
+  importListingBooking(emptyBookingData()),
+  importListingEditorial(seedData()),
+);
+
+async function insert(table: ListingSeedTable, tableRows: Record<string, unknown>[]) {
+  const { error } = await db.from(table).upsert(tableRows, { onConflict: 'id', ignoreDuplicates: true });
   if (error) throw new Error(`${table}: ${error.message}`);
-  console.log(`${table}: ${rows.length} checked`);
+  console.log(`${table}: ${tableRows.length} checked`);
 }
 
-await insert('room_categories', booking.categories.map((c, i) => ({ id: c.id, name: c.name, description: c.description,
-  max_occupancy: c.maxOccupancy, beds: c.beds, amenities: c.amenities, photos: c.photos, active: true, sort_order: i })), 'id');
-await insert('site_content', editorial.content.map((c, i) => ({ id: c.id, key: c.key, title: c.title, body: c.body, status: c.status, sort_order: i })), 'id');
-await insert('faqs', editorial.faqs.map((f, i) => ({ id: f.id, question: f.question, answer: f.answer, status: f.status, sort_order: i })), 'id');
-await insert('gallery_items', editorial.gallery.map(g => ({ id: g.id, url: g.url, type: g.type, category: g.category, caption: g.caption,
-  alt: g.alt, visible: g.visible, sort_order: g.order, is_placeholder: false })), 'id');
-const s = editorial.settings;
-await insert('site_settings', [{ id: true, display_rates: s.demoRates, deposit_percent: s.depositPercent, children_enabled: s.childrenEnabled,
-  max_occupancy_per_room: s.maxOccupancyPerRoom, contact_address: s.contact.address, contact_map_url: s.contact.mapUrl, cancellation_policy: s.cancellationPolicy }], 'id');
-const b = booking.settings;
-await insert('booking_settings', [{ id: true, tax_percent: b.taxPercent, service_fee_minor: b.serviceFeeMinor, hold_minutes: b.holdMinutes,
-  check_in_time: b.checkInTime, check_out_time: b.checkOutTime, contact_email: b.contactEmail, contact_phone: b.contactPhone }], 'id');
+for (const table of LISTING_SEED_TABLES) {
+  await insert(table, rows[table]);
+}

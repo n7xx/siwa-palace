@@ -20,9 +20,9 @@ export const Route = createFileRoute("/")({
     meta: [
       ...brandImageMetadata(),
       { title: "Siwa Palace Lodge — Hotel, Rooms & Pool in Siwa Oasis" },
-      { name: "description", content: "Explore Siwa Palace Lodge's actual hotel photographs, double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies." },
+      { name: "description", content: "Explore Siwa Palace Lodge's double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies in Siwa Oasis." },
       { property: "og:title", content: "Siwa Palace Lodge — Siwa Oasis" },
-      { property: "og:description", content: "Hotel photographs, rooms, outdoor pool, hot springs and useful stay information for Siwa Palace." },
+      { property: "og:description", content: "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -204,7 +204,7 @@ function HomePage() {
               </Link>
             ))}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">{l('photos')}</p>
+          <p className="mt-4 text-xs text-muted-foreground">{impressions.length > 0 ? l('photos') : c("gal.awaiting")}</p>
         </div>
       </section>
 

@@ -9,8 +9,7 @@ import { CURRENCIES } from "@/lib/currency";
 import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
-import darkLogo from "@/assets/siwa-logo-white-text.png";
-import lightLogo from "@/assets/siwa-logo-light.png.asset.json";
+import brandLogo from "@/assets/siwa-logo-white-text.png";
 import { useTheme } from "@/lib/theme";
 import type { Currency } from "@/lib/types";
 import { listingRecord, useListingCopy } from '@/lib/booking-listing-copy';
@@ -32,8 +31,7 @@ function ThemeToggle() {
 export function BrandLogo({ className }: { className: string }) {
   const ui = useInterfaceCopy();
   return <span className={`inline-grid shrink-0 place-items-center ${className}`}>
-    <img src={lightLogo.url} alt={ui('Siwa Palace')} className="h-full w-full object-contain dark:hidden" width={80} height={80} />
-    <img src={darkLogo} alt={ui('Siwa Palace')} className="hidden h-full w-full object-contain dark:block" width={80} height={80} />
+    <img src={brandLogo} alt={ui('Siwa Palace')} className="h-full w-full rounded-md object-contain" width={80} height={80} />
   </span>;
 }
 
@@ -223,7 +221,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-x-10 gap-y-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:px-8">
         <div className="sm:col-span-2 lg:col-span-4">
           <Link to="/" aria-label={ui('Siwa Palace')} className="inline-flex items-center gap-4">
-            <img src={darkLogo} alt="" width={80} height={80} className="h-20 w-20 object-contain" />
+            <img src={brandLogo} alt="" width={80} height={80} className="h-20 w-20 object-contain" />
             <div>
               <p className="font-display text-3xl">{ui('Siwa Palace')}</p>
               <p className="mt-1 text-xs uppercase text-footer-muted">{ui('Ecolodges Houses')}</p>

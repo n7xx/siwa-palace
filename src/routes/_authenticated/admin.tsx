@@ -15,8 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Initials, LiveIndicator } from '@/components/admin/DashboardUI';
 import { useTableChanges } from '@/lib/backend/realtime';
 import { useQueryClient } from '@tanstack/react-query';
-import lightLogo from '@/assets/siwa-logo-light.png.asset.json';
-import darkLogo from '@/assets/siwa-logo-dark.png.asset.json';
+import brandLogo from '@/assets/siwa-logo-white-text.png';
 
 export const Route = createFileRoute('/_authenticated/admin')({ component: AdminLayout });
 const NAV = [
@@ -63,8 +62,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   return <div className="admin-shell flex min-h-screen bg-background">
     <aside className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed?'w-[76px]':'w-64'}`}>
       <Link to="/admin" className={`flex h-20 items-center gap-3 border-b border-border ${collapsed?'justify-center px-2':'px-5'}`}>
-        <img src={lightLogo.url} alt={ui("Siwa Palace")} className="h-11 w-11 shrink-0 object-contain dark:hidden"/>
-        <img src={darkLogo.url} alt={ui("Siwa Palace")} className="hidden h-11 w-11 shrink-0 object-contain dark:block"/>
+        <img src={brandLogo} alt={ui("Siwa Palace")} className="h-11 w-11 shrink-0 rounded-md object-contain"/>
         {!collapsed && <span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{ui("Siwa Palace")}</span><span className="block truncate text-xs text-muted-foreground">{dc('workspace')}</span></span>}
       </Link>
       <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-4" aria-label={dc('workspace')}>
