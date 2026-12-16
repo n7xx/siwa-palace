@@ -6,7 +6,13 @@ export const profileSchema = z.object({
   phone: z.string().trim().max(30),
   country: z.string().trim().max(80),
 });
-export const passwordSchema = z.string().min(8).max(128);
+export const LEGACY_MIN_PASSWORD_LENGTH = 8;
+export const INDEPENDENT_MIN_PASSWORD_LENGTH = 12;
+export const passwordSchema = z.string().min(LEGACY_MIN_PASSWORD_LENGTH).max(128);
+/** The independent backend (Better Auth) requires 12; the legacy path required 8. */
+export function minPasswordLength(independentApi: boolean): number {
+  return independentApi ? INDEPENDENT_MIN_PASSWORD_LENGTH : LEGACY_MIN_PASSWORD_LENGTH;
+}
 export function safeReturnPath(value: unknown): string {
   if (
     typeof value !== "string" ||

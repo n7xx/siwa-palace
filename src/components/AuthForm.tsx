@@ -11,7 +11,13 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/backend/supabase-client";
-import { AUTH_RETURN_KEY, passwordSchema, postSignInPath, safeReturnPath } from "@/lib/auth-rules";
+import {
+  AUTH_RETURN_KEY,
+  minPasswordLength,
+  passwordSchema,
+  postSignInPath,
+  safeReturnPath,
+} from "@/lib/auth-rules";
 import { fetchIsStaff } from "@/lib/backend/roles";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { Button } from "@/components/ui/button";
@@ -65,7 +71,7 @@ export function AuthForm({
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ||
       (mode !== "forgot" &&
         (!passwordSchema.safeParse(password).success ||
-          (apiMode && mode === "signup" && password.length < 12))) ||
+          (apiMode && mode === "signup" && password.length < minPasswordLength(apiMode)))) ||
       (mode === "signup" && (!name.trim() || name.trim().length > 120))
     ) {
       setError(ac("invalid"));
@@ -376,6 +382,7 @@ export function AuthForm({
                     id="auth-password"
                     type={show ? "text" : "password"}
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    minLength={mode === "signup" ? minPasswordLength(apiMode) : undefined}
                     maxLength={128}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -394,7 +401,9 @@ export function AuthForm({
                   </Button>
                 </div>
                 {mode === "signup" && (
-                  <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint")}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {ac(apiMode ? "passwordHint12" : "passwordHint")}
+                  </p>
                 )}
               </div>
             )}
