@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import type { Pool } from "pg";
+import { randomUUID } from "node:crypto";
 import type { BackendConfig } from "./config.js";
 import type { Db } from "./db/index.js";
+import type { OutboxMailer } from "./email.js";
 import { schema } from "./db/schema.js";
 
 export type AuthMailKind = "verify-email" | "reset-password" | "change-email";
@@ -20,10 +22,42 @@ export const PRIVILEGED_REAUTH_TTL_SECONDS = 2 * 60;
 
 export const SOCIAL_PROVIDER_IDS = ["google", "apple"] as const;
 
+const AUTH_MAIL_COPY: Record<AuthMailKind, { subject: string; action: string }> = {
+  "verify-email": { subject: "Verify your Siwa Palace email", action: "Verify email" },
+  "reset-password": { subject: "Reset your Siwa Palace password", action: "Reset password" },
+  "change-email": { subject: "Confirm your Siwa Palace email change", action: "Confirm email" },
+};
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 /**
- * Default mailer: records intent only, never the token URL. A real provider
- * (U12) must be injected before launch; until then verification/reset mail
- * is not delivered and that limitation is explicit, not silent.
+ * Direct auth mail through the configured provider. Token URLs are sent to
+ * the recipient only and are never stored in the outbox or logs.
+ */
+export function createProviderAuthMailer(mailer: OutboxMailer, from?: string): Mailer {
+  return async (mail) => {
+    const copy = AUTH_MAIL_COPY[mail.kind];
+    await mailer.send({
+      id: `auth-${mail.kind}-${randomUUID()}`,
+      kind: `auth_${mail.kind}`,
+      to: mail.to,
+      ...(from ? { from } : {}),
+      subject: copy.subject,
+      text: `${copy.action}: ${mail.url}\n\nIf you did not request this, ignore this email.\n\nSiwa Palace`,
+      html: `<p><a href="${escapeHtml(mail.url)}">${copy.action}</a></p><p>If you did not request this, ignore this email.</p><p>Siwa Palace</p>`,
+    });
+  };
+}
+
+/**
+ * Fallback mailer: records intent only, never the token URL. Used only when
+ * no real provider is configured, so non-delivery stays explicit.
  */
 export function createOutboxIntentMailer(pool: Pool): Mailer {
   return async (mail) => {

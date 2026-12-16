@@ -3,15 +3,13 @@ import type { EmailConfig } from "./config.js";
 import { audit } from "./identity.js";
 
 /**
- * Email outbox dispatcher (U12 interface phase).
+ * Email outbox dispatcher.
  *
- * Booking/auth writes enqueue intents in email_outbox; this dispatcher is
- * the only consumer. No real provider adapter is wired yet and no credential
- * is ever used to send: the default mailer is a fail-closed no-op (rows stay
- * pending, attempts are not consumed, nothing is marked sent) and the mock
+ * Booking writes enqueue intents in email_outbox; this dispatcher is the
+ * only consumer. The default mailer is a fail-closed no-op (rows stay
+ * pending, attempts are not consumed, nothing is marked sent), the mock
  * mailer exists for tests / local development only (config refuses it in
- * production). A future Resend adapter implements OutboxMailer and is
- * injected here without touching booking writes.
+ * production), and Resend is used only when explicitly configured.
  */
 
 export const EMAIL_MAX_ATTEMPTS = 5;
@@ -100,12 +98,73 @@ export class MockOutboxMailer implements OutboxMailer {
   }
 }
 
-export function createOutboxMailer(config: EmailConfig | undefined): OutboxMailer {
+export interface ResendMailerOptions {
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+}
+
+/**
+ * Resend transactional adapter. The outbox row id is the provider
+ * idempotency key, so a retry after an uncertain response cannot create a
+ * second logical send for the same row. Provider error bodies are never
+ * copied into logs or last_error because they may echo request details.
+ */
+export class ResendOutboxMailer implements OutboxMailer {
+  readonly provider = "resend";
+  readonly configured = true;
+  private readonly fetchFn: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly defaultFrom: string,
+    options: ResendMailerOptions = {},
+  ) {
+    this.fetchFn = options.fetchFn ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? 10_000;
+  }
+
+  async send(message: OutboxMessage): Promise<{ providerMessageId: string }> {
+    let response: Response;
+    try {
+      response = await this.fetchFn("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": message.id,
+        },
+        body: JSON.stringify({
+          from: message.from ?? this.defaultFrom,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+          ...(message.replyTo ? { reply_to: message.replyTo } : {}),
+        }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new Error("resend_unavailable");
+    }
+    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
+    if (!response.ok || typeof body?.id !== "string" || !body.id) {
+      throw new Error(`resend_http_${response.status}`);
+    }
+    return { providerMessageId: body.id };
+  }
+}
+
+export function createOutboxMailer(
+  config: EmailConfig | undefined,
+  options: ResendMailerOptions = {},
+): OutboxMailer {
   if (config?.provider === "mock") return new MockOutboxMailer();
   if (config?.provider === "resend") {
-    // Env names are reserved and validated, but the adapter is not part of
-    // this phase: stay fail-closed instead of sending with real credentials.
-    return new NoopOutboxMailer("email_provider_adapter_not_implemented");
+    if (!config.resendApiKey || !config.from) {
+      return new NoopOutboxMailer("email_provider_not_configured");
+    }
+    return new ResendOutboxMailer(config.resendApiKey, config.from, options);
   }
   return new NoopOutboxMailer();
 }

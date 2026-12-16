@@ -4,9 +4,11 @@ import {
   EmailNotConfiguredError,
   MockOutboxMailer,
   NoopOutboxMailer,
+  ResendOutboxMailer,
   createOutboxMailer,
   renderOutboxEmail,
 } from "../src/email.js";
+import { createProviderAuthMailer } from "../src/auth.js";
 import { createTurnstileVerifier } from "../src/turnstile.js";
 
 const turnstileConfig = {
@@ -130,7 +132,7 @@ test("turnstile: replay pre-check rejects consumed tokens without calling out", 
   assert.deepEqual(await failClosed.verify("tok"), { ok: false, reason: "unavailable" });
 });
 
-test("email: noop mailer refuses, mock records, resend stays unimplemented", async () => {
+test("email: noop mailer refuses and mock records", async () => {
   const noop = new NoopOutboxMailer();
   assert.equal(noop.configured, false);
   await assert.rejects(
@@ -171,13 +173,99 @@ test("email: noop mailer refuses, mock records, resend stays unimplemented", asy
 
   assert.equal(createOutboxMailer(undefined).configured, false);
   assert.equal(createOutboxMailer({ provider: "mock" }).provider, "mock");
-  const resend = createOutboxMailer({
-    provider: "resend",
-    from: "stay@example.com",
-    resendApiKey: "unused",
+  assert.equal(createOutboxMailer({ provider: "resend" }).configured, false);
+});
+
+test("email: resend sends with idempotency and sanitizes provider failures", async () => {
+  let request: { url: string; init: RequestInit | undefined } | undefined;
+  const mailer = new ResendOutboxMailer("secret-test-key", "stay@example.com", {
+    fetchFn: async (url, init) => {
+      request = { url: String(url), init };
+      return new Response(JSON.stringify({ id: "resend-message-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
   });
-  assert.equal(resend.configured, false);
-  assert.equal(resend.unavailableReason, "email_provider_adapter_not_implemented");
+  assert.equal(mailer.configured, true);
+  assert.deepEqual(
+    await mailer.send({
+      id: "outbox-row-1",
+      kind: "confirmed",
+      to: "guest@example.com",
+      replyTo: "hello@example.com",
+      subject: "Confirmed",
+      text: "Text",
+      html: "<p>Text</p>",
+    }),
+    { providerMessageId: "resend-message-1" },
+  );
+  assert.equal(request?.url, "https://api.resend.com/emails");
+  const headers = request?.init?.headers as Record<string, string>;
+  assert.equal(headers.Authorization, "Bearer secret-test-key");
+  assert.equal(headers["Idempotency-Key"], "outbox-row-1");
+  assert.deepEqual(JSON.parse(String(request?.init?.body)), {
+    from: "stay@example.com",
+    to: ["guest@example.com"],
+    subject: "Confirmed",
+    text: "Text",
+    html: "<p>Text</p>",
+    reply_to: "hello@example.com",
+  });
+
+  const rejected = new ResendOutboxMailer("secret-test-key", "stay@example.com", {
+    fetchFn: async () =>
+      new Response(JSON.stringify({ message: "secret-test-key guest@example.com" }), {
+        status: 422,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  await assert.rejects(
+    rejected.send({
+      id: "outbox-row-2",
+      kind: "confirmed",
+      to: "guest@example.com",
+      subject: "Confirmed",
+      text: "Text",
+      html: "<p>Text</p>",
+    }),
+    (error: unknown) => error instanceof Error && error.message === "resend_http_422",
+  );
+
+  const unavailable = createOutboxMailer(
+    { provider: "resend", from: "stay@example.com", resendApiKey: "secret-test-key" },
+    {
+      fetchFn: async () => {
+        throw new Error("network secret-test-key");
+      },
+    },
+  );
+  await assert.rejects(
+    unavailable.send({
+      id: "outbox-row-3",
+      kind: "confirmed",
+      to: "guest@example.com",
+      subject: "Confirmed",
+      text: "Text",
+      html: "<p>Text</p>",
+    }),
+    /resend_unavailable/,
+  );
+});
+
+test("email: provider auth mailer sends token link without storing it", async () => {
+  const mock = new MockOutboxMailer();
+  const mailer = createProviderAuthMailer(mock, "stay@example.com");
+  await mailer({
+    kind: "reset-password",
+    to: "guest@example.com",
+    url: "https://staging.siwapalace.com/reset?token=abc&next=/account",
+  });
+  assert.equal(mock.sent.length, 1);
+  assert.equal(mock.sent[0]?.from, "stay@example.com");
+  assert.match(mock.sent[0]?.text ?? "", /token=abc/);
+  assert.match(mock.sent[0]?.html ?? "", /token=abc&amp;next/);
+  assert.match(mock.sent[0]?.id ?? "", /^auth-reset-password-/);
 });
 
 test("email: rendering allowlists fields and escapes html", () => {

@@ -1,7 +1,13 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Pool } from "pg";
-import { createAuth, createOutboxIntentMailer, type Auth, type Mailer } from "./auth.js";
+import {
+  createAuth,
+  createOutboxIntentMailer,
+  createProviderAuthMailer,
+  type Auth,
+  type Mailer,
+} from "./auth.js";
 import type { BackendConfig } from "./config.js";
 import { createDb, createPool, type Db } from "./db/index.js";
 import { EventHub } from "./events.js";
@@ -57,18 +63,20 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): BuiltApp {
   const pool = options.pool ?? createPool(config.databaseUrl);
   const db = createDb(pool);
-  const mailer = options.mailer ?? createOutboxIntentMailer(pool);
+  const outboxMailer = options.outboxMailer ?? createOutboxMailer(config.email);
+  const mailer =
+    options.mailer ??
+    (outboxMailer.configured
+      ? createProviderAuthMailer(outboxMailer, config.email?.from)
+      : createOutboxIntentMailer(pool));
   const auth = createAuth(config, pool, db, mailer);
   const storage = new StorageService(pool, config);
-  // Ops wiring, all fail-closed by default: the outbox dispatcher sends only
-  // through an injected/configured mock in this phase (no real provider),
-  // and Turnstile guards public forms only when its env pair is complete.
-  // An injected captchaVerifier (tests) takes precedence over Turnstile.
-  const emailOutbox = new EmailOutboxDispatcher(
-    pool,
-    options.outboxMailer ?? createOutboxMailer(config.email),
-    { ...(config.email?.from ? { from: config.email.from } : {}) },
-  );
+  // Ops wiring is fail-closed by default. Resend sends only when explicitly
+  // configured; Turnstile guards public forms only when its env pair is
+  // complete. An injected captchaVerifier (tests) takes precedence.
+  const emailOutbox = new EmailOutboxDispatcher(pool, outboxMailer, {
+    ...(config.email?.from ? { from: config.email.from } : {}),
+  });
   const turnstile = config.turnstile
     ? createTurnstileVerifier(config.turnstile, {
         pool,
