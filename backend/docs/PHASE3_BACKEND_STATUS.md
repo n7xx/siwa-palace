@@ -140,13 +140,12 @@ owner gates still apply.
 
 ## Not done / explicit gaps
 
-- No real email provider adapter: `EMAIL_PROVIDER=resend` validates
-  `RESEND_API_KEY`/`EMAIL_FROM` env names but still dispatches through
-  the fail-closed no-op mailer (`email_provider_adapter_not_implemented`),
-  so verification/reset/invitation/notification mail is not delivered
-  until the adapter is implemented and owner-approved. Invitation
-  tokens are returned once to the inviting admin. The frontend
-  emails/integrations pages do not consume the ops endpoints yet.
+- Resend adapter is implemented for auth mail and outbox notifications
+  when `EMAIL_PROVIDER=resend` with `RESEND_API_KEY` and `EMAIL_FROM`.
+  Invitation tokens are still returned once to the inviting admin rather
+  than emailed. The frontend emails/integrations pages do not consume
+  the ops endpoints yet. Real staging delivery still requires deployment
+  and a live send test.
 - Turnstile needs real keys in the backend env plus the site key in
   the web build; without them public forms stay fail-closed. Real
   Cloudflare validation is untested.

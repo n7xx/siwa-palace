@@ -42,14 +42,13 @@ export type EmailProvider = "none" | "mock" | "resend";
 
 export interface EmailConfig {
   /**
-   * `none` (default) and `resend` both dispatch through the no-op mailer in
-   * this phase: no real provider adapter or credential use is wired yet, so
-   * delivery fails closed and outbox rows stay pending. `mock` records sends
-   * in memory and is refused in production.
+   * `none` (default) fails closed and outbox rows stay pending. `resend`
+   * sends through Resend and requires an API key plus sender together.
+   * `mock` records sends in memory and is refused in production.
    */
   provider: EmailProvider;
   from?: string;
-  /** Env-name reservation only; never used to send in this phase. */
+  /** Server-only Resend credential. Never sent to the browser or logged. */
   resendApiKey?: string;
 }
 
