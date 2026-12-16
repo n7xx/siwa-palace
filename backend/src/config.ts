@@ -80,6 +80,17 @@ export interface BackendConfig {
   /** Absent means captcha stays fail-closed (503 on public submissions). */
   turnstile?: TurnstileConfig;
   email?: EmailConfig;
+  /** PostgreSQL pool ceiling (DB_POOL_MAX). One backend instance only;
+   *  scale-out must re-budget against the siwa_runtime connection limit. */
+  dbPoolMax?: number;
+  /** Server-side statement timeout for runtime queries (ms). */
+  dbStatementTimeoutMs?: number;
+  /** Client-side query timeout for runtime queries (ms). */
+  dbQueryTimeoutMs?: number;
+  /** Kill transactions idle too long so locks/pool slots cannot leak. */
+  dbIdleInTransactionTimeoutMs?: number;
+  /** Pino log level (LOG_LEVEL). */
+  logLevel?: string;
 }
 
 export interface MigrationConfig {
@@ -246,6 +257,16 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   };
 }
 
+const LOG_LEVELS = new Set(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
+
+function logLevelConfig(env: NodeJS.ProcessEnv): string {
+  const raw = env.LOG_LEVEL?.trim().toLowerCase() || "info";
+  if (!LOG_LEVELS.has(raw)) {
+    throw new Error("LOG_LEVEL must be one of fatal, error, warn, info, debug, trace, silent");
+  }
+  return raw;
+}
+
 /**
  * Fail-closed configuration. No secret has a default value; the server and the
  * migration runner refuse to start without an explicit DATABASE_URL and
@@ -324,6 +345,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     storageSweepDeleteEnabled: optionalBoolean(env, "STORAGE_SWEEP_DELETE_ENABLED"),
     ...(turnstile ? { turnstile } : {}),
     email: emailConfig(env, nodeEnv),
+    dbPoolMax: boundedInteger(env, "DB_POOL_MAX", 10, 1, 50),
+    dbStatementTimeoutMs: boundedInteger(env, "DB_STATEMENT_TIMEOUT_MS", 15_000, 1_000, 60_000),
+    dbQueryTimeoutMs: boundedInteger(env, "DB_QUERY_TIMEOUT_MS", 20_000, 1_000, 120_000),
+    dbIdleInTransactionTimeoutMs: boundedInteger(
+      env,
+      "DB_IDLE_IN_TRANSACTION_TIMEOUT_MS",
+      30_000,
+      1_000,
+      300_000,
+    ),
+    logLevel: logLevelConfig(env),
   };
 }
 

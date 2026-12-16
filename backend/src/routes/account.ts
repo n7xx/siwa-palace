@@ -14,6 +14,7 @@ import {
   safeHashEqual,
 } from "../identity.js";
 import type { RouteContext } from "./context.js";
+import { parsePagination } from "../pagination.js";
 
 const profileSchema = z
   .object({
@@ -85,14 +86,28 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     // Ownership by guest_user_id only; email matching never grants access.
+    // Bounded pagination: default keeps the historical first page of 50;
+    // limit caps at 100 and total/hasMore let clients page beyond it.
+    const { limit, offset } = parsePagination(req.query as { limit?: string; offset?: string });
+    const total = await ctx.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM reservations WHERE guest_user_id = $1`,
+      [identity.userId],
+    );
     const rows = await ctx.pool.query(
       `SELECT id, reference, category_id, check_in, check_out, nights, rooms,
               adults, children, status, price, created_at
          FROM reservations WHERE guest_user_id = $1
-        ORDER BY check_in DESC LIMIT 50`,
-      [identity.userId],
+        ORDER BY check_in DESC, id DESC LIMIT $2 OFFSET $3`,
+      [identity.userId, limit, offset],
     );
-    return { reservations: rows.rows };
+    const totalCount = Number(total.rows[0]?.count ?? 0);
+    return {
+      reservations: rows.rows,
+      limit,
+      offset,
+      total: totalCount,
+      hasMore: offset + rows.rows.length < totalCount,
+    };
   });
 
   /**
