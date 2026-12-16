@@ -3,6 +3,9 @@ export interface SocialProviderConfig {
   clientSecret: string;
 }
 
+export type AppEnv = "development" | "staging" | "production";
+export type TurnstileMode = "live" | "test";
+
 export interface TurnstileConfig {
   /** Public site key (also exposed to the browser as VITE_TURNSTILE_SITE_KEY). */
   siteKey: string;
@@ -12,7 +15,28 @@ export interface TurnstileConfig {
   allowedHostnames: string[];
   /** Widget actions accepted by the legacy captcha adapter. */
   allowedActions: string[];
+  /**
+   * `test` is accepted only for the official Cloudflare dummy pair on an
+   * explicit staging deployment. It is never a general captcha bypass.
+   */
+  mode: TurnstileMode;
 }
+
+/** Official Cloudflare Turnstile dummy pair (always passes). Public test values. */
+export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+export const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+const TURNSTILE_DUMMY_SITE_KEYS = new Set([
+  TURNSTILE_TEST_SITE_KEY,
+  "2x00000000000000000000AB",
+  "1x00000000000000000000BB",
+  "2x00000000000000000000BB",
+  "3x00000000000000000000FF",
+]);
+const TURNSTILE_DUMMY_SECRET_KEYS = new Set([
+  TURNSTILE_TEST_SECRET_KEY,
+  "2x0000000000000000000000000000000AA",
+  "3x0000000000000000000000000000000AA",
+]);
 
 export type EmailProvider = "none" | "mock" | "resend";
 
@@ -36,6 +60,7 @@ export interface BackendConfig {
   host: string;
   port: number;
   nodeEnv: string;
+  appEnv: AppEnv;
   secureCookies: boolean;
   google?: SocialProviderConfig;
   apple?: SocialProviderConfig;
@@ -129,10 +154,33 @@ function csvList(raw: string | undefined): string[] {
  * pair is a startup error, and no pair at all keeps public forms fail-closed
  * rather than silently unprotected.
  */
-function turnstileConfig(env: NodeJS.ProcessEnv, origin: URL): TurnstileConfig | undefined {
+function appEnvConfig(env: NodeJS.ProcessEnv, nodeEnv: string): AppEnv {
+  const raw = env.APP_ENV?.trim().toLowerCase();
+  if (!raw) return nodeEnv === "production" ? "production" : "development";
+  if (raw !== "development" && raw !== "staging" && raw !== "production") {
+    throw new Error('APP_ENV must be "development", "staging", or "production"');
+  }
+  return raw;
+}
+
+function turnstileConfig(
+  env: NodeJS.ProcessEnv,
+  origin: URL,
+  appEnv: AppEnv,
+): TurnstileConfig | undefined {
+  const modeRaw = env.TURNSTILE_MODE?.trim().toLowerCase() || "live";
+  if (modeRaw !== "live" && modeRaw !== "test") {
+    throw new Error('TURNSTILE_MODE must be "live" or "test"');
+  }
+  const mode = modeRaw as TurnstileMode;
   const siteKey = env.TURNSTILE_SITE_KEY?.trim();
   const secretKey = env.TURNSTILE_SECRET_KEY?.trim();
-  if (!siteKey && !secretKey) return undefined;
+  if (!siteKey && !secretKey) {
+    if (mode === "test") {
+      throw new Error("TURNSTILE_MODE=test requires the official Cloudflare dummy key pair");
+    }
+    return undefined;
+  }
   if (!siteKey || !secretKey) {
     throw new Error(
       "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together or both left empty",
@@ -150,11 +198,28 @@ function turnstileConfig(env: NodeJS.ProcessEnv, origin: URL): TurnstileConfig |
       throw new Error("TURNSTILE_ALLOWED_ACTIONS must be comma-separated action names");
     }
   }
+  const dummySite = TURNSTILE_DUMMY_SITE_KEYS.has(siteKey);
+  const dummySecret = TURNSTILE_DUMMY_SECRET_KEYS.has(secretKey);
+  if (mode === "test") {
+    const stagingHostname =
+      origin.hostname === "staging.siwapalace.com" || origin.hostname.startsWith("staging.");
+    if (appEnv !== "staging" || !stagingHostname) {
+      throw new Error("TURNSTILE_MODE=test is only allowed on an explicit staging deployment");
+    }
+    if (siteKey !== TURNSTILE_TEST_SITE_KEY || secretKey !== TURNSTILE_TEST_SECRET_KEY) {
+      throw new Error("TURNSTILE_MODE=test requires the official Cloudflare dummy key pair");
+    }
+  } else if (dummySite || dummySecret) {
+    throw new Error(
+      "Cloudflare Turnstile dummy keys are refused unless TURNSTILE_MODE=test on staging",
+    );
+  }
   return {
     siteKey,
     secretKey,
     allowedHostnames: allowedHostnames.length ? allowedHostnames : [origin.hostname],
     allowedActions: allowedActions.length ? allowedActions : ["booking", "contact"],
+    mode,
   };
 }
 
@@ -207,6 +272,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     throw new Error("APP_ORIGIN must be an origin only (no path, query, or fragment)");
   }
   const nodeEnv = env.NODE_ENV?.trim() || "development";
+  const appEnv = appEnvConfig(env, nodeEnv);
   const secureCookies = origin.protocol === "https:";
   if (nodeEnv === "production" && !secureCookies) {
     throw new Error("APP_ORIGIN must use https in production (secure cookies are mandatory)");
@@ -233,7 +299,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   }
   const google = optionalPair(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
   const apple = optionalPair(env, "APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET");
-  const turnstile = turnstileConfig(env, origin);
+  const turnstile = turnstileConfig(env, origin, appEnv);
   return {
     databaseUrl,
     authSecret,
@@ -241,6 +307,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     host: env.HOST?.trim() || "127.0.0.1",
     port,
     nodeEnv,
+    appEnv,
     secureCookies,
     ...(google ? { google } : {}),
     ...(apple ? { apple } : {}),

@@ -108,8 +108,18 @@ export async function currentIdentity(
  * payload (FST_ERR_REP_ALREADY_SENT). Guards below send the denial and
  * return null to their caller instead.
  */
-export function deny(reply: FastifyReply, status: number, error: string): FastifyReply {
-  return reply.code(status).send({ error });
+export interface FieldDetail {
+  path: string;
+  code: string;
+}
+
+export function deny(
+  reply: FastifyReply,
+  status: number,
+  error: string,
+  fields?: FieldDetail[],
+): FastifyReply {
+  return reply.code(status).send(fields?.length ? { error, fields } : { error });
 }
 
 /** Default-deny guards: each returns the identity or sends the denial. */

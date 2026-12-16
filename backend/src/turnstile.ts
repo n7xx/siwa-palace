@@ -14,6 +14,7 @@ import { hashToken } from "./identity.js";
 export const TURNSTILE_SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 /** Turnstile tokens are valid for 300 s; allow a small clock-skew margin. */
 export const TURNSTILE_MAX_CHALLENGE_AGE_MS = 5 * 60_000;
+export const TURNSTILE_DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const TURNSTILE_CLOCK_SKEW_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 8_000;
 
@@ -89,7 +90,10 @@ export function createTurnstileVerifier(
     if (!token) return { ok: false, reason: "missing_token" };
     if (token.length > 4096) return { ok: false, reason: "token_too_long" };
 
-    if (deps.pool) {
+    if (config.mode === "test" && token !== TURNSTILE_DUMMY_TOKEN) {
+      return { ok: false, reason: "invalid" };
+    }
+    if (deps.pool && config.mode !== "test") {
       try {
         const used = await deps.pool.query(
           `SELECT 1 FROM used_captcha_tokens WHERE token_hash = $1`,
@@ -137,10 +141,20 @@ export function createTurnstileVerifier(
     }
 
     const hostname = typeof body.hostname === "string" ? body.hostname.toLowerCase() : "";
+    const action = typeof body.action === "string" ? body.action : "";
+    if (config.mode === "test") {
+      // Cloudflare's dummy siteverify response is documented with hostname
+      // example.com and no widget action. Accept only that exact shape, and
+      // only after a real siteverify success for the fixed dummy token.
+      if (hostname !== "example.com") return { ok: false, reason: "hostname_mismatch" };
+      if (action && !allowedActions.has(action.toLowerCase())) {
+        return { ok: false, reason: "action_mismatch" };
+      }
+      return { ok: true, hostname, action };
+    }
     if (!hostname || !allowedHostnames.has(hostname)) {
       return { ok: false, reason: "hostname_mismatch" };
     }
-    const action = typeof body.action === "string" ? body.action : "";
     if (options.expectedAction !== undefined) {
       if (action !== options.expectedAction) return { ok: false, reason: "action_mismatch" };
     } else if (!allowedActions.has(action.toLowerCase())) {

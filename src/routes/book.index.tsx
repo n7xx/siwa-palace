@@ -141,13 +141,30 @@ function BookPage() {
     setSearched(!!suggestedStay);
   }, [suggestedStay, datesEdited, s.checkIn, s.checkOut]);
 
-  const valid = f.checkIn >= todayISO() && f.checkOut > f.checkIn && f.adults >= 1 && f.rooms >= 1;
+  const valid =
+    f.checkIn >= todayISO() &&
+    f.checkOut > f.checkIn &&
+    f.adults >= 1 &&
+    f.adults <= 30 &&
+    f.children >= 0 &&
+    f.children <= 10 &&
+    f.adults + f.children <= 30 &&
+    f.rooms >= 1 &&
+    f.rooms <= 10;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const errs: string[] = [];
     if (!(f.checkIn >= todayISO() && f.checkOut > f.checkIn)) errs.push(bc("bk.search.errDates"));
-    if (f.adults < 1 || f.adults + f.children > 30 || f.rooms < 1 || f.rooms > 10)
+    if (
+      f.adults < 1 ||
+      f.adults > 30 ||
+      f.children < 0 ||
+      f.children > 10 ||
+      f.adults + f.children > 30 ||
+      f.rooms < 1 ||
+      f.rooms > 10
+    )
       errs.push(bc("bk.search.errGuests"));
     setErrors(errs);
     if (errs.length === 0) {
@@ -355,12 +372,7 @@ function BookPage() {
                 >
                   <option value="">{bc("bk.results.category")}: —</option>
                   {data.categories
-                    .filter(
-                      (c) =>
-                        c.active &&
-                        data.rooms.some((r) => r.categoryId === c.id && r.active) &&
-                        data.ratePlans.some((p) => p.categoryId === c.id && p.active),
-                    )
+                    .filter((c) => c.active)
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {pick(c.name, lang)}

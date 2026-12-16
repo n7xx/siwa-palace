@@ -16,4 +16,6 @@ export interface RouteContext {
   storage: StorageService;
   events: EventHub;
   captchaVerifier?: CaptchaVerifier;
+  /** Official dummy-token mode; only ever set on explicit staging. */
+  captchaTestMode?: boolean;
 }

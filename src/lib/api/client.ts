@@ -18,15 +18,22 @@ import { buildApiUrl } from "./config";
  * calls lives in proxy.server.ts.
  */
 
+export interface ApiFieldDetail {
+  path: string;
+  code: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  readonly fields: ApiFieldDetail[];
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, fields: ApiFieldDetail[] = []) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -108,17 +115,34 @@ export async function apiJson<T>(path: string, options: ApiRequestOptions = {}):
       response.status,
       envelope.message ?? `API request failed with status ${response.status}`,
       envelope.code,
+      envelope.fields,
     );
   }
   return parsed as T;
 }
 
-function extractErrorEnvelope(parsed: unknown): { code?: string; message?: string } {
-  if (typeof parsed !== "object" || parsed === null) return {};
+function extractErrorEnvelope(parsed: unknown): {
+  code?: string;
+  message?: string;
+  fields: ApiFieldDetail[];
+} {
+  if (typeof parsed !== "object" || parsed === null) return { fields: [] };
   const record = parsed as Record<string, unknown>;
-  // The independent backend denies with { error: "<code>" }; the proxy uses
-  // { error: { code, message } } and Better Auth uses a flat { code, message }.
-  if (typeof record["error"] === "string") return { code: record["error"] };
+  const fields = Array.isArray(record["fields"])
+    ? record["fields"]
+        .filter(
+          (field): field is Record<string, unknown> =>
+            typeof field === "object" && field !== null && !Array.isArray(field),
+        )
+        .map((field) => ({
+          path: typeof field["path"] === "string" ? field["path"] : "body",
+          code: typeof field["code"] === "string" ? field["code"] : "invalid",
+        }))
+        .slice(0, 50)
+    : [];
+  // The independent backend denies with { error: "<code>", fields? }; the
+  // proxy uses { error: { code, message } } and Better Auth a flat shape.
+  if (typeof record["error"] === "string") return { code: record["error"], fields };
   const nested =
     typeof record["error"] === "object" && record["error"] !== null
       ? (record["error"] as Record<string, unknown>)
@@ -126,5 +150,6 @@ function extractErrorEnvelope(parsed: unknown): { code?: string; message?: strin
   return {
     ...(typeof nested["code"] === "string" ? { code: nested["code"] } : {}),
     ...(typeof nested["message"] === "string" ? { message: nested["message"] } : {}),
+    fields,
   };
 }

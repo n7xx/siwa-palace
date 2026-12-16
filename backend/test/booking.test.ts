@@ -98,6 +98,7 @@ before(async () => {
     host: "127.0.0.1",
     port: 3001,
     nodeEnv: "test",
+    appEnv: "development" as const,
     secureCookies: true,
     storageRoot: "/tmp/siwa-booking-test-storage",
   };

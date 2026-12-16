@@ -242,6 +242,7 @@ function CheckoutPage() {
             (value) => ({ ok: true as const, value }),
             (error: unknown) => ({
               ok: false as const,
+              fields: error instanceof ApiError ? error.fields : [],
               error:
                 error instanceof ApiError && error.code === "captcha_not_configured"
                   ? ("captcha_unavailable" as const)
@@ -272,7 +273,19 @@ function CheckoutPage() {
           });
       if (!result.ok) {
         setSubmitting(false);
-        setErrors([rc(result.error)]);
+        const fieldErrors =
+          "fields" in result && Array.isArray(result.fields)
+            ? result.fields.flatMap((field: { path: string }) =>
+                field.path === "guest.name"
+                  ? [bc("bk.details.errName")]
+                  : field.path === "guest.email"
+                    ? [bc("bk.details.errEmail")]
+                    : field.path === "guest.phone"
+                      ? [bc("bk.details.errPhone")]
+                      : [],
+              )
+            : [];
+        setErrors(fieldErrors.length ? [...new Set(fieldErrors)] : [rc(result.error)]);
         setCaptchaReset((n) => n + 1); // tokens are single-use
         await refresh();
         return;

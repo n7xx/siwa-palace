@@ -185,6 +185,13 @@ const REQUEST_HEADERS = [
 
 const RESPONSE_HEADERS = [
   "cache-control",
+  "content-security-policy",
+  "cross-origin-opener-policy",
+  "cross-origin-resource-policy",
+  "permissions-policy",
+  "strict-transport-security",
+  "x-frame-options",
+  "x-robots-tag",
   "content-disposition",
   "content-type",
   "etag",

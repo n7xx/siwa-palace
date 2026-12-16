@@ -316,26 +316,37 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
   const today = new Date().toISOString().slice(0, 10);
   const windowEnd = new Date(Date.now() + 92 * 86_400_000).toISOString().slice(0, 10);
   const availability = await apiPublicAvailability(today, windowEnd).catch(() => []);
-  for (const entry of availability) {
-    const total = entry.nights.reduce((max, night) => Math.max(max, night.available), 0);
+  const availabilityByCategory = new Map(availability.map((entry) => [entry.categoryId, entry]));
+  for (const categoryRow of categoryRows) {
+    const categoryId = requiredStr(categoryRow, "id");
+    const entry = availabilityByCategory.get(categoryId);
+    const inventory = Math.max(0, Math.floor(num(categoryRow, "inventory")));
+    const maxAvailable = entry
+      ? entry.nights.reduce((max, night) => Math.max(max, night.available), 0)
+      : 0;
+    // Inventory is the sellable-room count from /public/rooms. It must
+    // surface even when every night is sold out (maxAvailable = 0) or the
+    // availability read fails; otherwise a real category disappears from
+    // booking search instead of showing as unavailable for the dates.
+    const total = Math.max(inventory, maxAvailable);
     for (let i = 0; i < total; i++) {
       base.rooms.push({
-        id: `api-room-${entry.categoryId}-${i}`,
-        categoryId: entry.categoryId,
+        id: `api-room-${categoryId}-${i}`,
+        categoryId,
         label: "",
         active: true,
         status: "in_service",
       });
     }
-    for (const night of entry.nights) {
+    for (const night of entry?.nights ?? []) {
       const occupied = total - night.available;
       if (occupied <= 0) continue;
       const nextDay = new Date(`${night.date}T00:00:00Z`);
       nextDay.setUTCDate(nextDay.getUTCDate() + 1);
       base.reservations.push({
-        id: `api-occupied-${entry.categoryId}-${night.date}`,
+        id: `api-occupied-${categoryId}-${night.date}`,
         reference: "",
-        categoryId: entry.categoryId,
+        categoryId,
         roomId: null,
         ratePlanId: "",
         checkIn: night.date,
