@@ -144,7 +144,9 @@ describe("Remediation 4: gallery metadata after hydration", () => {
       expect(copyFor(code, "gal.leadIllustrative").trim(), code).not.toBe("");
       if (code !== "en-GB") {
         expect(copyFor(code, "gal.metaDescription"), code).not.toBe(COPY["gal.metaDescription"][0]);
-        expect(copyFor(code, "gal.leadIllustrative"), code).not.toBe(COPY["gal.leadIllustrative"][0]);
+        expect(copyFor(code, "gal.leadIllustrative"), code).not.toBe(
+          COPY["gal.leadIllustrative"][0],
+        );
       }
     }
   });
@@ -161,21 +163,32 @@ describe("Remediation 4: gallery metadata after hydration", () => {
       // Routes that fell through to the untranslated hero.lead now use the
       // localized generic fallback instead of an empty string.
       if (path !== "/") {
-        expect(metaContent('meta[name="description"]'), path).toBe(copyFor("nl", "footer.planNote"));
+        expect(metaContent('meta[name="description"]'), path).toBe(
+          copyFor("nl", "footer.planNote"),
+        );
       }
       cleanup();
     }
   });
 });
 
-const GalleryPage = (
-  GalleryRoute as unknown as { options: { component: () => React.JSX.Element } }
-).options.component;
+const GalleryPage = (GalleryRoute as unknown as { options: { component: () => React.JSX.Element } })
+  .options.component;
 
 async function renderGallery(lang: SiteLang) {
   localStorage.setItem("siwapalace.lang", lang);
   const rootRoute = createRootRoute({ component: () => <Outlet /> });
-  const paths = ["/", "/rooms", "/destination", "/gallery", "/about", "/faq", "/contact", "/book", "/manage"];
+  const paths = [
+    "/",
+    "/rooms",
+    "/destination",
+    "/gallery",
+    "/about",
+    "/faq",
+    "/contact",
+    "/book",
+    "/manage",
+  ];
   const routes = paths.map((path) =>
     createRoute({
       getParentRoute: () => rootRoute,
@@ -242,7 +255,13 @@ describe("Remediation 4: gallery visible lead", () => {
     const data = seedData();
     data.gallery = [
       ownerPhoto(),
-      { ...ownerPhoto(), id: "placeholder-1", url: "/placeholder.svg#photo-1", isPlaceholder: true, order: 1 },
+      {
+        ...ownerPhoto(),
+        id: "placeholder-1",
+        url: "/placeholder.svg#photo-1",
+        isPlaceholder: true,
+        order: 1,
+      },
     ];
     store.data = data;
     await renderGallery("en");

@@ -95,10 +95,7 @@ function knownPhotoId(url: string, recordId?: string): number | undefined {
  * is known, and to the generic placeholder otherwise. Every other URL is
  * returned unchanged.
  */
-export function normalizeLegacyMediaUrl(
-  url: string | null | undefined,
-  recordId?: string,
-): string {
+export function normalizeLegacyMediaUrl(url: string | null | undefined, recordId?: string): string {
   if (typeof url !== "string") return "";
   const trimmed = url.trim();
   if (!trimmed || isPlaceholderUrl(trimmed) || !isLegacyMediaUrl(trimmed)) return trimmed;

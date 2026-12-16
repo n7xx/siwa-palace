@@ -1,0 +1,473 @@
+import type { Pool } from "pg";
+import type { EmailConfig } from "./config.js";
+import { audit } from "./identity.js";
+
+/**
+ * Email outbox dispatcher (U12 interface phase).
+ *
+ * Booking/auth writes enqueue intents in email_outbox; this dispatcher is
+ * the only consumer. No real provider adapter is wired yet and no credential
+ * is ever used to send: the default mailer is a fail-closed no-op (rows stay
+ * pending, attempts are not consumed, nothing is marked sent) and the mock
+ * mailer exists for tests / local development only (config refuses it in
+ * production). A future Resend adapter implements OutboxMailer and is
+ * injected here without touching booking writes.
+ */
+
+export const EMAIL_MAX_ATTEMPTS = 5;
+const STUCK_SENDING_MINUTES = 10;
+
+export type OutboxStatus = "pending" | "sending" | "sent" | "failed" | "skipped";
+
+export interface OutboxRow {
+  id: string;
+  reservation_id: string | null;
+  kind: string;
+  dedupe_key: string;
+  to_email: string;
+  payload: Record<string, unknown>;
+  status: OutboxStatus;
+  attempts: number;
+  last_error: string;
+  provider_message_id: string | null;
+  next_attempt_at: Date;
+  created_at: Date;
+  sent_at: Date | null;
+}
+
+export interface OutboxMessage {
+  /** Outbox row id; providers should use it as their idempotency key. */
+  id: string;
+  kind: string;
+  to: string;
+  from?: string;
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export interface OutboxMailer {
+  readonly provider: string;
+  readonly configured: boolean;
+  /** Machine-readable reason when configured is false. */
+  readonly unavailableReason?: string;
+  send(message: OutboxMessage): Promise<{ providerMessageId: string }>;
+}
+
+export class EmailNotConfiguredError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+  }
+}
+
+export class EmailOutboxError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+/** Fail-closed default: refuses every send, never pretends delivery. */
+export class NoopOutboxMailer implements OutboxMailer {
+  readonly provider = "none";
+  readonly configured = false;
+  constructor(readonly unavailableReason = "email_provider_not_configured") {}
+  async send(_message: OutboxMessage): Promise<{ providerMessageId: string }> {
+    throw new EmailNotConfiguredError(this.unavailableReason);
+  }
+}
+
+/** In-memory mailer for tests/local dev. Never selected in production. */
+export class MockOutboxMailer implements OutboxMailer {
+  readonly provider = "mock";
+  readonly configured = true;
+  readonly sent: OutboxMessage[] = [];
+  private failuresRemaining = 0;
+  /** Make the next n sends throw, to exercise retry/backoff paths. */
+  failNext(n = 1): void {
+    this.failuresRemaining += n;
+  }
+  async send(message: OutboxMessage): Promise<{ providerMessageId: string }> {
+    if (this.failuresRemaining > 0) {
+      this.failuresRemaining -= 1;
+      throw new Error("mock_provider_failure");
+    }
+    this.sent.push(message);
+    return { providerMessageId: `mock-${message.id}` };
+  }
+}
+
+export function createOutboxMailer(config: EmailConfig | undefined): OutboxMailer {
+  if (config?.provider === "mock") return new MockOutboxMailer();
+  if (config?.provider === "resend") {
+    // Env names are reserved and validated, but the adapter is not part of
+    // this phase: stay fail-closed instead of sending with real credentials.
+    return new NoopOutboxMailer("email_provider_adapter_not_implemented");
+  }
+  return new NoopOutboxMailer();
+}
+
+// --- Rendering ---------------------------------------------------------------
+
+const SUBJECTS: Record<string, string> = {
+  request_received: "We received your reservation request",
+  confirmed: "Your stay is confirmed",
+  rejected: "About your reservation request",
+  cancelled: "Your reservation was cancelled",
+  dates_changed: "Your reservation dates changed",
+  staff_new_booking: "New booking request",
+  staff_new_message: "New contact message",
+};
+
+/** notification_settings flag per kind; staff alerts follow the master switch. */
+const SETTING_FLAG: Record<string, string> = {
+  request_received: "send_request_received",
+  confirmed: "send_confirmed",
+  rejected: "send_rejected",
+  cancelled: "send_cancelled",
+  dates_changed: "send_dates_changed",
+};
+
+export const DISPATCHABLE_KINDS = Object.keys(SUBJECTS);
+
+const esc = (value: unknown): string =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const textField = (payload: Record<string, unknown>, key: string): string => {
+  const value = payload[key];
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+};
+
+/**
+ * Render a dispatchable kind from its stored payload. Unknown kinds return
+ * null, including auth_* intents: their token URL is deliberately never
+ * stored, so they can never be dispatched or retried from the outbox.
+ * Only allowlisted payload fields are rendered; the payload is never dumped.
+ */
+export function renderOutboxEmail(
+  kind: string,
+  payload: Record<string, unknown>,
+  senderName = "Siwa Palace",
+): { subject: string; text: string; html: string } | null {
+  const subject = SUBJECTS[kind];
+  if (!subject) return null;
+  const lines: string[] = [];
+  const guestName = textField(payload, "guest_name") || textField(payload, "name");
+  if (guestName)
+    lines.push(kind.startsWith("staff_") ? `From: ${guestName}` : `Hello ${guestName},`);
+  const reference = textField(payload, "reference");
+  if (reference) lines.push(`Reference: ${reference}`);
+  const checkIn = textField(payload, "check_in");
+  const checkOut = textField(payload, "check_out");
+  if (checkIn && checkOut) lines.push(`Stay: ${checkIn} to ${checkOut}`);
+  const nights = textField(payload, "nights");
+  if (nights) lines.push(`Nights: ${nights}`);
+  const status = textField(payload, "status");
+  if (status) lines.push(`Status: ${status}`);
+  if (kind === "staff_new_message") {
+    const messageSubject = textField(payload, "subject");
+    const message = textField(payload, "message");
+    if (messageSubject) lines.push(`Subject: ${messageSubject}`);
+    if (message) lines.push(message.slice(0, 2000));
+  }
+  lines.push(`— ${senderName}`);
+  const text = lines.join("\n");
+  const html = lines.map((line) => `<p>${esc(line)}</p>`).join("");
+  return { subject: `${subject} — ${senderName}`, text, html };
+}
+
+// --- Dispatcher --------------------------------------------------------------
+
+export interface OutboxListOptions {
+  status?: OutboxStatus;
+  kind?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface FlushOptions {
+  limit?: number;
+  dryRun?: boolean;
+  actorId?: string;
+}
+
+export interface FlushSummary {
+  provider: string;
+  configured: boolean;
+  reason?: string;
+  dryRun: boolean;
+  due: number;
+  claimed: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  pending: number;
+}
+
+/** Admin-facing row: payload is deliberately excluded (guest details). */
+export function publicOutboxRow(row: OutboxRow) {
+  return {
+    id: row.id,
+    reservationId: row.reservation_id,
+    kind: row.kind,
+    toEmail: row.to_email,
+    status: row.status,
+    attempts: row.attempts,
+    lastError: row.last_error,
+    providerMessageId: row.provider_message_id,
+    nextAttemptAt: row.next_attempt_at,
+    createdAt: row.created_at,
+    sentAt: row.sent_at,
+  };
+}
+
+export class EmailOutboxDispatcher {
+  constructor(
+    private readonly pool: Pool,
+    readonly mailer: OutboxMailer,
+    private readonly options: { from?: string; maxAttempts?: number } = {},
+  ) {}
+
+  status(): { provider: string; configured: boolean; reason?: string } {
+    return {
+      provider: this.mailer.provider,
+      configured: this.mailer.configured,
+      ...(this.mailer.configured ? {} : { reason: this.mailer.unavailableReason }),
+    };
+  }
+
+  async list(options: OutboxListOptions = {}) {
+    const limit = Math.min(Math.max(Math.floor(options.limit ?? 50) || 50, 1), 100);
+    const offset = Math.max(Math.floor(options.offset ?? 0) || 0, 0);
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (options.status) {
+      params.push(options.status);
+      where.push(`status = $${params.length}`);
+    }
+    if (options.kind) {
+      params.push(options.kind);
+      where.push(`kind = $${params.length}`);
+    }
+    const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const total = await this.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM email_outbox ${clause}`,
+      params,
+    );
+    const rows = await this.pool.query<OutboxRow>(
+      `SELECT * FROM email_outbox ${clause}
+        ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset],
+    );
+    return {
+      rows: rows.rows.map(publicOutboxRow),
+      total: Number(total.rows[0]?.count ?? 0),
+      limit,
+      offset,
+    };
+  }
+
+  /**
+   * Operator retry: failed/skipped rows go back to pending with attempts
+   * reset; a pending row is simply made due now. Sent/sending rows and
+   * non-dispatchable kinds (auth intents hold no token) are a 409.
+   */
+  async retry(id: string, actorId: string) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<OutboxRow>(
+        `SELECT * FROM email_outbox WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = found.rows[0];
+      if (!row) throw new EmailOutboxError(404, "outbox_row_not_found");
+      if (row.status === "sent" || row.status === "sending") {
+        throw new EmailOutboxError(409, "outbox_row_not_retryable");
+      }
+      if (!DISPATCHABLE_KINDS.includes(row.kind)) {
+        throw new EmailOutboxError(409, "outbox_kind_not_dispatchable");
+      }
+      const updated = await client.query<OutboxRow>(
+        `UPDATE email_outbox
+            SET status = 'pending', next_attempt_at = now(), last_error = '',
+                attempts = CASE WHEN status = 'pending' THEN attempts ELSE 0 END,
+                provider_message_id = NULL, sent_at = NULL
+          WHERE id = $1 RETURNING *`,
+        [id],
+      );
+      await audit(client, actorId, "email_outbox.retried", id, { kind: row.kind });
+      await client.query("COMMIT");
+      return publicOutboxRow(updated.rows[0] as OutboxRow);
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async dueCount(): Promise<number> {
+    const result = await this.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM email_outbox
+        WHERE status = 'pending' AND next_attempt_at <= now()`,
+    );
+    return Number(result.rows[0]?.count ?? 0);
+  }
+
+  private async pendingCount(): Promise<number> {
+    const result = await this.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM email_outbox WHERE status = 'pending'`,
+    );
+    return Number(result.rows[0]?.count ?? 0);
+  }
+
+  /**
+   * Claim due rows (SKIP LOCKED, so concurrent flushes never double-send)
+   * and dispatch them. Dry-run and unconfigured flushes mutate nothing:
+   * rows stay pending and no attempt is consumed.
+   */
+  async flush(options: FlushOptions = {}): Promise<FlushSummary> {
+    const limit = Math.min(Math.max(Math.floor(options.limit ?? 10) || 10, 1), 100);
+    const dryRun = options.dryRun ?? false;
+    const base: FlushSummary = {
+      provider: this.mailer.provider,
+      configured: this.mailer.configured,
+      ...(this.mailer.configured ? {} : { reason: this.mailer.unavailableReason }),
+      dryRun,
+      due: await this.dueCount(),
+      claimed: 0,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      pending: await this.pendingCount(),
+    };
+    if (dryRun || !this.mailer.configured) return base;
+
+    // Recover rows a stopped worker left in 'sending'.
+    await this.pool.query(
+      `UPDATE email_outbox SET status = 'pending'
+        WHERE status = 'sending'
+          AND next_attempt_at < now() - ($1 || ' minutes')::interval`,
+      [String(STUCK_SENDING_MINUTES)],
+    );
+
+    const settingsResult = await this.pool.query<Record<string, unknown>>(
+      `SELECT n.enabled, n.send_request_received, n.send_confirmed,
+              n.send_rejected, n.send_cancelled, n.send_dates_changed,
+              n.sender_name, n.reply_to, b.contact_email
+         FROM notification_settings n
+         LEFT JOIN booking_settings b ON b.id = true
+        WHERE n.id = true`,
+    );
+    const settings = settingsResult.rows[0];
+    const senderName =
+      typeof settings?.sender_name === "string" && settings.sender_name
+        ? settings.sender_name
+        : "Siwa Palace";
+    const replyTo =
+      (typeof settings?.reply_to === "string" && settings.reply_to) ||
+      (typeof settings?.contact_email === "string" && settings.contact_email) ||
+      undefined;
+
+    const claimed = await this.pool.query<OutboxRow>(
+      `UPDATE email_outbox SET status = 'sending', next_attempt_at = now()
+        WHERE id IN (
+          SELECT id FROM email_outbox
+           WHERE status = 'pending' AND next_attempt_at <= now()
+           ORDER BY created_at LIMIT $1
+           FOR UPDATE SKIP LOCKED
+        )
+        RETURNING *`,
+      [limit],
+    );
+
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+    const maxAttempts = this.options.maxAttempts ?? EMAIL_MAX_ATTEMPTS;
+    // UPDATE..RETURNING order is unspecified; dispatch oldest first.
+    const claimedRows = [...claimed.rows].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
+    for (const row of claimedRows) {
+      const flag = SETTING_FLAG[row.kind];
+      const disabled =
+        !settings || settings.enabled !== true || (flag !== undefined && settings[flag] !== true);
+      const rendered = renderOutboxEmail(row.kind, row.payload ?? {}, senderName);
+      if (!rendered || disabled) {
+        await this.pool.query(
+          `UPDATE email_outbox SET status = 'skipped', last_error = $2 WHERE id = $1`,
+          [row.id, rendered ? "disabled_in_notification_settings" : "kind_not_dispatchable"],
+        );
+        skipped += 1;
+        continue;
+      }
+      try {
+        const result = await this.mailer.send({
+          id: row.id,
+          kind: row.kind,
+          to: row.to_email,
+          ...(this.options.from ? { from: this.options.from } : {}),
+          ...(replyTo ? { replyTo } : {}),
+          subject: rendered.subject,
+          text: rendered.text,
+          html: rendered.html,
+        });
+        await this.pool.query(
+          `UPDATE email_outbox
+              SET status = 'sent', sent_at = now(), attempts = attempts + 1,
+                  last_error = '', provider_message_id = $2
+            WHERE id = $1`,
+          [row.id, result.providerMessageId],
+        );
+        sent += 1;
+      } catch (error) {
+        const attempts = row.attempts + 1;
+        const exhausted = attempts >= maxAttempts;
+        const backoffMinutes = Math.min(2 ** attempts, 60);
+        const message =
+          error instanceof EmailNotConfiguredError
+            ? error.reason
+            : error instanceof Error
+              ? error.message.slice(0, 500)
+              : "send_failed";
+        await this.pool.query(
+          `UPDATE email_outbox
+              SET status = $2, attempts = $3, last_error = $4,
+                  next_attempt_at = now() + ($5 || ' minutes')::interval
+            WHERE id = $1`,
+          [row.id, exhausted ? "failed" : "pending", attempts, message, String(backoffMinutes)],
+        );
+        failed += 1;
+      }
+    }
+
+    const summary: FlushSummary = {
+      ...base,
+      claimed: claimed.rows.length,
+      sent,
+      failed,
+      skipped,
+      pending: await this.pendingCount(),
+    };
+    if (options.actorId) {
+      await audit(this.pool, options.actorId, "email_outbox.flushed", null, {
+        claimed: summary.claimed,
+        sent,
+        failed,
+        skipped,
+        provider: this.mailer.provider,
+      });
+    }
+    return summary;
+  }
+}

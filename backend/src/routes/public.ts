@@ -1,0 +1,120 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { consumeRateLimit, deny } from "../identity.js";
+import type { RouteContext } from "./context.js";
+
+const contactSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  phone: z.string().trim().max(30).default(""),
+  subject: z.string().trim().min(3).max(120),
+  message: z.string().trim().min(10).max(2000),
+  captchaToken: z.string().min(1).max(4096),
+  clientRequestId: z.string().uuid().optional(),
+});
+
+/**
+ * Public projections only (U07): published content, visible gallery, active
+ * rooms/plans. Draft/private rows and internal columns never leave here.
+ */
+export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  app.get("/api/public/site", async () => {
+    const [content, faqs, gallery, settings] = await Promise.all([
+      ctx.pool.query(
+        `SELECT key, title, body, sort_order FROM site_content
+          WHERE status = 'published' ORDER BY sort_order, key`,
+      ),
+      ctx.pool.query(
+        `SELECT id, question, answer, sort_order FROM faqs
+          WHERE status = 'published' ORDER BY sort_order, id`,
+      ),
+      ctx.pool.query(
+        `SELECT id, url, storage_object_id, type, category, caption, alt,
+                sort_order, is_placeholder
+           FROM gallery_items WHERE visible = true ORDER BY sort_order, id`,
+      ),
+      ctx.pool.query(
+        `SELECT display_rates, deposit_percent, children_enabled,
+                max_occupancy_per_room, contact_address, contact_map_url,
+                cancellation_policy
+           FROM site_settings WHERE id = true`,
+      ),
+    ]);
+    return {
+      content: content.rows,
+      faqs: faqs.rows,
+      // Stored media is private: visible gallery rows get a fresh
+      // short-lived signed URL per response, never a permanent link.
+      gallery: gallery.rows.map((item: Record<string, unknown>) => ({
+        ...item,
+        url: item.storage_object_id
+          ? ctx.storage.signPath(String(item.storage_object_id))
+          : ctx.storage.resolvePublicUrl(item.url),
+      })),
+      settings: settings.rows[0] ?? null,
+    };
+  });
+
+  app.get("/api/public/rooms", async () => {
+    const categories = await ctx.pool.query(
+      `SELECT id, name, description, max_occupancy, beds, amenities, photos, sort_order
+         FROM room_categories WHERE active = true ORDER BY sort_order, id`,
+    );
+    const plans = await ctx.pool.query(
+      `SELECT id, category_id, name, nightly_rate_minor, cancellation, payment,
+              deposit_percent, min_nights, max_nights, seasonal_rates
+         FROM rate_plans WHERE active = true ORDER BY id`,
+    );
+    const settings = await ctx.pool.query(
+      `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
+              hold_minutes, check_in_time, check_out_time, contact_email, contact_phone
+         FROM booking_settings WHERE id = true`,
+    );
+    return {
+      categories: categories.rows.map((category) => ({
+        ...category,
+        photos: Array.isArray(category.photos)
+          ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
+          : category.photos,
+        ratePlans: plans.rows.filter((plan) => plan.category_id === category.id),
+      })),
+      bookingSettings: settings.rows[0] ?? null,
+    };
+  });
+
+  app.post("/api/public/contact", async (req, reply) => {
+    const parsed = contactSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_contact_message");
+    // Fail closed: without a configured verifier, public submissions are
+    // refused rather than accepted unprotected (Turnstile gate, U12).
+    if (!ctx.captchaVerifier) return deny(reply, 503, "captcha_not_configured");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `contact:${req.ip}:${parsed.data.email}`,
+      5,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const captchaOk = await ctx
+      .captchaVerifier(parsed.data.captchaToken, req.ip)
+      .catch(() => false);
+    if (!captchaOk) return deny(reply, 403, "captcha_failed");
+    const inserted = await ctx.pool.query<{ id: string }>(
+      `INSERT INTO contact_messages (name, email, phone, subject, message, client_request_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (client_request_id) DO NOTHING
+       RETURNING id`,
+      [
+        parsed.data.name,
+        parsed.data.email,
+        parsed.data.phone,
+        parsed.data.subject,
+        parsed.data.message,
+        parsed.data.clientRequestId ?? null,
+      ],
+    );
+    return reply
+      .code(inserted.rows[0] ? 201 : 200)
+      .send({ ok: true, id: inserted.rows[0]?.id ?? null });
+  });
+}

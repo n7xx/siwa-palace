@@ -1,7 +1,7 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy, ownerLabel } from "@/lib/interface-copy";
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
-import { usePriceDisplay } from '@/lib/use-price-display';
+import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,14 +23,27 @@ import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { useCopy } from "@/lib/site-copy";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Users, Minus, Plus, Search, BedDouble, CalendarCheck2, ArrowUpRight, ChevronDown } from "lucide-react";
+import {
+  Users,
+  Minus,
+  Plus,
+  Search,
+  BedDouble,
+  CalendarCheck2,
+  ArrowUpRight,
+  ChevronDown,
+} from "lucide-react";
 
 export const Route = createFileRoute("/book/")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
       { title: "Book a stay — Siwa Palace" },
-      { name: "description", content: "Search availability and book a stay at Siwa Palace, Siwa Oasis. Development version — local data only." },
+      {
+        name: "description",
+        content:
+          "Search availability and book a stay at Siwa Palace, Siwa Oasis. Development version — local data only.",
+      },
       { property: "og:title", content: "Book a stay — Siwa Palace" },
       { property: "og:description", content: "Search availability at Siwa Palace, Siwa Oasis." },
       { property: "og:type", content: "website" },
@@ -40,14 +53,48 @@ export const Route = createFileRoute("/book/")({
   component: BookPage,
 });
 
-function GuestStepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+function GuestStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
   return (
     <div className="flex items-center justify-between gap-6 py-3">
       <span className="text-sm">{label}</span>
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" className="size-9 rounded-full" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`${label} −`}><Minus className="size-4" aria-hidden /></Button>
-        <span className="w-6 text-center font-display text-lg" aria-live="polite">{value}</span>
-        <Button type="button" variant="outline" size="icon" className="size-9 rounded-full" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`${label} +`}><Plus className="size-4" aria-hidden /></Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-9 rounded-full"
+          disabled={value <= min}
+          onClick={() => onChange(value - 1)}
+          aria-label={`${label} −`}
+        >
+          <Minus className="size-4" aria-hidden />
+        </Button>
+        <span className="w-6 text-center font-display text-lg" aria-live="polite">
+          {value}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-9 rounded-full"
+          disabled={value >= max}
+          onClick={() => onChange(value + 1)}
+          aria-label={`${label} +`}
+        >
+          <Plus className="size-4" aria-hidden />
+        </Button>
       </div>
     </div>
   );
@@ -86,7 +133,11 @@ function BookPage() {
 
   useEffect(() => {
     if (datesEdited || s.checkIn || s.checkOut) return;
-    setF(previous => ({ ...previous, checkIn: suggestedStay?.checkIn ?? "", checkOut: suggestedStay?.checkOut ?? "" }));
+    setF((previous) => ({
+      ...previous,
+      checkIn: suggestedStay?.checkIn ?? "",
+      checkOut: suggestedStay?.checkOut ?? "",
+    }));
     setSearched(!!suggestedStay);
   }, [suggestedStay, datesEdited, s.checkIn, s.checkOut]);
 
@@ -103,7 +154,13 @@ function BookPage() {
       setSearched(true);
       navigate({
         to: "/book",
-        search: { checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children, rooms: f.rooms },
+        search: {
+          checkIn: f.checkIn,
+          checkOut: f.checkOut,
+          adults: f.adults,
+          children: f.children,
+          rooms: f.rooms,
+        },
         replace: true,
       });
     }
@@ -118,15 +175,35 @@ function BookPage() {
       .map((cat) => {
         const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && p.active);
         const cheapest = plans
-          .map((p) => quote({ category: cat, ratePlan: p, checkIn: f.checkIn, checkOut: f.checkOut, rooms: f.rooms, adults: f.adults, children: f.children, taxPercent: data.settings.taxPercent, serviceFeeMinor: data.settings.serviceFeeMinor }))
+          .map((p) =>
+            quote({
+              category: cat,
+              ratePlan: p,
+              checkIn: f.checkIn,
+              checkOut: f.checkOut,
+              rooms: f.rooms,
+              adults: f.adults,
+              children: f.children,
+              taxPercent: data.settings.taxPercent,
+              serviceFeeMinor: data.settings.serviceFeeMinor,
+            }),
+          )
           .filter((q) => q.ok)
           .sort((a, b) => (a.ok && b.ok ? a.price.totalMinor - b.price.totalMinor : 0))[0];
         const available = categoryAvailability(data, cat.id, f.checkIn, f.checkOut);
         return { cat, plans, cheapest, available };
       })
-      .filter((r): r is typeof r & { cheapest: Extract<ReturnType<typeof quote>, { ok: true }> } => r.available >= f.rooms && r.plans.length > 0 && r.cheapest?.ok === true)
+      .filter(
+        (r): r is typeof r & { cheapest: Extract<ReturnType<typeof quote>, { ok: true }> } =>
+          r.available >= f.rooms && r.plans.length > 0 && r.cheapest?.ok === true,
+      )
       .filter((r) => !catFilter || r.cat.id === catFilter)
-      .filter((r) => !maxPrice || (r.cheapest.ok && (convert(r.cheapest.price.totalMinor / nights) ?? Infinity) <= maxPrice * 100))
+      .filter(
+        (r) =>
+          !maxPrice ||
+          (r.cheapest.ok &&
+            (convert(r.cheapest.price.totalMinor / nights) ?? Infinity) <= maxPrice * 100),
+      )
       .filter((r) => r.cat.maxOccupancy * f.rooms >= f.adults + f.children)
       .sort((a, b) => {
         if (sort === "capacity") return b.cat.maxOccupancy - a.cat.maxOccupancy;
@@ -136,53 +213,129 @@ function BookPage() {
       });
   }, [searched, valid, data, f, catFilter, maxPrice, sort, nights, currency, convert]);
 
-  const field = "w-auto rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
-  const label = "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
+  const field =
+    "w-auto rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
+  const label =
+    "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
   const guestSummary = `${f.adults} ${bc("bk.search.adults")} · ${f.children} ${bc("bk.search.children")} · ${f.rooms} ${bc("bk.search.rooms")}`;
 
   return (
     <PageShell>
       <section className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
-        <h1 className="mb-3 font-display text-4xl md:text-5xl">{bc('bk.search.title')}</h1>
+        <h1 className="mb-3 font-display text-4xl md:text-5xl">{bc("bk.search.title")}</h1>
         {/* Search bar — one connected strip, like the big booking sites */}
-        <form onSubmit={submit} noValidate className="stay-search rounded-lg border border-copper/50 bg-card">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="stay-search rounded-lg border border-copper/50 bg-card"
+        >
           <div className="grid gap-px overflow-hidden rounded-md bg-border sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
             <div className="bg-card p-3.5 [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-0 [&_button]:hover:bg-transparent">
-              <label className={label} htmlFor="b-in"><CalendarCheck2 className="size-3.5 text-copper" aria-hidden />{bc("bk.search.checkIn")}</label>
-              <StayDatePicker id="b-in" label={bc("bk.search.checkIn")} min={todayISO()} value={f.checkIn} onChange={(checkIn) => { setDatesEdited(true); setF((p) => ({ ...p, checkIn })); }} />
+              <label className={label} htmlFor="b-in">
+                <CalendarCheck2 className="size-3.5 text-copper" aria-hidden />
+                {bc("bk.search.checkIn")}
+              </label>
+              <StayDatePicker
+                id="b-in"
+                label={bc("bk.search.checkIn")}
+                min={todayISO()}
+                value={f.checkIn}
+                onChange={(checkIn) => {
+                  setDatesEdited(true);
+                  setF((p) => ({ ...p, checkIn }));
+                }}
+              />
             </div>
             <div className="bg-card p-3.5 [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-0 [&_button]:hover:bg-transparent">
-              <label className={label} htmlFor="b-out"><CalendarCheck2 className="size-3.5 text-copper" aria-hidden />{bc("bk.search.checkOut")}</label>
-              <StayDatePicker id="b-out" label={bc("bk.search.checkOut")} min={f.checkIn || todayISO()} value={f.checkOut} onChange={(checkOut) => { setDatesEdited(true); setF((p) => ({ ...p, checkOut })); }} />
+              <label className={label} htmlFor="b-out">
+                <CalendarCheck2 className="size-3.5 text-copper" aria-hidden />
+                {bc("bk.search.checkOut")}
+              </label>
+              <StayDatePicker
+                id="b-out"
+                label={bc("bk.search.checkOut")}
+                min={f.checkIn || todayISO()}
+                value={f.checkOut}
+                onChange={(checkOut) => {
+                  setDatesEdited(true);
+                  setF((p) => ({ ...p, checkOut }));
+                }}
+              />
             </div>
             <div className="bg-card p-3.5">
-              <span className={label}><Users className="size-3.5 text-copper" aria-hidden />{bc("bk.search.guests")}</span>
+              <span className={label}>
+                <Users className="size-3.5 text-copper" aria-hidden />
+                {bc("bk.search.guests")}
+              </span>
               <Popover open={guestsOpen} onOpenChange={setGuestsOpen}>
                 <PopoverTrigger asChild>
-                  <Button type="button" variant="outline" aria-label={bc("bk.search.guests")}
-                    className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-0 bg-transparent px-0 text-start text-sm font-normal shadow-none hover:bg-transparent">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={bc("bk.search.guests")}
+                    className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-0 bg-transparent px-0 text-start text-sm font-normal shadow-none hover:bg-transparent"
+                  >
                     <span className="truncate">{guestSummary}</span>
                     <ChevronDown className="size-4 shrink-0 text-copper" aria-hidden />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border-border bg-card p-4 text-card-foreground shadow-lg">
-                  <GuestStepper label={bc("bk.search.adults")} value={f.adults} min={1} max={30} onChange={(adults) => setF((p) => ({ ...p, adults }))} />
-                  <GuestStepper label={bc("bk.search.children")} value={f.children} min={0} max={10} onChange={(children) => setF((p) => ({ ...p, children }))} />
-                  <GuestStepper label={bc("bk.search.rooms")} value={f.rooms} min={1} max={10} onChange={(rooms) => setF((p) => ({ ...p, rooms }))} />
-                  <Button type="button" variant="hospitality" className="mt-2 w-full" onClick={() => setGuestsOpen(false)}>{bc("bk.search.submit")}</Button>
+                <PopoverContent
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border-border bg-card p-4 text-card-foreground shadow-lg"
+                >
+                  <GuestStepper
+                    label={bc("bk.search.adults")}
+                    value={f.adults}
+                    min={1}
+                    max={30}
+                    onChange={(adults) => setF((p) => ({ ...p, adults }))}
+                  />
+                  <GuestStepper
+                    label={bc("bk.search.children")}
+                    value={f.children}
+                    min={0}
+                    max={10}
+                    onChange={(children) => setF((p) => ({ ...p, children }))}
+                  />
+                  <GuestStepper
+                    label={bc("bk.search.rooms")}
+                    value={f.rooms}
+                    min={1}
+                    max={10}
+                    onChange={(rooms) => setF((p) => ({ ...p, rooms }))}
+                  />
+                  <Button
+                    type="button"
+                    variant="hospitality"
+                    className="mt-2 w-full"
+                    onClick={() => setGuestsOpen(false)}
+                  >
+                    {bc("bk.search.submit")}
+                  </Button>
                 </PopoverContent>
               </Popover>
             </div>
             <div className="flex bg-card p-3.5 sm:col-span-2 lg:col-span-1">
-              <Button type="submit" variant="hospitality" className="h-auto min-h-14 w-full min-w-0 gap-2 whitespace-normal px-6 py-3 text-base font-semibold lg:w-auto lg:min-w-40">
+              <Button
+                type="submit"
+                variant="hospitality"
+                className="h-auto min-h-14 w-full min-w-0 gap-2 whitespace-normal px-6 py-3 text-base font-semibold lg:w-auto lg:min-w-40"
+              >
                 <Search className="size-5 shrink-0" aria-hidden />
                 {bc("bk.search.submit")}
               </Button>
             </div>
           </div>
           {errors.length > 0 && (
-            <ul role="alert" className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive">
-              {errors.map((x) => <li key={x}>{x}</li>)}
+            <ul
+              role="alert"
+              className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive"
+            >
+              {errors.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
             </ul>
           )}
         </form>
@@ -190,14 +343,45 @@ function BookPage() {
         {searched && valid && (
           <div className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h2 className="font-display text-2xl">{bc("bk.results.title")} · {nights} {bc("bk.results.nights")}</h2>
+              <h2 className="font-display text-2xl">
+                {bc("bk.results.title")} · {nights} {bc("bk.results.nights")}
+              </h2>
               <div className="flex flex-wrap gap-3">
-                <select aria-label={bc("bk.results.category")} value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className={field + " !mt-0 w-auto"}>
+                <select
+                  aria-label={bc("bk.results.category")}
+                  value={catFilter}
+                  onChange={(e) => setCatFilter(e.target.value)}
+                  className={field + " !mt-0 w-auto"}
+                >
                   <option value="">{bc("bk.results.category")}: —</option>
-                  {data.categories.filter((c) => c.active && data.rooms.some((r) => r.categoryId === c.id && r.active) && data.ratePlans.some((p) => p.categoryId === c.id && p.active)).map((c) => <option key={c.id} value={c.id}>{pick(c.name, lang)}</option>)}
+                  {data.categories
+                    .filter(
+                      (c) =>
+                        c.active &&
+                        data.rooms.some((r) => r.categoryId === c.id && r.active) &&
+                        data.ratePlans.some((p) => p.categoryId === c.id && p.active),
+                    )
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {pick(c.name, lang)}
+                      </option>
+                    ))}
                 </select>
-                <input aria-label={bc("bk.results.maxPrice")} type="number" min={0} placeholder={bc("bk.results.maxPrice") + " (" + currency + ")"} value={maxPrice || ""} onChange={(e) => setMaxPrice(Number(e.target.value))} className={field + " !mt-0 w-36"} />
-                <select aria-label={bc("bk.results.sort")} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={field + " !mt-0 w-auto"}>
+                <input
+                  aria-label={bc("bk.results.maxPrice")}
+                  type="number"
+                  min={0}
+                  placeholder={bc("bk.results.maxPrice") + " (" + currency + ")"}
+                  value={maxPrice || ""}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  className={field + " !mt-0 w-36"}
+                />
+                <select
+                  aria-label={bc("bk.results.sort")}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as typeof sort)}
+                  className={field + " !mt-0 w-auto"}
+                >
                   <option value="priceAsc">{bc("bk.results.sortPriceAsc")}</option>
                   <option value="priceDesc">{bc("bk.results.sortPriceDesc")}</option>
                   <option value="capacity">{bc("bk.results.sortCapacity")}</option>
@@ -206,60 +390,145 @@ function BookPage() {
             </div>
 
             {data.categories.length === 0 ? (
-              <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">{bc("bk.results.noInventory")}</p>
+              <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
+                {bc("bk.results.noInventory")}
+              </p>
             ) : results.length === 0 ? (
-              <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">{bc("bk.results.none")}</p>
+              <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
+                {bc("bk.results.none")}
+              </p>
             ) : (
               <ul className="mt-6 space-y-5">
                 {results.map(({ cat, cheapest, available }) => {
-                  const reference = roomReferencePhotos(cat.maxOccupancy <= 1 ? "single" : cat.maxOccupancy === 2 ? "double" : "triple")[0];
-                  const realPhoto = cat.photos.map(url => classifyPersistedMedia(url, false)).find(media => media.url && !media.isPlaceholder)?.url;
+                  const reference = roomReferencePhotos(
+                    cat.maxOccupancy <= 1 ? "single" : cat.maxOccupancy === 2 ? "double" : "triple",
+                  )[0];
+                  const realPhoto = cat.photos
+                    .map((url) => classifyPersistedMedia(url, false))
+                    .find((media) => media.url && !media.isPlaceholder)?.url;
                   const photo = realPhoto || reference?.url;
                   return (
-                    <li key={cat.id} className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow">
+                    <li
+                      key={cat.id}
+                      className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
+                    >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <RoomPhotoLink to="/book/room/$categoryId" params={{ categoryId: cat.id }} search={{ checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children, rooms: f.rooms }} name={pick(cat.name, lang)} hasRealPhoto={!!realPhoto} className="group relative min-h-52 overflow-hidden bg-secondary">
-                          {photo && <img src={photo} alt={realPhoto ? pick(cat.name, lang) : ""} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />}
-                          {!realPhoto && <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">{siteCopy("room.photoBadge")}</span>}
+                        <RoomPhotoLink
+                          to="/book/room/$categoryId"
+                          params={{ categoryId: cat.id }}
+                          search={{
+                            checkIn: f.checkIn,
+                            checkOut: f.checkOut,
+                            adults: f.adults,
+                            children: f.children,
+                            rooms: f.rooms,
+                          }}
+                          name={pick(cat.name, lang)}
+                          hasRealPhoto={!!realPhoto}
+                          className="group relative min-h-52 overflow-hidden bg-secondary"
+                        >
+                          {photo && (
+                            <img
+                              src={photo}
+                              alt={realPhoto ? pick(cat.name, lang) : ""}
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+                            />
+                          )}
+                          {!realPhoto && (
+                            <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">
+                              {siteCopy("room.photoBadge")}
+                            </span>
+                          )}
                         </RoomPhotoLink>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-display text-2xl lg:text-3xl">{pick(cat.name, lang)}</h3>
-                              {cat.sample && <span className="rounded-md border border-primary/20 bg-secondary/45 px-2 py-1 text-[10px] font-medium uppercase text-primary">{bc("bk.results.sample")}</span>}
+                              <h3 className="font-display text-2xl lg:text-3xl">
+                                {pick(cat.name, lang)}
+                              </h3>
+                              {cat.sample && (
+                                <span className="rounded-md border border-primary/20 bg-secondary/45 px-2 py-1 text-[10px] font-medium uppercase text-primary">
+                                  {bc("bk.results.sample")}
+                                </span>
+                              )}
                             </div>
-                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{pick(cat.description, lang)}</p>
+                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                              {pick(cat.description, lang)}
+                            </p>
                             <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                               <BedDouble className="size-4 shrink-0 text-copper" aria-hidden />
-                              {[ownerLabel(lang, cat.beds), `≤ ${cat.maxOccupancy}`, ...cat.amenities.map(a => ownerLabel(lang, a))].filter(Boolean).join(" · ")}
+                              {[
+                                ownerLabel(lang, cat.beds),
+                                `≤ ${cat.maxOccupancy}`,
+                                ...cat.amenities.map((a) => ownerLabel(lang, a)),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </p>
-                            <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary"><span className="size-1.5 rounded-full bg-primary" aria-hidden />{available} {bc("bk.results.available")}</p>
+                            <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
+                              <span className="size-1.5 rounded-full bg-primary" aria-hidden />
+                              {available} {bc("bk.results.available")}
+                            </p>
                           </div>
                           <div className="flex flex-col items-start justify-between gap-5 border-t border-border pt-4 lg:items-end lg:border-t-0 lg:border-s lg:ps-5 lg:pt-0">
                             {cheapest.ok && (
                               <div className="lg:text-end">
-                                <p className="text-xs leading-relaxed text-muted-foreground">{bc("bk.results.from")} {price(Math.round(cheapest.price.totalMinor / nights))} {bc("bk.results.perNight")}</p>
-                                <p className="mt-2 font-display text-3xl">{price(cheapest.price.totalMinor)}</p>
-                                <p className="mt-1 text-xs text-muted-foreground">{bc("bk.results.total")} · {nights} {bc("bk.results.nights")}</p>
+                                <p className="text-xs leading-relaxed text-muted-foreground">
+                                  {bc("bk.results.from")}{" "}
+                                  {price(Math.round(cheapest.price.totalMinor / nights))}{" "}
+                                  {bc("bk.results.perNight")}
+                                </p>
+                                <p className="mt-2 font-display text-3xl">
+                                  {price(cheapest.price.totalMinor)}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {bc("bk.results.total")} · {nights} {bc("bk.results.nights")}
+                                </p>
                               </div>
                             )}
-                            <Button asChild variant="hospitality" className="h-auto min-h-12 w-full justify-between whitespace-normal px-4 py-3 text-sm font-medium">
+                            <Button
+                              asChild
+                              variant="hospitality"
+                              className="h-auto min-h-12 w-full justify-between whitespace-normal px-4 py-3 text-sm font-medium"
+                            >
                               <Link
                                 to="/book/room/$categoryId"
                                 params={{ categoryId: cat.id }}
-                                search={{ checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children, rooms: f.rooms }}
+                                search={{
+                                  checkIn: f.checkIn,
+                                  checkOut: f.checkOut,
+                                  adults: f.adults,
+                                  children: f.children,
+                                  rooms: f.rooms,
+                                }}
                               >
-                                {bc("bk.results.seeAvailability")}<ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
+                                {bc("bk.results.seeAvailability")}
+                                <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
                               </Link>
                             </Button>
                           </div>
                         </div>
                       </div>
                       <details className="group/calendar border-t border-border">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-primary transition-colors hover:bg-secondary/20 lg:px-6"><span className="flex items-center gap-2"><CalendarCheck2 aria-hidden className="size-4" />{bc("bk.results.seeAvailability")}</span><ChevronDown aria-hidden className="size-4 transition-transform group-open/calendar:rotate-180" /></summary>
-                      <div className="px-5 pb-5 lg:px-6">
-                        <RoomAvailabilityCalendar categoryId={cat.id} rooms={f.rooms} adults={f.adults} children={f.children} />
-                      </div>
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-primary transition-colors hover:bg-secondary/20 lg:px-6">
+                          <span className="flex items-center gap-2">
+                            <CalendarCheck2 aria-hidden className="size-4" />
+                            {bc("bk.results.seeAvailability")}
+                          </span>
+                          <ChevronDown
+                            aria-hidden
+                            className="size-4 transition-transform group-open/calendar:rotate-180"
+                          />
+                        </summary>
+                        <div className="px-5 pb-5 lg:px-6">
+                          <RoomAvailabilityCalendar
+                            categoryId={cat.id}
+                            rooms={f.rooms}
+                            adults={f.adults}
+                            children={f.children}
+                          />
+                        </div>
                       </details>
                     </li>
                   );

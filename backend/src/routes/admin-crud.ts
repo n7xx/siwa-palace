@@ -1,0 +1,997 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { audit, deny, requireAdmin, requireStaff, type Identity } from "../identity.js";
+import { parseStorageRef } from "../storage.js";
+import type { RouteContext } from "./context.js";
+
+/**
+ * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
+ * settings, payments) plus dashboard reads. Authorization follows the house
+ * rule: staff manage reservations, inventory blocks, and messages; catalog
+ * rows (room categories, physical rooms, rate plans) and payments are
+ * staff-readable so the staff dashboard can render inventory and balances,
+ * but every write to them stays admin-only, as does everything else. Every
+ * write is allowlist-column, zod-strict, audited, and emits an SSE
+ * invalidation through the domain_events triggers.
+ */
+
+const localized = z
+  .record(z.string().min(2).max(16), z.string().max(4000))
+  .refine((value) => Object.keys(value).length <= 50, "too many locales");
+const shortText = (max: number) => z.string().trim().max(max);
+const idText = z.string().trim().min(1).max(128);
+const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const mediaRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine(
+    (value) => parseStorageRef(value) !== null || /^https:\/\//.test(value),
+    "must be a storage:// reference or an https URL",
+  );
+
+const roomCategorySchema = z
+  .object({
+    name: localized.default({}),
+    description: localized.default({}),
+    maxOccupancy: z.number().int().min(1).max(20).default(2),
+    beds: shortText(200).default(""),
+    amenities: z.array(shortText(120)).max(100).default([]),
+    photos: z.array(mediaRef).max(100).default([]),
+    active: z.boolean().default(true),
+    sortOrder: z.number().int().min(-10000).max(10000).default(0),
+  })
+  .strict();
+
+const physicalRoomSchema = z
+  .object({
+    categoryId: idText,
+    label: shortText(120).default(""),
+    status: z.enum(["in_service", "maintenance", "out_of_service"]).default("in_service"),
+    notes: shortText(500).default(""),
+    active: z.boolean().default(true),
+  })
+  .strict();
+
+const seasonalRate = z
+  .object({
+    start: dateText,
+    end: dateText,
+    nightlyRateMinor: z.number().int().positive().max(1_000_000_000_000),
+  })
+  .strict()
+  .refine((value) => value.end > value.start, "season end must be after start");
+
+const ratePlanSchema = z
+  .object({
+    categoryId: idText,
+    name: localized.default({}),
+    nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+    cancellation: z.enum(["flexible", "non_refundable"]).default("flexible"),
+    payment: z.enum(["pay_at_property", "deposit", "full_prepay"]).default("pay_at_property"),
+    depositPercent: z.number().min(0).max(100).default(0),
+    minNights: z.number().int().min(1).max(60).default(1),
+    maxNights: z.number().int().min(1).max(60).default(60),
+    seasonalRates: z.array(seasonalRate).max(50).default([]),
+    active: z.boolean().default(true),
+  })
+  .strict()
+  .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
+  .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
+  .refine(
+    (value) => value.payment !== "deposit" || value.depositPercent > 0,
+    "deposit plan needs a deposit percent",
+  );
+
+const inventoryBlockSchema = z
+  .object({
+    roomId: idText,
+    startDate: dateText,
+    endDate: dateText,
+    reason: shortText(300).default(""),
+  })
+  .strict()
+  .refine((value) => value.endDate > value.startDate, "endDate must be after startDate");
+
+const contentStatus = z.enum(["draft", "needs_verification", "approved", "published"]);
+const siteContentSchema = z
+  .object({
+    key: z.string().trim().min(1).max(120),
+    title: localized.default({}),
+    body: localized.default({}),
+    status: contentStatus.default("draft"),
+    sortOrder: z.number().int().min(-10000).max(10000).default(0),
+  })
+  .strict();
+
+const faqSchema = z
+  .object({
+    question: localized.default({}),
+    answer: localized.default({}),
+    status: contentStatus.default("draft"),
+    sortOrder: z.number().int().min(-10000).max(10000).default(0),
+  })
+  .strict();
+
+const galleryItemSchema = z
+  .object({
+    url: mediaRef.optional(),
+    storageObjectId: z.string().uuid().optional(),
+    type: z.enum(["image", "video"]).default("image"),
+    category: shortText(60).default("property"),
+    caption: localized.default({}),
+    alt: shortText(300).default(""),
+    visible: z.boolean().default(true),
+    sortOrder: z.number().int().min(-10000).max(10000).default(0),
+    isPlaceholder: z.boolean().default(false),
+  })
+  .strict()
+  .refine((value) => Boolean(value.url) !== Boolean(value.storageObjectId), {
+    message: "exactly one of url or storageObjectId is required",
+  });
+
+interface Resource {
+  path: string;
+  table: string;
+  auditName: string;
+  /** Staff may read and write (inventory blocks). */
+  staff?: boolean;
+  /** Staff may read list/detail; writes remain admin-only. */
+  staffRead?: boolean;
+  createSchema: z.ZodType<Record<string, unknown>>;
+  columns: Record<string, string>;
+  filters?: Record<string, string>;
+  orderBy: string;
+  /** Extra columns set server-side on insert (never from the client). */
+  insertExtra?: (identity: Identity, data: Record<string, unknown>) => Record<string, unknown>;
+  /** Transform validated data before insert/update (e.g. gallery storage ref). */
+  prepare?: (
+    ctx: RouteContext,
+    data: Record<string, unknown>,
+    existing: Record<string, unknown> | null,
+  ) => Promise<Record<string, unknown>>;
+  /** Pre-write conflict check; return an error code to reject with 409. */
+  conflictCheck?: (
+    ctx: RouteContext,
+    data: Record<string, unknown>,
+    existingId: string | null,
+  ) => Promise<string | null>;
+}
+
+const RESOURCES: Resource[] = [
+  {
+    path: "room-categories",
+    table: "room_categories",
+    auditName: "room_category",
+    staffRead: true,
+    createSchema: roomCategorySchema,
+    columns: {
+      name: "name",
+      description: "description",
+      maxOccupancy: "max_occupancy",
+      beds: "beds",
+      amenities: "amenities",
+      photos: "photos",
+      active: "active",
+      sortOrder: "sort_order",
+    },
+    filters: { active: "active" },
+    orderBy: "sort_order, id",
+  },
+  {
+    path: "physical-rooms",
+    table: "physical_rooms",
+    auditName: "physical_room",
+    staffRead: true,
+    createSchema: physicalRoomSchema,
+    columns: {
+      categoryId: "category_id",
+      label: "label",
+      status: "status",
+      notes: "notes",
+      active: "active",
+    },
+    filters: { categoryId: "category_id", status: "status", active: "active" },
+    orderBy: "label, id",
+  },
+  {
+    path: "rate-plans",
+    table: "rate_plans",
+    auditName: "rate_plan",
+    staffRead: true,
+    createSchema: ratePlanSchema,
+    columns: {
+      categoryId: "category_id",
+      name: "name",
+      nightlyRateMinor: "nightly_rate_minor",
+      cancellation: "cancellation",
+      payment: "payment",
+      depositPercent: "deposit_percent",
+      minNights: "min_nights",
+      maxNights: "max_nights",
+      seasonalRates: "seasonal_rates",
+      active: "active",
+    },
+    filters: { categoryId: "category_id", active: "active" },
+    orderBy: "id",
+  },
+  {
+    path: "inventory-blocks",
+    table: "inventory_blocks",
+    auditName: "inventory_block",
+    staff: true,
+    createSchema: inventoryBlockSchema,
+    columns: {
+      roomId: "room_id",
+      startDate: "start_date",
+      endDate: "end_date",
+      reason: "reason",
+    },
+    filters: { roomId: "room_id" },
+    orderBy: "start_date, id",
+    insertExtra: (identity) => ({ created_by: identity.userId }),
+    conflictCheck: async (ctx, data, existingId) => {
+      const overlap = await ctx.pool.query(
+        `SELECT 1 FROM inventory_blocks
+          WHERE room_id = $1 AND start_date < $3 AND end_date > $2
+            AND ($4::text IS NULL OR id <> $4) LIMIT 1`,
+        [data.roomId, data.startDate, data.endDate, existingId],
+      );
+      return overlap.rowCount ? "inventory_block_overlap" : null;
+    },
+  },
+  {
+    path: "site-content",
+    table: "site_content",
+    auditName: "site_content",
+    createSchema: siteContentSchema,
+    columns: {
+      key: "key",
+      title: "title",
+      body: "body",
+      status: "status",
+      sortOrder: "sort_order",
+    },
+    filters: { status: "status", key: "key" },
+    orderBy: "sort_order, key",
+  },
+  {
+    path: "faqs",
+    table: "faqs",
+    auditName: "faq",
+    createSchema: faqSchema,
+    columns: {
+      question: "question",
+      answer: "answer",
+      status: "status",
+      sortOrder: "sort_order",
+    },
+    filters: { status: "status" },
+    orderBy: "sort_order, id",
+  },
+  {
+    path: "gallery-items",
+    table: "gallery_items",
+    auditName: "gallery_item",
+    createSchema: galleryItemSchema,
+    columns: {
+      url: "url",
+      storageObjectId: "storage_object_id",
+      type: "type",
+      category: "category",
+      caption: "caption",
+      alt: "alt",
+      visible: "visible",
+      sortOrder: "sort_order",
+      isPlaceholder: "is_placeholder",
+    },
+    filters: { visible: "visible", category: "category", type: "type" },
+    orderBy: "sort_order, id",
+    prepare: async (ctx, data) => {
+      const next = { ...data };
+      const storageId =
+        (typeof next.storageObjectId === "string" ? next.storageObjectId : null) ??
+        parseStorageRef(next.url);
+      if (storageId) {
+        const object = await ctx.storage.getObject(storageId.toLowerCase());
+        if (!object) throw Object.assign(new Error("storage_object_not_found"), { status: 409 });
+        next.storageObjectId = object.id;
+        next.url = `storage://${object.id}`;
+      } else if (typeof next.url === "string") {
+        next.storageObjectId = null;
+      }
+      return next;
+    },
+  },
+];
+
+function pgErrorStatus(error: unknown): { status: number; code: string } | null {
+  const code = (error as { code?: string }).code;
+  const message = (error as Error).message ?? "";
+  if (code === "23505") return { status: 409, code: "conflict_unique" };
+  if (code === "23503" || code === "23001") return { status: 409, code: "conflict_reference" };
+  if (code === "23514" || code === "23P01") return { status: 409, code: "conflict_constraint" };
+  if (code === "22P02") return { status: 400, code: "invalid_id" };
+  if (/invalid_seasons|overlapping_seasons/.test(message)) {
+    return { status: 400, code: "invalid_seasons" };
+  }
+  const status = (error as { status?: number }).status;
+  if (status) return { status, code: message };
+  return null;
+}
+
+function pagination(req: FastifyRequest): { limit: number; offset: number } {
+  const query = req.query as { limit?: string; offset?: string };
+  return {
+    limit: Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 100),
+    offset: Math.max(Number(query.offset ?? 0) || 0, 0),
+  };
+}
+
+async function guard(
+  ctx: RouteContext,
+  resource: Resource,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  return resource.staff
+    ? requireStaff(ctx.auth, ctx.pool, req, reply)
+    : requireAdmin(ctx.auth, ctx.pool, req, reply);
+}
+
+/** Read guard: staffRead resources open list/detail to staff, never writes. */
+async function readGuard(
+  ctx: RouteContext,
+  resource: Resource,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  return resource.staff || resource.staffRead
+    ? requireStaff(ctx.auth, ctx.pool, req, reply)
+    : requireAdmin(ctx.auth, ctx.pool, req, reply);
+}
+
+function toRow(resource: Resource, data: Record<string, unknown>): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  for (const [field, column] of Object.entries(resource.columns)) {
+    if (data[field] !== undefined) {
+      const value = data[field];
+      // jsonb columns need explicit JSON text; text[] columns (amenities,
+      // photos) take a JS array. seasonal_rates is jsonb holding an array.
+      row[column] =
+        field === "seasonalRates" ||
+        (value !== null && typeof value === "object" && !Array.isArray(value)) ||
+        (Array.isArray(value) && value.some((item) => item !== null && typeof item === "object"))
+          ? JSON.stringify(value)
+          : value;
+    }
+  }
+  return row;
+}
+
+export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  for (const resource of RESOURCES) {
+    const base = `/api/admin/${resource.path}`;
+
+    app.get(base, async (req, reply) => {
+      const identity = await readGuard(ctx, resource, req, reply);
+      if (!identity) return;
+      const { limit, offset } = pagination(req);
+      const query = req.query as Record<string, string | undefined>;
+      const where: string[] = [];
+      const params: unknown[] = [];
+      for (const [param, column] of Object.entries(resource.filters ?? {})) {
+        if (query[param] !== undefined) {
+          params.push(
+            query[param] === "true" ? true : query[param] === "false" ? false : query[param],
+          );
+          where.push(`${column} = $${params.length}`);
+        }
+      }
+      params.push(limit, offset);
+      const rows = await ctx.pool.query(
+        `SELECT * FROM ${resource.table}
+          ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+          ORDER BY ${resource.orderBy} LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+      return { items: rows.rows, limit, offset };
+    });
+
+    app.get(`${base}/:id`, async (req, reply) => {
+      const identity = await readGuard(ctx, resource, req, reply);
+      if (!identity) return;
+      const { id } = req.params as { id: string };
+      const rows = await ctx.pool.query(`SELECT * FROM ${resource.table} WHERE id = $1`, [id]);
+      if (!rows.rows[0]) return deny(reply, 404, "not_found");
+      return { item: rows.rows[0] };
+    });
+
+    app.post(base, async (req, reply) => {
+      const identity = await guard(ctx, resource, req, reply);
+      if (!identity) return;
+      const parsed = resource.createSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      try {
+        let data = parsed.data;
+        if (resource.prepare) data = await resource.prepare(ctx, data, null);
+        const conflict = await resource.conflictCheck?.(ctx, data, null);
+        if (conflict) return deny(reply, 409, conflict);
+        const row = { ...toRow(resource, data), ...(resource.insertExtra?.(identity, data) ?? {}) };
+        const columns = Object.keys(row);
+        const inserted = await ctx.pool.query(
+          `INSERT INTO ${resource.table} (${columns.join(", ")})
+           VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
+          columns.map((column) => row[column]),
+        );
+        const item = inserted.rows[0] as { id: string };
+        await audit(ctx.pool, identity.userId, `${resource.auditName}.created`, item.id, {
+          fields: Object.keys(data),
+        });
+        return reply.code(201).send({ item });
+      } catch (error) {
+        const mapped = pgErrorStatus(error);
+        if (mapped) return deny(reply, mapped.status, mapped.code);
+        throw error;
+      }
+    });
+
+    app.patch(`${base}/:id`, async (req, reply) => {
+      const identity = await guard(ctx, resource, req, reply);
+      if (!identity) return;
+      const { id } = req.params as { id: string };
+      const existing = await ctx.pool.query(`SELECT * FROM ${resource.table} WHERE id = $1`, [id]);
+      if (!existing.rows[0]) return deny(reply, 404, "not_found");
+      // Partial update: validate the merged shape so cross-field rules
+      // (nights, seasons, dates) still hold, then write only sent fields.
+      const sent = (req.body ?? {}) as Record<string, unknown>;
+      const merged: Record<string, unknown> = {};
+      for (const field of Object.keys(resource.columns)) {
+        const column = resource.columns[field] as string;
+        merged[field] = sent[field] !== undefined ? sent[field] : existing.rows[0][column];
+      }
+      if (
+        resource.path === "gallery-items" &&
+        sent.url === undefined &&
+        sent.storageObjectId === undefined
+      ) {
+        // Keep exactly-one-of satisfied from the stored row.
+        if (existing.rows[0].storage_object_id) delete merged.url;
+        else delete merged.storageObjectId;
+      }
+      const parsed = resource.createSchema.safeParse(merged);
+      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      const unknownFields = Object.keys(sent).filter((field) => !(field in resource.columns));
+      if (unknownFields.length) return deny(reply, 400, "invalid_body");
+      try {
+        let data: Record<string, unknown> = {};
+        for (const field of Object.keys(sent)) data[field] = parsed.data[field];
+        if (resource.prepare) {
+          data = await resource.prepare(ctx, { ...merged, ...data }, existing.rows[0]);
+          for (const field of Object.keys(data)) {
+            if (!(field in sent) && field !== "url" && field !== "storageObjectId") {
+              delete data[field];
+            }
+          }
+        }
+        const conflict = await resource.conflictCheck?.(ctx, { ...merged, ...data }, id);
+        if (conflict) return deny(reply, 409, conflict);
+        const row = toRow(resource, data);
+        const columns = Object.keys(row);
+        if (!columns.length) return { item: existing.rows[0] };
+        const hasUpdatedAt = "updated_at" in existing.rows[0];
+        const updated = await ctx.pool.query(
+          `UPDATE ${resource.table}
+              SET ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")}
+                  ${hasUpdatedAt ? ", updated_at = now()" : ""}
+            WHERE id = $1 RETURNING *`,
+          [id, ...columns.map((column) => row[column])],
+        );
+        await audit(ctx.pool, identity.userId, `${resource.auditName}.updated`, id, {
+          fields: Object.keys(sent),
+        });
+        return { item: updated.rows[0] };
+      } catch (error) {
+        const mapped = pgErrorStatus(error);
+        if (mapped) return deny(reply, mapped.status, mapped.code);
+        throw error;
+      }
+    });
+
+    app.delete(`${base}/:id`, async (req, reply) => {
+      const identity = await guard(ctx, resource, req, reply);
+      if (!identity) return;
+      const { id } = req.params as { id: string };
+      try {
+        const deleted = await ctx.pool.query(
+          `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
+          [id],
+        );
+        if (!deleted.rowCount) return deny(reply, 404, "not_found");
+        await audit(ctx.pool, identity.userId, `${resource.auditName}.deleted`, id);
+        return reply.code(204).send();
+      } catch (error) {
+        const mapped = pgErrorStatus(error);
+        if (mapped) return deny(reply, mapped.status, mapped.code);
+        throw error;
+      }
+    });
+  }
+
+  registerSettingsRoutes(app, ctx);
+  registerPaymentRoutes(app, ctx);
+  registerDashboardRoutes(app, ctx);
+}
+
+const bookingSettingsSchema = z
+  .object({
+    taxPercent: z.number().min(0).max(100).optional(),
+    serviceFeeMinor: z.number().int().min(0).max(1_000_000_000_000).optional(),
+    holdMinutes: z.number().int().min(1).max(1440).optional(),
+    contactEmail: z.string().trim().max(254).optional(),
+    contactPhone: shortText(40).optional(),
+    checkInTime: z
+      .string()
+      .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+      .optional(),
+    checkOutTime: z
+      .string()
+      .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+      .optional(),
+  })
+  .strict();
+
+const siteSettingsSchema = z
+  .object({
+    displayRates: z.record(z.string().max(8), z.number().positive()).optional(),
+    depositPercent: z.number().min(0).max(100).optional(),
+    childrenEnabled: z.boolean().optional(),
+    maxOccupancyPerRoom: z.number().int().min(1).max(20).optional(),
+    contactAddress: shortText(300).optional(),
+    contactMapUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine((value) => value === "" || /^https:\/\//.test(value), "https only")
+      .optional(),
+    cancellationPolicy: localized.optional(),
+  })
+  .strict();
+
+const notificationSettingsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    sendRequestReceived: z.boolean().optional(),
+    sendConfirmed: z.boolean().optional(),
+    sendRejected: z.boolean().optional(),
+    sendCancelled: z.boolean().optional(),
+    sendDatesChanged: z.boolean().optional(),
+    senderName: z.string().trim().min(1).max(80).optional(),
+    replyTo: z.string().trim().max(254).optional(),
+    staffAlertEmail: z.string().trim().max(254).optional(),
+  })
+  .strict();
+
+const SETTINGS: Array<{
+  path: string;
+  table: string;
+  schema: z.ZodType<Record<string, unknown>>;
+  columns: Record<string, string>;
+}> = [
+  {
+    path: "booking-settings",
+    table: "booking_settings",
+    schema: bookingSettingsSchema,
+    columns: {
+      taxPercent: "tax_percent",
+      serviceFeeMinor: "service_fee_minor",
+      holdMinutes: "hold_minutes",
+      contactEmail: "contact_email",
+      contactPhone: "contact_phone",
+      checkInTime: "check_in_time",
+      checkOutTime: "check_out_time",
+    },
+  },
+  {
+    path: "site-settings",
+    table: "site_settings",
+    schema: siteSettingsSchema,
+    columns: {
+      displayRates: "display_rates",
+      depositPercent: "deposit_percent",
+      childrenEnabled: "children_enabled",
+      maxOccupancyPerRoom: "max_occupancy_per_room",
+      contactAddress: "contact_address",
+      contactMapUrl: "contact_map_url",
+      cancellationPolicy: "cancellation_policy",
+    },
+  },
+  {
+    path: "notification-settings",
+    table: "notification_settings",
+    schema: notificationSettingsSchema,
+    columns: {
+      enabled: "enabled",
+      sendRequestReceived: "send_request_received",
+      sendConfirmed: "send_confirmed",
+      sendRejected: "send_rejected",
+      sendCancelled: "send_cancelled",
+      sendDatesChanged: "send_dates_changed",
+      senderName: "sender_name",
+      replyTo: "reply_to",
+      staffAlertEmail: "staff_alert_email",
+    },
+  },
+];
+
+function registerSettingsRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  for (const settings of SETTINGS) {
+    app.get(`/api/admin/${settings.path}`, async (req, reply) => {
+      const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+      if (!identity) return;
+      const rows = await ctx.pool.query(`SELECT * FROM ${settings.table} WHERE id = true`);
+      return { item: rows.rows[0] ?? null };
+    });
+    app.patch(`/api/admin/${settings.path}`, async (req, reply) => {
+      const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+      if (!identity) return;
+      const parsed = settings.schema.safeParse(req.body ?? {});
+      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      const row: Record<string, unknown> = {};
+      for (const [field, column] of Object.entries(settings.columns)) {
+        if (parsed.data[field] !== undefined) {
+          const value = parsed.data[field];
+          row[column] = value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+        }
+      }
+      const columns = Object.keys(row);
+      if (!columns.length) return deny(reply, 400, "invalid_body");
+      try {
+        const updated = await ctx.pool.query(
+          `UPDATE ${settings.table}
+              SET ${columns.map((column, i) => `${column} = $${i + 1}`).join(", ")},
+                  updated_at = now()
+            WHERE id = true RETURNING *`,
+          columns.map((column) => row[column]),
+        );
+        await audit(ctx.pool, identity.userId, `${settings.table}.updated`, null, {
+          fields: Object.keys(parsed.data),
+        });
+        return { item: updated.rows[0] };
+      } catch (error) {
+        const mapped = pgErrorStatus(error);
+        if (mapped) return deny(reply, mapped.status, mapped.code);
+        throw error;
+      }
+    });
+  }
+}
+
+const paymentCreateSchema = z
+  .object({
+    reservationId: idText,
+    kind: z.enum(["payment", "refund"]),
+    amountMinor: z.number().int().positive().max(1_000_000_000_000),
+    currency: z.enum(["EGP", "USD", "EUR", "GBP"]),
+    status: z
+      .enum(["succeeded", "pending", "failed", "refund_pending", "refund_completed"])
+      .optional(),
+    method: z
+      .enum(["cash", "card_terminal", "bank_transfer", "online_gateway", "other"])
+      .default("cash"),
+    baseAmountMinor: z.number().int().positive().max(1_000_000_000_000),
+    exchangeRate: z.number().positive().max(1_000_000),
+    originalPaymentId: idText.optional(),
+    note: shortText(500).default(""),
+    externalReference: shortText(200).optional(),
+  })
+  .strict()
+  .refine((value) => value.kind !== "refund" || Boolean(value.originalPaymentId), {
+    message: "refund requires originalPaymentId",
+  })
+  .refine((value) => value.kind !== "payment" || !value.originalPaymentId, {
+    message: "payment must not reference an original payment",
+  });
+
+const paymentPatchSchema = z
+  .object({
+    status: z.enum(["succeeded", "pending", "failed", "refund_pending", "refund_completed"]),
+    note: shortText(500).optional(),
+  })
+  .strict();
+
+/**
+ * Payments are financial records: create/read/status-update only, never
+ * delete. Reads are staff-visible (front desk needs balances); recording
+ * and status changes stay admin-only. Refunds must reference a succeeded
+ * payment on the same reservation and cannot exceed its un-refunded
+ * remainder.
+ */
+function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  app.get("/api/admin/payments", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { limit, offset } = pagination(req);
+    const query = req.query as { reservationId?: string };
+    const rows = query.reservationId
+      ? await ctx.pool.query(
+          `SELECT * FROM payments WHERE reservation_id = $1
+            ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+          [query.reservationId, limit, offset],
+        )
+      : await ctx.pool.query(`SELECT * FROM payments ORDER BY created_at DESC LIMIT $1 OFFSET $2`, [
+          limit,
+          offset,
+        ]);
+    return { items: rows.rows, limit, offset };
+  });
+
+  app.get("/api/admin/payments/:id", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const rows = await ctx.pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
+    if (!rows.rows[0]) return deny(reply, 404, "not_found");
+    return { item: rows.rows[0] };
+  });
+
+  app.post("/api/admin/payments", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = paymentCreateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_body");
+    const data = parsed.data;
+    const status = data.status ?? (data.kind === "refund" ? "refund_completed" : "succeeded");
+    if (
+      (data.kind === "payment" && !["succeeded", "pending", "failed"].includes(status)) ||
+      (data.kind === "refund" && !["refund_pending", "refund_completed"].includes(status))
+    ) {
+      return deny(reply, 400, "invalid_payment_status");
+    }
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const reservation = await client.query(`SELECT id FROM reservations WHERE id = $1`, [
+        data.reservationId,
+      ]);
+      if (!reservation.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "reservation_not_found");
+      }
+      if (data.kind === "refund") {
+        const original = await client.query<{
+          reservation_id: string;
+          kind: string;
+          status: string;
+          amount_minor: string;
+          currency: string;
+        }>(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [data.originalPaymentId]);
+        const row = original.rows[0];
+        if (
+          !row ||
+          row.kind !== "payment" ||
+          row.status !== "succeeded" ||
+          row.reservation_id !== data.reservationId ||
+          row.currency !== data.currency
+        ) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "invalid_refund_original");
+        }
+        const refunded = await client.query<{ total: string }>(
+          `SELECT COALESCE(sum(amount_minor), 0)::text AS total FROM payments
+            WHERE original_payment_id = $1 AND kind = 'refund'
+              AND status IN ('refund_pending', 'refund_completed')`,
+          [data.originalPaymentId],
+        );
+        if (Number(refunded.rows[0]?.total ?? 0) + data.amountMinor > Number(row.amount_minor)) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "refund_exceeds_payment");
+        }
+      }
+      const inserted = await client.query(
+        `INSERT INTO payments
+           (reservation_id, kind, amount_minor, currency, status, method,
+            base_amount_minor, exchange_rate, original_payment_id, note,
+            external_reference, recorded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [
+          data.reservationId,
+          data.kind,
+          data.amountMinor,
+          data.currency,
+          status,
+          data.method,
+          data.baseAmountMinor,
+          data.exchangeRate,
+          data.originalPaymentId ?? null,
+          data.note,
+          data.externalReference ?? null,
+          identity.userId,
+        ],
+      );
+      await audit(client, identity.userId, `payment.${data.kind}_recorded`, inserted.rows[0].id, {
+        reservationId: data.reservationId,
+        amountMinor: data.amountMinor,
+        currency: data.currency,
+        status,
+      });
+      await client.query("COMMIT");
+      return reply.code(201).send({ item: inserted.rows[0] });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.patch("/api/admin/payments/:id", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = paymentPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_body");
+    const existing = await ctx.pool.query<{ kind: string; status: string }>(
+      `SELECT kind, status FROM payments WHERE id = $1`,
+      [id],
+    );
+    if (!existing.rows[0]) return deny(reply, 404, "not_found");
+    const kind = existing.rows[0].kind;
+    if (
+      (kind === "payment" && !["succeeded", "pending", "failed"].includes(parsed.data.status)) ||
+      (kind === "refund" && !["refund_pending", "refund_completed"].includes(parsed.data.status))
+    ) {
+      return deny(reply, 400, "invalid_payment_status");
+    }
+    const updated = await ctx.pool.query(
+      `UPDATE payments SET status = $2, note = COALESCE($3, note) WHERE id = $1 RETURNING *`,
+      [id, parsed.data.status, parsed.data.note ?? null],
+    );
+    await audit(ctx.pool, identity.userId, "payment.updated", id, {
+      from: existing.rows[0].status,
+      to: parsed.data.status,
+    });
+    return { item: updated.rows[0] };
+  });
+}
+
+const reservationPatchSchema = z
+  .object({
+    notes: z.string().max(4000).optional(),
+    assignedTo: z.string().min(1).max(128).nullable().optional(),
+    roomId: z.string().min(1).max(128).nullable().optional(),
+  })
+  .strict();
+
+function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  app.get("/api/admin/dashboard", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const isAdmin = identity.roles.includes("admin");
+    const counts = await ctx.pool.query<Record<string, string>>(
+      `SELECT
+         (SELECT count(*)::text FROM reservations WHERE status = 'pending') AS pending_reservations,
+         (SELECT count(*)::text FROM reservations
+           WHERE status IN ('pending','awaiting_payment','confirmed')
+             AND check_in = CURRENT_DATE) AS arriving_today,
+         (SELECT count(*)::text FROM reservations
+           WHERE status IN ('pending','awaiting_payment','confirmed')
+             AND check_out = CURRENT_DATE) AS departing_today,
+         (SELECT count(*)::text FROM contact_messages WHERE status = 'new') AS new_messages,
+         (SELECT count(*)::text FROM inventory_blocks
+           WHERE start_date <= CURRENT_DATE AND end_date > CURRENT_DATE) AS active_blocks`,
+    );
+    const result: Record<string, unknown> = {
+      counts: Object.fromEntries(
+        Object.entries(counts.rows[0] ?? {}).map(([key, value]) => [key, Number(value)]),
+      ),
+    };
+    if (isAdmin) {
+      const adminCounts = await ctx.pool.query<Record<string, string>>(
+        `SELECT
+           (SELECT count(*)::text FROM room_categories WHERE active) AS active_categories,
+           (SELECT count(*)::text FROM physical_rooms WHERE active) AS active_rooms,
+           (SELECT count(*)::text FROM gallery_items WHERE visible) AS visible_gallery,
+           (SELECT count(*)::text FROM storage_objects) AS storage_objects,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'admin') AS admins,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'staff') AS staff`,
+      );
+      result.adminCounts = Object.fromEntries(
+        Object.entries(adminCounts.rows[0] ?? {}).map(([key, value]) => [key, Number(value)]),
+      );
+    }
+    return result;
+  });
+
+  app.get("/api/admin/reservations/:id", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
+    if (!rows.rows[0]) return deny(reply, 404, "reservation_not_found");
+    return { item: rows.rows[0] };
+  });
+
+  app.patch("/api/admin/reservations/:id", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = reservationPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success || !Object.keys(parsed.data).length) {
+      return deny(reply, 400, "invalid_body");
+    }
+    try {
+      const sets: string[] = [];
+      const params: unknown[] = [id];
+      if (parsed.data.notes !== undefined) {
+        params.push(parsed.data.notes);
+        sets.push(`notes = $${params.length}`);
+      }
+      if (parsed.data.assignedTo !== undefined) {
+        params.push(parsed.data.assignedTo);
+        sets.push(`assigned_to = $${params.length}`);
+      }
+      if (parsed.data.roomId !== undefined) {
+        params.push(parsed.data.roomId);
+        sets.push(`room_id = $${params.length}`);
+      }
+      const updated = await ctx.pool.query(
+        `UPDATE reservations SET ${sets.join(", ")}, updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        params,
+      );
+      if (!updated.rowCount) return deny(reply, 404, "reservation_not_found");
+      await audit(ctx.pool, identity.userId, "reservation.updated", id, {
+        fields: Object.keys(parsed.data),
+      });
+      return { item: updated.rows[0] };
+    } catch (error) {
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code);
+      throw error;
+    }
+  });
+
+  app.get("/api/admin/users", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { limit, offset } = pagination(req);
+    const rows = await ctx.pool.query(
+      `SELECT u.id, u.name, u.email, u.email_verified, u.created_at,
+              COALESCE(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')
+                AS roles
+         FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
+        GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+    return { items: rows.rows, limit, offset };
+  });
+
+  app.get("/api/admin/invitations", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { limit, offset } = pagination(req);
+    const rows = await ctx.pool.query(
+      `SELECT id, email, role, status, invited_by, intended_user_id,
+              expires_at, accepted_by, accepted_at, created_at, updated_at
+         FROM invitations ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+    return { items: rows.rows, limit, offset };
+  });
+
+  app.get("/api/admin/audit-events", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { limit, offset } = pagination(req);
+    const rows = await ctx.pool.query(
+      `SELECT id::text AS id, actor_id, action, subject_id, detail, created_at
+         FROM audit_events ORDER BY id DESC LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+    return { items: rows.rows, limit, offset };
+  });
+}

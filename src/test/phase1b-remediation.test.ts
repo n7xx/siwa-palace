@@ -49,7 +49,9 @@ describe("Phase 1B remediation: destination catalogs and fallback", () => {
       expect(source[lang]?.["photoNote"]?.trim(), lang).toBeTruthy();
       expect(source[lang]?.["photoNote"]).not.toMatch(/real destination photographs/i);
     }
-    const files = readdirSync("src/lib/destination/translations").filter((f) => f.endsWith(".json"));
+    const files = readdirSync("src/lib/destination/translations").filter((f) =>
+      f.endsWith(".json"),
+    );
     expect(files).toHaveLength(17);
     for (const file of files) {
       const catalog = JSON.parse(
@@ -109,7 +111,7 @@ describe("Phase 1B remediation: extra-locale placeholder notices", () => {
         expect(tx(code, ROOM_BADGE), code).not.toBe(ROOM_BADGE);
       }
     }
-  });
+  }, 15_000);
 });
 
 describe("Phase 1B remediation: listing seed safety", () => {

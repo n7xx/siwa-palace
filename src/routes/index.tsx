@@ -9,20 +9,44 @@ import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
-import { ArrowDown, ArrowUpRight, Leaf, Waves, Mountain, MapPin, Sun, HeartHandshake, Backpack, Camera } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Leaf,
+  Waves,
+  Mountain,
+  MapPin,
+  Sun,
+  HeartHandshake,
+  Backpack,
+  Camera,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PropertyOverview, PropertyFacilities, PropertyPolicies, ListedRoomCard } from '@/components/BookingProperty';
-import { importedText, useListingCopy } from '@/lib/booking-listing-copy';
-import { listedRoom } from '@/lib/booking-listing';
+import {
+  PropertyOverview,
+  PropertyFacilities,
+  PropertyPolicies,
+  ListedRoomCard,
+} from "@/components/BookingProperty";
+import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import { listedRoom } from "@/lib/booking-listing";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
       { title: "Siwa Palace Lodge — Hotel, Rooms & Pool in Siwa Oasis" },
-      { name: "description", content: "Explore Siwa Palace Lodge's double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies in Siwa Oasis." },
+      {
+        name: "description",
+        content:
+          "Explore Siwa Palace Lodge's double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies in Siwa Oasis.",
+      },
       { property: "og:title", content: "Siwa Palace Lodge — Siwa Oasis" },
-      { property: "og:description", content: "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis." },
+      {
+        property: "og:description",
+        content:
+          "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -42,11 +66,16 @@ function HomePage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data } = useStore();
-  const published = data.content.filter(b => b.status === "published" && b.key.startsWith("home.") && b.key !== 'home.listing');
+  const published = data.content.filter(
+    (b) => b.status === "published" && b.key.startsWith("home.") && b.key !== "home.listing",
+  );
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
-  const impressions = data.gallery.filter(photo => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder).sort((a,b)=>a.order-b.order).slice(0,5);
+  const impressions = data.gallery
+    .filter((photo) => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder)
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 5);
 
   return (
     <PageShell overlay footerBookingCta={false}>
@@ -54,20 +83,65 @@ function HomePage() {
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
         <img
           src={ownerHero?.url || DEST.hero.src}
-          alt={ownerHero ? importedText(ownerHero.caption,lang) : c("img.hero")}
-          width={1920} height={1088} fetchPriority="high"
+          alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
+          width={1920}
+          height={1088}
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="home-hero-scrim absolute inset-0" />
         <div className="hero-content relative mx-auto w-full max-w-7xl px-5 lg:px-8">
-          <p className="animate-fade-up flex items-center gap-3 text-xs text-sand"><span className="h-px w-10 shrink-0 bg-sand" aria-hidden />{c("hero.eyebrow")}</p>
+          <p className="animate-fade-up flex items-center gap-3 text-xs text-sand">
+            <span className="h-px w-10 shrink-0 bg-sand" aria-hidden />
+            {c("hero.eyebrow")}
+          </p>
           <h1 className="animate-fade-up-late mt-5 max-w-4xl font-display hero-title text-5xl font-medium leading-[1.04] sm:text-7xl lg:text-8xl">
-            {l('name')}
+            {l("name")}
           </h1>
-          <div className="mt-8 flex flex-wrap gap-3"><Button asChild variant="hospitality" className="h-auto min-h-14 whitespace-normal px-7 py-4 text-base"><Link to="/book">{c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button><Button asChild variant="ghost" className="h-auto min-h-14 whitespace-normal border border-ink-foreground/40 px-6 py-4 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"><Link to="/rooms">{c("home.stayCta")}</Link></Button></div>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button
+              asChild
+              variant="hospitality"
+              className="h-auto min-h-14 whitespace-normal px-7 py-4 text-base"
+            >
+              <Link to="/book">
+                {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              className="h-auto min-h-14 whitespace-normal border border-ink-foreground/40 px-6 py-4 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
+            >
+              <Link to="/rooms">{c("home.stayCta")}</Link>
+            </Button>
+          </div>
           <div className="hero-bottom mt-10 flex flex-wrap items-center justify-between gap-5 border-t border-ink-foreground/25 pt-5">
-            <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-sand"><span className="flex items-center gap-2"><Waves size={18} strokeWidth={1.5} aria-hidden />{l('pool')}</span><span className="flex items-center gap-2"><Sun size={18} strokeWidth={1.5} aria-hidden />{l('spring')}</span><span className="flex items-center gap-2"><Leaf size={18} strokeWidth={1.5} aria-hidden />{l('garden')}</span></div>
-            <Button asChild variant="ghost" className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"><Link to="/gallery"><Camera size={16} aria-hidden />{ownerHero ? l('allPhotos') : c('gal.illustrative')}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button>
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-sand">
+              <span className="flex items-center gap-2">
+                <Waves size={18} strokeWidth={1.5} aria-hidden />
+                {l("pool")}
+              </span>
+              <span className="flex items-center gap-2">
+                <Sun size={18} strokeWidth={1.5} aria-hidden />
+                {l("spring")}
+              </span>
+              <span className="flex items-center gap-2">
+                <Leaf size={18} strokeWidth={1.5} aria-hidden />
+                {l("garden")}
+              </span>
+            </div>
+            <Button
+              asChild
+              variant="ghost"
+              className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"
+            >
+              <Link to="/gallery">
+                <Camera size={16} aria-hidden />
+                {ownerHero ? l("allPhotos") : c("gal.illustrative")}
+                <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -75,37 +149,115 @@ function HomePage() {
       <PropertyOverview />
 
       {/* Intro */}
-      <section id="welcome" aria-labelledby="welcome-title" className="welcome-section py-16 lg:py-24">
+      <section
+        id="welcome"
+        aria-labelledby="welcome-title"
+        className="welcome-section py-16 lg:py-24"
+      >
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border pb-5">
             <p className="section-eyebrow">{c("home.introEyebrow")}</p>
-            <span className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex"><MapPin size={14} className="shrink-0 text-copper" aria-hidden />{c("hero.eyebrow")}</span>
+            <span className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex">
+              <MapPin size={14} className="shrink-0 text-copper" aria-hidden />
+              {c("hero.eyebrow")}
+            </span>
           </div>
           <div className="mt-9 grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
             <div className="min-w-0">
-              <h2 id="welcome-title" className="max-w-xl font-display text-4xl font-medium leading-[1.12] text-balance sm:text-5xl lg:text-6xl">{c("home.introTitle")}</h2>
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">{c("home.introBody")}</p>
+              <h2
+                id="welcome-title"
+                className="max-w-xl font-display text-4xl font-medium leading-[1.12] text-balance sm:text-5xl lg:text-6xl"
+              >
+                {c("home.introTitle")}
+              </h2>
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {c("home.introBody")}
+              </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button asChild variant="hospitality" className="h-auto min-h-11 whitespace-normal px-5 py-3 text-start"><Link to="/about">{c("nav.about")}<ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden /></Link></Button>
-                <Button asChild variant="ghost" size="icon" className="h-11 w-11 rounded-full border border-border text-copper" title={c("home.storyTitle")}><a href="#land-story" aria-label={c("home.storyTitle")}><ArrowDown size={18} aria-hidden /></a></Button>
+                <Button
+                  asChild
+                  variant="hospitality"
+                  className="h-auto min-h-11 whitespace-normal px-5 py-3 text-start"
+                >
+                  <Link to="/about">
+                    {c("nav.about")}
+                    <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  className="h-11 w-11 rounded-full border border-border text-copper"
+                  title={c("home.storyTitle")}
+                >
+                  <a href="#land-story" aria-label={c("home.storyTitle")}>
+                    <ArrowDown size={18} aria-hidden />
+                  </a>
+                </Button>
               </div>
             </div>
             <div className="min-w-0">
-              {ownerWelcome ? <figure>
-                <div className="aspect-[4/3] overflow-hidden rounded-lg bg-secondary"><img src={ownerWelcome.url} alt={importedText(ownerWelcome.caption,lang)} loading="lazy" className="h-full w-full object-cover" /></div>
-                <figcaption className="mt-3 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground"><Camera size={14} className="shrink-0 text-copper" aria-hidden />{importedText(ownerWelcome.caption, lang)}</figcaption>
-              </figure> : <DestFigure img={DEST.palms} ratio="aspect-[4/3]" />}
+              {ownerWelcome ? (
+                <figure>
+                  <div className="aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
+                    <img
+                      src={ownerWelcome.url}
+                      alt={importedText(ownerWelcome.caption, lang)}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <figcaption className="mt-3 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground">
+                    <Camera size={14} className="shrink-0 text-copper" aria-hidden />
+                    {importedText(ownerWelcome.caption, lang)}
+                  </figcaption>
+                </figure>
+              ) : (
+                <DestFigure img={DEST.palms} ratio="aspect-[4/3]" />
+              )}
             </div>
           </div>
-          {published.length > 0 && <div className="mt-10 grid gap-x-10 md:grid-cols-2">{published.map((b, i) => <article key={b.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 border-t border-border py-6"><span className="pt-1 font-display text-xl text-copper" aria-hidden>{String(i + 1).padStart(2, "0")}</span><div className="min-w-0"><h3 className="font-display text-2xl leading-tight">{pick(b.title, lang)}</h3><p className="mt-3 text-base leading-relaxed text-muted-foreground">{pick(b.body, lang)}</p></div></article>)}</div>}
+          {published.length > 0 && (
+            <div className="mt-10 grid gap-x-10 md:grid-cols-2">
+              {published.map((b, i) => (
+                <article
+                  key={b.id}
+                  className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4 border-t border-border py-6"
+                >
+                  <span className="pt-1 font-display text-xl text-copper" aria-hidden>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-2xl leading-tight">{pick(b.title, lang)}</h3>
+                    <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+                      {pick(b.body, lang)}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
           <div className="mt-12 grid gap-8 border-t border-copper/40 pt-8 md:grid-cols-3 lg:mt-16 lg:gap-12">
             {(["1", "2", "3"] as const).map((n) => (
               <div key={n} className="flex items-start gap-4">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-                  {n === "1" ? <Leaf size={23} strokeWidth={1.3} aria-hidden /> : n === "2" ? <Waves size={23} strokeWidth={1.3} aria-hidden /> : <Mountain size={23} strokeWidth={1.3} aria-hidden />}
+                  {n === "1" ? (
+                    <Leaf size={23} strokeWidth={1.3} aria-hidden />
+                  ) : n === "2" ? (
+                    <Waves size={23} strokeWidth={1.3} aria-hidden />
+                  ) : (
+                    <Mountain size={23} strokeWidth={1.3} aria-hidden />
+                  )}
                 </span>
-                <div className="min-w-0"><h3 className="font-display text-2xl leading-tight">{c(`home.pillar${n}` as CopyKey)}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c(`home.pillar${n}Body` as CopyKey)}</p></div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-2xl leading-tight">
+                    {c(`home.pillar${n}` as CopyKey)}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {c(`home.pillar${n}Body` as CopyKey)}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
@@ -115,36 +267,73 @@ function HomePage() {
       {/* Asymmetric visual: story */}
       <section id="land-story" className="land-story bg-secondary">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 md:grid-cols-12 lg:px-8">
-          <DestFigure img={DEST.kershef} ratio="aspect-[3/4]" className="story-portrait md:col-span-5" />
+          <DestFigure
+            img={DEST.kershef}
+            ratio="aspect-[3/4]"
+            className="story-portrait md:col-span-5"
+          />
           <div className="md:col-span-6 md:col-start-7">
             <p className="section-eyebrow">{c("home.storyEyebrow")}</p>
-            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">{c("home.storyTitle")}</h2>
+            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
+              {c("home.storyTitle")}
+            </h2>
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">{c("home.storyBody")}</p>
-            <DestFigure img={DEST.shali} className="story-detail mt-9 md:ms-auto md:w-4/5" ratio="aspect-[16/9]" />
+            <DestFigure
+              img={DEST.shali}
+              className="story-detail mt-9 md:ms-auto md:w-4/5"
+              ratio="aspect-[16/9]"
+            />
           </div>
         </div>
       </section>
 
       {/* Stay */}
-      <section id="property-rooms" className="accommodation-section mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-28">
+      <section
+        id="property-rooms"
+        className="accommodation-section mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-28"
+      >
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
             <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
-            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">{c("home.stayTitle")}</h2>
+            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
+              {c("home.stayTitle")}
+            </h2>
             <p className="mt-5 text-lg text-foreground/80">{c("home.stayBody")}</p>
           </div>
-          <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal px-5 py-3"><Link to="/rooms">{c("home.stayCta")}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button>
+          <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal px-5 py-3">
+            <Link to="/rooms">
+              {c("home.stayCta")}
+              <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+            </Link>
+          </Button>
         </div>
         {rooms.length > 0 ? (
-          <div className="mt-10 grid gap-6 md:grid-cols-2">{rooms.map((r) => listedRoom(r.id) ? <ListedRoomCard key={r.id} room={r} /> : <RoomCard key={r.id} room={r} />)}</div>
+          <div className="mt-10 grid gap-6 md:grid-cols-2">
+            {rooms.map((r) =>
+              listedRoom(r.id) ? (
+                <ListedRoomCard key={r.id} room={r} />
+              ) : (
+                <RoomCard key={r.id} room={r} />
+              ),
+            )}
+          </div>
         ) : (
           <div className="mt-10 grid items-start gap-8 md:grid-cols-12">
-            <DestFigure img={DEST.palms} ratio="aspect-[4/5]" className="stay-portrait md:col-span-4" />
+            <DestFigure
+              img={DEST.palms}
+              ratio="aspect-[4/5]"
+              className="stay-portrait md:col-span-4"
+            />
             <div className="flex flex-col md:col-span-8 md:pt-12">
               <DestFigure img={DEST.dusk} ratio="aspect-[16/9]" />
               <ol className="mt-8 grid gap-6 sm:grid-cols-3">
                 {(["stay.how1", "stay.how2", "stay.how3"] as const).map((k, i) => (
-                  <li key={k} className="border-t border-border pt-5"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-copper/40 font-display text-xl text-copper">0{i + 1}</span><p className="mt-4 text-base leading-relaxed text-foreground/80">{c(k)}</p></li>
+                  <li key={k} className="border-t border-border pt-5">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-copper/40 font-display text-xl text-copper">
+                      0{i + 1}
+                    </span>
+                    <p className="mt-4 text-base leading-relaxed text-foreground/80">{c(k)}</p>
+                  </li>
                 ))}
               </ol>
             </div>
@@ -156,13 +345,32 @@ function HomePage() {
 
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
-        <img src={DEST.dunes.src} alt={c("img.dunes")} loading="lazy" width={1600} height={1072} className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={DEST.dunes.src}
+          alt={c("img.dunes")}
+          loading="lazy"
+          width={1600}
+          height={1072}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
         <div className="hero-overlay absolute inset-0" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-5 pb-12 text-ink-foreground lg:px-8">
           <p className="text-xs uppercase tracking-[0.3em] text-sand">{c("place.dunes")}</p>
-          <p className="mt-4 max-w-2xl font-display text-4xl leading-tight md:text-5xl">{c("place.dunesBody")}</p>
-          <Button asChild variant="ghost" className="mt-6 h-11 w-fit border border-ink-foreground/50 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"><Link to="/destination">{c("home.destCta")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button>
-          <p className="mt-4 text-[10px] uppercase tracking-[0.18em] opacity-70">{c("gal.illustrative")}</p>
+          <p className="mt-4 max-w-2xl font-display text-4xl leading-tight md:text-5xl">
+            {c("place.dunesBody")}
+          </p>
+          <Button
+            asChild
+            variant="ghost"
+            className="mt-6 h-11 w-fit border border-ink-foreground/50 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
+          >
+            <Link to="/destination">
+              {c("home.destCta")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+            </Link>
+          </Button>
+          <p className="mt-4 text-[10px] uppercase tracking-[0.18em] opacity-70">
+            {c("gal.illustrative")}
+          </p>
         </div>
       </section>
 
@@ -171,15 +379,33 @@ function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="section-eyebrow">{c("home.destEyebrow")}</p>
-            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">{c("home.destTitle")}</h2>
+            <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
+              {c("home.destTitle")}
+            </h2>
           </div>
-          <Link to="/destination" className="border-b border-copper pb-1 text-sm font-medium hover:text-copper">{c("home.destCta")} →</Link>
+          <Link
+            to="/destination"
+            className="border-b border-copper pb-1 text-sm font-medium hover:text-copper"
+          >
+            {c("home.destCta")} →
+          </Link>
         </div>
         <div className="mt-12 grid gap-10 md:grid-cols-3">
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
-              <Link to="/destination" aria-label={c(p.key)} className="block"><DestFigure img={DEST[p.img]} ratio="aspect-[4/5]" /></Link>
-              <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl"><Link to="/destination" className="hover:text-copper">{c(p.key)}</Link><ArrowUpRight className="shrink-0 text-copper rtl:-scale-x-100" size={20} aria-hidden /></h3>
+              <Link to="/destination" aria-label={c(p.key)} className="block">
+                <DestFigure img={DEST[p.img]} ratio="aspect-[4/5]" />
+              </Link>
+              <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
+                <Link to="/destination" className="hover:text-copper">
+                  {c(p.key)}
+                </Link>
+                <ArrowUpRight
+                  className="shrink-0 text-copper rtl:-scale-x-100"
+                  size={20}
+                  aria-hidden
+                />
+              </h3>
               <p className="mt-2 text-sm text-muted-foreground">{c(p.body)}</p>
             </article>
           ))}
@@ -192,19 +418,45 @@ function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <p className="section-eyebrow">{c("home.galleryEyebrow")}</p>
-              <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">{c("home.galleryTitle")}</h2>
+              <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
+                {c("home.galleryTitle")}
+              </h2>
             </div>
-            <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal px-5 py-3"><Link to="/gallery"><Camera aria-hidden />{c("home.galleryCta")}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button>
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-12 whitespace-normal px-5 py-3"
+            >
+              <Link to="/gallery">
+                <Camera aria-hidden />
+                {c("home.galleryCta")}
+                <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+              </Link>
+            </Button>
           </div>
           <div className="impressions-grid mt-10 grid gap-3">
             {impressions.map((img, i) => (
-              <Link key={img.id} to="/gallery" className="impression-image group relative overflow-hidden rounded-lg" aria-label={l('allPhotos')}>
-                <img src={img.url} alt={importedText(img.caption,lang)} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" />
-                <span className="absolute bottom-3 end-3 grid size-9 place-items-center rounded-full bg-ink/60 text-ink-foreground"><Camera size={17} aria-hidden /></span>
+              <Link
+                key={img.id}
+                to="/gallery"
+                className="impression-image group relative overflow-hidden rounded-lg"
+                aria-label={l("allPhotos")}
+              >
+                <img
+                  src={img.url}
+                  alt={importedText(img.caption, lang)}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
+                />
+                <span className="absolute bottom-3 end-3 grid size-9 place-items-center rounded-full bg-ink/60 text-ink-foreground">
+                  <Camera size={17} aria-hidden />
+                </span>
               </Link>
             ))}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">{impressions.length > 0 ? l('photos') : c("gal.awaiting")}</p>
+          <p className="mt-4 text-xs text-muted-foreground">
+            {impressions.length > 0 ? l("photos") : c("gal.awaiting")}
+          </p>
         </div>
       </section>
 
@@ -213,29 +465,82 @@ function HomePage() {
       {/* Practical */}
       <section className="journey-section bg-secondary/25">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-24">
-        <div className="lg:col-span-4"><p className="section-eyebrow">{c('hero.eyebrow')}</p><h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">{c("home.practicalTitle")}</h2><DestFigure img={DEST.palms} ratio="aspect-[4/3]" className="mt-8" /><Button asChild variant="link" className="mt-5 h-auto justify-start whitespace-normal px-0 text-start"><Link to="/destination" hash="practical">{c("home.practicalCta")}<ArrowUpRight aria-hidden className="rtl:-scale-x-100" /></Link></Button></div>
-        <div className="grid content-start gap-x-8 gap-y-10 sm:grid-cols-2 lg:col-span-8">
-          {(["arrive", "season", "culture", "pack"] as const).map((k) => (
-            <div key={k} className="journey-item border-t border-border pt-6">
-              <div className="mb-5 grid size-11 place-items-center rounded-lg bg-background text-primary">{k === "arrive" ? <MapPin size={21} aria-hidden /> : k === "season" ? <Sun size={21} aria-hidden /> : k === "culture" ? <HeartHandshake size={21} aria-hidden /> : <Backpack size={21} aria-hidden />}</div>
-              <h3 className="font-display text-2xl">{c(`prac.${k}` as CopyKey)}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c(`prac.${k}Body` as CopyKey)}</p>
-            </div>
-          ))}
-        </div>
+          <div className="lg:col-span-4">
+            <p className="section-eyebrow">{c("hero.eyebrow")}</p>
+            <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">
+              {c("home.practicalTitle")}
+            </h2>
+            <DestFigure img={DEST.palms} ratio="aspect-[4/3]" className="mt-8" />
+            <Button
+              asChild
+              variant="link"
+              className="mt-5 h-auto justify-start whitespace-normal px-0 text-start"
+            >
+              <Link to="/destination" hash="practical">
+                {c("home.practicalCta")}
+                <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid content-start gap-x-8 gap-y-10 sm:grid-cols-2 lg:col-span-8">
+            {(["arrive", "season", "culture", "pack"] as const).map((k) => (
+              <div key={k} className="journey-item border-t border-border pt-6">
+                <div className="mb-5 grid size-11 place-items-center rounded-lg bg-background text-primary">
+                  {k === "arrive" ? (
+                    <MapPin size={21} aria-hidden />
+                  ) : k === "season" ? (
+                    <Sun size={21} aria-hidden />
+                  ) : k === "culture" ? (
+                    <HeartHandshake size={21} aria-hidden />
+                  ) : (
+                    <Backpack size={21} aria-hidden />
+                  )}
+                </div>
+                <h3 className="font-display text-2xl">{c(`prac.${k}` as CopyKey)}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  {c(`prac.${k}Body` as CopyKey)}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Closing */}
-      <section aria-labelledby="closing-title" className="closing-section relative overflow-hidden bg-ink text-ink-foreground">
-        <img src={ownerHero?.url || DEST.hero.src} alt={ownerHero ? importedText(ownerHero.caption,lang) : c('img.hero')} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      <section
+        aria-labelledby="closing-title"
+        className="closing-section relative overflow-hidden bg-ink text-ink-foreground"
+      >
+        <img
+          src={ownerHero?.url || DEST.hero.src}
+          alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
         <div className="closing-scrim absolute inset-0" />
         <div className="relative mx-auto flex min-h-[420px] max-w-7xl flex-col items-center justify-center px-5 py-16 text-center lg:min-h-[460px] lg:px-8 lg:py-20">
           <span className="mb-6 h-px w-12 bg-sand/70" aria-hidden />
-          <p className="text-xs leading-relaxed text-sand">{ui('Siwa Palace')} · {c('hero.eyebrow')}</p>
-          <h2 id="closing-title" className="mt-5 max-w-3xl text-balance font-display text-4xl font-medium leading-tight sm:text-5xl">{c("footer.plan")}</h2>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-foreground/90">{c("footer.planNote")}</p>
-          <Button asChild variant="hospitality" className="mt-8 h-auto min-h-14 max-w-full whitespace-normal px-8 py-4 text-base"><Link to="/book">{c("nav.enquire")} <ArrowUpRight aria-hidden className="shrink-0 rtl:-scale-x-100" /></Link></Button>
+          <p className="text-xs leading-relaxed text-sand">
+            {ui("Siwa Palace")} · {c("hero.eyebrow")}
+          </p>
+          <h2
+            id="closing-title"
+            className="mt-5 max-w-3xl text-balance font-display text-4xl font-medium leading-tight sm:text-5xl"
+          >
+            {c("footer.plan")}
+          </h2>
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-foreground/90">
+            {c("footer.planNote")}
+          </p>
+          <Button
+            asChild
+            variant="hospitality"
+            className="mt-8 h-auto min-h-14 max-w-full whitespace-normal px-8 py-4 text-base"
+          >
+            <Link to="/book">
+              {c("nav.enquire")} <ArrowUpRight aria-hidden className="shrink-0 rtl:-scale-x-100" />
+            </Link>
+          </Button>
         </div>
       </section>
     </PageShell>

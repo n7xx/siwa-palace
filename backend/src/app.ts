@@ -1,0 +1,249 @@
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { fromNodeHeaders } from "better-auth/node";
+import type { Pool } from "pg";
+import { createAuth, createOutboxIntentMailer, type Auth, type Mailer } from "./auth.js";
+import type { BackendConfig } from "./config.js";
+import { createDb, createPool, type Db } from "./db/index.js";
+import { EventHub } from "./events.js";
+import { deny } from "./identity.js";
+import { EmailOutboxDispatcher, createOutboxMailer, type OutboxMailer } from "./email.js";
+import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
+import { createTurnstileVerifier, type TurnstileVerifier } from "./turnstile.js";
+import { registerAccountRoutes } from "./routes/account.js";
+import { registerAdminRoutes } from "./routes/admin.js";
+import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
+import { registerBookingRoutes } from "./routes/booking.js";
+import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
+import { registerEventRoutes } from "./routes/events.js";
+import { registerOpsRoutes } from "./routes/ops.js";
+import { registerPublicRoutes } from "./routes/public.js";
+import { registerStorageRoutes } from "./routes/storage.js";
+
+export interface BuildAppOptions {
+  mailer?: Mailer;
+  captchaVerifier?: CaptchaVerifier;
+  /** Outbox provider override (tests inject a MockOutboxMailer). */
+  outboxMailer?: OutboxMailer;
+  /** Turnstile fetch override for tests; production uses global fetch. */
+  turnstileFetch?: typeof fetch;
+  pool?: Pool;
+  logger?: boolean;
+  /** SSE heartbeat/revalidation interval; tests shorten it. */
+  sseHeartbeatMs?: number;
+}
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  auth: Auth;
+  pool: Pool;
+  db: Db;
+  config: BackendConfig;
+  storage: StorageService;
+  events: EventHub;
+  emailOutbox: EmailOutboxDispatcher;
+  /** Present only when Turnstile env config is complete. */
+  turnstile?: TurnstileVerifier;
+  close: () => Promise<void>;
+}
+
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * API boundary: the frontend talks only to this backend. Everything not
+ * explicitly registered is denied (404), identity comes only from the
+ * server session, and mutating requests must carry the trusted Origin
+ * (provider callbacks exempted; Better Auth state/PKCE protects those).
+ */
+export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): BuiltApp {
+  const pool = options.pool ?? createPool(config.databaseUrl);
+  const db = createDb(pool);
+  const mailer = options.mailer ?? createOutboxIntentMailer(pool);
+  const auth = createAuth(config, pool, db, mailer);
+  const storage = new StorageService(pool, config);
+  // Ops wiring, all fail-closed by default: the outbox dispatcher sends only
+  // through an injected/configured mock in this phase (no real provider),
+  // and Turnstile guards public forms only when its env pair is complete.
+  // An injected captchaVerifier (tests) takes precedence over Turnstile.
+  const emailOutbox = new EmailOutboxDispatcher(
+    pool,
+    options.outboxMailer ?? createOutboxMailer(config.email),
+    { ...(config.email?.from ? { from: config.email.from } : {}) },
+  );
+  const turnstile = config.turnstile
+    ? createTurnstileVerifier(config.turnstile, {
+        pool,
+        ...(options.turnstileFetch ? { fetchFn: options.turnstileFetch } : {}),
+      })
+    : undefined;
+  const captchaVerifier =
+    options.captchaVerifier ?? (turnstile ? turnstile.asCaptchaVerifier() : undefined);
+  const events = new EventHub(pool, {
+    ...(options.sseHeartbeatMs ? { heartbeatMs: options.sseHeartbeatMs } : {}),
+  });
+
+  const app = Fastify({
+    logger: options.logger ?? false,
+    // Socket-peer-first (U09): forwarding headers are never trusted here.
+    // A future proxy topology must resolve the client IP explicitly.
+    trustProxy: false,
+    bodyLimit: 1_048_576,
+  });
+
+  // Apple posts callbacks as form_post.
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string" },
+    (_req, body, done) => {
+      try {
+        done(null, Object.fromEntries(new URLSearchParams(String(body))));
+      } catch (error) {
+        done(error as Error);
+      }
+    },
+  );
+
+  // Storage uploads stream straight to disk; the route enforces admin
+  // authorization, size caps, and magic-byte type checks. No other route
+  // accepts these media types.
+  for (const contentType of STORAGE_CONTENT_TYPES) {
+    app.addContentTypeParser(contentType, (_req, payload, done) => done(null, payload));
+  }
+
+  app.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+    reply.header("cache-control", "no-store");
+    if (!MUTATING.has(req.method)) return;
+    const pathname = new URL(req.url, config.appOrigin).pathname;
+    if (pathname.startsWith("/api/auth/callback/")) return;
+    if (req.headers.origin !== config.appOrigin) {
+      return deny(reply, 403, "untrusted_origin");
+    }
+  });
+
+  app.setNotFoundHandler((_req, reply) => deny(reply, 404, "not_found"));
+  app.setErrorHandler((error, req, reply) => {
+    req.log.error(error);
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) {
+      return deny(reply, status, "bad_request");
+    }
+    return deny(reply, 500, "internal_error");
+  });
+
+  app.get("/healthz", async () => ({ status: "ok" }));
+
+  app.get("/readyz", async (_req, reply) => {
+    try {
+      const version = await pool.query<{ server_version: string }>(
+        `SELECT current_setting('server_version') AS server_version`,
+      );
+      const migrations = await pool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM schema_migrations`,
+      );
+      const major = Number.parseInt(version.rows[0]?.server_version ?? "0", 10);
+      return {
+        status: "ready",
+        database: "ok",
+        postgresMajor: major,
+        migrationsApplied: Number(migrations.rows[0]?.count ?? 0),
+      };
+    } catch {
+      return deny(reply, 503, "not_ready");
+    }
+  });
+
+  // Better Auth handler behind the same origin boundary. Inbound forwarding
+  // headers are stripped and replaced with the socket peer IP so rate
+  // limiting cannot be spoofed through headers (U09).
+  app.route({
+    method: ["GET", "POST"],
+    url: "/api/auth/*",
+    async handler(req, reply) {
+      const headers = fromNodeHeaders(req.headers);
+      for (const name of [
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+        "forwarded",
+      ]) {
+        headers.delete(name);
+      }
+      headers.set("x-forwarded-for", req.ip);
+      const url = new URL(req.url, config.appOrigin);
+      let body: string | undefined;
+      if (req.method === "GET" || req.body == null) {
+        body = undefined;
+        headers.delete("content-type");
+        headers.delete("content-length");
+      } else if (typeof req.body === "string") {
+        body = req.body;
+      } else if (
+        (req.headers["content-type"] ?? "").includes("application/x-www-form-urlencoded")
+      ) {
+        body = new URLSearchParams(req.body as Record<string, string>).toString();
+        headers.set("content-type", "application/x-www-form-urlencoded");
+      } else {
+        body = JSON.stringify(req.body);
+        headers.set("content-type", "application/json");
+      }
+      headers.delete("content-length");
+      const response = await auth.handler(
+        new Request(url, {
+          method: req.method,
+          headers,
+          redirect: "manual",
+          ...(body === undefined ? {} : { body }),
+        }),
+      );
+      reply.status(response.status);
+      const setCookies =
+        typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+      response.headers.forEach((value, key) => {
+        if (key.toLowerCase() !== "set-cookie") reply.header(key, value);
+      });
+      if (setCookies.length) reply.header("set-cookie", setCookies);
+      return reply.send(await response.text());
+    },
+  });
+
+  const ctx: RouteContext = {
+    config,
+    pool,
+    db,
+    auth,
+    storage,
+    events,
+    ...(captchaVerifier ? { captchaVerifier } : {}),
+  };
+  registerPublicRoutes(app, ctx);
+  registerBookingRoutes(app, ctx);
+  registerAccountRoutes(app, ctx);
+  registerAdminRoutes(app, ctx);
+  registerAdminCrudRoutes(app, ctx);
+  registerStorageRoutes(app, ctx);
+  registerEventRoutes(app, ctx);
+  registerOpsRoutes(app, {
+    ...ctx,
+    emailOutbox,
+    turnstileConfigured: Boolean(captchaVerifier),
+  });
+
+  return {
+    app,
+    auth,
+    pool,
+    db,
+    config,
+    storage,
+    events,
+    emailOutbox,
+    ...(turnstile ? { turnstile } : {}),
+    close: async () => {
+      await events.close();
+      await app.close();
+      await pool.end();
+    },
+  };
+}

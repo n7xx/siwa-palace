@@ -23,6 +23,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthInviteRouteImport } from './routes/auth.invite'
 import { Route as BookIndexRouteImport } from './routes/book.index'
 import { Route as BookCheckoutRouteImport } from './routes/book.checkout'
 import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
@@ -109,6 +110,11 @@ const AuthIndexRoute = AuthIndexRouteImport.update({
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthInviteRoute = AuthInviteRouteImport.update({
+  id: '/auth/invite',
+  path: '/auth/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BookIndexRoute = BookIndexRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/auth/': typeof AuthIndexRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/account': typeof AuthenticatedAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/auth': typeof AuthIndexRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
   '/auth/': typeof AuthIndexRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/auth/callback'
+    | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
     | '/auth/'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/account'
     | '/auth/callback'
+    | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
     | '/auth'
@@ -389,6 +400,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/auth/callback'
+    | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
     | '/auth/'
@@ -422,6 +434,7 @@ export interface RootRouteChildren {
   ManageRoute: typeof ManageRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthInviteRoute: typeof AuthInviteRoute
   RoomsRoomIdRoute: typeof RoomsRoomIdRoute
   AuthIndexRoute: typeof AuthIndexRoute
   RoomsIndexRoute: typeof RoomsIndexRoute
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/invite': {
+      id: '/auth/invite'
+      path: '/auth/invite'
+      fullPath: '/auth/invite'
+      preLoaderRoute: typeof AuthInviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/book/': {
@@ -730,6 +750,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageRoute: ManageRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  AuthInviteRoute: AuthInviteRoute,
   RoomsRoomIdRoute: RoomsRoomIdRoute,
   AuthIndexRoute: AuthIndexRoute,
   RoomsIndexRoute: RoomsIndexRoute,

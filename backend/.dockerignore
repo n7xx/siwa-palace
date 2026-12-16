@@ -1,0 +1,19 @@
+# Keep the backend image build context small and secret-free.
+# Environment files must never enter the context: configuration and secrets
+# are injected at container runtime only (see docker-compose.staging.yml).
+.git
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+*.log
+.DS_Store
+# Tests and docs are not needed to build or run the API image.
+test
+docs
+README.md
+
+# Private storage binaries never enter the image or Git.
+storage-data

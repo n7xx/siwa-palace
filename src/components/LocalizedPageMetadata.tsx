@@ -1,60 +1,103 @@
-import { useEffect } from 'react';
-import { useRouterState } from '@tanstack/react-router';
-import { useI18n } from '@/lib/i18n';
-import { interfaceCopy } from '@/lib/interface-copy';
-import { copyFor, type CopyKey } from '@/lib/site-copy';
-import { bookingCopy } from '@/lib/booking/copy';
-import { listingCopyFor } from '@/lib/booking-listing-copy';
-import { listedRoom } from '@/lib/booking-listing';
-import { guestCopyFor, type GuestCopyKey } from '@/lib/guest-copy';
+import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { useI18n } from "@/lib/i18n";
+import { interfaceCopy } from "@/lib/interface-copy";
+import { copyFor, type CopyKey } from "@/lib/site-copy";
+import { bookingCopy } from "@/lib/booking/copy";
+import { listingCopyFor } from "@/lib/booking-listing-copy";
+import { listedRoom } from "@/lib/booking-listing";
+import { guestCopyFor, type GuestCopyKey } from "@/lib/guest-copy";
 
 /** Synchronize browser-visible metadata with the persisted interface preference. */
 export function LocalizedPageMetadata() {
   const { lang, t } = useI18n();
-  const path = useRouterState({ select: state => state.location.pathname });
+  const path = useRouterState({ select: (state) => state.location.pathname });
   useEffect(() => {
     const publicKeys: Record<string, CopyKey> = {
-      '/': 'nav.home', '/rooms': 'stay.title', '/destination': 'nav.destination',
-      '/gallery': 'gal.title', '/about': 'about.title', '/contact': 'contact.title', '/faq': 'faq.title',
+      "/": "nav.home",
+      "/rooms": "stay.title",
+      "/destination": "nav.destination",
+      "/gallery": "gal.title",
+      "/about": "about.title",
+      "/contact": "contact.title",
+      "/faq": "faq.title",
     };
     const adminKeys: Record<string, string> = {
-      '/admin': 'admin.overview', '/admin/rooms': 'admin.rooms',
-      '/admin/gallery': 'admin.gallery', '/admin/settings': 'admin.settings', '/admin/integrations': 'admin.integrations',
+      "/admin": "admin.overview",
+      "/admin/rooms": "admin.rooms",
+      "/admin/gallery": "admin.gallery",
+      "/admin/settings": "admin.settings",
+      "/admin/integrations": "admin.integrations",
     };
     const bookingKeys: Record<string, string> = {
-      '/book': 'bk.search.title', '/book/checkout': 'bk.review.title', '/manage': 'bk.manage.title',
-      '/admin/inventory': 'adm.inv.title', '/admin/rates': 'adm.rates.title', '/admin/reservations': 'adm.res.title',
-      '/admin/payments': 'adm.pay.title', '/admin/devtools': 'adm.dev.title',
+      "/book": "bk.search.title",
+      "/book/checkout": "bk.review.title",
+      "/manage": "bk.manage.title",
+      "/admin/inventory": "adm.inv.title",
+      "/admin/rates": "adm.rates.title",
+      "/admin/reservations": "adm.res.title",
+      "/admin/payments": "adm.pay.title",
+      "/admin/devtools": "adm.dev.title",
     };
-    const guestKeys: Record<string, GuestCopyKey> = { '/auth': 'signIn', '/auth/': 'signIn', '/auth/callback': 'busy', '/reset-password': 'reset', '/account': 'account' };
-    let label = publicKeys[path] ? copyFor(lang, publicKeys[path]) : adminKeys[path] ? t(adminKeys[path]) : bookingKeys[path] ? bookingCopy(lang, bookingKeys[path]) : '';
+    const guestKeys: Record<string, GuestCopyKey> = {
+      "/auth": "signIn",
+      "/auth/": "signIn",
+      "/auth/callback": "busy",
+      "/reset-password": "reset",
+      "/account": "account",
+    };
+    let label = publicKeys[path]
+      ? copyFor(lang, publicKeys[path])
+      : adminKeys[path]
+        ? t(adminKeys[path])
+        : bookingKeys[path]
+          ? bookingCopy(lang, bookingKeys[path])
+          : "";
     if (guestKeys[path]) label = guestCopyFor(lang, guestKeys[path]);
-    if (path.startsWith('/book/payment/')) label = bookingCopy(lang, 'bk.pay.title');
-    if (path.startsWith('/book/confirmation/')) label = bookingCopy(lang, 'bk.conf.title');
-    if (path.startsWith('/book/room/')) label = bookingCopy(lang, 'bk.rate.title');
-    const room = path.startsWith('/rooms/') ? listedRoom(path.split('/')[2] ?? '') : undefined;
-    if (path.startsWith('/rooms/')) label = room ? listingCopyFor(lang, room.key) : copyFor(lang, 'stay.title');
-    const title = [label, interfaceCopy(lang, 'Siwa Palace')].filter(Boolean).join(' — ');
+    if (path.startsWith("/book/payment/")) label = bookingCopy(lang, "bk.pay.title");
+    if (path.startsWith("/book/confirmation/")) label = bookingCopy(lang, "bk.conf.title");
+    if (path.startsWith("/book/room/")) label = bookingCopy(lang, "bk.rate.title");
+    const room = path.startsWith("/rooms/") ? listedRoom(path.split("/")[2] ?? "") : undefined;
+    if (path.startsWith("/rooms/"))
+      label = room ? listingCopyFor(lang, room.key) : copyFor(lang, "stay.title");
+    const title = [label, interfaceCopy(lang, "Siwa Palace")].filter(Boolean).join(" — ");
     const synchronize = () => {
       if (document.title !== title) document.title = title;
       for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
         const meta = document.querySelector(selector);
-        if (meta && meta.getAttribute('content') !== title) meta.setAttribute('content', title);
+        if (meta && meta.getAttribute("content") !== title) meta.setAttribute("content", title);
       }
-      const localized = guestKeys[path] ? guestCopyFor(lang, guestKeys[path]) : room ? listingCopyFor(lang, room.description) : path === '/' ? listingCopyFor(lang,'description') : path === '/gallery' ? copyFor(lang, 'gal.metaDescription') : copyFor(lang, path.startsWith('/admin') ? 'footer.owner' : 'hero.lead');
+      const localized = guestKeys[path]
+        ? guestCopyFor(lang, guestKeys[path])
+        : room
+          ? listingCopyFor(lang, room.description)
+          : path === "/"
+            ? listingCopyFor(lang, "description")
+            : path === "/gallery"
+              ? copyFor(lang, "gal.metaDescription")
+              : copyFor(lang, path.startsWith("/admin") ? "footer.owner" : "hero.lead");
       // Some editorial keys have no extra-locale translation and resolve to
       // an empty string; never publish an empty description. The gallery
       // text is state-neutral: it claims illustrative oasis views and owner
       // photographs only when available, in SSR and after hydration alike.
-      const description = localized.trim() ? localized : copyFor(lang, 'footer.planNote').trim() || copyFor('en', 'footer.planNote');
+      const description = localized.trim()
+        ? localized
+        : copyFor(lang, "footer.planNote").trim() || copyFor("en", "footer.planNote");
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
         const meta = document.querySelector(selector);
-        if (meta && meta.getAttribute('content') !== description) meta.setAttribute('content', description);
+        if (meta && meta.getAttribute("content") !== description)
+          meta.setAttribute("content", description);
       }
     };
     synchronize();
     const observer = new MutationObserver(synchronize);
-    observer.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['content'] });
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["content"],
+    });
     return () => observer.disconnect();
   }, [lang, path]);
   return null;

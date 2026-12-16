@@ -1,4 +1,4 @@
-import { createContext, type Context } from 'react';
+import { createContext, type Context } from "react";
 
 /**
  * App-wide React contexts must keep one identity even when their module is
@@ -7,7 +7,9 @@ import { createContext, type Context } from 'react';
  * crashes with "provider is missing". In production modules load once, so this
  * is a plain createContext.
  */
-const registry = ((globalThis as { __siwaContexts?: Map<string, Context<unknown>> }).__siwaContexts ??= new Map());
+const registry = ((
+  globalThis as { __siwaContexts?: Map<string, Context<unknown>> }
+).__siwaContexts ??= new Map());
 
 export function stableContext<T>(key: string, defaultValue: T): Context<T> {
   const existing = registry.get(key);

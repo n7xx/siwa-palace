@@ -1,14 +1,6 @@
-import type {
-  Booking,
-  ContentBlock,
-  FAQ,
-  GalleryItem,
-  Room,
-  Settings,
-  StoreData,
-} from "./types";
+import type { Booking, ContentBlock, FAQ, GalleryItem, Room, Settings, StoreData } from "./types";
 import { nightsBetween } from "./currency";
-import { importListingEditorial } from './booking-listing';
+import { importListingEditorial } from "./booking-listing";
 
 const STORAGE_KEY = "siwapalace.store.v1";
 export const SCHEMA_VERSION = 3;
@@ -128,7 +120,9 @@ function migrateV2(d: StoreData): StoreData {
     ...d,
     version: 3,
     rooms: d.rooms.filter((r) => !sampleRoomIds.has(r.id)),
-    bookings: d.bookings.filter((b) => !sampleRoomIds.has(b.roomId) && b.paymentMethod !== "card_demo"),
+    bookings: d.bookings.filter(
+      (b) => !sampleRoomIds.has(b.roomId) && b.paymentMethod !== "card_demo",
+    ),
     gallery: d.gallery.filter((g) => !g.isPlaceholder && !!g.url),
     faqs: d.faqs.filter((f) => f.id !== "faq-1" && f.id !== "faq-2"),
   };
@@ -180,10 +174,7 @@ export function availableUnits(
   checkOut: string,
   excludeBookingId?: string,
 ): number {
-  return (
-    room.inventory -
-    bookedUnits(bookings, room.id, checkIn, checkOut, excludeBookingId)
-  );
+  return room.inventory - bookedUnits(bookings, room.id, checkIn, checkOut, excludeBookingId);
 }
 
 export function makeReference(): string {

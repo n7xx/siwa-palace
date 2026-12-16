@@ -10,14 +10,30 @@ import { useCopy } from "@/lib/site-copy";
 import type { EditorialImage } from "@/lib/editorial-media";
 
 /** Destination image with caption + mandatory "illustrative" disclosure. */
-export function DestFigure({ img, className = "", ratio = "aspect-[4/3]", priority = false }: { img: EditorialImage; className?: string; ratio?: string; priority?: boolean }) {
+export function DestFigure({
+  img,
+  className = "",
+  ratio = "aspect-[4/3]",
+  priority = false,
+}: {
+  img: EditorialImage;
+  className?: string;
+  ratio?: string;
+  priority?: boolean;
+}) {
   const c = useCopy();
   return (
     <figure className={className}>
       <div className={`editorial-photo overflow-hidden bg-sand ${ratio}`}>
-        <img src={img.src} alt={c(img.caption)} width={img.w} height={img.h}
-          loading={priority ? "eager" : "lazy"} decoding="async"
-          className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]" />
+        <img
+          src={img.src}
+          alt={c(img.caption)}
+          width={img.w}
+          height={img.h}
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+        />
       </div>
       <figcaption className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
         <span>{c(img.caption)}</span>
@@ -44,7 +60,10 @@ export function StaySearch() {
   const [rooms, setRooms] = useState(1);
   const [error, setError] = useState("");
   const [datesEdited, setDatesEdited] = useState(false);
-  const suggested = useMemo(() => datesEdited ? null : nearestAvailableStay(data, { adults: guests, rooms }), [data, datesEdited, guests, rooms]);
+  const suggested = useMemo(
+    () => (datesEdited ? null : nearestAvailableStay(data, { adults: guests, rooms })),
+    [data, datesEdited, guests, rooms],
+  );
   useEffect(() => {
     if (datesEdited) return;
     setCheckIn(suggested?.checkIn ?? "");
@@ -57,19 +76,82 @@ export function StaySearch() {
     navigate({ to: "/book", search: { checkIn, checkOut, adults: guests, rooms } });
   };
 
-  const field = "w-full border-0 border-b border-border bg-transparent px-0 py-2 text-base focus:border-copper focus:outline-none focus:ring-0";
+  const field =
+    "w-full border-0 border-b border-border bg-transparent px-0 py-2 text-base focus:border-copper focus:outline-none focus:ring-0";
   const label = "mb-1 flex items-center gap-2 text-xs font-medium text-muted-foreground";
   return (
-    <form onSubmit={submit} className="stay-search bg-card p-5 text-foreground md:p-7" aria-label={c("nav.enquire")}>
+    <form
+      onSubmit={submit}
+      className="stay-search bg-card p-5 text-foreground md:p-7"
+      aria-label={c("nav.enquire")}
+    >
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-[1fr_1fr_0.65fr_0.65fr_auto] lg:items-end">
-        <div><label className={label} htmlFor="s-in"><CalendarDays size={15} className="text-copper" aria-hidden />{c("search.checkIn")}</label>
-          <StayDatePicker id="s-in" label={c("search.checkIn")} value={checkIn} min={todayPlus(0)} onChange={(date) => { setDatesEdited(true); setCheckIn(date); setError(""); }} /></div>
-        <div><label className={label} htmlFor="s-out"><CalendarDays size={15} className="text-copper" aria-hidden />{c("search.checkOut")}</label>
-          <StayDatePicker id="s-out" label={c("search.checkOut")} value={checkOut} min={checkIn || todayPlus(0)} onChange={(date) => { setDatesEdited(true); setCheckOut(date); setError(""); }} /></div>
-        <div><label className={label} htmlFor="s-g"><Users size={15} className="text-copper" aria-hidden />{c("search.guests")}</label>
-          <input id="s-g" type="number" min={1} max={30} value={guests} onChange={(e) => setGuests(Number(e.target.value))} className={field} required /></div>
-        <div><label className={label} htmlFor="s-r"><DoorOpen size={15} className="text-copper" aria-hidden />{c("search.rooms")}</label>
-          <input id="s-r" type="number" min={1} max={15} value={rooms} onChange={(e) => setRooms(Number(e.target.value))} className={field} required /></div>
+        <div>
+          <label className={label} htmlFor="s-in">
+            <CalendarDays size={15} className="text-copper" aria-hidden />
+            {c("search.checkIn")}
+          </label>
+          <StayDatePicker
+            id="s-in"
+            label={c("search.checkIn")}
+            value={checkIn}
+            min={todayPlus(0)}
+            onChange={(date) => {
+              setDatesEdited(true);
+              setCheckIn(date);
+              setError("");
+            }}
+          />
+        </div>
+        <div>
+          <label className={label} htmlFor="s-out">
+            <CalendarDays size={15} className="text-copper" aria-hidden />
+            {c("search.checkOut")}
+          </label>
+          <StayDatePicker
+            id="s-out"
+            label={c("search.checkOut")}
+            value={checkOut}
+            min={checkIn || todayPlus(0)}
+            onChange={(date) => {
+              setDatesEdited(true);
+              setCheckOut(date);
+              setError("");
+            }}
+          />
+        </div>
+        <div>
+          <label className={label} htmlFor="s-g">
+            <Users size={15} className="text-copper" aria-hidden />
+            {c("search.guests")}
+          </label>
+          <input
+            id="s-g"
+            type="number"
+            min={1}
+            max={30}
+            value={guests}
+            onChange={(e) => setGuests(Number(e.target.value))}
+            className={field}
+            required
+          />
+        </div>
+        <div>
+          <label className={label} htmlFor="s-r">
+            <DoorOpen size={15} className="text-copper" aria-hidden />
+            {c("search.rooms")}
+          </label>
+          <input
+            id="s-r"
+            type="number"
+            min={1}
+            max={15}
+            value={rooms}
+            onChange={(e) => setRooms(Number(e.target.value))}
+            className={field}
+            required
+          />
+        </div>
         <Button type="submit" className="col-span-2 h-12 rounded-sm px-6 text-sm lg:col-span-1">
           {c("search.submit")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
         </Button>

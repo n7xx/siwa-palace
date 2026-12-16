@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addCalendarDays, calendarAvailability, calendarBookedRooms, calendarStayAvailable, eachNight, todayISO } from "@/lib/booking/engine";
+import {
+  addCalendarDays,
+  calendarAvailability,
+  calendarBookedRooms,
+  calendarStayAvailable,
+  eachNight,
+  todayISO,
+} from "@/lib/booking/engine";
 import { seedBookingData } from "./fixtures/booking-fixture";
 
 describe("room availability calendar", () => {
@@ -33,7 +40,17 @@ describe("room availability calendar", () => {
   });
   it("accounts for requested room count and live holds", () => {
     const data = seedBookingData();
-    data.holds = [{ id: "hold", categoryId: "cat-sample-double", checkIn: arrival, checkOut: end, rooms: 1, expiresAt: Date.now() + 60000, reservationId: null }];
+    data.holds = [
+      {
+        id: "hold",
+        categoryId: "cat-sample-double",
+        checkIn: arrival,
+        checkOut: end,
+        rooms: 1,
+        expiresAt: Date.now() + 60000,
+        reservationId: null,
+      },
+    ];
     expect(calendarAvailability(data, "cat-sample-double", arrival)).toBe(2);
     expect(calendarStayAvailable(data, "cat-sample-double", arrival, end, 3)).toBe(false);
     expect(calendarAvailability(data, "cat-sample-double", arrival, Date.now() + 120000)).toBe(3);
@@ -42,23 +59,45 @@ describe("room availability calendar", () => {
     const data = seedBookingData();
     expect(calendarAvailability(data, "missing", arrival)).toBe(0);
     expect(calendarStayAvailable(data, "cat-sample-single", arrival, arrival)).toBe(false);
-    expect(calendarStayAvailable(data, "cat-sample-single", "2020-01-01", "2020-01-02")).toBe(false);
+    expect(calendarStayAvailable(data, "cat-sample-single", "2020-01-01", "2020-01-02")).toBe(
+      false,
+    );
   });
   it("does not double-count overlapping blocks for a physical room", () => {
     const data = blocked();
-    data.blocks.push({ id: "second", roomId: "room-sample-1", start: busy, end, reason: "Duplicate" });
+    data.blocks.push({
+      id: "second",
+      roomId: "room-sample-1",
+      start: busy,
+      end,
+      reason: "Duplicate",
+    });
     expect(calendarAvailability(data, "cat-sample-single", busy)).toBe(0);
     const double = seedBookingData();
-    double.blocks = data.blocks.map(block => ({ ...block, roomId: "room-sample-3" }));
+    double.blocks = data.blocks.map((block) => ({ ...block, roomId: "room-sample-3" }));
     expect(calendarAvailability(double, "cat-sample-double", busy)).toBe(2);
   });
   it("does not count reservation-linked holds a second time", () => {
     const data = seedBookingData();
-    data.holds = [{ id: "linked", categoryId: "cat-sample-single", checkIn: arrival, checkOut: end, rooms: 1, expiresAt: Date.now() + 60000, reservationId: "saved-reservation" }];
+    data.holds = [
+      {
+        id: "linked",
+        categoryId: "cat-sample-single",
+        checkIn: arrival,
+        checkOut: end,
+        rooms: 1,
+        expiresAt: Date.now() + 60000,
+        reservationId: "saved-reservation",
+      },
+    ];
     expect(calendarAvailability(data, "cat-sample-single", arrival)).toBe(2);
     expect(calendarBookedRooms(data, "cat-sample-single", arrival)).toBe(0);
   });
   it("keeps date labels exact across DST boundaries", () => {
-    expect(eachNight("2026-03-28", "2026-03-31")).toEqual(["2026-03-28", "2026-03-29", "2026-03-30"]);
+    expect(eachNight("2026-03-28", "2026-03-31")).toEqual([
+      "2026-03-28",
+      "2026-03-29",
+      "2026-03-30",
+    ]);
   });
 });

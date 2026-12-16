@@ -1,0 +1,202 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  EmailNotConfiguredError,
+  MockOutboxMailer,
+  NoopOutboxMailer,
+  createOutboxMailer,
+  renderOutboxEmail,
+} from "../src/email.js";
+import { createTurnstileVerifier } from "../src/turnstile.js";
+
+const turnstileConfig = {
+  siteKey: "site-key",
+  secretKey: "secret-key",
+  allowedHostnames: ["app.example.com"],
+  allowedActions: ["booking", "contact"],
+};
+
+function siteverify(body: unknown, status = 200): typeof fetch {
+  return async () =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+}
+
+const okBody = (overrides: Record<string, unknown> = {}) => ({
+  success: true,
+  hostname: "app.example.com",
+  action: "booking",
+  challenge_ts: new Date().toISOString(),
+  ...overrides,
+});
+
+test("turnstile: valid token passes, adapter accepts allowlisted actions", async () => {
+  const verifier = createTurnstileVerifier(turnstileConfig, { fetchFn: siteverify(okBody()) });
+  assert.deepEqual(await verifier.verify("tok", { expectedAction: "booking" }), {
+    ok: true,
+    hostname: "app.example.com",
+    action: "booking",
+  });
+  assert.equal(await verifier.asCaptchaVerifier()("tok", "127.0.0.1"), true);
+});
+
+test("turnstile: hostname, action, and stale challenge are rejected", async () => {
+  const wrongHost = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ hostname: "evil.example.com" })),
+  });
+  assert.deepEqual(await wrongHost.verify("tok"), { ok: false, reason: "hostname_mismatch" });
+
+  const wrongAction = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ action: "login" })),
+  });
+  assert.deepEqual(await wrongAction.verify("tok"), { ok: false, reason: "action_mismatch" });
+  assert.deepEqual(await wrongAction.verify("tok", { expectedAction: "booking" }), {
+    ok: false,
+    reason: "action_mismatch",
+  });
+
+  const stale = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ challenge_ts: new Date(Date.now() - 10 * 60_000).toISOString() })),
+  });
+  assert.deepEqual(await stale.verify("tok"), { ok: false, reason: "stale_challenge" });
+
+  const missingTs = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ challenge_ts: undefined })),
+  });
+  assert.equal((await missingTs.verify("tok")).ok, false);
+});
+
+test("turnstile: duplicate, invalid, and unavailable fail closed", async () => {
+  const duplicate = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify({ success: false, "error-codes": ["timeout-or-duplicate"] }),
+  });
+  assert.deepEqual(await duplicate.verify("tok"), {
+    ok: false,
+    reason: "expired_or_duplicate",
+  });
+
+  const invalid = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify({ success: false, "error-codes": ["invalid-input-response"] }),
+  });
+  assert.deepEqual(await invalid.verify("tok"), { ok: false, reason: "invalid" });
+
+  const down = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: async () => {
+      throw new Error("network");
+    },
+  });
+  assert.deepEqual(await down.verify("tok"), { ok: false, reason: "unavailable" });
+  assert.equal(await down.asCaptchaVerifier()("tok", "127.0.0.1"), false);
+
+  const httpError = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify({}, 500),
+  });
+  assert.deepEqual(await httpError.verify("tok"), { ok: false, reason: "unavailable" });
+
+  assert.deepEqual(await down.verify(""), { ok: false, reason: "missing_token" });
+  assert.deepEqual(await down.verify("x".repeat(4097)), {
+    ok: false,
+    reason: "token_too_long",
+  });
+});
+
+test("turnstile: replay pre-check rejects consumed tokens without calling out", async () => {
+  let fetchCalls = 0;
+  const pool = {
+    query: async () => ({ rowCount: 1, rows: [{ "?column?": 1 }] }),
+  };
+  const verifier = createTurnstileVerifier(turnstileConfig, {
+    pool: pool as never,
+    fetchFn: async () => {
+      fetchCalls += 1;
+      return new Response(JSON.stringify(okBody()));
+    },
+  });
+  assert.deepEqual(await verifier.verify("tok"), { ok: false, reason: "reused" });
+  assert.equal(fetchCalls, 0);
+
+  const brokenPool = {
+    query: async () => {
+      throw new Error("db down");
+    },
+  };
+  const failClosed = createTurnstileVerifier(turnstileConfig, {
+    pool: brokenPool as never,
+    fetchFn: siteverify(okBody()),
+  });
+  assert.deepEqual(await failClosed.verify("tok"), { ok: false, reason: "unavailable" });
+});
+
+test("email: noop mailer refuses, mock records, resend stays unimplemented", async () => {
+  const noop = new NoopOutboxMailer();
+  assert.equal(noop.configured, false);
+  await assert.rejects(
+    noop.send({
+      id: "1",
+      kind: "confirmed",
+      to: "a@example.com",
+      subject: "s",
+      text: "t",
+      html: "h",
+    }),
+    EmailNotConfiguredError,
+  );
+
+  const mock = new MockOutboxMailer();
+  const sent = await mock.send({
+    id: "row-1",
+    kind: "confirmed",
+    to: "a@example.com",
+    subject: "s",
+    text: "t",
+    html: "h",
+  });
+  assert.equal(sent.providerMessageId, "mock-row-1");
+  assert.equal(mock.sent.length, 1);
+  mock.failNext();
+  await assert.rejects(
+    mock.send({
+      id: "2",
+      kind: "confirmed",
+      to: "a@example.com",
+      subject: "s",
+      text: "t",
+      html: "h",
+    }),
+    /mock_provider_failure/,
+  );
+
+  assert.equal(createOutboxMailer(undefined).configured, false);
+  assert.equal(createOutboxMailer({ provider: "mock" }).provider, "mock");
+  const resend = createOutboxMailer({
+    provider: "resend",
+    from: "stay@example.com",
+    resendApiKey: "unused",
+  });
+  assert.equal(resend.configured, false);
+  assert.equal(resend.unavailableReason, "email_provider_adapter_not_implemented");
+});
+
+test("email: rendering allowlists fields and escapes html", () => {
+  const rendered = renderOutboxEmail("confirmed", {
+    reference: "SP-ABC123",
+    guest_name: "<script>alert(1)</script>",
+    check_in: "2027-01-01",
+    check_out: "2027-01-03",
+    nights: 2,
+    status: "confirmed",
+    secret_field: "must-not-appear",
+  });
+  assert.ok(rendered);
+  assert.match(rendered.subject, /confirmed/);
+  assert.match(rendered.text, /SP-ABC123/);
+  assert.doesNotMatch(rendered.text, /must-not-appear/);
+  assert.doesNotMatch(rendered.html, /<script>/);
+  assert.match(rendered.html, /&lt;script&gt;/);
+
+  // Auth intents and unknown kinds are never dispatchable.
+  assert.equal(renderOutboxEmail("auth_verify-email", {}), null);
+  assert.equal(renderOutboxEmail("something_else", {}), null);
+});

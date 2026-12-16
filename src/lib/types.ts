@@ -2,11 +2,7 @@ export type Lang = "ar" | "en" | "fr" | "de" | "it" | "es" | "ru";
 export type Currency = "EGP" | "USD" | "EUR" | "GBP";
 export type RoomCategory = "single" | "double" | "triple";
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
-export type PaymentState =
-  | "not_paid"
-  | "simulated_paid"
-  | "demo_failed"
-  | "pay_at_property";
+export type PaymentState = "not_paid" | "simulated_paid" | "demo_failed" | "pay_at_property";
 
 export interface RoomImage {
   id: string;

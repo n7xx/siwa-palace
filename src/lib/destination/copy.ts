@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
-import { useI18n } from '@/lib/i18n';
-import type { SiteLang } from '@/lib/locales';
-import source from './copy.json';
+import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import type { SiteLang } from "@/lib/locales";
+import source from "./copy.json";
 
 type Dictionary = Record<string, string>;
 const catalogs: Partial<Record<SiteLang, Dictionary>> = { en: source.en, ar: source.ar };
-const loaders = import.meta.glob<{ default: Dictionary }>('./translations/*.json');
+const loaders = import.meta.glob<{ default: Dictionary }>("./translations/*.json");
 const pending = new Map<SiteLang, Promise<void>>();
 
 /** Languages with a dedicated destination catalog, including en/ar. */
 export const DESTINATION_CATALOG_LANGS: SiteLang[] = [
-  'en',
-  'ar',
+  "en",
+  "ar",
   ...Object.keys(loaders)
-    .map((path) => path.replace('./translations/', '').replace('.json', '') as SiteLang)
+    .map((path) => path.replace("./translations/", "").replace(".json", "") as SiteLang)
     .sort(),
 ];
 
@@ -24,8 +24,8 @@ export const DESTINATION_CATALOG_LANGS: SiteLang[] = [
  * crashing the guide. The selected site language itself is not changed.
  */
 export function destinationCatalogLang(lang: unknown): SiteLang {
-  if (typeof lang !== 'string') return 'en';
-  return DESTINATION_CATALOG_LANGS.includes(lang as SiteLang) ? (lang as SiteLang) : 'en';
+  if (typeof lang !== "string") return "en";
+  return DESTINATION_CATALOG_LANGS.includes(lang as SiteLang) ? (lang as SiteLang) : "en";
 }
 
 export function isDestinationFallback(lang: unknown): boolean {
@@ -38,7 +38,13 @@ async function load(lang: SiteLang): Promise<void> {
   if (existing) return existing;
   const loader = loaders[`./translations/${lang}.json`];
   if (!loader) return;
-  const request = loader().then(module => { catalogs[lang] = module.default; }).finally(() => { pending.delete(lang); });
+  const request = loader()
+    .then((module) => {
+      catalogs[lang] = module.default;
+    })
+    .finally(() => {
+      pending.delete(lang);
+    });
   pending.set(lang, request);
   return request;
 }
@@ -66,8 +72,16 @@ export function useDestinationCopy() {
   const [failed, setFailed] = useState<SiteLang | null>(null);
   useEffect(() => {
     let active = true;
-    void load(catalogLang).then(() => { if (active) refresh(value => value + 1); }).catch(() => { if (active) setFailed(catalogLang); });
-    return () => { active = false; };
+    void load(catalogLang)
+      .then(() => {
+        if (active) refresh((value) => value + 1);
+      })
+      .catch(() => {
+        if (active) setFailed(catalogLang);
+      });
+    return () => {
+      active = false;
+    };
   }, [catalogLang]);
   const dictionary = catalogs[catalogLang];
   return {
@@ -75,6 +89,6 @@ export function useDestinationCopy() {
     failed: failed === catalogLang,
     catalogLang,
     fallback: catalogLang !== lang,
-    text: (key: string) => dictionary?.[key] ?? '',
+    text: (key: string) => dictionary?.[key] ?? "",
   };
 }

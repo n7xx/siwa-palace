@@ -170,9 +170,7 @@ async function renderCard(room: Room, lang = "en") {
 describe("Remediation 3: accessible names disclose placeholder state (H3)", () => {
   it("zero real photos: link name carries the localized placeholder badge", async () => {
     await renderCard(roomWith([placeholderImage]));
-    expect(
-      await screen.findByRole("link", { name: `Double Room — ${BADGE_EN}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("link", { name: `Double Room — ${BADGE_EN}` })).toBeTruthy();
   });
 
   it("one real owner photo: link name is the room name only", async () => {
@@ -191,14 +189,10 @@ describe("Remediation 3: accessible names disclose placeholder state (H3)", () =
 
   it("placeholder disclosure is localized, not hardcoded English", async () => {
     await renderCard(roomWith([placeholderImage]), "ar");
-    expect(
-      await screen.findByRole("link", { name: `غرفة مزدوجة — ${BADGE_AR}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("link", { name: `غرفة مزدوجة — ${BADGE_AR}` })).toBeTruthy();
     cleanup();
     await renderCard(roomWith([placeholderImage]), "fr");
-    expect(
-      await screen.findByRole("link", { name: `Chambre double — ${BADGE_FR}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("link", { name: `Chambre double — ${BADGE_FR}` })).toBeTruthy();
   });
 
   it("shared RoomPhotoLink used by booking and rooms cards discloses placeholders", async () => {

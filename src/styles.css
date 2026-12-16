@@ -51,10 +51,10 @@
   --site-header-height: 80px;
   --radius: 0.5rem;
   /* Owner's desert-and-sky reference; role colors use accessible shades. */
-  --brand-mist: oklch(0.856596 0.032967 258.370); /* #C3D1E6 */
-  --brand-sky: oklch(0.598493 0.084352 248.343);  /* #5684B0 */
+  --brand-mist: oklch(0.856596 0.032967 258.37); /* #C3D1E6 */
+  --brand-sky: oklch(0.598493 0.084352 248.343); /* #5684B0 */
   --brand-terracotta: oklch(0.606985 0.134233 48.618); /* #C16630 */
-  --brand-rust: oklch(0.409370 0.106265 41.246); /* #783215 */
+  --brand-rust: oklch(0.40937 0.106265 41.246); /* #783215 */
   --brand-earth: oklch(0.312608 0.083628 37.184); /* #531E0E */
   --background: oklch(0.981449 0.004527 258.324);
   --foreground: var(--brand-earth);
@@ -66,13 +66,13 @@
   --primary-foreground: oklch(0.985 0.003 258);
   --secondary: var(--brand-mist);
   --secondary-foreground: var(--brand-earth);
-  --muted: oklch(0.94 0.014 258.370);
+  --muted: oklch(0.94 0.014 258.37);
   --muted-foreground: oklch(0.445 0.04 248.343);
-  --accent: oklch(0.91 0.026 258.370);
+  --accent: oklch(0.91 0.026 258.37);
   --accent-foreground: var(--brand-earth);
   --destructive: oklch(0.5 0.16 30);
   --destructive-foreground: var(--primary-foreground);
-  --border: oklch(0.84 0.025 258.370);
+  --border: oklch(0.84 0.025 258.37);
   --input: oklch(0.66 0.05 248.343);
   --ring: var(--brand-sky);
   /* Legacy role names stay compatible with existing pages, not olive hues. */
@@ -93,39 +93,73 @@
   --shadow-search: 0 16px 48px color-mix(in oklab, var(--ink) 20%, transparent);
   --shadow-room-hover: 0 12px 32px color-mix(in oklab, var(--ink) 9%, transparent);
   --shadow-guest-panel: 0 24px 70px color-mix(in oklab, var(--ink) 25%, transparent);
-  --guest-photo-overlay: linear-gradient(90deg, color-mix(in oklab, var(--ink) 42%, transparent), color-mix(in oklab, var(--ink) 24%, transparent)), linear-gradient(to top, color-mix(in oklab, var(--ink) 68%, transparent), transparent 70%);
-  --hero-scrim: linear-gradient(to top, color-mix(in oklab, var(--ink) 88%, transparent), color-mix(in oklab, var(--ink) 32%, transparent) 55%, color-mix(in oklab, var(--ink) 12%, transparent));
-  --closing-scrim: linear-gradient(to bottom, color-mix(in oklab, var(--ink) 65%, transparent), color-mix(in oklab, var(--ink) 55%, transparent) 45%, color-mix(in oklab, var(--footer) 92%, transparent));
+  --guest-photo-overlay:
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--ink) 42%, transparent),
+      color-mix(in oklab, var(--ink) 24%, transparent)
+    ),
+    linear-gradient(to top, color-mix(in oklab, var(--ink) 68%, transparent), transparent 70%);
+  --hero-scrim: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--ink) 88%, transparent),
+    color-mix(in oklab, var(--ink) 32%, transparent) 55%,
+    color-mix(in oklab, var(--ink) 12%, transparent)
+  );
+  --closing-scrim: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--ink) 65%, transparent),
+    color-mix(in oklab, var(--ink) 55%, transparent) 45%,
+    color-mix(in oklab, var(--footer) 92%, transparent)
+  );
   --shadow-mobile-nav: 0 6px 28px color-mix(in oklab, var(--ink) 18%, transparent);
   --shadow-mobile-action: 0 4px 16px color-mix(in oklab, var(--copper) 25%, transparent);
-  --header-scrim: linear-gradient(to bottom, color-mix(in oklab, var(--ink) 75%, transparent), color-mix(in oklab, var(--ink) 12%, transparent));
+  --header-scrim: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--ink) 75%, transparent),
+    color-mix(in oklab, var(--ink) 12%, transparent)
+  );
   --font-display: "Cormorant Garamond", "Tajawal", serif;
   --font-body: "Jost", "Tajawal", sans-serif;
   --scrollbar-track: var(--background);
   --scrollbar-thumb: var(--brand-terracotta);
   --scrollbar-thumb-hover: var(--primary);
   --scrollbar-motif: color-mix(in oklab, var(--copper-foreground) 45%, transparent);
-  --scrollbar-pattern: repeating-linear-gradient(45deg, transparent 0 5px, var(--scrollbar-motif) 5px 6px, transparent 6px 11px), repeating-linear-gradient(-45deg, transparent 0 5px, var(--scrollbar-motif) 5px 6px, transparent 6px 11px);
+  --scrollbar-pattern:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 5px,
+      var(--scrollbar-motif) 5px 6px,
+      transparent 6px 11px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 5px,
+      var(--scrollbar-motif) 5px 6px,
+      transparent 6px 11px
+    );
 }
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light;
+}
 .dark {
   color-scheme: dark;
   --background: oklch(0.205 0.018 37.184);
-  --foreground: oklch(0.95 0.012 258.370);
+  --foreground: oklch(0.95 0.012 258.37);
   --card: oklch(0.255 0.023 37.184);
   --card-foreground: var(--foreground);
   --popover: oklch(0.28 0.023 37.184);
   --popover-foreground: var(--foreground);
   --primary: var(--brand-mist);
   --primary-foreground: var(--brand-earth);
-  --secondary: oklch(0.30 0.035 248.343);
+  --secondary: oklch(0.3 0.035 248.343);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.28 0.023 248.343);
   --muted-foreground: var(--brand-mist);
   --accent: oklch(0.34 0.042 248.343);
   --accent-foreground: var(--foreground);
-  --border: oklch(0.40 0.035 248.343);
+  --border: oklch(0.4 0.035 248.343);
   --input: oklch(0.55 0.05 248.343);
   --ring: var(--brand-mist);
   --olive: var(--brand-sky);
@@ -146,36 +180,62 @@
     color: var(--color-foreground);
     font-family: var(--font-body);
   }
-  h1, h2, h3, .font-display {
+  h1,
+  h2,
+  h3,
+  .font-display {
     font-family: var(--font-display);
   }
   html[dir="rtl"] body {
     font-family: "Tajawal", var(--font-body);
   }
-  html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3, html[dir="rtl"] .font-display {
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] .font-display {
     font-family: "Tajawal", serif;
   }
 }
 
 @utility texture-dots {
-  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+    transparent 1px
+  );
   background-size: 22px 22px;
 }
 
 @utility amz-border {
-  background-image: repeating-linear-gradient(90deg, var(--brand-terracotta) 0 8px, transparent 8px 16px);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--brand-terracotta) 0 8px,
+    transparent 8px 16px
+  );
   height: 2px;
 }
 
 @utility hero-overlay {
-  background: linear-gradient(to top, color-mix(in oklab, var(--ink) 82%, transparent), color-mix(in oklab, var(--ink) 25%, transparent) 60%, color-mix(in oklab, var(--ink) 15%, transparent));
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--ink) 82%, transparent),
+    color-mix(in oklab, var(--ink) 25%, transparent) 60%,
+    color-mix(in oklab, var(--ink) 15%, transparent)
+  );
 }
 
 /* Cinematic hero backdrop used until verified property photography is supplied. */
 @utility hero-canvas {
   background:
-    radial-gradient(120% 90% at 50% 110%, color-mix(in oklab, var(--olive) 55%, var(--ink)) 0%, transparent 60%),
-    radial-gradient(80% 60% at 85% 0%, color-mix(in oklab, var(--copper) 22%, transparent) 0%, transparent 55%),
+    radial-gradient(
+      120% 90% at 50% 110%,
+      color-mix(in oklab, var(--olive) 55%, var(--ink)) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      80% 60% at 85% 0%,
+      color-mix(in oklab, var(--copper) 22%, transparent) 0%,
+      transparent 55%
+    ),
     linear-gradient(to bottom, color-mix(in oklab, var(--ink) 92%, var(--olive)), var(--ink));
 }
 
@@ -213,116 +273,435 @@
 }
 
 /* Editorial hospitality layouts: photo-led, quiet borders, readable details. */
-.journey-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
-.journey-number { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; font-size: 13px; font-weight: 600; }
-.journey-label { font-size: 13px; line-height: 1.4; text-align: center; }
-.journey-connector { position: absolute; top: 19px; inset-inline-start: calc(50% + 26px); width: calc(100% - 52px); height: 1px; }
-.journey-active .journey-number { outline: 4px solid color-mix(in oklab, var(--copper) 13%, transparent); }
-.guest-photo-scrim { background: var(--guest-photo-overlay); }
-.guest-auth-panel { box-shadow: var(--shadow-guest-panel); }
-.guest-auth-scene { min-height: calc(100svh - var(--site-header-height)); }
-.guest-input:autofill { box-shadow: 0 0 0 1000px var(--card) inset; -webkit-text-fill-color: var(--foreground); }
-.header-nav-link { opacity: .8; transition: opacity 180ms ease, background-color 180ms ease; }
-.header-nav-link:hover, .header-nav-link[data-status="active"] { opacity: 1; background: color-mix(in oklab, currentColor 8%, transparent); }
-.header-nav-link[data-status="active"] { box-shadow: inset 0 -2px currentColor; }
-.booking-result-card:hover { transform: none !important; }
-@media (max-width: 640px) {
-  .journey-step { flex-direction: column; gap: 7px; padding-inline: 4px; }
-  .journey-label { text-align: center; font-size: 11px; min-height: 30px; }
-  .journey-number { width: 32px; height: 32px; }
-  .journey-connector { top: 16px; }
-  .guest-auth-panel { padding-inline: 20px; }
+.journey-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
 }
-.header-overlay { background: var(--header-scrim); }
-.header-main { min-height: 76px; padding-block: 10px; }
-.header-utilities { min-height: 44px; }
-.header-utilities > div { min-height: 43px; }
-.site-header .header-utilities .h-11, .site-header .header-utilities select { height: 32px; min-height: 32px; border-color: transparent; }
-.header-utilities .h-11.w-11 { width: 32px; }
-.hospitality-button { transition: background-color 180ms ease, color 180ms ease, transform 180ms ease; }
-.hospitality-button:hover { transform: translateY(-1px); }
-.hospitality-button:active { transform: translateY(0); }
-.site-header nav a { letter-spacing: 0; font-size: 0.8125rem; }
-#mobile-navigation nav a { font-size: 1.375rem; min-height: 48px; }
-.site-header select { min-height: 44px; max-width: 140px; letter-spacing: 0; }
-.site-header a { flex-shrink: 0; }
-.hero-title { text-wrap: balance; max-width: 900px; }
-.home-hero { min-height: 620px; height: min(820px, calc(100svh - 64px)); }
-.hero-content { padding-top: 180px; padding-bottom: 28px; }
-.home-hero-scrim { background: var(--hero-scrim); }
-.closing-scrim { background: var(--closing-scrim); }
-.property-section { scroll-margin-top: 16px; }
-.property-section-nav { top: var(--site-header-height); }
-.property-section-link { position: relative; color: var(--muted-foreground); }
-.property-section-link::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--copper); transform: scaleX(0); transition: transform 180ms ease; }
-.property-section-link[aria-current], .property-section-link:hover { color: var(--foreground); }
-.property-section-link[aria-current]::after, .property-section-link:hover::after { transform: scaleX(1); }
-.property-photo-grid { grid-template-rows: repeat(2, 180px); }
-.property-photo-grid a:nth-child(4) { display: none; }
-.property-photo-grid a:last-child { grid-column: span 2; }
-.stay-search { border-radius: 6px; box-shadow: var(--shadow-search); }
-.stay-search input { min-height: 44px; min-width: 0; border-radius: 0; }
-.stay-search input[type="date"] { font-size: 0.9375rem; }
-.section-eyebrow { display: flex; align-items: center; gap: 12px; font-size: 0.75rem; font-weight: 500; color: var(--copper); }
-.section-eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--copper); }
-.editorial-photo { border-radius: var(--radius); }
-.story-portrait { position: relative; padding-inline-end: 20px; }
-.story-portrait::before { content: ""; position: absolute; inset: 24px 0 40px 24px; border: 1px solid var(--copper); pointer-events: none; }
-.story-portrait > div { position: relative; }
-.land-story h2, .accommodation-section h2, .about-story h2 { text-wrap: balance; }
-.impressions-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(2, 240px); }
-.impressions-grid a:first-child { grid-column: span 5; grid-row: span 2; }
-.impressions-grid a:nth-child(2) { grid-column: span 4; }
-.impressions-grid a:nth-child(3), .impressions-grid a:nth-child(4) { grid-column: span 3; }
-.impressions-grid a:last-child { grid-column: span 4; }
-.impression-image::after { content: ""; position: absolute; inset: 0; border: 1px solid color-mix(in oklab, var(--ink-foreground) 20%, transparent); pointer-events: none; }
-.journey-item { border-top-color: var(--copper); }
-html { scroll-behavior: smooth; scroll-padding-top: 185px; }
-body { letter-spacing: 0; }
-.public-page-shell p { text-wrap: pretty; }
-.public-page-shell .room-card { transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
-.public-page-shell .room-card:hover { border-color: var(--copper); box-shadow: var(--shadow-room-hover); transform: translateY(-3px); }
-.public-page-shell .room-card > a > img { border-radius: 0; }
-.public-page-shell .room-card h3 { text-wrap: balance; }
-.faq-question > svg { width: 22px; height: 22px; padding: 3px; border: 1px solid var(--border); border-radius: 50%; color: var(--copper); }
-.faq-question[data-state="open"] { color: var(--copper); }
-.faq-question[data-state="open"] > svg { background: var(--secondary); border-color: var(--copper); }
-.listed-room-card h3 { min-height: 1.2em; }
-@media (min-width: 1536px) { .listed-room-card h3 { font-size: 1.875rem; } }
-@media (min-width: 1024px) { :root { --site-header-height: 116px; } }
-@media (min-width: 640px) { .property-photo-grid a:nth-child(4) { display: block; } .property-photo-grid a:last-child { grid-column: auto; } }
-h1, h2, h3 { overflow-wrap: break-word; }
+.journey-number {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.journey-label {
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+.journey-connector {
+  position: absolute;
+  top: 19px;
+  inset-inline-start: calc(50% + 26px);
+  width: calc(100% - 52px);
+  height: 1px;
+}
+.journey-active .journey-number {
+  outline: 4px solid color-mix(in oklab, var(--copper) 13%, transparent);
+}
+.guest-photo-scrim {
+  background: var(--guest-photo-overlay);
+}
+.guest-auth-panel {
+  box-shadow: var(--shadow-guest-panel);
+}
+.guest-auth-scene {
+  min-height: calc(100svh - var(--site-header-height));
+}
+.guest-input:autofill {
+  box-shadow: 0 0 0 1000px var(--card) inset;
+  -webkit-text-fill-color: var(--foreground);
+}
+.header-nav-link {
+  opacity: 0.8;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+.header-nav-link:hover,
+.header-nav-link[data-status="active"] {
+  opacity: 1;
+  background: color-mix(in oklab, currentColor 8%, transparent);
+}
+.header-nav-link[data-status="active"] {
+  box-shadow: inset 0 -2px currentColor;
+}
+.booking-result-card:hover {
+  transform: none !important;
+}
+@media (max-width: 640px) {
+  .journey-step {
+    flex-direction: column;
+    gap: 7px;
+    padding-inline: 4px;
+  }
+  .journey-label {
+    text-align: center;
+    font-size: 11px;
+    min-height: 30px;
+  }
+  .journey-number {
+    width: 32px;
+    height: 32px;
+  }
+  .journey-connector {
+    top: 16px;
+  }
+  .guest-auth-panel {
+    padding-inline: 20px;
+  }
+}
+.header-overlay {
+  background: var(--header-scrim);
+}
+.header-main {
+  min-height: 76px;
+  padding-block: 10px;
+}
+.header-utilities {
+  min-height: 44px;
+}
+.header-utilities > div {
+  min-height: 43px;
+}
+.site-header .header-utilities .h-11,
+.site-header .header-utilities select {
+  height: 32px;
+  min-height: 32px;
+  border-color: transparent;
+}
+.header-utilities .h-11.w-11 {
+  width: 32px;
+}
+.hospitality-button {
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+.hospitality-button:hover {
+  transform: translateY(-1px);
+}
+.hospitality-button:active {
+  transform: translateY(0);
+}
+.site-header nav a {
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+}
+#mobile-navigation nav a {
+  font-size: 1.375rem;
+  min-height: 48px;
+}
+.site-header select {
+  min-height: 44px;
+  max-width: 140px;
+  letter-spacing: 0;
+}
+.site-header a {
+  flex-shrink: 0;
+}
+.hero-title {
+  text-wrap: balance;
+  max-width: 900px;
+}
+.home-hero {
+  min-height: 620px;
+  height: min(820px, calc(100svh - 64px));
+}
+.hero-content {
+  padding-top: 180px;
+  padding-bottom: 28px;
+}
+.home-hero-scrim {
+  background: var(--hero-scrim);
+}
+.closing-scrim {
+  background: var(--closing-scrim);
+}
+.property-section {
+  scroll-margin-top: 16px;
+}
+.property-section-nav {
+  top: var(--site-header-height);
+}
+.property-section-link {
+  position: relative;
+  color: var(--muted-foreground);
+}
+.property-section-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--copper);
+  transform: scaleX(0);
+  transition: transform 180ms ease;
+}
+.property-section-link[aria-current],
+.property-section-link:hover {
+  color: var(--foreground);
+}
+.property-section-link[aria-current]::after,
+.property-section-link:hover::after {
+  transform: scaleX(1);
+}
+.property-photo-grid {
+  grid-template-rows: repeat(2, 180px);
+}
+.property-photo-grid a:nth-child(4) {
+  display: none;
+}
+.property-photo-grid a:last-child {
+  grid-column: span 2;
+}
+.stay-search {
+  border-radius: 6px;
+  box-shadow: var(--shadow-search);
+}
+.stay-search input {
+  min-height: 44px;
+  min-width: 0;
+  border-radius: 0;
+}
+.stay-search input[type="date"] {
+  font-size: 0.9375rem;
+}
+.section-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--copper);
+}
+.section-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: var(--copper);
+}
+.editorial-photo {
+  border-radius: var(--radius);
+}
+.story-portrait {
+  position: relative;
+  padding-inline-end: 20px;
+}
+.story-portrait::before {
+  content: "";
+  position: absolute;
+  inset: 24px 0 40px 24px;
+  border: 1px solid var(--copper);
+  pointer-events: none;
+}
+.story-portrait > div {
+  position: relative;
+}
+.land-story h2,
+.accommodation-section h2,
+.about-story h2 {
+  text-wrap: balance;
+}
+.impressions-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 240px);
+}
+.impressions-grid a:first-child {
+  grid-column: span 5;
+  grid-row: span 2;
+}
+.impressions-grid a:nth-child(2) {
+  grid-column: span 4;
+}
+.impressions-grid a:nth-child(3),
+.impressions-grid a:nth-child(4) {
+  grid-column: span 3;
+}
+.impressions-grid a:last-child {
+  grid-column: span 4;
+}
+.impression-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in oklab, var(--ink-foreground) 20%, transparent);
+  pointer-events: none;
+}
+.journey-item {
+  border-top-color: var(--copper);
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 185px;
+}
+body {
+  letter-spacing: 0;
+}
+.public-page-shell p {
+  text-wrap: pretty;
+}
+.public-page-shell .room-card {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+.public-page-shell .room-card:hover {
+  border-color: var(--copper);
+  box-shadow: var(--shadow-room-hover);
+  transform: translateY(-3px);
+}
+.public-page-shell .room-card > a > img {
+  border-radius: 0;
+}
+.public-page-shell .room-card h3 {
+  text-wrap: balance;
+}
+.faq-question > svg {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--copper);
+}
+.faq-question[data-state="open"] {
+  color: var(--copper);
+}
+.faq-question[data-state="open"] > svg {
+  background: var(--secondary);
+  border-color: var(--copper);
+}
+.listed-room-card h3 {
+  min-height: 1.2em;
+}
+@media (min-width: 1536px) {
+  .listed-room-card h3 {
+    font-size: 1.875rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --site-header-height: 116px;
+  }
+}
+@media (min-width: 640px) {
+  .property-photo-grid a:nth-child(4) {
+    display: block;
+  }
+  .property-photo-grid a:last-child {
+    grid-column: auto;
+  }
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+}
 @media (max-width: 767px) {
-  .home-hero { height: auto; min-height: min(700px, calc(100svh - 100px)); }
-  .hero-content { padding-top: 160px; padding-bottom: 26px; }
-  .hero-title { max-width: 560px; }
-  .hero-bottom { margin-top: 32px; }
-  .impressions-grid { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: 230px 160px 160px; }
-  .impressions-grid a:first-child { grid-column: span 2; grid-row: auto; }
-  .impressions-grid a:nth-child(n+2) { grid-column: auto; }
-  .property-photo-grid { grid-template-rows: repeat(2, 150px); }
-  .story-portrait { padding-inline-end: 12px; }
-  .site-header select { max-width: 100%; }
+  .home-hero {
+    height: auto;
+    min-height: min(700px, calc(100svh - 100px));
+  }
+  .hero-content {
+    padding-top: 160px;
+    padding-bottom: 26px;
+  }
+  .hero-title {
+    max-width: 560px;
+  }
+  .hero-bottom {
+    margin-top: 32px;
+  }
+  .impressions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 230px 160px 160px;
+  }
+  .impressions-grid a:first-child {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .impressions-grid a:nth-child(n + 2) {
+    grid-column: auto;
+  }
+  .property-photo-grid {
+    grid-template-rows: repeat(2, 150px);
+  }
+  .story-portrait {
+    padding-inline-end: 12px;
+  }
+  .site-header select {
+    max-width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-.room-card { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--card); }
-.public-form-field { width: 100%; min-height: 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 12px 14px; color: var(--foreground); transition: border-color 180ms ease, box-shadow 180ms ease; }
-.public-form-field:hover { border-color: var(--input); }
-.public-form-field:focus { border-color: var(--copper); outline: 2px solid color-mix(in oklab, var(--copper) 20%, transparent); outline-offset: 2px; }
-.public-form-field[aria-invalid="true"] { border-color: var(--destructive); }
-.public-form-field.ps-11 { padding-inline-start: 2.75rem; }
-.contact-form { border-top: 2px solid var(--copper); }
-.room-card img, .gallery-photo, .about-story img { border-radius: var(--radius); }
+.room-card {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.public-form-field {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 12px 14px;
+  color: var(--foreground);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.public-form-field:hover {
+  border-color: var(--input);
+}
+.public-form-field:focus {
+  border-color: var(--copper);
+  outline: 2px solid color-mix(in oklab, var(--copper) 20%, transparent);
+  outline-offset: 2px;
+}
+.public-form-field[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.public-form-field.ps-11 {
+  padding-inline-start: 2.75rem;
+}
+.contact-form {
+  border-top: 2px solid var(--copper);
+}
+.room-card img,
+.gallery-photo,
+.about-story img {
+  border-radius: var(--radius);
+}
 @media (max-width: 1023px) {
-  .contact-page-form { order: -1; }
+  .contact-page-form {
+    order: -1;
+  }
 }
 
 /* Owner workspace: clear neutral surfaces and higher-contrast controls. */
@@ -333,16 +712,16 @@ h1, h2, h3 { overflow-wrap: break-word; }
   --color-admin-border: var(--admin-border);
 }
 :root {
-  --admin-background: oklch(0.965 0.01 258.370);
+  --admin-background: oklch(0.965 0.01 258.37);
   --admin-card: var(--popover);
   --admin-muted: oklch(0.445 0.04 248.343);
-  --admin-border: oklch(0.81 0.032 258.370);
+  --admin-border: oklch(0.81 0.032 258.37);
 }
 .dark {
   --admin-background: oklch(0.19 0.015 37.184);
   --admin-card: var(--popover);
   --admin-muted: var(--brand-mist);
-  --admin-border: oklch(0.40 0.035 248.343);
+  --admin-border: oklch(0.4 0.035 248.343);
 }
 .admin-shell {
   --background: var(--admin-background);
@@ -352,41 +731,161 @@ h1, h2, h3 { overflow-wrap: break-word; }
   --input: var(--admin-border);
   letter-spacing: 0;
 }
-.admin-content h1 { font-family: var(--font-body); font-size: 1.75rem; line-height: 1.25; font-weight: 500; }
-.admin-content h2 { font-family: var(--font-body); font-size: 1.125rem; font-weight: 500; }
-.admin-content table { background: var(--card); }
-.admin-content th { background: var(--muted); color: var(--muted-foreground); text-align: start; font-size: .75rem; font-weight: 500; padding: 14px 16px; letter-spacing: 0; white-space: nowrap; }
-.admin-content td { padding: 16px; border-top: 1px solid var(--border); }
-.admin-content tbody tr:hover { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
-.admin-content table th.text-end { text-align: end; }
-.admin-content input:not([type=checkbox]), .admin-content select, .admin-content textarea { min-height: 42px; border-radius: 6px; color: var(--foreground); }
-.admin-content section { scroll-margin-top: 100px; }
-.admin-content section.rounded-md { border: 0; border-radius: 0; background: transparent; padding-inline: 0; border-top: 1px solid var(--border); padding-top: 24px; }
-.admin-status { display: inline-flex; border-radius: 4px; padding: 5px 9px; font-size: .75rem; }
-.admin-content [role=dialog] h2 { font-size: 1.25rem; }
-.admin-content [role=dialog] label { line-height: 1.6; }
-.admin-content [role=dialog] input { margin-top: 4px; }
-.admin-sidebar { transition: width .18s ease; }
-.admin-card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent); }
-.admin-content .admin-card table { background: transparent; }
-.admin-content .admin-card th:first-child, .admin-content .admin-card td:first-child { padding-inline-start: 20px; }
-.admin-content .admin-card th:last-child, .admin-content .admin-card td:last-child { padding-inline-end: 20px; }
-.admin-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent; }
-.admin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-.admin-scroll::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--muted-foreground) 35%, transparent); border-radius: 999px; }
-.admin-scroll::-webkit-scrollbar-track { background: transparent; }
-.admin-nav-link[data-status=active] { background: color-mix(in oklab, var(--primary) 14%, transparent); color: var(--foreground); font-weight: 600; }
-.admin-nav-link[data-status=active] svg { color: var(--primary); }
-.admin-nav-link[data-status=active]::before { content: ""; position: absolute; inset-block: 8px; inset-inline-start: -12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
-@keyframes admin-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.admin-rise { animation: admin-rise .35s ease both; }
-@media (prefers-reduced-motion: reduce) { .admin-rise { animation: none; } }
-@media(max-width: 640px) { .admin-content td { padding: 12px; } .admin-content h1 { font-size: 1.5rem; } }
+.admin-content h1 {
+  font-family: var(--font-body);
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 500;
+}
+.admin-content h2 {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.admin-content table {
+  background: var(--card);
+}
+.admin-content th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  text-align: start;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 14px 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.admin-content td {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+.admin-content tbody tr:hover {
+  background: color-mix(in oklab, var(--primary) 4%, var(--card));
+}
+.admin-content table th.text-end {
+  text-align: end;
+}
+.admin-content input:not([type="checkbox"]),
+.admin-content select,
+.admin-content textarea {
+  min-height: 42px;
+  border-radius: 6px;
+  color: var(--foreground);
+}
+.admin-content section {
+  scroll-margin-top: 100px;
+}
+.admin-content section.rounded-md {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.admin-status {
+  display: inline-flex;
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 0.75rem;
+}
+.admin-content [role="dialog"] h2 {
+  font-size: 1.25rem;
+}
+.admin-content [role="dialog"] label {
+  line-height: 1.6;
+}
+.admin-content [role="dialog"] input {
+  margin-top: 4px;
+}
+.admin-sidebar {
+  transition: width 0.18s ease;
+}
+.admin-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.admin-content .admin-card table {
+  background: transparent;
+}
+.admin-content .admin-card th:first-child,
+.admin-content .admin-card td:first-child {
+  padding-inline-start: 20px;
+}
+.admin-content .admin-card th:last-child,
+.admin-content .admin-card td:last-child {
+  padding-inline-end: 20px;
+}
+.admin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+}
+.admin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+  border-radius: 999px;
+}
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-nav-link[data-status="active"] {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.admin-nav-link[data-status="active"] svg {
+  color: var(--primary);
+}
+.admin-nav-link[data-status="active"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: -12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+@keyframes admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.admin-rise {
+  animation: admin-rise 0.35s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-rise {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .admin-content td {
+    padding: 12px;
+  }
+  .admin-content h1 {
+    font-size: 1.5rem;
+  }
+}
 
 /* Woven diagonal marks recall Amazigh textile geometry; native scrolling stays intact. */
 @supports selector(::-webkit-scrollbar) {
-  *::-webkit-scrollbar { width: 12px; height: 12px; }
-  *::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  *::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
   *::-webkit-scrollbar-thumb {
     min-height: 36px;
     min-width: 36px;
@@ -396,14 +895,25 @@ h1, h2, h3 { overflow-wrap: break-word; }
     background-image: var(--scrollbar-pattern);
     background-clip: padding-box;
   }
-  *::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
-  *::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-hover); }
-  *::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  *::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
+  }
 }
 @supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
 }
-.siwa-scrollbar { background: var(--scrollbar-track); }
+.siwa-scrollbar {
+  background: var(--scrollbar-track);
+}
 .siwa-scrollbar-thumb {
   min-height: 32px;
   border-radius: 3px;
@@ -411,12 +921,17 @@ h1, h2, h3 { overflow-wrap: break-word; }
   background-image: var(--scrollbar-pattern);
   transition: background-color 150ms ease;
 }
-.siwa-scrollbar-thumb:hover, .siwa-scrollbar[data-state="visible"]:active .siwa-scrollbar-thumb {
+.siwa-scrollbar-thumb:hover,
+.siwa-scrollbar[data-state="visible"]:active .siwa-scrollbar-thumb {
   background-color: var(--scrollbar-thumb-hover);
 }
 @media (forced-colors: active) {
-  * { scrollbar-color: auto; }
-  .siwa-scrollbar-thumb { background: ButtonText; }
+  * {
+    scrollbar-color: auto;
+  }
+  .siwa-scrollbar-thumb {
+    background: ButtonText;
+  }
 }
 
 /* Mobile app dock: fixed tracks, a lifted booking action, and safe-area clearance. */
@@ -444,12 +959,37 @@ h1, h2, h3 { overflow-wrap: break-word; }
   border-radius: 6px;
   color: var(--muted-foreground);
 }
-.mobile-nav-symbol { display: grid; place-items: center; width: 38px; height: 32px; border-radius: 6px; }
-.mobile-nav-item[aria-current="page"] { color: var(--copper); }
-.mobile-nav-item[aria-current="page"] .mobile-nav-symbol { background: color-mix(in oklab, var(--copper) 13%, transparent); }
-.mobile-nav-label { width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: center; font-size: 10px; line-height: 16px; font-weight: 500; }
-.mobile-nav-book { align-self: start; margin-top: -15px; height: 84px; background: transparent; }
-.mobile-nav-book .mobile-nav-label { color: var(--foreground); }
+.mobile-nav-symbol {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 32px;
+  border-radius: 6px;
+}
+.mobile-nav-item[aria-current="page"] {
+  color: var(--copper);
+}
+.mobile-nav-item[aria-current="page"] .mobile-nav-symbol {
+  background: color-mix(in oklab, var(--copper) 13%, transparent);
+}
+.mobile-nav-label {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 500;
+}
+.mobile-nav-book {
+  align-self: start;
+  margin-top: -15px;
+  height: 84px;
+  background: transparent;
+}
+.mobile-nav-book .mobile-nav-label {
+  color: var(--foreground);
+}
 .mobile-nav-book .mobile-nav-symbol {
   width: 56px;
   height: 56px;
@@ -460,10 +1000,24 @@ h1, h2, h3 { overflow-wrap: break-word; }
   color: var(--copper-foreground);
   box-shadow: var(--shadow-mobile-action);
 }
-.mobile-nav-book:hover, .mobile-nav-book:focus-visible { background: transparent; }
-.mobile-nav-book:hover .mobile-nav-symbol, .mobile-nav-book[aria-current="page"] .mobile-nav-symbol { background: var(--primary); color: var(--primary-foreground); }
-.mobile-nav-book .mobile-nav-symbol svg { width: 25px; height: 25px; }
+.mobile-nav-book:hover,
+.mobile-nav-book:focus-visible {
+  background: transparent;
+}
+.mobile-nav-book:hover .mobile-nav-symbol,
+.mobile-nav-book[aria-current="page"] .mobile-nav-symbol {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.mobile-nav-book .mobile-nav-symbol svg {
+  width: 25px;
+  height: 25px;
+}
 @media (max-width: 767px) {
-  .mobile-bottom-nav { display: grid; }
-  .public-page-shell { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-bottom-nav {
+    display: grid;
+  }
+  .public-page-shell {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
 }

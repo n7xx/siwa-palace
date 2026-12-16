@@ -13,13 +13,19 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { installStaleChunkReload, isStaleChunkError, reloadForStaleChunk } from "../lib/stale-chunk-reload";
+import {
+  installStaleChunkReload,
+  isStaleChunkError,
+  reloadForStaleChunk,
+} from "../lib/stale-chunk-reload";
 import { I18nProvider } from "../lib/i18n";
 import { StoreProvider } from "../lib/store-context";
 import { ThemeProvider } from "../lib/theme";
 import { BookingProvider } from "../lib/booking/db";
-import { GuestAuthProvider } from '@/lib/auth-context';
-import { Toaster } from '@/components/ui/sonner';
+import { GuestAuthProvider } from "@/lib/auth-context";
+import { independentApiEnabled } from "@/lib/api/config";
+import { getSsrIdentity } from "@/lib/api/identity.functions";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   const ui = useInterfaceCopy();
@@ -28,9 +34,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">{ui("Page not found")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {ui("Missing page note")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{ui("Missing page note")}</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -59,9 +63,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           {ui("This page didn’t load")}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {ui("This page didn’t load")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{ui("This page didn’t load")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -90,7 +92,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Siwa Palace — Eco-lodge in Siwa Oasis, Egypt" },
-      { name: "description", content: "Siwa Palace is an eco-lodge in Siwa Oasis, Egypt. Palm groves, salt lakes and earthen architecture — request your stay." },
+      {
+        name: "description",
+        content:
+          "Siwa Palace is an eco-lodge in Siwa Oasis, Egypt. Palm groves, salt lakes and earthen architecture — request your stay.",
+      },
       { property: "og:title", content: "Siwa Palace — Eco-lodge in Siwa Oasis" },
       { property: "og:description", content: "An eco-lodge in the heart of Siwa Oasis, Egypt." },
       { property: "og:type", content: "website" },
@@ -109,6 +115,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
+  // SSR identity (independent API mode only): seed the auth provider so
+  // the first HTML renders with the real user/roles. Legacy mode skips
+  // the server call entirely and keeps its browser-owned session.
+  loader: async () => ({
+    identity: independentApiEnabled() ? await getSsrIdentity().catch(() => null) : null,
+  }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -122,7 +134,10 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <I18nProvider><LocalizedPageMetadata />{children}</I18nProvider>
+        <I18nProvider>
+          <LocalizedPageMetadata />
+          {children}
+        </I18nProvider>
         <Scripts />
       </body>
     </html>
@@ -131,20 +146,21 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { identity } = Route.useLoaderData();
   useEffect(() => installStaleChunkReload(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <GuestAuthProvider>
-      <ThemeProvider>
-        <BookingProvider>
-          <StoreProvider>
-            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
-            <Toaster richColors position="bottom-right" />
-          </StoreProvider>
-        </BookingProvider>
-      </ThemeProvider>
+      <GuestAuthProvider initialIdentity={identity}>
+        <ThemeProvider>
+          <BookingProvider>
+            <StoreProvider>
+              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+              <Outlet />
+              <Toaster richColors position="bottom-right" />
+            </StoreProvider>
+          </BookingProvider>
+        </ThemeProvider>
       </GuestAuthProvider>
     </QueryClientProvider>
   );

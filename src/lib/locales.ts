@@ -74,7 +74,15 @@ export function localize(lang: SiteLang, lookup: (base: Lang) => string): string
   return isExtraLang(lang) ? tx(lang, lookup("en")) : lookup(lang);
 }
 
-const INTL: Record<Lang, string> = { ar: "ar-EG", en: "en-US", fr: "fr-FR", de: "de-DE", it: "it-IT", es: "es-ES", ru: "ru-RU" };
+const INTL: Record<Lang, string> = {
+  ar: "ar-EG",
+  en: "en-US",
+  fr: "fr-FR",
+  de: "de-DE",
+  it: "it-IT",
+  es: "es-ES",
+  ru: "ru-RU",
+};
 export function intlLocale(lang: SiteLang): string {
   return isExtraLang(lang) ? EXTRA_LANGUAGES.find((l) => l.code === lang)!.intl : INTL[lang];
 }

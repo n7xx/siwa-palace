@@ -1,0 +1,197 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  BookingError,
+  RESERVATION_TRANSITIONS,
+  addDays,
+  holdToken,
+  isIsoDate,
+  nightsBetween,
+  quotePrice,
+  requestFingerprint,
+  todayUtc,
+  type BookingSettingsRow,
+  type CategoryRow,
+  type RatePlanRow,
+} from "../src/booking.js";
+
+const category: CategoryRow = {
+  id: "cat-1",
+  name: { en: "Double" },
+  max_occupancy: 2,
+  active: true,
+};
+
+function plan(overrides: Partial<RatePlanRow> = {}): RatePlanRow {
+  return {
+    id: "plan-1",
+    category_id: "cat-1",
+    name: { en: "Flex" },
+    nightly_rate_minor: "100000",
+    cancellation: "flexible",
+    payment: "deposit",
+    deposit_percent: "25",
+    min_nights: 1,
+    max_nights: 60,
+    seasonal_rates: [],
+    active: true,
+    ...overrides,
+  };
+}
+
+const settings: BookingSettingsRow = {
+  tax_percent: "14",
+  service_fee_minor: "1000",
+  hold_minutes: 30,
+  check_in_time: "14:00",
+  check_out_time: "12:00",
+  contact_email: "",
+  contact_phone: "",
+};
+
+const stay = (overrides: Record<string, unknown> = {}) => ({
+  categoryId: "cat-1",
+  ratePlanId: "plan-1",
+  checkIn: addDays(todayUtc(), 30),
+  checkOut: addDays(todayUtc(), 33),
+  rooms: 1,
+  adults: 2,
+  children: 0,
+  ...overrides,
+});
+
+function quoteError(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (error) {
+    assert.ok(error instanceof BookingError);
+    return error.code;
+  }
+  throw new Error("expected quote to fail");
+}
+
+test("pricing: subtotal, tax, fees, deposit, balance in minor units", () => {
+  const price = quotePrice(category, plan(), settings, stay({ rooms: 2 }));
+  assert.equal(price.nightly.length, 3);
+  assert.equal(price.subtotalMinor, 3 * 100000 * 2);
+  assert.equal(price.taxMinor, Math.round(600000 * 0.14));
+  assert.equal(price.feesMinor, 2000);
+  assert.equal(price.totalMinor, 600000 + 84000 + 2000);
+  assert.equal(price.depositMinor, Math.round(price.totalMinor * 0.25));
+  assert.equal(price.balanceMinor, price.totalMinor - price.depositMinor);
+  assert.equal(price.currency, "EGP");
+});
+
+test("pricing: seasonal rate replaces base rate per night [start, end)", () => {
+  const checkIn = addDays(todayUtc(), 30);
+  const seasonal = plan({
+    payment: "pay_at_property",
+    deposit_percent: "0",
+    seasonal_rates: [
+      { start: addDays(checkIn, 1), end: addDays(checkIn, 3), nightlyRateMinor: 150000 },
+    ],
+  });
+  const price = quotePrice(category, seasonal, settings, stay());
+  assert.deepEqual(
+    price.nightly.map((n) => n.rateMinor),
+    [100000, 150000, 150000],
+  );
+  assert.equal(price.depositMinor, 0);
+});
+
+test("pricing: full prepay deposit equals total", () => {
+  const price = quotePrice(
+    category,
+    plan({ payment: "full_prepay", deposit_percent: "0" }),
+    settings,
+    stay(),
+  );
+  assert.equal(price.depositMinor, price.totalMinor);
+  assert.equal(price.balanceMinor, 0);
+});
+
+test("pricing rejects invalid dates, stay length, rooms, occupancy, bad rates", () => {
+  const today = todayUtc();
+  assert.equal(
+    quoteError(() =>
+      quotePrice(category, plan(), settings, stay({ checkIn: today, checkOut: today })),
+    ),
+    "invalid_dates",
+  );
+  assert.equal(
+    quoteError(() =>
+      quotePrice(
+        category,
+        plan(),
+        settings,
+        stay({ checkIn: addDays(today, -1), checkOut: addDays(today, 2) }),
+      ),
+    ),
+    "invalid_dates",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan(), settings, stay({ checkIn: "2027-02-30" }))),
+    "invalid_dates",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan({ min_nights: 5 }), settings, stay())),
+    "stay_length",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan({ max_nights: 2 }), settings, stay())),
+    "stay_length",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan(), settings, stay({ rooms: 11 }))),
+    "invalid_rooms",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan(), settings, stay({ adults: 3 }))),
+    "occupancy",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan({ nightly_rate_minor: "0" }), settings, stay())),
+    "rate_unavailable",
+  );
+  assert.equal(
+    quoteError(() => quotePrice(category, plan({ deposit_percent: "0" }), settings, stay())),
+    "rate_unavailable",
+  );
+  assert.equal(
+    quoteError(() =>
+      quotePrice(
+        category,
+        plan({
+          seasonal_rates: [
+            { start: addDays(today, 30), end: addDays(today, 35), nightlyRateMinor: 1 },
+            { start: addDays(today, 34), end: addDays(today, 40), nightlyRateMinor: 1 },
+          ],
+        }),
+        settings,
+        stay(),
+      ),
+    ),
+    "rate_unavailable",
+  );
+});
+
+test("date helpers and transition table match the previous schema", () => {
+  assert.equal(isIsoDate("2027-02-29"), false);
+  assert.equal(isIsoDate("2028-02-29"), true);
+  assert.equal(nightsBetween("2027-03-01", "2027-03-05"), 4);
+  assert.deepEqual(RESERVATION_TRANSITIONS.payment_failed, [
+    "awaiting_payment",
+    "cancelled",
+    "expired",
+  ]);
+  assert.deepEqual(RESERVATION_TRANSITIONS.cancelled, []);
+});
+
+test("fingerprints are stable and hold tokens are deterministic HMACs", () => {
+  const a = requestFingerprint({ kind: "hold", rooms: 1 });
+  assert.equal(a, requestFingerprint({ kind: "hold", rooms: 1 }));
+  assert.notEqual(a, requestFingerprint({ kind: "hold", rooms: 2 }));
+  const token = holdToken("secret-secret-secret-secret-1234", "req-1", a);
+  assert.equal(token, holdToken("secret-secret-secret-secret-1234", "req-1", a));
+  assert.notEqual(token, holdToken("other-secret-other-secret-12345", "req-1", a));
+});

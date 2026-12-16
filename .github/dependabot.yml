@@ -1,0 +1,11 @@
+# Keeps the SHA-pinned GitHub Actions in ci.yml current through reviewed
+# pull requests instead of silent tag moves. Bun dependencies are not
+# covered here: they are gated by the frozen lockfile plus the
+# dependency-audit job, and updated deliberately (see docs/ci.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

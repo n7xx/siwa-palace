@@ -3,108 +3,73 @@
     {
       "id": "shali",
       "category": "history",
-      "sources": [
-        "rough",
-        "sis"
-      ],
+      "sources": ["rough", "sis"],
       "mapQuery": "Shali Fortress Siwa Egypt"
     },
     {
       "id": "oracle",
       "category": "history",
-      "sources": [
-        "oracleOfficial",
-        "unesco"
-      ],
+      "sources": ["oracleOfficial", "unesco"],
       "mapQuery": "Temple of the Oracle Aghurmi Siwa Egypt"
     },
     {
       "id": "mawta",
       "category": "history",
-      "sources": [
-        "mawtaOfficial"
-      ],
+      "sources": ["mawtaOfficial"],
       "mapQuery": "Mountain of the Dead Siwa Egypt"
     },
     {
       "id": "umm",
       "category": "history",
-      "sources": [
-        "ummSource",
-        "unesco"
-      ],
+      "sources": ["ummSource", "unesco"],
       "mapQuery": "Umm Ubayda Temple Siwa Egypt"
     },
     {
       "id": "salt",
       "category": "water",
-      "sources": [
-        "experiences",
-        "rough"
-      ],
+      "sources": ["experiences", "rough"],
       "mapQuery": "Salt Lakes Siwa Egypt"
     },
     {
       "id": "cleopatra",
       "category": "water",
-      "sources": [
-        "frommers",
-        "sis"
-      ],
+      "sources": ["frommers", "sis"],
       "mapQuery": "Cleopatra Spring Siwa Egypt"
     },
     {
       "id": "fatnas",
       "category": "water",
-      "sources": [
-        "rough",
-        "localGuide"
-      ],
+      "sources": ["rough", "localGuide"],
       "mapQuery": "Fatnas Island Siwa Egypt"
     },
     {
       "id": "dunes",
       "category": "adventure",
-      "sources": [
-        "experiences",
-        "frommers"
-      ],
+      "sources": ["experiences", "frommers"],
       "mapQuery": "Great Sand Sea Siwa Egypt"
     },
     {
       "id": "dakrour",
       "category": "adventure",
-      "sources": [
-        "rough",
-        "dakrourSource"
-      ],
+      "sources": ["rough", "dakrourSource"],
       "mapQuery": "Dakrour Mountain Siwa Egypt"
     },
     {
       "id": "reserve",
       "category": "adventure",
-      "sources": [
-        "reserveOfficial",
-        "unTourism"
-      ],
+      "sources": ["reserveOfficial", "unTourism"],
       "mapQuery": "Siwa Protected Area Egypt"
     },
     {
       "id": "bir",
       "category": "adventure",
-      "sources": [
-        "frommers",
-        "experiences"
-      ],
+      "sources": ["frommers", "experiences"],
       "mapQuery": "Bir Wahed Siwa Egypt"
     },
     {
       "id": "museum",
       "category": "culture",
-      "sources": [
-        "museumSource",
-        "unTourism"
-      ],
+      "sources": ["museumSource", "unTourism"],
       "mapQuery": "Traditional Siwa House Museum Egypt"
     }
   ],

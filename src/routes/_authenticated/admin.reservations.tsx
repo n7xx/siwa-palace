@@ -1,7 +1,7 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { formatDate } from "@/lib/currency";
 import { useInterfaceCopy } from "@/lib/interface-copy";
-import { usePriceDisplay } from '@/lib/use-price-display';
+import { usePriceDisplay } from "@/lib/use-price-display";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -14,30 +14,75 @@ import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { assignRoom, canTransition, TRANSITIONS } from "@/lib/booking/engine";
 import { formatMinor, useBc } from "@/lib/booking/copy";
-import { PAYMENT_METHODS, type PaymentMethod, type PaymentRecord, type Reservation, type ReservationStatus } from "@/lib/booking/types";
+import {
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  type PaymentRecord,
+  type Reservation,
+  type ReservationStatus,
+} from "@/lib/booking/types";
 import { reservationFinance } from "@/lib/booking/finance";
 import { createRefundRecords } from "@/lib/booking/payment-currency";
 import { useStore } from "@/lib/store-context";
 import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
-import { Modal, inputCls, btnPrimary, btnOutline, useToast, Toast } from "@/components/admin/AdminUI";
+import {
+  Modal,
+  inputCls,
+  btnPrimary,
+  btnOutline,
+  useToast,
+  Toast,
+} from "@/components/admin/AdminUI";
 import { useServerFn } from "@tanstack/react-start";
 import { flushEmailOutbox, rescheduleReservation } from "@/lib/booking/staff.functions";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
-import { Badge, EmptyState, Initials, PageHeader, Segmented, StatCard, statusTone } from "@/components/admin/DashboardUI";
+import {
+  Badge,
+  EmptyState,
+  Initials,
+  PageHeader,
+  Segmented,
+  StatCard,
+  statusTone,
+} from "@/components/admin/DashboardUI";
 import { BellRing, CalendarDays, CheckCircle2, Download, Plus, Search, Wallet } from "lucide-react";
+import { independentApiEnabled } from "@/lib/api/config";
+import { apiListUsers, apiRescheduleAdminReservation } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
-  head: () => ({ meta: [
-      ...brandImageMetadata(),{"title": "Reservations — Siwa Palace owner workspace"}, {"name": "description", "content": "Review, confirm and manage Siwa Palace reservations."}, {"property": "og:title", "content": "Reservations — Siwa Palace owner workspace"}, {"property": "og:description", "content": "Review, confirm and manage Siwa Palace reservations."}, {"property": "og:type", "content": "website"}, {"name": "twitter:card", "content": "summary_large_image"}, {"name": "robots", "content": "noindex"}] }),
-  
+  head: () => ({
+    meta: [
+      ...brandImageMetadata(),
+      { title: "Reservations — Siwa Palace owner workspace" },
+      { name: "description", content: "Review, confirm and manage Siwa Palace reservations." },
+      { property: "og:title", content: "Reservations — Siwa Palace owner workspace" },
+      {
+        property: "og:description",
+        content: "Review, confirm and manage Siwa Palace reservations.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+
   component: ReservationsPage,
 });
 
-const STATUSES: ReservationStatus[] = ["pending", "awaiting_payment", "confirmed", "cancelled", "expired", "payment_failed", "refund_pending", "refunded"];
+const STATUSES: ReservationStatus[] = [
+  "pending",
+  "awaiting_payment",
+  "confirmed",
+  "cancelled",
+  "expired",
+  "payment_failed",
+  "refund_pending",
+  "refunded",
+];
 
 function ReservationsPage() {
   const ui = useInterfaceCopy();
@@ -59,7 +104,12 @@ function ReservationsPage() {
         .filter((r) => !status || r.status === status)
         .filter((r) => {
           const needle = q.trim().toLowerCase();
-          return !needle || r.reference.toLowerCase().includes(needle) || r.guest.name.toLowerCase().includes(needle) || r.guest.email.includes(needle);
+          return (
+            !needle ||
+            r.reference.toLowerCase().includes(needle) ||
+            r.guest.name.toLowerCase().includes(needle) ||
+            r.guest.email.includes(needle)
+          );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [data.reservations, q, status],
@@ -67,10 +117,34 @@ function ReservationsPage() {
 
   const exportCsv = () => {
     const rows = [
-      ["reference", "status", "guest", "email", "check_in", "check_out", "nights", "rooms", "total_egp_minor", "created_at"],
-      ...list.map((r) => [r.reference, r.status, r.guest.name, r.guest.email, r.checkIn, r.checkOut, String(r.nights), String(r.rooms), String(r.price.totalMinor), r.createdAt]),
+      [
+        "reference",
+        "status",
+        "guest",
+        "email",
+        "check_in",
+        "check_out",
+        "nights",
+        "rooms",
+        "total_egp_minor",
+        "created_at",
+      ],
+      ...list.map((r) => [
+        r.reference,
+        r.status,
+        r.guest.name,
+        r.guest.email,
+        r.checkIn,
+        r.checkOut,
+        String(r.nights),
+        String(r.rooms),
+        String(r.price.totalMinor),
+        r.createdAt,
+      ]),
     ];
-    const csv = rows.map((row) => row.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const csv = rows
+      .map((row) => row.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(","))
+      .join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
@@ -81,41 +155,112 @@ function ReservationsPage() {
 
   const sel = detail ? data.reservations.find((r) => r.id === detail) : null;
 
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map((st) => [st, data.reservations.filter((r) => r.status === st).length])), [data.reservations]);
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        STATUSES.map((st) => [st, data.reservations.filter((r) => r.status === st).length]),
+      ),
+    [data.reservations],
+  );
   const today = new Date().toISOString().slice(0, 10);
-  const confirmedUpcoming = data.reservations.filter((r) => r.status === "confirmed" && r.checkOut >= today).length;
-  const bookedValue = data.reservations.filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status)).reduce((sum, r) => sum + r.price.totalMinor, 0);
-  const tabs = [{ value: "", label: bc("adm.res.all"), count: data.reservations.length },
-    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({ value: st, label: bc(`bk.status.${st}`), count: counts[st] ?? 0 }))];
-  const catName = (id: string) => { const c = data.categories.find((x) => x.id === id); return c ? pick(c.name, lang) || c.id : id; };
+  const confirmedUpcoming = data.reservations.filter(
+    (r) => r.status === "confirmed" && r.checkOut >= today,
+  ).length;
+  const bookedValue = data.reservations
+    .filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status))
+    .reduce((sum, r) => sum + r.price.totalMinor, 0);
+  const tabs = [
+    { value: "", label: bc("adm.res.all"), count: data.reservations.length },
+    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({
+      value: st,
+      label: bc(`bk.status.${st}`),
+      count: counts[st] ?? 0,
+    })),
+  ];
+  const catName = (id: string) => {
+    const c = data.categories.find((x) => x.id === id);
+    return c ? pick(c.name, lang) || c.id : id;
+  };
 
   return (
     <div className="space-y-6">
-      <PageHeader title={bc("adm.res.title")} description={dc("emptyHint")} actions={<>
-        <Button onClick={() => setCreating(true)}><Plus />{o("newBooking")}</Button>
-        <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}><Download />{bc("adm.res.export")}</Button>
-      </>} />
+      <PageHeader
+        title={bc("adm.res.title")}
+        description={dc("emptyHint")}
+        actions={
+          <>
+            <Button onClick={() => setCreating(true)}>
+              <Plus />
+              {o("newBooking")}
+            </Button>
+            <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}>
+              <Download />
+              {bc("adm.res.export")}
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={dc("allBookings")} value={data.reservations.length} icon={CalendarDays} tone="neutral" />
-        <StatCard label={dc("pendingRequests")} value={counts["pending"] ?? 0} icon={BellRing} tone="copper" />
+        <StatCard
+          label={dc("allBookings")}
+          value={data.reservations.length}
+          icon={CalendarDays}
+          tone="neutral"
+        />
+        <StatCard
+          label={dc("pendingRequests")}
+          value={counts["pending"] ?? 0}
+          icon={BellRing}
+          tone="copper"
+        />
         <StatCard label={dc("confirmedUpcoming")} value={confirmedUpcoming} icon={CheckCircle2} />
-        <StatCard label={bc("adm.dash.bookedValue")} value={<span className="text-2xl">{price(bookedValue)}</span>} icon={Wallet} tone="neutral" />
+        <StatCard
+          label={bc("adm.dash.bookedValue")}
+          value={<span className="text-2xl">{price(bookedValue)}</span>}
+          icon={Wallet}
+          tone="neutral"
+        />
       </div>
 
       <div className="admin-card">
         <div className="grid gap-3 border-b border-border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,320px)] lg:items-center">
-          <Segmented label={bc("adm.res.filterStatus")} value={status} onChange={setStatus} options={tabs} />
+          <Segmented
+            label={bc("adm.res.filterStatus")}
+            value={status}
+            onChange={setStatus}
+            options={tabs}
+          />
           <label className="relative block">
             <span className="sr-only">{bc("adm.res.search")}</span>
-            <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input placeholder={bc("adm.res.search")} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls + " ps-9"} />
+            <Search
+              size={16}
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              placeholder={bc("adm.res.search")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className={inputCls + " ps-9"}
+            />
           </label>
         </div>
         {list.length === 0 ? (
-          data.reservations.length === 0
-            ? <EmptyState icon={CalendarDays} title={bc("adm.res.empty")} hint={dc("emptyHint")} action={<Button onClick={() => setCreating(true)}><Plus />{o("newBooking")}</Button>} />
-            : <EmptyState icon={Search} title={dc("noMatch")} />
+          data.reservations.length === 0 ? (
+            <EmptyState
+              icon={CalendarDays}
+              title={bc("adm.res.empty")}
+              hint={dc("emptyHint")}
+              action={
+                <Button onClick={() => setCreating(true)}>
+                  <Plus />
+                  {o("newBooking")}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState icon={Search} title={dc("noMatch")} />
+          )
         ) : (
           <div className="admin-scroll overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm">
@@ -132,15 +277,50 @@ function ReservationsPage() {
                 {list.map((r) => (
                   <tr key={r.id} className="cursor-pointer" onClick={() => setDetail(r.id)}>
                     <td>
-                      <button type="button" className="flex items-center gap-3 text-start" onClick={(e) => { e.stopPropagation(); setDetail(r.id); }}>
+                      <button
+                        type="button"
+                        className="flex items-center gap-3 text-start"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetail(r.id);
+                        }}
+                      >
                         <Initials name={r.guest.name} />
-                        <span className="min-w-0"><span className="block truncate font-medium">{r.guest.name}</span><span className="block font-mono text-xs text-muted-foreground">{r.reference} · {r.source === "staff" ? dc("byStaff") : dc("website")}</span></span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{r.guest.name}</span>
+                          <span className="block font-mono text-xs text-muted-foreground">
+                            {r.reference} · {r.source === "staff" ? dc("byStaff") : dc("website")}
+                          </span>
+                        </span>
                       </button>
                     </td>
-                    <td><p className="whitespace-nowrap">{formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}</p><p className="text-xs text-muted-foreground">{r.nights} {bc("bk.results.nights")}</p></td>
-                    <td><p className="truncate">{catName(r.categoryId)} × {r.rooms}</p><p className="text-xs text-muted-foreground">{r.adults + r.children} {bc("bk.search.guests")}{r.roomId ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}` : ""}</p></td>
-                    <td><Badge tone={statusTone(r.status)} dot>{bc(`bk.status.${r.status}`)}</Badge></td>
-                    <td className="text-end font-medium tabular-nums">{price(r.price.totalMinor)}</td>
+                    <td>
+                      <p className="whitespace-nowrap">
+                        {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {r.nights} {bc("bk.results.nights")}
+                      </p>
+                    </td>
+                    <td>
+                      <p className="truncate">
+                        {catName(r.categoryId)} × {r.rooms}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {r.adults + r.children} {bc("bk.search.guests")}
+                        {r.roomId
+                          ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
+                          : ""}
+                      </p>
+                    </td>
+                    <td>
+                      <Badge tone={statusTone(r.status)} dot>
+                        {bc(`bk.status.${r.status}`)}
+                      </Badge>
+                    </td>
+                    <td className="text-end font-medium tabular-nums">
+                      {price(r.price.totalMinor)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -150,25 +330,43 @@ function ReservationsPage() {
       </div>
 
       {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
-      {creating && <ManualBookingModal onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setDetail(id); show(o("created")); }} />}
+      {creating && (
+        <ManualBookingModal
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            setDetail(id);
+            show(o("created"));
+          }}
+        />
+      )}
       <Toast message={msg} />
     </div>
   );
 }
 
-function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: () => void; show: (m: string) => void }) {
+function ReservationDetail({
+  res,
+  onClose,
+  show,
+}: {
+  res: Reservation;
+  onClose: () => void;
+  show: (m: string) => void;
+}) {
   const { price } = usePriceDisplay(true);
   const bc = useBc();
   const { lang } = useI18n();
   const { data, update } = useBooking();
-  const { data: site } = useStore(); const cc = useCurrencyCopy();
+  const { data: site } = useStore();
+  const cc = useCurrencyCopy();
   const role = useStaffRole();
   const dc = useDashboardCopy();
   const team = useTeam();
-  const [paymentCurrency, setPaymentCurrency] = useState<Currency>('EGP');
-  const [method, setMethod] = useState<PaymentMethod>('cash');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
+  const [paymentCurrency, setPaymentCurrency] = useState<Currency>("EGP");
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
   const [notes, setNotes] = useState(res.notes);
   const [busy, setBusy] = useState(false);
   const o = useOpsCopy();
@@ -179,156 +377,493 @@ function ReservationDetail({ res, onClose, show }: { res: Reservation; onClose: 
   const [newIn, setNewIn] = useState(res.checkIn);
   const [newOut, setNewOut] = useState(res.checkOut);
   const [preview, setPreview] = useState<{ old: number; next: number } | null>(null);
-  const [rsError, setRsError] = useState('');
+  const [rsError, setRsError] = useState("");
   useEffect(() => setNotes(res.notes), [res.id, res.notes]);
-  useEffect(() => { setNewIn(res.checkIn); setNewOut(res.checkOut); setPreview(null); setRsError(''); }, [res.id, res.checkIn, res.checkOut]);
-  const canReschedule = ['pending', 'awaiting_payment', 'confirmed'].includes(res.status);
+  useEffect(() => {
+    setNewIn(res.checkIn);
+    setNewOut(res.checkOut);
+    setPreview(null);
+    setRsError("");
+  }, [res.id, res.checkIn, res.checkOut]);
+  const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   const runReschedule = async (confirm: boolean) => {
-    setBusy(true); setRsError('');
+    if (independentApiEnabled()) {
+      setBusy(true);
+      setRsError("");
+      try {
+        const r = await apiRescheduleAdminReservation(res.id, {
+          checkIn: newIn,
+          checkOut: newOut,
+          confirm,
+        });
+        const total = (price: unknown) =>
+          typeof price === "object" && price !== null && "totalMinor" in price
+            ? Number((price as { totalMinor: unknown }).totalMinor) || 0
+            : 0;
+        if (!confirm) {
+          if (!r.available) {
+            setPreview(null);
+            setRsError(rc("sold_out"));
+          } else setPreview({ old: total(r.oldPrice), next: total(r.newPrice) });
+        } else {
+          setPreview(null);
+          await refresh();
+          show(o("rescheduled"));
+        }
+      } catch {
+        setRsError(rc("server"));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    setBusy(true);
+    setRsError("");
     try {
-      const r = await reschedule({ data: { reservationId: res.id, checkIn: newIn, checkOut: newOut, confirm } });
-      if (!r.ok) { setPreview(null); setRsError(r.error === 'forbidden' ? dc('adminOnly') : rc(r.error)); return; }
-      if (!confirm) setPreview({ old: r.value.oldPrice.totalMinor, next: r.value.newPrice.totalMinor });
-      else { setPreview(null); await refresh(); show(o('rescheduled')); }
-    } catch { setRsError(rc('server')); } finally { setBusy(false); }
+      const r = await reschedule({
+        data: { reservationId: res.id, checkIn: newIn, checkOut: newOut, confirm },
+      });
+      if (!r.ok) {
+        setPreview(null);
+        setRsError(r.error === "forbidden" ? dc("adminOnly") : rc(r.error));
+        return;
+      }
+      if (!confirm)
+        setPreview({ old: r.value.oldPrice.totalMinor, next: r.value.newPrice.totalMinor });
+      else {
+        setPreview(null);
+        await refresh();
+        show(o("rescheduled"));
+      }
+    } catch {
+      setRsError(rc("server"));
+    } finally {
+      setBusy(false);
+    }
   };
   const cat = data.categories.find((c) => c.id === res.categoryId);
   const room = data.rooms.find((r) => r.id === res.roomId);
   const payments = data.payments.filter((p) => p.reservationId === res.id);
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
-  const rate = paymentCurrency === 'EGP' ? 1 : site.settings.demoRates[paymentCurrency];
+  const rate = paymentCurrency === "EGP" ? 1 : site.settings.demoRates[paymentCurrency];
 
   const save = async (fn: (r: Reservation) => Reservation, message: string) => {
     setBusy(true);
-    const result = await update((d) => ({ ...d, reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)) }));
+    const result = await update((d) => ({
+      ...d,
+      reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)),
+    }));
     setBusy(false);
-    if (result.ok) { show(message); void flush().catch(() => undefined); }
+    if (result.ok) {
+      show(message);
+      if (!independentApiEnabled()) void flush().catch(() => undefined);
+    }
   };
-  const setStatus = (to: ReservationStatus) => { if (canTransition(res.status, to)) void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`)); };
-  const assign = () => { const free = assignRoom(data, res); if (free) void save((r) => ({ ...r, roomId: free }), free); };
+  const setStatus = (to: ReservationStatus) => {
+    if (canTransition(res.status, to))
+      void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
+  };
+  const assign = () => {
+    const free = assignRoom(data, res);
+    if (free) void save((r) => ({ ...r, roomId: free }), free);
+  };
 
   const recordPayment = async (e: FormEvent) => {
     e.preventDefault();
     const amountMinor = Math.round(Number(amount) * 100);
-    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !Number.isFinite(rate) || rate <= 0) { show(cc('invalid')); return; }
-    const record: PaymentRecord = { id: crypto.randomUUID(), reservationId: res.id, kind: 'payment', amountMinor, currency: paymentCurrency,
-      baseAmountMinor: Math.max(1, Math.round(amountMinor / rate)), exchangeRate: rate, status: 'succeeded', method, note: note.trim(), createdAt: new Date().toISOString() };
+    if (
+      !Number.isSafeInteger(amountMinor) ||
+      amountMinor <= 0 ||
+      !Number.isFinite(rate) ||
+      rate <= 0
+    ) {
+      show(cc("invalid"));
+      return;
+    }
+    const record: PaymentRecord = {
+      id: crypto.randomUUID(),
+      reservationId: res.id,
+      kind: "payment",
+      amountMinor,
+      currency: paymentCurrency,
+      baseAmountMinor: Math.max(1, Math.round(amountMinor / rate)),
+      exchangeRate: rate,
+      status: "succeeded",
+      method,
+      note: note.trim(),
+      createdAt: new Date().toISOString(),
+    };
     setBusy(true);
     const result = await update((d) => ({ ...d, payments: [...d.payments, record] }));
     setBusy(false);
-    if (result.ok) { setAmount(''); setNote(''); show(dc('saved')); }
+    if (result.ok) {
+      setAmount("");
+      setNote("");
+      show(dc("saved"));
+    }
   };
   const recordRefund = async () => {
     const records = createRefundRecords(data, res.id);
     if (!records.length) return;
     setBusy(true);
-    const result = await update((d) => ({ ...d, payments: [...d.payments, ...records.map(r => ({ ...r, id: crypto.randomUUID() }))] }));
+    const result = await update((d) => ({
+      ...d,
+      payments: [...d.payments, ...records.map((r) => ({ ...r, id: crypto.randomUUID() }))],
+    }));
     setBusy(false);
-    if (result.ok) show(dc('refund_completed'));
+    if (result.ok) show(dc("refund_completed"));
   };
-  const staffName = (id: string | null | undefined) => team.find(t => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc('unassigned'));
+  const staffName = (id: string | null | undefined) =>
+    team.find((t) => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc("unassigned"));
 
   return (
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div><dt className="text-muted-foreground">{bc("adm.res.guest")}</dt><dd>{res.guest.name} · {res.guest.email} · {res.guest.phone}</dd></div>
-        <div><dt className="text-muted-foreground">{bc("adm.res.dates")}</dt><dd>{formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} ({res.nights})</dd></div>
-        <div><dt className="text-muted-foreground">{bc("bk.review.room")}</dt><dd>{cat ? pick(cat.name, lang) : "—"} × {res.rooms} · {res.adults + res.children} {bc('bk.search.guests')}</dd></div>
-        <div><dt className="text-muted-foreground">{bc("adm.res.room")}</dt><dd>{room ? room.label : "—"}</dd></div>
-        <div><dt className="text-muted-foreground">{bc("adm.res.total")}</dt><dd>{price(res.price.totalMinor)}</dd></div>
-        <div><dt className="text-muted-foreground">{bc("adm.res.paid")}</dt><dd>{price(financial.net)}</dd></div>
-        <div><dt className="text-muted-foreground">{dc("balance")}</dt><dd>{price(financial.outstanding)}</dd></div>
-        <div><dt className="text-muted-foreground">{dc("refunds")}</dt><dd>{price(financial.refunded)}</dd></div>
-        {res.guest.requests && <div className="sm:col-span-2"><dt className="text-muted-foreground">{bc('bk.details.requests')}</dt><dd className="whitespace-pre-wrap">{res.guest.requests}</dd></div>}
+        <div>
+          <dt className="text-muted-foreground">{bc("adm.res.guest")}</dt>
+          <dd>
+            {res.guest.name} · {res.guest.email} · {res.guest.phone}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{bc("adm.res.dates")}</dt>
+          <dd>
+            {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} ({res.nights})
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{bc("bk.review.room")}</dt>
+          <dd>
+            {cat ? pick(cat.name, lang) : "—"} × {res.rooms} · {res.adults + res.children}{" "}
+            {bc("bk.search.guests")}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{bc("adm.res.room")}</dt>
+          <dd>{room ? room.label : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
+          <dd>{price(res.price.totalMinor)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{bc("adm.res.paid")}</dt>
+          <dd>{price(financial.net)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{dc("balance")}</dt>
+          <dd>{price(financial.outstanding)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{dc("refunds")}</dt>
+          <dd>{price(financial.refunded)}</dd>
+        </div>
+        {res.guest.requests && (
+          <div className="sm:col-span-2">
+            <dt className="text-muted-foreground">{bc("bk.details.requests")}</dt>
+            <dd className="whitespace-pre-wrap">{res.guest.requests}</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-2 text-xs text-muted-foreground">{cc("base")}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">{bc("adm.res.transition")}:</span>
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">
+          {bc("adm.res.transition")}:
+        </span>
         {TRANSITIONS[res.status].map((to) => (
-          <Button variant="ghost" key={to} disabled={busy} onClick={() => setStatus(to)} className={btnOutline}>{bc(`bk.status.${to}`)}</Button>
+          <Button
+            variant="ghost"
+            key={to}
+            disabled={busy}
+            onClick={() => setStatus(to)}
+            className={btnOutline}
+          >
+            {bc(`bk.status.${to}`)}
+          </Button>
         ))}
-        {TRANSITIONS[res.status].length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+        {TRANSITIONS[res.status].length === 0 && (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
         {!res.roomId ? (
-          <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>{bc("adm.res.assign")}</Button>
+          <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>
+            {bc("adm.res.assign")}
+          </Button>
         ) : (
-          <Button variant="ghost" disabled={busy} onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))} className={btnOutline}>{bc("adm.res.unassign")}</Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))}
+            className={btnOutline}
+          >
+            {bc("adm.res.unassign")}
+          </Button>
         )}
-        <label className="text-sm">{dc('assignee')}<select value={res.assignedTo ?? ''} disabled={busy} onChange={e => void save(r => ({ ...r, assignedTo: e.target.value || null }), dc('saved'))} className={inputCls + ' mt-1 w-auto'}>
-          <option value="">{dc('unassigned')}</option>
-          {team.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-          {res.assignedTo && !team.some(t => t.id === res.assignedTo) && <option value={res.assignedTo}>{staffName(res.assignedTo)}</option>}
-        </select></label>
+        <label className="text-sm">
+          {dc("assignee")}
+          <select
+            value={res.assignedTo ?? ""}
+            disabled={busy}
+            onChange={(e) =>
+              void save((r) => ({ ...r, assignedTo: e.target.value || null }), dc("saved"))
+            }
+            className={inputCls + " mt-1 w-auto"}
+          >
+            <option value="">{dc("unassigned")}</option>
+            {team.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+            {res.assignedTo && !team.some((t) => t.id === res.assignedTo) && (
+              <option value={res.assignedTo}>{staffName(res.assignedTo)}</option>
+            )}
+          </select>
+        </label>
       </div>
 
-      {canReschedule && <div className="mt-4 rounded-md border border-border p-3">
-        <h3 className="text-xs uppercase tracking-wide text-muted-foreground">{o('changeDates')}</h3>
-        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className="text-sm">{o('checkIn')}<input type="date" value={newIn} onChange={e => { setNewIn(e.target.value); setPreview(null); }} className={inputCls + ' mt-1'} /></label>
-          <label className="text-sm">{o('checkOut')}<input type="date" value={newOut} min={newIn} onChange={e => { setNewOut(e.target.value); setPreview(null); }} className={inputCls + ' mt-1'} /></label>
-          <Button variant="ghost" disabled={busy || !newIn || !newOut || (newIn === res.checkIn && newOut === res.checkOut)} onClick={() => void runReschedule(false)} className={btnOutline}>{o('preview')}</Button>
+      {canReschedule && (
+        <div className="mt-4 rounded-md border border-border p-3">
+          <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
+            {o("changeDates")}
+          </h3>
+          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="text-sm">
+              {o("checkIn")}
+              <input
+                type="date"
+                value={newIn}
+                onChange={(e) => {
+                  setNewIn(e.target.value);
+                  setPreview(null);
+                }}
+                className={inputCls + " mt-1"}
+              />
+            </label>
+            <label className="text-sm">
+              {o("checkOut")}
+              <input
+                type="date"
+                value={newOut}
+                min={newIn}
+                onChange={(e) => {
+                  setNewOut(e.target.value);
+                  setPreview(null);
+                }}
+                className={inputCls + " mt-1"}
+              />
+            </label>
+            <Button
+              variant="ghost"
+              disabled={
+                busy || !newIn || !newOut || (newIn === res.checkIn && newOut === res.checkOut)
+              }
+              onClick={() => void runReschedule(false)}
+              className={btnOutline}
+            >
+              {o("preview")}
+            </Button>
+          </div>
+          {preview && (
+            <div className="mt-2 text-sm">
+              <p>
+                {o("oldTotal")}: {price(preview.old)} → {o("newTotal")}:{" "}
+                <strong>{price(preview.next)}</strong>
+              </p>
+              <p className="text-xs text-muted-foreground">{o("paymentsKept")}</p>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void runReschedule(true)}
+                className={btnPrimary + " mt-2"}
+              >
+                {o("confirmChange")}
+              </Button>
+            </div>
+          )}
+          {rsError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {rsError}
+            </p>
+          )}
         </div>
-        {preview && <div className="mt-2 text-sm"><p>{o('oldTotal')}: {price(preview.old)} → {o('newTotal')}: <strong>{price(preview.next)}</strong></p>
-          <p className="text-xs text-muted-foreground">{o('paymentsKept')}</p>
-          <Button variant="ghost" disabled={busy} onClick={() => void runReschedule(true)} className={btnPrimary + ' mt-2'}>{o('confirmChange')}</Button></div>}
-        {rsError && <p role="alert" className="mt-2 text-sm text-destructive">{rsError}</p>}
-      </div>}
+      )}
 
-      <label className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground" htmlFor="res-notes">{dc("internalNotes")}</label>
-      <textarea id="res-notes" rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
-      <Button variant="ghost" disabled={busy || notes === res.notes} onClick={() => void save((r) => ({ ...r, notes }), dc('saved'))} className={btnOutline + ' mt-2'}>{dc('saveNotes')}</Button>
+      <label
+        className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground"
+        htmlFor="res-notes"
+      >
+        {dc("internalNotes")}
+      </label>
+      <textarea
+        id="res-notes"
+        rows={3}
+        maxLength={4000}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        className={inputCls}
+      />
+      <Button
+        variant="ghost"
+        disabled={busy || notes === res.notes}
+        onClick={() => void save((r) => ({ ...r, notes }), dc("saved"))}
+        className={btnOutline + " mt-2"}
+      >
+        {dc("saveNotes")}
+      </Button>
 
-      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">{bc("bk.manage.payments")}</h3>
+      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">
+        {bc("bk.manage.payments")}
+      </h3>
       {payments.length === 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">{bc("bk.manage.none")}</p>
       ) : (
         <ul className="mt-1 space-y-1 text-sm">
           {payments.map((p) => (
-            <li key={p.id} className="flex flex-wrap justify-between gap-2"><span>{dc(p.kind)} · {dc(paymentStatusKey(p.status))} · {dc(p.method)}{p.note ? ` · ${p.note}` : ''}</span><span>{formatMinor(p.amountMinor, lang, p.currency)}</span></li>
+            <li key={p.id} className="flex flex-wrap justify-between gap-2">
+              <span>
+                {dc(p.kind)} · {dc(paymentStatusKey(p.status))} · {dc(p.method)}
+                {p.note ? ` · ${p.note}` : ""}
+              </span>
+              <span>{formatMinor(p.amountMinor, lang, p.currency)}</span>
+            </li>
           ))}
         </ul>
       )}
-      {role.isAdmin ? <form onSubmit={(e) => void recordPayment(e)} className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end">
-        <label className="text-sm">{dc('amount')}<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} placeholder={(financial.outstanding * (rate || 1) / 100).toFixed(2)} className={inputCls + ' mt-1'} /></label>
-        <label className="text-sm">{cc('choose')}<select value={paymentCurrency} onChange={e => setPaymentCurrency(e.target.value as Currency)} className={inputCls + ' mt-1'}>{CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-        <label className="text-sm">{dc('method')}<select value={method} onChange={e => setMethod(e.target.value as PaymentMethod)} className={inputCls + ' mt-1'}>{PAYMENT_METHODS.map(m => <option key={m} value={m}>{dc(m)}</option>)}</select></label>
-        <label className="text-sm">{dc('note')}<input value={note} maxLength={500} onChange={e => setNote(e.target.value)} className={inputCls + ' mt-1'} /></label>
-        {paymentCurrency !== 'EGP' && <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">1 EGP = {rate || '—'} {paymentCurrency}</p>}
-        <div className="flex flex-wrap gap-2 sm:col-span-4">
-          <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary}>{dc('recordPayment')}</Button>
-          {financial.refundAvailable > 0 && financial.pendingRefund === 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => void recordRefund()} className={btnOutline}>{dc('recordRefund')}</Button>}
-        </div>
-      </form> : <p className="mt-2 text-xs text-muted-foreground">{dc('adminOnly')}</p>}
+      {role.isAdmin ? (
+        <form
+          onSubmit={(e) => void recordPayment(e)}
+          className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end"
+        >
+          <label className="text-sm">
+            {dc("amount")}
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
+              className={inputCls + " mt-1"}
+            />
+          </label>
+          <label className="text-sm">
+            {cc("choose")}
+            <select
+              value={paymentCurrency}
+              onChange={(e) => setPaymentCurrency(e.target.value as Currency)}
+              className={inputCls + " mt-1"}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            {dc("method")}
+            <select
+              value={method}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+              className={inputCls + " mt-1"}
+            >
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {dc(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            {dc("note")}
+            <input
+              value={note}
+              maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
+              className={inputCls + " mt-1"}
+            />
+          </label>
+          {paymentCurrency !== "EGP" && (
+            <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">
+              1 EGP = {rate || "—"} {paymentCurrency}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 sm:col-span-4">
+            <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary}>
+              {dc("recordPayment")}
+            </Button>
+            {financial.refundAvailable > 0 && financial.pendingRefund === 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void recordRefund()}
+                className={btnOutline}
+              >
+                {dc("recordRefund")}
+              </Button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">{dc("adminOnly")}</p>
+      )}
 
-      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">{dc('history')}</h3>
+      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">
+        {dc("history")}
+      </h3>
       <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-        {history.map(h => <li key={h.id} className="flex justify-between gap-3"><span>{h.action.startsWith('status_') ? bc(`bk.status.${h.action.slice(7)}`) : h.action.replaceAll('_', ' ')} · {h.actor ? staffName(h.actor) : dc('guest')}{h.action === 'rescheduled' && h.data ? ` · ${describeReschedule(h.data, lang)}` : ''}</span><span>{new Date(h.at).toLocaleString(lang)}</span></li>)}
+        {history.map((h) => (
+          <li key={h.id} className="flex justify-between gap-3">
+            <span>
+              {h.action.startsWith("status_")
+                ? bc(`bk.status.${h.action.slice(7)}`)
+                : h.action.replaceAll("_", " ")}{" "}
+              · {h.actor ? staffName(h.actor) : dc("guest")}
+              {h.action === "rescheduled" && h.data ? ` · ${describeReschedule(h.data, lang)}` : ""}
+            </span>
+            <span>{new Date(h.at).toLocaleString(lang)}</span>
+          </li>
+        ))}
       </ul>
     </Modal>
   );
 }
 
 function describeReschedule(data: Record<string, unknown>, lang: string) {
-  const o = data['old'] as { check_in?: string; check_out?: string } | undefined;
-  const n = data['new'] as { check_in?: string; check_out?: string } | undefined;
-  const f = (d?: string) => (d ? formatDate(d, lang as never) : '—');
+  const o = data["old"] as { check_in?: string; check_out?: string } | undefined;
+  const n = data["new"] as { check_in?: string; check_out?: string } | undefined;
+  const f = (d?: string) => (d ? formatDate(d, lang as never) : "—");
   return `${f(o?.check_in)}–${f(o?.check_out)} → ${f(n?.check_in)}–${f(n?.check_out)}`;
 }
 
 /** Staff members the current user may see (admins see the whole team, staff see themselves). */
 function useTeam() {
-  const q = useQuery({ queryKey: ['team'], staleTime: 60_000, queryFn: async () => {
-    const roles = await supabase.from('user_roles').select('user_id');
-    if (roles.error) throw roles.error;
-    const ids = [...new Set(roles.data.map(r => r.user_id))];
-    if (!ids.length) return [];
-    const profiles = await supabase.from('profiles').select('id, full_name, email').in('id', ids);
-    if (profiles.error) throw profiles.error;
-    return profiles.data.map(p => ({ id: p.id, label: p.full_name || p.email }));
-  } });
+  const q = useQuery({
+    queryKey: ["team"],
+    staleTime: 60_000,
+    queryFn: async () => {
+      if (independentApiEnabled()) {
+        // /admin/users is admin-only; staff simply see no assignee list.
+        const users = await apiListUsers().catch(() => []);
+        return users
+          .filter((u) => u.roles.length > 0)
+          .map((u) => ({ id: u.id, label: u.name || u.email }));
+      }
+      const roles = await supabase.from("user_roles").select("user_id");
+      if (roles.error) throw roles.error;
+      const ids = [...new Set(roles.data.map((r) => r.user_id))];
+      if (!ids.length) return [];
+      const profiles = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
+      if (profiles.error) throw profiles.error;
+      return profiles.data.map((p) => ({ id: p.id, label: p.full_name || p.email }));
+    },
+  });
   return q.data ?? [];
 }

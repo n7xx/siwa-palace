@@ -1,0 +1,198 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { fromNodeHeaders } from "better-auth/node";
+import type { Pool, PoolClient } from "pg";
+import { ABSOLUTE_SESSION_CAP_SECONDS, type Auth } from "./auth.js";
+
+export type Role = "admin" | "staff";
+
+export interface Identity {
+  userId: string;
+  email: string;
+  emailVerified: boolean;
+  roles: Role[];
+  sessionId: string;
+}
+
+export const hashToken = (value: string): string =>
+  createHash("sha256").update(value).digest("hex");
+
+export const newToken = (): string => randomBytes(32).toString("base64url");
+
+export function safeHashEqual(aHex: string, bHex: string): boolean {
+  const a = Buffer.from(aHex, "hex");
+  const b = Buffer.from(bHex, "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function audit(
+  db: Pool | PoolClient,
+  actorId: string | null,
+  action: string,
+  subjectId: string | null,
+  detail: Record<string, unknown> = {},
+): Promise<void> {
+  await db.query(
+    `INSERT INTO audit_events (actor_id, action, subject_id, detail) VALUES ($1, $2, $3, $4)`,
+    [actorId, action, subjectId, JSON.stringify(detail)],
+  );
+}
+
+/**
+ * Fixed-window limiter over the shared PostgreSQL store (U09 direction).
+ * Keys are hashed before storage; store errors propagate so callers fail
+ * closed instead of silently allowing the request.
+ */
+export async function consumeRateLimit(
+  pool: Pool,
+  rawKey: string,
+  limit: number,
+  windowSeconds = 60,
+): Promise<boolean> {
+  const key = hashToken(rawKey);
+  const result = await pool.query<{ count: number }>(
+    `INSERT INTO rate_limits (bucket_key, count, window_started_at)
+     VALUES ($1, 1, now())
+     ON CONFLICT (bucket_key) DO UPDATE SET
+       count = CASE WHEN rate_limits.window_started_at < now() - ($2 || ' seconds')::interval
+                    THEN 1 ELSE rate_limits.count + 1 END,
+       window_started_at = CASE WHEN rate_limits.window_started_at < now() - ($2 || ' seconds')::interval
+                    THEN now() ELSE rate_limits.window_started_at END
+     RETURNING count`,
+    [key, String(windowSeconds)],
+  );
+  return (result.rows[0]?.count ?? limit + 1) <= limit;
+}
+
+/**
+ * Trusted identity comes only from the Better Auth server session plus a
+ * fresh user_roles read on every request (U07). Identity/role headers from
+ * the client or provider claims are never consulted. Sessions older than the
+ * absolute cap are deleted and denied (U03).
+ */
+export async function currentIdentity(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+): Promise<Identity | null> {
+  const result = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  if (!result) return null;
+  const createdMs = new Date(result.session.createdAt).getTime();
+  const capMs = createdMs + ABSOLUTE_SESSION_CAP_SECONDS * 1000;
+  if (Date.now() >= capMs) {
+    await pool.query(`DELETE FROM session WHERE id = $1`, [result.session.id]);
+    return null;
+  }
+  if (new Date(result.session.expiresAt).getTime() > capMs) {
+    await pool.query(`UPDATE session SET expires_at = $2 WHERE id = $1`, [
+      result.session.id,
+      new Date(capMs),
+    ]);
+  }
+  const roles = await pool.query<{ role: Role }>(
+    `SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`,
+    [result.user.id],
+  );
+  return {
+    userId: result.user.id,
+    email: result.user.email,
+    emailVerified: result.user.emailVerified,
+    roles: roles.rows.map((r) => r.role),
+    sessionId: result.session.id,
+  };
+}
+
+/**
+ * Send a denial and return the reply. Route handlers must `return deny(...)`:
+ * returning null/undefined after send makes Fastify try to send a second
+ * payload (FST_ERR_REP_ALREADY_SENT). Guards below send the denial and
+ * return null to their caller instead.
+ */
+export function deny(reply: FastifyReply, status: number, error: string): FastifyReply {
+  return reply.code(status).send({ error });
+}
+
+/** Default-deny guards: each returns the identity or sends the denial. */
+export async function requireAuth(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  const identity = await currentIdentity(auth, pool, req);
+  if (!identity) {
+    deny(reply, 401, "unauthenticated");
+    return null;
+  }
+  return identity;
+}
+
+export async function requireVerified(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  const identity = await requireAuth(auth, pool, req, reply);
+  if (!identity) return null;
+  if (!identity.emailVerified) {
+    deny(reply, 403, "email_unverified");
+    return null;
+  }
+  return identity;
+}
+
+export async function requireStaff(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  const identity = await requireVerified(auth, pool, req, reply);
+  if (!identity) return null;
+  if (!identity.roles.includes("staff") && !identity.roles.includes("admin")) {
+    deny(reply, 403, "staff_required");
+    return null;
+  }
+  return identity;
+}
+
+export async function requireAdmin(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  const identity = await requireVerified(auth, pool, req, reply);
+  if (!identity) return null;
+  if (!identity.roles.includes("admin")) {
+    deny(reply, 403, "admin_required");
+    return null;
+  }
+  return identity;
+}
+
+/**
+ * Atomically consume a hashed single-use reauth grant bound to user, purpose,
+ * optional provider, and max age. Returns false on any mismatch.
+ */
+export async function consumeReauthGrant(
+  pool: Pool,
+  userId: string,
+  rawToken: string,
+  purpose: string,
+  maxAgeSeconds: number,
+  providerId?: string,
+): Promise<boolean> {
+  if (!rawToken) return false;
+  const result = await pool.query(
+    `UPDATE reauth_grants SET used_at = now()
+      WHERE token_hash = $1 AND user_id = $2 AND purpose = $3
+        AND used_at IS NULL AND expires_at > now()
+        AND created_at > now() - ($4 || ' seconds')::interval
+        AND ($5::text IS NULL OR provider_id = $5)
+      RETURNING id`,
+    [hashToken(rawToken), userId, purpose, String(maxAgeSeconds), providerId ?? null],
+  );
+  return result.rowCount === 1;
+}

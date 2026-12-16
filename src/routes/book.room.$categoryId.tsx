@@ -1,16 +1,23 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { formatDate } from "@/lib/currency";
-import { usePriceDisplay } from '@/lib/use-price-display';
+import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { addCalendarDays, calendarBookedRooms, categoryAvailability, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
+import {
+  addCalendarDays,
+  calendarBookedRooms,
+  categoryAvailability,
+  nightsBetween,
+  pruneHolds,
+  quote,
+} from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { Button } from "@/components/ui/button";
-import { useGuestCopy } from '@/lib/guest-copy';
+import { useGuestCopy } from "@/lib/guest-copy";
 
 export const Route = createFileRoute("/book/room/$categoryId")({
   validateSearch: validateBookSearch,
@@ -18,9 +25,16 @@ export const Route = createFileRoute("/book/room/$categoryId")({
     meta: [
       ...brandImageMetadata(),
       { title: "Choose your rate — Siwa Palace" },
-      { name: "description", content: "View room availability and choose your stay and rate at Siwa Palace. Local development bookings only." },
+      {
+        name: "description",
+        content:
+          "View room availability and choose your stay and rate at Siwa Palace. Local development bookings only.",
+      },
       { property: "og:title", content: "Choose your room and rate — Siwa Palace" },
-      { property: "og:description", content: "Choose available dates and a room rate at Siwa Palace, Siwa Oasis." },
+      {
+        property: "og:description",
+        content: "Choose available dates and a room rate at Siwa Palace, Siwa Oasis.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -52,7 +66,12 @@ function RatePage() {
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
           <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
-          <Link to="/book" className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground">{bc("bk.search.title")}</Link>
+          <Link
+            to="/book"
+            className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
+          >
+            {bc("bk.search.title")}
+          </Link>
         </div>
       </PageShell>
     );
@@ -60,29 +79,66 @@ function RatePage() {
 
   const nights = nightsBetween(checkIn, checkOut);
   let crossesBooked = false;
-  for (let d = checkIn; d < checkOut; d = addCalendarDays(d, 1)) if (calendarBookedRooms(data, cat.id, d) > 0) { crossesBooked = true; break; }
+  for (let d = checkIn; d < checkOut; d = addCalendarDays(d, 1))
+    if (calendarBookedRooms(data, cat.id, d) > 0) {
+      crossesBooked = true;
+      break;
+    }
   const available = crossesBooked ? 0 : categoryAvailability(data, cat.id, checkIn, checkOut);
   const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && p.active);
 
   return (
     <PageShell>
       <section className="mx-auto max-w-4xl px-5 py-16 lg:px-8">
-        <Button asChild variant="link" className="mb-5 h-auto whitespace-normal px-0"><Link to="/book" search={{ checkIn, checkOut, adults, children, rooms }}>{ac('editStay')}</Link></Button>
+        <Button asChild variant="link" className="mb-5 h-auto whitespace-normal px-0">
+          <Link to="/book" search={{ checkIn, checkOut, adults, children, rooms }}>
+            {ac("editStay")}
+          </Link>
+        </Button>
         <p className="text-[10px] uppercase tracking-[0.22em] text-copper">{bc("bk.rate.title")}</p>
         <h1 className="mt-2 font-display text-3xl">{pick(cat.name, lang)}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {formatDate(checkIn, lang)} → {formatDate(checkOut, lang)} · {nights} {bc("bk.results.nights")} · {adults + children} {bc("bk.review.guests")} · {rooms} {bc("bk.search.rooms")} · {available} {bc("bk.results.available")}
+          {formatDate(checkIn, lang)} → {formatDate(checkOut, lang)} · {nights}{" "}
+          {bc("bk.results.nights")} · {adults + children} {bc("bk.review.guests")} · {rooms}{" "}
+          {bc("bk.search.rooms")} · {available} {bc("bk.results.available")}
         </p>
 
-        <RoomAvailabilityCalendar key={`${cat.id}-${checkIn}-${checkOut}`} categoryId={cat.id} checkIn={checkIn} checkOut={checkOut} rooms={rooms} adults={adults} children={children}
-          onChange={(nextIn, nextOut) => navigate({ to: "/book/room/$categoryId", params: { categoryId: cat.id }, search: { checkIn: nextIn, checkOut: nextOut, adults, children, rooms }, replace: true })} />
+        <RoomAvailabilityCalendar
+          key={`${cat.id}-${checkIn}-${checkOut}`}
+          categoryId={cat.id}
+          checkIn={checkIn}
+          checkOut={checkOut}
+          rooms={rooms}
+          adults={adults}
+          children={children}
+          onChange={(nextIn, nextOut) =>
+            navigate({
+              to: "/book/room/$categoryId",
+              params: { categoryId: cat.id },
+              search: { checkIn: nextIn, checkOut: nextOut, adults, children, rooms },
+              replace: true,
+            })
+          }
+        />
 
         {available < rooms ? (
-          <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">{bc("bk.results.none")}</p>
+          <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
+            {bc("bk.results.none")}
+          </p>
         ) : (
           <ul className="mt-8 space-y-5">
             {plans.map((plan) => {
-              const q = quote({ category: cat, ratePlan: plan, checkIn, checkOut, rooms, adults, children, taxPercent: data.settings.taxPercent, serviceFeeMinor: data.settings.serviceFeeMinor });
+              const q = quote({
+                category: cat,
+                ratePlan: plan,
+                checkIn,
+                checkOut,
+                rooms,
+                adults,
+                children,
+                taxPercent: data.settings.taxPercent,
+                serviceFeeMinor: data.settings.serviceFeeMinor,
+              });
               if (!q.ok) return null;
               const p = q.price;
               return (
@@ -91,17 +147,29 @@ function RatePage() {
                     <div>
                       <h2 className="font-display text-xl">{pick(plan.name, lang)}</h2>
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-full bg-secondary px-2.5 py-1">{plan.cancellation === "flexible" ? bc("bk.rate.flexible") : bc("bk.rate.nonRefundable")}</span>
                         <span className="rounded-full bg-secondary px-2.5 py-1">
-                          {plan.payment === "pay_at_property" ? bc("bk.rate.payAtProperty") : plan.payment === "full_prepay" ? bc("bk.rate.fullPrepay") : `${plan.depositPercent}% ${bc("bk.rate.deposit")}`}
+                          {plan.cancellation === "flexible"
+                            ? bc("bk.rate.flexible")
+                            : bc("bk.rate.nonRefundable")}
+                        </span>
+                        <span className="rounded-full bg-secondary px-2.5 py-1">
+                          {plan.payment === "pay_at_property"
+                            ? bc("bk.rate.payAtProperty")
+                            : plan.payment === "full_prepay"
+                              ? bc("bk.rate.fullPrepay")
+                              : `${plan.depositPercent}% ${bc("bk.rate.deposit")}`}
                         </span>
                       </div>
                     </div>
                     <div className="text-end">
                       <p className="font-display text-2xl">{price(p.totalMinor)}</p>
-                      <p className="text-xs text-muted-foreground">{price(plan.nightlyRateMinor)} {bc("bk.results.perNight")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {price(plan.nightlyRateMinor)} {bc("bk.results.perNight")}
+                      </p>
                       {p.depositMinor > 0 && (
-                        <p className="mt-1 text-xs text-copper">{bc("bk.review.deposit")}: {price(p.depositMinor)}</p>
+                        <p className="mt-1 text-xs text-copper">
+                          {bc("bk.review.deposit")}: {price(p.depositMinor)}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -110,10 +178,19 @@ function RatePage() {
                     onClick={() =>
                       navigate({
                         to: "/book/checkout",
-                        search: { categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults, children, rooms },
+                        search: {
+                          categoryId: cat.id,
+                          ratePlanId: plan.id,
+                          checkIn,
+                          checkOut,
+                          adults,
+                          children,
+                          rooms,
+                        },
                       })
                     }
-                    variant="hospitality" className="mt-5"
+                    variant="hospitality"
+                    className="mt-5"
                   >
                     {bc("bk.rate.continue")}
                   </Button>

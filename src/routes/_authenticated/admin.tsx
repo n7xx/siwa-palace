@@ -1,47 +1,111 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
-import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
-import { useState } from 'react';
-import { LayoutDashboard, CalendarCheck, BedDouble, Banknote, CreditCard, Images, Settings, Plug, PanelLeftClose, PanelLeftOpen, ExternalLink, Moon, Sun, Hotel, Users, LogOut, ShieldAlert, Inbox, Mail } from 'lucide-react';
-import { useOpsCopy } from '@/lib/ops-copy';
-import { useStaffRole } from '@/lib/backend/roles';
-import { useGuestAuth } from '@/lib/auth-context';
-import { useBooking } from '@/lib/booking/db';
-import { useI18n } from '@/lib/i18n';
-import { bookingCopy } from '@/lib/booking/copy';
-import { useDashboardCopy } from '@/lib/dashboard-copy';
-import { useTheme } from '@/lib/theme';
-import { LanguageSwitcher, CurrencySwitcher } from '@/components/SiteChrome';
-import { Button } from '@/components/ui/button';
-import { Initials, LiveIndicator } from '@/components/admin/DashboardUI';
-import { useTableChanges } from '@/lib/backend/realtime';
-import { useQueryClient } from '@tanstack/react-query';
-import brandLogo from '@/assets/siwa-logo-white-text.png';
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  LayoutDashboard,
+  CalendarCheck,
+  BedDouble,
+  Banknote,
+  CreditCard,
+  Images,
+  Settings,
+  Plug,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ExternalLink,
+  Moon,
+  Sun,
+  Hotel,
+  Users,
+  LogOut,
+  ShieldAlert,
+  Inbox,
+  Mail,
+} from "lucide-react";
+import { useOpsCopy } from "@/lib/ops-copy";
+import { useStaffRole } from "@/lib/backend/roles";
+import { useGuestAuth } from "@/lib/auth-context";
+import { useBooking } from "@/lib/booking/db";
+import { useI18n } from "@/lib/i18n";
+import { bookingCopy } from "@/lib/booking/copy";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { useTheme } from "@/lib/theme";
+import { LanguageSwitcher, CurrencySwitcher } from "@/components/SiteChrome";
+import { Button } from "@/components/ui/button";
+import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
+import { useTableChanges } from "@/lib/backend/realtime";
+import { useQueryClient } from "@tanstack/react-query";
+import brandLogo from "@/assets/siwa-logo-white-text.png";
 
-export const Route = createFileRoute('/_authenticated/admin')({ component: AdminLayout });
+export const Route = createFileRoute("/_authenticated/admin")({ component: AdminLayout });
 const NAV = [
-  {to:'/admin',key:'admin.overview',icon:LayoutDashboard,group:'operations',staff:true},
-  {to:'/admin/reservations',key:'adm.res.title',icon:CalendarCheck,group:'operations',staff:true},
-  {to:'/admin/inventory',key:'adm.inv.title',icon:BedDouble,group:'operations',staff:true},
-  {to:'/admin/rates',key:'adm.rates.title',icon:Banknote,group:'operations'},
-  {to:'/admin/payments',key:'adm.pay.title',icon:CreditCard,group:'operations',staff:true},
-  {to:'/admin/messages',key:'ops.messages',icon:Inbox,group:'operations',staff:true},
-  {to:'/admin/rooms',key:'admin.rooms',icon:Hotel,group:'website'},
-  {to:'/admin/gallery',key:'admin.gallery',icon:Images,group:'website'},
-  {to:'/admin/settings',key:'admin.settings',icon:Settings,group:'tools'},
-  {to:'/admin/users',key:'dash.users',icon:Users,group:'tools'},
-  {to:'/admin/emails',key:'ops.emails',icon:Mail,group:'tools'},
-  {to:'/admin/integrations',key:'admin.integrations',icon:Plug,group:'tools'},
+  { to: "/admin", key: "admin.overview", icon: LayoutDashboard, group: "operations", staff: true },
+  {
+    to: "/admin/reservations",
+    key: "adm.res.title",
+    icon: CalendarCheck,
+    group: "operations",
+    staff: true,
+  },
+  {
+    to: "/admin/inventory",
+    key: "adm.inv.title",
+    icon: BedDouble,
+    group: "operations",
+    staff: true,
+  },
+  { to: "/admin/rates", key: "adm.rates.title", icon: Banknote, group: "operations" },
+  {
+    to: "/admin/payments",
+    key: "adm.pay.title",
+    icon: CreditCard,
+    group: "operations",
+    staff: true,
+  },
+  { to: "/admin/messages", key: "ops.messages", icon: Inbox, group: "operations", staff: true },
+  { to: "/admin/rooms", key: "admin.rooms", icon: Hotel, group: "website" },
+  { to: "/admin/gallery", key: "admin.gallery", icon: Images, group: "website" },
+  { to: "/admin/settings", key: "admin.settings", icon: Settings, group: "tools" },
+  { to: "/admin/users", key: "dash.users", icon: Users, group: "tools" },
+  { to: "/admin/emails", key: "ops.emails", icon: Mail, group: "tools" },
+  { to: "/admin/integrations", key: "admin.integrations", icon: Plug, group: "tools" },
 ] as const;
 /** Staff only see operations pages; admin-only pages show a notice even when opened by direct link. */
 function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
-  return isAdmin || !page || ('staff' in page && page.staff);
+  return isAdmin || !page || ("staff" in page && page.staff);
 }
 function AdminLayout() {
   const role = useStaffRole();
   const dc = useDashboardCopy();
   const { signOut } = useGuestAuth();
-  if (role.loading) return <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground" role="status">…</div>;
-  if (!role.isStaff) return <div className="grid min-h-screen place-items-center bg-background px-5"><div className="max-w-md text-center"><ShieldAlert className="mx-auto text-copper" size={32} aria-hidden/><h1 className="mt-4 font-display text-3xl">{dc('accessDenied')}</h1><p className="mt-3 text-sm text-muted-foreground">{dc('accessHint')}</p><div className="mt-6 flex justify-center gap-3"><Button asChild variant="outline"><Link to="/">{dc('workspace')}</Link></Button><Button variant="ghost" onClick={() => void signOut()}><LogOut/>{dc('signOut')}</Button></div></div></div>;
+  if (role.loading)
+    return (
+      <div
+        className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground"
+        role="status"
+      >
+        …
+      </div>
+    );
+  if (!role.isStaff)
+    return (
+      <div className="grid min-h-screen place-items-center bg-background px-5">
+        <div className="max-w-md text-center">
+          <ShieldAlert className="mx-auto text-copper" size={32} aria-hidden />
+          <h1 className="mt-4 font-display text-3xl">{dc("accessDenied")}</h1>
+          <p className="mt-3 text-sm text-muted-foreground">{dc("accessHint")}</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button asChild variant="outline">
+              <Link to="/">{dc("workspace")}</Link>
+            </Button>
+            <Button variant="ghost" onClick={() => void signOut()}>
+              <LogOut />
+              {dc("signOut")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   return <AdminShell isAdmin={role.isAdmin} />;
 }
 function AdminShell({ isAdmin }: { isAdmin: boolean }) {
@@ -49,50 +113,198 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   useDashboardLive();
   const { error } = useBooking();
   const ui = useInterfaceCopy();
-  const {t,lang} = useI18n();
+  const { t, lang } = useI18n();
   const dc = useDashboardCopy();
   const o = useOpsCopy();
-  const {dark,toggle} = useTheme();
-  const [collapsed,setCollapsed] = useState(false);
-  const pathname = useRouterState({select:s=>s.location.pathname});
-  const label = (key:string) => key.startsWith('ops.') ? o(key.slice(4) as 'messages') : key.startsWith('adm.') ? bookingCopy(lang,key) : key.startsWith('dash.') ? dc(key.slice(5) as 'users') : t(key);
-  const nav = NAV.filter(n => isAdmin || ('staff' in n && n.staff));
-  const active = NAV.find(n => n.to === pathname || n.to + '/' === pathname);
-  const email = user?.email ?? '';
-  return <div className="admin-shell flex min-h-screen bg-background">
-    <aside className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed?'w-[76px]':'w-64'}`}>
-      <Link to="/admin" className={`flex h-20 items-center gap-3 border-b border-border ${collapsed?'justify-center px-2':'px-5'}`}>
-        <img src={brandLogo} alt={ui("Siwa Palace")} className="h-11 w-11 shrink-0 rounded-md object-contain"/>
-        {!collapsed && <span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{ui("Siwa Palace")}</span><span className="block truncate text-xs text-muted-foreground">{dc('workspace')}</span></span>}
-      </Link>
-      <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-4" aria-label={dc('workspace')}>
-        {(['operations','website','tools'] as const).filter(g=>nav.some(n=>n.group===g)).map(group=><div key={group} className="mb-5">
-          {!collapsed ? <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">{dc(group)}</p> : <div className="mx-3 mb-2 border-t border-border" aria-hidden/>}
-          {nav.filter(n=>n.group===group).map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} title={label(n.key)}
-            className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed?'justify-center':''}`}><n.icon size={18} className="shrink-0"/>{!collapsed&&<span className="truncate">{label(n.key)}</span>}</Link>)}
-        </div>)}
-      </nav>
-      <div className="border-t border-border p-3">
-        {!collapsed && email && <div className="mb-2 flex items-center gap-3 rounded-lg bg-secondary/60 px-3 py-2.5"><Initials name={email}/><div className="min-w-0"><p className="truncate text-xs font-medium">{email}</p><p className="text-[11px] text-muted-foreground">{dc(isAdmin?'admin':'staff')}</p></div></div>}
-        <Button asChild variant="ghost" size="sm" className={`w-full text-muted-foreground ${collapsed?'justify-center px-0':'justify-start'}`}><Link to="/" title={t('admin.backToSite')}><ExternalLink/>{!collapsed&&t('admin.backToSite')}</Link></Button>
-        <Button variant="ghost" size="sm" title={dc('signOut')} className={`w-full text-muted-foreground ${collapsed?'justify-center px-0':'justify-start'}`} onClick={() => void signOut()}><LogOut/>{!collapsed&&dc('signOut')}</Button>
+  const { dark, toggle } = useTheme();
+  const [collapsed, setCollapsed] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const label = (key: string) =>
+    key.startsWith("ops.")
+      ? o(key.slice(4) as "messages")
+      : key.startsWith("adm.")
+        ? bookingCopy(lang, key)
+        : key.startsWith("dash.")
+          ? dc(key.slice(5) as "users")
+          : t(key);
+  const nav = NAV.filter((n) => isAdmin || ("staff" in n && n.staff));
+  const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
+  const email = user?.email ?? "";
+  return (
+    <div className="admin-shell flex min-h-screen bg-background">
+      <aside
+        className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
+      >
+        <Link
+          to="/admin"
+          className={`flex h-20 items-center gap-3 border-b border-border ${collapsed ? "justify-center px-2" : "px-5"}`}
+        >
+          <img
+            src={brandLogo}
+            alt={ui("Siwa Palace")}
+            className="h-11 w-11 shrink-0 rounded-md object-contain"
+          />
+          {!collapsed && (
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] font-semibold">{ui("Siwa Palace")}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {dc("workspace")}
+              </span>
+            </span>
+          )}
+        </Link>
+        <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-4" aria-label={dc("workspace")}>
+          {(["operations", "website", "tools"] as const)
+            .filter((g) => nav.some((n) => n.group === g))
+            .map((group) => (
+              <div key={group} className="mb-5">
+                {!collapsed ? (
+                  <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                    {dc(group)}
+                  </p>
+                ) : (
+                  <div className="mx-3 mb-2 border-t border-border" aria-hidden />
+                )}
+                {nav
+                  .filter((n) => n.group === group)
+                  .map((n) => (
+                    <Link
+                      key={n.to}
+                      to={n.to}
+                      activeOptions={{ exact: true }}
+                      title={label(n.key)}
+                      className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed ? "justify-center" : ""}`}
+                    >
+                      <n.icon size={18} className="shrink-0" />
+                      {!collapsed && <span className="truncate">{label(n.key)}</span>}
+                    </Link>
+                  ))}
+              </div>
+            ))}
+        </nav>
+        <div className="border-t border-border p-3">
+          {!collapsed && email && (
+            <div className="mb-2 flex items-center gap-3 rounded-lg bg-secondary/60 px-3 py-2.5">
+              <Initials name={email} />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium">{email}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {dc(isAdmin ? "admin" : "staff")}
+                </p>
+              </div>
+            </div>
+          )}
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className={`w-full text-muted-foreground ${collapsed ? "justify-center px-0" : "justify-start"}`}
+          >
+            <Link to="/" title={t("admin.backToSite")}>
+              <ExternalLink />
+              {!collapsed && t("admin.backToSite")}
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            title={dc("signOut")}
+            className={`w-full text-muted-foreground ${collapsed ? "justify-center px-0" : "justify-start"}`}
+            onClick={() => void signOut()}
+          >
+            <LogOut />
+            {!collapsed && dc("signOut")}
+          </Button>
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              title={dc(collapsed ? "expand" : "collapse")}
+              aria-label={dc(collapsed ? "expand" : "collapse")}
+              onClick={() => setCollapsed(!collapsed)}
+              className="hidden shrink-0 md:inline-flex"
+            >
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] text-muted-foreground">
+                {ui("Siwa Palace")} / {dc("workspace")}
+              </p>
+              <p className="truncate text-sm font-semibold">
+                {active ? label(active.key) : t("admin.title")}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-flex">
+              <LiveIndicator />
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggle}
+              title={dc("theme")}
+              aria-label={dc("theme")}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </Button>
+            <LanguageSwitcher />
+            <CurrencySwitcher />
+          </div>
+        </header>
+        <nav
+          className="admin-scroll flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden"
+          aria-label={dc("workspace")}
+        >
+          {nav.map((n) => (
+            <Link
+              key={n.to}
+              to={n.to}
+              activeOptions={{ exact: true }}
+              className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
+            >
+              <n.icon size={16} />
+              {label(n.key)}
+            </Link>
+          ))}
+        </nav>
+        {error && (
+          <p
+            role="alert"
+            className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8"
+          >
+            {dc("loadError")}
+          </p>
+        )}
+        <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8">
+          {canOpen(active, isAdmin) ? (
+            <Outlet />
+          ) : (
+            <div className="grid min-h-[40vh] place-items-center text-center">
+              <div>
+                <ShieldAlert className="mx-auto text-copper" size={28} aria-hidden />
+                <p className="mt-3 text-sm text-muted-foreground">{dc("adminOnly")}</p>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
-    </aside>
-    <div className="min-w-0 flex-1">
-      <header className="sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
-        <div className="flex min-w-0 items-center gap-3"><Button variant="ghost" size="icon" title={dc(collapsed?'expand':'collapse')} aria-label={dc(collapsed?'expand':'collapse')} onClick={()=>setCollapsed(!collapsed)} className="hidden shrink-0 md:inline-flex">{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</Button><div className="min-w-0"><p className="truncate text-[11px] text-muted-foreground">{ui("Siwa Palace")} / {dc('workspace')}</p><p className="truncate text-sm font-semibold">{active?label(active.key):t('admin.title')}</p></div></div>
-        <div className="flex items-center gap-2"><span className="hidden sm:inline-flex"><LiveIndicator/></span><Button variant="ghost" size="icon" onClick={toggle} title={dc('theme')} aria-label={dc('theme')}>{dark?<Sun/>:<Moon/>}</Button><LanguageSwitcher/><CurrencySwitcher/></div>
-      </header>
-      <nav className="admin-scroll flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden" aria-label={dc('workspace')}>{nav.map(n=><Link key={n.to} to={n.to} activeOptions={{exact:true}} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"><n.icon size={16}/>{label(n.key)}</Link>)}</nav>
-      {error && <p role="alert" className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8">{dc('loadError')}</p>}
-      <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8">{canOpen(active, isAdmin) ? <Outlet/> : <div className="grid min-h-[40vh] place-items-center text-center"><div><ShieldAlert className="mx-auto text-copper" size={28} aria-hidden/><p className="mt-3 text-sm text-muted-foreground">{dc('adminOnly')}</p></div></div>}</main>
     </div>
-  </div>;
+  );
 }
 
 /** Keeps inbox and email log screens current without a refresh. */
 function useDashboardLive() {
   const qc = useQueryClient();
-  useTableChanges(['contact_messages'], () => { void qc.invalidateQueries({ queryKey: ['contact-messages'] }); void qc.invalidateQueries({ queryKey: ['contact-messages-new-count'] }); });
-  useTableChanges(['email_outbox'], () => { void qc.invalidateQueries({ queryKey: ['email-outbox'] }); });
+  useTableChanges(["contact_messages"], () => {
+    void qc.invalidateQueries({ queryKey: ["contact-messages"] });
+    void qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
+  });
+  useTableChanges(["email_outbox"], () => {
+    void qc.invalidateQueries({ queryKey: ["email-outbox"] });
+  });
 }
