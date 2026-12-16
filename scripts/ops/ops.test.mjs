@@ -1,0 +1,127 @@
+// Run with: node --test scripts/ops/ops.test.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+import { parseUrls, tlsDaysRemaining } from "./health-check.mjs";
+import { isAllowedTarget, percentile, summarize } from "./load-test.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+test("load target allowlist refuses production by default", () => {
+  assert.equal(isAllowedTarget("https://staging.siwapalace.com"), true);
+  assert.equal(isAllowedTarget("http://localhost:3000"), true);
+  assert.equal(isAllowedTarget("https://siwapalace.com"), false);
+  assert.equal(isAllowedTarget("https://siwapalace.com", true), true);
+  assert.equal(isAllowedTarget("http://staging.siwapalace.com"), false);
+  assert.equal(isAllowedTarget("not a url"), false);
+});
+
+test("percentiles and summary are exact on known samples", () => {
+  const samples = Array.from({ length: 100 }, (_, i) => ({
+    ok: i !== 0,
+    latencyMs: i + 1,
+  }));
+  assert.equal(percentile([10, 20, 30], 50), 20);
+  const summary = summarize(samples);
+  assert.equal(summary.requests, 100);
+  assert.equal(summary.errors, 1);
+  assert.equal(summary.errorRate, 0.01);
+  assert.equal(summary.p50Ms, 50);
+  assert.equal(summary.p95Ms, 95);
+  assert.equal(summary.p99Ms, 99);
+  assert.equal(summary.maxMs, 100);
+});
+
+test("health URL parsing refuses plain http off localhost", () => {
+  assert.deepEqual(parseUrls("https://staging.siwapalace.com/"), [
+    "https://staging.siwapalace.com/",
+  ]);
+  assert.throws(() => parseUrls("http://example.com/"), /non-https/);
+});
+
+test("tls days remaining floors toward expiry", () => {
+  const now = new Date("2026-12-16T00:00:00Z");
+  assert.equal(tlsDaysRemaining("2026-12-30T12:00:00Z", now), 14);
+  assert.equal(tlsDaysRemaining("2026-12-15T00:00:00Z", now), -1);
+});
+
+test("backup dry run changes nothing and rejects runtime role", () => {
+  const out = execFileSync("sh", [join(here, "backup.sh")], {
+    env: {
+      ...process.env,
+      DRY_RUN: "1",
+      BACKUP_DIR: "/tmp/siwa-backups",
+      BACKUP_DATABASE_URL: "postgres://siwa_backup@db:5432/siwa",
+    },
+    encoding: "utf8",
+  });
+  assert.match(out, /DRY_RUN/);
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "backup.sh")], {
+        env: {
+          ...process.env,
+          DRY_RUN: "1",
+          BACKUP_DIR: "/tmp/siwa-backups",
+          BACKUP_DATABASE_URL: "postgres://siwa_runtime@db:5432/siwa",
+        },
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /siwa_backup/,
+  );
+});
+
+test("verify-backup accepts a correct manifest and rejects tampering", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-backup-test-"));
+  writeFileSync(join(dir, "storage.tar.gz"), "synthetic");
+  const hash = execFileSync("sha256sum", [join(dir, "storage.tar.gz")], {
+    encoding: "utf8",
+  }).split(" ")[0];
+  writeFileSync(
+    join(dir, "manifest.txt"),
+    `format=siwa-backup-v1\nfile=storage.tar.gz sha256=${hash} bytes=9\n`,
+  );
+  const ok = execFileSync("sh", [join(here, "verify-backup.sh"), dir], { encoding: "utf8" });
+  assert.match(ok, /PASSED/);
+  writeFileSync(join(dir, "storage.tar.gz"), "tampered!");
+  assert.throws(
+    () => execFileSync("sh", [join(here, "verify-backup.sh"), dir], { stdio: "pipe" }),
+    /FAILED|Command failed/,
+  );
+});
+
+test("restore drill refuses a non-drill database name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-drill-test-"));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "database.dump"), "synthetic");
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "restore-drill.sh")], {
+        env: {
+          ...process.env,
+          DRY_RUN: "1",
+          BACKUP_DIR_PATH: dir,
+          RESTORE_DATABASE_URL: "postgres://postgres@db:5432/siwa_production",
+        },
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /_drill/,
+  );
+  const out = execFileSync("sh", [join(here, "restore-drill.sh")], {
+    env: {
+      ...process.env,
+      DRY_RUN: "1",
+      BACKUP_DIR_PATH: dir,
+      RESTORE_DATABASE_URL: "postgres://postgres@db:5432/siwa_restore_test",
+    },
+    encoding: "utf8",
+  });
+  assert.match(out, /DRY_RUN/);
+});

@@ -1,0 +1,100 @@
+# Operations: backup, restore, monitoring, load
+
+Tooling in `scripts/ops/`. Nothing in this document purchases anything,
+changes DNS, or touches production data. Items marked **owner gate** need
+an explicit owner decision before they are switched on.
+
+## What exists now
+
+| Tool                           | Purpose                                                                                                                                                                                                              |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/ops/backup.sh`        | Timestamped `pg_dump` (SELECT-only `siwa_backup` role) plus optional storage archive, sha256 manifest, optional age/gpg encryption, opt-in retention pruning of its own directories only.                            |
+| `scripts/ops/verify-backup.sh` | Refuses incomplete backups (no manifest), checks every hash and size, checks the dump is readable by `pg_restore`.                                                                                                   |
+| `scripts/ops/restore-drill.sh` | Restores into a disposable database whose name must end in `_drill` or `_restore_test`, refuses non-empty targets by default, prints exact per-table row counts and `restore_seconds` for RTO tracking.              |
+| `scripts/ops/health-check.mjs` | External probe of public URLs, JSON output, TLS expiry warning, non-zero exit on failure. No credentials, no bodies printed.                                                                                         |
+| `scripts/ops/load-test.mjs`    | Bounded GET-only load test. Staging/localhost allowlist, hard caps (concurrency 50, requests 2000), p50/p95/p99 and error-rate thresholds. Production refused unless `LOAD_ALLOW_PRODUCTION=1` for a planned window. |
+
+Tests: `node --test scripts/ops/ops.test.mjs` (guard rails, percentiles,
+manifest tamper detection, dry runs). The shell tools need `pg_dump`,
+`pg_restore`, and `psql` from PostgreSQL 18, so run them inside the
+`postgres:18-alpine` image or on a host with those tools; the compose
+`backup` profile already provides that image on the data network.
+
+## Backup procedure (staging today, production later)
+
+1. Run `backup.sh` with `BACKUP_DATABASE_URL` for the `siwa_backup`
+   role, `BACKUP_DIR` on a volume with room, and `STORAGE_DIR` pointing
+   at the private storage volume. A backup without the storage archive
+   restores rows that reference missing files, so treat the pair as one
+   backup.
+2. Run `verify-backup.sh` on the result. A backup that has not been
+   verified is a hope, not a backup.
+3. Copy the verified directory off the VPS. **Owner gate:** the external
+   destination (object storage, another host, owner machine) and its
+   cost. Until that is decided, backups on the same VPS only protect
+   against application mistakes, not host loss.
+4. Encryption: set `BACKUP_AGE_RECIPIENT` (preferred) before any backup
+   leaves the host. **Owner gate:** who holds the private key and where.
+   The private key never lives on the VPS or in Git.
+
+Suggested schedule once the external destination exists: daily backup,
+14 daily + 8 weekly retention, prune only with `BACKUP_PRUNE=1` after
+the off-host copy is confirmed. Proposed targets, **owner gate** to
+confirm: RPO 24 h (daily backup) or better with more frequent dumps,
+RTO measured by the drill below rather than assumed.
+
+## Restore drill (monthly, and before any cutover)
+
+1. Create a disposable database named e.g. `siwa_restore_test` on a
+   PostgreSQL 18 cluster that is not production.
+2. Decrypt the backup copy if encrypted, into a temporary directory.
+3. `BACKUP_DIR_PATH=... RESTORE_DATABASE_URL=... scripts/ops/restore-drill.sh`
+4. Compare the printed per-table row counts with the counts recorded at
+   backup time, and record `restore_seconds` as the current RTO
+   evidence. A drill that has not run in 30 days means RTO is unknown.
+5. Drop the drill database afterwards (operator step; the script never
+   drops anything).
+
+Role and grant restoration is rehearsed through
+`backend/db/bootstrap-roles.sql` plus migrations, because the drill
+restores with `--no-owner --no-privileges` on purpose.
+
+## Monitoring
+
+- `health-check.mjs` against the staging homepage and public rooms API
+  every few minutes from outside the VPS; alert on non-zero exit.
+  **Owner gate:** alert channel (email, Telegram, other) and who
+  receives it.
+- Watch on the host: disk usage (backups and Docker images grow),
+  container restarts and health, RAM/CPU on the KVM 1, TLS expiry
+  (the health check warns 14 days out), email outbox failures, and
+  backup age (alert when the newest verified backup is older than the
+  RPO). Log rotation is set in `docker-compose.staging.yml`
+  (json-file, 10 MB x 3 per service) so container logs cannot fill the
+  disk silently.
+- The backend `/healthz` and `/readyz` stay private to the container
+  networks; external monitoring uses public URLs only.
+
+## Load testing on staging
+
+```sh
+LOAD_CONCURRENCY=10 LOAD_REQUESTS=200 node scripts/ops/load-test.mjs
+LOAD_CONCURRENCY=25 LOAD_REQUESTS=500 node scripts/ops/load-test.mjs
+```
+
+Raise concurrency in steps, watch host CPU/RAM and container health
+during the run, and record p95/error rate per step. The KVM 1
+(1 vCPU, 4 GB) is not proven for production until a stepped run like
+this passes at the expected launch traffic with headroom; booking
+write concurrency (last-room race) is covered by backend tests and the
+U15A staging checks, not by this read-only tool.
+
+## Still open
+
+- External backup destination, encryption key custody, RPO/RTO
+  confirmation, alert channel: owner gates above.
+- First real backup + verify + restore drill against staging data,
+  with row-count comparison recorded.
+- Scheduled execution (cron on the host or Dokploy schedules) once the
+  destination exists; nothing is scheduled by this change.
+- Production monitoring and load evidence before cutover.
