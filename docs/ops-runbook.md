@@ -44,24 +44,20 @@ whose files are gone.
 
 - Compose one-shot (existing): `--profile backup run --rm backup` writes
   a timestamped custom-format dump as `siwa_backup` to the backup volume.
-- `backend/scripts/backup.sh`: same dump plus SHA-256 sidecar, optional
-  storage tarball when `STORAGE_ROOT` is set. Requires explicit
-  `BACKUP_DATABASE_URL` (siwa_backup) and `BACKUP_DIR`; refuses runtime/
-  migrator roles; writes `.partial` first so an interrupted run never
-  looks like a backup. No retention/deletion logic on purpose.
+- Canonical tooling lives in `scripts/ops/` (backup, verify, restore
+  drill, health check, load test) with procedures in
+  `docs/operations.md`. Do not add a second backup path.
 - Copy dumps off-host and encrypt them. Destination, encryption key
   custody, retention, RPO, and RTO are owner decisions (below); until
   they are made, treat every backup as unproven.
 
 ## Restore
 
-- Verify any dump read-only first: `backend/scripts/restore-verify.sh
-<dump>` checks the checksum sidecar and lists the archive TOC.
-- Restore into a scratch/staging database only:
-  `RESTORE_DATABASE_URL=... RESTORE_CONFIRM=yes restore-verify.sh <dump>`.
-  The script refuses targets that look like production. After restore:
-  run migrations, restore the storage tarball into `STORAGE_ROOT`, start
-  the backend, check `/readyz`, spot-check counts against the dump date.
+- Verify first with `scripts/ops/verify-backup.sh`; restore only into
+  a disposable drill database with `scripts/ops/restore-drill.sh`
+  (procedures in `docs/operations.md`). After restore: run migrations,
+  restore the storage archive into `STORAGE_ROOT`, start the backend,
+  check `/readyz`, spot-check counts against the dump date.
 - Rehearse this on staging before real data exists, and time it. The
   measured time is the only honest RTO input.
 - Production restore is an owner-gated incident procedure, never a
@@ -78,10 +74,9 @@ whose files are gone.
   provider idempotency key, never as blind in-request retries.
 - Storage sweep: dry-run by default; deletion also requires
   `STORAGE_SWEEP_DELETE_ENABLED=true`. Review the dry-run plan first.
-- Load smoke: `LOAD_BASE_URL=http://127.0.0.1:3001 node
-backend/scripts/load-smoke.mjs` (read-only GETs, capped counts,
-  non-local targets refused without `LOAD_ALLOW_REMOTE=1`). This is a
-  regression smoke, not a capacity proof.
+- Load smoke: `scripts/ops/load-test.mjs` (bounded GET-only, staging
+  allowlist; see `docs/operations.md`). A regression smoke, not a
+  capacity proof.
 
 ## Monitoring (minimum viable, vendor-free)
 

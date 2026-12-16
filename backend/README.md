@@ -75,9 +75,8 @@ npm test   # config unit tests + integration tests on a disposable
   indexes (`0007`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`,
   `DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`,
   `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `LOG_LEVEL`).
-- `scripts/` — `backup.sh` / `restore-verify.sh` (explicit destination,
-  checksum sidecar, verify-by-default restore) and `load-smoke.mjs`
-  (bounded read-only load smoke).
+- Ops tooling (backup/restore/health/load) lives in `../scripts/ops/`
+  with procedures in `../docs/operations.md`.
 - `db/bootstrap-roles.sql` — one-time superuser bootstrap for the
   migrator/runtime/backup LOGIN roles and ownership transfer.
 - `src/db/schema.ts` — Drizzle schema for auth + API-queried tables.

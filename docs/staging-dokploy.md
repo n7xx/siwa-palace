@@ -142,7 +142,7 @@ the local override as the staging definition.
   `node:24.22.1-alpine`, `postgres:18-alpine`) and the Traefik domain
   wiring still need a real staging bring-up to verify.
 - Backup/restore scripts and the ops runbook now exist
-  (`backend/scripts/backup.sh`, `restore-verify.sh`, `docs/ops-runbook.md`),
+  (`scripts/ops/`, `docs/operations.md`, `docs/ops-runbook.md`),
   but no destination, schedule, encryption, or rehearsal has happened yet.
   Database backup and restore must be rehearsed before any real data
   lands in this PostgreSQL; staging data is disposable. Resource limits

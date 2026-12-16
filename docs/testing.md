@@ -29,12 +29,12 @@ and the API client contracts.
   endpoints are integration-tested; the React dashboard still reads
   Supabase until cutover, so browser E2E belongs with the cutover change
   per surface (Playwright against staging, seeded admin/staff/guest).
-- Load: `backend/scripts/load-smoke.mjs` is a bounded read-only smoke.
+- Load: `scripts/ops/load-test.mjs` is a bounded read-only smoke.
   Capacity proof needs the staging stack plus a real load tool and the
   acceptance numbers in the migration plan (concurrent last-room,
   p95 budgets) measured on the VPS size.
-- Backup/restore rehearsal is scripted (`backend/scripts/backup.sh`,
-  `restore-verify.sh`) but must be run and timed on staging; a script
+- Backup/restore rehearsal is scripted (`scripts/ops/`, tested by
+  `scripts/ops/ops.test.mjs`) but must be run and timed on staging; a script
   that has never restored anything is not evidence.
 - CI does not run on GitHub yet (workflow-permission blocker,
   docs/ci.md). Until it lands, the local commands in docs/ci.md are the
