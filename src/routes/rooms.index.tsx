@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
 import { RoomCard } from "@/components/RoomCard";
+import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { Button } from "@/components/ui/button";
@@ -53,10 +54,10 @@ function StayPage() {
         <div className="mt-8 grid gap-6 md:grid-cols-3">{(["single", "double", "triple"] as const).map((category, i) => {
           const photos = roomReferencePhotos(category);
           return <article key={category} className="room-card flex flex-col">
-            <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }} className="group relative block overflow-hidden" aria-label={`${c(`room.${category}`)} — ${c("room.viewPhotos")}`}>
-              <img src={photos[0]?.url} alt={photos[0]?.alt} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
+            <RoomPhotoLink to="/rooms/$roomId" params={{ roomId: `preference-${category}` }} className="group relative block overflow-hidden" name={`${c(`room.${category}`)} — ${c("room.viewPhotos")}`} hasRealPhoto={false}>
+              <img src={photos[0]?.url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105" />
               <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">{c("room.photoBadge")}</span>
-            </Link>
+            </RoomPhotoLink>
             <div className="flex flex-1 flex-col p-6"><BedDouble className="text-copper" aria-hidden />
               <h3 className="mt-3 font-display text-3xl"><Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>{c(`room.${category}`)}</Link></h3>
               <p className="mt-3 text-sm text-muted-foreground">{c("room.confirm")}</p>

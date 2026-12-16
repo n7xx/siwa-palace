@@ -3,6 +3,7 @@ import { bookingPhotoAssets } from './booking-photo-assets';
 import { listingRecord, type ListingCopyKey } from './booking-listing-copy';
 import type { BookingData, RoomCategory } from './booking/types';
 import type { ContentBlock, FAQ, GalleryItem, StoreData } from './types';
+import { PLACEHOLDER_CAPTION } from './legacy-media';
 
 export const BOOKING_LISTING_URL = source.url;
 export const LISTING_REVISION = 1;
@@ -27,7 +28,7 @@ export function listingPhoto(id: number): string {
 }
 export function listedRoom(id: string) { return listedRooms.find(room => room.id === id); }
 export function listedRoomPhotos(id: string) {
-  return (listedRoom(id)?.photoIds ?? []).map(photo => ({ url: listingPhoto(photo), alt: listingRecord('photos').en })).filter(photo => photo.url);
+  return (listedRoom(id)?.photoIds ?? []).map(photo => ({ url: listingPhoto(photo), alt: PLACEHOLDER_CAPTION.en })).filter(photo => photo.url);
 }
 
 /** Descriptions only: importing a listing never creates stock, rates, bookings or payments. */
@@ -63,7 +64,7 @@ export function importListingEditorial(data: StoreData): StoreData {
   const ordered = [928885334, 778740439, 656741354, 510467822, 918602133, 918601822, 915385847, 915386191, ...source.photoIds];
   const gallery: GalleryItem[] = [...new Set(ordered)].map((id, order) => ({ id: `listing-photo-${id}`, url: listingPhoto(id), type: 'image',
     category: id === 928885334 ? 'hero' : id === 656741354 ? 'about-story' : id === 510467822 ? 'experience' : roomPhotoIds.has(id) ? 'rooms' : 'property',
-    caption: listingRecord('photos'), alt: listingRecord('photos').en, visible: true, order: 1000 + order, isPlaceholder: false, sample: false }));
+    caption: { ...PLACEHOLDER_CAPTION }, alt: PLACEHOLDER_CAPTION.en, visible: true, order: 1000 + order, isPlaceholder: true, sample: false }));
   return { ...data, listingImport: LISTING_REVISION,
     gallery: [...data.gallery, ...gallery.filter(photo => photo.url && !data.gallery.some(existing => existing.id === photo.id || existing.url === photo.url))],
     content: [...data.content, ...content.filter(record => !data.content.some(existing => existing.id === record.id || existing.key === record.key))],

@@ -41,7 +41,12 @@ export function LocalizedPageMetadata() {
         const meta = document.querySelector(selector);
         if (meta && meta.getAttribute('content') !== title) meta.setAttribute('content', title);
       }
-      const description = guestKeys[path] ? guestCopyFor(lang, guestKeys[path]) : room ? listingCopyFor(lang, room.description) : path === '/' ? listingCopyFor(lang,'description') : copyFor(lang, path.startsWith('/admin') ? 'footer.owner' : 'hero.lead');
+      const localized = guestKeys[path] ? guestCopyFor(lang, guestKeys[path]) : room ? listingCopyFor(lang, room.description) : path === '/' ? listingCopyFor(lang,'description') : path === '/gallery' ? copyFor(lang, 'gal.metaDescription') : copyFor(lang, path.startsWith('/admin') ? 'footer.owner' : 'hero.lead');
+      // Some editorial keys have no extra-locale translation and resolve to
+      // an empty string; never publish an empty description. The gallery
+      // text is state-neutral: it claims illustrative oasis views and owner
+      // photographs only when available, in SSR and after hydration alike.
+      const description = localized.trim() ? localized : copyFor(lang, 'footer.planNote').trim() || copyFor('en', 'footer.planNote');
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
         const meta = document.querySelector(selector);
         if (meta && meta.getAttribute('content') !== description) meta.setAttribute('content', description);

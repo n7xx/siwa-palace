@@ -10,7 +10,6 @@ import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { useI18n, pick } from "@/lib/i18n";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { importedText, useListingCopy } from '@/lib/booking-listing-copy';
 import { resolveMedia, MEDIA_SLOTS } from '@/lib/media';
 import { PropertyFactsBar } from '@/components/BookingProperty';
@@ -21,9 +20,9 @@ export const Route = createFileRoute("/gallery")({
     meta: [
       ...brandImageMetadata(),
       { title: "Gallery — Siwa Palace & Siwa Oasis" },
-      { name: "description", content: "Images of Siwa Palace and the landscapes of Siwa Oasis: palm groves, salt lakes, springs, dunes and kershef architecture." },
+      { name: "description", content: "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available." },
       { property: "og:title", content: "Gallery — Siwa Palace" },
-      { property: "og:description", content: "Palm groves, salt lakes, springs and earthen architecture of Siwa Oasis." },
+      { property: "og:description", content: "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -51,9 +50,9 @@ function GalleryPage() {
     const roomPhotos: Item[] = data.rooms.filter(room => room.active).flatMap(room => room.images
       .filter(photo => photo.url && !photo.isPlaceholder)
       .map(photo => ({ id: `${room.id}-${photo.id}`, src: photo.url, alt: importedText(room.name, lang), caption: importedText(room.name, lang), group: room.sample ? "reference" as const : "property" as const, room: true })));
-    const references: Item[] = roomPhotos.some(photo => photo.group === "property") || owner.some(photo => photo.room && photo.group === "property") ? [] : roomReferencePhotos("double")
-      .filter(photo => !data.gallery.some(item => item.url === photo.url && !item.visible))
-      .map((photo, i) => ({ id: `room-reference-${i}`, src: photo.url, alt: c("room.photos"), caption: c("room.photos"), group: "reference", room: true }));
+    // Retired room references are placeholders, not photographs: they never
+    // join the gallery collection or its count.
+    const references: Item[] = [];
     const dest: Item[] = DEST_LIST.map((d) => ({ id: d.id, src: d.src, alt: c(d.caption), caption: c(d.caption), group: "oasis" }));
     return [...roomPhotos, ...owner, ...references, ...dest].filter((item, index, collection) => collection.findIndex(other => other.src === item.src) === index);
   }, [data.gallery, data.rooms, lang, c]);
@@ -82,7 +81,7 @@ function GalleryPage() {
   const cur = open !== null ? items[open] : null;
   return (
     <PageShell overlay>
-      <PageIntro eyebrow={l('name')} title={c("gal.title")} lead={c("gal.lead")} image={{ src: photograph?.url ?? DEST.salt.src, alt: photograph ? importedText(photograph.caption,lang) : c("img.salt") }} />
+      <PageIntro eyebrow={l('name')} title={c("gal.title")} lead={hasOwner ? c("gal.lead") : c("gal.leadIllustrative").trim() || c("gal.awaiting")} image={{ src: photograph?.url ?? DEST.salt.src, alt: photograph ? importedText(photograph.caption,lang) : c("img.salt") }} />
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">{photograph ? l('photos') : c("gal.illustrative")}</p>
       <PropertyFactsBar />
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8"><div className="mb-8 flex flex-wrap items-end justify-between gap-6"><div><p className="section-eyebrow">{c("home.galleryEyebrow")}</p><h2 className="mt-3 font-display text-4xl">{c("home.galleryTitle")}</h2></div><p className="flex items-center gap-2 text-sm text-muted-foreground"><Camera size={20} aria-hidden />{all.length} · {c("nav.gallery")}</p></div>

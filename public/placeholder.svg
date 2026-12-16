@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Siwa Palace photo placeholder">
+  <rect width="1200" height="900" fill="#e8e0d0"/>
+  <circle cx="600" cy="390" r="90" fill="none" stroke="#b08d57" stroke-width="10"/>
+  <path d="M330 640 L520 470 L660 590 L760 500 L880 640 Z" fill="#c9b48a"/>
+  <text x="600" y="730" text-anchor="middle" font-family="Georgia, serif" font-size="44" letter-spacing="8" fill="#7a6238">SIWA PALACE</text>
+</svg>

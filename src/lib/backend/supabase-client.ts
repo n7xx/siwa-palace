@@ -1,4 +1,4 @@
-// The owner's own Supabase project (never Lovable Cloud). One browser client
+// The owner's own Supabase project. One browser client
 // owns the guest/staff session for the whole app.
 export { supabase } from '@/integrations/supabase/client';
 

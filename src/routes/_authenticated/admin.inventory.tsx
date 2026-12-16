@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
+import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
@@ -76,12 +77,13 @@ function InventoryPage() {
         <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {data.categories.map((c) => {
             const units = data.rooms.filter((r) => r.categoryId === c.id);
+            const realPhoto = c.photos.map(url => classifyPersistedMedia(url, false)).find(media => media.url && !media.isPlaceholder);
             return (
               <li key={c.id} className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}>
                 <div className="relative">
-                  <img src={c.photos[0] ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={importedText(c.name, lang)} className="aspect-[16/8] w-full object-cover" loading="lazy" />
+                  <img src={realPhoto?.url ?? roomReferencePhotos(c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple")[0]?.url} alt={realPhoto ? importedText(c.name, lang) : ""} className="aspect-[16/8] w-full object-cover" loading="lazy" />
                   <span className="absolute start-3 top-3 rounded-full bg-card shadow-sm"><Badge tone={c.active ? "primary" : "neutral"} dot>{c.active ? bc("adm.inv.active") : "—"}</Badge></span>
-                  {!c.photos.length && <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">{ui("Style reference, not the property")}</span>}
+                  {!realPhoto && <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">{ui("Placeholder — awaiting owner photos")}</span>}
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">

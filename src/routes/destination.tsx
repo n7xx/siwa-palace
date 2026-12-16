@@ -10,9 +10,9 @@ export const Route = createFileRoute("/destination")({
   head: () => ({
     meta: [
       { title: "Siwa Oasis — Destination guide | Siwa Palace" },
-      { name: "description", content: "A researched guide to twelve Siwa sights: Shali, the Oracle, Mountain of the Dead, Umm Ubayda, salt lakes, Cleopatra’s Spring, Fatnas, the Great Sand Sea, Dakrour, Siwa Protected Area, Bir Wahed and the Siwan House Museum. Real photos, sources and visitor advice." },
+      { name: "description", content: "A researched guide to twelve Siwa sights: Shali, the Oracle, Mountain of the Dead, Umm Ubayda, salt lakes, Cleopatra’s Spring, Fatnas, the Great Sand Sea, Dakrour, Siwa Protected Area, Bir Wahed and the Siwan House Museum. Sources and visitor advice." },
       { property: "og:title", content: "Siwa Oasis — Twelve places to explore | Siwa Palace" },
-      { property: "og:description", content: "History, lakes and springs, desert adventures and Siwan heritage: real photographs, cited research and practical advice for your visit." },
+      { property: "og:description", content: "History, lakes and springs, desert adventures and Siwan heritage: cited research and practical advice for your visit." },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -23,23 +23,14 @@ export const Route = createFileRoute("/destination")({
 const ICONS = { history: Landmark, water: Waves, adventure: Mountain, culture: HeartHandshake };
 const anchorClass = 'scroll-mt-[calc(var(--site-header-height)+24px)]';
 
-function PhotoCredit({ photo, text }: { photo: GuidePlace['photo']; text: (key: string) => string }) {
-  return <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-muted-foreground">
-    <a href={photo.source} target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 hover:text-primary">{text('photo')}: <bdi>{photo.author}</bdi></a>
-    <span aria-hidden>·</span>
-    {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{photo.license}</a> : <span>{text('publicDomain')}</span>}
-    <span aria-hidden>·</span><span>{text('photoEdit')}</span>
-  </span>;
-}
-
 function PlaceArticle({ place, number, text }: { place: GuidePlace; number: number; text: (key: string) => string }) {
   const source = SOURCES.find(item => item.id === place.sources[0]);
   return <article id={place.id} className={`${anchorClass} grid items-start gap-7 border-t border-border py-10 first:border-t-0 md:grid-cols-12 md:gap-10 md:py-14`}>
     <figure className="min-w-0 md:col-span-6">
-      <a href={place.image} target="_blank" rel="noopener noreferrer" aria-label={text(`${place.id}.name`)} className="block overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        <img src={place.image} alt={text(`${place.id}.name`)} width={place.photo.width} height={place.photo.height} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
-      </a>
-      <figcaption className="mt-3"><PhotoCredit photo={place.photo} text={text} /></figcaption>
+      <div className="overflow-hidden rounded-sm">
+        <img src={place.image} alt="" width={1200} height={900} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
+      </div>
+      <figcaption className="mt-2 text-xs text-muted-foreground">{text('photoNote')}</figcaption>
     </figure>
     <div className="min-w-0 md:col-span-6">
       <div className="flex items-start gap-4"><span className="pt-1 font-display text-3xl text-copper" aria-hidden>{String(number).padStart(2, '0')}</span><h3 className="font-display text-3xl leading-tight md:text-4xl">{text(`${place.id}.name`)}</h3></div>
@@ -73,15 +64,14 @@ function CategorySection({ category, index, text }: { category: Category; index:
 
 function DestinationPage() {
   const c = useCopy();
-  const { ready, failed, text } = useDestinationCopy();
+  const { ready, failed, fallback, text } = useDestinationCopy();
   if (failed) throw new Error('The Siwa destination guide could not be loaded. Please reload the page.');
   return (
     <PageShell overlay>
-      <PageIntro eyebrow={ready ? text('eyebrow') : c('home.destEyebrow')} title={c("nav.destination")} {...(ready ? { lead: text('lead') } : {})} image={{ src: HERO.src, alt: c('place.shali') }} />
+      <PageIntro eyebrow={ready ? text('eyebrow') : c('home.destEyebrow')} title={c("nav.destination")} {...(ready ? { lead: text('lead') } : {})} image={{ src: HERO.src, alt: `${c('img.shali')} — ${c('gal.illustrative')}` }} />
+      <div className="border-b border-border bg-background"><p className="mx-auto max-w-7xl px-5 py-3 text-xs text-muted-foreground lg:px-8">{c('img.shali')} · {c('gal.illustrative')}</p></div>
+      {fallback && <div className="border-b border-border bg-secondary/40"><p className="mx-auto max-w-7xl px-5 py-3 text-sm text-muted-foreground lg:px-8" role="note">{c('dest.catalogFallback')}</p></div>}
       {!ready ? <div className="mx-auto min-h-80 max-w-7xl animate-pulse px-5 py-12" aria-busy="true"><div className="h-8 w-2/3 bg-muted" /><div className="mt-6 h-32 bg-muted" /></div> : <>
-      <div className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-8"><p className="text-xs text-muted-foreground">{text('photoNote')}</p><PhotoCredit photo={HERO.credit} text={text} /></div>
-      </div>
       <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
         <div className="grid gap-6 md:grid-cols-12"><h2 className="font-display text-4xl leading-tight md:col-span-5">{text('intro')}</h2><div className="md:col-span-7"><p className="max-w-3xl leading-relaxed text-muted-foreground">{text('introBody')}</p><p className="mt-3 text-xs text-muted-foreground">{text('review')}</p></div></div>
         <nav aria-label={text('places')} className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

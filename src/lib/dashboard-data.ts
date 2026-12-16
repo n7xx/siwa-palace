@@ -1,5 +1,6 @@
 import type { StoreData, Room } from './types';
 import type { BookingData } from './booking/types';
+import { classifyPersistedMedia } from './legacy-media';
 
 /** Booking categories are the source of truth for saleable website rooms. */
 export function connectedSiteData(editorial: StoreData, booking: BookingData): StoreData {
@@ -9,7 +10,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
     return { id: c.id, name: c.name, description: c.description, category: previous?.category ?? (c.maxOccupancy === 1 ? 'single' : c.maxOccupancy === 2 ? 'double' : 'triple'),
       capacity: c.maxOccupancy, inventory: booking.rooms.filter(r => r.categoryId === c.id && r.active).length,
       baseRateEGP: rates.length ? Math.min(...rates.map(p => p.nightlyRateMinor)) / 100 : 0,
-      amenities: c.amenities, images: c.photos.map((url, i) => ({id: `${c.id}-${i}`, url, alt: c.name.en, isPlaceholder: false})),
+      amenities: c.amenities, images: c.photos.map((url, i) => { const media = classifyPersistedMedia(url, false); return {id: `${c.id}-${i}`, url: media.url, alt: c.name.en, isPlaceholder: media.isPlaceholder}; }),
       active: c.active, sample: c.sample ?? false };
   });
   return { ...editorial, rooms: [...rooms, ...editorial.rooms.filter(r => !booking.categories.some(c => c.id === r.id))],
@@ -27,7 +28,7 @@ export function applySiteChanges(booking: BookingData, before: StoreData, next: 
     for (const room of changed) {
       const current = result.categories.find(c => c.id === room.id);
       const category = { id: room.id, name: room.name, description: room.description, maxOccupancy: room.capacity,
-        beds: current?.beds ?? '', amenities: room.amenities, photos: room.images.filter(i => i.url && !i.isPlaceholder).map(i => i.url), active: room.active, sample: room.sample ?? false };
+        beds: current?.beds ?? '', amenities: room.amenities, photos: room.images.filter(i => i.url).map(i => i.url), active: room.active, sample: room.sample ?? false };
       const oldRoom = before.rooms.find(r => r.id === room.id);
       if (oldRoom && oldRoom.baseRateEGP !== room.baseRateEGP) {
         const cheapest = result.ratePlans.filter(p => p.categoryId === room.id && p.active).sort((a,b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
