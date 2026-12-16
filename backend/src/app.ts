@@ -1,0 +1,185 @@
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { fromNodeHeaders } from "better-auth/node";
+import type { Pool } from "pg";
+import { createAuth, createOutboxIntentMailer, type Auth, type Mailer } from "./auth.js";
+import type { BackendConfig } from "./config.js";
+import { createDb, createPool, type Db } from "./db/index.js";
+import { deny } from "./identity.js";
+import { registerAccountRoutes } from "./routes/account.js";
+import { registerAdminRoutes } from "./routes/admin.js";
+import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
+import { registerPublicRoutes } from "./routes/public.js";
+
+export interface BuildAppOptions {
+  mailer?: Mailer;
+  captchaVerifier?: CaptchaVerifier;
+  pool?: Pool;
+  logger?: boolean;
+}
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  auth: Auth;
+  pool: Pool;
+  db: Db;
+  config: BackendConfig;
+  close: () => Promise<void>;
+}
+
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * API boundary: the frontend talks only to this backend. Everything not
+ * explicitly registered is denied (404), identity comes only from the
+ * server session, and mutating requests must carry the trusted Origin
+ * (provider callbacks exempted; Better Auth state/PKCE protects those).
+ */
+export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): BuiltApp {
+  const pool = options.pool ?? createPool(config.databaseUrl);
+  const db = createDb(pool);
+  const mailer = options.mailer ?? createOutboxIntentMailer(pool);
+  const auth = createAuth(config, pool, db, mailer);
+
+  const app = Fastify({
+    logger: options.logger ?? false,
+    // Socket-peer-first (U09): forwarding headers are never trusted here.
+    // A future proxy topology must resolve the client IP explicitly.
+    trustProxy: false,
+    bodyLimit: 1_048_576,
+  });
+
+  // Apple posts callbacks as form_post.
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string" },
+    (_req, body, done) => {
+      try {
+        done(null, Object.fromEntries(new URLSearchParams(String(body))));
+      } catch (error) {
+        done(error as Error);
+      }
+    },
+  );
+
+  app.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+    reply.header("cache-control", "no-store");
+    if (!MUTATING.has(req.method)) return;
+    const pathname = new URL(req.url, config.appOrigin).pathname;
+    if (pathname.startsWith("/api/auth/callback/")) return;
+    if (req.headers.origin !== config.appOrigin) {
+      return deny(reply, 403, "untrusted_origin");
+    }
+  });
+
+  app.setNotFoundHandler((_req, reply) => deny(reply, 404, "not_found"));
+  app.setErrorHandler((error, req, reply) => {
+    req.log.error(error);
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) {
+      return deny(reply, status, "bad_request");
+    }
+    return deny(reply, 500, "internal_error");
+  });
+
+  app.get("/healthz", async () => ({ status: "ok" }));
+
+  app.get("/readyz", async (_req, reply) => {
+    try {
+      const version = await pool.query<{ server_version: string }>(
+        `SELECT current_setting('server_version') AS server_version`,
+      );
+      const migrations = await pool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM schema_migrations`,
+      );
+      const major = Number.parseInt(version.rows[0]?.server_version ?? "0", 10);
+      return {
+        status: "ready",
+        database: "ok",
+        postgresMajor: major,
+        migrationsApplied: Number(migrations.rows[0]?.count ?? 0),
+      };
+    } catch {
+      return deny(reply, 503, "not_ready");
+    }
+  });
+
+  // Better Auth handler behind the same origin boundary. Inbound forwarding
+  // headers are stripped and replaced with the socket peer IP so rate
+  // limiting cannot be spoofed through headers (U09).
+  app.route({
+    method: ["GET", "POST"],
+    url: "/api/auth/*",
+    async handler(req, reply) {
+      const headers = fromNodeHeaders(req.headers);
+      for (const name of [
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+        "forwarded",
+      ]) {
+        headers.delete(name);
+      }
+      headers.set("x-forwarded-for", req.ip);
+      const url = new URL(req.url, config.appOrigin);
+      let body: string | undefined;
+      if (req.method === "GET" || req.body == null) {
+        body = undefined;
+        headers.delete("content-type");
+        headers.delete("content-length");
+      } else if (typeof req.body === "string") {
+        body = req.body;
+      } else if (
+        (req.headers["content-type"] ?? "").includes("application/x-www-form-urlencoded")
+      ) {
+        body = new URLSearchParams(req.body as Record<string, string>).toString();
+        headers.set("content-type", "application/x-www-form-urlencoded");
+      } else {
+        body = JSON.stringify(req.body);
+        headers.set("content-type", "application/json");
+      }
+      headers.delete("content-length");
+      const response = await auth.handler(
+        new Request(url, {
+          method: req.method,
+          headers,
+          redirect: "manual",
+          ...(body === undefined ? {} : { body }),
+        }),
+      );
+      reply.status(response.status);
+      const setCookies =
+        typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+      response.headers.forEach((value, key) => {
+        if (key.toLowerCase() !== "set-cookie") reply.header(key, value);
+      });
+      if (setCookies.length) reply.header("set-cookie", setCookies);
+      return reply.send(await response.text());
+    },
+  });
+
+  const ctx: RouteContext = {
+    config,
+    pool,
+    db,
+    auth,
+    ...(options.captchaVerifier ? { captchaVerifier: options.captchaVerifier } : {}),
+  };
+  registerPublicRoutes(app, ctx);
+  registerAccountRoutes(app, ctx);
+  registerAdminRoutes(app, ctx);
+
+  return {
+    app,
+    auth,
+    pool,
+    db,
+    config,
+    close: async () => {
+      await app.close();
+      await pool.end();
+    },
+  };
+}

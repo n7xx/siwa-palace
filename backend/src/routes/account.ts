@@ -1,0 +1,306 @@
+import type { FastifyInstance } from "fastify";
+import { fromNodeHeaders } from "better-auth/node";
+import { z } from "zod";
+import { PRIVILEGED_REAUTH_TTL_SECONDS, REAUTH_TTL_SECONDS, SOCIAL_PROVIDER_IDS } from "../auth.js";
+import {
+  audit,
+  consumeRateLimit,
+  consumeReauthGrant,
+  deny,
+  hashToken,
+  newToken,
+  requireAuth,
+  requireVerified,
+  safeHashEqual,
+} from "../identity.js";
+import type { RouteContext } from "./context.js";
+
+const profileSchema = z
+  .object({
+    fullName: z.string().trim().max(120).optional(),
+    phone: z.string().trim().max(30).optional(),
+    country: z.string().trim().max(80).optional(),
+    avatarUrl: z.string().trim().max(2048).optional(),
+  })
+  .strict();
+
+const reauthSchema = z.object({
+  password: z.string().min(1).max(128),
+  purpose: z.enum(["sensitive", "admin", "link"]),
+  providerId: z.enum(SOCIAL_PROVIDER_IDS).optional(),
+});
+
+export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  app.get("/api/me", async (req, reply) => {
+    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const profile = await ctx.pool.query(
+      `SELECT full_name, phone, country, avatar_url FROM profiles WHERE id = $1`,
+      [identity.userId],
+    );
+    const accounts = await ctx.pool.query<{ provider_id: string }>(
+      `SELECT provider_id FROM account WHERE user_id = $1 ORDER BY provider_id`,
+      [identity.userId],
+    );
+    return {
+      user: {
+        id: identity.userId,
+        email: identity.email,
+        emailVerified: identity.emailVerified,
+      },
+      roles: identity.roles,
+      providers: accounts.rows.map((r) => r.provider_id),
+      profile: profile.rows[0] ?? null,
+    };
+  });
+
+  app.patch("/api/me/profile", async (req, reply) => {
+    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = profileSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_profile");
+    const current = await ctx.pool.query(
+      `SELECT full_name, phone, country, avatar_url FROM profiles WHERE id = $1`,
+      [identity.userId],
+    );
+    const next = {
+      full_name: parsed.data.fullName ?? current.rows[0]?.full_name ?? "",
+      phone: parsed.data.phone ?? current.rows[0]?.phone ?? "",
+      country: parsed.data.country ?? current.rows[0]?.country ?? "",
+      avatar_url: parsed.data.avatarUrl ?? current.rows[0]?.avatar_url ?? "",
+    };
+    await ctx.pool.query(
+      `INSERT INTO profiles (id, email, full_name, phone, country, avatar_url)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET
+         full_name = EXCLUDED.full_name, phone = EXCLUDED.phone,
+         country = EXCLUDED.country, avatar_url = EXCLUDED.avatar_url,
+         updated_at = now()`,
+      [identity.userId, identity.email, next.full_name, next.phone, next.country, next.avatar_url],
+    );
+    return { ok: true, profile: next };
+  });
+
+  app.get("/api/me/reservations", async (req, reply) => {
+    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    // Ownership by guest_user_id only; email matching never grants access.
+    const rows = await ctx.pool.query(
+      `SELECT id, reference, category_id, check_in, check_out, nights, rooms,
+              adults, children, status, price, created_at
+         FROM reservations WHERE guest_user_id = $1
+        ORDER BY check_in DESC LIMIT 50`,
+      [identity.userId],
+    );
+    return { reservations: rows.rows };
+  });
+
+  /**
+   * Password reauthentication issuing a hashed single-use grant (U03/U04).
+   * Admin/link grants live 2 minutes, sensitive grants 5 minutes.
+   */
+  app.post("/api/reauth", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = reauthSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
+    if (parsed.data.purpose === "link" && !parsed.data.providerId) {
+      return deny(reply, 400, "provider_required_for_link_grant");
+    }
+    if (parsed.data.purpose === "admin" && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "admin_required");
+    }
+    const allowed = await consumeRateLimit(ctx.pool, `reauth:${identity.userId}`, 10, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    try {
+      await ctx.auth.api.verifyPassword({
+        body: { password: parsed.data.password },
+        headers: fromNodeHeaders(req.headers),
+      });
+    } catch {
+      await audit(ctx.pool, identity.userId, "reauth.failed", identity.userId, {
+        purpose: parsed.data.purpose,
+      });
+      return deny(reply, 403, "reauth_failed");
+    }
+    const ttl =
+      parsed.data.purpose === "sensitive" ? REAUTH_TTL_SECONDS : PRIVILEGED_REAUTH_TTL_SECONDS;
+    const token = newToken();
+    await ctx.pool.query(
+      `INSERT INTO reauth_grants (user_id, token_hash, purpose, provider_id, expires_at)
+       VALUES ($1, $2, $3, $4, now() + ($5 || ' seconds')::interval)`,
+      [
+        identity.userId,
+        hashToken(token),
+        parsed.data.purpose,
+        parsed.data.providerId ?? null,
+        String(ttl),
+      ],
+    );
+    return { grant: token, expiresIn: ttl, purpose: parsed.data.purpose };
+  });
+
+  app.post("/api/me/revoke-all-sessions", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const grant = String(req.headers["x-reauth-grant"] ?? "");
+    if (
+      !(await consumeReauthGrant(ctx.pool, identity.userId, grant, "sensitive", REAUTH_TTL_SECONDS))
+    ) {
+      return deny(reply, 403, "reauth_required");
+    }
+    const deleted = await ctx.pool.query(`DELETE FROM session WHERE user_id = $1`, [
+      identity.userId,
+    ]);
+    await audit(ctx.pool, identity.userId, "security.revoke_all_sessions", identity.userId, {
+      revoked: deleted.rowCount,
+    });
+    return { ok: true, revoked: deleted.rowCount };
+  });
+
+  /**
+   * One-time first-admin claim (U06). Disabled unless the operator seeded
+   * bootstrap_state from BOOTSTRAP_TOKEN_SHA256; the raw token never touches
+   * the database or logs.
+   */
+  app.post("/api/bootstrap/claim", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const body = req.body as { token?: unknown } | null;
+    const idempotencyKey = String(req.headers["idempotency-key"] ?? "");
+    if (typeof body?.token !== "string" || !idempotencyKey) {
+      return deny(reply, 400, "token_and_idempotency_required");
+    }
+    const allowed = await consumeRateLimit(ctx.pool, `bootstrap:${identity.userId}`, 10, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(6001)`);
+      const state = await client.query<{
+        status: string;
+        token_hash: string;
+        claimed_by: string | null;
+        idempotency_key_hash: string | null;
+      }>(
+        `SELECT status, token_hash, claimed_by, idempotency_key_hash FROM bootstrap_state WHERE id = 1 FOR UPDATE`,
+      );
+      const row = state.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "bootstrap_disabled");
+      }
+      if (row.status === "claimed") {
+        const replay =
+          row.claimed_by === identity.userId &&
+          row.idempotency_key_hash === hashToken(idempotencyKey);
+        await client.query(replay ? "COMMIT" : "ROLLBACK");
+        if (replay) return { ok: true, replay: true, role: "admin" };
+        return deny(reply, 409, "bootstrap_already_claimed");
+      }
+      if (!safeHashEqual(hashToken(body.token), row.token_hash)) {
+        await audit(client, identity.userId, "bootstrap.rejected", identity.userId, {
+          reason: "bad_token",
+        });
+        await client.query("COMMIT");
+        return deny(reply, 403, "invalid_bootstrap_token");
+      }
+      await client.query(
+        `INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1, 'admin', $1)
+         ON CONFLICT DO NOTHING`,
+        [identity.userId],
+      );
+      await client.query(
+        `UPDATE bootstrap_state SET status = 'claimed', claimed_by = $1,
+           idempotency_key_hash = $2, claimed_at = now() WHERE id = 1`,
+        [identity.userId, hashToken(idempotencyKey)],
+      );
+      await audit(client, identity.userId, "bootstrap.claimed", identity.userId);
+      await client.query("COMMIT");
+      return reply.code(201).send({ ok: true, role: "admin" });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  /** Invitation acceptance (U06): verified email must match the invitation. */
+  app.post("/api/invitations/accept", async (req, reply) => {
+    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const body = req.body as { token?: unknown; accept?: unknown } | null;
+    if (body?.accept !== true || typeof body.token !== "string") {
+      return deny(reply, 400, "explicit_acceptance_and_token_required");
+    }
+    const allowed = await consumeRateLimit(ctx.pool, `invite-accept:${identity.userId}`, 10, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const inv = await client.query<{
+        id: string;
+        email: string;
+        role: string;
+        status: string;
+        expires_at: Date;
+        intended_user_id: string | null;
+        invited_by: string;
+        created_at: Date;
+      }>(`SELECT * FROM invitations WHERE token_hash = $1 FOR UPDATE`, [hashToken(body.token)]);
+      const row = inv.rows[0];
+      const reject = async (status: number, error: string) => {
+        await audit(client, identity.userId, "invitation.rejected", row?.id ?? null, { error });
+        await client.query("COMMIT");
+        return deny(reply, status, error);
+      };
+      if (!row) return reject(404, "invitation_not_found");
+      if (row.status === "suspended") return reject(409, "invitation_suspended");
+      if (row.status !== "pending") return reject(409, "invitation_not_pending");
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        await client.query(
+          `UPDATE invitations SET status = 'expired', updated_at = now() WHERE id = $1`,
+          [row.id],
+        );
+        await audit(client, identity.userId, "invitation.expired", row.id);
+        await client.query("COMMIT");
+        return deny(reply, 410, "invitation_expired");
+      }
+      const userRow = await client.query<{
+        email: string;
+        email_verified: boolean;
+        created_at: Date;
+      }>(`SELECT email, email_verified, created_at FROM "user" WHERE id = $1 FOR UPDATE`, [
+        identity.userId,
+      ]);
+      const me = userRow.rows[0];
+      if (!me?.email_verified) return reject(403, "email_unverified");
+      if (me.email !== row.email) return reject(403, "invitation_email_mismatch");
+      if (row.intended_user_id && row.intended_user_id !== identity.userId) {
+        return reject(403, "invitation_bound_to_other_user");
+      }
+      if (!row.intended_user_id && new Date(me.created_at) < new Date(row.created_at)) {
+        return reject(403, "preexisting_account_not_bound");
+      }
+      await client.query(
+        `INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING`,
+        [identity.userId, row.role, row.invited_by],
+      );
+      await client.query(
+        `UPDATE invitations SET status = 'accepted', accepted_by = $1,
+           accepted_at = now(), updated_at = now() WHERE id = $2`,
+        [identity.userId, row.id],
+      );
+      await audit(client, identity.userId, "invitation.accepted", row.id, { role: row.role });
+      await client.query("COMMIT");
+      return { ok: true, role: row.role };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}

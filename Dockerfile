@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1
+#
+# Siwa Palace web app (TanStack Start SSR) as a standalone Node.js server.
+#
+# Multi-stage: Bun installs and builds (bun.lock is the lockfile), then the
+# runtime image carries only the Nitro "node-server" output (.output, about
+# 19 MB at the time of writing) on plain Node.js. No repository
+# node_modules, source tree, or build tooling ships in the runtime image.
+#
+# Build arguments are inlined into the browser bundle by Vite and are also
+# visible in image history. Pass ONLY publishable VITE_* values here.
+# Never pass a secret (service-role key, Turnstile secret, Resend key,
+# database password, auth secret) as a build argument; server-only values
+# are injected at container runtime through the compose environment.
+
+FROM oven/bun:1.4.4-alpine AS deps
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
+
+FROM oven/bun:1.4.4-alpine AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# Publishable, browser-exposed values only (see header). Empty defaults keep
+# `docker build .` working without configuration; data-backed pages then
+# simply have no Supabase project to talk to, matching local builds.
+ARG VITE_SUPABASE_URL=""
+ARG VITE_SUPABASE_PUBLISHABLE_KEY=""
+ARG VITE_SITE_URL=""
+# Same-origin API path the browser will use once the independent backend is
+# wired in. It is a path, never an origin: src/lib/api rejects anything
+# that is not a same-origin absolute path.
+ARG VITE_API_BASE_PATH="/api"
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
+    VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY \
+    VITE_SITE_URL=$VITE_SITE_URL \
+    VITE_API_BASE_PATH=$VITE_API_BASE_PATH \
+    NITRO_PRESET=node-server
+RUN bun run build
+
+FROM node:24.22.1-alpine AS runtime
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /app/.output ./.output
+USER node
+# Documentation only: the staging compose file publishes no host port.
+# Dokploy/Traefik reaches this port over the dokploy-network.
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"
+CMD ["node", "./.output/server/index.mjs"]

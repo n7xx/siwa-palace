@@ -1,0 +1,449 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { buildApp, type BuiltApp } from "../src/app.js";
+import type { AuthMail } from "../src/auth.js";
+import { runMigrations } from "../src/db/index.js";
+import { hashToken } from "../src/identity.js";
+
+const ORIGIN = "https://app.siwa.test";
+const PW = "Synthetic-Password-123!";
+const ROOT = "/tmp/siwa-backend-test-runtime";
+const DATA = join(ROOT, "data");
+const SOCK = join(ROOT, "sockets");
+const PORT = 55441;
+let BIN =
+  process.env.TEST_PG_BIN ??
+  join(homedir(), "workspace/siwa-palace-audit/phase1c4a10b-runtime-18.7/prefix/bin");
+
+let built: BuiltApp;
+let noCaptcha: BuiltApp;
+const mails: AuthMail[] = [];
+let pgStarted = false;
+
+function asPgUser(bin: string, args: string[]): void {
+  if (process.getuid?.() === 0) {
+    execFileSync(
+      "runuser",
+      [
+        "-u",
+        "nobody",
+        "--",
+        "env",
+        "HOME=/tmp",
+        `LD_LIBRARY_PATH=${join(BIN, "..", "lib")}`,
+        join(BIN, bin),
+        ...args,
+      ],
+      {
+        stdio: "pipe",
+      },
+    );
+  } else {
+    execFileSync(join(BIN, bin), args, { stdio: "pipe" });
+  }
+}
+
+before(async () => {
+  let databaseUrl = process.env.TEST_DATABASE_URL;
+  if (!databaseUrl) {
+    assert.ok(
+      existsSync(join(BIN, "initdb")),
+      `PostgreSQL binaries not found in ${BIN}; set TEST_PG_BIN or TEST_DATABASE_URL`,
+    );
+    if (process.getuid?.() === 0 && BIN.startsWith(homedir())) {
+      // The home directory is not traversable by nobody; run PostgreSQL from
+      // a /tmp copy of the prefix instead (same approach as the U12 spike).
+      const copied = "/tmp/siwa-backend-pgprefix";
+      if (!existsSync(join(copied, "bin", "initdb"))) {
+        rmSync(copied, { recursive: true, force: true });
+        execFileSync("cp", ["-a", join(BIN, ".."), copied]);
+        execFileSync("chown", ["-R", "nobody:nogroup", copied]);
+      }
+      BIN = join(copied, "bin");
+    }
+    rmSync(ROOT, { recursive: true, force: true });
+    mkdirSync(SOCK, { recursive: true });
+    if (process.getuid?.() === 0) execFileSync("chown", ["-R", "nobody:nogroup", ROOT]);
+    asPgUser("initdb", ["-D", DATA, "-U", "postgres", "--auth=trust"]);
+    asPgUser("pg_ctl", [
+      "-D",
+      DATA,
+      "-l",
+      join(ROOT, "pg.log"),
+      "-o",
+      `-k ${SOCK} -p ${PORT} -c listen_addresses=''`,
+      "start",
+    ]);
+    pgStarted = true;
+    asPgUser("createdb", ["-h", SOCK, "-p", String(PORT), "-U", "postgres", "siwa_backend_test"]);
+    databaseUrl = `postgresql://postgres@/siwa_backend_test?host=${SOCK}&port=${PORT}`;
+  }
+  const config = {
+    databaseUrl,
+    authSecret: "synthetic-test-secret-at-least-32-characters",
+    appOrigin: ORIGIN,
+    host: "127.0.0.1",
+    port: 3001,
+    nodeEnv: "test",
+    secureCookies: true,
+  };
+  built = buildApp(config, {
+    mailer: async (mail) => {
+      mails.push(mail);
+    },
+    captchaVerifier: async (token) => token === "valid-captcha",
+  });
+  const first = await runMigrations(built.pool);
+  assert.deepEqual(first.applied, ["0001_identity.sql", "0002_domain.sql", "0003_ops.sql"]);
+  const second = await runMigrations(built.pool);
+  assert.deepEqual(second.applied, []);
+  assert.equal(second.alreadyApplied.length, 3);
+  noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
+});
+
+after(async () => {
+  await noCaptcha?.app.close();
+  await built?.close();
+  if (pgStarted) {
+    const args = ["-D", DATA, "-m", "immediate", "stop"];
+    if (process.getuid?.() === 0) {
+      spawnSync(
+        "runuser",
+        [
+          "-u",
+          "nobody",
+          "--",
+          "env",
+          "HOME=/tmp",
+          `LD_LIBRARY_PATH=${join(BIN, "..", "lib")}`,
+          join(BIN, "pg_ctl"),
+          ...args,
+        ],
+        { stdio: "pipe" },
+      );
+    } else {
+      spawnSync(join(BIN, "pg_ctl"), args, { stdio: "pipe" });
+    }
+  }
+});
+
+async function req(
+  method: string,
+  url: string,
+  opts: {
+    cookie?: string;
+    body?: unknown;
+    origin?: string | null;
+    headers?: Record<string, string>;
+    app?: BuiltApp;
+  } = {},
+) {
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  if (opts.origin !== null) headers.origin = opts.origin ?? ORIGIN;
+  if (opts.cookie) headers.cookie = opts.cookie;
+  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  const res = await (opts.app ?? built).app.inject({
+    method: method as never,
+    url,
+    headers,
+    payload: opts.body as never,
+  });
+  const setCookie = res.headers["set-cookie"];
+  const cookieList = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+  const cookies = cookieList.map((c) => String(c).split(";")[0]).join("; ");
+  let json: any = null;
+  try {
+    json = res.json();
+  } catch {
+    /* non-JSON */
+  }
+  return { status: res.statusCode, json, cookies, setCookie: cookieList.join(" ") };
+}
+
+async function signup(email: string) {
+  return req("POST", "/api/auth/sign-up/email", {
+    body: { email, password: PW, name: "Synthetic" },
+  });
+}
+
+async function verifyEmail(email: string) {
+  const mail = [...mails].reverse().find((m) => m.kind === "verify-email" && m.to === email);
+  assert.ok(mail, `verification mail for ${email}`);
+  const url = new URL(mail.url);
+  const res = await req("GET", url.pathname + url.search, { origin: null });
+  assert.ok([200, 302].includes(res.status), `verify status ${res.status}`);
+}
+
+async function signin(email: string) {
+  const res = await req("POST", "/api/auth/sign-in/email", { body: { email, password: PW } });
+  assert.equal(res.status, 200, `signin ${email}: ${res.status}`);
+  assert.ok(res.cookies);
+  return res.cookies;
+}
+
+test("health, readiness, default deny, origin guard", async () => {
+  let r = await req("GET", "/healthz", { origin: null });
+  assert.equal(r.status, 200);
+  r = await req("GET", "/readyz", { origin: null });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.postgresMajor, 18);
+  assert.equal(r.json.migrationsApplied, 3);
+  r = await req("GET", "/api/unknown-resource", { origin: null });
+  assert.equal(r.status, 404);
+  assert.equal(r.json.error, "not_found");
+  r = await req("POST", "/api/public/contact", { origin: "https://evil.example", body: {} });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "untrusted_origin");
+  r = await req("POST", "/api/public/reservations", { body: {} });
+  assert.equal(r.status, 501);
+});
+
+test("public projections hide drafts and inactive rows", async () => {
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, active, sort_order) VALUES
+       ('cat-active', '{"en":"Active"}', true, 1), ('cat-hidden', '{"en":"Hidden"}', false, 2)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans (id, category_id, name, nightly_rate_minor, active) VALUES
+       ('plan-active', 'cat-active', '{"en":"Flex"}', 100000, true),
+       ('plan-hidden', 'cat-active', '{"en":"Off"}', 1, false)`,
+  );
+  await built.pool.query(
+    `INSERT INTO site_content (key, title, status) VALUES
+       ('hero', '{"en":"Published"}', 'published'), ('secret-draft', '{"en":"Draft"}', 'draft')`,
+  );
+  await built.pool.query(
+    `INSERT INTO gallery_items (url, visible) VALUES ('https://example.invalid/a.jpg', true),
+       ('https://example.invalid/b.jpg', false)`,
+  );
+  let r = await req("GET", "/api/public/rooms", { origin: null });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.categories.length, 1);
+  assert.equal(r.json.categories[0].ratePlans.length, 1);
+  r = await req("GET", "/api/public/site", { origin: null });
+  assert.deepEqual(
+    r.json.content.map((c: any) => c.key),
+    ["hero"],
+  );
+  assert.equal(r.json.gallery.length, 1);
+});
+
+test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
+  // Unverified guest: session exists, privileged endpoints deny.
+  let r = await signup("admin@siwa.test");
+  assert.equal(r.status, 200);
+  assert.match(r.setCookie, /HttpOnly/i);
+  assert.match(r.setCookie, /Secure/i);
+  assert.match(r.setCookie, /SameSite=Lax/i);
+  assert.doesNotMatch(r.setCookie, /session_data/i);
+  const unverifiedCookie = r.cookies;
+  r = await req("GET", "/api/me", { cookie: unverifiedCookie, origin: null });
+  assert.equal(r.json.user.emailVerified, false);
+  assert.deepEqual(r.json.roles, []);
+  r = await req("GET", "/api/admin/reservations", { cookie: unverifiedCookie, origin: null });
+  assert.equal(r.status, 403);
+
+  await verifyEmail("admin@siwa.test");
+  const adminCookie = await signin("admin@siwa.test");
+
+  // Bootstrap: disabled until seeded, then one-time claim with replay.
+  r = await req("POST", "/api/bootstrap/claim", {
+    cookie: adminCookie,
+    headers: { "idempotency-key": "boot-1" },
+    body: { token: "synthetic-bootstrap-token" },
+  });
+  assert.equal(r.status, 404);
+  await built.pool.query(
+    `INSERT INTO bootstrap_state (id, status, token_hash) VALUES (1, 'unclaimed', $1)`,
+    [hashToken("synthetic-bootstrap-token")],
+  );
+  r = await req("POST", "/api/bootstrap/claim", {
+    cookie: adminCookie,
+    headers: { "idempotency-key": "boot-1" },
+    body: { token: "wrong" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/bootstrap/claim", {
+    cookie: adminCookie,
+    headers: { "idempotency-key": "boot-1" },
+    body: { token: "synthetic-bootstrap-token" },
+  });
+  assert.equal(r.status, 201);
+  r = await req("POST", "/api/bootstrap/claim", {
+    cookie: adminCookie,
+    headers: { "idempotency-key": "boot-1" },
+    body: { token: "synthetic-bootstrap-token" },
+  });
+  assert.equal(r.json.replay, true);
+  r = await req("GET", "/api/me", { cookie: adminCookie, origin: null });
+  assert.deepEqual(r.json.roles, ["admin"]);
+  const adminId = r.json.user.id;
+
+  // Invitation flow for staff.
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: adminCookie,
+    body: { email: "staff@siwa.test", role: "staff" },
+  });
+  assert.equal(r.status, 201);
+  const inviteToken = r.json.token;
+  assert.ok(inviteToken);
+  const stored = await built.pool.query(
+    `SELECT token_hash FROM invitations WHERE email = 'staff@siwa.test'`,
+  );
+  assert.equal(stored.rows[0].token_hash, hashToken(inviteToken));
+
+  await signup("staff@siwa.test");
+  let staffCookie = await signin("staff@siwa.test");
+  r = await req("POST", "/api/invitations/accept", {
+    cookie: staffCookie,
+    body: { token: inviteToken, accept: true },
+  });
+  assert.equal(r.status, 403, "unverified email must not accept");
+  await verifyEmail("staff@siwa.test");
+  staffCookie = await signin("staff@siwa.test");
+  r = await req("POST", "/api/invitations/accept", {
+    cookie: staffCookie,
+    body: { token: inviteToken, accept: true },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.role, "staff");
+  r = await req("POST", "/api/invitations/accept", {
+    cookie: staffCookie,
+    body: { token: inviteToken, accept: true },
+  });
+  assert.equal(r.status, 409, "invitation is single-use");
+
+  // Staff can read staff queues, cannot administer invitations.
+  r = await req("GET", "/api/admin/contact-messages", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200);
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: staffCookie,
+    body: { email: "x@siwa.test", role: "staff" },
+  });
+  assert.equal(r.status, 403);
+
+  // Unverified user with an admin role row is still denied (U07).
+  await signup("unverified-admin@siwa.test");
+  const ua = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'unverified-admin@siwa.test'`,
+  );
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin')`, [
+    ua.rows[0].id,
+  ]);
+  const uaCookie = await signin("unverified-admin@siwa.test");
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: uaCookie,
+    body: { email: "y@siwa.test", role: "staff" },
+  });
+  assert.equal(r.status, 403);
+  await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [ua.rows[0].id]);
+
+  // Contact: fail-closed without verifier, captcha enforced with one.
+  const contact = {
+    name: "Guest",
+    email: "guest@siwa.test",
+    subject: "Hello there",
+    message: "A sufficiently long message.",
+    captchaToken: "valid-captcha",
+  };
+  r = await req("POST", "/api/public/contact", { body: contact, app: noCaptcha });
+  assert.equal(r.status, 503);
+  r = await req("POST", "/api/public/contact", { body: { ...contact, captchaToken: "bad" } });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/public/contact", { body: contact });
+  assert.equal(r.status, 201);
+  r = await req("GET", "/api/admin/contact-messages", { cookie: staffCookie, origin: null });
+  assert.equal(r.json.messages.length, 1);
+
+  // Reservation ownership and staff transitions.
+  const staffRow = await built.pool.query(`SELECT id FROM "user" WHERE email = 'staff@siwa.test'`);
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
+       nights, rooms, adults, guest_name, guest_email, guest_user_id, price, rate_plan_snapshot)
+     VALUES ('res-1', 'SP-ABC123', 'cat-active', 'plan-active', '2027-01-10', '2027-01-12',
+       2, 1, 2, 'Staff Guest', 'staff@siwa.test', $1, '{"totalMinor":200000}', '{}')`,
+    [staffRow.rows[0].id],
+  );
+  r = await req("GET", "/api/me/reservations", { cookie: staffCookie, origin: null });
+  assert.equal(r.json.reservations.length, 1);
+  r = await req("GET", "/api/me/reservations", { cookie: adminCookie, origin: null });
+  assert.equal(r.json.reservations.length, 0, "email/role never implies ownership");
+  r = await req("PATCH", "/api/admin/reservations/res-1/status", {
+    cookie: staffCookie,
+    body: { status: "refunded" },
+  });
+  assert.equal(r.status, 409);
+  r = await req("PATCH", "/api/admin/reservations/res-1/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 200);
+
+  // Reauth grant: required, single-use, protects session revocation.
+  r = await req("POST", `/api/admin/users/${staffRow.rows[0].id}/revoke-sessions`, {
+    cookie: adminCookie,
+    body: {},
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: { password: "wrong-password-123", purpose: "admin" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: { password: PW, purpose: "admin" },
+  });
+  assert.equal(r.status, 200);
+  const grant = r.json.grant;
+  r = await req("POST", `/api/admin/users/${staffRow.rows[0].id}/revoke-sessions`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": grant },
+    body: {},
+  });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.revoked >= 1);
+  r = await req("GET", "/api/me", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 401, "revoked session denied immediately (no cookie cache)");
+  r = await req("POST", `/api/admin/users/${staffRow.rows[0].id}/revoke-sessions`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": grant },
+    body: {},
+  });
+  assert.equal(r.status, 403, "grant is single-use");
+
+  // Last admin cannot be revoked.
+  r = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: { password: PW, purpose: "admin" },
+  });
+  const grant2 = r.json.grant;
+  r = await req("POST", "/api/admin/roles/revoke", {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": grant2 },
+    body: { userId: adminId, role: "admin" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "last_admin_protected");
+
+  // Role revocation is immediate on the next request.
+  staffCookie = await signin("staff@siwa.test");
+  r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200);
+  await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1 AND role = 'staff'`, [
+    staffRow.rows[0].id,
+  ]);
+  r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 403);
+
+  // Audit trail exists for privileged actions.
+  const auditRows = await built.pool.query(
+    `SELECT action FROM audit_events WHERE action IN
+       ('bootstrap.claimed', 'invitation.created', 'invitation.accepted', 'admin.revoke_user_sessions')`,
+  );
+  assert.ok(auditRows.rows.length >= 4);
+});

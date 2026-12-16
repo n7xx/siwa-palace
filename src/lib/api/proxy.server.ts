@@ -1,0 +1,371 @@
+/**
+ * Same-origin `/api` proxy for the web tier (server-only).
+ *
+ * Topology: browser -> web (this proxy) -> backend on the private app
+ * network (`API_INTERNAL_URL`, e.g. http://backend:3001 in staging compose).
+ * The backend joins no edge network and publishes no port; the browser only
+ * ever sees same-origin `/api/...` paths and never learns the backend
+ * address. Nothing here switches existing Supabase flows over: callers move
+ * to `src/lib/api` in reviewed steps, and until then this proxy only serves
+ * requests that already target `/api`.
+ *
+ * SSRF / boundary rules enforced here, fail-closed:
+ * - The upstream origin comes only from the operator-set `API_INTERNAL_URL`
+ *   environment variable, never from the request. It must be a bare
+ *   http(s) origin (no credentials, path, query, or fragment) and must not
+ *   point at a cloud metadata address. Unset or invalid means `/api`
+ *   answers a generic 503; the internal address is never reflected in a
+ *   response body or header.
+ * - Only an explicit allowlist of method + path pairs is forwarded: the
+ *   routes the backend actually registers (see backend/src/routes and the
+ *   Better Auth handler under `/api/auth/*`). Everything else under `/api`
+ *   is a generic 404, including `/api/healthz` and `/api/readyz`, which stay
+ *   private to the container network. Adding a backend route means adding
+ *   it here in the same reviewed change.
+ * - Paths with percent-encoding, backslashes, empty segments (`//`), dot
+ *   segments, or characters outside `[A-Za-z0-9._~-]` per segment are
+ *   rejected before routing, so no encoding trick can smuggle a different
+ *   upstream path. The target URL is rebuilt from the validated origin plus
+ *   the validated pathname and the original query string.
+ * - Request headers are allowlisted (accept, accept-language, content-type,
+ *   cookie, origin, referer, user-agent). Host, forwarding headers
+ *   (`x-forwarded-*`, `forwarded`, `x-real-ip`), hop-by-hop headers, and
+ *   credential headers (`authorization`, api keys, ...) are stripped, so a
+ *   client cannot spoof its address or leak another service's token to the
+ *   backend. Origin is passed through verbatim and never synthesized: the
+ *   backend's trusted-origin guard stays meaningful.
+ * - Only the backend's own cookies cross in either direction: the auth
+ *   layer uses cookie prefix `siwa` (backend/src/auth.ts), so request
+ *   cookies are filtered to `(__Secure-|__Host-)?siwa.*` and unrelated
+ *   site cookies never reach the backend. Response `Set-Cookie` values are
+ *   forwarded individually (never comma-joined) with any `Domain`
+ *   attribute removed, binding them to the public host the browser sees.
+ * - Redirects are manual: the proxy never follows an upstream redirect
+ *   (which could bounce into the private network or an OAuth provider from
+ *   the server side). A `Location` pointing at the internal backend host is
+ *   rewritten to a same-origin relative path; other http(s) locations (the
+ *   OAuth provider, the public app origin) pass through for the browser.
+ * - Bodies are capped at 1 MiB (matching the backend body limit) and only
+ *   JSON or form-encoded payloads are accepted; upstream calls time out
+ *   after 30 s and failures surface as a generic 502 with no internal
+ *   detail.
+ *
+ * Known limitation: because forwarding headers are stripped and the backend
+ * is socket-peer-first (`trustProxy: false`), the backend sees the web
+ * tier's address for every request, so its per-IP rate limiting is shared
+ * across clients. Resolving the real client IP needs an explicit trusted
+ * proxy design (Traefik hop) as its own reviewed change; do not "fix" it by
+ * forwarding client-supplied `x-forwarded-for` here.
+ */
+
+/** Matches the backend Fastify bodyLimit (backend/src/app.ts). */
+export const API_PROXY_MAX_BODY_BYTES = 1_048_576;
+export const API_PROXY_TIMEOUT_MS = 30_000;
+
+/** Exact method + path pairs registered by the backend. */
+const EXACT_ROUTES = new Set([
+  "GET /api/public/site",
+  "GET /api/public/rooms",
+  "POST /api/public/contact",
+  "POST /api/public/reservations",
+  "GET /api/me",
+  "PATCH /api/me/profile",
+  "GET /api/me/reservations",
+  "POST /api/reauth",
+  "POST /api/me/revoke-all-sessions",
+  "POST /api/bootstrap/claim",
+  "POST /api/invitations/accept",
+  "POST /api/admin/invitations",
+  "POST /api/admin/roles/revoke",
+  "GET /api/admin/reservations",
+  "GET /api/admin/contact-messages",
+]);
+
+/** Parameterized backend routes; ids are restricted to a safe charset. */
+const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
+  { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+\/status$/ },
+];
+
+/** Better Auth handler (backend/src/app.ts): GET/POST under /api/auth/*. */
+const AUTH_ROUTE = /^\/api\/auth(?:\/[A-Za-z0-9._~-]+)+$/;
+
+const SEGMENT_PATTERN = /^[A-Za-z0-9._~-]+$/;
+const COOKIE_NAME_PATTERN = /^(?:__Secure-|__Host-)?siwa\./;
+
+const REQUEST_HEADERS = [
+  "accept",
+  "accept-language",
+  "content-type",
+  "origin",
+  "referer",
+  "user-agent",
+] as const;
+
+const RESPONSE_HEADERS = [
+  "cache-control",
+  "content-type",
+  "etag",
+  "last-modified",
+  "referrer-policy",
+  "retry-after",
+  "vary",
+  "x-content-type-options",
+  "x-retry-after",
+] as const;
+
+const ACCEPTED_MEDIA_TYPES = new Set(["application/json", "application/x-www-form-urlencoded"]);
+
+export interface ApiProxyOptions {
+  /** Defaults to process.env.API_INTERNAL_URL. Server-only; never exposed. */
+  internalUrl?: string | null;
+  /** Injectable for tests; defaults to the global fetch. */
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+}
+
+/** True when the web tier should hand this request to the API proxy. */
+export function isApiProxyRequest(request: Request): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch {
+    return false;
+  }
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+/**
+ * Validate the operator-configured upstream. Returns a bare origin URL, or
+ * null when unset/invalid (the proxy then fails closed with 503). Private
+ * and loopback hosts are expected here (container DNS / local dev); cloud
+ * metadata endpoints are rejected as a misconfiguration guard.
+ */
+export function resolveApiInternalUrl(raw: string | null | undefined): URL | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.username || url.password) return null;
+  if (url.pathname !== "/" || url.search || url.hash) return null;
+  const host = url.hostname.toLowerCase();
+  if (!host || host === "0.0.0.0" || host === "::" || host === "metadata.google.internal") {
+    return null;
+  }
+  if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(host)) return null;
+  return new URL(url.origin);
+}
+
+/** Allowlist check on an already shape-validated pathname. */
+export function isAllowedApiRoute(method: string, pathname: string): boolean {
+  if (EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
+  if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
+    return true;
+  }
+  return (method === "GET" || method === "POST") && AUTH_ROUTE.test(pathname);
+}
+
+function isSafeApiPathname(pathname: string): boolean {
+  if (!pathname.startsWith("/api/")) return false;
+  if (/[%\\]/.test(pathname)) return false;
+  for (const segment of pathname.slice(1).split("/")) {
+    if (segment === "." || segment === ".." || !SEGMENT_PATTERN.test(segment)) return false;
+  }
+  return true;
+}
+
+function filterRequestCookies(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const kept: string[] = [];
+  for (const part of header.split(";")) {
+    const pair = part.trim();
+    const eq = pair.indexOf("=");
+    if (eq <= 0) continue;
+    const name = pair.slice(0, eq).trim();
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(pair)) continue;
+    if (COOKIE_NAME_PATTERN.test(name)) kept.push(pair);
+  }
+  return kept.length > 0 ? kept.join("; ") : undefined;
+}
+
+function sanitizeSetCookie(value: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+  const parts = value.split(";").map((part) => part.trim());
+  const pair = parts[0] ?? "";
+  const eq = pair.indexOf("=");
+  if (eq <= 0 || !COOKIE_NAME_PATTERN.test(pair.slice(0, eq).trim())) return null;
+  const attributes = parts
+    .slice(1)
+    .filter((attribute) => attribute !== "" && !/^domain\s*=/i.test(attribute));
+  return [pair, ...attributes].join("; ");
+}
+
+function sanitizeLocation(value: string, internal: URL): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0020\u007f\\]/.test(value)) return null;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  // Never send the browser to the private backend host; keep it same-origin.
+  if (url.hostname.toLowerCase() === internal.hostname.toLowerCase()) {
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+  return url.toString();
+}
+
+function proxyError(status: number, code: string, message: string): Response {
+  return Response.json(
+    { error: { code, message } },
+    {
+      status,
+      headers: {
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+      },
+    },
+  );
+}
+
+async function readBodyCapped(request: Request): Promise<Uint8Array<ArrayBuffer> | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > API_PROXY_MAX_BODY_BYTES) return null;
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > API_PROXY_MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+export async function handleApiProxy(
+  request: Request,
+  options: ApiProxyOptions = {},
+): Promise<Response> {
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return proxyError(404, "not_found", "Not found");
+  }
+  // Reject smuggled separators in the raw URL before any normalization can
+  // hide them (the URL parser rewrites backslashes for http(s) URLs).
+  if (request.url.includes("\\") || !isSafeApiPathname(url.pathname)) {
+    return proxyError(404, "not_found", "Not found");
+  }
+  if (!isAllowedApiRoute(request.method, url.pathname)) {
+    return proxyError(404, "not_found", "Not found");
+  }
+
+  const internal = resolveApiInternalUrl(
+    options.internalUrl === undefined ? process.env["API_INTERNAL_URL"] : options.internalUrl,
+  );
+  if (!internal) {
+    return proxyError(503, "api_unavailable", "API unavailable");
+  }
+
+  const hasBodyMethod = request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBodyMethod ? await readBodyCapped(request) : new Uint8Array(0);
+  if (body === null) {
+    return proxyError(413, "payload_too_large", "Payload too large");
+  }
+  if (body.byteLength > 0) {
+    const mediaType = (request.headers.get("content-type") ?? "")
+      .split(";")[0]
+      ?.trim()
+      .toLowerCase();
+    if (!mediaType || !ACCEPTED_MEDIA_TYPES.has(mediaType)) {
+      return proxyError(415, "unsupported_media_type", "Unsupported media type");
+    }
+  }
+
+  const headers = new Headers();
+  for (const name of REQUEST_HEADERS) {
+    if (name === "content-type" && body.byteLength === 0) continue;
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const cookie = filterRequestCookies(request.headers.get("cookie"));
+  if (cookie) headers.set("cookie", cookie);
+
+  const target = new URL(`${url.pathname}${url.search}`, internal);
+  if (target.origin !== internal.origin || !target.pathname.startsWith("/api/")) {
+    return proxyError(404, "not_found", "Not found");
+  }
+
+  const fetchFn = options.fetchFn ?? fetch;
+  const timeoutMs = options.timeoutMs ?? API_PROXY_TIMEOUT_MS;
+  let upstream: Response;
+  try {
+    upstream = await fetchFn(target, {
+      method: request.method,
+      headers,
+      ...(body.byteLength > 0 ? { body } : {}),
+      redirect: "manual",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+    });
+  } catch {
+    // No internal address, error text, or stack detail leaves the server.
+    return proxyError(502, "bad_gateway", "API unavailable");
+  }
+
+  const responseHeaders = new Headers();
+  for (const name of RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
+  const location = upstream.headers.get("location");
+  if (location) {
+    const sanitized = sanitizeLocation(location, internal);
+    if (sanitized) responseHeaders.set("location", sanitized);
+  }
+  const setCookies =
+    typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  for (const value of setCookies) {
+    const sanitized = sanitizeSetCookie(value);
+    if (sanitized) responseHeaders.append("set-cookie", sanitized);
+  }
+  if (!responseHeaders.has("cache-control")) responseHeaders.set("cache-control", "no-store");
+  if (!responseHeaders.has("x-content-type-options")) {
+    responseHeaders.set("x-content-type-options", "nosniff");
+  }
+  if (!responseHeaders.has("referrer-policy")) {
+    responseHeaders.set("referrer-policy", "no-referrer");
+  }
+
+  const nullBodyStatus =
+    upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+  return new Response(nullBodyStatus ? null : upstream.body, {
+    status: upstream.status,
+    headers: responseHeaders,
+  });
+}

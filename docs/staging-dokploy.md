@@ -1,0 +1,151 @@
+# Staging on Dokploy (Docker Compose)
+
+This describes the staging stack defined by `docker-compose.staging.yml`,
+the root `Dockerfile`, and `.env.staging.example`. It is configuration
+only: nothing here deploys anything, changes DNS, or switches the app off
+Supabase. Deploying to the VPS, pointing a domain at it, and the eventual
+Supabase cutover are separate, explicitly approved steps.
+
+## Topology
+
+```
+browser -> Traefik (Dokploy) -> web:3000     dokploy-network (external)
+web     -> backend:3001                      app network
+backend -> db:5432  (PostgreSQL 18)          data network (internal: true)
+```
+
+Exposure rules enforced by the compose file:
+
+- No service publishes a host port (`ports:` appears nowhere).
+- Only `web` joins the external `dokploy-network`, which is how Dokploy's
+  Traefik reaches it. The staging domain in Dokploy must target service
+  `web`, port `3000`.
+- `backend` is reachable only from the app network (in practice, the web
+  tier). It is not on the edge network and has no published port.
+- `db` is reachable only from the backend over the data network, which is
+  `internal: true` (no egress). The web tier is not on that network, so
+  it cannot reach PostgreSQL by container DNS either.
+- The app network is a plain bridge, not internal, so the backend keeps
+  outbound access for OAuth provider calls and email. Inbound access to
+  the backend still requires being on that network.
+
+Services:
+
+- `web`: this repository's TanStack Start app, built by the root
+  multi-stage `Dockerfile` (Bun install/build, Nitro `node-server`
+  output on Node.js 24, non-root `node` user, read-only filesystem with a
+  `/tmp` tmpfs, all capabilities dropped). It still runs the current
+  Supabase-backed data path; the Supabase server variables are injected
+  at runtime and are transitional.
+- `backend`: the independent Node.js API, built from `backend/Dockerfile`
+  (see the contract below), listening on port `3001` inside the stack.
+- `db`: `postgres:18-alpine` with a named volume
+  (`siwa-palace-staging-db-data`) and a `pg_isready` healthcheck. The
+  backend waits for the database to be healthy; the web tier does not
+  wait for the backend to be healthy, because it must keep serving the
+  current app even if the backend is down.
+
+## Configuration
+
+All values arrive by compose variable interpolation; there is no
+`env_file`, so the same file works with Dokploy UI variables and with a
+local `--env-file`. `.env.staging.example` lists every variable with no
+values. Required secrets (`POSTGRES_*`, `BETTER_AUTH_SECRET`,
+`APP_ORIGIN`) use the `${VAR:?}` form: the stack refuses to start rather
+than boot with empty or default credentials.
+
+Rules:
+
+- Generate secrets outside chat and Git. Store them only in the Dokploy
+  UI or a local, git-ignored `.env.staging`. Never commit a filled file.
+- `POSTGRES_PASSWORD` is interpolated into `DATABASE_URL`, so it must be
+  URL-safe (letters, digits, `-`, `_`). Use a hex or base64url generator.
+- Only publishable `VITE_*` values are build arguments. Vite inlines them
+  into the browser bundle and they appear in image history, so a secret
+  must never be added there. Server secrets are runtime environment only.
+- `API_INTERNAL_URL` (`http://backend:3001`) and the container `HOST`/
+  `PORT` values are fixed by the compose file. The internal backend
+  address must never reach the browser.
+
+## Backend contract
+
+`backend/Dockerfile` provides:
+
+- A multi-stage Node.js image (lockfile install, TypeScript compiled to
+  `dist/`, production dependencies and `migrations/` only in the runtime
+  image) running as the non-root `node` user. Its default command starts
+  the API server.
+- Listening on `HOST`/`PORT` from the environment (`0.0.0.0`/`3001` in
+  this stack; the backend's own example defaults to loopback for local
+  development).
+- Reading `DATABASE_URL`, `BETTER_AUTH_SECRET`, `APP_ORIGIN`, and the
+  optional `GOOGLE_*`/`APPLE_*`/`BOOTSTRAP_TOKEN_SHA256` variables, as in
+  `backend/.env.example`. Secrets are runtime environment only.
+- An HTTP liveness healthcheck on `GET /healthz` port 3001 (image
+  `HEALTHCHECK`, mirrored in compose). `/healthz` and `/readyz` are not
+  proxied to the browser.
+- Migrations as an explicit operator step, never automatic on boot:
+  `docker compose -f docker-compose.staging.yml run --rm backend node dist/migrate.js`
+
+## Same-origin API boundary (frontend)
+
+`src/lib/api` is the browser-side boundary for the future backend:
+
+- Calls use relative paths under `VITE_API_BASE_PATH` (default `/api`).
+  Configuration that is not a same-origin absolute path (full URL,
+  protocol-relative host, backslashes, dot segments, site root) is
+  rejected and falls back to `/api`, so a bad build variable cannot point
+  the browser at another origin.
+- `apiFetch`/`apiJson` fix `credentials: "same-origin"`, send and parse
+  JSON, apply a bounded timeout, and surface the backend error envelope
+  as `ApiError`. No token is stored in web storage.
+- Nothing calls this layer yet. Current flows still use Supabase, and
+  they must not be rerouted until the backend is verified and each
+  surface is switched in a reviewed change.
+
+Routing is implemented as a server-side proxy in the web tier
+(`src/lib/api/proxy.server.ts`, wired in `src/server.ts`): allowlisted
+`/api` method + path pairs (exactly the backend's registered routes,
+including `/api/auth/*`) are forwarded to `API_INTERNAL_URL` with
+sanitized headers, filtered `siwa.*` cookies, manual redirects, a 1 MiB
+body cap, and generic 404/502/503 errors that never reveal the backend
+address. The backend stays off the edge network entirely; the alternative
+Traefik `PathPrefix(/api)` router was rejected for that reason.
+`VITE_API_BASE_PATH` must stay `/api` to match the proxy allowlist and
+the backend routes.
+
+Known limitation: forwarding headers are stripped and the backend is
+socket-peer-first, so it sees the web tier's address for every request
+and its per-IP rate limiting is shared across clients. Resolving the
+real client IP needs an explicit trusted-proxy design as its own
+reviewed change.
+
+## Local validation
+
+```sh
+cp .env.staging.example .env.staging   # fill in staging-only values
+docker network create dokploy-network  # once; Dokploy owns it on the VPS
+docker compose --env-file .env.staging -f docker-compose.staging.yml config
+docker compose --env-file .env.staging -f docker-compose.staging.yml up --build
+```
+
+There is no published host port, so local browsing needs a temporary,
+uncommitted override that binds `web` to loopback only, for example a
+`docker-compose.local.yml` with `ports: ["127.0.0.1:3000:3000"]` on
+`web`. Never add a published port for `backend` or `db`, and never commit
+the local override as the staging definition.
+
+## Known limits
+
+- This stack has not been run against Dokploy or the VPS from the change
+  that introduced it; image tags (`oven/bun:1.4.4-alpine`,
+  `node:24.22.1-alpine`, `postgres:18-alpine`) and the Traefik domain
+  wiring still need a real staging bring-up to verify.
+- No backup/restore, resource limits, or log rotation are defined here.
+  Database backup and restore must exist and be rehearsed before any
+  real data lands in this PostgreSQL; staging data is disposable.
+- Whether the current VPS size fits web + backend + PostgreSQL 18 under
+  load is unproven. Measure during staging; do not assume.
+- TLS, domain, and DNS are Dokploy/owner steps outside this file. The
+  Dokploy admin interface itself must stay off the public internet except
+  through its intended access path; this stack does not change that.
