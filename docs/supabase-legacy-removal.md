@@ -1,0 +1,38 @@
+# Supabase legacy removal: not yet safe (evidence)
+
+Decision: do not remove Supabase legacy code yet. Reviewed 2026-12-16
+against main `43430fb`. Removing it now would break the running app;
+the backend replacement exists but the frontend has not cut over.
+
+## Evidence
+
+- 29 files under `src/` reference Supabase; 5 import
+  `@supabase/supabase-js` directly (`src/integrations/supabase/*`,
+  `src/lib/backend/booking-repo.ts`, `pricing.server.ts`).
+- Live surfaces still on Supabase: auth (`AuthForm.tsx`,
+  `auth-context.tsx`), booking data (`src/lib/booking/db.ts`,
+  `booking-repo.ts`, 638 lines), dashboard providers and roles
+  (`roles.ts`), realtime (`realtime.ts`, 302 lines), media storage
+  (`media.ts`), captcha token store and email outbox server functions,
+  staff/reservation server functions.
+- The independent path exists in parallel: `src/lib/api/` client and
+  contracts, same-origin proxy allowlist, `VITE_BACKEND_API_ENABLED`
+  cutover flag. Per `docs/staging-dokploy.md`, nothing calls this layer
+  for live flows yet; the web container still injects Supabase variables
+  at runtime and serves the Supabase-backed app.
+- `supabase/` migrations and `@supabase/supabase-js` in root
+  `package.json` are therefore load-bearing, not dead code.
+
+## Safe removal sequence (per surface, each its own reviewed change)
+
+1. Verify the backend surface on staging (auth, booking, dashboard,
+   storage, realtime, email) with real providers where required.
+2. Switch the surface behind `VITE_BACKEND_API_ENABLED`, keep the
+   Supabase path until staging proves the new one.
+3. Delete that surface's Supabase code and its tests in the same change
+   that removes the last caller; grep must show zero references.
+4. Last: remove `src/integrations/supabase/`, `supabase/`, the
+   dependency, and Supabase env vars from compose/Dockerfile/examples.
+5. Owner gate: decommission the hosted Supabase project only after
+   production cutover and a verified backup of anything worth keeping
+   (current data is demo/QA by owner statement, reconfirm at cutover).

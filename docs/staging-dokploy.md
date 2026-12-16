@@ -141,9 +141,12 @@ the local override as the staging definition.
   that introduced it; image tags (`oven/bun:1.4.4-alpine`,
   `node:24.22.1-alpine`, `postgres:18-alpine`) and the Traefik domain
   wiring still need a real staging bring-up to verify.
-- No backup/restore, resource limits, or log rotation are defined here.
-  Database backup and restore must exist and be rehearsed before any
-  real data lands in this PostgreSQL; staging data is disposable.
+- Backup/restore scripts and the ops runbook now exist
+  (`backend/scripts/backup.sh`, `restore-verify.sh`, `docs/ops-runbook.md`),
+  but no destination, schedule, encryption, or rehearsal has happened yet.
+  Database backup and restore must be rehearsed before any real data
+  lands in this PostgreSQL; staging data is disposable. Resource limits
+  and log rotation are still undefined here.
 - Whether the current VPS size fits web + backend + PostgreSQL 18 under
   load is unproven. Measure during staging; do not assume.
 - TLS, domain, and DNS are Dokploy/owner steps outside this file. The

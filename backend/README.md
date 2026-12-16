@@ -4,7 +4,13 @@ Independent Fastify + TypeScript backend. The frontend talks only to this
 service; it owns identity (Better Auth), authorization, and PostgreSQL 18
 access through `DATABASE_URL`. No Supabase, no Lovable, no hosted auth.
 
-Status and open gates: [docs/PHASE3_BACKEND_STATUS.md](docs/PHASE3_BACKEND_STATUS.md)
+Status and open gates: [docs/PHASE3_BACKEND_STATUS.md](docs/PHASE3_BACKEND_STATUS.md).
+Operations: [../docs/ops-runbook.md](../docs/ops-runbook.md) (health,
+logging, backup/restore scripts, monitoring, owner gates).
+Database: [../docs/database-review.md](../docs/database-review.md).
+Security: [../docs/security-hardening.md](../docs/security-hardening.md).
+Testing: [../docs/testing.md](../docs/testing.md).
+Architecture: [../docs/adr/0001-independent-backend.md](../docs/adr/0001-independent-backend.md).
 
 ## Run locally
 
@@ -65,7 +71,13 @@ npm test   # config unit tests + integration tests on a disposable
 - `migrations/` — forward-only SQL with checksums: identity/roles,
   domain tables ported from the previous schema, ops tables, booking
   holds/idempotency (`0004_booking.sql`), storage/SSE/DB-role separation
-  (`0005_storage_events_roles.sql`).
+  (`0005_storage_events_roles.sql`), inventory guards (`0006`), query
+  indexes (`0007`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`,
+  `DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`,
+  `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `LOG_LEVEL`).
+- `scripts/` — `backup.sh` / `restore-verify.sh` (explicit destination,
+  checksum sidecar, verify-by-default restore) and `load-smoke.mjs`
+  (bounded read-only load smoke).
 - `db/bootstrap-roles.sql` — one-time superuser bootstrap for the
   migrator/runtime/backup LOGIN roles and ownership transfer.
 - `src/db/schema.ts` — Drizzle schema for auth + API-queried tables.
