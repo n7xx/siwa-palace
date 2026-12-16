@@ -60,7 +60,8 @@ const startedAll = performance.now();
 await Promise.all(Array.from({ length: concurrency }, () => worker()));
 const elapsedMs = performance.now() - startedAll;
 latencies.sort((a, b) => a - b);
-const percentile = (p) => latencies[Math.min(latencies.length - 1, Math.floor(p * latencies.length))];
+const percentile = (p) =>
+  latencies[Math.min(latencies.length - 1, Math.floor(p * latencies.length))];
 const report = {
   base: url.origin,
   requests,
