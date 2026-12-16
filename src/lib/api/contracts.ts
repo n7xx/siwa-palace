@@ -1109,3 +1109,89 @@ export async function apiSignStorageObject(id: string): Promise<string> {
   }
   return signedUrl;
 }
+
+// ---------- Admin ops: email outbox (/api/admin/ops/*) ----------
+
+export type ApiEmailOutboxStatus = "pending" | "sending" | "sent" | "failed" | "skipped";
+
+export interface ApiEmailOutboxRow {
+  id: string;
+  reservationId: string | null;
+  kind: string;
+  toEmail: string;
+  status: ApiEmailOutboxStatus;
+  attempts: number;
+  lastError: string;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+const OUTBOX_STATUSES: readonly ApiEmailOutboxStatus[] = [
+  "pending",
+  "sending",
+  "sent",
+  "failed",
+  "skipped",
+];
+
+function parseEmailOutboxRow(value: unknown): ApiEmailOutboxRow {
+  if (!isRecord(value)) throw invalidResponse();
+  const status = value["status"];
+  if (typeof status !== "string" || !OUTBOX_STATUSES.includes(status as ApiEmailOutboxStatus)) {
+    throw invalidResponse();
+  }
+  const attempts = value["attempts"];
+  if (typeof attempts !== "number" || !Number.isInteger(attempts) || attempts < 0) {
+    throw invalidResponse();
+  }
+  return {
+    id: requireString(value, "id"),
+    reservationId: typeof value["reservationId"] === "string" ? value["reservationId"] : null,
+    kind: requireString(value, "kind"),
+    toEmail: requireString(value, "toEmail"),
+    status: status as ApiEmailOutboxStatus,
+    attempts,
+    lastError: optionalString(value, "lastError"),
+    createdAt: requireString(value, "createdAt"),
+    sentAt: typeof value["sentAt"] === "string" ? value["sentAt"] : null,
+  };
+}
+
+/** Newest outbox rows first; payload is never exposed by the backend. */
+export async function apiListEmailOutbox(limit = 100): Promise<ApiEmailOutboxRow[]> {
+  const value = await apiJson<unknown>(`/admin/ops/email-outbox?limit=${limit}`);
+  if (!isRecord(value) || !Array.isArray(value["rows"])) throw invalidResponse();
+  return value["rows"].map(parseEmailOutboxRow);
+}
+
+export interface ApiOpsStatus {
+  emailProvider: string;
+  emailConfigured: boolean;
+  turnstileConfigured: boolean;
+}
+
+/** Backend ops configuration: email provider and Turnstile presence. */
+export async function apiOpsStatus(): Promise<ApiOpsStatus> {
+  const value = await apiJson<unknown>("/admin/ops/status");
+  if (!isRecord(value) || !isRecord(value["email"]) || !isRecord(value["turnstile"])) {
+    throw invalidResponse();
+  }
+  return {
+    emailProvider: optionalString(value["email"], "provider"),
+    emailConfigured: value["email"]["configured"] === true,
+    turnstileConfigured: value["turnstile"]["configured"] === true,
+  };
+}
+
+export async function apiFlushEmailOutbox(): Promise<void> {
+  await apiJson<unknown>("/admin/ops/email-outbox/flush", { method: "POST", json: {} });
+}
+
+export async function apiRetryEmailOutbox(id: string): Promise<ApiEmailOutboxRow> {
+  const value = await apiJson<unknown>(`/admin/ops/email-outbox/${encodeURIComponent(id)}/retry`, {
+    method: "POST",
+    json: {},
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  return parseEmailOutboxRow(value["row"]);
+}

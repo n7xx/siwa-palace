@@ -922,3 +922,59 @@ describe("storage reference contracts", () => {
     await expect(apiSignStorageObject(objectId)).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+describe("admin email outbox contracts", () => {
+  const row = {
+    id: "11111111-1111-4111-8111-111111111111",
+    reservationId: null,
+    kind: "confirmed",
+    toEmail: "guest@example.com",
+    status: "failed",
+    attempts: 2,
+    lastError: "provider_error",
+    providerMessageId: null,
+    nextAttemptAt: "2026-12-17T00:00:00.000Z",
+    createdAt: "2026-12-17T00:00:00.000Z",
+    sentAt: null,
+  };
+
+  it("lists outbox rows and rejects malformed rows", async () => {
+    const { apiListEmailOutbox } = await import("@/lib/api/contracts");
+    mockFetch(() => Response.json({ rows: [row], total: 1, limit: 100, offset: 0 }));
+    await expect(apiListEmailOutbox()).resolves.toMatchObject([
+      { kind: "confirmed", toEmail: "guest@example.com", status: "failed", attempts: 2 },
+    ]);
+    mockFetch(() => Response.json({ rows: [{ ...row, status: "queued" }] }));
+    await expect(apiListEmailOutbox()).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("reads ops status and posts flush/retry to the ops endpoints", async () => {
+    const { apiFlushEmailOutbox, apiOpsStatus, apiRetryEmailOutbox } =
+      await import("@/lib/api/contracts");
+    const seen: string[] = [];
+    mockFetch((url, init) => {
+      seen.push(`${init.method ?? "GET"} ${url}`);
+      if (url.endsWith("/admin/ops/status")) {
+        return Response.json({
+          email: { provider: "resend", configured: true },
+          turnstile: { configured: true },
+          storage: {},
+        });
+      }
+      if (url.endsWith("/retry")) return Response.json({ row: { ...row, status: "pending" } });
+      return Response.json({ sent: 0 });
+    });
+    await expect(apiOpsStatus()).resolves.toEqual({
+      emailProvider: "resend",
+      emailConfigured: true,
+      turnstileConfigured: true,
+    });
+    await apiFlushEmailOutbox();
+    await expect(apiRetryEmailOutbox(row.id)).resolves.toMatchObject({ status: "pending" });
+    expect(seen).toEqual([
+      "GET /api/admin/ops/status",
+      "POST /api/admin/ops/email-outbox/flush",
+      `POST /api/admin/ops/email-outbox/${row.id}/retry`,
+    ]);
+  });
+});
