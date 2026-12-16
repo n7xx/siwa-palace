@@ -20,8 +20,8 @@
 # the staging compose file publishes no host port, so this is reachable
 # only from the private app network). Migrations are an explicit operator
 # step, never automatic on boot:
-#   docker compose -f docker-compose.staging.yml run --rm backend \
-#     node dist/migrate.js
+#   docker compose -f docker-compose.staging.yml --profile tools \
+#     run --rm migrate
 # (dist/db/index.js resolves ../../migrations, which is /app/migrations in
 # this image, matching the source layout.)
 
@@ -53,6 +53,11 @@ COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node migrations ./migrations
+COPY --chown=node:node db ./db
+# Private storage root; compose mounts the storage-data volume here. The
+# directory is pre-owned by node so a fresh named volume inherits it.
+RUN mkdir -p /var/lib/siwa/storage && chown node:node /var/lib/siwa/storage
+ENV STORAGE_ROOT=/var/lib/siwa/storage
 USER node
 # Documentation only: the staging compose file publishes no host port.
 # The web tier reaches this port over the private app network.

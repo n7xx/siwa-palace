@@ -37,6 +37,18 @@ approved; U15/Phase 1C.4B owner gates still apply.
     DEFINER RPCs intentionally not ported.
   - `0003_ops.sql` — contact messages, notification settings, email
     outbox, used captcha tokens, storage metadata.
+  - `0004_booking.sql` — persistent inventory holds (hashed token, frozen
+    price/terms, expiry), reservation request fingerprints for idempotency,
+    booking check-in/out times, rate-plan invariants and the seasonal-rate
+    validation trigger ported from the previous schema.
+  - `0005_storage_events_roles.sql` — storage metadata completion (filename,
+    content-type/size/sha256 checks, gallery `storage_object_id` FK), the
+    `domain_events` SSE log with audience-filtered triggers (draft/hidden
+    rows never emit publicly; occupancy events carry no subject), and DB
+    role separation: siwa_migrator (owner) / siwa_runtime (DML only,
+    append-only audit + domain events, read-only migration state) /
+    siwa_backup (SELECT only), PUBLIC revoked on database/schema/tables/
+    sequences/functions, default privileges for future migrator objects.
 - API boundary: origin guard on mutations (provider callbacks exempt),
   forwarding headers stripped and replaced with socket-peer IP,
   `trustProxy: false`, security headers, 1 MiB body limit, explicit 404
@@ -49,40 +61,90 @@ approved; U15/Phase 1C.4B owner gates still apply.
   accept, admin invitations create/revoke, role revoke (reauth + last
   admin + suspend pending admin invitations), admin session revocation,
   staff reservation list/status transitions, staff contact inbox.
-- Tests: `npm run typecheck` passes; `npm test` passes 8/8 (5 config unit
-  tests + 3 integration tests on a disposable PostgreSQL 18.7 cluster over
-  a Unix socket, synthetic users only). Covered: migrations idempotence,
-  health/readiness, default deny, origin guard, public projection
-  filtering, unverified denial, cookie attributes, no cookie-cache cookie,
-  bootstrap lifecycle, invitation lifecycle, staff/admin separation,
-  unverified-admin denial, captcha fail-closed, reservation ownership and
-  transitions, reauth single-use, immediate revocation, last-admin
-  protection, audit trail.
+- Booking (ported from `create_public_reservation`,
+  `guest_cancel_reservation`, `assert_available`, and the pricing engine):
+  `POST /api/public/quote` (server pricing incl. seasonal rates, tax,
+  service fee, deposit; sellable count), `GET /api/public/availability`
+  (per-night counts only, 92-night cap), `POST /api/public/holds` +
+  release (captcha, rate limits, price frozen for `hold_minutes`, hashed
+  token), `POST /api/public/reservations` (direct with single-use captcha
+  or hold conversion; always pending, session-linked guest only),
+  lookup/cancel by reference + email (flexible snapshot, check-in after
+  today UTC, idempotent once cancelled), and `POST /api/admin/reservations`
+  (verified staff/admin, may confirm and assign a room, role rechecked in
+  the transaction). Inventory mutations serialize per category with an
+  advisory transaction lock; reservation + hold consumption + audit + email
+  outbox intents commit together. Idempotency: `clientRequestId` plus a
+  payload fingerprint — same payload replays the original result, a
+  different payload is `409 idempotency_conflict` instead of returning the
+  original reference (deliberate deviation from the old RPC). Staff
+  confirm/reject/cancel transitions enqueue the same guest email intents
+  as the old trigger; the transition table now matches the old schema
+  exactly (`payment_failed` → awaiting_payment/cancelled/expired).
+- Storage (U10): private filesystem volume (`STORAGE_ROOT`), streamed
+  admin-only uploads (jpeg/png/webp/avif/mp4/webm, magic-byte verified,
+  10/50 MiB caps, sha256 recorded), list/detail/sign/delete (delete blocked
+  while referenced), HMAC signed download URLs capped at 300 s (dedicated
+  `STORAGE_SIGNING_SECRET` or domain-separated derivation), and public
+  projections minting fresh signed URLs for visible gallery / active
+  category `storage://` references. No public bucket.
+- SSE (U11): `GET /api/public/events` and `GET /api/admin/events` over the
+  trigger-fed `domain_events` log with pg_notify wakeup, Last-Event-ID
+  replay (500-event cap, `resync` on retention gap), heartbeats, and
+  per-heartbeat session/role revalidation that closes revoked staff
+  streams. Payloads are resource/action/subject-id only.
+- Admin CRUD: room categories, physical rooms, rate plans, site content,
+  FAQs, gallery items (admin); inventory blocks (staff, overlap 409);
+  booking/site/notification settings singletons; payments (admin,
+  refund ceiling, no delete); dashboard counts, reservation detail/patch,
+  users/invitations/audit reads. Zod-strict, allowlist columns, audited.
+- DB role separation wired in Docker: backend connects as siwa_runtime,
+  one-shot `migrate` service (profile `tools`) as siwa_migrator, one-shot
+  `backup` pg_dump (profile `backup`) as siwa_backup, private storage and
+  backup volumes, fresh-volume init script (`backend/db/init/` +
+  `bootstrap-roles.sql`) creating LOGIN roles from operator passwords and
+  transferring ownership to the migrator. Production config refuses a
+  non-runtime DATABASE_URL; the migration runner refuses runtime/backup.
+- Tests: `npm run typecheck` and `npm run build` pass; `npm test` passes
+  30/30 on disposable PostgreSQL 18 clusters (synthetic data only),
+  including platform tests for CRUD authorization/validation/conflicts,
+  payment refund ceiling, storage magic bytes + signed-URL expiry/tamper/
+  reference protection, SSE audience filtering/replay/no-PII/revocation,
+  and live DB-role checks (runtime DML-only, backup read-only, PUBLIC
+  cannot connect).
 
 ## Not done / explicit gaps
 
-- Booking creation is `501 booking_creation_not_implemented`: pricing,
-  availability, holds, and the old `create_public_reservation` logic are
-  not ported yet. Guest cancel/reschedule are also not ported.
+- Guest/staff reschedule is not ported yet. Holds freeze the quoted price
+  for their lifetime; rotating `BETTER_AUTH_SECRET` invalidates outstanding
+  hold tokens (bounded by `hold_minutes`). "Today" for date rules is the
+  UTC date, matching the previous server; switching to Africa/Cairo is an
+  owner decision.
 - Email delivery is not integrated (U12): the default mailer records an
   outbox intent row with status `skipped` and never stores the token URL,
   so verification/reset mail is not delivered until a provider mailer is
   injected. Invitation tokens are returned once to the inviting admin.
 - Captcha verification is an injection point only; no Turnstile verifier
-  is wired, so public contact stays fail-closed (503) by default.
+  is wired, so public contact and booking/hold creation stay fail-closed
+  (503) by default.
 - Real Google/Apple validation (callbacks, Private Relay, revocation,
   form_post) is untested: no credentials were used. This is the U15 gate.
   Provider-only sign-up for a brand-new guest is allowed when the provider
   email is verified; linking to an existing account always needs a grant.
   Unlink and provider-revocation endpoints from U04 are not ported.
-- Storage binaries (U10), realtime/polling (U11), SSR identity forwarding
-  (U08), and proxy topology beyond socket-peer-first (U09) are not
-  integrated; only their metadata/tables and header handling exist.
-- Admin CRUD for rooms/plans/content/gallery/settings, payments recording,
-  and dashboard data endpoints are not implemented; staff surface is
-  reservations + contact inbox only.
-- Database role separation (app vs migration vs backup), TLS, backup/
-  restore wiring, and load testing on KVM 1 remain staging gates (U15).
-- `npm start` runs via tsx; a compiled build step can be added when the
-  deployment shape is decided. Migrations run via `npm run migrate` or
-  `RUN_MIGRATIONS_ON_BOOT=1`.
+- SSR identity forwarding (U08) and proxy topology beyond
+  socket-peer-first (U09) are not integrated. The web-tier `/api` proxy
+  allowlist does not yet forward the new storage/SSE/admin-CRUD routes
+  (frontend change, deliberately out of scope here), and its 1 MiB JSON
+  body cap cannot carry storage uploads or SSE streams as-is.
+- Storage is a single-host filesystem volume: it needs its own off-host
+  backup next to the database dump, an orphan-file sweep, and a restore
+  rehearsal. Signed URLs are bearer capabilities for their 5-minute life.
+- `domain_events` retention/pruning is not automated yet (index exists;
+  prune by migrator cron before the log grows unbounded).
+- TLS to PostgreSQL, external backup copy + restore drill, Dokploy
+  bring-up of the new volumes/profiles, and load testing on KVM 1 remain
+  staging gates (U15). Docker images were not built in this environment.
+- `npm start` runs via tsx; the image runs the compiled `dist/`.
+  Migrations are an explicit migrator step (`npm run migrate` /
+  compose profile `tools`), never on boot.

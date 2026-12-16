@@ -35,9 +35,21 @@
 #   - Liveness is GET /healthz on port 3001 (image HEALTHCHECK and the
 #     compose healthcheck below). /healthz and /readyz are not proxied to
 #     the browser; they stay private to the container networks.
+#   - Database roles are separated: the API connects as siwa_runtime
+#     (DML only), migrations run as siwa_migrator (object owner), and
+#     pg_dump runs as siwa_backup (SELECT only). POSTGRES_USER is only the
+#     cluster bootstrap superuser; no application service uses it. The db
+#     init script creates the roles on a fresh volume; on an existing volume
+#     run backend/db/bootstrap-roles.sh once as the superuser instead.
 #   - Migrations are an explicit operator step, never automatic on boot:
-#       docker compose -f docker-compose.staging.yml run --rm backend \
-#         node dist/migrate.js
+#       docker compose -f docker-compose.staging.yml --profile tools \
+#         run --rm migrate
+#   - A one-shot database backup (siwa_backup, custom format):
+#       docker compose -f docker-compose.staging.yml --profile backup \
+#         run --rm backup
+#   - Storage binaries live on the private storage-data volume mounted only
+#     into backend; downloads go through short-lived signed URLs. The volume
+#     needs its own backup alongside the database dump.
 #
 # Same-origin API routing: the web tier proxies allowlisted /api paths to
 # API_INTERNAL_URL server-side (src/lib/api/proxy.server.ts), so the
@@ -60,6 +72,10 @@ services:
         VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
         VITE_SITE_URL: ${VITE_SITE_URL:-}
         VITE_API_BASE_PATH: ${VITE_API_BASE_PATH:-/api}
+        # Cutover flag: set to "true" in Dokploy only when the staging
+        # backend is migrated and ready to serve identity/data.
+        VITE_BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
     image: siwa-palace-web:staging
     restart: unless-stopped
     environment:
@@ -110,10 +126,10 @@ services:
       # this is reachable solely from the app network (the web tier).
       HOST: 0.0.0.0
       PORT: "3001"
-      # POSTGRES_PASSWORD is interpolated into a URL, so it must be
+      # SIWA_RUNTIME_PASSWORD is interpolated into a URL, so it must be
       # URL-safe (letters, digits, - and _). Generate it that way; see
-      # .env.staging.example.
-      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER in Dokploy or .env.staging}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Dokploy or .env.staging}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.staging}
+      # .env.staging.example. The API role is DML-only (migration 0005).
+      DATABASE_URL: postgresql://siwa_runtime:${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in Dokploy or .env.staging}
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN to the staging https origin}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -121,6 +137,11 @@ services:
       APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
       APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET:-}
       BOOTSTRAP_TOKEN_SHA256: ${BOOTSTRAP_TOKEN_SHA256:-}
+      # Private storage volume (see volumes below); never web-served.
+      STORAGE_ROOT: /var/lib/siwa/storage
+      STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
+    volumes:
+      - storage-data:/var/lib/siwa/storage
     depends_on:
       db:
         condition: service_healthy
@@ -129,9 +150,9 @@ services:
     networks:
       - app
       - data
-    # Same hardening as web: the backend writes nothing to disk (logs go to
-    # stdout, state lives in PostgreSQL) and binds an unprivileged port as
-    # the non-root node user, so it needs no capabilities.
+    # Same hardening as web: the root filesystem is read-only and the only
+    # writable path is the private storage volume; the backend binds an
+    # unprivileged port as the non-root node user, so it needs no caps.
     read_only: true
     tmpfs:
       - /tmp
@@ -160,11 +181,19 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.staging}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in Dokploy or .env.staging}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Dokploy or .env.staging}
+      # Role passwords consumed by the init script on a fresh volume only.
+      SIWA_MIGRATOR_PASSWORD: ${SIWA_MIGRATOR_PASSWORD:?set SIWA_MIGRATOR_PASSWORD}
+      SIWA_RUNTIME_PASSWORD: ${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}
+      SIWA_BACKUP_PASSWORD: ${SIWA_BACKUP_PASSWORD:?set SIWA_BACKUP_PASSWORD}
       # Explicit data directory inside the named volume, independent of
       # image-default changes across PostgreSQL major versions.
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - db-data:/var/lib/postgresql/data
+      # Fresh-volume role bootstrap (existing volumes: run
+      # backend/db/bootstrap-roles.sh manually once as the superuser).
+      - ./backend/db/init/01-siwa-roles.sh:/docker-entrypoint-initdb.d/01-siwa-roles.sh:ro
+      - ./backend/db/bootstrap-roles.sql:/opt/siwa/bootstrap-roles.sql:ro
     networks:
       - data
     security_opt:
@@ -177,6 +206,58 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 5
+
+  # One-shot migration runner (profile: tools). Connects as siwa_migrator,
+  # the object owner; the backend runtime role cannot run DDL.
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: siwa-palace-backend:staging
+    command: ["node", "dist/migrate.js"]
+    environment:
+      NODE_ENV: production
+      MIGRATION_DATABASE_URL: postgresql://siwa_migrator:${SIWA_MIGRATOR_PASSWORD:?set SIWA_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
+      BOOTSTRAP_TOKEN_SHA256: ${BOOTSTRAP_TOKEN_SHA256:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # One-shot pg_dump (profile: backup) as the SELECT-only siwa_backup role.
+  # Writes a timestamped custom-format dump to the backup-data volume; copy
+  # it off-host and rehearse restore. Storage volume backup is separate.
+  backup:
+    profiles: ["backup"]
+    image: postgres:18-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        pg_dump -h db -U siwa_backup -d "$$POSTGRES_DB" -Fc
+        -f "/backups/siwa-$$(date +%Y%m%dT%H%M%S).dump"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.staging}
+      PGPASSWORD: ${SIWA_BACKUP_PASSWORD:?set SIWA_BACKUP_PASSWORD}
+    volumes:
+      - backup-data:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 networks:
   # Created and owned by Dokploy; Traefik routes the staging domain to
@@ -196,3 +277,7 @@ networks:
 volumes:
   db-data:
     name: siwa-palace-staging-db-data
+  storage-data:
+    name: siwa-palace-staging-storage-data
+  backup-data:
+    name: siwa-palace-staging-backup-data

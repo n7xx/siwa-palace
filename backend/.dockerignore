@@ -14,3 +14,6 @@ coverage
 test
 docs
 README.md
+
+# Private storage binaries never enter the image or Git.
+storage-data

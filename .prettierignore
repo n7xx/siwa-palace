@@ -6,3 +6,7 @@ pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+# Machine-translated catalogs, regenerated as minified JSON (see
+# src/lib/locales.ts). Formatting them adds tens of thousands of lines
+# with no review value and is overwritten on regeneration.
+src/lib/locales/*.json

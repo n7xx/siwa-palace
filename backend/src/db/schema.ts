@@ -225,6 +225,39 @@ export const reservations = pgTable("reservations", {
   assignedTo: text("assigned_to").references(() => user.id, { onDelete: "set null" }),
   source: text("source").notNull().default("website"),
   clientRequestId: uuid("client_request_id").unique(),
+  requestFingerprint: text("request_fingerprint"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+// Persistent inventory holds (0004): token stored only as SHA-256 hash,
+// price/terms frozen at hold creation, consumed by reservation creation.
+export const inventoryHolds = pgTable("inventory_holds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  categoryId: text("category_id")
+    .notNull()
+    .references(() => roomCategories.id, { onDelete: "restrict" }),
+  ratePlanId: text("rate_plan_id")
+    .notNull()
+    .references(() => ratePlans.id, { onDelete: "restrict" }),
+  checkIn: date("check_in").notNull(),
+  checkOut: date("check_out").notNull(),
+  nights: integer("nights").notNull(),
+  rooms: integer("rooms").notNull(),
+  adults: integer("adults").notNull(),
+  children: integer("children").notNull().default(0),
+  guestEmail: text("guest_email").notNull(),
+  guestUserId: text("guest_user_id").references(() => user.id, { onDelete: "set null" }),
+  status: text("status").notNull().default("active"),
+  tokenHash: text("token_hash").notNull().unique(),
+  clientRequestId: uuid("client_request_id").notNull().unique(),
+  requestFingerprint: text("request_fingerprint").notNull(),
+  price: jsonb("price").notNull(),
+  ratePlanSnapshot: jsonb("rate_plan_snapshot").notNull(),
+  reservationId: text("reservation_id").references(() => reservations.id, {
+    onDelete: "set null",
+  }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
@@ -253,6 +286,7 @@ export const faqs = pgTable("faqs", {
 export const galleryItems = pgTable("gallery_items", {
   id: text("id").primaryKey(),
   url: text("url").notNull(),
+  storageObjectId: uuid("storage_object_id"),
   type: text("type").notNull().default("image"),
   category: text("category").notNull().default("property"),
   caption: jsonb("caption").notNull().default({}),
@@ -277,6 +311,62 @@ export const contactMessages = pgTable("contact_messages", {
   updatedAt: ts("updated_at"),
 });
 
+// Private storage metadata (0003/0005): binaries live on a private volume,
+// downloads only via short-lived signed URLs. No public bucket semantics.
+export const storageObjects = pgTable("storage_objects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bucket: text("bucket").notNull(),
+  objectKey: text("object_key").notNull(),
+  contentType: text("content_type").notNull().default("application/octet-stream"),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
+  sha256: text("sha256"),
+  originalFilename: text("original_filename").notNull().default(""),
+  uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+// SSE invalidation log (0005): resource/action/subject only, never payloads.
+export const domainEvents = pgTable("domain_events", {
+  id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+  audience: text("audience").notNull(),
+  resource: text("resource").notNull(),
+  action: text("action").notNull(),
+  subjectId: text("subject_id"),
+  createdAt: ts("created_at"),
+});
+
+export const inventoryBlocks = pgTable("inventory_blocks", {
+  id: text("id").primaryKey(),
+  roomId: text("room_id")
+    .notNull()
+    .references(() => physicalRooms.id, { onDelete: "cascade" }),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  reason: text("reason").notNull().default(""),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: ts("created_at"),
+});
+
+export const payments = pgTable("payments", {
+  id: text("id").primaryKey(),
+  reservationId: text("reservation_id")
+    .notNull()
+    .references(() => reservations.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+  currency: text("currency").notNull(),
+  status: text("status").notNull(),
+  method: text("method").notNull().default("cash"),
+  baseAmountMinor: bigint("base_amount_minor", { mode: "number" }).notNull(),
+  exchangeRate: numeric("exchange_rate").notNull(),
+  originalPaymentId: text("original_payment_id"),
+  note: text("note").notNull().default(""),
+  externalReference: text("external_reference"),
+  recordedBy: text("recorded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: ts("created_at"),
+});
+
 export const schema = {
   user,
   session,
@@ -291,8 +381,13 @@ export const schema = {
   physicalRooms,
   ratePlans,
   reservations,
+  inventoryHolds,
   siteContent,
   faqs,
   galleryItems,
   contactMessages,
+  storageObjects,
+  domainEvents,
+  inventoryBlocks,
+  payments,
 };

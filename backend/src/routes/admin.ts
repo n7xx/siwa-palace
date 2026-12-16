@@ -11,6 +11,7 @@ import {
   requireAdmin,
   requireStaff,
 } from "../identity.js";
+import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
 import type { RouteContext } from "./context.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
@@ -25,17 +26,8 @@ const roleRevokeSchema = z.object({
   role: z.enum(["staff", "admin"]),
 });
 
-// Reservation state machine carried from the previous schema's transition guard.
-export const RESERVATION_TRANSITIONS: Record<string, string[]> = {
-  pending: ["awaiting_payment", "confirmed", "cancelled", "expired"],
-  awaiting_payment: ["confirmed", "cancelled", "expired", "payment_failed"],
-  confirmed: ["cancelled", "refund_pending"],
-  payment_failed: ["pending", "cancelled"],
-  refund_pending: ["refunded"],
-  cancelled: [],
-  expired: [],
-  refunded: [],
-};
+// Reservation state machine: shared with the booking service
+// (RESERVATION_TRANSITIONS in ../booking.ts, ported from the old schema).
 
 export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.post("/api/admin/invitations", async (req, reply) => {
@@ -232,15 +224,38 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
-      const current = await client.query<{ status: string }>(
-        `SELECT status FROM reservations WHERE id = $1 FOR UPDATE`,
+      const current = await client.query<{
+        status: string;
+        reference: string;
+        category_id: string;
+        check_in: string;
+        check_out: string;
+        nights: number;
+        rooms: number;
+        adults: number;
+        children: number;
+        guest_name: string;
+        guest_email: string;
+        price: { totalMinor?: unknown; currency?: string };
+        source: string;
+      }>(
+        `SELECT status, reference, category_id, check_in::text AS check_in,
+                check_out::text AS check_out, nights, rooms, adults, children,
+                guest_name, guest_email, price, source
+           FROM reservations WHERE id = $1 FOR UPDATE`,
         [id],
       );
-      if (!current.rows[0]) {
+      const row = current.rows[0];
+      if (!row) {
         await client.query("ROLLBACK");
         return deny(reply, 404, "reservation_not_found");
       }
-      const from = current.rows[0].status;
+      const from = row.status;
+      // Same-status is an idempotent no-op, as in the old transition guard.
+      if (from === next) {
+        await client.query("COMMIT");
+        return { ok: true, status: next, replay: true };
+      }
       if (!(RESERVATION_TRANSITIONS[from] ?? []).includes(next)) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "invalid_status_transition");
@@ -250,6 +265,38 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         next,
       ]);
       await audit(client, identity.userId, "reservation.status_changed", id, { from, to: next });
+      // Guest notification intents, mirroring the old email trigger: a
+      // pending request turned down by staff is a rejection, any other
+      // staff cancellation is a cancellation.
+      if (next === "confirmed" || next === "cancelled") {
+        const category = await client.query<{ name: unknown }>(
+          `SELECT name FROM room_categories WHERE id = $1`,
+          [row.category_id],
+        );
+        const kind =
+          next === "confirmed"
+            ? "confirmed"
+            : ["pending", "awaiting_payment", "payment_failed"].includes(from)
+              ? "rejected"
+              : "cancelled";
+        await enqueueReservationEmails(client, kind, {
+          id,
+          reference: row.reference,
+          guestName: row.guest_name,
+          guestEmail: row.guest_email,
+          roomName: category.rows[0]?.name ?? {},
+          checkIn: row.check_in,
+          checkOut: row.check_out,
+          nights: row.nights,
+          adults: row.adults,
+          children: row.children,
+          rooms: row.rooms,
+          status: next,
+          totalMinor: row.price?.totalMinor ?? null,
+          currency: row.price?.currency ?? "EGP",
+          source: row.source,
+        });
+      }
       await client.query("COMMIT");
       return { ok: true, status: next };
     } catch (error) {

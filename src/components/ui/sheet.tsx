@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { LocalizedCloseLabel } from './localized-close-label';
+import { LocalizedCloseLabel } from "./localized-close-label";
 
 const Sheet = SheetPrimitive.Root;
 

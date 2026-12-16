@@ -1,0 +1,566 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/api/client";
+import { resolveIndependentApiEnabled } from "@/lib/api/config";
+import {
+  apiAcceptInvitation,
+  apiCreateInvitation,
+  apiListContactMessages,
+  apiReauth,
+  apiRevokeRole,
+  apiSignInEmail,
+  apiSocialSignInUrl,
+  apiSubmitContact,
+  fetchApiMe,
+  parseApiMe,
+} from "@/lib/api/contracts";
+import { fetchApiBookingData, fetchApiSiteData, mapApiMyReservation } from "@/lib/api/public-data";
+
+function mockFetch(handler: (url: string, init: RequestInit) => Response) {
+  const fetchMock = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) =>
+    handler(String(input), init),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("cutover flag", () => {
+  it("only the exact string 'true' enables the independent API", () => {
+    expect(resolveIndependentApiEnabled("true")).toBe(true);
+    for (const raw of [undefined, null, "", "1", "yes", "TRUE", " true", "false"]) {
+      expect(resolveIndependentApiEnabled(raw)).toBe(false);
+    }
+  });
+});
+
+describe("parseApiMe / fetchApiMe", () => {
+  const me = {
+    user: { id: "u1", email: "guest@example.com", emailVerified: true },
+    roles: ["staff"],
+    providers: ["credential", "google"],
+    profile: { full_name: "Guest", phone: "", country: "EG", avatar_url: "" },
+  };
+
+  it("parses a well-formed identity", () => {
+    expect(parseApiMe(me)).toEqual(me);
+  });
+
+  it("rejects malformed identities instead of trusting them", () => {
+    expect(() => parseApiMe({ user: { id: 1 }, roles: [], providers: [] })).toThrow(ApiError);
+    expect(() => parseApiMe({ ...me, roles: ["superuser"] })).toThrow(ApiError);
+    expect(() => parseApiMe(null)).toThrow(ApiError);
+  });
+
+  it("returns null on 401 and surfaces other failures", async () => {
+    mockFetch(() => Response.json({ error: "unauthorized" }, { status: 401 }));
+    await expect(fetchApiMe()).resolves.toBeNull();
+    mockFetch(() => Response.json({ error: "internal_error" }, { status: 500 }));
+    await expect(fetchApiMe()).rejects.toMatchObject({ status: 500, code: "internal_error" });
+  });
+});
+
+describe("auth contracts", () => {
+  it("signs in through Better Auth with same-origin credentials", async () => {
+    const fetchMock = mockFetch(() =>
+      Response.json({
+        token: "session-token-never-stored",
+        user: { id: "u1", email: "a@b.co", emailVerified: false },
+      }),
+    );
+    await expect(apiSignInEmail("a@b.co", "password-password")).resolves.toEqual({
+      id: "u1",
+      email: "a@b.co",
+      emailVerified: false,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/auth/sign-in/email");
+    expect(init.credentials).toBe("same-origin");
+    expect(JSON.parse(String(init.body))).toEqual({
+      email: "a@b.co",
+      password: "password-password",
+    });
+  });
+
+  it("accepts only https provider URLs for social sign-in", async () => {
+    mockFetch(() => Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" }));
+    await expect(
+      apiSocialSignInUrl(
+        "google",
+        "https://hotel.example/auth/callback",
+        "https://hotel.example/auth/callback?error=provider",
+      ),
+    ).resolves.toContain("https://accounts.google.com/");
+    mockFetch(() => Response.json({ url: "javascript:alert(1)" }));
+    await expect(
+      apiSocialSignInUrl(
+        "google",
+        "https://hotel.example/auth/callback",
+        "https://hotel.example/auth/callback?error=provider",
+      ),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("admin contracts", () => {
+  it("sends the reauth grant header for privileged role revocation", async () => {
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/reauth")
+        ? Response.json({ grant: "grant-1", expiresIn: 120, purpose: "admin" })
+        : Response.json({ ok: true }),
+    );
+    const grant = await apiReauth("password-password", "admin");
+    await apiRevokeRole("u2", "staff", grant);
+    const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(new Headers(init.headers).get("x-reauth-grant")).toBe("grant-1");
+    expect(JSON.parse(String(init.body))).toEqual({ userId: "u2", role: "staff" });
+  });
+
+  it("creates invitations and accepts them explicitly", async () => {
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/admin/invitations")
+        ? Response.json(
+            {
+              id: "i1",
+              email: "s@hotel.example",
+              role: "staff",
+              token: "raw-token",
+              expiresAt: "2027-01-01",
+            },
+            { status: 201 },
+          )
+        : Response.json({ ok: true, role: "staff" }),
+    );
+    await expect(apiCreateInvitation("s@hotel.example", "staff")).resolves.toMatchObject({
+      token: "raw-token",
+    });
+    await expect(apiAcceptInvitation("raw-token")).resolves.toBe("staff");
+    const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ token: "raw-token", accept: true });
+  });
+
+  it("validates contact message rows and statuses", async () => {
+    mockFetch(() =>
+      Response.json({
+        messages: [
+          {
+            id: "m1",
+            name: "Guest",
+            email: "g@example.com",
+            phone: "",
+            subject: "Stay",
+            message: "Hello there, a question.",
+            status: "new",
+            created_at: "2026-12-16T00:00:00Z",
+          },
+        ],
+      }),
+    );
+    await expect(apiListContactMessages()).resolves.toHaveLength(1);
+    mockFetch(() => Response.json({ messages: [{ id: "m1", status: "bogus" }] }));
+    await expect(apiListContactMessages()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("maps backend denial codes from the { error: code } envelope", async () => {
+    mockFetch(() => Response.json({ error: "captcha_not_configured" }, { status: 503 }));
+    await expect(
+      apiSubmitContact({
+        name: "Guest",
+        email: "g@example.com",
+        phone: "",
+        subject: "Stay",
+        message: "Hello there, a question.",
+        captchaToken: "token",
+        clientRequestId: "00000000-0000-4000-8000-000000000000",
+      }),
+    ).rejects.toMatchObject({ status: 503, code: "captcha_not_configured" });
+  });
+});
+
+describe("public data mapping", () => {
+  it("maps the site projection onto StoreData with published content only", async () => {
+    mockFetch(() =>
+      Response.json({
+        content: [
+          { key: "home.intro", title: { en: "Welcome" }, body: { en: "Body" }, sort_order: 1 },
+        ],
+        faqs: [{ id: "f1", question: { en: "Q" }, answer: { en: "A" }, sort_order: 1 }],
+        gallery: [
+          {
+            id: "g1",
+            url: "/placeholder.svg",
+            type: "image",
+            category: "property",
+            caption: { en: "Hotel photographs" },
+            alt: "Hotel photographs",
+            sort_order: 1,
+            is_placeholder: true,
+          },
+        ],
+        settings: {
+          display_rates: { EGP: 1, USD: "0.02" },
+          deposit_percent: "20",
+          children_enabled: true,
+          max_occupancy_per_room: 3,
+          contact_address: "Siwa",
+          contact_map_url: "",
+          cancellation_policy: { en: "Flexible" },
+        },
+      }),
+    );
+    const site = await fetchApiSiteData();
+    expect(site.content[0]).toMatchObject({
+      id: "home.intro",
+      key: "home.intro",
+      status: "published",
+    });
+    expect(site.faqs[0]?.status).toBe("published");
+    expect(site.gallery[0]?.isPlaceholder).toBe(true);
+    expect(site.gallery[0]?.caption.en).not.toBe("Hotel photographs");
+    expect(site.settings.demoRates.USD).toBe(0.02);
+    expect(site.settings.depositPercent).toBe(20);
+    // Not in the contract: stays empty rather than invented.
+    expect(site.settings.contact.email).toBe("");
+  });
+
+  it("maps public rooms and staff reservations onto BookingData", async () => {
+    mockFetch((url) =>
+      url.includes("/admin/inventory-blocks")
+        ? Response.json({ items: [], limit: 100, offset: 0 })
+        : url.endsWith("/public/rooms")
+          ? Response.json({
+              categories: [
+                {
+                  id: "c1",
+                  name: { en: "Room" },
+                  description: { en: "Desc" },
+                  max_occupancy: 2,
+                  beds: "1 queen",
+                  amenities: ["wifi"],
+                  photos: [],
+                  sort_order: 1,
+                  ratePlans: [
+                    {
+                      id: "r1",
+                      category_id: "c1",
+                      name: { en: "Flexible" },
+                      nightly_rate_minor: "150000",
+                      cancellation: "flexible",
+                      payment: "pay_at_property",
+                      deposit_percent: "0",
+                      min_nights: 1,
+                      max_nights: 30,
+                      seasonal_rates: [],
+                    },
+                  ],
+                },
+              ],
+            })
+          : Response.json({
+              reservations: [
+                {
+                  id: "res1",
+                  reference: "SP-ABC123",
+                  category_id: "c1",
+                  room_id: null,
+                  rate_plan_id: "r1",
+                  check_in: "2027-01-10",
+                  check_out: "2027-01-12",
+                  nights: 2,
+                  rooms: 1,
+                  adults: 2,
+                  children: 0,
+                  guest_name: "Guest",
+                  guest_email: "g@example.com",
+                  guest_phone: "",
+                  guest_country: "",
+                  guest_arrival_time: "",
+                  guest_requests: "",
+                  guest_user_id: "u1",
+                  status: "confirmed",
+                  price: { currency: "EGP", totalMinor: 300000 },
+                  rate_plan_snapshot: {
+                    name: { en: "Flexible" },
+                    cancellation: "flexible",
+                    payment: "pay_at_property",
+                  },
+                  notes: "",
+                  assigned_to: null,
+                  source: "website",
+                  created_at: "2026-12-16T00:00:00Z",
+                  updated_at: "2026-12-16T00:00:00Z",
+                },
+              ],
+            }),
+    );
+    const data = await fetchApiBookingData(true);
+    expect(data.categories).toHaveLength(1);
+    expect(data.ratePlans[0]?.nightlyRateMinor).toBe(150000);
+    expect(data.reservations[0]).toMatchObject({
+      reference: "SP-ABC123",
+      guestUserId: "u1",
+      status: "confirmed",
+    });
+    // No endpoint yet: stays empty, never fabricated.
+    expect(data.rooms).toEqual([]);
+    expect(data.payments).toEqual([]);
+  });
+
+  it("maps a guest reservation without inventing payment state", () => {
+    const reservation = mapApiMyReservation(
+      {
+        id: "res1",
+        reference: "SP-ABC123",
+        category_id: "c1",
+        check_in: "2027-01-10",
+        check_out: "2027-01-12",
+        nights: 2,
+        rooms: 1,
+        adults: 2,
+        children: 0,
+        status: "confirmed",
+        price: { currency: "EGP", totalMinor: 300000 },
+        created_at: "2026-12-16T00:00:00Z",
+      },
+      "guest@example.com",
+    );
+    expect(reservation.guest.email).toBe("guest@example.com");
+    expect(reservation.price.totalMinor).toBe(300000);
+  });
+});
+
+describe("booking contracts", () => {
+  it("creates a public reservation without client price or status", async () => {
+    const { apiCreateReservation } = await import("@/lib/api/contracts");
+    const fetchMock = mockFetch(() =>
+      Response.json(
+        {
+          id: "res1",
+          reference: "SP-ABC123",
+          email: "g@example.com",
+          status: "pending",
+          price: { totalMinor: 300000 },
+          created: true,
+          replay: false,
+        },
+        { status: 201 },
+      ),
+    );
+    const created = await apiCreateReservation({
+      clientRequestId: "00000000-0000-4000-8000-000000000000",
+      stay: {
+        categoryId: "c1",
+        ratePlanId: "r1",
+        checkIn: "2027-01-10",
+        checkOut: "2027-01-12",
+        rooms: 1,
+        adults: 2,
+        children: 0,
+      },
+      guest: {
+        name: "Guest",
+        email: "g@example.com",
+        phone: "",
+        country: "",
+        arrivalTime: "",
+        requests: "",
+      },
+      captchaToken: "token",
+    });
+    expect(created.reference).toBe("SP-ABC123");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("price");
+    expect(body).not.toHaveProperty("status");
+    expect(body["captchaToken"]).toBe("token");
+  });
+
+  it("maps lookup payloads onto the guest view with payments", async () => {
+    const { apiLookupReservation } = await import("@/lib/api/contracts");
+    const { mapApiGuestView } = await import("@/lib/api/public-data");
+    mockFetch(() =>
+      Response.json({
+        reservation: {
+          id: "res1",
+          reference: "SP-ABC123",
+          category_id: "c1",
+          rate_plan_id: "r1",
+          check_in: "2027-01-10",
+          check_out: "2027-01-12",
+          nights: 2,
+          rooms: 1,
+          adults: 2,
+          children: 0,
+          guest_name: "Guest",
+          guest_email: "g@example.com",
+          status: "confirmed",
+          price: { currency: "EGP", totalMinor: 300000, depositMinor: 0 },
+          rate_plan_snapshot: {
+            name: { en: "Flexible" },
+            cancellation: "flexible",
+            payment: "pay_at_property",
+          },
+          source: "website",
+          created_at: "2026-12-16T00:00:00Z",
+          updated_at: "2026-12-16T00:00:00Z",
+        },
+        payments: [
+          {
+            id: "p1",
+            reservation_id: "res1",
+            kind: "payment",
+            amount_minor: "100000",
+            currency: "EGP",
+            status: "succeeded",
+            method: "cash",
+            base_amount_minor: "100000",
+            exchange_rate: "1",
+            created_at: "2026-12-16T00:00:00Z",
+          },
+        ],
+        category: { id: "c1", name: { en: "Room" }, photos: [] },
+        cancellable: true,
+      }),
+    );
+    const view = await mapApiGuestView(await apiLookupReservation("SP-ABC123", "g@example.com"));
+    expect(view.reservation.reference).toBe("SP-ABC123");
+    expect(view.payments[0]?.amountMinor).toBe(100000);
+    expect(view.category?.id).toBe("c1");
+  });
+
+  it("synthesizes exact visitor availability from per-night counts", async () => {
+    mockFetch((url) =>
+      url.includes("/public/availability")
+        ? Response.json({
+            from: "2026-12-16",
+            to: "2027-03-18",
+            availability: [
+              {
+                categoryId: "c1",
+                nights: [
+                  { date: "2027-01-10", available: 3 },
+                  { date: "2027-01-11", available: 1 },
+                ],
+              },
+            ],
+          })
+        : Response.json({
+            categories: [
+              {
+                id: "c1",
+                name: { en: "Room" },
+                description: {},
+                max_occupancy: 2,
+                beds: "",
+                amenities: [],
+                photos: [],
+                ratePlans: [],
+              },
+            ],
+            bookingSettings: null,
+          }),
+    );
+    const { fetchApiBookingData } = await import("@/lib/api/public-data");
+    const { categoryAvailability } = await import("@/lib/booking/engine");
+    const data = await fetchApiBookingData(false);
+    expect(data.rooms).toHaveLength(3);
+    expect(categoryAvailability(data, "c1", "2027-01-10", "2027-01-12")).toBe(1);
+  });
+});
+
+describe("admin diff persistence", () => {
+  it("remaps server ids for dependents created in the same diff", async () => {
+    const calls: Array<[string, Record<string, unknown>]> = [];
+    mockFetch((url, init) => {
+      const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      calls.push([url, body]);
+      if (url.endsWith("/admin/room-categories")) {
+        return Response.json({ item: { id: "server-cat" } }, { status: 201 });
+      }
+      return Response.json({ item: { id: "server-room" } }, { status: 201 });
+    });
+    const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
+    const { emptyBookingData } = await import("@/lib/booking/seed");
+    const before = emptyBookingData();
+    const after = {
+      ...before,
+      categories: [
+        {
+          id: "client-cat",
+          name: { en: "Room" } as never,
+          description: {} as never,
+          maxOccupancy: 2,
+          beds: "",
+          amenities: [],
+          photos: [],
+          active: true,
+        },
+      ],
+      rooms: [{ id: "client-room", categoryId: "client-cat", label: "101", active: true }],
+    };
+    await persistApiBookingDiff(before, after);
+    expect(calls[1]?.[0]).toContain("/admin/physical-rooms");
+    expect(calls[1]?.[1]["categoryId"]).toBe("server-cat");
+  });
+
+  it("refuses unsupported reservation edits before writing", async () => {
+    const fetchMock = mockFetch(() => Response.json({ ok: true }));
+    const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
+    const { emptyBookingData } = await import("@/lib/booking/seed");
+    const reservation = {
+      id: "res1",
+      reference: "SP-ABC123",
+      categoryId: "c1",
+      roomId: null,
+      ratePlanId: "r1",
+      checkIn: "2027-01-10",
+      checkOut: "2027-01-12",
+      nights: 2,
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      guest: {
+        name: "Guest",
+        email: "g@example.com",
+        phone: "",
+        country: "",
+        arrivalTime: "",
+        requests: "",
+      },
+      status: "pending" as const,
+      price: {
+        currency: "EGP",
+        nightly: [],
+        subtotalMinor: 0,
+        taxPercent: 0,
+        taxMinor: 0,
+        feesMinor: 0,
+        totalMinor: 0,
+        depositMinor: 0,
+        balanceMinor: 0,
+      },
+      ratePlanSnapshot: {
+        name: {} as never,
+        cancellation: "flexible" as const,
+        payment: "pay_at_property" as const,
+      },
+      createdAt: "",
+      updatedAt: "",
+      notes: "",
+      assignedTo: null,
+      source: "website" as const,
+    };
+    const before = { ...emptyBookingData(), reservations: [reservation] };
+    const after = {
+      ...before,
+      reservations: [{ ...reservation, checkIn: "2027-01-11" }],
+    };
+    await expect(persistApiBookingDiff(before, after)).rejects.toThrow(
+      "api_reservation_patch_not_implemented",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

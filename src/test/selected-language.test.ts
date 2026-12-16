@@ -1,26 +1,26 @@
-import { describe, expect, it } from 'vitest';
-import { LANGUAGES, pick } from '@/lib/i18n';
-import { interfaceCopy, interfaceText } from '@/lib/interface-copy';
-import { bookingCopy } from '@/lib/booking/copy';
-import { copyFor } from '@/lib/site-copy';
+import { describe, expect, it } from "vitest";
+import { LANGUAGES, pick } from "@/lib/i18n";
+import { interfaceCopy, interfaceText } from "@/lib/interface-copy";
+import { bookingCopy } from "@/lib/booking/copy";
+import { copyFor } from "@/lib/site-copy";
 
-describe('Selected-language consistency', () => {
-  it('provides every shared interface label in all seven languages', () => {
+describe("Selected-language consistency", () => {
+  it("provides every shared interface label in all seven languages", () => {
     for (const row of Object.values(interfaceText)) {
       expect(row).toHaveLength(7);
-      for (const text of row) expect(text.trim()).not.toBe('');
+      for (const text of row) expect(text.trim()).not.toBe("");
     }
     for (const { code } of LANGUAGES) {
-      expect(interfaceCopy(code, 'Pay')).toBeTruthy();
-      expect(bookingCopy(code, 'bk.pay.title')).toBeTruthy();
-      expect(copyFor(code, 'contact.title')).toBeTruthy();
+      expect(interfaceCopy(code, "Pay")).toBeTruthy();
+      expect(bookingCopy(code, "bk.pay.title")).toBeTruthy();
+      expect(copyFor(code, "contact.title")).toBeTruthy();
     }
   });
-  it('does not replace missing owner translations with English', () => {
-    expect(pick({ en: 'English-only owner text' }, 'ar')).toBe('');
-    expect(pick({ en: 'English-only owner text' }, 'fr')).toBe('');
-    expect(pick({ fr: ' Bonjour ' }, 'fr')).toBe('Bonjour');
-    expect(bookingCopy('ru', 'unknown.key')).toBe('');
-    expect(interfaceCopy('ar', 'unknown.key')).toBe('الترجمة مش متاحة');
+  it("does not replace missing owner translations with English", () => {
+    expect(pick({ en: "English-only owner text" }, "ar")).toBe("");
+    expect(pick({ en: "English-only owner text" }, "fr")).toBe("");
+    expect(pick({ fr: " Bonjour " }, "fr")).toBe("Bonjour");
+    expect(bookingCopy("ru", "unknown.key")).toBe("");
+    expect(interfaceCopy("ar", "unknown.key")).toBe("الترجمة مش متاحة");
   });
 });

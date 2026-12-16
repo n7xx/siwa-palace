@@ -260,16 +260,21 @@ describe("server-only import protection (H1)", () => {
       command,
       mode: command === "build" ? "production" : "development",
     });
-    const plugins = (resolved.plugins ?? [])
-      .flat(9)
-      .filter(
-        (plugin): plugin is { name: string; enforce?: string; apply?: unknown; applyToEnvironment?: (env: { name: string }) => boolean } =>
-          !!plugin &&
-          typeof plugin === "object" &&
-          typeof (plugin as { name?: unknown }).name === "string" &&
-          !(plugin as { name: string }).name.startsWith("nitro") &&
-          !(plugin as { name: string }).name.startsWith("fullstack:"),
-      );
+    const plugins = (resolved.plugins ?? []).flat(9).filter(
+      (
+        plugin,
+      ): plugin is {
+        name: string;
+        enforce?: string;
+        apply?: unknown;
+        applyToEnvironment?: (env: { name: string }) => boolean;
+      } =>
+        !!plugin &&
+        typeof plugin === "object" &&
+        typeof (plugin as { name?: unknown }).name === "string" &&
+        !(plugin as { name: string }).name.startsWith("nitro") &&
+        !(plugin as { name: string }).name.startsWith("fullstack:"),
+    );
     return { resolved, plugins };
   }
 

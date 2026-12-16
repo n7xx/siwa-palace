@@ -4,17 +4,25 @@ import type { Pool } from "pg";
 import { createAuth, createOutboxIntentMailer, type Auth, type Mailer } from "./auth.js";
 import type { BackendConfig } from "./config.js";
 import { createDb, createPool, type Db } from "./db/index.js";
+import { EventHub } from "./events.js";
 import { deny } from "./identity.js";
+import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerAdminRoutes } from "./routes/admin.js";
+import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
+import { registerBookingRoutes } from "./routes/booking.js";
 import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
+import { registerEventRoutes } from "./routes/events.js";
 import { registerPublicRoutes } from "./routes/public.js";
+import { registerStorageRoutes } from "./routes/storage.js";
 
 export interface BuildAppOptions {
   mailer?: Mailer;
   captchaVerifier?: CaptchaVerifier;
   pool?: Pool;
   logger?: boolean;
+  /** SSE heartbeat/revalidation interval; tests shorten it. */
+  sseHeartbeatMs?: number;
 }
 
 export interface BuiltApp {
@@ -23,6 +31,8 @@ export interface BuiltApp {
   pool: Pool;
   db: Db;
   config: BackendConfig;
+  storage: StorageService;
+  events: EventHub;
   close: () => Promise<void>;
 }
 
@@ -39,6 +49,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   const db = createDb(pool);
   const mailer = options.mailer ?? createOutboxIntentMailer(pool);
   const auth = createAuth(config, pool, db, mailer);
+  const storage = new StorageService(pool, config);
+  const events = new EventHub(pool, {
+    ...(options.sseHeartbeatMs ? { heartbeatMs: options.sseHeartbeatMs } : {}),
+  });
 
   const app = Fastify({
     logger: options.logger ?? false,
@@ -60,6 +74,13 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
       }
     },
   );
+
+  // Storage uploads stream straight to disk; the route enforces admin
+  // authorization, size caps, and magic-byte type checks. No other route
+  // accepts these media types.
+  for (const contentType of STORAGE_CONTENT_TYPES) {
+    app.addContentTypeParser(contentType, (_req, payload, done) => done(null, payload));
+  }
 
   app.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
     reply.header("x-content-type-options", "nosniff");
@@ -165,11 +186,17 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     pool,
     db,
     auth,
+    storage,
+    events,
     ...(options.captchaVerifier ? { captchaVerifier: options.captchaVerifier } : {}),
   };
   registerPublicRoutes(app, ctx);
+  registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
+  registerAdminCrudRoutes(app, ctx);
+  registerStorageRoutes(app, ctx);
+  registerEventRoutes(app, ctx);
 
   return {
     app,
@@ -177,7 +204,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     pool,
     db,
     config,
+    storage,
+    events,
     close: async () => {
+      await events.close();
       await app.close();
       await pool.end();
     },

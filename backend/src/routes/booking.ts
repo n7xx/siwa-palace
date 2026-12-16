@@ -1,0 +1,384 @@
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { z } from "zod";
+import {
+  BookingError,
+  availableRoomsForStay,
+  categoryAvailability,
+  createHold,
+  createReservation,
+  findHoldReplay,
+  findReservationReplay,
+  guestCancelReservation,
+  isIsoDate,
+  lookupGuestReservation,
+  nightsBetween,
+  quoteStay,
+  releaseHold,
+  type CreateReservationInput,
+  type StayInput,
+} from "../booking.js";
+import { consumeRateLimit, currentIdentity, deny, hashToken, requireStaff } from "../identity.js";
+import type { RouteContext } from "./context.js";
+
+/**
+ * Booking API boundary. Public creation mirrors the previous server rules:
+ * honeypot, per-IP/per-email rate limits, fail-closed single-use captcha
+ * (a valid hold token replaces the second captcha at conversion), server
+ * pricing and locked availability only. Client-supplied price, status,
+ * source, or room assignment on the public route is rejected by strict
+ * schemas. Staff creation requires a verified staff/admin session and is
+ * rechecked inside the creation transaction.
+ */
+
+// Limits carried from the previous reservation-rules module.
+const RATE_LIMITS = {
+  createPerIp: { limit: 5, windowSeconds: 600 },
+  createPerEmail: { limit: 3, windowSeconds: 3600 },
+  lookupPerIp: { limit: 30, windowSeconds: 600 },
+} as const;
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const staySchema = z
+  .object({
+    categoryId: z.string().min(1).max(120),
+    ratePlanId: z.string().min(1).max(120),
+    checkIn: isoDate,
+    checkOut: isoDate,
+    rooms: z.number().int().min(1).max(10),
+    adults: z.number().int().min(1).max(60),
+    children: z.number().int().min(0).max(60),
+  })
+  .strict();
+
+const guestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().toLowerCase().email().max(254),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[+()\-. \d]*$/)
+      .default(""),
+    country: z.string().trim().max(80).default(""),
+    arrivalTime: z
+      .string()
+      .trim()
+      .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/)
+      .default(""),
+    requests: z.string().trim().max(1000).default(""),
+  })
+  .strict();
+
+const holdSchema = staySchema
+  .extend({
+    clientRequestId: z.string().uuid(),
+    guestEmail: z.string().trim().toLowerCase().email().max(254),
+    captchaToken: z.string().min(1).max(4096).optional(),
+    website: z.string().max(0).optional().default(""),
+  })
+  .strict();
+
+const publicReservationSchema = staySchema
+  .extend({
+    clientRequestId: z.string().uuid(),
+    guest: guestSchema,
+    holdId: z.string().uuid().optional(),
+    holdToken: z.string().min(1).max(512).optional(),
+    captchaToken: z.string().min(1).max(4096).optional(),
+    website: z.string().max(0).optional().default(""),
+  })
+  .strict();
+
+const staffReservationSchema = staySchema
+  .extend({
+    clientRequestId: z.string().uuid(),
+    guest: guestSchema,
+    roomId: z.string().min(1).max(120).optional(),
+    status: z.enum(["pending", "confirmed"]).default("pending"),
+    sourceChannel: z.enum(["phone", "walk_in", "email", "other"]).default("other"),
+    notes: z.string().trim().max(2000).default(""),
+  })
+  .strict();
+
+const lookupSchema = z
+  .object({
+    reference: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^SP-[A-Z0-9]{6}$/),
+    email: z.string().trim().toLowerCase().email().max(254),
+  })
+  .strict();
+
+function sendBookingError(reply: FastifyReply, error: unknown): FastifyReply {
+  if (error instanceof BookingError) return deny(reply, error.status, error.code);
+  throw error;
+}
+
+async function checkCreateRateLimits(
+  ctx: RouteContext,
+  bucket: string,
+  ip: string,
+  email: string,
+): Promise<boolean> {
+  const perIp = await consumeRateLimit(
+    ctx.pool,
+    `${bucket}:ip:${ip}`,
+    RATE_LIMITS.createPerIp.limit,
+    RATE_LIMITS.createPerIp.windowSeconds,
+  );
+  if (!perIp) return false;
+  return consumeRateLimit(
+    ctx.pool,
+    `${bucket}:email:${email}`,
+    RATE_LIMITS.createPerEmail.limit,
+    RATE_LIMITS.createPerEmail.windowSeconds,
+  );
+}
+
+/**
+ * Fail-closed, single-use captcha: no verifier configured means public
+ * submissions are refused (503), and a verified token hash can be consumed
+ * only once across holds and reservations (used_captcha_tokens).
+ */
+async function consumeCaptcha(
+  ctx: RouteContext,
+  token: string | undefined,
+  ip: string,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!ctx.captchaVerifier) return { ok: false, status: 503, error: "captcha_not_configured" };
+  if (!token) return { ok: false, status: 400, error: "captcha_required" };
+  const verified = await ctx.captchaVerifier(token, ip).catch(() => false);
+  if (!verified) return { ok: false, status: 403, error: "captcha_failed" };
+  const consumed = await ctx.pool.query(
+    `INSERT INTO used_captcha_tokens (token_hash) VALUES ($1)
+     ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash`,
+    [hashToken(token)],
+  );
+  if (!consumed.rowCount) return { ok: false, status: 403, error: "captcha_reused" };
+  return { ok: true };
+}
+
+export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  // Server quote + sellable count for one stay. No guest data, no writes.
+  app.post("/api/public/quote", async (req, reply) => {
+    const parsed = staySchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_quote_request");
+    try {
+      const stay: StayInput = parsed.data;
+      const quoted = await quoteStay(ctx.pool, stay);
+      const availableRooms = await availableRoomsForStay(
+        ctx.pool,
+        stay.categoryId,
+        stay.checkIn,
+        stay.checkOut,
+      );
+      return {
+        price: quoted.price,
+        nights: nightsBetween(stay.checkIn, stay.checkOut),
+        availableRooms,
+        canBook: availableRooms >= stay.rooms,
+        holdMinutes: quoted.settings.hold_minutes,
+        checkInTime: quoted.settings.check_in_time,
+        checkOutTime: quoted.settings.check_out_time,
+      };
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  // Calendar availability: per-night counts per active category, range-capped.
+  app.get("/api/public/availability", async (req, reply) => {
+    const query = req.query as { from?: string; to?: string; categoryId?: string };
+    const from = query.from ?? "";
+    const to = query.to ?? "";
+    if (!isIsoDate(from) || !isIsoDate(to) || to <= from || nightsBetween(from, to) > 92) {
+      return deny(reply, 400, "invalid_availability_range");
+    }
+    const categories = query.categoryId
+      ? await ctx.pool.query<{ id: string }>(
+          `SELECT id FROM room_categories WHERE id = $1 AND active = true`,
+          [query.categoryId],
+        )
+      : await ctx.pool.query<{ id: string }>(
+          `SELECT id FROM room_categories WHERE active = true ORDER BY sort_order, id`,
+        );
+    const availability = [];
+    for (const category of categories.rows) {
+      availability.push({
+        categoryId: category.id,
+        nights: await categoryAvailability(ctx.pool, category.id, from, to),
+      });
+    }
+    return { from, to, availability };
+  });
+
+  app.post("/api/public/holds", async (req, reply) => {
+    const parsed = holdSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_hold_request");
+    const identity = await currentIdentity(ctx.auth, ctx.pool, req);
+    const input = {
+      categoryId: parsed.data.categoryId,
+      ratePlanId: parsed.data.ratePlanId,
+      checkIn: parsed.data.checkIn,
+      checkOut: parsed.data.checkOut,
+      rooms: parsed.data.rooms,
+      adults: parsed.data.adults,
+      children: parsed.data.children,
+      clientRequestId: parsed.data.clientRequestId,
+      guestEmail: parsed.data.guestEmail,
+      guestUserId: identity?.userId ?? null,
+    };
+    try {
+      // Idempotent replay first: a retry must not burn rate limit or captcha.
+      const replay = await findHoldReplay(ctx.pool, ctx.config.authSecret, input);
+      if (replay) return reply.code(200).send({ ...replay, replay: true });
+      if (!(await checkCreateRateLimits(ctx, "hold", req.ip, input.guestEmail))) {
+        return deny(reply, 429, "rate_limited");
+      }
+      const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, req.ip);
+      if (!captcha.ok) return deny(reply, captcha.status, captcha.error);
+      const hold = await createHold(ctx.pool, ctx.config.authSecret, input);
+      return reply.code(hold.created ? 201 : 200).send({ ...hold, replay: !hold.created });
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/holds/:id/release", async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!z.string().uuid().safeParse(id).success) return deny(reply, 400, "invalid_hold_id");
+    const body = req.body as { holdToken?: unknown } | null;
+    const token = typeof body?.holdToken === "string" ? body.holdToken : "";
+    try {
+      return await releaseHold(ctx.pool, id, token);
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations", async (req, reply) => {
+    const parsed = publicReservationSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reservation_request");
+    if ((parsed.data.holdId === undefined) !== (parsed.data.holdToken === undefined)) {
+      return deny(reply, 400, "hold_id_and_token_required_together");
+    }
+    const identity = await currentIdentity(ctx.auth, ctx.pool, req);
+    const input: CreateReservationInput = {
+      categoryId: parsed.data.categoryId,
+      ratePlanId: parsed.data.ratePlanId,
+      checkIn: parsed.data.checkIn,
+      checkOut: parsed.data.checkOut,
+      rooms: parsed.data.rooms,
+      adults: parsed.data.adults,
+      children: parsed.data.children,
+      clientRequestId: parsed.data.clientRequestId,
+      guest: parsed.data.guest,
+      source: "website",
+      status: "pending",
+      roomId: null,
+      notes: "",
+      // Ownership comes from the server session only, never from the payload
+      // or from matching the guest email to an account.
+      guestUserId: identity?.userId ?? null,
+      actorId: null,
+      holdId: parsed.data.holdId ?? null,
+      holdToken: parsed.data.holdToken ?? null,
+    };
+    try {
+      const replay = await findReservationReplay(ctx.pool, input);
+      if (replay) return reply.code(200).send({ ...replay, replay: true });
+      if (!(await checkCreateRateLimits(ctx, "create", req.ip, input.guest.email))) {
+        return deny(reply, 429, "rate_limited");
+      }
+      // A valid hold already passed captcha at hold creation; direct
+      // creation must pass it here.
+      if (!input.holdId) {
+        const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, req.ip);
+        if (!captcha.ok) return deny(reply, captcha.status, captcha.error);
+      }
+      const reservation = await createReservation(ctx.pool, input);
+      return reply
+        .code(reservation.created ? 201 : 200)
+        .send({ ...reservation, replay: !reservation.created });
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/lookup", async (req, reply) => {
+    const parsed = lookupSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_lookup_request");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `lookup:ip:${req.ip}`,
+      RATE_LIMITS.lookupPerIp.limit,
+      RATE_LIMITS.lookupPerIp.windowSeconds,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    try {
+      return await lookupGuestReservation(ctx.pool, parsed.data.reference, parsed.data.email);
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/cancel", async (req, reply) => {
+    const parsed = lookupSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_cancel_request");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `lookup:ip:${req.ip}`,
+      RATE_LIMITS.lookupPerIp.limit,
+      RATE_LIMITS.lookupPerIp.windowSeconds,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    try {
+      return await guestCancelReservation(ctx.pool, parsed.data.reference, parsed.data.email);
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  // Staff-created booking (phone, walk-in, email): same pricing and locked
+  // availability, may confirm immediately and assign a physical room.
+  app.post("/api/admin/reservations", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = staffReservationSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reservation_request");
+    const allowed = await consumeRateLimit(ctx.pool, `staff-create:${identity.userId}`, 60, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const sourceNote = `[${parsed.data.sourceChannel.replace("_", "-")}]`;
+    const input: CreateReservationInput = {
+      categoryId: parsed.data.categoryId,
+      ratePlanId: parsed.data.ratePlanId,
+      checkIn: parsed.data.checkIn,
+      checkOut: parsed.data.checkOut,
+      rooms: parsed.data.rooms,
+      adults: parsed.data.adults,
+      children: parsed.data.children,
+      clientRequestId: parsed.data.clientRequestId,
+      guest: parsed.data.guest,
+      source: "staff",
+      status: parsed.data.status,
+      roomId: parsed.data.roomId ?? null,
+      notes: `${sourceNote} ${parsed.data.notes}`.trim(),
+      guestUserId: null,
+      actorId: identity.userId,
+      holdId: null,
+      holdToken: null,
+    };
+    try {
+      const reservation = await createReservation(ctx.pool, input);
+      return reply
+        .code(reservation.created ? 201 : 200)
+        .send({ ...reservation, replay: !reservation.created });
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+}

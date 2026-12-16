@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import { localize, intlLocale, type SiteLang } from '@/lib/locales';
+import { localize, intlLocale, type SiteLang } from "@/lib/locales";
 import type { Lang } from "../types";
 
 type Dict = Record<string, string>;
@@ -18,7 +18,8 @@ export const en: Dict = {
   "bk.search.errGuests": "Check the number of guests and rooms.",
   "bk.results.title": "Available accommodation",
   "bk.results.none": "No rooms match these dates and guests. Try different dates.",
-  "bk.results.noInventory": "No room inventory is configured yet. The owner can add rooms in the dashboard, or initialize sample data for testing.",
+  "bk.results.noInventory":
+    "No room inventory is configured yet. The owner can add rooms in the dashboard, or initialize sample data for testing.",
   "bk.results.nights": "nights",
   "bk.results.perNight": "per night",
   "bk.results.total": "Total",
@@ -51,7 +52,8 @@ export const en: Dict = {
   "bk.details.errName": "Enter your full name.",
   "bk.details.errEmail": "Enter a valid email address.",
   "bk.details.errPhone": "Enter a valid phone number.",
-  "bk.details.privacy": "Your details are stored only in this browser (LocalStorage) for this development version — nothing is sent anywhere.",
+  "bk.details.privacy":
+    "Your details are stored only in this browser (LocalStorage) for this development version — nothing is sent anywhere.",
   "bk.details.continue": "Review booking",
   "bk.review.title": "Review your booking",
   "bk.review.room": "Room",
@@ -70,7 +72,8 @@ export const en: Dict = {
   "bk.review.devNote": "All prices are development values calculated locally — not a live quote.",
   "bk.pay.title": "Payment simulation",
   "bk.pay.testMode": "TEST MODE — NO REAL MONEY MOVES",
-  "bk.pay.body": "This development version simulates payment outcomes locally. No card details are collected and no real transaction exists.",
+  "bk.pay.body":
+    "This development version simulates payment outcomes locally. No card details are collected and no real transaction exists.",
   "bk.pay.success": "Simulate successful payment",
   "bk.pay.fail": "Simulate failed payment",
   "bk.pay.pending": "Simulate pending payment",
@@ -79,7 +82,8 @@ export const en: Dict = {
   "bk.conf.title": "Reservation confirmation",
   "bk.conf.reference": "Reservation reference",
   "bk.conf.status": "Status",
-  "bk.conf.devNote": "This reservation exists only in this browser. It was created under development-only rules; simulated payment is not a real transaction.",
+  "bk.conf.devNote":
+    "This reservation exists only in this browser. It was created under development-only rules; simulated payment is not a real transaction.",
   "bk.conf.print": "Print confirmation",
   "bk.conf.manage": "Manage this booking",
   "bk.conf.home": "Back to home",
@@ -92,7 +96,8 @@ export const en: Dict = {
   "bk.status.refund_pending": "Refund pending",
   "bk.status.refunded": "Refunded",
   "bk.manage.title": "Manage your booking",
-  "bk.manage.lookup": "Enter your reservation reference and email to view a booking stored in this browser.",
+  "bk.manage.lookup":
+    "Enter your reservation reference and email to view a booking stored in this browser.",
   "bk.manage.reference": "Reference (e.g. SP-ABC123)",
   "bk.manage.email": "Email used at booking",
   "bk.manage.find": "Find booking",
@@ -101,14 +106,16 @@ export const en: Dict = {
   "bk.manage.cancel": "Request cancellation",
   "bk.manage.cancelled": "Reservation cancelled.",
   "bk.manage.payNow": "Go to payment simulation",
-  "bk.manage.notCancellable": "This reservation can no longer be cancelled under the configured policy.",
+  "bk.manage.notCancellable":
+    "This reservation can no longer be cancelled under the configured policy.",
   "bk.manage.payments": "Simulated payment history",
   "bk.manage.none": "No simulated payments recorded.",
   "adm.res.title": "Reservations",
   "adm.res.search": "Search reference or guest",
   "adm.res.filterStatus": "Status",
   "adm.res.all": "All",
-  "adm.res.empty": "No reservations yet. Create one through the booking flow or initialize sample data.",
+  "adm.res.empty":
+    "No reservations yet. Create one through the booking flow or initialize sample data.",
   "adm.res.detail": "Reservation detail",
   "adm.res.assign": "Assign room",
   "adm.res.unassign": "Unassign",
@@ -194,7 +201,8 @@ const ar: Dict = {
   "bk.search.errGuests": "تحقق من عدد الضيوف والغرف.",
   "bk.results.title": "الإقامات المتاحة",
   "bk.results.none": "لا توجد غرف مطابقة لهذه التواريخ والضيوف. جرّب تواريخ مختلفة.",
-  "bk.results.noInventory": "لم يتم إعداد أي غرف بعد. يمكن للمالك إضافة غرف من لوحة التحكم أو تهيئة بيانات تجريبية للاختبار.",
+  "bk.results.noInventory":
+    "لم يتم إعداد أي غرف بعد. يمكن للمالك إضافة غرف من لوحة التحكم أو تهيئة بيانات تجريبية للاختبار.",
   "bk.results.nights": "ليالٍ",
   "bk.results.perNight": "لليلة",
   "bk.results.total": "الإجمالي",
@@ -227,7 +235,8 @@ const ar: Dict = {
   "bk.details.errName": "أدخل اسمك الكامل.",
   "bk.details.errEmail": "أدخل بريدًا إلكترونيًا صحيحًا.",
   "bk.details.errPhone": "أدخل رقم هاتف صحيحًا.",
-  "bk.details.privacy": "تُحفظ بياناتك في هذا المتصفح فقط (LocalStorage) في نسخة التطوير هذه — لا يُرسل أي شيء.",
+  "bk.details.privacy":
+    "تُحفظ بياناتك في هذا المتصفح فقط (LocalStorage) في نسخة التطوير هذه — لا يُرسل أي شيء.",
   "bk.details.continue": "مراجعة الحجز",
   "bk.review.title": "راجع حجزك",
   "bk.review.room": "الغرفة",
@@ -246,7 +255,8 @@ const ar: Dict = {
   "bk.review.devNote": "جميع الأسعار قيم تطويرية تُحسب محليًا — وليست عرض أسعار مباشرًا.",
   "bk.pay.title": "محاكاة الدفع",
   "bk.pay.testMode": "وضع الاختبار — لا تتحرك أموال حقيقية",
-  "bk.pay.body": "تحاكي نسخة التطوير هذه نتائج الدفع محليًا. لا تُجمع بيانات بطاقات ولا توجد أي معاملة حقيقية.",
+  "bk.pay.body":
+    "تحاكي نسخة التطوير هذه نتائج الدفع محليًا. لا تُجمع بيانات بطاقات ولا توجد أي معاملة حقيقية.",
   "bk.pay.success": "محاكاة دفع ناجح",
   "bk.pay.fail": "محاكاة دفع فاشل",
   "bk.pay.pending": "محاكاة دفع معلق",
@@ -255,7 +265,8 @@ const ar: Dict = {
   "bk.conf.title": "تأكيد الحجز",
   "bk.conf.reference": "مرجع الحجز",
   "bk.conf.status": "الحالة",
-  "bk.conf.devNote": "هذا الحجز موجود في هذا المتصفح فقط. أُنشئ بقواعد تطويرية؛ والدفع المحاكى ليس معاملة حقيقية.",
+  "bk.conf.devNote":
+    "هذا الحجز موجود في هذا المتصفح فقط. أُنشئ بقواعد تطويرية؛ والدفع المحاكى ليس معاملة حقيقية.",
   "bk.conf.print": "طباعة التأكيد",
   "bk.conf.manage": "إدارة هذا الحجز",
   "bk.conf.home": "العودة إلى الرئيسية",
@@ -339,7 +350,8 @@ const ar: Dict = {
   "adm.dev.import": "استيراد البيانات (JSON)",
   "adm.dev.reset": "إعادة تعيين كل بيانات الحجز",
   "adm.dev.confirmReset": "سيؤدي هذا إلى حذف جميع بيانات الحجز المحلية في هذا المتصفح. متابعة؟",
-  "adm.dev.confirmSample": "سيؤدي هذا إلى استبدال بيانات الحجز الحالية بالبيانات التجريبية. متابعة؟",
+  "adm.dev.confirmSample":
+    "سيؤدي هذا إلى استبدال بيانات الحجز الحالية بالبيانات التجريبية. متابعة؟",
   "adm.dev.importOk": "تم استيراد البيانات.",
   "adm.dev.importBad": "الملف ليس بيانات حجز صالحة — لم يُستورد شيء.",
   "adm.dev.storage": "حالة التخزين",
@@ -357,7 +369,8 @@ const ar: Dict = {
 };
 
 const fr: Dict = {
-  "bk.devBanner": "Mode développement — données locales uniquement, aucune réservation ni paiement réel",
+  "bk.devBanner":
+    "Mode développement — données locales uniquement, aucune réservation ni paiement réel",
   "bk.search.title": "Trouvez votre séjour",
   "bk.search.checkIn": "Arrivée",
   "bk.search.checkOut": "Départ",
@@ -370,7 +383,8 @@ const fr: Dict = {
   "bk.search.errGuests": "Vérifiez le nombre de voyageurs et de chambres.",
   "bk.results.title": "Hébergements disponibles",
   "bk.results.none": "Aucune chambre ne correspond à ces dates. Essayez d'autres dates.",
-  "bk.results.noInventory": "Aucun inventaire configuré. Le propriétaire peut ajouter des chambres ou initialiser des données d'exemple.",
+  "bk.results.noInventory":
+    "Aucun inventaire configuré. Le propriétaire peut ajouter des chambres ou initialiser des données d'exemple.",
   "bk.results.nights": "nuits",
   "bk.results.perNight": "par nuit",
   "bk.results.total": "Total",
@@ -403,7 +417,8 @@ const fr: Dict = {
   "bk.details.errName": "Saisissez votre nom complet.",
   "bk.details.errEmail": "Saisissez une adresse e-mail valide.",
   "bk.details.errPhone": "Saisissez un numéro de téléphone valide.",
-  "bk.details.privacy": "Vos données restent dans ce navigateur (LocalStorage) pour cette version de développement — rien n'est envoyé.",
+  "bk.details.privacy":
+    "Vos données restent dans ce navigateur (LocalStorage) pour cette version de développement — rien n'est envoyé.",
   "bk.details.continue": "Vérifier la réservation",
   "bk.review.title": "Vérifiez votre réservation",
   "bk.review.room": "Chambre",
@@ -422,7 +437,8 @@ const fr: Dict = {
   "bk.review.devNote": "Tous les prix sont des valeurs de développement calculées localement.",
   "bk.pay.title": "Simulation de paiement",
   "bk.pay.testMode": "MODE TEST — AUCUN ARGENT RÉEL NE CIRCULE",
-  "bk.pay.body": "Cette version simule les paiements localement. Aucune donnée bancaire n'est collectée.",
+  "bk.pay.body":
+    "Cette version simule les paiements localement. Aucune donnée bancaire n'est collectée.",
   "bk.pay.success": "Simuler un paiement réussi",
   "bk.pay.fail": "Simuler un paiement échoué",
   "bk.pay.pending": "Simuler un paiement en attente",
@@ -431,7 +447,8 @@ const fr: Dict = {
   "bk.conf.title": "Confirmation de réservation",
   "bk.conf.reference": "Référence de réservation",
   "bk.conf.status": "Statut",
-  "bk.conf.devNote": "Cette réservation n'existe que dans ce navigateur, selon des règles de développement ; le paiement simulé n'est pas une transaction réelle.",
+  "bk.conf.devNote":
+    "Cette réservation n'existe que dans ce navigateur, selon des règles de développement ; le paiement simulé n'est pas une transaction réelle.",
   "bk.conf.print": "Imprimer la confirmation",
   "bk.conf.manage": "Gérer cette réservation",
   "bk.conf.home": "Retour à l'accueil",
@@ -444,7 +461,8 @@ const fr: Dict = {
   "bk.status.refund_pending": "Remboursement en attente",
   "bk.status.refunded": "Remboursée",
   "bk.manage.title": "Gérer votre réservation",
-  "bk.manage.lookup": "Saisissez la référence et l'e-mail pour afficher une réservation de ce navigateur.",
+  "bk.manage.lookup":
+    "Saisissez la référence et l'e-mail pour afficher une réservation de ce navigateur.",
   "bk.manage.reference": "Référence (ex. SP-ABC123)",
   "bk.manage.email": "E-mail de réservation",
   "bk.manage.find": "Rechercher",
@@ -453,14 +471,16 @@ const fr: Dict = {
   "bk.manage.cancel": "Demander l'annulation",
   "bk.manage.cancelled": "Réservation annulée.",
   "bk.manage.payNow": "Aller à la simulation de paiement",
-  "bk.manage.notCancellable": "Cette réservation ne peut plus être annulée selon la politique configurée.",
+  "bk.manage.notCancellable":
+    "Cette réservation ne peut plus être annulée selon la politique configurée.",
   "bk.manage.payments": "Historique des paiements simulés",
   "bk.manage.none": "Aucun paiement simulé.",
   "adm.res.title": "Réservations",
   "adm.res.search": "Rechercher référence ou client",
   "adm.res.filterStatus": "Statut",
   "adm.res.all": "Tous",
-  "adm.res.empty": "Aucune réservation. Créez-en une via le parcours de réservation ou initialisez des données d'exemple.",
+  "adm.res.empty":
+    "Aucune réservation. Créez-en une via le parcours de réservation ou initialisez des données d'exemple.",
   "adm.res.detail": "Détail de la réservation",
   "adm.res.assign": "Attribuer une chambre",
   "adm.res.unassign": "Retirer l'attribution",
@@ -546,7 +566,8 @@ const de: Dict = {
   "bk.search.errGuests": "Prüfen Sie Gäste- und Zimmeranzahl.",
   "bk.results.title": "Verfügbare Unterkünfte",
   "bk.results.none": "Keine Zimmer für diese Daten. Versuchen Sie andere Daten.",
-  "bk.results.noInventory": "Noch kein Inventar konfiguriert. Der Eigentümer kann Zimmer hinzufügen oder Beispieldaten initialisieren.",
+  "bk.results.noInventory":
+    "Noch kein Inventar konfiguriert. Der Eigentümer kann Zimmer hinzufügen oder Beispieldaten initialisieren.",
   "bk.results.nights": "Nächte",
   "bk.results.perNight": "pro Nacht",
   "bk.results.total": "Gesamt",
@@ -579,7 +600,8 @@ const de: Dict = {
   "bk.details.errName": "Geben Sie Ihren vollständigen Namen ein.",
   "bk.details.errEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
   "bk.details.errPhone": "Geben Sie eine gültige Telefonnummer ein.",
-  "bk.details.privacy": "Ihre Daten bleiben in dieser Entwicklungsversion nur in diesem Browser (LocalStorage) — nichts wird gesendet.",
+  "bk.details.privacy":
+    "Ihre Daten bleiben in dieser Entwicklungsversion nur in diesem Browser (LocalStorage) — nichts wird gesendet.",
   "bk.details.continue": "Buchung prüfen",
   "bk.review.title": "Prüfen Sie Ihre Buchung",
   "bk.review.room": "Zimmer",
@@ -598,7 +620,8 @@ const de: Dict = {
   "bk.review.devNote": "Alle Preise sind lokal berechnete Entwicklungswerte.",
   "bk.pay.title": "Zahlungssimulation",
   "bk.pay.testMode": "TESTMODUS — ES FLIESST KEIN ECHTES GELD",
-  "bk.pay.body": "Diese Entwicklungsversion simuliert Zahlungen lokal. Es werden keine Kartendaten erhoben.",
+  "bk.pay.body":
+    "Diese Entwicklungsversion simuliert Zahlungen lokal. Es werden keine Kartendaten erhoben.",
   "bk.pay.success": "Erfolgreiche Zahlung simulieren",
   "bk.pay.fail": "Fehlgeschlagene Zahlung simulieren",
   "bk.pay.pending": "Ausstehende Zahlung simulieren",
@@ -607,7 +630,8 @@ const de: Dict = {
   "bk.conf.title": "Buchungsbestätigung",
   "bk.conf.reference": "Buchungsreferenz",
   "bk.conf.status": "Status",
-  "bk.conf.devNote": "Diese Reservierung existiert nur in diesem Browser nach Entwicklungsregeln; simulierte Zahlung ist keine echte Transaktion.",
+  "bk.conf.devNote":
+    "Diese Reservierung existiert nur in diesem Browser nach Entwicklungsregeln; simulierte Zahlung ist keine echte Transaktion.",
   "bk.conf.print": "Bestätigung drucken",
   "bk.conf.manage": "Buchung verwalten",
   "bk.conf.home": "Zur Startseite",
@@ -629,14 +653,16 @@ const de: Dict = {
   "bk.manage.cancel": "Stornierung anfordern",
   "bk.manage.cancelled": "Reservierung storniert.",
   "bk.manage.payNow": "Zur Zahlungssimulation",
-  "bk.manage.notCancellable": "Diese Reservierung kann nach der konfigurierten Richtlinie nicht mehr storniert werden.",
+  "bk.manage.notCancellable":
+    "Diese Reservierung kann nach der konfigurierten Richtlinie nicht mehr storniert werden.",
   "bk.manage.payments": "Simulierte Zahlungshistorie",
   "bk.manage.none": "Keine simulierten Zahlungen.",
   "adm.res.title": "Reservierungen",
   "adm.res.search": "Referenz oder Gast suchen",
   "adm.res.filterStatus": "Status",
   "adm.res.all": "Alle",
-  "adm.res.empty": "Noch keine Reservierungen. Erstellen Sie eine über den Buchungsablauf oder initialisieren Sie Beispieldaten.",
+  "adm.res.empty":
+    "Noch keine Reservierungen. Erstellen Sie eine über den Buchungsablauf oder initialisieren Sie Beispieldaten.",
   "adm.res.detail": "Reservierungsdetails",
   "adm.res.assign": "Zimmer zuweisen",
   "adm.res.unassign": "Zuweisung aufheben",
@@ -691,7 +717,8 @@ const de: Dict = {
   "adm.dev.import": "Daten importieren (JSON)",
   "adm.dev.reset": "Alle Buchungsdaten zurücksetzen",
   "adm.dev.confirmReset": "Dies löscht alle lokalen Buchungsdaten in diesem Browser. Fortfahren?",
-  "adm.dev.confirmSample": "Dies ersetzt die aktuellen Daten durch den Beispieldatensatz. Fortfahren?",
+  "adm.dev.confirmSample":
+    "Dies ersetzt die aktuellen Daten durch den Beispieldatensatz. Fortfahren?",
   "adm.dev.importOk": "Daten importiert.",
   "adm.dev.importBad": "Die Datei ist ungültig — nichts wurde importiert.",
   "adm.dev.storage": "Speicherstatus",
@@ -722,7 +749,8 @@ const it: Dict = {
   "bk.search.errGuests": "Controlla il numero di ospiti e camere.",
   "bk.results.title": "Alloggi disponibili",
   "bk.results.none": "Nessuna camera per queste date. Prova date diverse.",
-  "bk.results.noInventory": "Nessun inventario configurato. Il proprietario può aggiungere camere o inizializzare dati di esempio.",
+  "bk.results.noInventory":
+    "Nessun inventario configurato. Il proprietario può aggiungere camere o inizializzare dati di esempio.",
   "bk.results.nights": "notti",
   "bk.results.perNight": "a notte",
   "bk.results.total": "Totale",
@@ -755,7 +783,8 @@ const it: Dict = {
   "bk.details.errName": "Inserisci il nome completo.",
   "bk.details.errEmail": "Inserisci un'email valida.",
   "bk.details.errPhone": "Inserisci un numero di telefono valido.",
-  "bk.details.privacy": "I tuoi dati restano solo in questo browser (LocalStorage) in questa versione di sviluppo — nulla viene inviato.",
+  "bk.details.privacy":
+    "I tuoi dati restano solo in questo browser (LocalStorage) in questa versione di sviluppo — nulla viene inviato.",
   "bk.details.continue": "Verifica prenotazione",
   "bk.review.title": "Verifica la prenotazione",
   "bk.review.room": "Camera",
@@ -774,7 +803,8 @@ const it: Dict = {
   "bk.review.devNote": "Tutti i prezzi sono valori di sviluppo calcolati localmente.",
   "bk.pay.title": "Simulazione pagamento",
   "bk.pay.testMode": "MODALITÀ TEST — NESSUN DENARO REALE VIENE MOVIMENTATO",
-  "bk.pay.body": "Questa versione simula i pagamenti localmente. Nessun dato di carta viene raccolto.",
+  "bk.pay.body":
+    "Questa versione simula i pagamenti localmente. Nessun dato di carta viene raccolto.",
   "bk.pay.success": "Simula pagamento riuscito",
   "bk.pay.fail": "Simula pagamento fallito",
   "bk.pay.pending": "Simula pagamento in sospeso",
@@ -783,7 +813,8 @@ const it: Dict = {
   "bk.conf.title": "Conferma prenotazione",
   "bk.conf.reference": "Riferimento prenotazione",
   "bk.conf.status": "Stato",
-  "bk.conf.devNote": "Questa prenotazione esiste solo in questo browser, con regole di sviluppo; il pagamento simulato non è una transazione reale.",
+  "bk.conf.devNote":
+    "Questa prenotazione esiste solo in questo browser, con regole di sviluppo; il pagamento simulato non è una transazione reale.",
   "bk.conf.print": "Stampa conferma",
   "bk.conf.manage": "Gestisci prenotazione",
   "bk.conf.home": "Torna alla home",
@@ -796,7 +827,8 @@ const it: Dict = {
   "bk.status.refund_pending": "Rimborso in sospeso",
   "bk.status.refunded": "Rimborsata",
   "bk.manage.title": "Gestisci la prenotazione",
-  "bk.manage.lookup": "Inserisci riferimento ed email per vedere una prenotazione in questo browser.",
+  "bk.manage.lookup":
+    "Inserisci riferimento ed email per vedere una prenotazione in questo browser.",
   "bk.manage.reference": "Riferimento (es. SP-ABC123)",
   "bk.manage.email": "Email usata in prenotazione",
   "bk.manage.find": "Trova prenotazione",
@@ -805,14 +837,16 @@ const it: Dict = {
   "bk.manage.cancel": "Richiedi cancellazione",
   "bk.manage.cancelled": "Prenotazione cancellata.",
   "bk.manage.payNow": "Vai alla simulazione pagamento",
-  "bk.manage.notCancellable": "Questa prenotazione non può più essere cancellata secondo la politica configurata.",
+  "bk.manage.notCancellable":
+    "Questa prenotazione non può più essere cancellata secondo la politica configurata.",
   "bk.manage.payments": "Storico pagamenti simulati",
   "bk.manage.none": "Nessun pagamento simulato.",
   "adm.res.title": "Prenotazioni",
   "adm.res.search": "Cerca riferimento o ospite",
   "adm.res.filterStatus": "Stato",
   "adm.res.all": "Tutte",
-  "adm.res.empty": "Nessuna prenotazione. Creane una dal flusso di prenotazione o inizializza dati di esempio.",
+  "adm.res.empty":
+    "Nessuna prenotazione. Creane una dal flusso di prenotazione o inizializza dati di esempio.",
   "adm.res.detail": "Dettaglio prenotazione",
   "adm.res.assign": "Assegna camera",
   "adm.res.unassign": "Rimuovi assegnazione",
@@ -898,7 +932,8 @@ const es: Dict = {
   "bk.search.errGuests": "Revisa el número de huéspedes y habitaciones.",
   "bk.results.title": "Alojamiento disponible",
   "bk.results.none": "Ninguna habitación coincide con esas fechas. Prueba otras fechas.",
-  "bk.results.noInventory": "Aún no hay inventario configurado. El propietario puede añadir habitaciones o inicializar datos de ejemplo.",
+  "bk.results.noInventory":
+    "Aún no hay inventario configurado. El propietario puede añadir habitaciones o inicializar datos de ejemplo.",
   "bk.results.nights": "noches",
   "bk.results.perNight": "por noche",
   "bk.results.total": "Total",
@@ -931,7 +966,8 @@ const es: Dict = {
   "bk.details.errName": "Introduce tu nombre completo.",
   "bk.details.errEmail": "Introduce un correo válido.",
   "bk.details.errPhone": "Introduce un teléfono válido.",
-  "bk.details.privacy": "Tus datos solo se guardan en este navegador (LocalStorage) en esta versión de desarrollo — nada se envía.",
+  "bk.details.privacy":
+    "Tus datos solo se guardan en este navegador (LocalStorage) en esta versión de desarrollo — nada se envía.",
   "bk.details.continue": "Revisar reserva",
   "bk.review.title": "Revisa tu reserva",
   "bk.review.room": "Habitación",
@@ -959,7 +995,8 @@ const es: Dict = {
   "bk.conf.title": "Confirmación de reserva",
   "bk.conf.reference": "Referencia de reserva",
   "bk.conf.status": "Estado",
-  "bk.conf.devNote": "Esta reserva solo existe en este navegador, con reglas de desarrollo; el pago simulado no es una transacción real.",
+  "bk.conf.devNote":
+    "Esta reserva solo existe en este navegador, con reglas de desarrollo; el pago simulado no es una transacción real.",
   "bk.conf.print": "Imprimir confirmación",
   "bk.conf.manage": "Gestionar reserva",
   "bk.conf.home": "Volver al inicio",
@@ -988,7 +1025,8 @@ const es: Dict = {
   "adm.res.search": "Buscar referencia o huésped",
   "adm.res.filterStatus": "Estado",
   "adm.res.all": "Todas",
-  "adm.res.empty": "Aún no hay reservas. Crea una desde el flujo de reserva o inicializa datos de ejemplo.",
+  "adm.res.empty":
+    "Aún no hay reservas. Crea una desde el flujo de reserva o inicializa datos de ejemplo.",
   "adm.res.detail": "Detalle de reserva",
   "adm.res.assign": "Asignar habitación",
   "adm.res.unassign": "Quitar asignación",
@@ -1043,7 +1081,8 @@ const es: Dict = {
   "adm.dev.import": "Importar datos (JSON)",
   "adm.dev.reset": "Restablecer todos los datos",
   "adm.dev.confirmReset": "Esto elimina todos los datos locales de este navegador. ¿Continuar?",
-  "adm.dev.confirmSample": "Esto reemplaza los datos actuales con el conjunto de ejemplo. ¿Continuar?",
+  "adm.dev.confirmSample":
+    "Esto reemplaza los datos actuales con el conjunto de ejemplo. ¿Continuar?",
   "adm.dev.importOk": "Datos importados.",
   "adm.dev.importBad": "Archivo no válido — no se importó nada.",
   "adm.dev.storage": "Estado del almacenamiento",
@@ -1061,7 +1100,8 @@ const es: Dict = {
 };
 
 const ru: Dict = {
-  "bk.devBanner": "Режим разработки — только локальные данные, без реальных бронирований и платежей",
+  "bk.devBanner":
+    "Режим разработки — только локальные данные, без реальных бронирований и платежей",
   "bk.search.title": "Найдите своё проживание",
   "bk.search.checkIn": "Заезд",
   "bk.search.checkOut": "Выезд",
@@ -1074,7 +1114,8 @@ const ru: Dict = {
   "bk.search.errGuests": "Проверьте число гостей и номеров.",
   "bk.results.title": "Доступные варианты",
   "bk.results.none": "Нет номеров на эти даты. Попробуйте другие даты.",
-  "bk.results.noInventory": "Инвентарь не настроен. Владелец может добавить номера или загрузить пример данных.",
+  "bk.results.noInventory":
+    "Инвентарь не настроен. Владелец может добавить номера или загрузить пример данных.",
   "bk.results.nights": "ночей",
   "bk.results.perNight": "за ночь",
   "bk.results.total": "Итого",
@@ -1107,7 +1148,8 @@ const ru: Dict = {
   "bk.details.errName": "Введите полное имя.",
   "bk.details.errEmail": "Введите корректный адрес почты.",
   "bk.details.errPhone": "Введите корректный телефон.",
-  "bk.details.privacy": "В этой версии данные хранятся только в этом браузере (LocalStorage) — ничего не отправляется.",
+  "bk.details.privacy":
+    "В этой версии данные хранятся только в этом браузере (LocalStorage) — ничего не отправляется.",
   "bk.details.continue": "Проверить бронь",
   "bk.review.title": "Проверьте бронирование",
   "bk.review.room": "Номер",
@@ -1135,7 +1177,8 @@ const ru: Dict = {
   "bk.conf.title": "Подтверждение бронирования",
   "bk.conf.reference": "Номер бронирования",
   "bk.conf.status": "Статус",
-  "bk.conf.devNote": "Это бронирование существует только в этом браузере по правилам разработки; симулированная оплата — не реальная транзакция.",
+  "bk.conf.devNote":
+    "Это бронирование существует только в этом браузере по правилам разработки; симулированная оплата — не реальная транзакция.",
   "bk.conf.print": "Распечатать подтверждение",
   "bk.conf.manage": "Управлять бронью",
   "bk.conf.home": "На главную",
@@ -1164,7 +1207,8 @@ const ru: Dict = {
   "adm.res.search": "Поиск по номеру или гостю",
   "adm.res.filterStatus": "Статус",
   "adm.res.all": "Все",
-  "adm.res.empty": "Бронирований пока нет. Создайте через процесс бронирования или загрузите пример данных.",
+  "adm.res.empty":
+    "Бронирований пока нет. Создайте через процесс бронирования или загрузите пример данных.",
   "adm.res.detail": "Детали бронирования",
   "adm.res.assign": "Назначить номер",
   "adm.res.unassign": "Снять назначение",
@@ -1239,29 +1283,147 @@ const ru: Dict = {
 const DICTS: Record<Lang, Dict> = { en, ar, fr, de, it, es, ru };
 
 /** Production wording: bookings live in the hotel's database and no payment is simulated. Tuple order: en, ar, fr, de, it, es, ru. */
-const PRODUCTION: Record<string, readonly [string, string, string, string, string, string, string]> = {
-  "bk.results.noInventory": ["No rooms are open for booking yet. Please contact the hotel for availability.", "مفيش غرف متاحة للحجز أونلاين لسه. تواصل مع الفندق لمعرفة التوفر.", "Aucune chambre n’est encore ouverte à la réservation. Contactez l’hôtel.", "Noch keine Zimmer online buchbar. Bitte kontaktieren Sie das Hotel.", "Nessuna camera è ancora prenotabile online. Contatta l’hotel.", "Aún no hay habitaciones disponibles en línea. Contacta con el hotel.", "Номера пока недоступны для онлайн-бронирования. Свяжитесь с отелем."],
-  "bk.details.privacy": ["Your details are sent securely to Siwa Palace and used only to manage this reservation.", "بياناتك بتتبعت بأمان لقصر سيوة وبتستخدم بس لإدارة الحجز ده.", "Vos données sont transmises en toute sécurité à Siwa Palace et servent uniquement à cette réservation.", "Ihre Daten werden sicher an Siwa Palace übermittelt und nur für diese Buchung verwendet.", "I tuoi dati vengono inviati in modo sicuro a Siwa Palace e usati solo per questa prenotazione.", "Tus datos se envían de forma segura a Siwa Palace y solo se usan para esta reserva.", "Ваши данные безопасно передаются Siwa Palace и используются только для этого бронирования."],
-  "bk.review.devNote": ["Prices are calculated by the hotel's booking system and frozen when you send the request.", "الأسعار بيحسبها نظام حجز الفندق وبتتثبت لما تبعت الطلب.", "Les prix sont calculés par le système de l’hôtel et figés à l’envoi de la demande.", "Preise berechnet das Buchungssystem des Hotels; sie werden beim Absenden festgeschrieben.", "I prezzi sono calcolati dal sistema dell’hotel e bloccati all’invio.", "Los precios los calcula el sistema del hotel y se fijan al enviar la solicitud.", "Цены рассчитывает система отеля и фиксирует при отправке запроса."],
+const PRODUCTION: Record<
+  string,
+  readonly [string, string, string, string, string, string, string]
+> = {
+  "bk.results.noInventory": [
+    "No rooms are open for booking yet. Please contact the hotel for availability.",
+    "مفيش غرف متاحة للحجز أونلاين لسه. تواصل مع الفندق لمعرفة التوفر.",
+    "Aucune chambre n’est encore ouverte à la réservation. Contactez l’hôtel.",
+    "Noch keine Zimmer online buchbar. Bitte kontaktieren Sie das Hotel.",
+    "Nessuna camera è ancora prenotabile online. Contatta l’hotel.",
+    "Aún no hay habitaciones disponibles en línea. Contacta con el hotel.",
+    "Номера пока недоступны для онлайн-бронирования. Свяжитесь с отелем.",
+  ],
+  "bk.details.privacy": [
+    "Your details are sent securely to Siwa Palace and used only to manage this reservation.",
+    "بياناتك بتتبعت بأمان لقصر سيوة وبتستخدم بس لإدارة الحجز ده.",
+    "Vos données sont transmises en toute sécurité à Siwa Palace et servent uniquement à cette réservation.",
+    "Ihre Daten werden sicher an Siwa Palace übermittelt und nur für diese Buchung verwendet.",
+    "I tuoi dati vengono inviati in modo sicuro a Siwa Palace e usati solo per questa prenotazione.",
+    "Tus datos se envían de forma segura a Siwa Palace y solo se usan para esta reserva.",
+    "Ваши данные безопасно передаются Siwa Palace и используются только для этого бронирования.",
+  ],
+  "bk.review.devNote": [
+    "Prices are calculated by the hotel's booking system and frozen when you send the request.",
+    "الأسعار بيحسبها نظام حجز الفندق وبتتثبت لما تبعت الطلب.",
+    "Les prix sont calculés par le système de l’hôtel et figés à l’envoi de la demande.",
+    "Preise berechnet das Buchungssystem des Hotels; sie werden beim Absenden festgeschrieben.",
+    "I prezzi sono calcolati dal sistema dell’hotel e bloccati all’invio.",
+    "Los precios los calcula el sistema del hotel y se fijan al enviar la solicitud.",
+    "Цены рассчитывает система отеля и фиксирует при отправке запроса.",
+  ],
   "bk.pay.title": ["Payment", "الدفع", "Paiement", "Zahlung", "Pagamento", "Pago", "Оплата"],
-  "bk.conf.devNote": ["Online payment is not available yet. Any amount due is paid at the property or as arranged with the hotel.", "الدفع الإلكتروني مش متاح لسه. أي مبلغ مستحق بيتدفع في الفندق أو حسب الاتفاق.", "Le paiement en ligne n’est pas encore disponible. Le montant dû se règle sur place ou selon accord.", "Online-Zahlung ist noch nicht verfügbar. Fällige Beträge werden vor Ort oder nach Absprache bezahlt.", "Il pagamento online non è ancora disponibile. L’importo dovuto si paga in struttura o come concordato.", "El pago en línea aún no está disponible. El importe se paga en el alojamiento o según lo acordado.", "Онлайн-оплата пока недоступна. Оплата производится в отеле или по договорённости."],
-  "bk.manage.lookup": ["Enter your reservation reference and the email used for the booking.", "اكتب رقم الحجز والإيميل اللي استخدمته في الحجز.", "Saisissez votre référence et l’e-mail utilisé pour la réservation.", "Geben Sie Ihre Buchungsreferenz und die verwendete E-Mail ein.", "Inserisci il riferimento e l’email usata per la prenotazione.", "Introduce tu referencia y el correo usado en la reserva.", "Введите номер брони и e-mail, указанный при бронировании."],
-  "bk.manage.notFound": ["No booking matches that reference and email.", "مفيش حجز بالرقم والإيميل دول.", "Aucune réservation ne correspond à cette référence et cet e-mail.", "Keine Buchung mit dieser Referenz und E-Mail gefunden.", "Nessuna prenotazione corrisponde a riferimento ed email.", "Ninguna reserva coincide con esa referencia y correo.", "Бронирование с таким номером и e-mail не найдено."],
-  "bk.manage.localOnly": ["Your booking is stored securely by the hotel and can be viewed from any device.", "حجزك محفوظ بأمان عند الفندق وتقدر تشوفه من أي جهاز.", "Votre réservation est conservée par l’hôtel et consultable depuis tout appareil.", "Ihre Buchung wird vom Hotel gespeichert und ist auf jedem Gerät abrufbar.", "La prenotazione è conservata dall’hotel e visibile da qualsiasi dispositivo.", "Tu reserva queda guardada en el hotel y puedes verla desde cualquier dispositivo.", "Бронирование хранится в отеле и доступно с любого устройства."],
-  "bk.manage.payments": ["Payments", "المدفوعات", "Paiements", "Zahlungen", "Pagamenti", "Pagos", "Платежи"],
-  "bk.manage.none": ["No payments recorded yet.", "مفيش مدفوعات مسجلة لسه.", "Aucun paiement enregistré.", "Noch keine Zahlungen erfasst.", "Nessun pagamento registrato.", "Aún no hay pagos registrados.", "Платежей пока нет."],
-  "adm.res.empty": ["No bookings yet", "لا توجد حجوزات بعد", "Aucune réservation pour l’instant", "Noch keine Buchungen", "Nessuna prenotazione", "Aún no hay reservas", "Бронирований пока нет"],
+  "bk.conf.devNote": [
+    "Online payment is not available yet. Any amount due is paid at the property or as arranged with the hotel.",
+    "الدفع الإلكتروني مش متاح لسه. أي مبلغ مستحق بيتدفع في الفندق أو حسب الاتفاق.",
+    "Le paiement en ligne n’est pas encore disponible. Le montant dû se règle sur place ou selon accord.",
+    "Online-Zahlung ist noch nicht verfügbar. Fällige Beträge werden vor Ort oder nach Absprache bezahlt.",
+    "Il pagamento online non è ancora disponibile. L’importo dovuto si paga in struttura o come concordato.",
+    "El pago en línea aún no está disponible. El importe se paga en el alojamiento o según lo acordado.",
+    "Онлайн-оплата пока недоступна. Оплата производится в отеле или по договорённости.",
+  ],
+  "bk.manage.lookup": [
+    "Enter your reservation reference and the email used for the booking.",
+    "اكتب رقم الحجز والإيميل اللي استخدمته في الحجز.",
+    "Saisissez votre référence et l’e-mail utilisé pour la réservation.",
+    "Geben Sie Ihre Buchungsreferenz und die verwendete E-Mail ein.",
+    "Inserisci il riferimento e l’email usata per la prenotazione.",
+    "Introduce tu referencia y el correo usado en la reserva.",
+    "Введите номер брони и e-mail, указанный при бронировании.",
+  ],
+  "bk.manage.notFound": [
+    "No booking matches that reference and email.",
+    "مفيش حجز بالرقم والإيميل دول.",
+    "Aucune réservation ne correspond à cette référence et cet e-mail.",
+    "Keine Buchung mit dieser Referenz und E-Mail gefunden.",
+    "Nessuna prenotazione corrisponde a riferimento ed email.",
+    "Ninguna reserva coincide con esa referencia y correo.",
+    "Бронирование с таким номером и e-mail не найдено.",
+  ],
+  "bk.manage.localOnly": [
+    "Your booking is stored securely by the hotel and can be viewed from any device.",
+    "حجزك محفوظ بأمان عند الفندق وتقدر تشوفه من أي جهاز.",
+    "Votre réservation est conservée par l’hôtel et consultable depuis tout appareil.",
+    "Ihre Buchung wird vom Hotel gespeichert und ist auf jedem Gerät abrufbar.",
+    "La prenotazione è conservata dall’hotel e visibile da qualsiasi dispositivo.",
+    "Tu reserva queda guardada en el hotel y puedes verla desde cualquier dispositivo.",
+    "Бронирование хранится в отеле и доступно с любого устройства.",
+  ],
+  "bk.manage.payments": [
+    "Payments",
+    "المدفوعات",
+    "Paiements",
+    "Zahlungen",
+    "Pagamenti",
+    "Pagos",
+    "Платежи",
+  ],
+  "bk.manage.none": [
+    "No payments recorded yet.",
+    "مفيش مدفوعات مسجلة لسه.",
+    "Aucun paiement enregistré.",
+    "Noch keine Zahlungen erfasst.",
+    "Nessun pagamento registrato.",
+    "Aún no hay pagos registrados.",
+    "Платежей пока нет.",
+  ],
+  "adm.res.empty": [
+    "No bookings yet",
+    "لا توجد حجوزات بعد",
+    "Aucune réservation pour l’instant",
+    "Noch keine Buchungen",
+    "Nessuna prenotazione",
+    "Aún no hay reservas",
+    "Бронирований пока нет",
+  ],
   "adm.res.paid": ["Paid", "المدفوع", "Payé", "Bezahlt", "Pagato", "Pagado", "Оплачено"],
-  "adm.pay.title": ["Payments", "المدفوعات", "Paiements", "Zahlungen", "Pagamenti", "Pagos", "Платежи"],
-  "adm.pay.empty": ["No financial transactions", "لا توجد معاملات مالية", "Aucune transaction financière", "Keine Finanztransaktionen", "Nessuna transazione finanziaria", "No hay transacciones financieras", "Нет финансовых операций"],
-  "adm.dash.simPaid": ["Payments received", "المدفوعات المستلمة", "Paiements reçus", "Erhaltene Zahlungen", "Pagamenti ricevuti", "Pagos recibidos", "Полученные платежи"],
-  "common.money.devNote": ["Converted prices use the hotel's configured display rates — not live exchange quotes.", "الأسعار المحوّلة بتستخدم أسعار العرض اللي حددها الفندق — مش أسعار صرف لحظية.", "Les prix convertis utilisent les taux d’affichage de l’hôtel — pas des cours en direct.", "Umgerechnete Preise nutzen die Anzeigekurse des Hotels — keine Live-Kurse.", "I prezzi convertiti usano i tassi di visualizzazione dell’hotel — non quotazioni in tempo reale.", "Los precios convertidos usan las tasas de visualización del hotel — no cotizaciones en vivo.", "Пересчитанные цены используют курсы отеля, а не текущие биржевые."],
+  "adm.pay.title": [
+    "Payments",
+    "المدفوعات",
+    "Paiements",
+    "Zahlungen",
+    "Pagamenti",
+    "Pagos",
+    "Платежи",
+  ],
+  "adm.pay.empty": [
+    "No financial transactions",
+    "لا توجد معاملات مالية",
+    "Aucune transaction financière",
+    "Keine Finanztransaktionen",
+    "Nessuna transazione finanziaria",
+    "No hay transacciones financieras",
+    "Нет финансовых операций",
+  ],
+  "adm.dash.simPaid": [
+    "Payments received",
+    "المدفوعات المستلمة",
+    "Paiements reçus",
+    "Erhaltene Zahlungen",
+    "Pagamenti ricevuti",
+    "Pagos recibidos",
+    "Полученные платежи",
+  ],
+  "common.money.devNote": [
+    "Converted prices use the hotel's configured display rates — not live exchange quotes.",
+    "الأسعار المحوّلة بتستخدم أسعار العرض اللي حددها الفندق — مش أسعار صرف لحظية.",
+    "Les prix convertis utilisent les taux d’affichage de l’hôtel — pas des cours en direct.",
+    "Umgerechnete Preise nutzen die Anzeigekurse des Hotels — keine Live-Kurse.",
+    "I prezzi convertiti usano i tassi di visualizzazione dell’hotel — non quotazioni in tempo reale.",
+    "Los precios convertidos usan las tasas de visualización del hotel — no cotizaciones en vivo.",
+    "Пересчитанные цены используют курсы отеля, а не текущие биржевые.",
+  ],
 };
-const ORDER: Lang[] = ['en', 'ar', 'fr', 'de', 'it', 'es', 'ru'];
-for (const [key, row] of Object.entries(PRODUCTION)) ORDER.forEach((lang, i) => { DICTS[lang][key] = row[i]!; });
+const ORDER: Lang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
+for (const [key, row] of Object.entries(PRODUCTION))
+  ORDER.forEach((lang, i) => {
+    DICTS[lang][key] = row[i]!;
+  });
 
 export function bookingCopy(lang: SiteLang, key: string): string {
-  return localize(lang, (base) => DICTS[base][key] ?? '');
+  return localize(lang, (base) => DICTS[base][key] ?? "");
 }
 
 export function useBc(): (key: string) => string {
@@ -1271,8 +1433,10 @@ export function useBc(): (key: string) => string {
 
 /** Format actual minor units, without converting or rounding away cents. */
 export function formatMinor(minor: number, lang: SiteLang, currency = "EGP"): string {
-  return new Intl.NumberFormat(
-    intlLocale(lang),
-    { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 },
-  ).format(minor / 100);
+  return new Intl.NumberFormat(intlLocale(lang), {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
 }

@@ -1,4 +1,5 @@
 # Production readiness (owner's master directive)
+
 - [ ] Expand Siwa Oasis into a researched guide covering all 13 requested places in four categories, with real attributed photographs, visitor advice and sources.
 - [x] Audit: dashboard was public, all data lived in each browser, payments simulated, sample bookings seeded.
 - [x] Database on the owner's Supabase with RLS on every table; triggers for frozen prices, status rules, double-booking, refunds, audit history.
@@ -27,6 +28,7 @@
 - [x] Arabic training catalog + full status report (PDF).
 
 # Full end-to-end QA (owner request)
+
 - [x] Temporary QA admin/staff/guest accounts; QA data clearly labelled "QA test" and KEPT afterwards (owner asked not to delete it)
 - [x] Dashboard: room types, rooms, rates, photos, gallery, settings text, users, blocks
 - [x] Bookings: staff-created, confirm, reschedule, payment, cancel; guest view; public search

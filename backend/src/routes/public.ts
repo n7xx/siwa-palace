@@ -29,7 +29,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
           WHERE status = 'published' ORDER BY sort_order, id`,
       ),
       ctx.pool.query(
-        `SELECT id, url, type, category, caption, alt, sort_order, is_placeholder
+        `SELECT id, url, storage_object_id, type, category, caption, alt,
+                sort_order, is_placeholder
            FROM gallery_items WHERE visible = true ORDER BY sort_order, id`,
       ),
       ctx.pool.query(
@@ -42,7 +43,14 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     return {
       content: content.rows,
       faqs: faqs.rows,
-      gallery: gallery.rows,
+      // Stored media is private: visible gallery rows get a fresh
+      // short-lived signed URL per response, never a permanent link.
+      gallery: gallery.rows.map((item: Record<string, unknown>) => ({
+        ...item,
+        url: item.storage_object_id
+          ? ctx.storage.signPath(String(item.storage_object_id))
+          : ctx.storage.resolvePublicUrl(item.url),
+      })),
       settings: settings.rows[0] ?? null,
     };
   });
@@ -57,11 +65,20 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
               deposit_percent, min_nights, max_nights, seasonal_rates
          FROM rate_plans WHERE active = true ORDER BY id`,
     );
+    const settings = await ctx.pool.query(
+      `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
+              hold_minutes, check_in_time, check_out_time, contact_email, contact_phone
+         FROM booking_settings WHERE id = true`,
+    );
     return {
       categories: categories.rows.map((category) => ({
         ...category,
+        photos: Array.isArray(category.photos)
+          ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
+          : category.photos,
         ratePlans: plans.rows.filter((plan) => plan.category_id === category.id),
       })),
+      bookingSettings: settings.rows[0] ?? null,
     };
   });
 
@@ -99,12 +116,5 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     return reply
       .code(inserted.rows[0] ? 201 : 200)
       .send({ ok: true, id: inserted.rows[0]?.id ?? null });
-  });
-
-  // Booking creation (pricing, availability, holds, captcha) is not ported in
-  // this phase. The boundary is explicit instead of a silent 404 or a
-  // half-implemented write path.
-  app.post("/api/public/reservations", async (_req, reply) => {
-    return deny(reply, 501, "booking_creation_not_implemented");
   });
 }

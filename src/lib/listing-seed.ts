@@ -1,13 +1,13 @@
-import type { BookingData } from './booking/types';
-import type { StoreData } from './types';
+import type { BookingData } from "./booking/types";
+import type { StoreData } from "./types";
 
 export const LISTING_SEED_TABLES = [
-  'room_categories',
-  'site_content',
-  'faqs',
-  'gallery_items',
-  'site_settings',
-  'booking_settings',
+  "room_categories",
+  "site_content",
+  "faqs",
+  "gallery_items",
+  "site_settings",
+  "booking_settings",
 ] as const;
 
 export type ListingSeedTable = (typeof LISTING_SEED_TABLES)[number];
@@ -28,15 +28,15 @@ export function assertListingSeedAllowed(
   const populated = LISTING_SEED_TABLES.filter((table) => (existingCounts[table] ?? 0) > 0);
   if (populated.length > 0 && !allowExisting) {
     throw new Error(
-      `Refusing to seed: ${populated.join(', ')} already contain rows. ` +
-        'Re-running could resurrect records the owner deleted. ' +
-        'Set SEED_LISTING_ALLOW_EXISTING=1 only if recreating missing seeded rows is intended.',
+      `Refusing to seed: ${populated.join(", ")} already contain rows. ` +
+        "Re-running could resurrect records the owner deleted. " +
+        "Set SEED_LISTING_ALLOW_EXISTING=1 only if recreating missing seeded rows is intended.",
     );
   }
 }
 
 export function listingSeedAllowExisting(value: string | undefined): boolean {
-  return value === '1';
+  return value === "1";
 }
 
 /** Row payloads for the one-time listing seed; placeholder flags are factual. */

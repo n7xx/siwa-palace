@@ -70,19 +70,19 @@ contains variable names only, no values.
 
 Variables the code reads today:
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | Browser (build time) | Supabase project URL for the browser client |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser (build time) | Publishable (anon) key, safe only because RLS enforces access |
-| `VITE_SITE_URL` | Browser (build time) | Public site origin for social/OG image URLs; set it to your own domain before a production build |
-| `SUPABASE_URL` | Server only | Supabase project URL for server functions |
-| `SUPABASE_PUBLISHABLE_KEY` | Server only | Publishable key used by server-side auth middleware |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only, secret | Service-role key. Bypasses RLS. Never expose to the browser, never commit |
-| `PUBLIC_SITE_URL` | Server only | Public origin used in outgoing email links |
-| `TURNSTILE_SITE_KEY` | Server only | Cloudflare Turnstile site key. Booking/contact submissions are refused (fail-closed) until both Turnstile keys are set |
-| `TURNSTILE_SECRET_KEY` | Server only, secret | Cloudflare Turnstile secret key |
-| `RESEND_API_KEY` | Server only, secret | Resend API key for sending queued email |
-| `EMAIL_FROM` | Server only | Sender address for outgoing email |
+| Variable                        | Where                | Purpose                                                                                                                |
+| ------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | Browser (build time) | Supabase project URL for the browser client                                                                            |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser (build time) | Publishable (anon) key, safe only because RLS enforces access                                                          |
+| `VITE_SITE_URL`                 | Browser (build time) | Public site origin for social/OG image URLs; set it to your own domain before a production build                       |
+| `SUPABASE_URL`                  | Server only          | Supabase project URL for server functions                                                                              |
+| `SUPABASE_PUBLISHABLE_KEY`      | Server only          | Publishable key used by server-side auth middleware                                                                    |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server only, secret  | Service-role key. Bypasses RLS. Never expose to the browser, never commit                                              |
+| `PUBLIC_SITE_URL`               | Server only          | Public origin used in outgoing email links                                                                             |
+| `TURNSTILE_SITE_KEY`            | Server only          | Cloudflare Turnstile site key. Booking/contact submissions are refused (fail-closed) until both Turnstile keys are set |
+| `TURNSTILE_SECRET_KEY`          | Server only, secret  | Cloudflare Turnstile secret key                                                                                        |
+| `RESEND_API_KEY`                | Server only, secret  | Resend API key for sending queued email                                                                                |
+| `EMAIL_FROM`                    | Server only          | Sender address for outgoing email                                                                                      |
 
 Rules:
 

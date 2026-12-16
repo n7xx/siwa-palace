@@ -9,18 +9,41 @@ import { Button } from "@/components/ui/button";
 import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
 import { roomPreferenceCategory, roomReferencePhotos } from "@/lib/room-reference-media";
 import { formatMoney } from "@/lib/currency";
-import { RoomTypeAvailability, RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
-import { listedRoom, listingPhoto } from '@/lib/booking-listing';
-import { importedText, listingRecord, listingValue, useListingCopy } from '@/lib/booking-listing-copy';
+import {
+  RoomTypeAvailability,
+  RoomAvailabilityCalendar,
+} from "@/components/booking/RoomAvailabilityCalendar";
+import { listedRoom, listingPhoto } from "@/lib/booking-listing";
+import {
+  importedText,
+  listingRecord,
+  listingValue,
+  useListingCopy,
+} from "@/lib/booking-listing-copy";
 
 export const Route = createFileRoute("/rooms/$roomId")({
   head: ({ params }) => ({
     meta: [
       ...brandImageMetadata(),
-      { title: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? 'rooms').en : 'Room'} — Siwa Palace, Siwa Oasis` },
-      { name: "description", content: listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.description ?? 'roomNote').en : "Room details at Siwa Palace. Confirm availability and rates with the hotel." },
-      { property: "og:title", content: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? 'rooms').en : 'Room'} — Siwa Palace` },
-      { property: "og:description", content: listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.description ?? 'roomNote').en : "Room details at Siwa Palace, Siwa Oasis." },
+      {
+        title: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace, Siwa Oasis`,
+      },
+      {
+        name: "description",
+        content: listedRoom(params.roomId)
+          ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
+          : "Room details at Siwa Palace. Confirm availability and rates with the hotel.",
+      },
+      {
+        property: "og:title",
+        content: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace`,
+      },
+      {
+        property: "og:description",
+        content: listedRoom(params.roomId)
+          ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
+          : "Room details at Siwa Palace, Siwa Oasis.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -40,37 +63,125 @@ function RoomDetail() {
   const specification = listedRoom(roomId);
 
   if (room && specification) {
-    const gallery = room.images.filter(photo=>photo.url&&!photo.isPlaceholder);
-    const cover = gallery.find(photo=>photo.url===listingPhoto(specification.coverId));
-    const ordered = cover ? [cover,...gallery.filter(photo=>photo!==cover)] : gallery;
+    const gallery = room.images.filter((photo) => photo.url && !photo.isPlaceholder);
+    const cover = gallery.find((photo) => photo.url === listingPhoto(specification.coverId));
+    const ordered = cover ? [cover, ...gallery.filter((photo) => photo !== cover)] : gallery;
     const photos = ordered.length > 0 ? ordered : roomReferencePhotos(room.category);
-    return <PageShell><div className="mx-auto max-w-7xl px-5 py-12 lg:px-8"><Button asChild variant="link" className="px-0"><Link to="/rooms">← {c('stay.back')}</Link></Button><div className="mt-8 grid items-start gap-10 lg:grid-cols-12"><div className="min-w-0 lg:col-span-8"><RoomPhotoGallery photos={photos} illustrative={ordered.length === 0} /></div><div className="lg:sticky lg:top-28 lg:col-span-4"><p className="section-eyebrow">{l('name')}</p><h1 className="mt-3 font-display text-4xl sm:text-5xl">{importedText(room.name,lang)}</h1><p className="mt-5 text-copper">{l(specification.beds===2?'twoBeds':'threeBeds')}</p><p className="mt-3 text-sm text-muted-foreground">{specification.areaM2 ? <>{l('area')} · {specification.areaM2} m²</> : l('areaUnknown')}</p><p className="mt-6 leading-relaxed text-muted-foreground">{importedText(room.description,lang)}</p><h2 className="mt-8 border-t border-border pt-5 text-lg font-medium">{c('stay.amenities')}</h2><ul className="mt-4 space-y-3 text-sm">{room.amenities.map(amenity=><li key={amenity} className="border-b border-border pb-3">{importedText({en:amenity},lang)||ui(amenity)}</li>)}</ul><p className="mt-5 text-xs leading-relaxed text-muted-foreground">{l('roomNote')}</p>{specification.key.startsWith('deluxe')&&<p className="mt-3 text-xs leading-relaxed text-muted-foreground">{l('capacityNote')}</p>}<Button asChild variant="hospitality" className="mt-6 h-auto min-h-14 w-full whitespace-normal py-4 text-base"><Link to="/book">{c('nav.enquire')}</Link></Button><Button asChild variant="outline" className="mt-3 h-auto min-h-11 w-full whitespace-normal py-2.5"><Link to="/contact">{c('nav.contact')}</Link></Button><p className="mt-4 text-xs leading-relaxed text-muted-foreground">{l('ratesNote')}</p></div></div></div></PageShell>;
+    return (
+      <PageShell>
+        <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+          <Button asChild variant="link" className="px-0">
+            <Link to="/rooms">← {c("stay.back")}</Link>
+          </Button>
+          <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-8">
+              <RoomPhotoGallery photos={photos} illustrative={ordered.length === 0} />
+            </div>
+            <div className="lg:sticky lg:top-28 lg:col-span-4">
+              <p className="section-eyebrow">{l("name")}</p>
+              <h1 className="mt-3 font-display text-4xl sm:text-5xl">
+                {importedText(room.name, lang)}
+              </h1>
+              <p className="mt-5 text-copper">
+                {l(specification.beds === 2 ? "twoBeds" : "threeBeds")}
+              </p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {specification.areaM2 ? (
+                  <>
+                    {l("area")} · {specification.areaM2} m²
+                  </>
+                ) : (
+                  l("areaUnknown")
+                )}
+              </p>
+              <p className="mt-6 leading-relaxed text-muted-foreground">
+                {importedText(room.description, lang)}
+              </p>
+              <h2 className="mt-8 border-t border-border pt-5 text-lg font-medium">
+                {c("stay.amenities")}
+              </h2>
+              <ul className="mt-4 space-y-3 text-sm">
+                {room.amenities.map((amenity) => (
+                  <li key={amenity} className="border-b border-border pb-3">
+                    {importedText({ en: amenity }, lang) || ui(amenity)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{l("roomNote")}</p>
+              {specification.key.startsWith("deluxe") && (
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                  {l("capacityNote")}
+                </p>
+              )}
+              <Button
+                asChild
+                variant="hospitality"
+                className="mt-6 h-auto min-h-14 w-full whitespace-normal py-4 text-base"
+              >
+                <Link to="/book">{c("nav.enquire")}</Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="mt-3 h-auto min-h-11 w-full whitespace-normal py-2.5"
+              >
+                <Link to="/contact">{c("nav.contact")}</Link>
+              </Button>
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{l("ratesNote")}</p>
+            </div>
+          </div>
+        </div>
+      </PageShell>
+    );
   }
 
   if (!room && preference) {
-    return <PageShell>
-      <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <Link to="/rooms" className="text-sm text-muted-foreground hover:text-copper">← {c("stay.back")}</Link>
-        <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-8"><RoomPhotoGallery photos={roomReferencePhotos(preference)} illustrative /></div>
-          <div className="lg:sticky lg:top-28 lg:col-span-4">
-            <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
-            <h1 className="mt-3 font-display text-4xl sm:text-5xl">{c(`room.${preference}`)}</h1>
-            <p className="mt-6 leading-relaxed text-muted-foreground">{c("room.preferenceNote")}</p>
-            <h2 className="mt-8 border-t border-border pt-6 text-lg font-medium">{c("room.confirm")}</h2>
-            <ul className="mt-4 space-y-4 text-sm text-muted-foreground">{(["room.layout", "stay.amenities", "search.note"] as const).map(key => <li key={key} className="border-b border-border pb-4">{c(key)}</li>)}</ul>
-            <RoomTypeAvailability capacity={preference === "single" ? 1 : preference === "double" ? 2 : 3} />
+    return (
+      <PageShell>
+        <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+          <Link to="/rooms" className="text-sm text-muted-foreground hover:text-copper">
+            ← {c("stay.back")}
+          </Link>
+          <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-8">
+              <RoomPhotoGallery photos={roomReferencePhotos(preference)} illustrative />
+            </div>
+            <div className="lg:sticky lg:top-28 lg:col-span-4">
+              <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
+              <h1 className="mt-3 font-display text-4xl sm:text-5xl">{c(`room.${preference}`)}</h1>
+              <p className="mt-6 leading-relaxed text-muted-foreground">
+                {c("room.preferenceNote")}
+              </p>
+              <h2 className="mt-8 border-t border-border pt-6 text-lg font-medium">
+                {c("room.confirm")}
+              </h2>
+              <ul className="mt-4 space-y-4 text-sm text-muted-foreground">
+                {(["room.layout", "stay.amenities", "search.note"] as const).map((key) => (
+                  <li key={key} className="border-b border-border pb-4">
+                    {c(key)}
+                  </li>
+                ))}
+              </ul>
+              <RoomTypeAvailability
+                capacity={preference === "single" ? 1 : preference === "double" ? 2 : 3}
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </PageShell>;
+      </PageShell>
+    );
   }
   if (!room) {
     return (
       <PageShell>
         <div className="mx-auto max-w-3xl px-5 py-32 text-center">
           <h1 className="font-display text-4xl">{c("stay.notFound")}</h1>
-          <Link to="/rooms" className="mt-8 inline-block border-b border-copper pb-1 text-sm uppercase tracking-[0.16em]">{c("stay.back")}</Link>
+          <Link
+            to="/rooms"
+            className="mt-8 inline-block border-b border-copper pb-1 text-sm uppercase tracking-[0.16em]"
+          >
+            {c("stay.back")}
+          </Link>
         </div>
       </PageShell>
     );
@@ -81,31 +192,56 @@ function RoomDetail() {
   return (
     <PageShell>
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <Link to="/rooms" className="text-xs uppercase tracking-[0.16em] text-muted-foreground hover:text-copper">← {c("stay.back")}</Link>
+        <Link
+          to="/rooms"
+          className="text-xs uppercase tracking-[0.16em] text-muted-foreground hover:text-copper"
+        >
+          ← {c("stay.back")}
+        </Link>
         <div className="mt-8 grid gap-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
             <RoomPhotoGallery key={room.id} photos={photos} illustrative={imgs.length === 0} />
           </div>
           <div className="lg:col-span-5">
-            <p className="text-sm text-copper">{c(`room.${room.category}`)} · {c("stay.sleeps")} {room.capacity}</p>
+            <p className="text-sm text-copper">
+              {c(`room.${room.category}`)} · {c("stay.sleeps")} {room.capacity}
+            </p>
             <h1 className="mt-3 font-display text-5xl">{pick(room.name, lang)}</h1>
-            <p className="mt-6 text-lg leading-relaxed text-foreground/80">{pick(room.description, lang)}</p>
+            <p className="mt-6 text-lg leading-relaxed text-foreground/80">
+              {pick(room.description, lang)}
+            </p>
             {room.amenities.length > 0 && (
               <>
-                <h2 className="mt-10 text-xs uppercase tracking-[0.24em] text-muted-foreground">{c("stay.amenities")}</h2>
-                <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">{room.amenities.map((a) => <li key={a} className="border-b border-border py-2">{ui(a)}</li>)}</ul>
+                <h2 className="mt-10 text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  {c("stay.amenities")}
+                </h2>
+                <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                  {room.amenities.map((a) => (
+                    <li key={a} className="border-b border-border py-2">
+                      {ui(a)}
+                    </li>
+                  ))}
+                </ul>
               </>
             )}
             {room.baseRateEGP > 0 && (
               <div className="mt-10">
-                <p><span className="text-muted-foreground">{c("stay.from")} </span>
-                  <span className="font-display text-3xl">{formatMoney(room.baseRateEGP, currency, data.settings.demoRates, lang)}</span>
-                  <span className="text-muted-foreground"> {c("stay.perNight")}</span></p>
+                <p>
+                  <span className="text-muted-foreground">{c("stay.from")} </span>
+                  <span className="font-display text-3xl">
+                    {formatMoney(room.baseRateEGP, currency, data.settings.demoRates, lang)}
+                  </span>
+                  <span className="text-muted-foreground"> {c("stay.perNight")}</span>
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">{c("stay.rateNote")}</p>
               </div>
             )}
             <RoomAvailabilityCalendar categoryId={room.id} />
-            <Button asChild variant="hospitality" className="mt-6 h-14 w-full text-base"><Link to="/book" search={{ roomId: room.id }}>{c("stay.request")}</Link></Button>
+            <Button asChild variant="hospitality" className="mt-6 h-14 w-full text-base">
+              <Link to="/book" search={{ roomId: room.id }}>
+                {c("stay.request")}
+              </Link>
+            </Button>
           </div>
         </div>
       </div>

@@ -67,7 +67,13 @@ const EXACT_ROUTES = new Set([
   "GET /api/public/site",
   "GET /api/public/rooms",
   "POST /api/public/contact",
+  "POST /api/public/quote",
+  "GET /api/public/availability",
+  "POST /api/public/holds",
   "POST /api/public/reservations",
+  "POST /api/public/reservations/lookup",
+  "POST /api/public/reservations/cancel",
+  "GET /api/public/events",
   "GET /api/me",
   "PATCH /api/me/profile",
   "GET /api/me/reservations",
@@ -76,10 +82,39 @@ const EXACT_ROUTES = new Set([
   "POST /api/bootstrap/claim",
   "POST /api/invitations/accept",
   "POST /api/admin/invitations",
+  "GET /api/admin/invitations",
   "POST /api/admin/roles/revoke",
   "GET /api/admin/reservations",
+  "POST /api/admin/reservations",
   "GET /api/admin/contact-messages",
+  "GET /api/admin/dashboard",
+  "GET /api/admin/users",
+  "GET /api/admin/audit-events",
+  "GET /api/admin/events",
+  "GET /api/admin/payments",
+  "POST /api/admin/payments",
+  "GET /api/admin/storage/objects",
+  "POST /api/admin/storage/objects",
 ]);
+
+/** Admin CRUD resources (backend/src/routes/admin-crud.ts). */
+const CRUD_RESOURCES = [
+  "room-categories",
+  "physical-rooms",
+  "rate-plans",
+  "inventory-blocks",
+  "site-content",
+  "faqs",
+  "gallery-items",
+] as const;
+for (const resource of CRUD_RESOURCES) {
+  EXACT_ROUTES.add(`GET /api/admin/${resource}`);
+  EXACT_ROUTES.add(`POST /api/admin/${resource}`);
+}
+for (const settings of ["booking-settings", "site-settings", "notification-settings"]) {
+  EXACT_ROUTES.add(`GET /api/admin/${settings}`);
+  EXACT_ROUTES.add(`PATCH /api/admin/${settings}`);
+}
 
 /** Parameterized backend routes; ids are restricted to a safe charset. */
 const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
@@ -87,7 +122,36 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+\/status$/ },
+  { method: "POST", pattern: /^\/api\/public\/holds\/[A-Za-z0-9_-]+\/release$/ },
+  { method: "GET", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },
+  { method: "GET", pattern: /^\/api\/admin\/payments\/[A-Za-z0-9_-]+$/ },
+  { method: "PATCH", pattern: /^\/api\/admin\/payments\/[A-Za-z0-9_-]+$/ },
+  { method: "GET", pattern: /^\/api\/admin\/storage\/objects\/[A-Za-z0-9_-]+$/ },
+  { method: "POST", pattern: /^\/api\/admin\/storage\/objects\/[A-Za-z0-9_-]+\/sign$/ },
+  { method: "DELETE", pattern: /^\/api\/admin\/storage\/objects\/[A-Za-z0-9_-]+$/ },
+  { method: "GET", pattern: /^\/api\/storage\/objects\/[A-Za-z0-9_-]+\/download$/ },
+  ...CRUD_RESOURCES.flatMap((resource) =>
+    (["GET", "PATCH", "DELETE"] as const).map((method) => ({
+      method,
+      pattern: new RegExp(`^/api/admin/${resource}/[A-Za-z0-9_-]+$`),
+    })),
+  ),
 ];
+
+/** SSE streams: long-lived, so no proxy timeout and Last-Event-ID crosses. */
+const EVENT_ROUTES = new Set(["GET /api/public/events", "GET /api/admin/events"]);
+/** Binary upload (admin storage): streamed, capped at the backend video limit. */
+const UPLOAD_ROUTE = "POST /api/admin/storage/objects";
+export const API_PROXY_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const UPLOAD_MEDIA_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "video/mp4",
+  "video/webm",
+]);
 
 /** Better Auth handler (backend/src/app.ts): GET/POST under /api/auth/*. */
 const AUTH_ROUTE = /^\/api\/auth(?:\/[A-Za-z0-9._~-]+)+$/;
@@ -102,10 +166,19 @@ const REQUEST_HEADERS = [
   "origin",
   "referer",
   "user-agent",
+  // Documented backend contract headers: single-use reauth grants for
+  // privileged actions and the bootstrap idempotency key. Both are
+  // opaque, caller-minted values the backend hashes before storage;
+  // they are not credentials for any other service.
+  "x-reauth-grant",
+  "idempotency-key",
+  // SSE resume cursor; an opaque event id minted by the backend.
+  "last-event-id",
 ] as const;
 
 const RESPONSE_HEADERS = [
   "cache-control",
+  "content-disposition",
   "content-type",
   "etag",
   "last-modified",
@@ -293,24 +366,31 @@ export async function handleApiProxy(
     return proxyError(503, "api_unavailable", "API unavailable");
   }
 
+  const routeKey = `${request.method} ${url.pathname}`;
+  const isUpload = routeKey === UPLOAD_ROUTE;
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+  if (isUpload && (!mediaType || !UPLOAD_MEDIA_TYPES.has(mediaType))) {
+    return proxyError(415, "unsupported_media_type", "Unsupported media type");
+  }
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (isUpload && Number.isFinite(declaredLength) && declaredLength > API_PROXY_MAX_UPLOAD_BYTES) {
+    return proxyError(413, "payload_too_large", "Payload too large");
+  }
   const hasBodyMethod = request.method !== "GET" && request.method !== "HEAD";
-  const body = hasBodyMethod ? await readBodyCapped(request) : new Uint8Array(0);
+  // Uploads stream through (the backend enforces its own byte cap and
+  // magic-byte type check); JSON/form bodies stay buffered and capped.
+  const body = hasBodyMethod && !isUpload ? await readBodyCapped(request) : new Uint8Array(0);
   if (body === null) {
     return proxyError(413, "payload_too_large", "Payload too large");
   }
-  if (body.byteLength > 0) {
-    const mediaType = (request.headers.get("content-type") ?? "")
-      .split(";")[0]
-      ?.trim()
-      .toLowerCase();
-    if (!mediaType || !ACCEPTED_MEDIA_TYPES.has(mediaType)) {
-      return proxyError(415, "unsupported_media_type", "Unsupported media type");
-    }
+  if (body.byteLength > 0 && (!mediaType || !ACCEPTED_MEDIA_TYPES.has(mediaType))) {
+    return proxyError(415, "unsupported_media_type", "Unsupported media type");
   }
+  const uploadBody = isUpload && hasBodyMethod ? request.body : null;
 
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {
-    if (name === "content-type" && body.byteLength === 0) continue;
+    if (name === "content-type" && body.byteLength === 0 && !uploadBody) continue;
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -326,19 +406,35 @@ export async function handleApiProxy(
   const timeoutMs = options.timeoutMs ?? API_PROXY_TIMEOUT_MS;
   let upstream: Response;
   try {
+    const isEventStream = EVENT_ROUTES.has(routeKey);
     upstream = await fetchFn(target, {
       method: request.method,
       headers,
-      ...(body.byteLength > 0 ? { body } : {}),
+      ...(uploadBody
+        ? // Node fetch requires duplex for streamed request bodies.
+          { body: uploadBody, duplex: "half" }
+        : body.byteLength > 0
+          ? { body }
+          : {}),
       redirect: "manual",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
-    });
+      // SSE streams are long-lived by design; the client disconnect
+      // (request.signal) is their only lifetime bound.
+      signal: isEventStream
+        ? request.signal
+        : AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+    } as RequestInit);
   } catch {
     // No internal address, error text, or stack detail leaves the server.
     return proxyError(502, "bad_gateway", "API unavailable");
   }
 
   const responseHeaders = new Headers();
+  // Content-Length crosses only for signed downloads, where the body is
+  // byte-identical; elsewhere the runtime recomputes it.
+  if (/^\/api\/storage\/objects\/[A-Za-z0-9_-]+\/download$/.test(url.pathname)) {
+    const length = upstream.headers.get("content-length");
+    if (length) responseHeaders.set("content-length", length);
+  }
   for (const name of RESPONSE_HEADERS) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);

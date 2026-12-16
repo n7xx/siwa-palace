@@ -36,3 +36,6 @@ dist-ssr
 .env.*
 !.env.example
 !.env.staging.example
+
+# Private backend storage binaries (volume in staging).
+backend/storage-data/

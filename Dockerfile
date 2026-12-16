@@ -33,10 +33,14 @@ ARG VITE_SITE_URL=""
 # wired in. It is a path, never an origin: src/lib/api rejects anything
 # that is not a same-origin absolute path.
 ARG VITE_API_BASE_PATH="/api"
+# Cutover flag: only "true" switches callers to the independent API.
+ARG VITE_BACKEND_API_ENABLED=""
+ARG VITE_TURNSTILE_SITE_KEY=""
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY \
     VITE_SITE_URL=$VITE_SITE_URL \
     VITE_API_BASE_PATH=$VITE_API_BASE_PATH \
+    VITE_BACKEND_API_ENABLED=$VITE_BACKEND_API_ENABLED \
     NITRO_PRESET=node-server
 RUN bun run build
 

@@ -9,10 +9,14 @@
  * service keys. The base path must stay "/api" to match the proxy
  * allowlist and the backend routes.
  *
- * Nothing in the app calls this layer yet: the current Supabase data path
- * stays in place until the independent backend is verified and a reviewed
- * change switches callers over one surface at a time. Do not wire existing
- * Supabase flows through here as a shortcut.
+ * Callers switch to this layer only behind the explicit cutover flag
+ * below (independentApiEnabled). With the flag off, the legacy Supabase
+ * path is untouched; with it on, switched surfaces talk only to this API
+ * and surfaces the backend does not implement yet fail honestly instead
+ * of writing to the legacy database. The flag is a build-time,
+ * publishable value: flipping it is a deployment decision, and it must
+ * only be enabled where the independent backend is actually running
+ * behind the same-origin proxy.
  */
 
 export const DEFAULT_API_BASE_PATH = "/api";
@@ -69,4 +73,19 @@ export function buildApiUrl(path: string, basePath: string = apiBasePath()): str
     );
   }
   return `${resolveApiBasePath(basePath)}${path}`;
+}
+
+/**
+ * Cutover flag for the independent backend. Only the exact string "true"
+ * enables it; anything else (unset, "1", "yes", a typo) keeps the legacy
+ * Supabase path, so a misconfigured build can never half-switch identity
+ * or data flows. There is deliberately no runtime or per-user toggle:
+ * identity must come from exactly one system per deployment.
+ */
+export function resolveIndependentApiEnabled(raw?: string | null): boolean {
+  return raw === "true";
+}
+
+export function independentApiEnabled(): boolean {
+  return resolveIndependentApiEnabled(import.meta.env["VITE_BACKEND_API_ENABLED"]);
 }

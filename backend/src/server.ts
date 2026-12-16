@@ -1,6 +1,5 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { runMigrations } from "./db/index.js";
 
 const config = loadConfig();
 const built = buildApp(config, { logger: true });
@@ -27,9 +26,10 @@ const shutdown = async (signal: string) => {
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-if (process.env.RUN_MIGRATIONS_ON_BOOT === "1") {
-  const result = await runMigrations(built.pool);
-  built.app.log.info(result, "migrations");
-}
+// Migrations are an explicit operator step as siwa_migrator
+// (node dist/migrate.js); the runtime role has no DDL rights by design.
+await built.storage.init().catch(() => {
+  built.app.log.warn("storage root not writable; uploads will fail until it is");
+});
 
 await built.app.listen({ host: config.host, port: config.port });

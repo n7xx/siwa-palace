@@ -50,7 +50,12 @@ export interface RatePlan {
   seasonalRates?: SeasonalRate[];
 }
 
-export interface SeasonalRate { start: ISODate; end: ISODate; nightlyRateMinor: number; label?: string }
+export interface SeasonalRate {
+  start: ISODate;
+  end: ISODate;
+  nightlyRateMinor: number;
+  label?: string;
+}
 
 export interface InventoryBlock {
   id: string;
@@ -124,7 +129,8 @@ export interface Reservation {
   source?: "website" | "staff";
 }
 
-export type PaymentStatus = "succeeded" | "failed" | "pending" | "refund_pending" | "refund_completed";
+export type PaymentStatus =
+  "succeeded" | "failed" | "pending" | "refund_pending" | "refund_completed";
 export type PaymentMethod = "cash" | "card_terminal" | "bank_transfer" | "online_gateway" | "other";
 export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card_terminal", "bank_transfer", "other"];
 

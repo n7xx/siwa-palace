@@ -1,0 +1,1279 @@
+import { createHash, createHmac, randomInt } from "node:crypto";
+import type { Pool, PoolClient } from "pg";
+import { audit, hashToken, safeHashEqual } from "./identity.js";
+
+/**
+ * Booking domain service: server-side pricing, category availability, holds,
+ * reservation creation, and guest cancellation.
+ *
+ * Behavior ported from the previous schema (create_public_reservation,
+ * guest_cancel_reservation, assert_available, reservation_transition_allowed)
+ * and the frontend pricing engine (quote). Deliberate deviations, all
+ * documented in docs/PHASE3_BACKEND_STATUS.md:
+ *   - holds are persistent, token-guarded rows that freeze the quoted price;
+ *   - idempotency keys carry a payload fingerprint: replaying the same
+ *     payload returns the original result, reusing the key with a different
+ *     payload is a 409 instead of leaking the original reference;
+ *   - guest cancellation of an already-cancelled reservation is an
+ *     idempotent success instead of an error.
+ *
+ * Concurrency: every inventory mutation for a category runs in one
+ * transaction under pg_advisory_xact_lock('reservation-category:<id>'), the
+ * same serialization the old RPC used, so simultaneous requests cannot
+ * oversell. Lock order is always: idempotency key, then category, then the
+ * hold/reservation row. The reservations_no_double_room exclusion constraint
+ * remains the last line of defense for room-assigned stays.
+ *
+ * Dates are hotel nights [check_in, check_out). "Today" is the UTC date,
+ * matching the previous server (current_date on a UTC database and
+ * todayISO() in the pricing engine).
+ */
+
+export class BookingError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+const fail = (status: number, code: string): never => {
+  throw new BookingError(status, code);
+};
+
+export const BLOCKING_STATUSES = ["pending", "awaiting_payment", "confirmed"] as const;
+
+/** Reservation state machine, identical to reservation_transition_allowed. */
+export const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
+  pending: ["awaiting_payment", "confirmed", "cancelled", "expired"],
+  awaiting_payment: ["confirmed", "payment_failed", "cancelled", "expired"],
+  payment_failed: ["awaiting_payment", "cancelled", "expired"],
+  confirmed: ["cancelled", "refund_pending"],
+  refund_pending: ["refunded"],
+  cancelled: [],
+  expired: [],
+  refunded: [],
+};
+
+export interface StayInput {
+  categoryId: string;
+  ratePlanId: string;
+  checkIn: string;
+  checkOut: string;
+  rooms: number;
+  adults: number;
+  children: number;
+}
+
+export interface GuestInput {
+  name: string;
+  email: string;
+  phone: string;
+  country: string;
+  arrivalTime: string;
+  requests: string;
+}
+
+export interface NightlyRate {
+  date: string;
+  rateMinor: number;
+}
+
+export interface PriceBreakdown {
+  currency: "EGP";
+  nightly: NightlyRate[];
+  subtotalMinor: number;
+  taxPercent: number;
+  taxMinor: number;
+  feesMinor: number;
+  totalMinor: number;
+  depositMinor: number;
+  balanceMinor: number;
+}
+
+export interface SeasonalRate {
+  start: string;
+  end: string;
+  nightlyRateMinor: number;
+  label?: string;
+}
+
+// --- Date helpers (UTC, date-only) -------------------------------------------
+
+const DAY_MS = 86_400_000;
+
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function nightsBetween(checkIn: string, checkOut: string): number {
+  const a = new Date(`${checkIn}T00:00:00Z`).getTime();
+  const b = new Date(`${checkOut}T00:00:00Z`).getTime();
+  return Math.round((b - a) / DAY_MS);
+}
+
+export function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+export function todayUtc(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+function eachNight(checkIn: string, checkOut: string): string[] {
+  const nights = nightsBetween(checkIn, checkOut);
+  return Array.from({ length: nights }, (_, i) => addDays(checkIn, i));
+}
+
+// --- Pricing (port of the frontend quote engine; browser prices untrusted) --
+
+export interface CategoryRow {
+  id: string;
+  name: unknown;
+  max_occupancy: number;
+  active: boolean;
+}
+
+export interface RatePlanRow {
+  id: string;
+  category_id: string;
+  name: unknown;
+  nightly_rate_minor: string;
+  cancellation: string;
+  payment: string;
+  deposit_percent: string;
+  min_nights: number;
+  max_nights: number;
+  seasonal_rates: unknown;
+  active: boolean;
+}
+
+export interface BookingSettingsRow {
+  tax_percent: string;
+  service_fee_minor: string;
+  hold_minutes: number;
+  check_in_time: string;
+  check_out_time: string;
+  contact_email: string;
+  contact_phone: string;
+}
+
+function parseSeasonalRates(raw: unknown): SeasonalRate[] {
+  if (!Array.isArray(raw) || raw.length > 50) fail(409, "rate_unavailable");
+  const seasons: SeasonalRate[] = [];
+  for (const entry of raw as unknown[]) {
+    const s = entry as Partial<SeasonalRate> | null;
+    if (
+      !s ||
+      typeof s.start !== "string" ||
+      typeof s.end !== "string" ||
+      !isIsoDate(s.start) ||
+      !isIsoDate(s.end) ||
+      s.end <= s.start ||
+      !Number.isSafeInteger(s.nightlyRateMinor) ||
+      (s.nightlyRateMinor as number) <= 0
+    ) {
+      fail(409, "rate_unavailable");
+    }
+    seasons.push(s as SeasonalRate);
+  }
+  for (let i = 0; i < seasons.length; i++) {
+    for (let j = i + 1; j < seasons.length; j++) {
+      const a = seasons[i] as SeasonalRate;
+      const b = seasons[j] as SeasonalRate;
+      if (a.start < b.end && b.start < a.end) fail(409, "rate_unavailable");
+    }
+  }
+  return seasons;
+}
+
+/**
+ * Pure quote: same rules and rounding as the previous pricing engine.
+ * Throws BookingError with the old error codes (invalid_dates, stay_length,
+ * invalid_rooms, occupancy, rate_unavailable).
+ */
+export function quotePrice(
+  category: CategoryRow,
+  plan: RatePlanRow,
+  settings: BookingSettingsRow,
+  stay: StayInput,
+  today = todayUtc(),
+): PriceBreakdown {
+  if (!isIsoDate(stay.checkIn) || !isIsoDate(stay.checkOut) || stay.checkOut <= stay.checkIn) {
+    fail(400, "invalid_dates");
+  }
+  if (stay.checkIn < today) fail(400, "invalid_dates");
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
+  if (nights < 1 || nights > 60) fail(400, "invalid_dates");
+  if (nights < plan.min_nights || nights > plan.max_nights) fail(409, "stay_length");
+  if (!Number.isInteger(stay.rooms) || stay.rooms < 1 || stay.rooms > 10) {
+    fail(400, "invalid_rooms");
+  }
+  if (
+    !Number.isInteger(stay.adults) ||
+    !Number.isInteger(stay.children) ||
+    stay.adults < 1 ||
+    stay.children < 0 ||
+    stay.adults + stay.children > category.max_occupancy * stay.rooms
+  ) {
+    fail(409, "occupancy");
+  }
+  const nightlyRateMinor = Number(plan.nightly_rate_minor);
+  const taxPercent = Number(settings.tax_percent);
+  const serviceFeeMinor = Number(settings.service_fee_minor);
+  const depositPercent = Number(plan.deposit_percent);
+  if (
+    plan.category_id !== category.id ||
+    !Number.isSafeInteger(nightlyRateMinor) ||
+    nightlyRateMinor <= 0 ||
+    !Number.isFinite(taxPercent) ||
+    taxPercent < 0 ||
+    taxPercent > 100 ||
+    !Number.isSafeInteger(serviceFeeMinor) ||
+    serviceFeeMinor < 0 ||
+    !["pay_at_property", "deposit", "full_prepay"].includes(plan.payment) ||
+    (plan.payment === "deposit" &&
+      (!Number.isFinite(depositPercent) || depositPercent <= 0 || depositPercent > 100))
+  ) {
+    fail(409, "rate_unavailable");
+  }
+  const seasons = parseSeasonalRates(plan.seasonal_rates);
+  const nightly = eachNight(stay.checkIn, stay.checkOut).map((date) => {
+    const season = seasons.find((s) => s.start <= date && date < s.end);
+    return { date, rateMinor: season ? season.nightlyRateMinor : nightlyRateMinor };
+  });
+  const subtotalMinor = nightly.reduce((sum, n) => sum + n.rateMinor, 0) * stay.rooms;
+  const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
+  const feesMinor = serviceFeeMinor * stay.rooms;
+  const totalMinor = subtotalMinor + taxMinor + feesMinor;
+  const depositMinor =
+    plan.payment === "full_prepay"
+      ? totalMinor
+      : plan.payment === "deposit"
+        ? Math.round((totalMinor * depositPercent) / 100)
+        : 0;
+  if (
+    ![subtotalMinor, taxMinor, feesMinor, totalMinor, depositMinor].every(Number.isSafeInteger) ||
+    totalMinor <= 0 ||
+    (plan.payment === "deposit" && depositMinor <= 0)
+  ) {
+    fail(409, "rate_unavailable");
+  }
+  return {
+    currency: "EGP",
+    nightly,
+    subtotalMinor,
+    taxPercent,
+    taxMinor,
+    feesMinor,
+    totalMinor,
+    depositMinor,
+    balanceMinor: totalMinor - depositMinor,
+  };
+}
+
+type DbLike = Pool | PoolClient;
+
+export interface QuotedStay {
+  category: CategoryRow;
+  plan: RatePlanRow;
+  settings: BookingSettingsRow;
+  price: PriceBreakdown;
+}
+
+/**
+ * Load category/plan/settings and price the stay from database rows only.
+ * With lock=true the rows are taken FOR SHARE so a concurrent rate edit
+ * cannot change the price mid-transaction.
+ */
+export async function quoteStay(
+  db: DbLike,
+  stay: StayInput,
+  options: { lock?: boolean; includeInactiveRate?: boolean } = {},
+): Promise<QuotedStay> {
+  const lock = options.lock ? " FOR SHARE" : "";
+  const category = await db.query<CategoryRow>(
+    `SELECT id, name, max_occupancy, active FROM room_categories
+      WHERE id = $1 AND active = true${lock}`,
+    [stay.categoryId],
+  );
+  if (!category.rows[0]) fail(409, "category_unavailable");
+  const plan = await db.query<RatePlanRow>(
+    `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
+            deposit_percent::text, min_nights, max_nights, seasonal_rates, active
+       FROM rate_plans
+      WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${lock}`,
+    [stay.ratePlanId, stay.categoryId],
+  );
+  if (!plan.rows[0]) fail(409, "rate_unavailable");
+  const settings = await db.query<BookingSettingsRow>(
+    `SELECT tax_percent::text, service_fee_minor::text, hold_minutes,
+            check_in_time, check_out_time, contact_email, contact_phone
+       FROM booking_settings WHERE id = true${lock}`,
+  );
+  if (!settings.rows[0]) fail(503, "booking_not_configured");
+  const categoryRow = category.rows[0] as CategoryRow;
+  const planRow = plan.rows[0] as RatePlanRow;
+  const settingsRow = settings.rows[0] as BookingSettingsRow;
+  return {
+    category: categoryRow,
+    plan: planRow,
+    settings: settingsRow,
+    price: quotePrice(categoryRow, planRow, settingsRow, stay),
+  };
+}
+
+// --- Availability --------------------------------------------------------------
+
+export interface NightAvailability {
+  date: string;
+  availableRooms: number;
+}
+
+/**
+ * Per-night sellable rooms for a category: active in-service physical rooms
+ * minus blocking reservations, minus unexpired active holds, minus rooms
+ * closed by inventory blocks. A room that is both blocked and assigned to a
+ * blocking reservation is consumed once, not twice (assert_available rule).
+ * Counts only; never guest data.
+ */
+export async function categoryAvailability(
+  db: DbLike,
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  options: { excludeHoldId?: string; excludeReservationId?: string } = {},
+): Promise<NightAvailability[]> {
+  const result = await db.query<{ date: string; available: number }>(
+    `WITH nights AS (
+       SELECT generate_series($2::date, $3::date - 1, interval '1 day')::date AS night
+     ),
+     sellable AS (
+       SELECT id FROM physical_rooms
+        WHERE category_id = $1 AND active = true AND status = 'in_service'
+     )
+     SELECT n.night::text AS date,
+            GREATEST(0,
+              (SELECT count(*) FROM sellable)
+              - COALESCE((SELECT sum(r.rooms) FROM reservations r
+                           WHERE r.category_id = $1
+                             AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
+                             AND r.check_in <= n.night AND r.check_out > n.night
+                             AND r.id IS DISTINCT FROM $5), 0)
+              - COALESCE((SELECT sum(h.rooms) FROM inventory_holds h
+                           WHERE h.category_id = $1 AND h.status = 'active'
+                             AND h.expires_at > now()
+                             AND h.check_in <= n.night AND h.check_out > n.night
+                             AND h.id IS DISTINCT FROM $4::uuid), 0)
+              - (SELECT count(DISTINCT b.room_id) FROM inventory_blocks b
+                   JOIN sellable s ON s.id = b.room_id
+                  WHERE b.start_date <= n.night AND b.end_date > n.night)
+              + (SELECT count(DISTINCT r.room_id) FROM reservations r
+                   JOIN inventory_blocks b ON b.room_id = r.room_id
+                    AND b.start_date <= n.night AND b.end_date > n.night
+                  WHERE r.category_id = $1 AND r.room_id IS NOT NULL
+                    AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
+                    AND r.check_in <= n.night AND r.check_out > n.night
+                    AND r.id IS DISTINCT FROM $5)
+            )::integer AS available
+       FROM nights n ORDER BY n.night`,
+    [
+      categoryId,
+      checkIn,
+      checkOut,
+      options.excludeHoldId ?? null,
+      options.excludeReservationId ?? null,
+    ],
+  );
+  return result.rows.map((row) => ({ date: row.date, availableRooms: row.available }));
+}
+
+/** Minimum available rooms across the stay; the number that can still be sold. */
+export async function availableRoomsForStay(
+  db: DbLike,
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  options: { excludeHoldId?: string; excludeReservationId?: string } = {},
+): Promise<number> {
+  const nights = await categoryAvailability(db, categoryId, checkIn, checkOut, options);
+  if (!nights.length) return 0;
+  return Math.min(...nights.map((n) => n.availableRooms));
+}
+
+async function assertRoomAvailable(
+  client: PoolClient,
+  categoryId: string,
+  roomId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<void> {
+  const room = await client.query(
+    `SELECT 1 FROM physical_rooms
+      WHERE id = $1 AND category_id = $2 AND active = true AND status = 'in_service'`,
+    [roomId, categoryId],
+  );
+  if (!room.rowCount) fail(409, "room_unavailable");
+  const conflict = await client.query(
+    `SELECT 1 FROM inventory_blocks
+      WHERE room_id = $1 AND start_date < $3::date AND $2::date < end_date
+     UNION ALL
+     SELECT 1 FROM reservations
+      WHERE room_id = $1 AND status IN ('pending', 'awaiting_payment', 'confirmed')
+        AND check_in < $3::date AND $2::date < check_out
+     LIMIT 1`,
+    [roomId, checkIn, checkOut],
+  );
+  if (conflict.rowCount) fail(409, "room_unavailable");
+}
+
+// --- Idempotency fingerprints --------------------------------------------------
+
+/** Stable SHA-256 over the normalized payload; key order is fixed by construction. */
+export function requestFingerprint(payload: Record<string, unknown>): string {
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+
+/**
+ * Hold tokens are HMACs of the idempotency key and payload fingerprint, so
+ * an idempotent replay returns the same token while the database only ever
+ * stores its hash. Rotating BETTER_AUTH_SECRET invalidates outstanding hold
+ * tokens; holds live at most hold_minutes, so the blast radius is one
+ * checkout window.
+ */
+export function holdToken(secret: string, clientRequestId: string, fingerprint: string): string {
+  return createHmac("sha256", secret)
+    .update(`inventory-hold:${clientRequestId}:${fingerprint}`)
+    .digest("base64url");
+}
+
+// --- Email outbox (transactional; delivery is a separate worker) --------------
+
+export interface ReservationEmailFacts {
+  id: string;
+  reference: string;
+  guestName: string;
+  guestEmail: string;
+  roomName: unknown;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  adults: number;
+  children: number;
+  rooms: number;
+  status: string;
+  totalMinor: unknown;
+  currency: string;
+  source: string;
+}
+
+/**
+ * Enqueue guest/staff notification intents in the caller's transaction,
+ * mirroring the old enqueue_reservation_email trigger (same kinds, dedupe
+ * keys, and payload fields). Booking writes never depend on delivery.
+ */
+export async function enqueueReservationEmails(
+  client: PoolClient,
+  kind: "request_received" | "confirmed" | "cancelled" | "rejected",
+  facts: ReservationEmailFacts,
+  options: { staffAlert?: boolean } = {},
+): Promise<void> {
+  const dedupeKey =
+    kind === "cancelled" || kind === "rejected" ? `${facts.id}:cancelled` : `${facts.id}:${kind}`;
+  const payload = {
+    reference: facts.reference,
+    guest_name: facts.guestName,
+    room_name: facts.roomName,
+    check_in: facts.checkIn,
+    check_out: facts.checkOut,
+    nights: facts.nights,
+    adults: facts.adults,
+    children: facts.children,
+    rooms: facts.rooms,
+    status: facts.status,
+    total_minor: facts.totalMinor,
+    currency: facts.currency,
+  };
+  await client.query(
+    `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
+    [facts.id, kind, dedupeKey, facts.guestEmail, JSON.stringify(payload)],
+  );
+  if (options.staffAlert) {
+    const settings = await client.query<{ staff_alert_email: string }>(
+      `SELECT staff_alert_email FROM notification_settings WHERE id = true`,
+    );
+    const staffEmail = settings.rows[0]?.staff_alert_email ?? "";
+    if (staffEmail) {
+      await client.query(
+        `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
+         VALUES ($1, 'staff_new_booking', $2, $3, $4) ON CONFLICT (dedupe_key) DO NOTHING`,
+        [
+          facts.id,
+          `${facts.id}:staff_new_booking`,
+          staffEmail,
+          JSON.stringify({ ...payload, source: facts.source }),
+        ],
+      );
+    }
+  }
+}
+
+// --- Holds ---------------------------------------------------------------------
+
+export interface CreateHoldInput extends StayInput {
+  clientRequestId: string;
+  guestEmail: string;
+  guestUserId: string | null;
+}
+
+export interface HoldResult {
+  holdId: string;
+  holdToken: string;
+  expiresAt: string;
+  price: PriceBreakdown;
+  created: boolean;
+}
+
+interface HoldRow {
+  id: string;
+  status: string;
+  expires_at: Date;
+  price: PriceBreakdown;
+  request_fingerprint: string;
+}
+
+const holdFingerprint = (input: CreateHoldInput): string =>
+  requestFingerprint({
+    kind: "hold",
+    categoryId: input.categoryId,
+    ratePlanId: input.ratePlanId,
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    rooms: input.rooms,
+    adults: input.adults,
+    children: input.children,
+    guestEmail: input.guestEmail,
+  });
+
+/** Replay lookup used before captcha/rate limits; null when no hold exists. */
+export async function findHoldReplay(
+  pool: Pool,
+  secret: string,
+  input: CreateHoldInput,
+): Promise<HoldResult | null> {
+  const fingerprint = holdFingerprint(input);
+  const existing = await pool.query<HoldRow>(
+    `SELECT id, status, expires_at, price, request_fingerprint
+       FROM inventory_holds WHERE client_request_id = $1`,
+    [input.clientRequestId],
+  );
+  const row = existing.rows[0];
+  if (!row) return null;
+  if (row.request_fingerprint !== fingerprint) fail(409, "idempotency_conflict");
+  if (row.status !== "active" || new Date(row.expires_at).getTime() <= Date.now()) {
+    fail(409, "hold_no_longer_active");
+  }
+  return {
+    holdId: row.id,
+    holdToken: holdToken(secret, input.clientRequestId, fingerprint),
+    expiresAt: new Date(row.expires_at).toISOString(),
+    price: row.price,
+    created: false,
+  };
+}
+
+export async function createHold(
+  pool: Pool,
+  secret: string,
+  input: CreateHoldInput,
+): Promise<HoldResult> {
+  const fingerprint = holdFingerprint(input);
+  const token = holdToken(secret, input.clientRequestId, fingerprint);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `hold-request:${input.clientRequestId}`,
+    ]);
+    const replay = await findHoldReplayInTx(client, secret, input, fingerprint);
+    if (replay) {
+      await client.query("COMMIT");
+      return replay;
+    }
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-category:${input.categoryId}`,
+    ]);
+    await pruneExpiredHolds(client, input.categoryId);
+    const quoted = await quoteStay(client, input, { lock: true });
+    const available = await availableRoomsForStay(
+      client,
+      input.categoryId,
+      input.checkIn,
+      input.checkOut,
+    );
+    if (available < input.rooms) fail(409, "sold_out");
+    const snapshot = {
+      name: quoted.plan.name,
+      cancellation: quoted.plan.cancellation,
+      payment: quoted.plan.payment,
+    };
+    const inserted = await client.query<{ id: string; expires_at: Date }>(
+      `INSERT INTO inventory_holds
+         (category_id, rate_plan_id, check_in, check_out, nights, rooms, adults,
+          children, guest_email, guest_user_id, token_hash, client_request_id,
+          request_fingerprint, price, rate_plan_snapshot, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+               now() + ($16 || ' minutes')::interval)
+       RETURNING id, expires_at`,
+      [
+        input.categoryId,
+        input.ratePlanId,
+        input.checkIn,
+        input.checkOut,
+        nightsBetween(input.checkIn, input.checkOut),
+        input.rooms,
+        input.adults,
+        input.children,
+        input.guestEmail,
+        input.guestUserId,
+        hashToken(token),
+        input.clientRequestId,
+        fingerprint,
+        JSON.stringify(quoted.price),
+        JSON.stringify(snapshot),
+        String(quoted.settings.hold_minutes),
+      ],
+    );
+    const row = inserted.rows[0] as { id: string; expires_at: Date };
+    await audit(client, input.guestUserId, "hold.created", row.id, {
+      categoryId: input.categoryId,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      rooms: input.rooms,
+    });
+    await client.query("COMMIT");
+    return {
+      holdId: row.id,
+      holdToken: token,
+      expiresAt: new Date(row.expires_at).toISOString(),
+      price: quoted.price,
+      created: true,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function findHoldReplayInTx(
+  client: PoolClient,
+  secret: string,
+  input: CreateHoldInput,
+  fingerprint: string,
+): Promise<HoldResult | null> {
+  const existing = await client.query<HoldRow>(
+    `SELECT id, status, expires_at, price, request_fingerprint
+       FROM inventory_holds WHERE client_request_id = $1 FOR UPDATE`,
+    [input.clientRequestId],
+  );
+  const row = existing.rows[0];
+  if (!row) return null;
+  if (row.request_fingerprint !== fingerprint) fail(409, "idempotency_conflict");
+  if (row.status !== "active" || new Date(row.expires_at).getTime() <= Date.now()) {
+    fail(409, "hold_no_longer_active");
+  }
+  return {
+    holdId: row.id,
+    holdToken: holdToken(secret, input.clientRequestId, fingerprint),
+    expiresAt: new Date(row.expires_at).toISOString(),
+    price: row.price,
+    created: false,
+  };
+}
+
+async function pruneExpiredHolds(client: PoolClient, categoryId: string): Promise<void> {
+  await client.query(
+    `UPDATE inventory_holds SET status = 'expired', updated_at = now()
+      WHERE category_id = $1 AND status = 'active' AND expires_at <= now()`,
+    [categoryId],
+  );
+}
+
+/** Release a hold. Idempotent for released/expired holds; consumed is 409. */
+export async function releaseHold(
+  pool: Pool,
+  holdId: string,
+  rawToken: string,
+): Promise<{ ok: true; status: string }> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const probe = await client.query<{ category_id: string }>(
+      `SELECT category_id FROM inventory_holds WHERE id = $1`,
+      [holdId],
+    );
+    if (!probe.rows[0]) fail(404, "hold_not_found");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-category:${probe.rows[0]?.category_id}`,
+    ]);
+    const locked = await client.query<{
+      status: string;
+      token_hash: string;
+      expires_at: Date;
+      guest_user_id: string | null;
+    }>(
+      `SELECT status, token_hash, expires_at, guest_user_id
+         FROM inventory_holds WHERE id = $1 FOR UPDATE`,
+      [holdId],
+    );
+    const row = locked.rows[0] as {
+      status: string;
+      token_hash: string;
+      expires_at: Date;
+      guest_user_id: string | null;
+    };
+    if (!rawToken || !safeHashEqual(hashToken(rawToken), row.token_hash)) {
+      fail(403, "hold_token_invalid");
+    }
+    if (row.status === "consumed") fail(409, "hold_already_consumed");
+    let status = row.status;
+    if (row.status === "active") {
+      status = new Date(row.expires_at).getTime() <= Date.now() ? "expired" : "released";
+      await client.query(
+        `UPDATE inventory_holds SET status = $2, updated_at = now() WHERE id = $1`,
+        [holdId, status],
+      );
+      await audit(client, row.guest_user_id, `hold.${status}`, holdId);
+    }
+    await client.query("COMMIT");
+    return { ok: true, status };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// --- Reservation creation --------------------------------------------------------
+
+export interface CreateReservationInput extends StayInput {
+  clientRequestId: string;
+  guest: GuestInput;
+  source: "website" | "staff";
+  status: "pending" | "confirmed";
+  roomId: string | null;
+  notes: string;
+  /** Signed-in guest who made a website booking; null for anonymous/staff. */
+  guestUserId: string | null;
+  /** Staff actor for staff-created bookings; null for website. */
+  actorId: string | null;
+  holdId: string | null;
+  holdToken: string | null;
+}
+
+export interface ReservationResult {
+  id: string;
+  reference: string;
+  email: string;
+  status: string;
+  price: PriceBreakdown;
+  created: boolean;
+}
+
+const reservationFingerprint = (input: CreateReservationInput): string =>
+  requestFingerprint({
+    kind: "reservation",
+    source: input.source,
+    status: input.status,
+    categoryId: input.categoryId,
+    ratePlanId: input.ratePlanId,
+    roomId: input.roomId,
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    rooms: input.rooms,
+    adults: input.adults,
+    children: input.children,
+    guest: input.guest,
+    notes: input.notes,
+    holdId: input.holdId,
+  });
+
+interface ExistingReservation {
+  id: string;
+  reference: string;
+  guest_email: string;
+  status: string;
+  price: PriceBreakdown;
+  request_fingerprint: string | null;
+}
+
+function replayResult(row: ExistingReservation, fingerprint: string): ReservationResult {
+  if (!row.request_fingerprint || row.request_fingerprint !== fingerprint) {
+    fail(409, "idempotency_conflict");
+  }
+  return {
+    id: row.id,
+    reference: row.reference,
+    email: row.guest_email,
+    status: row.status,
+    price: row.price,
+    created: false,
+  };
+}
+
+/** Replay lookup used before captcha/rate limits; null when nothing exists. */
+export async function findReservationReplay(
+  pool: Pool,
+  input: CreateReservationInput,
+): Promise<ReservationResult | null> {
+  const existing = await pool.query<ExistingReservation>(
+    `SELECT id, reference, guest_email, status, price, request_fingerprint
+       FROM reservations WHERE client_request_id = $1`,
+    [input.clientRequestId],
+  );
+  const row = existing.rows[0];
+  return row ? replayResult(row, reservationFingerprint(input)) : null;
+}
+
+const REFERENCE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function newReference(): string {
+  let reference = "SP-";
+  for (let i = 0; i < 6; i++) {
+    reference += REFERENCE_CHARS[randomInt(REFERENCE_CHARS.length)];
+  }
+  return reference;
+}
+
+/**
+ * Create a reservation in one transaction: idempotency check, category
+ * serialization, hold consumption, server pricing, locked availability,
+ * insert, audit, and email outbox intents commit or roll back together.
+ * Website bookings are always pending with no room assignment; staff
+ * bookings may be confirmed and room-assigned (old RPC rules). Staff role
+ * and verified email are rechecked inside the transaction.
+ */
+export async function createReservation(
+  pool: Pool,
+  input: CreateReservationInput,
+): Promise<ReservationResult> {
+  if (input.source === "website" && (input.status !== "pending" || input.roomId)) {
+    fail(400, "invalid_request");
+  }
+  if (input.roomId && input.rooms !== 1) fail(400, "invalid_rooms");
+  const fingerprint = reservationFingerprint(input);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-request:${input.clientRequestId}`,
+    ]);
+    const existing = await client.query<ExistingReservation>(
+      `SELECT id, reference, guest_email, status, price, request_fingerprint
+         FROM reservations WHERE client_request_id = $1 FOR UPDATE`,
+      [input.clientRequestId],
+    );
+    if (existing.rows[0]) {
+      const replay = replayResult(existing.rows[0], fingerprint);
+      await client.query("COMMIT");
+      return replay;
+    }
+    if (input.source === "staff") {
+      if (!input.actorId) fail(403, "staff_required");
+      const actor = await client.query(
+        `SELECT 1 FROM user_roles
+          WHERE user_id = $1 AND role IN ('staff', 'admin') FOR SHARE`,
+        [input.actorId],
+      );
+      const verified = await client.query<{ email_verified: boolean }>(
+        `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
+        [input.actorId],
+      );
+      if (!actor.rowCount || !verified.rows[0]?.email_verified) {
+        fail(403, "staff_required");
+      }
+    }
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-category:${input.categoryId}`,
+    ]);
+    await pruneExpiredHolds(client, input.categoryId);
+
+    let price: PriceBreakdown;
+    let snapshot: { name: unknown; cancellation: string; payment: string };
+    let roomName: unknown;
+    if (input.holdId) {
+      const hold = await lockAndValidateHold(client, input);
+      price = hold.price;
+      snapshot = hold.rate_plan_snapshot;
+      // The category must still be sellable; the held price/terms are honored
+      // even if the rate plan was edited or deactivated during the hold.
+      const category = await client.query<CategoryRow>(
+        `SELECT id, name, max_occupancy, active FROM room_categories
+          WHERE id = $1 AND active = true FOR SHARE`,
+        [input.categoryId],
+      );
+      if (!category.rows[0]) fail(409, "category_unavailable");
+      roomName = category.rows[0]?.name;
+      if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
+        fail(409, "occupancy");
+      }
+    } else {
+      const quoted = await quoteStay(client, input, { lock: true });
+      price = quoted.price;
+      snapshot = {
+        name: quoted.plan.name,
+        cancellation: quoted.plan.cancellation,
+        payment: quoted.plan.payment,
+      };
+      roomName = quoted.category.name;
+    }
+
+    const available = await availableRoomsForStay(
+      client,
+      input.categoryId,
+      input.checkIn,
+      input.checkOut,
+      input.holdId ? { excludeHoldId: input.holdId } : {},
+    );
+    if (available < input.rooms) fail(409, "sold_out");
+    if (input.roomId) {
+      await assertRoomAvailable(
+        client,
+        input.categoryId,
+        input.roomId,
+        input.checkIn,
+        input.checkOut,
+      );
+    }
+
+    const nights = nightsBetween(input.checkIn, input.checkOut);
+    let inserted: { id: string; reference: string } | null = null;
+    for (let attempt = 0; attempt < 10 && !inserted; attempt++) {
+      const reference = newReference();
+      await client.query("SAVEPOINT reservation_insert");
+      try {
+        const result = await client.query<{ id: string; reference: string }>(
+          `INSERT INTO reservations
+             (reference, category_id, room_id, rate_plan_id, check_in, check_out,
+              nights, rooms, adults, children, guest_name, guest_email, guest_phone,
+              guest_country, guest_arrival_time, guest_requests, guest_user_id,
+              status, price, rate_plan_snapshot, notes, assigned_to, source,
+              client_request_id, request_fingerprint)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                   $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+           RETURNING id, reference`,
+          [
+            reference,
+            input.categoryId,
+            input.roomId,
+            input.ratePlanId,
+            input.checkIn,
+            input.checkOut,
+            nights,
+            input.rooms,
+            input.adults,
+            input.children,
+            input.guest.name,
+            input.guest.email,
+            input.guest.phone,
+            input.guest.country,
+            input.guest.arrivalTime,
+            input.guest.requests,
+            input.guestUserId,
+            input.status,
+            JSON.stringify(price),
+            JSON.stringify(snapshot),
+            input.notes,
+            input.source === "staff" ? input.actorId : null,
+            input.source,
+            input.clientRequestId,
+            fingerprint,
+          ],
+        );
+        await client.query("RELEASE SAVEPOINT reservation_insert");
+        inserted = result.rows[0] as { id: string; reference: string };
+      } catch (error) {
+        await client.query("ROLLBACK TO SAVEPOINT reservation_insert");
+        await client.query("RELEASE SAVEPOINT reservation_insert");
+        const pgError = error as { code?: string; constraint?: string };
+        if (pgError.code === "23P01") fail(409, "room_unavailable");
+        if (pgError.code !== "23505") throw error;
+        // Unique violation: either the reference collided (retry) or a
+        // concurrent duplicate won the client_request_id (replay/conflict).
+        const winner = await client.query<ExistingReservation>(
+          `SELECT id, reference, guest_email, status, price, request_fingerprint
+             FROM reservations WHERE client_request_id = $1`,
+          [input.clientRequestId],
+        );
+        if (winner.rows[0]) {
+          const replay = replayResult(winner.rows[0], fingerprint);
+          await client.query("COMMIT");
+          return replay;
+        }
+      }
+    }
+    if (!inserted) throw new BookingError(500, "reference_generation_failed");
+    const reservation = inserted;
+
+    if (input.holdId) {
+      await client.query(
+        `UPDATE inventory_holds
+            SET status = 'consumed', reservation_id = $2, updated_at = now()
+          WHERE id = $1`,
+        [input.holdId, reservation.id],
+      );
+    }
+    await audit(client, input.actorId ?? input.guestUserId, "reservation.created", reservation.id, {
+      reference: reservation.reference,
+      source: input.source,
+      status: input.status,
+      holdId: input.holdId,
+    });
+    await enqueueReservationEmails(
+      client,
+      input.status === "confirmed" ? "confirmed" : "request_received",
+      {
+        id: reservation.id,
+        reference: reservation.reference,
+        guestName: input.guest.name,
+        guestEmail: input.guest.email,
+        roomName,
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        nights,
+        adults: input.adults,
+        children: input.children,
+        rooms: input.rooms,
+        status: input.status,
+        totalMinor: price.totalMinor,
+        currency: price.currency,
+        source: input.source,
+      },
+      { staffAlert: true },
+    );
+    await client.query("COMMIT");
+    return {
+      id: reservation.id,
+      reference: reservation.reference,
+      email: input.guest.email,
+      status: input.status,
+      price,
+      created: true,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function lockAndValidateHold(
+  client: PoolClient,
+  input: CreateReservationInput,
+): Promise<{
+  price: PriceBreakdown;
+  rate_plan_snapshot: { name: unknown; cancellation: string; payment: string };
+}> {
+  const result = await client.query<{
+    category_id: string;
+    rate_plan_id: string;
+    check_in: string;
+    check_out: string;
+    rooms: number;
+    adults: number;
+    children: number;
+    guest_email: string;
+    status: string;
+    token_hash: string;
+    expires_at: Date;
+    price: PriceBreakdown;
+    rate_plan_snapshot: { name: unknown; cancellation: string; payment: string };
+  }>(
+    `SELECT category_id, rate_plan_id, check_in::text, check_out::text, rooms,
+            adults, children, guest_email, status, token_hash, expires_at,
+            price, rate_plan_snapshot
+       FROM inventory_holds WHERE id = $1 FOR UPDATE`,
+    [input.holdId],
+  );
+  const hold = result.rows[0];
+  if (!hold) throw new BookingError(404, "hold_not_found");
+  if (!input.holdToken || !safeHashEqual(hashToken(input.holdToken), hold.token_hash)) {
+    fail(403, "hold_token_invalid");
+  }
+  if (hold.status !== "active" || new Date(hold.expires_at).getTime() <= Date.now()) {
+    fail(409, "hold_no_longer_active");
+  }
+  if (
+    hold.category_id !== input.categoryId ||
+    hold.rate_plan_id !== input.ratePlanId ||
+    hold.check_in !== input.checkIn ||
+    hold.check_out !== input.checkOut ||
+    hold.rooms !== input.rooms ||
+    hold.adults !== input.adults ||
+    hold.children !== input.children ||
+    hold.guest_email !== input.guest.email
+  ) {
+    fail(409, "hold_mismatch");
+  }
+  return hold;
+}
+
+// --- Guest lookup and cancellation ----------------------------------------------
+
+export interface GuestReservationView {
+  reservation: Record<string, unknown>;
+  payments: Record<string, unknown>[];
+  category: { id: string; name: unknown; photos: string[] } | null;
+  cancellable: boolean;
+}
+
+const GUEST_RESERVATION_COLUMNS = `
+  id, reference, category_id, rate_plan_id, check_in::text AS check_in,
+  check_out::text AS check_out, nights, rooms, adults, children, guest_name,
+  guest_email, guest_phone, guest_country, guest_arrival_time, guest_requests,
+  status, price, rate_plan_snapshot, source, created_at, updated_at`;
+
+function isCancellable(row: {
+  status: string;
+  check_in: string;
+  rate_plan_snapshot: { cancellation?: string } | null;
+}): boolean {
+  return (
+    (RESERVATION_TRANSITIONS[row.status] ?? []).includes("cancelled") &&
+    row.rate_plan_snapshot?.cancellation === "flexible" &&
+    row.check_in > todayUtc()
+  );
+}
+
+async function guestView(
+  db: DbLike,
+  reservation: Record<string, unknown>,
+): Promise<GuestReservationView> {
+  const payments = await db.query(
+    `SELECT id, kind, amount_minor::text AS amount_minor, currency, status,
+            method, base_amount_minor::text AS base_amount_minor,
+            exchange_rate::text AS exchange_rate, created_at
+       FROM payments WHERE reservation_id = $1 ORDER BY created_at, id`,
+    [reservation.id],
+  );
+  const category = await db.query<{ id: string; name: unknown; photos: string[] }>(
+    `SELECT id, name, photos FROM room_categories WHERE id = $1`,
+    [reservation.category_id],
+  );
+  return {
+    reservation,
+    payments: payments.rows as Record<string, unknown>[],
+    category: category.rows[0] ?? null,
+    cancellable: isCancellable(
+      reservation as {
+        status: string;
+        check_in: string;
+        rate_plan_snapshot: { cancellation?: string } | null;
+      },
+    ),
+  };
+}
+
+/** Reference + email lookup; guest-safe fields only, generic 404 otherwise. */
+export async function lookupGuestReservation(
+  pool: Pool,
+  reference: string,
+  email: string,
+): Promise<GuestReservationView> {
+  const result = await pool.query(
+    `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
+      WHERE reference = $1 AND guest_email = $2`,
+    [reference, email],
+  );
+  if (!result.rows[0]) fail(404, "reservation_not_found");
+  return guestView(pool, result.rows[0] as Record<string, unknown>);
+}
+
+/**
+ * Guest self-service cancellation (old guest_cancel_reservation): flexible
+ * snapshot, check-in strictly after today, transition must allow cancel.
+ * Already-cancelled is an idempotent success. Audit and the cancelled email
+ * intent commit with the status change.
+ */
+export async function guestCancelReservation(
+  pool: Pool,
+  reference: string,
+  email: string,
+): Promise<GuestReservationView & { alreadyCancelled: boolean }> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const probe = await client.query<{ category_id: string }>(
+      `SELECT category_id FROM reservations WHERE reference = $1 AND guest_email = $2`,
+      [reference, email],
+    );
+    if (!probe.rows[0]) fail(404, "reservation_not_found");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `reservation-category:${probe.rows[0]?.category_id}`,
+    ]);
+    const locked = await client.query(
+      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
+        WHERE reference = $1 AND guest_email = $2 FOR UPDATE`,
+      [reference, email],
+    );
+    const row = locked.rows[0] as Record<string, unknown> & {
+      id: string;
+      status: string;
+      check_in: string;
+      rate_plan_snapshot: { cancellation?: string } | null;
+    };
+    if (row.status === "cancelled") {
+      const view = await guestView(client, row);
+      await client.query("COMMIT");
+      return { ...view, alreadyCancelled: true };
+    }
+    if (!isCancellable(row)) fail(409, "not_cancellable");
+    const updated = await client.query(
+      `UPDATE reservations SET status = 'cancelled', updated_at = now()
+        WHERE id = $1 RETURNING ${GUEST_RESERVATION_COLUMNS}`,
+      [row.id],
+    );
+    const next = updated.rows[0] as Record<string, unknown>;
+    await audit(client, null, "guest_cancel", row.id, { reference });
+    const category = await client.query<{ name: unknown }>(
+      `SELECT name FROM room_categories WHERE id = $1`,
+      [next.category_id],
+    );
+    const price = next.price as { totalMinor?: unknown; currency?: string };
+    await enqueueReservationEmails(client, "cancelled", {
+      id: row.id,
+      reference,
+      guestName: String(next.guest_name),
+      guestEmail: String(next.guest_email),
+      roomName: category.rows[0]?.name ?? {},
+      checkIn: String(next.check_in),
+      checkOut: String(next.check_out),
+      nights: Number(next.nights),
+      adults: Number(next.adults),
+      children: Number(next.children),
+      rooms: Number(next.rooms),
+      status: "cancelled",
+      totalMinor: price?.totalMinor ?? null,
+      currency: price?.currency ?? "EGP",
+      source: String(next.source),
+    });
+    const view = await guestView(client, next);
+    await client.query("COMMIT");
+    return { ...view, alreadyCancelled: false };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

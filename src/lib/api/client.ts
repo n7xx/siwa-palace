@@ -13,9 +13,8 @@ import { buildApiUrl } from "./config";
  * - JSON in, JSON out, with a bounded timeout so a hung backend cannot
  *   hang the page forever.
  *
- * Not wired into app callers yet: current data flows still use Supabase
- * until the independent backend is verified and callers are switched over
- * in reviewed steps. The same-origin /api proxy that will serve these
+ * App callers use this client only behind the cutover flag in config.ts
+ * (independentApiEnabled). The same-origin /api proxy that serves these
  * calls lives in proxy.server.ts.
  */
 
@@ -117,6 +116,9 @@ export async function apiJson<T>(path: string, options: ApiRequestOptions = {}):
 function extractErrorEnvelope(parsed: unknown): { code?: string; message?: string } {
   if (typeof parsed !== "object" || parsed === null) return {};
   const record = parsed as Record<string, unknown>;
+  // The independent backend denies with { error: "<code>" }; the proxy uses
+  // { error: { code, message } } and Better Auth uses a flat { code, message }.
+  if (typeof record["error"] === "string") return { code: record["error"] };
   const nested =
     typeof record["error"] === "object" && record["error"] !== null
       ? (record["error"] as Record<string, unknown>)

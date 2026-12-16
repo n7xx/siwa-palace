@@ -26,4 +26,3 @@ export function emptyBookingData(): BookingData {
     audit: [],
   };
 }
-

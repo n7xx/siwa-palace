@@ -98,10 +98,16 @@ before(async () => {
     captchaVerifier: async (token) => token === "valid-captcha",
   });
   const first = await runMigrations(built.pool);
-  assert.deepEqual(first.applied, ["0001_identity.sql", "0002_domain.sql", "0003_ops.sql"]);
+  assert.deepEqual(first.applied, [
+    "0001_identity.sql",
+    "0002_domain.sql",
+    "0003_ops.sql",
+    "0004_booking.sql",
+    "0005_storage_events_roles.sql",
+  ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 3);
+  assert.equal(second.alreadyApplied.length, 5);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -131,6 +137,26 @@ after(async () => {
   }
 });
 
+// The fields these tests read from JSON responses. Declaring the shape keeps
+// the helper typed without `any`; assertions still verify the real payloads.
+interface TestJson {
+  categories: [{ ratePlans: unknown[] }];
+  content: Array<{ key: string }>;
+  error: string;
+  gallery: unknown[];
+  grant: string;
+  messages: unknown[];
+  migrationsApplied: number;
+  postgresMajor: number;
+  replay: boolean;
+  reservations: unknown[];
+  revoked: number;
+  role: string;
+  roles: string[];
+  token: string;
+  user: { emailVerified: boolean; id: string };
+}
+
 async function req(
   method: string,
   url: string,
@@ -155,13 +181,18 @@ async function req(
   const setCookie = res.headers["set-cookie"];
   const cookieList = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
   const cookies = cookieList.map((c) => String(c).split(";")[0]).join("; ");
-  let json: any = null;
+  let json: TestJson | null = null;
   try {
-    json = res.json();
+    json = res.json() as TestJson;
   } catch {
     /* non-JSON */
   }
-  return { status: res.statusCode, json, cookies, setCookie: cookieList.join(" ") };
+  return {
+    status: res.statusCode,
+    json: json as TestJson,
+    cookies,
+    setCookie: cookieList.join(" "),
+  };
 }
 
 async function signup(email: string) {
@@ -191,7 +222,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 3);
+  assert.equal(r.json.migrationsApplied, 5);
   r = await req("GET", "/api/unknown-resource", { origin: null });
   assert.equal(r.status, 404);
   assert.equal(r.json.error, "not_found");
@@ -199,7 +230,8 @@ test("health, readiness, default deny, origin guard", async () => {
   assert.equal(r.status, 403);
   assert.equal(r.json.error, "untrusted_origin");
   r = await req("POST", "/api/public/reservations", { body: {} });
-  assert.equal(r.status, 501);
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_reservation_request");
 });
 
 test("public projections hide drafts and inactive rows", async () => {
@@ -226,7 +258,7 @@ test("public projections hide drafts and inactive rows", async () => {
   assert.equal(r.json.categories[0].ratePlans.length, 1);
   r = await req("GET", "/api/public/site", { origin: null });
   assert.deepEqual(
-    r.json.content.map((c: any) => c.key),
+    r.json.content.map((c) => c.key),
     ["hero"],
   );
   assert.equal(r.json.gallery.length, 1);

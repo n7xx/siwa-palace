@@ -1,7 +1,9 @@
-import { loadConfig } from "./config.js";
+import { loadMigrationConfig } from "./config.js";
 import { createPool, runMigrations } from "./db/index.js";
 
-const config = loadConfig();
+// Migrations run as siwa_migrator (object owner) via MIGRATION_DATABASE_URL,
+// never as the DML-only runtime role. See db/bootstrap-roles.sql.
+const config = loadMigrationConfig();
 const pool = createPool(config.databaseUrl);
 try {
   const result = await runMigrations(pool);

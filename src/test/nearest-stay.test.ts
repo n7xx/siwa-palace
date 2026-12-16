@@ -11,21 +11,34 @@ describe("nearest available stay", () => {
   });
   it("skips fully held dates and starts on the exclusive checkout day", () => {
     const data = seedBookingData();
-    data.holds = data.categories.map(category => ({
-      id: category.id, categoryId: category.id, checkIn: start, checkOut: day(4),
-      rooms: data.rooms.filter(room => room.categoryId === category.id).length,
-      expiresAt: Date.now() + 60000, reservationId: null,
+    data.holds = data.categories.map((category) => ({
+      id: category.id,
+      categoryId: category.id,
+      checkIn: start,
+      checkOut: day(4),
+      rooms: data.rooms.filter((room) => room.categoryId === category.id).length,
+      expiresAt: Date.now() + 60000,
+      reservationId: null,
     }));
     expect(nearestAvailableStay(data)).toEqual({ checkIn: day(4), checkOut: day(5) });
     expect(nearestAvailableStay(data, {}, Date.now() + 120000)?.checkIn).toBe(start);
   });
   it("requires uninterrupted inventory, capacity and valid rates", () => {
     const data = seedBookingData();
-    data.categories = data.categories.filter(category => category.id === "cat-sample-double");
-    data.blocks = data.rooms.filter(room => room.categoryId === "cat-sample-double").map(room => ({
-      id: room.id, roomId: room.id, start: day(1), end: day(3), reason: "Maintenance",
-    }));
-    expect(nearestAvailableStay(data, { nights: 3 })).toEqual({ checkIn: day(3), checkOut: day(6) });
+    data.categories = data.categories.filter((category) => category.id === "cat-sample-double");
+    data.blocks = data.rooms
+      .filter((room) => room.categoryId === "cat-sample-double")
+      .map((room) => ({
+        id: room.id,
+        roomId: room.id,
+        start: day(1),
+        end: day(3),
+        reason: "Maintenance",
+      }));
+    expect(nearestAvailableStay(data, { nights: 3 })).toEqual({
+      checkIn: day(3),
+      checkOut: day(6),
+    });
     expect(nearestAvailableStay(data, { adults: 30 })).toBeNull();
     data.ratePlans = [];
     expect(nearestAvailableStay(data)).toBeNull();
@@ -33,7 +46,13 @@ describe("nearest available stay", () => {
   it("returns no invented dates for empty or fully blocked inventory", () => {
     expect(nearestAvailableStay(emptyBookingData())).toBeNull();
     const data = seedBookingData();
-    data.blocks = data.rooms.map(room => ({ id: room.id, roomId: room.id, start, end: day(370), reason: "Closed" }));
+    data.blocks = data.rooms.map((room) => ({
+      id: room.id,
+      roomId: room.id,
+      start,
+      end: day(370),
+      reason: "Closed",
+    }));
     expect(nearestAvailableStay(data)).toBeNull();
   });
 });

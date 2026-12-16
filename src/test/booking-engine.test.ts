@@ -35,8 +35,15 @@ describe("pricing engine", () => {
   it("calculates subtotal, tax, deposit and balance in minor units", () => {
     const { d, category, ratePlan } = seedQuote("cat-sample-double", 0); // 1800.00 EGP/night flexible
     const q = quote({
-      category, ratePlan, checkIn: future(10), checkOut: future(13), rooms: 1,
-      adults: 2, children: 0, taxPercent: d.settings.taxPercent, serviceFeeMinor: 0,
+      category,
+      ratePlan,
+      checkIn: future(10),
+      checkOut: future(13),
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      taxPercent: d.settings.taxPercent,
+      serviceFeeMinor: 0,
     });
     if (!q.ok) throw new Error(q.error);
     expect(q.price.nightly).toHaveLength(3);
@@ -49,7 +56,15 @@ describe("pricing engine", () => {
 
   it("rejects invalid dates, past dates and over-occupancy", () => {
     const { d, category, ratePlan } = seedQuote();
-    const base = { category, ratePlan, rooms: 1, adults: 2, children: 0, taxPercent: d.settings.taxPercent, serviceFeeMinor: 0 };
+    const base = {
+      category,
+      ratePlan,
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      taxPercent: d.settings.taxPercent,
+      serviceFeeMinor: 0,
+    };
     expect(quote({ ...base, checkIn: future(5), checkOut: future(5) }).ok).toBe(false);
     expect(quote({ ...base, checkIn: "2020-01-01", checkOut: "2020-01-03" }).ok).toBe(false);
     expect(quote({ ...base, checkIn: future(5), checkOut: future(7), adults: 5 }).ok).toBe(false);
@@ -57,7 +72,17 @@ describe("pricing engine", () => {
 
   it("full prepay plan makes deposit equal total", () => {
     const { d, category, ratePlan } = seedQuote("cat-sample-double", 1); // non-refundable prepay
-    const q = quote({ category, ratePlan, checkIn: future(10), checkOut: future(12), rooms: 1, adults: 2, children: 0, taxPercent: d.settings.taxPercent, serviceFeeMinor: 0 });
+    const q = quote({
+      category,
+      ratePlan,
+      checkIn: future(10),
+      checkOut: future(12),
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      taxPercent: d.settings.taxPercent,
+      serviceFeeMinor: 0,
+    });
     if (!q.ok) throw new Error(q.error);
     expect(q.price.depositMinor).toBe(q.price.totalMinor);
   });
@@ -69,13 +94,34 @@ describe("availability", () => {
     const cat = d.categories.find((c) => c.id === "cat-sample-double")!; // 3 rooms
     expect(categoryAvailability(d, cat.id, future(10), future(13))).toBe(3);
     const res: Reservation = {
-      id: "r1", reference: "SP-AAAA11", categoryId: cat.id, roomId: null, ratePlanId: "rate-sample-flex",
-      checkIn: future(10), checkOut: future(13), nights: 3, rooms: 1, adults: 2, children: 0,
+      id: "r1",
+      reference: "SP-AAAA11",
+      categoryId: cat.id,
+      roomId: null,
+      ratePlanId: "rate-sample-flex",
+      checkIn: future(10),
+      checkOut: future(13),
+      nights: 3,
+      rooms: 1,
+      adults: 2,
+      children: 0,
       guest: { name: "T", email: "t@t.co", phone: "", country: "", arrivalTime: "", requests: "" },
       status: "confirmed",
-      price: { currency: "EGP", nightly: [], subtotalMinor: 0, taxPercent: 0, taxMinor: 0, feesMinor: 0, totalMinor: 0, depositMinor: 0, balanceMinor: 0 },
+      price: {
+        currency: "EGP",
+        nightly: [],
+        subtotalMinor: 0,
+        taxPercent: 0,
+        taxMinor: 0,
+        feesMinor: 0,
+        totalMinor: 0,
+        depositMinor: 0,
+        balanceMinor: 0,
+      },
       ratePlanSnapshot: { name: cat.name, cancellation: "flexible", payment: "pay_at_property" },
-      createdAt: "", updatedAt: "", notes: "",
+      createdAt: "",
+      updatedAt: "",
+      notes: "",
     };
     const withRes = { ...d, reservations: [res] };
     expect(categoryAvailability(withRes, cat.id, future(10), future(13))).toBe(2);
@@ -83,9 +129,35 @@ describe("availability", () => {
     const cancelled = { ...withRes, reservations: [{ ...res, status: "cancelled" as const }] };
     expect(categoryAvailability(cancelled, cat.id, future(10), future(13))).toBe(3);
     // active hold blocks, expired hold does not
-    const held = { ...d, holds: [{ id: "h1", categoryId: cat.id, checkIn: future(10), checkOut: future(13), rooms: 1, expiresAt: Date.now() + 60000, reservationId: null }] };
+    const held = {
+      ...d,
+      holds: [
+        {
+          id: "h1",
+          categoryId: cat.id,
+          checkIn: future(10),
+          checkOut: future(13),
+          rooms: 1,
+          expiresAt: Date.now() + 60000,
+          reservationId: null,
+        },
+      ],
+    };
     expect(categoryAvailability(held, cat.id, future(10), future(13))).toBe(2);
-    const expired = { ...d, holds: [{ id: "h1", categoryId: cat.id, checkIn: future(10), checkOut: future(13), rooms: 1, expiresAt: Date.now() - 1000, reservationId: null }] };
+    const expired = {
+      ...d,
+      holds: [
+        {
+          id: "h1",
+          categoryId: cat.id,
+          checkIn: future(10),
+          checkOut: future(13),
+          rooms: 1,
+          expiresAt: Date.now() - 1000,
+          reservationId: null,
+        },
+      ],
+    };
     expect(categoryAvailability(expired, cat.id, future(10), future(13))).toBe(3);
   });
 
@@ -94,8 +166,24 @@ describe("availability", () => {
     const withHolds = {
       ...d,
       holds: [
-        { id: "a", categoryId: "c", checkIn: "2026-01-01", checkOut: "2026-01-02", rooms: 1, expiresAt: Date.now() - 1, reservationId: null },
-        { id: "b", categoryId: "c", checkIn: "2026-01-01", checkOut: "2026-01-02", rooms: 1, expiresAt: Date.now() + 60000, reservationId: null },
+        {
+          id: "a",
+          categoryId: "c",
+          checkIn: "2026-01-01",
+          checkOut: "2026-01-02",
+          rooms: 1,
+          expiresAt: Date.now() - 1,
+          reservationId: null,
+        },
+        {
+          id: "b",
+          categoryId: "c",
+          checkIn: "2026-01-01",
+          checkOut: "2026-01-02",
+          rooms: 1,
+          expiresAt: Date.now() + 60000,
+          reservationId: null,
+        },
       ],
     };
     expect(pruneHolds(withHolds).holds.map((h) => h.id)).toEqual(["b"]);

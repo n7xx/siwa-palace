@@ -142,6 +142,62 @@ describe("handleApiProxy forwarding", () => {
     expect(new Headers(init.headers).has("content-type")).toBe(false);
   });
 
+  it("forwards documented reauth-grant and idempotency headers only", async () => {
+    const fetchFn = mockFetch(upstreamJson());
+    const request = new Request(`${APP}/api/admin/roles/revoke`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: APP,
+        "x-reauth-grant": "grant-value",
+        "idempotency-key": "bootstrap-key",
+        authorization: "Bearer should-not-cross",
+      },
+      body: JSON.stringify({ userId: "u2", role: "staff" }),
+    });
+    expect((await handleApiProxy(request, { internalUrl: INTERNAL, fetchFn })).status).toBe(200);
+    const [, init] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(headers.get("x-reauth-grant")).toBe("grant-value");
+    expect(headers.get("idempotency-key")).toBe("bootstrap-key");
+    expect(headers.has("authorization")).toBe(false);
+  });
+
+  it("allows booking, CRUD, events and storage routes but not unknown ones", async () => {
+    const { isAllowedApiRoute } = await import("@/lib/api/proxy.server");
+    for (const [method, path] of [
+      ["POST", "/api/public/quote"],
+      ["GET", "/api/public/availability"],
+      ["POST", "/api/public/reservations/lookup"],
+      ["POST", "/api/public/reservations/cancel"],
+      ["GET", "/api/public/events"],
+      ["GET", "/api/admin/events"],
+      ["GET", "/api/admin/room-categories"],
+      ["PATCH", "/api/admin/room-categories/abc-123"],
+      ["DELETE", "/api/admin/gallery-items/abc-123"],
+      ["PATCH", "/api/admin/site-settings"],
+      ["POST", "/api/admin/payments"],
+      ["GET", "/api/admin/users"],
+      ["POST", "/api/admin/storage/objects"],
+      ["GET", "/api/storage/objects/abc-123/download"],
+    ] as const) {
+      expect(isAllowedApiRoute(method, path), `${method} ${path}`).toBe(true);
+    }
+    expect(isAllowedApiRoute("DELETE", "/api/admin/reservations/abc-123")).toBe(false);
+    expect(isAllowedApiRoute("GET", "/api/admin/secrets")).toBe(false);
+  });
+
+  it("rejects non-media uploads before forwarding", async () => {
+    const fetchFn = mockFetch(upstreamJson());
+    const request = new Request(`${APP}/api/admin/storage/objects?filename=x.html`, {
+      method: "POST",
+      headers: { "content-type": "text/html", origin: APP },
+      body: "<script></script>",
+    });
+    expect((await handleApiProxy(request, { internalUrl: INTERNAL, fetchFn })).status).toBe(415);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it("forwards parameterized admin routes and Apple form_post callbacks", async () => {
     const fetchFn = mockFetch(upstreamJson());
     const patch = new Request(`${APP}/api/admin/reservations/9f2c-uuid/status`, {

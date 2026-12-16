@@ -4,26 +4,74 @@ import { roomReferencePhotos } from "@/lib/room-reference-media";
 
 /** Labeled illustrative reference photos so sample rooms are testable end-to-end. */
 const samplePhotos = (kind: "single" | "double" | "triple") =>
-  roomReferencePhotos(kind).slice(0, 4).map((p) => p.url);
+  roomReferencePhotos(kind)
+    .slice(0, 4)
+    .map((p) => p.url);
 
-
-
-const translations: Record<string, [string,string,string,string,string]> = {
-  'Sample single room':['Chambre simple · exemple','Einzelzimmer · Beispiel','Camera singola · esempio','Habitación individual · ejemplo','Одноместный номер · пример'],
-  'Sample double room':['Chambre double · exemple','Doppelzimmer · Beispiel','Camera doppia · esempio','Habitación doble · ejemplo','Двухместный номер · пример'],
-  'Sample triple room':['Chambre triple · exemple','Dreibettzimmer · Beispiel','Camera tripla · esempio','Habitación triple · ejemplo','Трёхместный номер · пример'],
-  'Flexible — pay at property (sample)':['Flexible — paiement sur place · exemple','Flexibel — vor Ort zahlen · Beispiel','Flessibile — pagamento in struttura · esempio','Flexible — pago en el alojamiento · ejemplo','Гибкий — оплата в отеле · пример'],
-  'Non-refundable — full prepayment (sample)':['Non remboursable — prépaiement intégral · exemple','Nicht erstattbar — Vorauszahlung · Beispiel','Non rimborsabile — pagamento anticipato · esempio','No reembolsable — prepago completo · ejemplo','Невозвратный — полная предоплата · пример'],
-  'Flexible — 30% deposit (sample)':['Flexible — acompte de 30 % · exemple','Flexibel — 30 % Anzahlung · Beispiel','Flessibile — acconto 30% · esempio','Flexible — depósito del 30% · ejemplo','Гибкий — предоплата 30% · пример'],
+const translations: Record<string, [string, string, string, string, string]> = {
+  "Sample single room": [
+    "Chambre simple · exemple",
+    "Einzelzimmer · Beispiel",
+    "Camera singola · esempio",
+    "Habitación individual · ejemplo",
+    "Одноместный номер · пример",
+  ],
+  "Sample double room": [
+    "Chambre double · exemple",
+    "Doppelzimmer · Beispiel",
+    "Camera doppia · esempio",
+    "Habitación doble · ejemplo",
+    "Двухместный номер · пример",
+  ],
+  "Sample triple room": [
+    "Chambre triple · exemple",
+    "Dreibettzimmer · Beispiel",
+    "Camera tripla · esempio",
+    "Habitación triple · ejemplo",
+    "Трёхместный номер · пример",
+  ],
+  "Flexible — pay at property (sample)": [
+    "Flexible — paiement sur place · exemple",
+    "Flexibel — vor Ort zahlen · Beispiel",
+    "Flessibile — pagamento in struttura · esempio",
+    "Flexible — pago en el alojamiento · ejemplo",
+    "Гибкий — оплата в отеле · пример",
+  ],
+  "Non-refundable — full prepayment (sample)": [
+    "Non remboursable — prépaiement intégral · exemple",
+    "Nicht erstattbar — Vorauszahlung · Beispiel",
+    "Non rimborsabile — pagamento anticipato · esempio",
+    "No reembolsable — prepago completo · ejemplo",
+    "Невозвратный — полная предоплата · пример",
+  ],
+  "Flexible — 30% deposit (sample)": [
+    "Flexible — acompte de 30 % · exemple",
+    "Flexibel — 30 % Anzahlung · Beispiel",
+    "Flessibile — acconto 30% · esempio",
+    "Flexible — depósito del 30% · ejemplo",
+    "Гибкий — предоплата 30% · пример",
+  ],
 };
 const L = (en: string, ar: string): L7 => {
-  const row = translations[en] ?? ['Chambre fictive de démonstration. Les détails réels doivent être vérifiés.','Fiktives Beispielzimmer. Echte Angaben müssen bestätigt werden.','Camera fittizia di esempio. Verificare le informazioni reali.','Habitación ficticia de demostración. Verificar los datos reales.','Вымышленный пример номера. Реальные сведения требуют проверки.'];
-  return { en, ar, fr: row[0] ?? en, de: row[1] ?? en, it: row[2] ?? en, es: row[3] ?? en, ru: row[4] ?? en };
+  const row = translations[en] ?? [
+    "Chambre fictive de démonstration. Les détails réels doivent être vérifiés.",
+    "Fiktives Beispielzimmer. Echte Angaben müssen bestätigt werden.",
+    "Camera fittizia di esempio. Verificare le informazioni reali.",
+    "Habitación ficticia de demostración. Verificar los datos reales.",
+    "Вымышленный пример номера. Реальные сведения требуют проверки.",
+  ];
+  return {
+    en,
+    ar,
+    fr: row[0] ?? en,
+    de: row[1] ?? en,
+    it: row[2] ?? en,
+    es: row[3] ?? en,
+    ru: row[4] ?? en,
+  };
 };
 
-
-
-import { emptyBookingData } from '@/lib/booking/seed';
+import { emptyBookingData } from "@/lib/booking/seed";
 /**
  * Sample development dataset. Every record carries sample: true and is shown
  * with a "sample data" label; none of it is verified hotel information.
@@ -99,7 +147,10 @@ export function seedBookingData(): BookingData {
       {
         id: "rate-sample-single-prepay",
         categoryId: catSingle.id,
-        name: L("Non-refundable — full prepayment (sample)", "غير قابل للاسترداد — دفع كامل (تجريبي)"),
+        name: L(
+          "Non-refundable — full prepayment (sample)",
+          "غير قابل للاسترداد — دفع كامل (تجريبي)",
+        ),
         nightlyRateMinor: 100000,
         cancellation: "non_refundable",
         payment: "full_prepay",
@@ -121,7 +172,10 @@ export function seedBookingData(): BookingData {
       {
         id: "rate-sample-prepay",
         categoryId: catDouble.id,
-        name: L("Non-refundable — full prepayment (sample)", "غير قابل للاسترداد — دفع كامل (تجريبي)"),
+        name: L(
+          "Non-refundable — full prepayment (sample)",
+          "غير قابل للاسترداد — دفع كامل (تجريبي)",
+        ),
         nightlyRateMinor: 150000,
         cancellation: "non_refundable",
         payment: "full_prepay",
@@ -143,7 +197,10 @@ export function seedBookingData(): BookingData {
       {
         id: "rate-sample-triple-prepay",
         categoryId: catTriple.id,
-        name: L("Non-refundable — full prepayment (sample)", "غير قابل للاسترداد — دفع كامل (تجريبي)"),
+        name: L(
+          "Non-refundable — full prepayment (sample)",
+          "غير قابل للاسترداد — دفع كامل (تجريبي)",
+        ),
         nightlyRateMinor: 210000,
         cancellation: "non_refundable",
         payment: "full_prepay",

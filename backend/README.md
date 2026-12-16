@@ -17,9 +17,11 @@ npm run dev            # listens on HOST:PORT (default 127.0.0.1:3001)
 
 Required environment: `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ chars),
 `APP_ORIGIN`. Optional: `GOOGLE_CLIENT_ID/SECRET`, `APPLE_CLIENT_ID/SECRET`
-(both of a pair or neither), `BOOTSTRAP_TOKEN_SHA256`. See `.env.example`.
-Configuration fails closed: missing/short secrets or an http origin in
-production refuse startup.
+(both of a pair or neither), `BOOTSTRAP_TOKEN_SHA256`, `STORAGE_ROOT`,
+`STORAGE_SIGNING_SECRET`. See `.env.example`. Configuration fails closed:
+missing/short secrets, an http origin in production, or a production
+`DATABASE_URL` that is not the DML-only `siwa_runtime` role refuse startup.
+Migrations use `MIGRATION_DATABASE_URL` as `siwa_migrator` only.
 
 ## Production image
 
@@ -52,9 +54,20 @@ npm test   # config unit tests + integration tests on a disposable
   PostgreSQL rate-limit store.
 - `src/app.ts` — API boundary: origin guard, forwarding-header stripping,
   `/healthz`, `/readyz`, `/api/auth/*`, explicit 404 for anything else.
-- `src/routes/` — public projections, account, admin/staff.
+- `src/booking.ts` — booking domain service: server pricing, per-night
+  availability, persistent holds, reservation creation, guest lookup/cancel.
+- `src/storage.ts` — private filesystem storage: streamed admin uploads with
+  magic-byte checks, metadata in PostgreSQL, HMAC signed URLs (max 5 min).
+- `src/events.ts` — SSE hub over the `domain_events` log (pg_notify wakeup,
+  Last-Event-ID replay, heartbeat revalidation for staff/admin streams).
+- `src/routes/` — public projections, booking, account, admin/staff,
+  admin CRUD, storage, events.
 - `migrations/` — forward-only SQL with checksums: identity/roles,
-  domain tables ported from the previous schema, ops tables.
+  domain tables ported from the previous schema, ops tables, booking
+  holds/idempotency (`0004_booking.sql`), storage/SSE/DB-role separation
+  (`0005_storage_events_roles.sql`).
+- `db/bootstrap-roles.sql` — one-time superuser bootstrap for the
+  migrator/runtime/backup LOGIN roles and ownership transfer.
 - `src/db/schema.ts` — Drizzle schema for auth + API-queried tables.
 
 ## Security invariants
@@ -66,5 +79,72 @@ npm test   # config unit tests + integration tests on a disposable
 - Session/role revocation is immediate (no cookie cache, fresh role read).
 - Invitation/bootstrap/reauth tokens are stored only as SHA-256 hashes.
 - Public endpoints expose published/visible/active projections only.
-- Contact submission fails closed until a captcha verifier is configured;
-  booking creation returns 501 until pricing/availability is ported.
+- Contact and public booking/hold creation fail closed until a captcha
+  verifier is configured; captcha tokens are single-use.
+- Booking prices are computed from database rows only; client price, status,
+  source, and room assignment are rejected on the public route. Inventory
+  mutations serialize per category inside one transaction, and creation is
+  idempotent by `clientRequestId` plus a payload fingerprint (same payload
+  replays, different payload is a 409).
+
+## Booking API
+
+- `POST /api/public/quote` — server price breakdown (EGP minor units,
+  seasonal rates, tax, service fee, deposit) plus sellable room count.
+- `GET /api/public/availability?from=YYYY-MM-DD&to=YYYY-MM-DD[&categoryId=]`
+  — per-night available-room counts per active category (range max 92
+  nights, counts only, never guest data).
+- `POST /api/public/holds` — captcha + rate limits; freezes price/terms for
+  `booking_settings.hold_minutes` and blocks inventory. Returns a hold token
+  (only its SHA-256 is stored). `POST /api/public/holds/:id/release` frees it.
+- `POST /api/public/reservations` — direct creation (captcha) or hold
+  conversion (`holdId` + `holdToken`, matching stay and guest email).
+  Always `pending`, no room assignment; a signed-in guest is linked from the
+  server session only.
+- `POST /api/public/reservations/lookup` and
+  `POST /api/public/reservations/cancel` — reference + guest email,
+  rate limited; cancel requires a flexible snapshot and check-in after
+  today (UTC), and is idempotent once cancelled.
+- `POST /api/admin/reservations` — verified staff/admin only; may confirm
+  immediately and assign a physical room.
+
+Reservation creation, hold consumption, audit, and email outbox intents
+commit in one transaction. Email delivery itself is still the separate
+outbox worker gate (U12); booking writes never depend on it.
+
+## Storage, SSE, and Admin CRUD API
+
+- Storage (admin only): `POST /api/admin/storage/objects?filename=...` with a
+  raw `image/jpeg|png|webp|avif` or `video/mp4|webm` body (streamed to the
+  private `STORAGE_ROOT` volume, 10 MiB images / 50 MiB video, magic bytes
+  must match), `GET` list/detail, `POST .../:id/sign` (TTL capped at 300 s),
+  `DELETE` (409 while referenced by gallery/category photos). Downloads are
+  `GET /api/storage/objects/:id/download?exp=&sig=` only; there is no public
+  bucket or permanent URL. Visible gallery items and active category photos
+  that reference `storage://<id>` are served fresh signed URLs by the public
+  projections.
+- SSE: `GET /api/public/events` (published/visible/active invalidations plus
+  subject-free `occupancy.changed`; never guest data) and
+  `GET /api/admin/events` (verified staff/admin; admins also receive
+  admin-audience events). Both replay with `Last-Event-ID` (or
+  `?lastEventId=`), send `ready`/`resync` control events and heartbeats, and
+  the staff stream closes when the session or role is revoked.
+- Admin CRUD: `room-categories`, `physical-rooms`, `rate-plans`,
+  `site-content`, `faqs`, `gallery-items` (admin), `inventory-blocks`
+  (staff, overlap-checked), singleton `booking-settings` / `site-settings` /
+  `notification-settings` (admin GET/PATCH), `payments` (admin
+  create/read/status; refunds capped at the un-refunded remainder; no
+  delete), plus `dashboard`, reservation detail/patch, `users`,
+  `invitations`, and `audit-events` reads. Writes are zod-strict,
+  allowlist-column, audited, and emit SSE invalidations via DB triggers.
+
+## Database roles
+
+`siwa_migrator` owns the database/schema/objects and runs migrations;
+`siwa_runtime` is the API role (DML only, cannot rewrite audit/domain-event
+history or fake migrations); `siwa_backup` is SELECT-only for `pg_dump`.
+PUBLIC has no connect, schema, table, sequence, or function privileges.
+Bootstrap once as the cluster superuser with `db/bootstrap-roles.sh`
+(passwords from the secret store); the staging compose file runs it as a
+PostgreSQL init script on a fresh volume and provides one-shot `migrate`
+(profile `tools`) and `backup` (profile `backup`) services.
