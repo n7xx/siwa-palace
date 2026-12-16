@@ -32,9 +32,9 @@ await built.storage.init().catch(() => {
   built.app.log.warn("storage root not writable; uploads will fail until it is");
 });
 
-// Ops posture at boot (booleans/names only, never secret values). No
-// background flush or sweep runs here: both are explicit admin actions
-// under /api/admin/ops/* until a scheduler is separately approved.
+// Ops posture at boot (booleans/names only, never secret values). The
+// email outbox worker is the automatic consumer for booking/contact rows;
+// storage sweep remains an explicit admin action.
 built.app.log.info(
   {
     turnstileConfigured: Boolean(built.turnstile),
@@ -45,4 +45,6 @@ built.app.log.info(
   "ops configuration",
 );
 
+const emailWorkerStarted = config.email?.workerEnabled !== false && built.emailWorker.start();
+built.app.log.info({ emailWorkerStarted }, "email outbox worker");
 await built.app.listen({ host: config.host, port: config.port });

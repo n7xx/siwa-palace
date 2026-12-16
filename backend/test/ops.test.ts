@@ -262,7 +262,7 @@ test("ops: admin-only status, list, and authorization", async () => {
   assert.equal(r.status, 403);
 });
 
-test("ops: flush sends via mock, skips auth intents, backs off on failure", async () => {
+test("ops: flush sends via mock, ignores auth intents, backs off on failure", async () => {
   // Send the earlier confirmed row first so the injected failure below
   // deterministically lands on the cancelled row (FIFO dispatch).
   const setup = await req("POST", "/api/admin/ops/email-outbox/flush", {
@@ -283,7 +283,7 @@ test("ops: flush sends via mock, skips auth intents, backs off on failure", asyn
   assert.equal(r.status, 200, r.body);
   assert.equal(r.json.dryRun, true);
   assert.equal(r.json.sent, 0);
-  assert.ok(r.json.due >= 2);
+  assert.equal(r.json.due, 1, "auth intents are not dispatchable due rows");
 
   r = await req("POST", "/api/admin/ops/email-outbox/flush", {
     cookie: adminCookie,
@@ -292,7 +292,7 @@ test("ops: flush sends via mock, skips auth intents, backs off on failure", asyn
   assert.equal(r.status, 200, r.body);
   assert.equal(r.json.sent, 0, JSON.stringify(r.json));
   assert.equal(r.json.failed, 1);
-  assert.ok(r.json.skipped >= 1);
+  assert.equal(r.json.skipped, 0);
 
   const rows = await built.pool.query(
     `SELECT id, status, attempts, last_error, provider_message_id
@@ -300,8 +300,8 @@ test("ops: flush sends via mock, skips auth intents, backs off on failure", asyn
     [[authId, failId]],
   );
   const byId = new Map(rows.rows.map((row) => [row.id, row]));
-  assert.equal(byId.get(authId).status, "skipped");
-  assert.equal(byId.get(authId).last_error, "kind_not_dispatchable");
+  assert.equal(byId.get(authId).status, "pending", "auth intent is never claimed by worker/flush");
+  assert.equal(byId.get(authId).attempts, 0);
   assert.equal(byId.get(failId).status, "pending", "failure backs off, not lost");
   assert.equal(byId.get(failId).attempts, 1);
   assert.ok(mockMailer.sent.some((m) => m.subject.includes("confirmed")));
