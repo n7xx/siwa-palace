@@ -1,19 +1,8 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
-
 # Siwa Palace — Architecture Rules
 
 Subdirectories have their own `AGENTS.md` (`src/lib/booking/`, `src/components/`); read them before changing files there.
 
-- Backend is the owner's own Supabase (never Lovable Cloud). `src/lib/backend/booking-repo.ts` maps tables to BookingData/StoreData; providers persist dashboard edits as row diffs under RLS; BookingProvider wraps StoreProvider. Why: one source of truth for website and dashboard.
+- Backend is currently the owner's own Supabase, pending migration to an independent PostgreSQL and custom Node.js backend. `src/lib/backend/booking-repo.ts` maps tables to BookingData/StoreData; providers persist dashboard edits as row diffs under RLS; BookingProvider wraps StoreProvider. Why: one source of truth for website and dashboard.
 - Dashboard lives under `_authenticated/admin*` for `user_roles` staff/admin; staff manage reservations, blocks and messages, admins everything else; roles come from email invitations on verified sign-in. Role helpers live in the unexposed `app_private` schema. Why: RLS enforces access; no callable definer functions in the API schema.
 - One root GuestAuthProvider owns auth events/cache teardown; account routes use the client-only gate in `_authenticated/route.tsx`. Why: no duplicate subscribers or leaked profiles.
 - Business logic stays in library modules, never components; booking logic in `src/lib/booking/`. Why: testable rules.
