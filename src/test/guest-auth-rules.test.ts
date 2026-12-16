@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { journeyStep, profileSchema, safeReturnPath } from "@/lib/auth-rules";
+import { journeyStep, minPasswordLength, profileSchema, safeReturnPath } from "@/lib/auth-rules";
+import { guestCopy } from "@/lib/guest-copy";
 
 describe("guest account return destinations", () => {
   it("preserves a selected stay through login", () => {
@@ -45,5 +46,16 @@ describe("private profile updates", () => {
         role: "admin",
       }),
     ).toEqual({ full_name: "Guest", phone: "", country: "" });
+  });
+});
+
+describe("password minimum hint", () => {
+  it("matches the independent backend minimum of 12 and legacy 8", () => {
+    expect(minPasswordLength(true)).toBe(12);
+    expect(minPasswordLength(false)).toBe(8);
+  });
+  it("states 12 in every guest-copy language", () => {
+    expect(guestCopy.passwordHint12).toHaveLength(7);
+    for (const hint of guestCopy.passwordHint12) expect(hint).toMatch(/12|١٢/);
   });
 });

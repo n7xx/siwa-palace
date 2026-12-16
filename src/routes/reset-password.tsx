@@ -4,7 +4,7 @@ import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
-import { passwordSchema } from "@/lib/auth-rules";
+import { minPasswordLength, passwordSchema } from "@/lib/auth-rules";
 import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiResetPassword } from "@/lib/api/contracts";
@@ -54,7 +54,7 @@ function ResetPage() {
     if (
       !valid ||
       !passwordSchema.safeParse(password).success ||
-      (apiMode && password.length < 12) ||
+      (apiMode && password.length < minPasswordLength(apiMode)) ||
       password !== repeat
     ) {
       setError(ac("invalid"));
@@ -132,10 +132,12 @@ function ResetPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className={field}
                 required
-                minLength={apiMode ? 12 : 8}
+                minLength={minPasswordLength(apiMode)}
                 maxLength={128}
               />
-              <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint")}</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {ac(apiMode ? "passwordHint12" : "passwordHint")}
+              </p>
             </div>
             <div>
               <label htmlFor="reset-repeat">{ac("repeat")}</label>

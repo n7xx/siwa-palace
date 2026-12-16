@@ -112,6 +112,15 @@ export const guestCopy = {
     "Al menos 8 caracteres",
     "Не менее 8 символов",
   ],
+  passwordHint12: [
+    "At least 12 characters",
+    "١٢ حرفًا على الأقل",
+    "Au moins 12 caractères",
+    "Mindestens 12 Zeichen",
+    "Almeno 12 caratteri",
+    "Al menos 12 caracteres",
+    "Не менее 12 символов",
+  ],
   showPassword: [
     "Show password",
     "إظهار كلمة المرور",
