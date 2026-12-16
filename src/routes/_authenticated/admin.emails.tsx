@@ -11,7 +11,14 @@ import { useI18n } from "@/lib/i18n";
 import { flushEmailOutbox, getIntegrationStatus, retryEmail } from "@/lib/booking/staff.functions";
 import type { Database } from "@/integrations/supabase/types";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiGetSettings, apiPatchSettings } from "@/lib/api/contracts";
+import {
+  apiFlushEmailOutbox,
+  apiGetSettings,
+  apiListEmailOutbox,
+  apiOpsStatus,
+  apiPatchSettings,
+  apiRetryEmailOutbox,
+} from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/emails")({
   head: () => ({
@@ -51,9 +58,14 @@ function EmailsPage() {
   const { msg, show } = useToast();
   const apiMode = independentApiEnabled();
   const status = useQuery({
-    queryKey: ["integration-status"],
-    enabled: !apiMode,
-    queryFn: () => getIntegrationStatus(),
+    queryKey: ["integration-status", apiMode ? "api" : "legacy"],
+    queryFn: async () => {
+      if (apiMode) {
+        const ops = await apiOpsStatus();
+        return { email: ops.emailConfigured };
+      }
+      return getIntegrationStatus();
+    },
   });
   const settingsQ = useQuery({
     queryKey: ["notification-settings", apiMode ? "api" : "legacy"],
@@ -82,9 +94,22 @@ function EmailsPage() {
     },
   });
   const log = useQuery({
-    queryKey: ["email-outbox"],
-    enabled: !apiMode,
+    queryKey: ["email-outbox", apiMode ? "api" : "legacy"],
     queryFn: async () => {
+      if (apiMode) {
+        const rows = await apiListEmailOutbox(100);
+        return rows.map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          to_email: r.toEmail,
+          status: r.status,
+          attempts: r.attempts,
+          last_error: r.lastError,
+          created_at: r.createdAt,
+          sent_at: r.sentAt,
+          payload: {} as { reference?: string },
+        }));
+      }
       const r = await supabase
         .from("email_outbox")
         .select("id, kind, to_email, status, attempts, last_error, created_at, sent_at, payload")
@@ -142,6 +167,16 @@ function EmailsPage() {
     show(error ? o("failedSave") : o("saved"));
     if (!error) await qc.invalidateQueries({ queryKey: ["notification-settings"] });
   };
+  const KNOWN_KINDS = new Set([
+    "request_received",
+    "confirmed",
+    "rejected",
+    "cancelled",
+    "dates_changed",
+    "staff_new_booking",
+    "staff_new_message",
+  ]);
+  const kindLabel = (kind: string) => (KNOWN_KINDS.has(kind) ? o(`kind_${kind}` as OpsKey) : kind);
   const after = async () => {
     await qc.invalidateQueries({ queryKey: ["email-outbox"] });
   };
@@ -149,7 +184,7 @@ function EmailsPage() {
   return (
     <div className="max-w-5xl">
       <h1 className="font-display text-3xl font-semibold">{o("emails")}</h1>
-      {(apiMode || (status.data && !status.data.email)) && (
+      {status.data && !status.data.email && (
         <p role="status" className="mt-4 rounded-md border border-border bg-muted/40 p-4 text-sm">
           {o("providerMissing")}
         </p>
@@ -227,7 +262,12 @@ function EmailsPage() {
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            await flush();
+            try {
+              if (apiMode) await apiFlushEmailOutbox();
+              else await flush();
+            } catch {
+              show(o("failedSave"));
+            }
             setBusy(false);
             await after();
           }}
@@ -235,6 +275,11 @@ function EmailsPage() {
           {o("sendNow")}
         </Button>
       </div>
+      {log.isError && (
+        <p role="alert" className="mt-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
+          {o("failedSave")}
+        </p>
+      )}
       {log.isSuccess && log.data.length === 0 && (
         <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           {o("noEmails")}
@@ -256,7 +301,7 @@ function EmailsPage() {
               {log.data.map((r) => (
                 <tr key={r.id} className="border-t border-border align-top">
                   <td className="px-3 py-2">
-                    {o(`kind_${r.kind}` as OpsKey)}
+                    {kindLabel(r.kind)}
                     <span className="block font-mono text-xs text-muted-foreground">
                       {(r.payload as { reference?: string })?.reference ?? ""} ·{" "}
                       {new Date(r.created_at).toLocaleString(lang)}
@@ -276,7 +321,12 @@ function EmailsPage() {
                         variant="ghost"
                         className={btnOutline}
                         onClick={async () => {
-                          await retry({ data: { id: r.id } });
+                          try {
+                            if (apiMode) await apiRetryEmailOutbox(r.id);
+                            else await retry({ data: { id: r.id } });
+                          } catch {
+                            show(o("failedSave"));
+                          }
                           await after();
                         }}
                       >

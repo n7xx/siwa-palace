@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getIntegrationStatus } from "@/lib/booking/staff.functions";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { independentApiEnabled } from "@/lib/api/config";
+import { apiOpsStatus } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({
@@ -69,10 +70,22 @@ function AdminIntegrations() {
   const dc = useDashboardCopy();
   const { ready, error } = useBooking();
   const o = useOpsCopy();
+  const apiMode = independentApiEnabled();
   const st = useQuery({
-    queryKey: ["integration-status"],
-    enabled: !independentApiEnabled(),
-    queryFn: () => getIntegrationStatus(),
+    queryKey: ["integration-status", apiMode ? "api" : "legacy"],
+    queryFn: async () => {
+      if (apiMode) {
+        const ops = await apiOpsStatus();
+        return {
+          captcha: ops.turnstileConfigured,
+          email: ops.emailConfigured,
+          // Backend refuses to boot without APP_ORIGIN, its link origin.
+          publicSiteUrl: true,
+          paymentGateway: false,
+        };
+      }
+      return getIntegrationStatus();
+    },
   }).data;
   const live = [
     {
