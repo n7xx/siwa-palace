@@ -13,7 +13,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installStaleChunkReload, isStaleChunkError, reloadForStaleChunk } from "../lib/stale-chunk-reload";
 import { I18nProvider } from "../lib/i18n";
 import { StoreProvider } from "../lib/store-context";
@@ -52,7 +51,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     // A page file from an older version: reload once instead of leaving a blank screen.
     if (isStaleChunkError(error) && reloadForStaleChunk()) return;
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (

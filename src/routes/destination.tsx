@@ -77,7 +77,7 @@ function DestinationPage() {
   if (failed) throw new Error('The Siwa destination guide could not be loaded. Please reload the page.');
   return (
     <PageShell overlay>
-      <PageIntro eyebrow={ready ? text('eyebrow') : c('home.destEyebrow')} title={c("nav.destination")} lead={ready ? text('lead') : undefined} image={{ src: HERO.src, alt: c('place.shali') }} />
+      <PageIntro eyebrow={ready ? text('eyebrow') : c('home.destEyebrow')} title={c("nav.destination")} {...(ready ? { lead: text('lead') } : {})} image={{ src: HERO.src, alt: c('place.shali') }} />
       {!ready ? <div className="mx-auto min-h-80 max-w-7xl animate-pulse px-5 py-12" aria-busy="true"><div className="h-8 w-2/3 bg-muted" /><div className="mt-6 h-32 bg-muted" /></div> : <>
       <div className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-8"><p className="text-xs text-muted-foreground">{text('photoNote')}</p><PhotoCredit photo={HERO.credit} text={text} /></div>
