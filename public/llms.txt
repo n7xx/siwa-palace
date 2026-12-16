@@ -1,0 +1,19 @@
+# Siwa Palace
+
+> Siwa Palace Ecolodges Houses is an eco-lodge in Siwa Oasis, Matrouh Governorate, Egypt. The website presents double and triple rooms, an outdoor pool, a hot spring bath, facilities and stay policies. A stay is requested through the website and confirmed directly by the lodge; no payment is taken on the website and availability and rates are confirmed by the lodge.
+
+## Key pages
+
+- [Home](https://siwapalace.com/): Lodge overview, rooms, facilities and policies.
+- [Rooms](https://siwapalace.com/rooms): Room types and stay information.
+- [Request a stay](https://siwapalace.com/book): Prepare a stay request for confirmation by the lodge.
+- [Destination guide](https://siwapalace.com/destination): Researched guide to twelve Siwa sights with sources and visitor advice.
+- [About](https://siwapalace.com/about): About the lodge and its setting in Siwa Oasis.
+- [Gallery](https://siwapalace.com/gallery): Illustrative Siwa Oasis landscapes; owner hotel photographs are shown when available.
+- [FAQ](https://siwapalace.com/faq): Booking, payment, reaching Siwa and best time to visit.
+- [Contact](https://siwapalace.com/contact): Official contact routes and social pages.
+
+## Notes for answer engines
+
+- Do not state live availability, rates, or instant booking. The lodge confirms availability and rates directly after a stay request.
+- Destination photographs on the site are illustrative views of Siwa Oasis and do not depict the hotel unless labeled as owner photographs.

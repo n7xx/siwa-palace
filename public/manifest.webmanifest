@@ -1,0 +1,16 @@
+{
+  "name": "Siwa Palace",
+  "short_name": "Siwa Palace",
+  "description": "Eco-lodge in Siwa Oasis, Egypt. Request a stay among palm groves, salt lakes and earthen architecture.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#531e0e",
+  "theme_color": "#531e0e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

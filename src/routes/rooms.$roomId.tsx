@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/rooms/$roomId")({
   head: ({ params }) => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata(`/rooms/${params.roomId}`).meta,
       {
         title: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace, Siwa Oasis`,
       },
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/rooms/$roomId")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata(`/rooms/${params.roomId}`).links,
   }),
   component: RoomDetail,
 });

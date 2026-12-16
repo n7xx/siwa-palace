@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/gallery")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/gallery").meta,
       { title: "Gallery — Siwa Palace & Siwa Oasis" },
       {
         name: "description",
@@ -34,6 +35,7 @@ export const Route = createFileRoute("/gallery")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/gallery").links,
   }),
   component: GalleryPage,
 });
@@ -41,6 +43,9 @@ export const Route = createFileRoute("/gallery")({
 interface Item {
   id: string;
   src: string;
+  srcSet?: string | undefined;
+  w?: number | undefined;
+  h?: number | undefined;
   alt: string;
   caption: string;
   group: "property" | "oasis" | "reference";
@@ -89,6 +94,9 @@ function GalleryPage() {
     const dest: Item[] = DEST_LIST.map((d) => ({
       id: d.id,
       src: d.src,
+      srcSet: d.srcSet,
+      w: d.w,
+      h: d.h,
       alt: c(d.caption),
       caption: c(d.caption),
       group: "oasis",
@@ -156,6 +164,7 @@ function GalleryPage() {
         lead={hasOwner ? c("gal.lead") : c("gal.leadIllustrative").trim() || c("gal.awaiting")}
         image={{
           src: photograph?.url ?? DEST.salt.src,
+          srcSet: photograph ? undefined : DEST.salt.srcSet,
           alt: photograph ? importedText(photograph.caption, lang) : c("img.salt"),
         }}
       />
@@ -220,6 +229,10 @@ function GalleryPage() {
               >
                 <img
                   src={it.src}
+                  srcSet={it.srcSet}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  width={it.w}
+                  height={it.h}
                   alt={it.alt}
                   loading={i < 3 ? "eager" : "lazy"}
                   decoding="async"

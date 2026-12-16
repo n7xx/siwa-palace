@@ -233,30 +233,30 @@ export function ListedRoomCard({ room }: { room: Room }) {
             {importedText(room.name, lang)}
           </Link>
         </h3>
-        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-secondary/20 p-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-secondary/20 p-3">
           <div className="min-w-0">
-            <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
               {l("rooms")}
-            </dt>
-            <dd className="mt-2 text-sm font-medium">
+            </p>
+            <p className="mt-2 text-sm font-medium">
               {l(spec.beds === 2 ? "twoBeds" : "threeBeds")}
-            </dd>
+            </p>
           </div>
           <div className="min-w-0 border-s border-border ps-3">
-            <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Ruler size={16} className="shrink-0 text-copper" aria-hidden />
               {l("area")}
-            </dt>
-            <dd className="mt-2 text-sm font-medium">
+            </p>
+            <p className="mt-2 text-sm font-medium">
               {spec.areaM2 ? (
                 <bdi>{spec.areaM2} m²</bdi>
               ) : (
                 <span className="text-muted-foreground">{l("areaUnknown")}</span>
               )}
-            </dd>
+            </p>
           </div>
-        </dl>
+        </div>
         <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
           {importedText(room.description, lang)}
         </p>
@@ -397,7 +397,7 @@ export function PropertyPolicies() {
           </Button>
         </div>
         <div className="lg:col-span-8">
-          <dl className="grid gap-6 border-y border-border py-6 sm:grid-cols-2">
+          <div className="grid gap-6 border-y border-border py-6 sm:grid-cols-2">
             {(
               [
                 { key: "checkIn", body: "checkInWindow", icon: LogIn },
@@ -409,21 +409,21 @@ export function PropertyPolicies() {
                   <row.icon size={20} aria-hidden />
                 </span>
                 <div>
-                  <dt className="text-sm text-muted-foreground">{l(row.key)}</dt>
-                  <dd className="mt-1 text-2xl font-medium">
+                  <p className="text-sm text-muted-foreground">{l(row.key)}</p>
+                  <p className="mt-1 text-2xl font-medium">
                     <bdi>{l(row.body)}</bdi>
-                  </dd>
+                  </p>
                 </div>
               </div>
             ))}
-          </dl>
-          <dl>
+          </div>
+          <div>
             {rows.map((row) => (
               <div
                 key={row.key}
                 className="grid gap-3 border-b border-border py-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]"
               >
-                <dt className="flex items-start gap-3 text-sm font-medium">
+                <p className="flex items-start gap-3 text-sm font-medium">
                   <row.icon
                     size={19}
                     strokeWidth={1.5}
@@ -431,15 +431,15 @@ export function PropertyPolicies() {
                     aria-hidden
                   />
                   {l(row.key)}
-                </dt>
-                <dd
+                </p>
+                <p
                   className={`text-sm leading-relaxed text-muted-foreground ${row.body ? "" : "hidden"}`}
                 >
                   {row.body ? l(row.body) : null}
-                </dd>
+                </p>
               </div>
             ))}
-          </dl>
+          </div>
         </div>
       </div>
     </section>
@@ -465,19 +465,19 @@ export function PropertyFactsBar({ className = "" }: { className?: string }) {
       className={`border-y border-border bg-secondary/20 ${className}`}
     >
       <div className="mx-auto max-w-7xl px-5 py-6 lg:px-8 lg:py-8">
-        <dl className="property-facts grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="property-facts grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((f) => (
             <div key={f.label} className="flex min-w-0 items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background/70 text-copper">
                 <f.icon size={20} strokeWidth={1.5} aria-hidden />
               </span>
               <div className="min-w-0">
-                <dt className="text-xs leading-relaxed text-muted-foreground">{f.label}</dt>
-                <dd className="mt-1 text-base font-medium leading-snug">{f.value}</dd>
+                <p className="text-xs leading-relaxed text-muted-foreground">{f.label}</p>
+                <p className="mt-1 text-base font-medium leading-snug">{f.value}</p>
               </div>
             </div>
           ))}
-        </dl>
+        </div>
         <p className="mt-6 flex items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
           <MapPin size={14} className="mt-0.5 shrink-0 text-copper" aria-hidden />
           {address}

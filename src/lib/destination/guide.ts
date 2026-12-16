@@ -1,5 +1,5 @@
 import { PLACEHOLDER_IMAGE as placeholder } from "../placeholder-image";
-import shaliImage from "@/assets/siwa-shali.jpg";
+import shaliImage from "@/assets/siwa-shali.webp";
 import research from "./research.json";
 
 export const CATEGORIES = ["history", "water", "adventure", "culture"] as const;

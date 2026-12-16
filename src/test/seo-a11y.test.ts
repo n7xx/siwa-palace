@@ -1,0 +1,83 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { canonicalMetadata, canonicalUrl, lodgingJsonLd } from "@/lib/social-metadata";
+import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
+
+const publicFile = (name: string) => readFileSync(`public/${name}`, "utf8");
+const sourceFile = (path: string) => readFileSync(`src/${path}`, "utf8");
+
+describe("SEO and AEO metadata", () => {
+  it("builds canonical and og:url on the production origin", () => {
+    expect(canonicalUrl("/")).toBe("https://siwapalace.com/");
+    expect(canonicalUrl("/rooms")).toBe("https://siwapalace.com/rooms");
+    const rooms = canonicalMetadata("/rooms");
+    expect(rooms.links).toEqual([{ rel: "canonical", href: "https://siwapalace.com/rooms" }]);
+    expect(rooms.meta).toEqual([{ property: "og:url", content: "https://siwapalace.com/rooms" }]);
+  });
+
+  it("publishes lodging structured data without invented ratings or prices", () => {
+    const script = lodgingJsonLd();
+    expect(script.type).toBe("application/ld+json");
+    const data = JSON.parse(script.children) as Record<string, unknown>;
+    const graph = data["@graph"] as Record<string, unknown>[];
+    expect(graph.flatMap((node) => [node["@type"]].flat())).toContain("LodgingBusiness");
+    const serialized = JSON.stringify(data);
+    expect(serialized).not.toContain("aggregateRating");
+    expect(serialized).not.toContain("priceRange");
+    expect(serialized).not.toContain("offers");
+  });
+
+  it("keeps robots, sitemap, manifest and llms.txt consistent", () => {
+    const robots = publicFile("robots.txt");
+    expect(robots).toContain("Sitemap: https://siwapalace.com/sitemap.xml");
+    expect(robots).toContain("Disallow: /admin");
+    const sitemap = publicFile("sitemap.xml");
+    for (const path of [
+      "/",
+      "/rooms",
+      "/rooms/listing-double",
+      "/destination",
+      "/about",
+      "/gallery",
+      "/faq",
+      "/contact",
+      "/book",
+    ]) {
+      expect(sitemap).toContain(`<loc>https://siwapalace.com${path}</loc>`);
+    }
+    expect(sitemap).not.toContain("/admin");
+    const manifest = JSON.parse(publicFile("manifest.webmanifest")) as {
+      name: string;
+      theme_color: string;
+    };
+    expect(manifest.name).toBe("Siwa Palace");
+    expect(manifest.theme_color).toMatch(/^#/);
+    const llms = publicFile("llms.txt");
+    expect(llms).toContain("no payment is taken on the website");
+    expect(llms).toContain("https://siwapalace.com/destination");
+  });
+});
+
+describe("Licensed editorial imagery", () => {
+  it("serves responsive WebP variants with credits", () => {
+    expect(DEST_LIST.length).toBeGreaterThan(0);
+    for (const image of DEST_LIST) {
+      expect(image.src).toContain(".webp");
+      expect(image.srcSet).toContain("w,");
+      expect(image.credit).toContain("Wikimedia Commons");
+      expect(image.w).toBeGreaterThan(0);
+      expect(image.h).toBeGreaterThan(0);
+    }
+    expect(EDITORIAL_CREDITS.join(" ")).toContain("CC BY");
+  });
+});
+
+describe("Accessibility landmarks", () => {
+  it("provides a skip link, main landmark and current-page navigation", () => {
+    const chrome = sourceFile("components/SiteChrome.tsx");
+    expect(chrome).toContain('href="#main-content"');
+    expect(chrome).toContain('id="main-content"');
+    expect(chrome).toContain('"aria-current": "page"');
+    expect(chrome).not.toContain("siwa-logo-white-text.png");
+  });
+});

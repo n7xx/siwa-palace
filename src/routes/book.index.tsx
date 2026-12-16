@@ -1,4 +1,4 @@
-import { brandImageMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy, ownerLabel } from "@/lib/interface-copy";
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
 import { usePriceDisplay } from "@/lib/use-price-display";
@@ -38,17 +38,22 @@ export const Route = createFileRoute("/book/")({
   head: () => ({
     meta: [
       ...brandImageMetadata(),
+      ...canonicalMetadata("/book").meta,
       { title: "Book a stay — Siwa Palace" },
       {
         name: "description",
         content:
-          "Search availability and book a stay at Siwa Palace, Siwa Oasis. Development version — local data only.",
+          "Request a stay at Siwa Palace in Siwa Oasis. The lodge confirms availability and rates directly with you.",
       },
       { property: "og:title", content: "Book a stay — Siwa Palace" },
-      { property: "og:description", content: "Search availability at Siwa Palace, Siwa Oasis." },
+      {
+        property: "og:description",
+        content: "Prepare a stay request for Siwa Palace in Siwa Oasis.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: canonicalMetadata("/book").links,
   }),
   component: BookPage,
 });
