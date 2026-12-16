@@ -1,5 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { supabase } from "./supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "./supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 
 export { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -13,7 +13,8 @@ export { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
   async ({ next }) => {
-    if (independentApiEnabled()) return next({ headers: {} });
+    if (independentApiEnabled() || !isSupabaseConfigured) return next({ headers: {} });
+    const supabase = await loadLegacySupabase();
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });

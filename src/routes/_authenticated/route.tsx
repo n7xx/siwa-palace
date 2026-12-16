@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { isSupabaseConfigured, supabase } from "@/lib/backend/supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 import { fetchApiMe } from "@/lib/api/contracts";
 
@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_authenticated")({
     }
     // Frontend-only phase: no backend means no guest session; the sign-in page explains this.
     if (!isSupabaseConfigured) throw redirect({ to: "/auth", search: { next: location.href } });
+    const supabase = await loadLegacySupabase();
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/auth", search: { next: location.href } });
     return {

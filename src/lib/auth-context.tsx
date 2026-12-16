@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { stableContext } from "@/lib/stable-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { isSupabaseConfigured, supabase } from "@/lib/backend/supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { AUTH_RETURN_KEY, safeReturnPath } from "@/lib/auth-rules";
 import { clearGuestDrafts } from "@/lib/booking/guest-draft";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -92,6 +92,7 @@ export function GuestAuthProvider({
       return null;
     }
     try {
+      const supabase = await loadLegacySupabase();
       const { data, error } = await supabase.auth.getUser();
       if (run !== generationRef.current) return userRef.current;
       return applyIdentity(
@@ -130,29 +131,42 @@ export function GuestAuthProvider({
       return;
     }
     let active = true;
-    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecovering(true);
-      if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event)) return;
-      if (event === "SIGNED_OUT") {
-        generationRef.current++;
-        applyIdentity(null, []);
-        setRecovering(false);
-        void router.invalidate();
-        return;
-      }
-      queueMicrotask(() => {
-        void refreshIdentity().then(() => {
-          if (active) {
+    let unsubscribe: (() => void) | undefined;
+    // The legacy client chunk loads on demand; in independent-API mode
+    // (handled above) or without a configured project it never loads.
+    void loadLegacySupabase()
+      .then((supabase) => {
+        if (!active) return;
+        const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
+          if (event === "PASSWORD_RECOVERY") setRecovering(true);
+          if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event))
+            return;
+          if (event === "SIGNED_OUT") {
+            generationRef.current++;
+            applyIdentity(null, []);
+            setRecovering(false);
             void router.invalidate();
-            void queryClient.invalidateQueries();
+            return;
           }
+          queueMicrotask(() => {
+            void refreshIdentity().then(() => {
+              if (active) {
+                void router.invalidate();
+                void queryClient.invalidateQueries();
+              }
+            });
+          });
         });
+        unsubscribe = () => subscription.subscription.unsubscribe();
+        if (!active) unsubscribe();
+      })
+      .catch(() => {
+        if (active) applyIdentity(null, []);
       });
-    });
     void refreshIdentity();
     return () => {
       active = false;
-      subscription.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [apiMode, queryClient, refreshIdentity, router, applyIdentity]);
 
@@ -176,6 +190,7 @@ export function GuestAuthProvider({
       setRecovering(false);
       setLoading(false);
     } else if (isSupabaseConfigured) {
+      const supabase = await loadLegacySupabase();
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
     }

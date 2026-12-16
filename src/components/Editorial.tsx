@@ -28,7 +28,7 @@ export function DestFigure({
         <img
           src={img.src}
           srcSet={img.srcSet}
-          sizes="(max-width: 768px) 100vw, 50vw"
+          sizes="(max-width: 768px) calc(100vw - 2.5rem), 50vw"
           alt={c(img.caption)}
           width={img.w}
           height={img.h}

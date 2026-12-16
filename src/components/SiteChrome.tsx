@@ -1,6 +1,6 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowUp,
@@ -19,8 +19,8 @@ import {
   Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n";
-import { LanguagePickerDialog } from "@/components/LanguagePickerDialog";
+import { ALL_LANGUAGES, useI18n } from "@/lib/i18n";
+import { flagUrl } from "@/lib/flag-assets";
 import { CURRENCIES } from "@/lib/currency";
 import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
@@ -68,8 +68,52 @@ export function BrandLogo({ className }: { className: string }) {
   );
 }
 
+// The language dialog (Radix Dialog + full language list) loads only
+// when a visitor actually opens it; public pages ship just this
+// trigger button, which is also the server-rendered fallback so there
+// is no layout shift when the dialog chunk arrives.
+const LazyLanguagePickerDialog = lazy(() =>
+  import("@/components/LanguagePickerDialog").then((m) => ({
+    default: m.LanguagePickerDialog,
+  })),
+);
+
 export function LanguageSwitcher() {
-  return <LanguagePickerDialog />;
+  const { lang } = useI18n();
+  const c = useCopy();
+  const [requested, setRequested] = useState(false);
+  const current =
+    ALL_LANGUAGES.find((l) => l.code === lang) ?? ALL_LANGUAGES.find((l) => l.code === "en");
+  const trigger = (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label={current ? `${current.label}, ${c("common.language")}` : c("common.language")}
+      title={c("common.language")}
+      aria-haspopup="dialog"
+      aria-expanded={false}
+      onClick={() => setRequested(true)}
+      className="h-11 gap-2 rounded-lg border border-current/25 px-2.5 text-xs text-current hover:bg-current/10 hover:text-current"
+    >
+      {current && (
+        <img
+          src={flagUrl(current.flag)}
+          alt=""
+          width={22}
+          height={22}
+          loading="lazy"
+          className="size-[22px] shrink-0 rounded-full border border-border object-cover"
+        />
+      )}
+      <span className="max-w-24 truncate">{current?.label}</span>
+    </Button>
+  );
+  if (!requested) return trigger;
+  return (
+    <Suspense fallback={trigger}>
+      <LazyLanguagePickerDialog initialOpen />
+    </Suspense>
+  );
 }
 
 export function CurrencySwitcher() {

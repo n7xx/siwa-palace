@@ -10,9 +10,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import displayFont from "../assets/fonts/cormorant-garamond-normal-500-latin.woff2?url";
+import bodyFont from "../assets/fonts/jost-normal-400-latin.woff2?url";
 import {
   installStaleChunkReload,
   isStaleChunkError,
@@ -25,7 +27,6 @@ import { BookingProvider } from "../lib/booking/db";
 import { GuestAuthProvider } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
 import { getSsrIdentity } from "@/lib/api/identity.functions";
-import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   const ui = useInterfaceCopy();
@@ -105,16 +106,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      // Preload the two latin faces used above the fold (display +
+      // body) so text paints in the real fonts instead of swapping
+      // and relaying out the page. Other subsets load on demand.
+      {
+        rel: "preload",
+        href: displayFont,
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      { rel: "preload", href: bodyFont, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&family=Tajawal:wght@400;500;700&display=swap",
-      },
     ],
   }),
   // SSR identity (independent API mode only): seed the auth provider so
@@ -146,6 +152,35 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// Toasts only appear after a visitor action (a refused save, an admin
+// edit), so the sonner chunk loads on first interaction instead of
+// blocking first paint on every public page.
+const LazyToaster = lazy(() =>
+  import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
+);
+
+function DeferredToaster() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Toasts follow a visitor action, so mounting on first
+    // interaction is always early enough and keeps the chunk out of
+    // the initial load entirely.
+    const arm = () => setReady(true);
+    window.addEventListener("pointerdown", arm, { once: true });
+    window.addEventListener("keydown", arm, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, []);
+  if (!ready) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyToaster richColors position="bottom-right" />
+    </Suspense>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const { identity } = Route.useLoaderData();
@@ -159,7 +194,7 @@ function RootComponent() {
             <StoreProvider>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
-              <Toaster richColors position="bottom-right" />
+              <DeferredToaster />
             </StoreProvider>
           </BookingProvider>
         </ThemeProvider>

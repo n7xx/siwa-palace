@@ -8,16 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import { stableContext } from "@/lib/stable-context";
-import { toast } from "sonner";
 import type { BookingData } from "./types";
 import { emptyBookingData } from "./seed";
-import { supabase } from "@/lib/backend/supabase-client";
+import {
+  BackendNotConfiguredError,
+  isSupabaseConfigured,
+  loadLegacySupabase,
+} from "@/lib/backend/supabase-config";
 import { backendErrorKey, fetchBookingData, persistBookingDiff } from "@/lib/backend/booking-repo";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
-import { persistApiBookingDiff } from "@/lib/api/admin-data";
 import { fetchApiBookingData } from "@/lib/api/public-data";
 
 const STAFF_TABLES = [
@@ -66,9 +68,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
+      if (!independentApiEnabled() && !isSupabaseConfigured) {
+        // No legacy project configured: report unavailable without
+        // initializing (or console-erroring from) the legacy client.
+        throw new BackendNotConfiguredError();
+      }
       const next = independentApiEnabled()
         ? await fetchApiBookingData(staff, admin)
-        : await fetchBookingData(supabase, staff);
+        : await fetchBookingData(await loadLegacySupabase(), staff);
       setData(next);
       setError(null);
     } catch (e) {
@@ -116,15 +123,19 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         if (independentApiEnabled()) {
           // Diff persistence over the admin CRUD contracts; unsupported
           // reservation edits are refused before any write.
+          // Admin write contracts load only for staff saves, never on
+          // public pages.
+          const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
           await persistApiBookingDiff(before, next);
         } else {
-          await persistBookingDiff(supabase, before, next);
+          await persistBookingDiff(await loadLegacySupabase(), before, next);
         }
         await refresh();
         return { ok: true };
       } catch (e) {
         const reason = backendErrorKey(e);
         console.error("Booking save refused", e);
+        const { toast } = await import("sonner");
         toast.error(saveErrorMessage(reason));
         await refresh();
         return { ok: false, reason };
