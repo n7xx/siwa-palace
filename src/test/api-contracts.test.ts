@@ -523,8 +523,8 @@ describe("booking contracts", () => {
               {
                 categoryId: "c1",
                 nights: [
-                  { date: "2027-01-10", available: 3 },
-                  { date: "2027-01-11", available: 1 },
+                  { date: "2027-01-10", availableRooms: 3 },
+                  { date: "2027-01-11", availableRooms: 1 },
                 ],
               },
             ],

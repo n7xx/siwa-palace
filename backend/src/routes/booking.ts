@@ -21,6 +21,7 @@ import {
 } from "../booking.js";
 import { consumeRateLimit, currentIdentity, deny, hashToken, requireStaff } from "../identity.js";
 import type { RouteContext } from "./context.js";
+import { denyValidation, fieldDetail } from "../validation.js";
 
 /**
  * Booking API boundary. Public creation mirrors the previous server rules:
@@ -188,6 +189,10 @@ async function consumeCaptcha(
   if (!token) return { ok: false, status: 400, error: "captcha_required" };
   const verified = await ctx.captchaVerifier(token, ip).catch(() => false);
   if (!verified) return { ok: false, status: 403, error: "captcha_failed" };
+  // The official dummy token is fixed by design. In explicit staging test
+  // mode it has already passed real Cloudflare siteverify; do not burn it
+  // into the single-use store or every later U15A attempt would fail.
+  if (ctx.captchaTestMode) return { ok: true };
   const consumed = await ctx.pool.query(
     `INSERT INTO used_captcha_tokens (token_hash) VALUES ($1)
      ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash`,
@@ -201,7 +206,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
   // Server quote + sellable count for one stay. No guest data, no writes.
   app.post("/api/public/quote", async (req, reply) => {
     const parsed = staySchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_quote_request");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_quote_request", parsed.error);
     try {
       const stay: StayInput = parsed.data;
       const quoted = await quoteStay(ctx.pool, stay);
@@ -231,7 +236,17 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     const from = query.from ?? "";
     const to = query.to ?? "";
     if (!isIsoDate(from) || !isIsoDate(to) || to <= from || nightsBetween(from, to) > 92) {
-      return deny(reply, 400, "invalid_availability_range");
+      const fields = [
+        ...(!isIsoDate(from) ? fieldDetail("from", "invalid_date") : []),
+        ...(!isIsoDate(to) ? fieldDetail("to", "invalid_date") : []),
+        ...(isIsoDate(from) && isIsoDate(to) && to <= from
+          ? fieldDetail("to", "must_be_after_from")
+          : []),
+        ...(isIsoDate(from) && isIsoDate(to) && to > from && nightsBetween(from, to) > 92
+          ? fieldDetail("to", "range_too_long")
+          : []),
+      ];
+      return deny(reply, 400, "invalid_availability_range", fields);
     }
     const categories = query.categoryId
       ? await ctx.pool.query<{ id: string }>(
@@ -253,7 +268,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   app.post("/api/public/holds", async (req, reply) => {
     const parsed = holdSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_hold_request");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_hold_request", parsed.error);
     const identity = await currentIdentity(ctx.auth, ctx.pool, req);
     const input = {
       categoryId: parsed.data.categoryId,
@@ -285,7 +300,8 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   app.post("/api/public/holds/:id/release", async (req, reply) => {
     const { id } = req.params as { id: string };
-    if (!z.string().uuid().safeParse(id).success) return deny(reply, 400, "invalid_hold_id");
+    if (!z.string().uuid().safeParse(id).success)
+      return deny(reply, 400, "invalid_hold_id", fieldDetail("id", "invalid_uuid"));
     const body = req.body as { holdToken?: unknown } | null;
     const token = typeof body?.holdToken === "string" ? body.holdToken : "";
     try {
@@ -297,9 +313,15 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   app.post("/api/public/reservations", async (req, reply) => {
     const parsed = publicReservationSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_reservation_request");
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_reservation_request", parsed.error);
     if ((parsed.data.holdId === undefined) !== (parsed.data.holdToken === undefined)) {
-      return deny(reply, 400, "hold_id_and_token_required_together");
+      return deny(
+        reply,
+        400,
+        "hold_id_and_token_required_together",
+        fieldDetail(parsed.data.holdId === undefined ? "holdId" : "holdToken", "required_together"),
+      );
     }
     const identity = await currentIdentity(ctx.auth, ctx.pool, req);
     const input: CreateReservationInput = {
@@ -346,7 +368,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   app.post("/api/public/reservations/lookup", async (req, reply) => {
     const parsed = lookupSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_lookup_request");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_lookup_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
       `lookup:ip:${req.ip}`,
@@ -363,7 +385,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   app.post("/api/public/reservations/cancel", async (req, reply) => {
     const parsed = lookupSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_cancel_request");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_cancel_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
       `lookup:ip:${req.ip}`,
@@ -384,7 +406,8 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = staffReservationSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_reservation_request");
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_reservation_request", parsed.error);
     const allowed = await consumeRateLimit(ctx.pool, `staff-create:${identity.userId}`, 60, 600);
     if (!allowed) return deny(reply, 429, "rate_limited");
     const sourceNote = `[${parsed.data.sourceChannel.replace("_", "-")}]`;
@@ -424,7 +447,8 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = rescheduleSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_reschedule_request");
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_reschedule_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
       `staff-reschedule:${identity.userId}`,
@@ -452,7 +476,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = guestDetailsSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_guest_details");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_guest_details", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
       `staff-guest-edit:${identity.userId}`,

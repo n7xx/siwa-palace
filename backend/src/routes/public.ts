@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { consumeRateLimit, deny } from "../identity.js";
 import type { RouteContext } from "./context.js";
+import { denyValidation } from "../validation.js";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -9,7 +10,7 @@ const contactSchema = z.object({
   phone: z.string().trim().max(30).default(""),
   subject: z.string().trim().min(3).max(120),
   message: z.string().trim().min(10).max(2000),
-  captchaToken: z.string().min(1).max(4096),
+  captchaToken: z.string().min(1).max(4096).optional(),
   clientRequestId: z.string().uuid().optional(),
 });
 
@@ -57,8 +58,16 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
 
   app.get("/api/public/rooms", async () => {
     const categories = await ctx.pool.query(
-      `SELECT id, name, description, max_occupancy, beds, amenities, photos, sort_order
-         FROM room_categories WHERE active = true ORDER BY sort_order, id`,
+      `SELECT c.id, c.name, c.description, c.max_occupancy, c.beds,
+              c.amenities, c.photos, c.sort_order,
+              count(r.id) FILTER (
+                WHERE r.active = true AND r.status = 'in_service'
+              )::integer AS inventory
+         FROM room_categories c
+         LEFT JOIN physical_rooms r ON r.category_id = c.id
+        WHERE c.active = true
+        GROUP BY c.id
+        ORDER BY c.sort_order, c.id`,
     );
     const plans = await ctx.pool.query(
       `SELECT id, category_id, name, nightly_rate_minor, cancellation, payment,
@@ -84,10 +93,11 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
 
   app.post("/api/public/contact", async (req, reply) => {
     const parsed = contactSchema.safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_contact_message");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_contact_message", parsed.error);
     // Fail closed: without a configured verifier, public submissions are
     // refused rather than accepted unprotected (Turnstile gate, U12).
     if (!ctx.captchaVerifier) return deny(reply, 503, "captcha_not_configured");
+    if (!parsed.data.captchaToken) return deny(reply, 400, "captcha_required");
     const allowed = await consumeRateLimit(
       ctx.pool,
       `contact:${req.ip}:${parsed.data.email}`,

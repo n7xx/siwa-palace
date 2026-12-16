@@ -89,6 +89,7 @@ before(async () => {
     host: "127.0.0.1",
     port: 3001,
     nodeEnv: "test",
+    appEnv: "development" as const,
     secureCookies: true,
   };
   built = buildApp(config, {
@@ -104,10 +105,11 @@ before(async () => {
     "0003_ops.sql",
     "0004_booking.sql",
     "0005_storage_events_roles.sql",
+    "0006_u15a_inventory_validation.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 5);
+  assert.equal(second.alreadyApplied.length, 6);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -141,9 +143,10 @@ after(async () => {
 // The fields these tests read from JSON responses. Declaring the shape keeps
 // the helper typed without `any`; assertions still verify the real payloads.
 interface TestJson {
-  categories: [{ ratePlans: unknown[] }];
+  categories: [{ inventory: number; ratePlans: unknown[] }];
   content: Array<{ key: string }>;
   error: string;
+  fields: Array<{ path: string; code: string }>;
   gallery: unknown[];
   grant: string;
   messages: unknown[];
@@ -192,6 +195,7 @@ async function req(
     status: res.statusCode,
     json: json as TestJson,
     cookies,
+    headers: res.headers,
     setCookie: cookieList.join(" "),
   };
 }
@@ -223,7 +227,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 5);
+  assert.equal(r.json.migrationsApplied, 6);
   r = await req("GET", "/api/unknown-resource", { origin: null });
   assert.equal(r.status, 404);
   assert.equal(r.json.error, "not_found");
@@ -233,6 +237,14 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("POST", "/api/public/reservations", { body: {} });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "invalid_reservation_request");
+  assert.ok(Array.isArray(r.json.fields));
+  assert.ok(r.json.fields.some((field: { path: string }) => field.path === "guest"));
+  assert.match(String(r.headers["content-security-policy"]), /frame-ancestors 'none'/);
+  assert.equal(r.headers["x-frame-options"], "DENY");
+  assert.equal(r.headers["x-content-type-options"], "nosniff");
+  assert.match(String(r.headers["permissions-policy"]), /camera=\(\)/);
+  assert.equal(r.headers["referrer-policy"], "no-referrer");
+  assert.match(String(r.headers["strict-transport-security"]), /max-age=31536000/);
 });
 
 test("public projections hide drafts and inactive rows", async () => {
@@ -253,9 +265,30 @@ test("public projections hide drafts and inactive rows", async () => {
     `INSERT INTO gallery_items (url, visible) VALUES ('https://example.invalid/a.jpg', true),
        ('https://example.invalid/b.jpg', false)`,
   );
+  await built.pool.query(
+    `INSERT INTO physical_rooms (id, category_id, label, status, active) VALUES
+       ('room-active-1', 'cat-active', 'A1', 'in_service', true),
+       ('room-active-2', 'cat-active', 'A2', 'in_service', true),
+       ('room-active-maint', 'cat-active', 'A3', 'maintenance', true)`,
+  );
+  await assert.rejects(
+    built.pool.query(
+      `INSERT INTO physical_rooms (id, category_id, label, status, active)
+       VALUES ('room-duplicate-label', 'cat-active', ' a1 ', 'in_service', true)`,
+    ),
+    /physical_rooms_label_normalized_unique/,
+  );
+  await assert.rejects(
+    built.pool.query(
+      `INSERT INTO room_categories (id, name, active)
+       VALUES ('cat-duplicate-name', '{"en":" active "}', true)`,
+    ),
+    /room_categories_name_en_active_unique/,
+  );
   let r = await req("GET", "/api/public/rooms", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.categories.length, 1);
+  assert.equal(r.json.categories[0].inventory, 2);
   assert.equal(r.json.categories[0].ratePlans.length, 1);
   r = await req("GET", "/api/public/site", { origin: null });
   assert.deepEqual(

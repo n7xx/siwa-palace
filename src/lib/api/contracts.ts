@@ -542,7 +542,7 @@ export async function apiPublicAvailability(
         if (!isRecord(night)) throw invalidResponse();
         return {
           date: requireString(night, "date"),
-          available: Math.max(0, Number(night["available"]) || 0),
+          available: Math.max(0, Number(night["availableRooms"] ?? night["available"]) || 0),
         };
       }),
     };

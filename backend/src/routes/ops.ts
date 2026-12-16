@@ -67,6 +67,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
       email: ctx.emailOutbox.status(),
       turnstile: {
         configured: ctx.turnstileConfigured,
+        mode: ctx.config.turnstile?.mode ?? "none",
+        appEnv: ctx.config.appEnv,
         allowedHostnames: ctx.config.turnstile?.allowedHostnames ?? [],
         allowedActions: ctx.config.turnstile?.allowedActions ?? [],
       },

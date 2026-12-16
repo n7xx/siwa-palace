@@ -63,6 +63,14 @@ export type ReservationErrorCode =
   | "server";
 
 export function mapReservationError(message: string): ReservationErrorCode {
+  if (
+    message.includes("invalid_reservation_request") ||
+    message.includes("invalid_hold_request") ||
+    message.includes("invalid_quote_request") ||
+    message.includes("hold_id_and_token_required_together")
+  )
+    return "invalid";
+  if (message.includes("booking_not_configured")) return "unavailable";
   if (message.includes("sold_out")) return "sold_out";
   if (
     message.includes("room_unavailable") ||

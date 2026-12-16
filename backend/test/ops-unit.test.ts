@@ -14,6 +14,7 @@ const turnstileConfig = {
   secretKey: "secret-key",
   allowedHostnames: ["app.example.com"],
   allowedActions: ["booking", "contact"],
+  mode: "live" as const,
 };
 
 function siteverify(body: unknown, status = 200): typeof fetch {

@@ -113,6 +113,23 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
     reply.header("cache-control", "no-store");
+    reply.header(
+      "content-security-policy",
+      "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    );
+    reply.header("x-frame-options", "DENY");
+    reply.header(
+      "permissions-policy",
+      "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+    );
+    reply.header("cross-origin-opener-policy", "same-origin");
+    reply.header("cross-origin-resource-policy", "same-origin");
+    if (config.secureCookies) {
+      reply.header("strict-transport-security", "max-age=31536000; includeSubDomains");
+    }
+    if (config.appEnv === "staging") {
+      reply.header("x-robots-tag", "noindex, nofollow, noarchive");
+    }
     if (!MUTATING.has(req.method)) return;
     const pathname = new URL(req.url, config.appOrigin).pathname;
     if (pathname.startsWith("/api/auth/callback/")) return;
@@ -216,6 +233,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     storage,
     events,
     ...(captchaVerifier ? { captchaVerifier } : {}),
+    captchaTestMode: config.turnstile?.mode === "test",
   };
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);

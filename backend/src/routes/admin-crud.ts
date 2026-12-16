@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, deny, requireAdmin, requireStaff, type Identity } from "../identity.js";
 import { parseStorageRef } from "../storage.js";
 import type { RouteContext } from "./context.js";
+import { denyValidation, fieldDetail } from "../validation.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -33,7 +34,12 @@ const mediaRef = z
 
 const roomCategorySchema = z
   .object({
-    name: localized.default({}),
+    name: localized
+      .default({})
+      .refine(
+        (value) => Object.values(value).some((name) => name.trim().length > 0),
+        "category name is required",
+      ),
     description: localized.default({}),
     maxOccupancy: z.number().int().min(1).max(20).default(2),
     beds: shortText(200).default(""),
@@ -47,7 +53,7 @@ const roomCategorySchema = z
 const physicalRoomSchema = z
   .object({
     categoryId: idText,
-    label: shortText(120).default(""),
+    label: z.string().trim().min(1).max(120),
     status: z.enum(["in_service", "maintenance", "out_of_service"]).default("in_service"),
     notes: shortText(500).default(""),
     active: z.boolean().default(true),
@@ -156,7 +162,7 @@ interface Resource {
     ctx: RouteContext,
     data: Record<string, unknown>,
     existingId: string | null,
-  ) => Promise<string | null>;
+  ) => Promise<string | { code: string; path: string } | null>;
 }
 
 const RESOURCES: Resource[] = [
@@ -178,6 +184,25 @@ const RESOURCES: Resource[] = [
     },
     filters: { active: "active" },
     orderBy: "sort_order, id",
+    conflictCheck: async (ctx, data, existingId) => {
+      const names = Object.entries((data.name ?? {}) as Record<string, unknown>)
+        .map(
+          ([locale, value]) =>
+            [locale, typeof value === "string" ? value.trim().toLowerCase() : ""] as const,
+        )
+        .filter(([, value]) => value.length > 0);
+      for (const [locale, normalized] of names) {
+        const duplicate = await ctx.pool.query(
+          `SELECT 1 FROM room_categories
+            WHERE lower(btrim(name ->> $1)) = $2
+              AND ($3::text IS NULL OR id <> $3)
+            LIMIT 1`,
+          [locale, normalized, existingId],
+        );
+        if (duplicate.rowCount) return { code: "duplicate_category_name", path: `name.${locale}` };
+      }
+      return null;
+    },
   },
   {
     path: "physical-rooms",
@@ -194,6 +219,18 @@ const RESOURCES: Resource[] = [
     },
     filters: { categoryId: "category_id", status: "status", active: "active" },
     orderBy: "label, id",
+    conflictCheck: async (ctx, data, existingId) => {
+      const label = typeof data.label === "string" ? data.label.trim().toLowerCase() : "";
+      if (!label) return null;
+      const duplicate = await ctx.pool.query(
+        `SELECT 1 FROM physical_rooms
+          WHERE lower(btrim(label)) = $1
+            AND ($2::text IS NULL OR id <> $2)
+          LIMIT 1`,
+        [label, existingId],
+      );
+      return duplicate.rowCount ? { code: "duplicate_room_label", path: "label" } : null;
+    },
   },
   {
     path: "rate-plans",
@@ -309,6 +346,13 @@ const RESOURCES: Resource[] = [
 function pgErrorStatus(error: unknown): { status: number; code: string } | null {
   const code = (error as { code?: string }).code;
   const message = (error as Error).message ?? "";
+  const constraint = (error as { constraint?: string }).constraint ?? "";
+  if (code === "23505" && constraint.includes("physical_rooms_label")) {
+    return { status: 409, code: "duplicate_room_label" };
+  }
+  if (code === "23505" && constraint.includes("room_categories_name")) {
+    return { status: 409, code: "duplicate_category_name" };
+  }
   if (code === "23505") return { status: 409, code: "conflict_unique" };
   if (code === "23503" || code === "23001") return { status: 409, code: "conflict_reference" };
   if (code === "23514" || code === "23P01") return { status: 409, code: "conflict_constraint" };
@@ -412,12 +456,16 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const identity = await guard(ctx, resource, req, reply);
       if (!identity) return;
       const parsed = resource.createSchema.safeParse(req.body ?? {});
-      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
       try {
         let data = parsed.data;
         if (resource.prepare) data = await resource.prepare(ctx, data, null);
         const conflict = await resource.conflictCheck?.(ctx, data, null);
-        if (conflict) return deny(reply, 409, conflict);
+        if (conflict) {
+          return typeof conflict === "string"
+            ? deny(reply, 409, conflict)
+            : deny(reply, 409, conflict.code, fieldDetail(conflict.path, "duplicate"));
+        }
         const row = { ...toRow(resource, data), ...(resource.insertExtra?.(identity, data) ?? {}) };
         const columns = Object.keys(row);
         const inserted = await ctx.pool.query(
@@ -461,9 +509,16 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         else delete merged.storageObjectId;
       }
       const parsed = resource.createSchema.safeParse(merged);
-      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
       const unknownFields = Object.keys(sent).filter((field) => !(field in resource.columns));
-      if (unknownFields.length) return deny(reply, 400, "invalid_body");
+      if (unknownFields.length) {
+        return deny(
+          reply,
+          400,
+          "invalid_body",
+          unknownFields.slice(0, 50).map((field) => ({ path: field, code: "unrecognized_key" })),
+        );
+      }
       try {
         let data: Record<string, unknown> = {};
         for (const field of Object.keys(sent)) data[field] = parsed.data[field];
@@ -476,7 +531,11 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
           }
         }
         const conflict = await resource.conflictCheck?.(ctx, { ...merged, ...data }, id);
-        if (conflict) return deny(reply, 409, conflict);
+        if (conflict) {
+          return typeof conflict === "string"
+            ? deny(reply, 409, conflict)
+            : deny(reply, 409, conflict.code, fieldDetail(conflict.path, "duplicate"));
+        }
         const row = toRow(resource, data);
         const columns = Object.keys(row);
         if (!columns.length) return { item: existing.rows[0] };
@@ -637,7 +696,7 @@ function registerSettingsRoutes(app: FastifyInstance, ctx: RouteContext): void {
       const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
       if (!identity) return;
       const parsed = settings.schema.safeParse(req.body ?? {});
-      if (!parsed.success) return deny(reply, 400, "invalid_body");
+      if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
       const row: Record<string, unknown> = {};
       for (const [field, column] of Object.entries(settings.columns)) {
         if (parsed.data[field] !== undefined) {
@@ -740,7 +799,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = paymentCreateSchema.safeParse(req.body ?? {});
-    if (!parsed.success) return deny(reply, 400, "invalid_body");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
     const data = parsed.data;
     const status = data.status ?? (data.kind === "refund" ? "refund_completed" : "succeeded");
     if (
@@ -833,7 +892,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     if (!identity) return;
     const { id } = req.params as { id: string };
     const parsed = paymentPatchSchema.safeParse(req.body ?? {});
-    if (!parsed.success) return deny(reply, 400, "invalid_body");
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
     const existing = await ctx.pool.query<{ kind: string; status: string }>(
       `SELECT kind, status FROM payments WHERE id = $1`,
       [id],

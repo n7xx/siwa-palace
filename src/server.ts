@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { handleApiProxy, isApiProxyRequest } from "./lib/api/proxy.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { applySecurityHeaders, crawlerResponse } from "./lib/security-headers.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -51,18 +52,23 @@ export default {
       // Same-origin /api goes to the independent backend on the private
       // network (allowlisted proxy; see lib/api/proxy.server.ts). Everything
       // else is the SSR app. The backend address never reaches the browser.
+      const crawler = crawlerResponse(request);
+      if (crawler) return crawler;
       if (isApiProxyRequest(request)) {
-        return await handleApiProxy(request);
+        return applySecurityHeaders(await handleApiProxy(request), request);
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response), request);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return applySecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        request,
+      );
     }
   },
 };
