@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { EmailConfig } from "./config.js";
 import { audit } from "./identity.js";
+import { boundedLimit, parsePagination } from "./pagination.js";
 
 /**
  * Email outbox dispatcher.
@@ -304,8 +305,7 @@ export class EmailOutboxDispatcher {
   }
 
   async list(options: OutboxListOptions = {}) {
-    const limit = Math.min(Math.max(Math.floor(options.limit ?? 50) || 50, 1), 100);
-    const offset = Math.max(Math.floor(options.offset ?? 0) || 0, 0);
+    const { limit, offset } = parsePagination(options);
     const where: string[] = [];
     const params: unknown[] = [];
     if (options.status) {
@@ -395,7 +395,7 @@ export class EmailOutboxDispatcher {
    * rows stay pending and no attempt is consumed.
    */
   async flush(options: FlushOptions = {}): Promise<FlushSummary> {
-    const limit = Math.min(Math.max(Math.floor(options.limit ?? 10) || 10, 1), 100);
+    const limit = boundedLimit(options.limit, 10);
     const dryRun = options.dryRun ?? false;
     const base: FlushSummary = {
       provider: this.mailer.provider,

@@ -13,6 +13,7 @@ import {
 } from "../identity.js";
 import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
 import type { RouteContext } from "./context.js";
+import { parsePagination } from "../pagination.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
 
@@ -36,10 +37,7 @@ function queuePagination(query: { limit?: string; offset?: string }): {
   limit: number;
   offset: number;
 } {
-  return {
-    limit: Math.min(Math.max(Math.floor(Number(query.limit ?? 50)) || 50, 1), 100),
-    offset: Math.min(Math.max(Math.floor(Number(query.offset ?? 0)) || 0, 0), 1_000_000),
-  };
+  return parsePagination(query);
 }
 
 // Reservation state machine: shared with the booking service

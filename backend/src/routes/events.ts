@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { currentIdentity, deny } from "../identity.js";
 import type { RouteContext } from "./context.js";
+import { EventHubFullError } from "../events.js";
 
 /**
  * SSE endpoints. The public stream carries only published/visible/active
@@ -18,7 +19,12 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const lastEventId =
       String(req.headers["last-event-id"] ?? "") ||
       String((req.query as { lastEventId?: string }).lastEventId ?? "");
-    await ctx.events.subscribe(req, reply, "public", { lastEventId });
+    try {
+      await ctx.events.subscribe(req, reply, "public", { lastEventId });
+    } catch (error) {
+      if (error instanceof EventHubFullError) return deny(reply, 503, "event_stream_full");
+      throw error;
+    }
   });
 
   app.get("/api/admin/events", async (req, reply) => {
@@ -36,15 +42,20 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const lastEventId =
       String(req.headers["last-event-id"] ?? "") ||
       String((req.query as { lastEventId?: string }).lastEventId ?? "");
-    await ctx.events.subscribe(req, reply, isAdmin ? "admin" : "staff", {
-      lastEventId,
-      revalidate: async () => {
-        const fresh = await currentIdentity(ctx.auth, ctx.pool, req);
-        if (!fresh || fresh.userId !== identity.userId || !fresh.emailVerified) return false;
-        return isAdmin
-          ? fresh.roles.includes("admin")
-          : fresh.roles.includes("staff") || fresh.roles.includes("admin");
-      },
-    });
+    try {
+      await ctx.events.subscribe(req, reply, isAdmin ? "admin" : "staff", {
+        lastEventId,
+        revalidate: async () => {
+          const fresh = await currentIdentity(ctx.auth, ctx.pool, req);
+          if (!fresh || fresh.userId !== identity.userId || !fresh.emailVerified) return false;
+          return isAdmin
+            ? fresh.roles.includes("admin")
+            : fresh.roles.includes("staff") || fresh.roles.includes("admin");
+        },
+      });
+    } catch (error) {
+      if (error instanceof EventHubFullError) return deny(reply, 503, "event_stream_full");
+      throw error;
+    }
   });
 }

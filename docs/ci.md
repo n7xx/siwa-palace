@@ -15,12 +15,13 @@ scan keep checking for newly published advisories), and on manual dispatch.
 
 ## Jobs
 
-| Job                | What it runs                                                             |
-| ------------------ | ------------------------------------------------------------------------ |
-| `quality`          | `bun install --frozen-lockfile`, then lint, format check, and typecheck. |
-| `test-build`       | Frozen install, the Vitest suite, and a Nitro `node-server` build.       |
-| `dependency-audit` | `bun audit --audit-level=high` against the locked dependency graph.      |
-| `secret-scan`      | Gitleaks over the full git history.                                      |
+| Job                | What it runs                                                                                                                                                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`          | `bun install --frozen-lockfile`, then lint, format check, and typecheck.                                                                                                                                                                                                                |
+| `test-build`       | Frozen install, the Vitest suite, and a Nitro `node-server` build.                                                                                                                                                                                                                      |
+| `backend` (to add) | `npm ci` in `backend/`, typecheck, build, and `npm test` against a disposable PostgreSQL 18 service container (set `TEST_DATABASE_URL`/`TEST_BOOKING_DATABASE_URL`, or provide PG18 binaries via `TEST_PG_BIN`). Not in the prepared workflow yet; add it when the workflow file lands. |
+| `dependency-audit` | `bun audit --audit-level=high` against the locked dependency graph.                                                                                                                                                                                                                     |
+| `secret-scan`      | Gitleaks over the full git history.                                                                                                                                                                                                                                                     |
 
 The build job also verifies that `.output/server/index.mjs` exists and that
 `.output/nitro.json` records the `node-server` preset, so a silent preset
@@ -59,6 +60,8 @@ bun run typecheck
 bun run test
 NITRO_PRESET=node-server bun run build
 bun audit --audit-level=high
+# Backend (disposable PostgreSQL 18; see docs/testing.md):
+cd backend && npm ci && npm run typecheck && npm run build && npm test
 ```
 
 `typecheck` and `format:check` scripts were added to `package.json` in this

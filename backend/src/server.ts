@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { installGracefulShutdown } from "./shutdown.js";
 
 const config = loadConfig();
 const built = buildApp(config, { logger: true });
@@ -18,13 +19,11 @@ if (config.bootstrapTokenSha256) {
     });
 }
 
-const shutdown = async (signal: string) => {
-  built.app.log.info({ signal }, "shutting down");
-  await built.close();
-  process.exit(0);
-};
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
-process.on("SIGINT", () => void shutdown("SIGINT"));
+installGracefulShutdown({
+  close: () => built.close(),
+  log: (message) => built.app.log.info(message),
+  exit: (code) => process.exit(code),
+});
 
 // Migrations are an explicit operator step as siwa_migrator
 // (node dist/migrate.js); the runtime role has no DDL rights by design.
