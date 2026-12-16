@@ -9,6 +9,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ALL_LANGUAGES, useI18n, type SiteLang } from "@/lib/i18n";
+import { flagUrl } from "@/lib/flag-assets";
 import { useCopy } from "@/lib/site-copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 
@@ -17,7 +18,7 @@ const SUGGESTED: SiteLang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
 function Flag({ code }: { code: string }) {
   return (
     <img
-      src={`https://flagcdn.com/${code}.svg`}
+      src={flagUrl(code)}
       alt=""
       width={22}
       height={22}
@@ -57,11 +58,18 @@ function LanguageOption({
 }
 
 /** Booking-style language window with suggested and full language lists. */
-export function LanguagePickerDialog({ className = "" }: { className?: string }) {
+export function LanguagePickerDialog({
+  className = "",
+  initialOpen = false,
+}: {
+  className?: string;
+  /** Open immediately on mount (used when the dialog chunk is lazy-loaded on first click). */
+  initialOpen?: boolean;
+}) {
   const { lang, setLang } = useI18n();
   const c = useCopy();
   const ui = useInterfaceCopy();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const current =
     ALL_LANGUAGES.find((l) => l.code === lang) ?? ALL_LANGUAGES.find((l) => l.code === "en");
   if (!current) return null;
@@ -75,7 +83,7 @@ export function LanguagePickerDialog({ className = "" }: { className?: string })
         <Button
           type="button"
           variant="ghost"
-          aria-label={c("common.language")}
+          aria-label={`${current.label}, ${c("common.language")}`}
           title={c("common.language")}
           className={`h-11 gap-2 rounded-lg border border-current/25 px-2.5 text-xs text-current hover:bg-current/10 hover:text-current ${className}`}
         >

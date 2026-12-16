@@ -1,10 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { stableContext } from "@/lib/stable-context";
-import { toast } from "sonner";
 import type { StoreData } from "./types";
 import { useBooking, saveErrorMessage } from "./booking/db";
 import { applySiteChanges, connectedSiteData } from "./dashboard-data";
-import { supabase } from "@/lib/backend/supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import {
   backendErrorKey,
   defaultSiteSettings,
@@ -15,7 +14,6 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
 import { fetchApiSiteData } from "@/lib/api/public-data";
-import { fetchApiAdminSiteData, persistApiSiteDiff } from "@/lib/api/admin-data";
 
 const SITE_TABLES = ["site_content", "faqs", "gallery_items", "site_settings"] as const;
 
@@ -51,10 +49,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (independentApiEnabled()) {
         const publicData = await fetchApiSiteData();
         // Admins edit drafts too; the public projection hides them.
-        setData(isAdmin ? await fetchApiAdminSiteData(publicData) : publicData);
-      } else {
-        setData(await fetchSiteData(supabase));
+        // The admin data module loads only for admins, never publicly.
+        if (isAdmin) {
+          const { fetchApiAdminSiteData } = await import("@/lib/api/admin-data");
+          setData(await fetchApiAdminSiteData(publicData));
+        } else {
+          setData(publicData);
+        }
+      } else if (isSupabaseConfigured) {
+        setData(await fetchSiteData(await loadLegacySupabase()));
       }
+      // Legacy mode without a configured project: keep the empty
+      // state silently instead of initializing the legacy client and
+      // logging a console error on every public page.
     } catch (e) {
       console.error("Website content unavailable", e);
     } finally {
@@ -87,12 +94,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return false;
           }
         }
-        if (independentApiEnabled()) await persistApiSiteDiff(previous, next);
-        else await persistSiteDiff(supabase, previous, next);
+        if (independentApiEnabled()) {
+          const { persistApiSiteDiff } = await import("@/lib/api/admin-data");
+          await persistApiSiteDiff(previous, next);
+        } else await persistSiteDiff(await loadLegacySupabase(), previous, next);
         await refresh();
         return true;
       } catch (e) {
         console.error("Website save refused", e);
+        const { toast } = await import("sonner");
         toast.error(saveErrorMessage(backendErrorKey(e)));
         await refresh();
         return false;

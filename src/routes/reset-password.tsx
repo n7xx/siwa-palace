@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { passwordSchema } from "@/lib/auth-rules";
-import { isSupabaseConfigured, supabase } from "@/lib/backend/supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiResetPassword } from "@/lib/api/contracts";
 
@@ -65,6 +65,7 @@ function ResetPage() {
       if (apiMode) {
         await apiResetPassword(token!, password);
       } else {
+        const supabase = await loadLegacySupabase();
         const result = await supabase.auth.updateUser({ password });
         if (result.error) throw result.error;
       }

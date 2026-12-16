@@ -5,8 +5,10 @@ import salt from "@/assets/siwa-salt-lake.webp";
 import salt640 from "@/assets/siwa-salt-lake-640.webp";
 import kershef from "@/assets/siwa-kershef.webp";
 import kershef540 from "@/assets/siwa-kershef-540.webp";
+import kershef720 from "@/assets/siwa-kershef-720.webp";
 import palms from "@/assets/siwa-palms.webp";
 import palms540 from "@/assets/siwa-palms-540.webp";
+import palms720 from "@/assets/siwa-palms-720.webp";
 import dunes from "@/assets/siwa-dunes.webp";
 import dunes768 from "@/assets/siwa-dunes-768.webp";
 import spring from "@/assets/siwa-spring.webp";
@@ -67,7 +69,7 @@ export const DEST = {
   kershef: {
     id: "d-kershef",
     src: kershef,
-    srcSet: `${kershef540} 540w, ${kershef} 900w`,
+    srcSet: `${kershef540} 540w, ${kershef720} 720w, ${kershef} 900w`,
     w: 900,
     h: 1200,
     caption: "img.kershef",
@@ -77,7 +79,7 @@ export const DEST = {
   palms: {
     id: "d-palms",
     src: palms,
-    srcSet: `${palms540} 540w, ${palms} 900w`,
+    srcSet: `${palms540} 540w, ${palms720} 720w, ${palms} 900w`,
     w: 900,
     h: 1200,
     caption: "img.palms",

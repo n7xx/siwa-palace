@@ -1,5 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { supabase } from "./supabase-client";
+import {
+  isSupabaseConfigured,
+  loadLegacySupabase,
+  type LegacySupabaseClient,
+} from "./supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 
 /** Live connection state shared by every subscription, shown in the dashboard header. */
@@ -177,7 +181,11 @@ export function useTableChanges(
         recompute();
       };
     }
+    // Legacy realtime needs a configured project; without one there is
+    // nothing to subscribe to and public pages must stay silent.
+    if (!isSupabaseConfigured) return;
     const name = `live-${key}-${Math.random().toString(36).slice(2)}`;
+    let supabase: LegacySupabaseClient | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let offlineTimer: ReturnType<typeof setTimeout> | undefined;
@@ -186,7 +194,7 @@ export function useTableChanges(
     let attempt = 0;
     let topicSeq = 0;
     let disposed = false;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let channel: ReturnType<LegacySupabaseClient["channel"]> | null = null;
     const fire = () => {
       clearTimeout(timer);
       timer = setTimeout(() => cb.current(), debounceMs);
@@ -204,7 +212,7 @@ export function useTableChanges(
       joinTimer = undefined;
       // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
       // the retry opens a fresh one instead of queueing behind the dead socket forever.
-      if (stalled || !supabase.realtime.isConnected())
+      if (supabase && (stalled || !supabase.realtime.isConnected()))
         void supabase.realtime.disconnect().catch(() => undefined);
       if (channelStates.get(name) !== "offline") setState("connecting");
       if (!offlineTimer)
@@ -222,11 +230,22 @@ export function useTableChanges(
 
     const open = async () => {
       if (disposed) return;
+      // Load the legacy client chunk on demand (legacy mode only).
+      if (!supabase) {
+        try {
+          supabase = await loadLegacySupabase();
+        } catch {
+          fail(false, "legacy client failed to load");
+          return;
+        }
+        if (disposed) return;
+      }
+      const client = supabase;
       // A token that expired while the laptop slept is refused by the live server: hand it the current one.
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data } = await client.auth.getSession();
         if (disposed) return;
-        await supabase.realtime.setAuth(data.session?.access_token ?? null);
+        await client.realtime.setAuth(data.session?.access_token ?? null);
       } catch {
         /* keep the previous token */
       }
@@ -235,11 +254,11 @@ export function useTableChanges(
       clearTimeout(joinTimer);
       const previous = channel;
       channel = null;
-      if (previous) void supabase.removeChannel(previous);
+      if (previous) void client.removeChannel(previous);
       try {
         // Every attempt gets a never-reused topic: the client hands back an existing channel
         // for a known topic, and a half-closed one would never report "connected".
-        let next = supabase.channel(`${name}-${topicSeq++}`);
+        let next = client.channel(`${name}-${topicSeq++}`);
         for (const table of key.split(",")) {
           next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
         }
@@ -296,7 +315,7 @@ export function useTableChanges(
       document.removeEventListener("visibilitychange", onVisible);
       channelStates.delete(name);
       recompute();
-      if (channel) void supabase.removeChannel(channel);
+      if (channel && supabase) void supabase.removeChannel(channel);
     };
   }, [key, enabled, debounceMs]);
 }

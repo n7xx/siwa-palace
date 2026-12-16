@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "./supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "./supabase-config";
 import { useGuestAuth } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
 import { fetchApiMe } from "@/lib/api/contracts";
@@ -22,9 +22,10 @@ export function useStaffRole(): StaffRole {
   const apiMode = independentApiEnabled();
   const q = useQuery({
     queryKey: ["staff-role", user?.id ?? "anon"],
-    enabled: !!user && !apiMode,
+    enabled: !!user && !apiMode && isSupabaseConfigured,
     staleTime: 60_000,
     queryFn: async () => {
+      const supabase = await loadLegacySupabase();
       const { data, error } = await supabase
         .from("user_roles")
         .select("role")
@@ -53,6 +54,8 @@ export async function fetchIsStaff(userId: string): Promise<boolean> {
       return false;
     }
   }
+  if (!isSupabaseConfigured) return false;
+  const supabase = await loadLegacySupabase();
   const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) return false;
   return data.some((r) => r.role === "admin" || r.role === "staff");

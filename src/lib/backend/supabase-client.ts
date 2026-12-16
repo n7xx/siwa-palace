@@ -1,19 +1,15 @@
 // The owner's own Supabase project. One browser client
 // owns the guest/staff session for the whole app.
+//
+// Importing this module pulls @supabase/supabase-js into the caller's
+// chunk. Root/public code must import the configuration check from
+// "./supabase-config" instead and load this client lazily through
+// loadLegacySupabase(); direct imports are for route-split surfaces
+// (admin, auth) that only load when visited.
 export { supabase } from "@/integrations/supabase/client";
-
-function readBrowserConfig(): { url: string; key: string } | null {
-  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
-  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
-  return url && key ? { url, key } : null;
-}
-
-/** True when the owner's Supabase project settings are present. */
-export const isSupabaseConfigured = readBrowserConfig() !== null;
-
-export class BackendNotConfiguredError extends Error {
-  constructor() {
-    super("The hotel backend is not configured: no Supabase project settings were found.");
-    this.name = "BackendNotConfiguredError";
-  }
-}
+export {
+  isSupabaseConfigured,
+  BackendNotConfiguredError,
+  loadLegacySupabase,
+  type LegacySupabaseClient,
+} from "./supabase-config";
