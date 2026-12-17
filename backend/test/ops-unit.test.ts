@@ -349,8 +349,9 @@ test("email: rendering allowlists fields and escapes html", () => {
   assert.doesNotMatch(rendered.html, /<script>/);
   assert.match(rendered.html, /&lt;script&gt;/);
 
-  // Auth intents and unknown kinds are never dispatchable.
+  // Auth/invitation audit rows and unknown kinds are never dispatchable.
   assert.equal(renderOutboxEmail("auth_verify-email", {}), null);
+  assert.equal(renderOutboxEmail("staff_invitation", {}), null);
   assert.equal(renderOutboxEmail("something_else", {}), null);
 });
 
@@ -509,7 +510,7 @@ test("email: bounce audit transitions sent rows once, retries are duplicates", a
   assert.equal(audits[0]?.values[1], "email_outbox.bounced");
   assert.doesNotMatch(String(audits[0]?.values[3]), /@/);
 
-  // Unmatched provider ids (invitation mail) are reported, never thrown.
+  // Unmatched provider ids are reported, never thrown.
   const noRow = {
     query: async () => ({ rows: [], rowCount: 0 }),
     release: () => undefined,

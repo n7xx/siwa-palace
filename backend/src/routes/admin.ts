@@ -32,7 +32,7 @@ const escapeHtml = (value: string): string =>
 
 type InvitationDelivery =
   | { status: "sent"; providerMessageId: string }
-  | { status: "manual"; reason: "not_configured" | "send_failed" };
+  | { status: "manual"; reason: "not_configured" | "send_failed"; errorCode: string };
 
 const roleRevokeSchema = z.object({
   userId: z.string().min(1).max(128),
@@ -110,15 +110,20 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
 
     // Direct provider delivery, deliberately outside the transaction: the
     // raw token exists only in this request and in the email sent to the
-    // invitee. A token-free audit row is written to email_outbox below so
-    // Admin Emails and provider bounce webhooks can correlate delivery.
-    // The invitation id is the provider
-    // idempotency key. On any failure (including an uncertain provider
-    // response) the same invitation stays valid and the admin receives the
-    // one-time manual link instead; provider internals are never exposed.
+    // invitee. The invitation id is the provider idempotency key. On any
+    // failure (including an uncertain provider response) the same
+    // invitation stays valid and the admin receives the one-time manual
+    // link instead; provider internals are never exposed. Afterwards an
+    // audit-only email_outbox row records the outcome (below) so the admin
+    // email log and provider bounce lookup cover invitation mail too,
+    // without ever storing the token or link.
     let delivery: InvitationDelivery;
     if (!ctx.outboxMailer.configured) {
-      delivery = { status: "manual", reason: "not_configured" };
+      delivery = {
+        status: "manual",
+        reason: "not_configured",
+        errorCode: "email_provider_not_configured",
+      };
     } else {
       const expiresAt = new Date(invitation.expires_at).toISOString();
       const inviteUrl = `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`;
@@ -149,28 +154,37 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           ].join(""),
         });
         delivery = { status: "sent", providerMessageId: sent.providerMessageId };
-      } catch {
-        delivery = { status: "manual", reason: "send_failed" };
+      } catch (error) {
+        // Only a sanitized machine code is kept for the audit row; provider
+        // error bodies may echo request details and are never persisted.
+        delivery = {
+          status: "manual",
+          reason: "send_failed",
+          errorCode:
+            error instanceof Error && /^[a-z0-9_]+$/.test(error.message)
+              ? error.message
+              : "send_failed",
+        };
       }
     }
+    // Audit-only outbox row, mirroring direct auth mail: staff_invitation
+    // is not a dispatchable kind (no token/link is stored, so flush can
+    // never claim it and retry refuses it), but the provider message id
+    // lets bounce/complaint webhooks match and the admin email log shows
+    // the true outcome. One row per invitation via the dedupe key.
     await ctx.pool.query(
       `INSERT INTO email_outbox
          (kind, dedupe_key, to_email, payload, status, attempts, last_error,
           provider_message_id, sent_at)
-       VALUES ('staff_invitation', $1, $2, $3,
-               $4, $5, $6, $7, CASE WHEN $4 = 'sent' THEN now() END)
-       ON CONFLICT (dedupe_key) DO UPDATE SET
-         status = EXCLUDED.status,
-         attempts = EXCLUDED.attempts,
-         last_error = EXCLUDED.last_error,
-         provider_message_id = EXCLUDED.provider_message_id,
-         sent_at = EXCLUDED.sent_at`,
+       VALUES ('staff_invitation', $1, $2, $3, $4, $5, $6, $7,
+               CASE WHEN $4 = 'sent' THEN now() ELSE NULL END)
+       ON CONFLICT (dedupe_key) DO NOTHING`,
       [
-        `invitation:${invitation.id}`,
+        `staff_invitation:${invitation.id}`,
         parsed.data.email,
         JSON.stringify({
           note: "direct_provider_token_not_stored",
-          invitationId: invitation.id,
+          invitation_id: invitation.id,
           role: parsed.data.role,
         }),
         delivery.status === "sent"
@@ -179,7 +193,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
             ? "skipped"
             : "failed",
         delivery.status === "manual" && delivery.reason === "not_configured" ? 0 : 1,
-        delivery.status === "manual" ? delivery.reason : "",
+        delivery.status === "sent" ? "" : delivery.errorCode,
         delivery.status === "sent" ? delivery.providerMessageId : null,
       ],
     );
@@ -203,7 +217,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       // The raw token is exposed to the admin only when email delivery did
       // not succeed and manual delivery is the honest fallback.
       ...(delivery.status === "manual" ? { token: rawToken } : {}),
-      delivery: delivery.status === "sent" ? { status: "sent" as const } : delivery,
+      delivery:
+        delivery.status === "sent"
+          ? { status: "sent" as const }
+          : { status: "manual" as const, reason: delivery.reason },
       expiresAt: invitation.expires_at,
     });
   });
