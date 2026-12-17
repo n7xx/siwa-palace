@@ -76,9 +76,12 @@ npm test   # config unit tests + integration tests on a disposable
   domain tables ported from the previous schema, ops tables, booking
   holds/idempotency (`0004_booking.sql`), storage/SSE/DB-role separation
   (`0005_storage_events_roles.sql`), inventory guards (`0006`), query
-  indexes (`0007`), bounded maintenance pruning (`0008`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`,
+  indexes (`0007`, `0009`, `0010`), bounded maintenance pruning
+  (`0008`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`
+  default 8, cap 9 against the runtime role connection limit,
   `DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`,
-  `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `LOG_LEVEL`).
+  `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS`,
+  `LOG_LEVEL`).
 - Ops tooling (backup/restore/health/load) lives in `../scripts/ops/`
   with procedures in `../docs/operations.md`.
 - `db/bootstrap-roles.sql` — one-time superuser bootstrap for the
