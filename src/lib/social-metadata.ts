@@ -105,3 +105,24 @@ export function lodgingJsonLd() {
     ],
   });
 }
+
+/** Breadcrumb structured data for one public page. Home is always first. */
+export function breadcrumbJsonLd(
+  path: string,
+  name: string,
+  parent?: { path: string; name: string },
+) {
+  const items = [{ name: "Home", item: canonicalUrl("/") }];
+  if (parent) items.push({ name: parent.name, item: canonicalUrl(parent.path) });
+  if (path !== "/") items.push({ name, item: canonicalUrl(path) });
+  return jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((entry, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: entry.name,
+      item: entry.item,
+    })),
+  });
+}

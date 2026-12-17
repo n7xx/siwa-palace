@@ -1,4 +1,4 @@
-import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy, ownerLabel } from "@/lib/interface-copy";
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
 import { usePriceDisplay } from "@/lib/use-price-display";
@@ -56,6 +56,7 @@ export const Route = createFileRoute("/book/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: canonicalMetadata("/book").links,
+    scripts: [breadcrumbJsonLd("/book", "Book a stay")],
   }),
   component: BookPage,
 });

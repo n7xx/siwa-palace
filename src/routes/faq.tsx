@@ -1,4 +1,9 @@
-import { brandImageMetadata, canonicalMetadata, jsonLdScript } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  jsonLdScript,
+} from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { copyFor, useCopy, type CopyKey } from "@/lib/site-copy";
@@ -29,6 +34,7 @@ export const Route = createFileRoute("/faq")({
     ],
     links: canonicalMetadata("/faq").links,
     scripts: [
+      breadcrumbJsonLd("/faq", "FAQ"),
       jsonLdScript({
         "@context": "https://schema.org",
         "@type": "FAQPage",
