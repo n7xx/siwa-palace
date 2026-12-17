@@ -394,6 +394,17 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   r = await req("GET", "/api/admin/dashboard", { cookie: staffCookie, origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.adminCounts, undefined);
+  // Counts are for the Africa/Cairo hotel business date, never the DB
+  // session zone (UTC showed yesterday between midnight and 02:00 Cairo).
+  assert.equal(
+    r.json.businessDate,
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date()),
+  );
   r = await req("GET", "/api/admin/dashboard", { cookie: adminCookie, origin: null });
   assert.ok(r.json.adminCounts.active_categories >= 1);
   r = await req("GET", "/api/admin/users", { cookie: staffCookie, origin: null });

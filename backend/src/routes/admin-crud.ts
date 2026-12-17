@@ -5,6 +5,7 @@ import { parseStorageRef } from "../storage.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
 import { denyValidation, fieldDetail } from "../validation.js";
+import { todayUtc } from "../booking.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -927,20 +928,26 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const isAdmin = identity.roles.includes("admin");
+    // Hotel business date is Africa/Cairo, not the database session zone:
+    // CURRENT_DATE (UTC on the VPS) showed yesterday's arrivals between
+    // midnight and 02:00 Cairo.
+    const businessDate = todayUtc();
     const counts = await ctx.pool.query<Record<string, string>>(
       `SELECT
          (SELECT count(*)::text FROM reservations WHERE status = 'pending') AS pending_reservations,
          (SELECT count(*)::text FROM reservations
            WHERE status IN ('pending','awaiting_payment','confirmed')
-             AND check_in = CURRENT_DATE) AS arriving_today,
+             AND check_in = $1::date) AS arriving_today,
          (SELECT count(*)::text FROM reservations
            WHERE status IN ('pending','awaiting_payment','confirmed')
-             AND check_out = CURRENT_DATE) AS departing_today,
+             AND check_out = $1::date) AS departing_today,
          (SELECT count(*)::text FROM contact_messages WHERE status = 'new') AS new_messages,
          (SELECT count(*)::text FROM inventory_blocks
-           WHERE start_date <= CURRENT_DATE AND end_date > CURRENT_DATE) AS active_blocks`,
+           WHERE start_date <= $1::date AND end_date > $1::date) AS active_blocks`,
+      [businessDate],
     );
     const result: Record<string, unknown> = {
+      businessDate,
       counts: Object.fromEntries(
         Object.entries(counts.rows[0] ?? {}).map(([key, value]) => [key, Number(value)]),
       ),
