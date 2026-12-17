@@ -49,17 +49,30 @@ export function summarizeByPath(samples) {
   );
 }
 
+export function isOkStatus(status) {
+  return status >= 200 && status < 400;
+}
+
 export function summarize(samples) {
   const latencies = samples.map((s) => s.latencyMs).sort((a, b) => a - b);
   const errors = samples.filter((s) => !s.ok).length;
   const statusCounts = {};
+  const errorKinds = {};
+  let bytes = 0;
   for (const sample of samples) {
     const key = sample.status ?? "network_error";
     statusCounts[key] = (statusCounts[key] ?? 0) + 1;
+    bytes += sample.bytes ?? 0;
+    if (!sample.ok) {
+      const kind = sample.errorKind ?? (sample.status ? `http_${sample.status}` : "network_error");
+      errorKinds[kind] = (errorKinds[kind] ?? 0) + 1;
+    }
   }
   return {
     requests: samples.length,
     statusCounts,
+    errorKinds,
+    bytes,
     errors,
     errorRate: samples.length ? errors / samples.length : 0,
     minMs: latencies[0] ?? null,
@@ -68,6 +81,14 @@ export function summarize(samples) {
     p99Ms: percentile(latencies, 99),
     maxMs: latencies[latencies.length - 1] ?? null,
   };
+}
+
+export function boundedNumber(raw, fallback, min, max, name) {
+  const value = raw === undefined ? fallback : Number(raw);
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${name} must be a number between ${min} and ${max}`);
+  }
+  return value;
 }
 
 function boundedInt(raw, fallback, min, max, name) {
@@ -97,8 +118,15 @@ async function main() {
   const concurrency = boundedInt(process.env.LOAD_CONCURRENCY, 10, 1, 50, "LOAD_CONCURRENCY");
   const total = boundedInt(process.env.LOAD_REQUESTS, 200, 1, 2000, "LOAD_REQUESTS");
   const timeoutMs = boundedInt(process.env.LOAD_TIMEOUT_MS, 10_000, 100, 60_000, "LOAD_TIMEOUT_MS");
-  const maxErrorRate = Number(process.env.LOAD_MAX_ERROR_RATE || 0.01);
-  const maxP95Ms = Number(process.env.LOAD_MAX_P95_MS || 2000);
+  if (paths.length === 0) throw new Error("LOAD_PATHS must contain at least one path");
+  const maxErrorRate = boundedNumber(
+    process.env.LOAD_MAX_ERROR_RATE,
+    0.01,
+    0,
+    1,
+    "LOAD_MAX_ERROR_RATE",
+  );
+  const maxP95Ms = boundedNumber(process.env.LOAD_MAX_P95_MS, 2000, 1, 600_000, "LOAD_MAX_P95_MS");
 
   const samples = [];
   let next = 0;
@@ -115,19 +143,30 @@ async function main() {
           signal: AbortSignal.timeout(timeoutMs),
           headers: { "user-agent": "siwa-palace-load-test" },
         });
-        await response.body?.cancel().catch(() => {});
+        const body = await response.arrayBuffer();
         samples.push({
           path,
-          ok: response.status < 500,
+          ok: isOkStatus(response.status),
           status: response.status,
+          bytes: body.byteLength,
           latencyMs: Date.now() - t0,
         });
-      } catch {
-        samples.push({ path, ok: false, status: null, latencyMs: Date.now() - t0 });
+      } catch (err) {
+        samples.push({
+          path,
+          ok: false,
+          status: null,
+          bytes: 0,
+          errorKind:
+            err?.name === "TimeoutError" || err?.name === "AbortError"
+              ? "timeout"
+              : "network_error",
+          latencyMs: Date.now() - t0,
+        });
       }
     }
   }
-  await Promise.all(Array.from({ length: concurrency }, worker));
+  await Promise.all(Array.from({ length: Math.min(concurrency, total) }, worker));
   const summary = summarize(samples);
   const durationMs = Date.now() - started;
   const pass = summary.errorRate <= maxErrorRate && (summary.p95Ms ?? Infinity) <= maxP95Ms;

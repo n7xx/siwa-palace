@@ -7,9 +7,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { decideAlert, parseIntervalMs, parseUrls, sendResendAlert, tlsDaysRemaining } from "./health-check.mjs";
+import {
+  decideAlert,
+  parseIntervalMs,
+  parseUrls,
+  sendResendAlert,
+  tlsDaysRemaining,
+} from "./health-check.mjs";
 import { adminCheckUrl } from "./synthetic-admin-check.mjs";
-import { isAllowedTarget, percentile, summarize, summarizeByPath } from "./load-test.mjs";
+import {
+  boundedNumber,
+  isAllowedTarget,
+  isOkStatus,
+  percentile,
+  summarize,
+  summarizeByPath,
+} from "./load-test.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -205,11 +218,33 @@ test("compose wires the monitor service, alert env, and state volume", () => {
   assert.match(compose, /^  monitor:/m);
   assert.match(compose, /dockerfile: Dockerfile\.monitor/);
   assert.match(compose, /ALERT_EMAIL_TO: \$\{ALERT_EMAIL_TO:-nashaatfathy878@gmail\.com\}/);
-  assert.match(compose, /ALERT_STATE_FILE: \$\{ALERT_STATE_FILE:-\/var\/lib\/siwa-monitor\/state\.json\}/);
+  assert.match(
+    compose,
+    /ALERT_STATE_FILE: \$\{ALERT_STATE_FILE:-\/var\/lib\/siwa-monitor\/state\.json\}/,
+  );
   assert.match(compose, /HEALTH_INTERVAL_MS: \$\{HEALTH_INTERVAL_MS:-300000\}/);
   assert.match(compose, /RESEND_API_KEY: \$\{RESEND_API_KEY:-\}/);
   assert.match(compose, /monitor-state:\/var\/lib\/siwa-monitor/);
   const dockerfile = readFileSync(join(here, "Dockerfile.monitor"), "utf8");
   assert.match(dockerfile, /COPY --chown=node:node health-check\.mjs/);
   assert.match(dockerfile, /"--watch"/);
+});
+
+test("load status classification counts 4xx as errors and validates thresholds", () => {
+  assert.equal(isOkStatus(200), true);
+  assert.equal(isOkStatus(302), true);
+  assert.equal(isOkStatus(404), false);
+  assert.equal(isOkStatus(429), false);
+  assert.equal(isOkStatus(502), false);
+  const summary = summarize([
+    { ok: true, status: 200, bytes: 10, latencyMs: 10 },
+    { ok: false, status: 429, bytes: 5, latencyMs: 20 },
+    { ok: false, status: null, bytes: 0, errorKind: "timeout", latencyMs: 10000 },
+  ]);
+  assert.equal(summary.errors, 2);
+  assert.equal(summary.bytes, 15);
+  assert.deepEqual(summary.errorKinds, { http_429: 1, timeout: 1 });
+  assert.equal(boundedNumber(undefined, 0.01, 0, 1, "X"), 0.01);
+  assert.throws(() => boundedNumber("nope", 0.01, 0, 1, "X"), /between/);
+  assert.throws(() => boundedNumber("2", 0.01, 0, 1, "X"), /between/);
 });
