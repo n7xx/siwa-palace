@@ -9,6 +9,7 @@ import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
 import { addDays, categoryAvailability, todayUtc } from "../src/booking.js";
 import { runMigrations } from "../src/db/index.js";
+import { consumeRateLimit } from "../src/identity.js";
 
 /**
  * Booking integration tests on a disposable PostgreSQL 18 cluster, synthetic
@@ -1487,4 +1488,13 @@ test("staff queues paginate beyond 50 with capped limit and stable order", async
   );
   assert.equal(auditRows.rowCount, 1);
   assert.deepEqual(auditRows.rows[0].detail, {});
+});
+
+test("concurrent rate-limit consumption admits exactly the limit", async () => {
+  const key = `load-concurrency-shared:${randomUUID()}`;
+  const shared = await Promise.all(
+    Array.from({ length: 50 }, () => consumeRateLimit(built.pool, key, 10, 60)),
+  );
+  assert.equal(shared.filter(Boolean).length, 10);
+  assert.equal(shared.filter((ok) => !ok).length, 40);
 });
