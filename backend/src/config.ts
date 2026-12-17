@@ -401,6 +401,31 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   const google = optionalPair(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
   const apple = optionalPair(env, "APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET");
   const turnstile = turnstileConfig(env, origin, appEnv);
+  const dbStatementTimeoutMs = boundedInteger(
+    env,
+    "DB_STATEMENT_TIMEOUT_MS",
+    15_000,
+    1_000,
+    60_000,
+  );
+  const dbQueryTimeoutMs = boundedInteger(env, "DB_QUERY_TIMEOUT_MS", 20_000, 1_000, 120_000);
+  const dbIdleInTransactionTimeoutMs = boundedInteger(
+    env,
+    "DB_IDLE_IN_TRANSACTION_TIMEOUT_MS",
+    30_000,
+    1_000,
+    300_000,
+  );
+  // Timeout layers must nest: PostgreSQL cancels the statement first, the
+  // client gives up second, and idle-in-transaction only reaps a transaction
+  // that outlived both. Inverted values make the outer layer fire first and
+  // turn a clean server cancellation into a torn-down connection.
+  if (dbQueryTimeoutMs <= dbStatementTimeoutMs) {
+    throw new Error("DB_QUERY_TIMEOUT_MS must be greater than DB_STATEMENT_TIMEOUT_MS");
+  }
+  if (dbIdleInTransactionTimeoutMs <= dbQueryTimeoutMs) {
+    throw new Error("DB_IDLE_IN_TRANSACTION_TIMEOUT_MS must be greater than DB_QUERY_TIMEOUT_MS");
+  }
   return {
     databaseUrl,
     authSecret,
@@ -427,15 +452,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     ...(turnstile ? { turnstile } : {}),
     email: emailConfig(env, nodeEnv),
     dbPoolMax: boundedInteger(env, "DB_POOL_MAX", 10, 1, 50),
-    dbStatementTimeoutMs: boundedInteger(env, "DB_STATEMENT_TIMEOUT_MS", 15_000, 1_000, 60_000),
-    dbQueryTimeoutMs: boundedInteger(env, "DB_QUERY_TIMEOUT_MS", 20_000, 1_000, 120_000),
-    dbIdleInTransactionTimeoutMs: boundedInteger(
-      env,
-      "DB_IDLE_IN_TRANSACTION_TIMEOUT_MS",
-      30_000,
-      1_000,
-      300_000,
-    ),
+    dbStatementTimeoutMs,
+    dbQueryTimeoutMs,
+    dbIdleInTransactionTimeoutMs,
     logLevel: logLevelConfig(env),
     maintenance: maintenanceConfig(env),
   };
