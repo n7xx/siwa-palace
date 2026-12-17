@@ -522,9 +522,13 @@ test("production compose is isolated, indexable-env, and fail-closed", () => {
 
 test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () => {
   const root = join(here, "..", "..");
-  for (const file of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
+  for (const file of [
+    "docker-compose.staging.yml",
+    "docker-compose.production.yml",
+  ]) {
     const compose = readFileSync(join(root, file), "utf8");
-    const backend = compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
+    const backend =
+      compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
     assert.match(
       backend,
       /^      RESEND_WEBHOOK_SECRET: \$\{RESEND_WEBHOOK_SECRET:-\}$/m,
@@ -532,6 +536,10 @@ test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () =
     );
     // Secret minimization: exactly one service (backend) gets the signing
     // secret; web/monitor/backup must not.
-    assert.equal(compose.match(/RESEND_WEBHOOK_SECRET:/g)?.length, 1, file);
+    assert.equal(
+      compose.match(/RESEND_WEBHOOK_SECRET:/g)?.length,
+      1,
+      file,
+    );
   }
 });
