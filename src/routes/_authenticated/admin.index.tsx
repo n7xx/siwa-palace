@@ -37,7 +37,7 @@ import { financeSummary } from "@/lib/booking/finance";
 import { useBc } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
-import { supabase } from "@/lib/backend/supabase-client";
+import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,9 @@ function AdminOverview() {
           const dashboard = await apiDashboard();
           return dashboard.counts["new_messages"] ?? 0;
         }
-        const r = await supabase
+        const r = await (
+          await loadLegacySupabase()
+        )
           .from("contact_messages")
           .select("id", { count: "exact", head: true })
           .eq("status", "new");

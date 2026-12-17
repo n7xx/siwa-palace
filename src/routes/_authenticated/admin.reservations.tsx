@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/backend/supabase-client";
+import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import type { Currency } from "@/lib/types";
@@ -856,6 +856,7 @@ function useTeam() {
           .filter((u) => u.roles.length > 0)
           .map((u) => ({ id: u.id, label: u.name || u.email }));
       }
+      const supabase = await loadLegacySupabase();
       const roles = await supabase.from("user_roles").select("user_id");
       if (roles.error) throw roles.error;
       const ids = [...new Set(roles.data.map((r) => r.user_id))];

@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { UserPlus, Trash2 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
-import { supabase } from "@/lib/backend/supabase-client";
+import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useBooking, saveErrorMessage } from "@/lib/booking/db";
@@ -49,6 +49,7 @@ type Role = "admin" | "staff";
 
 /** Re-inviting replaces any earlier invitation so the role is granted again on verified sign-in. */
 async function reinvite(email: string, role: Role) {
+  const supabase = await loadLegacySupabase();
   const removed = await supabase.from("staff_invitations").delete().eq("email", email);
   if (removed.error) return removed;
   return supabase.from("staff_invitations").insert({ email, role });
@@ -99,6 +100,7 @@ function UsersPage() {
           })),
         };
       }
+      const supabase = await loadLegacySupabase();
       const [profiles, roles, invites] = await Promise.all([
         supabase
           .from("profiles")
@@ -304,7 +306,12 @@ function UsersPage() {
                           await apiRevokeInvitation(i.id);
                           return { error: null };
                         })
-                      : run(() => supabase.from("staff_invitations").delete().eq("email", i.email)))
+                      : run(async () =>
+                          (await loadLegacySupabase())
+                            .from("staff_invitations")
+                            .delete()
+                            .eq("email", i.email),
+                        ))
                   }
                 >
                   <Trash2 />
@@ -343,8 +350,11 @@ function UsersPage() {
                             onClick={() =>
                               apiMode
                                 ? setPendingRevoke({ userId: p.id, role: r.role })
-                                : void run(() =>
-                                    supabase.from("user_roles").delete().eq("id", r.id),
+                                : void run(async () =>
+                                    (await loadLegacySupabase())
+                                      .from("user_roles")
+                                      .delete()
+                                      .eq("id", r.id),
                                   )
                             }
                           >
