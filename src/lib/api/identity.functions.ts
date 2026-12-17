@@ -21,12 +21,15 @@ import { parseApiMe, type ApiMe } from "./contracts";
  */
 export const getSsrIdentity = createServerFn({ method: "GET" }).handler(
   async (): Promise<ApiMe | null> => {
-    setResponseHeader("Cache-Control", "no-store");
-    setResponseHeader("Vary", "Cookie");
     if (!independentApiEnabled()) return null;
     const request = getRequest();
     const cookie = request?.headers.get("cookie") ?? "";
     if (!/(?:^|;\s*)(?:__Secure-|__Host-)?siwa\./.test(cookie)) return null;
+    // Only a request carrying a session cookie can produce personalized
+    // HTML. Marking every anonymous document no-store also blocked HTML
+    // compression and any shared caching for public pages.
+    setResponseHeader("Cache-Control", "no-store");
+    setResponseHeader("Vary", "Cookie");
     try {
       const { handleApiProxy } = await import("./proxy.server");
       const origin = new URL(request.url).origin;
