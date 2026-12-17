@@ -42,8 +42,7 @@ function ResetPage() {
     event.preventDefault();
     setError("");
     const invalid: typeof fieldErrors = {
-      ...(!passwordSchema.safeParse(password).success ||
-      password.length < minPasswordLength(true)
+      ...(!passwordSchema.safeParse(password).success || password.length < minPasswordLength(true)
         ? { password: true }
         : {}),
       ...(password !== repeat ? { repeat: true } : {}),
