@@ -65,6 +65,7 @@ export const API_PROXY_TIMEOUT_MS = 30_000;
 const EXACT_ROUTES = new Set([
   "GET /api/public/site",
   "GET /api/public/rooms",
+  "GET /api/public/exchange-rates",
   "POST /api/public/contact",
   "POST /api/webhooks/resend",
   "POST /api/public/quote",

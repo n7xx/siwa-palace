@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { Currency } from "./types";
 import { CURRENCIES } from "./currency";
-export const EXCHANGE_RATE_URL = "https://open.er-api.com/v6/latest/EGP";
+// Same-origin backend proxy: the CSP pins connect-src to this origin, so
+// the browser never calls the rate provider directly.
+export const EXCHANGE_RATE_URL = "/api/public/exchange-rates";
 export const EXCHANGE_RATE_CACHE = "siwa.exchange-rates.v1";
 const positive = z.number().finite().positive();
 const ratesSchema = z.object({ EGP: z.literal(1), USD: positive, EUR: positive, GBP: positive });
