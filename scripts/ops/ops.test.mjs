@@ -188,7 +188,7 @@ test("db fingerprint dry run connects to nothing and validates inputs", () => {
         env: {
           ...process.env,
           DRY_RUN: "1",
-      FINGERPRINT_DATABASE_URL: "postgresql://siwa_backup@localhost:5432/siwa",
+          FINGERPRINT_DATABASE_URL: "postgresql://siwa_backup@localhost:5432/siwa",
           EXCLUDE_TABLES: "x'; DROP TABLE reservations; --",
         },
         encoding: "utf8",
