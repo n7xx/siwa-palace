@@ -208,8 +208,9 @@ const textField = (payload: Record<string, unknown>, key: string): string => {
 
 /**
  * Render a dispatchable kind from its stored payload. Unknown kinds return
- * null, including auth_* intents: their token URL is deliberately never
- * stored, so they can never be dispatched or retried from the outbox.
+ * null, including auth_* and staff_invitation audit rows: their token URL
+ * is deliberately never stored, so they can never be dispatched or
+ * retried from the outbox.
  * Only allowlisted payload fields are rendered; the payload is never dumped.
  */
 export function renderOutboxEmail(
@@ -399,7 +400,8 @@ export class EmailOutboxDispatcher {
   /**
    * Operator retry: failed/skipped rows go back to pending with attempts
    * reset; a pending row is simply made due now. Sent/sending rows and
-   * non-dispatchable kinds (auth intents hold no token) are a 409.
+   * non-dispatchable kinds (auth/invitation audit rows hold no token)
+   * are a 409.
    */
   async retry(id: string, actorId: string) {
     const client = await this.pool.connect();
@@ -442,8 +444,8 @@ export class EmailOutboxDispatcher {
    * last_error (so admin retry and reporting see the truth instead of a
    * stale "sent"); delivered/delayed only audit. Idempotent per
    * (row, event type): provider webhook retries never duplicate the audit
-   * row or re-transition the outbox row. Unmatched ids (e.g. invitation
-   * mail, which is audited separately) return matched=false, never throw.
+   * row or re-transition the outbox row. Unmatched ids return
+   * matched=false, never throw.
    */
   async recordProviderEvent(
     event: ProviderEmailEvent,
