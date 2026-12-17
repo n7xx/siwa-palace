@@ -62,7 +62,7 @@ export const dashboardData = {
   byStaff: "Staff",
   signedInAs: "Signed in as",
   units: "rooms",
-  local: "Live data · owner Supabase",
+  local: "Live data · owner server",
   net: "Net receipts",
   collected: "Payments received",
   refunds: "Completed refunds",
@@ -110,7 +110,7 @@ export const dashboardData = {
   upload: "Upload photo",
   uploading: "Uploading…",
   signOut: "Sign out",
-  intDatabase: "Hotel database & sign-in (owner Supabase)",
+  intDatabase: "Hotel database & sign-in (owner server)",
   intPayments: "Online payments (Paymob)",
   intPaymentsNeeds:
     "Needs Paymob API key, integration IDs and HMAC secret. Until then guests pay at the property and admins record verified payments.",
