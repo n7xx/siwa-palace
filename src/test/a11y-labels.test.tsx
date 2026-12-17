@@ -89,8 +89,6 @@ describe("accessible names for form fields", () => {
     }
     expect(modal).toContain('id="manual-booking-error"');
     expect(modal).toContain('"manual-booking-error"');
-    expect(modal).toContain(
-      "document.getElementById(`manual-booking-${first}`)?.focus()",
-    );
+    expect(modal).toContain("document.getElementById(`manual-booking-${first}`)?.focus()");
   });
 });
