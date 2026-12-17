@@ -64,6 +64,8 @@ export function BrandLogo({ className }: { className: string }) {
         className="h-full w-full rounded-md object-contain"
         width={80}
         height={80}
+        decoding="async"
+        fetchPriority="low"
       />
     </span>
   );
@@ -448,6 +450,9 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               alt=""
               width={80}
               height={80}
+              loading="lazy"
+              decoding="async"
+              fetchPriority="low"
               className="h-20 w-20 object-contain"
             />
             <div>
@@ -458,7 +463,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-footer-muted">
             {c("footer.tagline")}
           </p>
-          <div className="mt-6 flex gap-3" aria-label={c("footer.follow")}>
+          <div className="mt-6 flex gap-3" role="group" aria-label={c("footer.follow")}>
             {SOCIAL.map((s, i) => (
               <Button
                 key={s.label}
@@ -553,7 +558,11 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
       </div>
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-footer-border py-5">
-          <div className="flex flex-wrap items-center gap-3" aria-label={c("footer.preferences")}>
+          <div
+            className="flex flex-wrap items-center gap-3"
+            role="group"
+            aria-label={c("footer.preferences")}
+          >
             <LanguageSwitcher />
             <CurrencySwitcher />
             <ThemeToggle />
@@ -646,6 +655,7 @@ export function PageIntro({
           width={1600}
           height={900}
           className="absolute inset-0 h-full w-full object-cover"
+          decoding="async"
           fetchPriority="high"
         />
         <div className="hero-overlay absolute inset-0" />

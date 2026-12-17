@@ -56,6 +56,18 @@ export function brandImageMetadata() {
   ];
 }
 
+/** Matching Open Graph and Twitter title/description for one public page. */
+export function pageSocialMetadata(title: string, description: string, type = "website") {
+  return [
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:type", content: type },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: description },
+  ];
+}
+
 /** Canonical link plus matching Open Graph URL for one public path. */
 export function canonicalMetadata(path: string) {
   return {

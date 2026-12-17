@@ -38,6 +38,7 @@ export function DestFigure({
           height={img.h}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
+          fetchPriority={priority ? "high" : "low"}
           className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
         />
       </div>

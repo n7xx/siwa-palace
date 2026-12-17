@@ -1,4 +1,9 @@
-import { brandImageMetadata, canonicalMetadata, lodgingJsonLd } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  canonicalMetadata,
+  lodgingJsonLd,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
@@ -42,14 +47,10 @@ export const Route = createFileRoute("/")({
         content:
           "Explore Siwa Palace Lodge's double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies in Siwa Oasis.",
       },
-      { property: "og:title", content: "Siwa Palace Lodge — Siwa Oasis" },
-      {
-        property: "og:description",
-        content:
-          "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Siwa Palace Lodge — Siwa Oasis",
+        "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis.",
+      ),
     ],
     links: canonicalMetadata("/").links,
     scripts: [lodgingJsonLd()],
@@ -91,6 +92,7 @@ function HomePage() {
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
           width={1600}
           height={900}
+          decoding="async"
           fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -210,6 +212,8 @@ function HomePage() {
                       src={ownerWelcome.url}
                       alt={importedText(ownerWelcome.caption, lang)}
                       loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -356,6 +360,8 @@ function HomePage() {
           sizes="100vw"
           alt={c("img.dunes")}
           loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           width={1400}
           height={933}
           className="absolute inset-0 h-full w-full object-cover"
@@ -400,7 +406,7 @@ function HomePage() {
         <div className="mt-12 grid gap-10 md:grid-cols-3">
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
-              <Link to="/destination" className="block">
+              <Link to="/destination" className="block" aria-label={c(p.key)}>
                 <DestFigure img={DEST[p.img]} ratio="aspect-[4/5]" />
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
@@ -447,12 +453,14 @@ function HomePage() {
                 key={img.id}
                 to="/gallery"
                 className="impression-image group relative overflow-hidden rounded-lg"
-                aria-label={l("allPhotos")}
+                aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
               >
                 <img
                   src={img.url}
                   alt={importedText(img.caption, lang)}
                   loading="lazy"
+                  decoding="async"
+                  fetchPriority="low"
                   className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
                 />
                 <span className="absolute bottom-3 end-3 grid size-9 place-items-center rounded-full bg-ink/60 text-ink-foreground">
@@ -527,6 +535,7 @@ function HomePage() {
           height={900}
           loading="lazy"
           decoding="async"
+          fetchPriority="low"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="closing-scrim absolute inset-0" />

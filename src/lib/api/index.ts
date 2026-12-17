@@ -8,14 +8,8 @@ export {
 } from "./config";
 export { ApiError, apiFetch, apiJson, type ApiRequestOptions } from "./client";
 export * from "./contracts";
-export {
-  defaultApiSiteSettings,
-  fetchApiBookingData,
-  fetchApiSiteData,
-  mapApiAdminReservation,
-  mapApiGuestView,
-  mapApiMyReservation,
-} from "./public-data";
+export { defaultApiSiteSettings, fetchApiBookingData, fetchApiSiteData } from "./public-data";
+export { mapApiAdminReservation, mapApiGuestView, mapApiMyReservation } from "./mappers";
 export {
   fetchApiAdminSiteData,
   fetchApiStaffBookingData,

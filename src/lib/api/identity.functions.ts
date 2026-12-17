@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { independentApiEnabled } from "./config";
-import { parseApiMe, type ApiMe } from "./contracts";
+import { parseApiMe, type ApiMe } from "./contracts-core";
 
 /**
  * SSR identity for the independent backend.

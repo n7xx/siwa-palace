@@ -5,7 +5,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AUTH_RETURN_KEY, safeReturnPath } from "@/lib/auth-navigation";
 import { clearGuestDrafts } from "@/lib/booking/guest-draft-clear";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiSignOut, fetchApiMe, type ApiMe, type ApiRole } from "@/lib/api/contracts";
+import { apiSignOut, fetchApiMe, type ApiMe, type ApiRole } from "@/lib/api/contracts-core";
 
 /** Identity shape every surface consumes, independent of the auth provider. */
 export interface GuestUser {

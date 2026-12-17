@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
@@ -32,13 +37,10 @@ export const Route = createFileRoute("/rooms/")({
         content:
           "Stay at Siwa Palace Ecolodges Houses in Siwa Oasis. Request your dates and the lodge confirms rooms, rates and availability.",
       },
-      { property: "og:title", content: "Accommodation — Siwa Palace" },
-      {
-        property: "og:description",
-        content: "Request a stay at Siwa Palace Ecolodges Houses, Siwa Oasis.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Accommodation — Siwa Palace",
+        "Request a stay at Siwa Palace Ecolodges Houses, Siwa Oasis.",
+      ),
     ],
     links: canonicalMetadata("/rooms").links,
     scripts: [breadcrumbJsonLd("/rooms", "Accommodation")],

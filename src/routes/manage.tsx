@@ -27,7 +27,7 @@ import {
 import { useCopy } from "@/lib/site-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiCancelReservation, apiLookupReservation } from "@/lib/api/contracts";
-import { mapApiGuestView } from "@/lib/api/public-data";
+import { mapApiGuestView } from "@/lib/api/mappers";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/manage")({

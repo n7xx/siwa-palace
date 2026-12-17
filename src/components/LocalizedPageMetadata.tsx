@@ -83,7 +83,11 @@ export function LocalizedPageMetadata() {
       const description = localized.trim()
         ? localized
         : copyFor(lang, "footer.planNote").trim() || copyFor("en", "footer.planNote");
-      for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
+      for (const selector of [
+        'meta[name="description"]',
+        'meta[property="og:description"]',
+        'meta[name="twitter:description"]',
+      ]) {
         const meta = document.querySelector(selector);
         if (meta && meta.getAttribute("content") !== description)
           meta.setAttribute("content", description);

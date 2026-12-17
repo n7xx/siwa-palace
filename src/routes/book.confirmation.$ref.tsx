@@ -15,7 +15,7 @@ import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { Button } from "@/components/ui/button";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiLookupReservation } from "@/lib/api/contracts";
-import { mapApiGuestView } from "@/lib/api/public-data";
+import { mapApiGuestView } from "@/lib/api/mappers";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/book/confirmation/$ref")({

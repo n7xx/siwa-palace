@@ -1,5 +1,10 @@
 import { PropertyFactsBar } from "@/components/BookingProperty";
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
@@ -22,10 +27,10 @@ export const Route = createFileRoute("/contact")({
         content:
           "Reach Siwa Palace Ecolodges Houses in Siwa Oasis through its official pages or prepare a stay request.",
       },
-      { property: "og:title", content: "Contact Siwa Palace" },
-      { property: "og:description", content: "Get in touch with Siwa Palace Ecolodges Houses." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Contact Siwa Palace",
+        "Get in touch with Siwa Palace Ecolodges Houses.",
+      ),
     ],
     links: canonicalMetadata("/contact").links,
     scripts: [breadcrumbJsonLd("/contact", "Contact")],

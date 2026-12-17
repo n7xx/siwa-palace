@@ -1,19 +1,16 @@
-import { ApiError, apiJson } from "./client";
+import { apiJson } from "./client";
+import { apiPublicAvailability } from "./contracts-core";
 import {
-  apiPublicAvailability,
-  type ApiGuestReservationView,
-  type ApiMyReservation,
-} from "./contracts";
-import { guestView, type GuestBookingView } from "@/lib/booking/guest-view";
-import type {
-  BookingData,
-  L7,
-  PriceBreakdown,
-  RatePlan,
-  Reservation,
-  ReservationStatus,
-  RoomCategory,
-} from "@/lib/booking/types";
+  invalidResponse,
+  isRecord,
+  l7,
+  num,
+  requiredStr,
+  rows,
+  str,
+  strArray,
+} from "./data-helpers";
+import type { BookingData, RatePlan, RoomCategory } from "@/lib/booking/types";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { addCalendarDays, todayISO } from "@/lib/booking/engine";
 import type { Currency, GalleryItem, Settings, StoreData } from "@/lib/types";
@@ -38,54 +35,6 @@ import {
  * re-checks every quote/creation, so a booking can never be sold on
  * stale counts.
  */
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function invalidResponse(): ApiError {
-  return new ApiError(200, "API returned an unexpected response shape", "invalid_response");
-}
-
-function rows(value: unknown, key: string): Record<string, unknown>[] {
-  if (!isRecord(value) || !Array.isArray(value[key])) throw invalidResponse();
-  return value[key].map((row) => {
-    if (!isRecord(row)) throw invalidResponse();
-    return row;
-  });
-}
-
-function str(row: Record<string, unknown>, key: string): string {
-  const value = row[key];
-  return typeof value === "string" ? value : "";
-}
-
-function requiredStr(row: Record<string, unknown>, key: string): string {
-  const value = str(row, key);
-  if (!value) throw invalidResponse();
-  return value;
-}
-
-function num(row: Record<string, unknown>, key: string): number {
-  const value = Number(row[key]);
-  return Number.isFinite(value) ? value : 0;
-}
-
-function strArray(row: Record<string, unknown>, key: string): string[] {
-  const value = row[key];
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-}
-
-const l7 = (value: unknown): L7 => ({
-  en: "",
-  ar: "",
-  fr: "",
-  de: "",
-  it: "",
-  es: "",
-  ru: "",
-  ...(isRecord(value) ? (value as Record<string, string>) : {}),
-});
 
 export function defaultApiSiteSettings(): Settings {
   return {
@@ -211,73 +160,6 @@ function toRate(row: Record<string, unknown>): RatePlan {
   };
 }
 
-const RESERVATION_STATUSES: ReservationStatus[] = [
-  "pending",
-  "awaiting_payment",
-  "confirmed",
-  "cancelled",
-  "expired",
-  "payment_failed",
-  "refund_pending",
-  "refunded",
-];
-
-function toPrice(value: unknown): PriceBreakdown {
-  if (!isRecord(value)) throw invalidResponse();
-  return value as unknown as PriceBreakdown;
-}
-
-function isoDate(value: unknown): string {
-  return typeof value === "string" ? value.slice(0, 10) : "";
-}
-
-/** Full staff reservation row (GET /api/admin/reservations) onto the app model. */
-export function mapApiAdminReservation(row: Record<string, unknown>): Reservation {
-  const status = RESERVATION_STATUSES.includes(row["status"] as ReservationStatus)
-    ? (row["status"] as ReservationStatus)
-    : "pending";
-  const snapshot = isRecord(row["rate_plan_snapshot"]) ? row["rate_plan_snapshot"] : {};
-  return {
-    id: requiredStr(row, "id"),
-    reference: str(row, "reference"),
-    categoryId: str(row, "category_id"),
-    roomId: typeof row["room_id"] === "string" ? row["room_id"] : null,
-    ratePlanId: str(row, "rate_plan_id"),
-    checkIn: isoDate(row["check_in"]),
-    checkOut: isoDate(row["check_out"]),
-    nights: num(row, "nights"),
-    rooms: num(row, "rooms"),
-    adults: num(row, "adults"),
-    children: num(row, "children"),
-    guest: {
-      name: str(row, "guest_name"),
-      email: str(row, "guest_email"),
-      phone: str(row, "guest_phone"),
-      country: str(row, "guest_country"),
-      arrivalTime: str(row, "guest_arrival_time"),
-      requests: str(row, "guest_requests"),
-    },
-    ...(typeof row["guest_user_id"] === "string" && row["guest_user_id"]
-      ? { guestUserId: row["guest_user_id"] }
-      : {}),
-    status,
-    price: toPrice(row["price"]),
-    ratePlanSnapshot: {
-      name: l7(snapshot["name"]),
-      cancellation: snapshot["cancellation"] === "non_refundable" ? "non_refundable" : "flexible",
-      payment:
-        snapshot["payment"] === "deposit" || snapshot["payment"] === "full_prepay"
-          ? snapshot["payment"]
-          : "pay_at_property",
-    },
-    createdAt: str(row, "created_at"),
-    updatedAt: str(row, "updated_at"),
-    notes: str(row, "notes"),
-    assignedTo: typeof row["assigned_to"] === "string" ? row["assigned_to"] : null,
-    source: row["source"] === "staff" ? "staff" : "website",
-  };
-}
-
 /**
  * Booking data from the API. Visitors get public categories/rates,
  * booking settings and synthesized availability (see header). Staff
@@ -312,7 +194,7 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
     };
   }
   if (staff) {
-    // Dynamic import: admin-data reuses mapApiAdminReservation from here.
+    // Dynamic import: staff data and its reservation mappers load only for staff.
     const { fetchApiStaffBookingData } = await import("./admin-data");
     return fetchApiStaffBookingData(base, admin);
   }
@@ -381,61 +263,4 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
     }
   }
   return base;
-}
-
-/** Lookup/cancel payload onto the existing guest booking view. */
-export async function mapApiGuestView(view: ApiGuestReservationView): Promise<GuestBookingView> {
-  const { mapApiPayment } = await import("./admin-data");
-  return guestView(
-    mapApiAdminReservation(view.reservation),
-    view.payments.map(mapApiPayment),
-    view.category,
-  );
-}
-
-/**
- * A guest's own reservation from /api/me/reservations. The contract has
- * no guest details or category, but it does carry the real rate-plan
- * snapshot and a settled-payment summary, so balances are shown from
- * backend numbers rather than invented or hidden.
- */
-export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string): Reservation {
-  const status = RESERVATION_STATUSES.includes(row.status as ReservationStatus)
-    ? (row.status as ReservationStatus)
-    : "pending";
-  return {
-    id: row.id,
-    reference: row.reference,
-    categoryId: row.category_id,
-    roomId: null,
-    ratePlanId: "",
-    checkIn: row.check_in.slice(0, 10),
-    checkOut: row.check_out.slice(0, 10),
-    nights: row.nights,
-    rooms: row.rooms,
-    adults: row.adults,
-    children: row.children,
-    guest: { name: "", email: accountEmail, phone: "", country: "", arrivalTime: "", requests: "" },
-    status,
-    price: toPrice(row.price),
-    ratePlanSnapshot: (() => {
-      const snapshot = isRecord(row.rate_plan_snapshot) ? row.rate_plan_snapshot : {};
-      return {
-        name: l7(snapshot["name"]),
-        cancellation:
-          snapshot["cancellation"] === "non_refundable"
-            ? ("non_refundable" as const)
-            : ("flexible" as const),
-        payment:
-          snapshot["payment"] === "deposit" || snapshot["payment"] === "full_prepay"
-            ? snapshot["payment"]
-            : ("pay_at_property" as const),
-      };
-    })(),
-    createdAt: row.created_at,
-    updatedAt: row.created_at,
-    notes: "",
-    assignedTo: null,
-    source: "website",
-  };
 }
