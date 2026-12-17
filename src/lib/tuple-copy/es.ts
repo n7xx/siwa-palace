@@ -478,7 +478,7 @@ export const dashboardData = {
   upload: "Subir foto",
   uploading: "Subiendo…",
   signOut: "Cerrar sesión",
-  intDatabase: "Base de datos e inicio de sesión (Supabase del propietario)",
+  intDatabase: "Base de datos e inicio de sesión (servidor del propietario)",
   intPayments: "Pagos en línea (Paymob)",
   intPaymentsNeeds:
     "Requiere clave API de Paymob, IDs de integración y secreto HMAC. Mientras tanto, pago en el alojamiento registrado por administradores.",

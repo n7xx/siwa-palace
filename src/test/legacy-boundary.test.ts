@@ -130,6 +130,13 @@ describe("legacy Supabase boundary", () => {
     expect(references).toEqual([]);
   });
 
+  it("keeps user-facing copy free of the retired provider name", () => {
+    const offenders = files
+      .filter((f) => f.path.startsWith("lib/tuple-copy/") && /supabase/i.test(f.text))
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps dependency, env, compose, Dockerfile, scripts, and folder cleanup final", () => {
     const root = process.cwd();
     expect(existsSync(join(root, "supabase"))).toBe(false);
