@@ -97,7 +97,9 @@ test("email design: auth mail uses branded bilingual layout without storing toke
 });
 
 test("email design v2: logo hero arabic title next steps and payment receipt", () => {
-  const confirmed = renderOutboxEmail("confirmed", payload, { siteUrl: "https://staging.siwapalace.com" });
+  const confirmed = renderOutboxEmail("confirmed", payload, {
+    siteUrl: "https://staging.siwapalace.com",
+  });
   assert.ok(confirmed);
   assert.match(confirmed.html, /email-logo\.jpg/);
   assert.match(confirmed.html, /og-image\.jpg/);
@@ -105,7 +107,9 @@ test("email design v2: logo hero arabic title next steps and payment receipt", (
   assert.match(confirmed.html, /رقم الحجز/);
   assert.match(confirmed.html, /What happens next/);
   assert.doesNotMatch(confirmed.html, /◆|undefined|NaN|\[object/);
-  const payment = renderOutboxEmail("payment_received", payload, { siteUrl: "https://staging.siwapalace.com" });
+  const payment = renderOutboxEmail("payment_received", payload, {
+    siteUrl: "https://staging.siwapalace.com",
+  });
   assert.ok(payment);
   assert.match(payment.html, /Payment received/);
   assert.match(payment.html, /Amount paid/);
@@ -114,8 +118,20 @@ test("email design v2: logo hero arabic title next steps and payment receipt", (
 });
 
 test("email locale: customer language localizes title labels cta subject", () => {
-  const fr = renderOutboxEmail("confirmed", { ...payload, locale: "fr" }, { siteUrl: "https://staging.siwapalace.com" });
-  assert.ok(fr); assert.match(fr.subject, /Votre séjour/); assert.match(fr.html, /Référence/); assert.match(fr.html, /Gérer votre réservation/);
-  const ja = renderOutboxEmail("confirmed", { ...payload, locale: "ja" }, { siteUrl: "https://staging.siwapalace.com" });
-  assert.ok(ja); assert.ok(ja.html.length > 1000);
+  const fr = renderOutboxEmail(
+    "confirmed",
+    { ...payload, locale: "fr" },
+    { siteUrl: "https://staging.siwapalace.com" },
+  );
+  assert.ok(fr);
+  assert.match(fr.subject, /Votre séjour/);
+  assert.match(fr.html, /Référence/);
+  assert.match(fr.html, /Gérer votre réservation/);
+  const ja = renderOutboxEmail(
+    "confirmed",
+    { ...payload, locale: "ja" },
+    { siteUrl: "https://staging.siwapalace.com" },
+  );
+  assert.ok(ja);
+  assert.ok(ja.html.length > 1000);
 });

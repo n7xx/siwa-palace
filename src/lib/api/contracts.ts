@@ -340,7 +340,10 @@ export async function apiCreateReservation(input: {
         ...input.stay,
         clientRequestId: input.clientRequestId,
         guest: input.guest,
-        language: typeof localStorage !== "undefined" ? (localStorage.getItem("siwapalace.lang") ?? "en") : "en",
+        language:
+          typeof localStorage !== "undefined"
+            ? (localStorage.getItem("siwapalace.lang") ?? "en")
+            : "en",
         ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
         website: input.website ?? "",
       },

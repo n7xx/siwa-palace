@@ -58,12 +58,26 @@ export interface BrandedEmailContent {
   siteUrl?: string;
 }
 
-const ARABIC_LABELS: Record<string,string> = {
-  "Booking reference":"رقم الحجز", Room:"الغرفة", Guest:"الضيف", "Check-in":"تسجيل الوصول",
-  "Check-out":"تسجيل المغادرة", Nights:"عدد الليالي", Guests:"عدد الضيوف", Status:"الحالة",
-  Total:"الإجمالي", "Amount paid":"المبلغ المدفوع", "Balance due":"المتبقي", "Payment method":"طريقة الدفع",
-  "Previous dates":"التواريخ السابقة", "Previous total":"الإجمالي السابق", Source:"المصدر",
-  Role:"الصلاحية", "Invitation expires":"انتهاء الدعوة", From:"من", Subject:"الموضوع",
+const ARABIC_LABELS: Record<string, string> = {
+  "Booking reference": "رقم الحجز",
+  Room: "الغرفة",
+  Guest: "الضيف",
+  "Check-in": "تسجيل الوصول",
+  "Check-out": "تسجيل المغادرة",
+  Nights: "عدد الليالي",
+  Guests: "عدد الضيوف",
+  Status: "الحالة",
+  Total: "الإجمالي",
+  "Amount paid": "المبلغ المدفوع",
+  "Balance due": "المتبقي",
+  "Payment method": "طريقة الدفع",
+  "Previous dates": "التواريخ السابقة",
+  "Previous total": "الإجمالي السابق",
+  Source: "المصدر",
+  Role: "الصلاحية",
+  "Invitation expires": "انتهاء الدعوة",
+  From: "من",
+  Subject: "الموضوع",
 };
 const safeSiteUrl = (value?: string): string => {
   if (!value) return "https://siwapalace.com";
@@ -100,7 +114,8 @@ export function brandedEmailText(content: BrandedEmailContent): string {
   ];
   if (content.arabicTitle) lines.push(content.arabicTitle);
   if (content.arabicParagraph) lines.push(content.arabicParagraph, "");
-  if (content.nextSteps?.length) lines.push("What happens next:", ...content.nextSteps.map((s,i)=>`${i+1}. ${s}`), "");
+  if (content.nextSteps?.length)
+    lines.push("What happens next:", ...content.nextSteps.map((s, i) => `${i + 1}. ${s}`), "");
   for (const detail of content.details ?? []) {
     if (detail.value) lines.push(`${detail.label}: ${detail.value}`);
   }
@@ -154,8 +169,9 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
   const nextSteps = content.nextSteps?.length
     ? `<div style="margin:0 0 22px;padding:18px 20px;background:#F4F8FB;border:1px solid ${b.mist};border-radius:12px">
         <div style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:${b.sky}">What happens next · الخطوات التالية</div>
-        ${content.nextSteps.map((step,i)=>`<p style="margin:0 0 8px;font-size:14px;line-height:1.65;color:${b.ink}"><strong style="color:${b.rust}">${i+1}.</strong> ${escapeEmailHtml(step)}</p>`).join("")}
-      </div>` : "";
+        ${content.nextSteps.map((step, i) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.65;color:${b.ink}"><strong style="color:${b.rust}">${i + 1}.</strong> ${escapeEmailHtml(step)}</p>`).join("")}
+      </div>`
+    : "";
   const note = content.note
     ? `<p style="margin:0;font-size:13px;line-height:1.65;color:${b.muted}">${escapeEmailHtml(content.note)}</p>`
     : "";
