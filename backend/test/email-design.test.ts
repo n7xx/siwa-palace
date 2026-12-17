@@ -37,7 +37,7 @@ test("email design: every dispatchable template uses Siwa identity", () => {
     });
     assert.ok(rendered, kind);
     assert.match(rendered.html, /Siwa Palace/);
-    assert.match(rendered.html, /Siwa Oasis · Egypt/);
+    assert.match(rendered.html, /Siwa Oasis/);
     assert.match(rendered.html, /email-logo\.jpg/, kind);
     assert.ok(rendered.html.includes(EMAIL_BRAND.terracotta) || kind.startsWith("staff"), kind);
     assert.match(rendered.html, /role="presentation"/);
@@ -103,6 +103,9 @@ test("email design v2: logo hero arabic title next steps and payment receipt", (
   assert.ok(confirmed);
   assert.match(confirmed.html, /email-logo\.jpg/);
   assert.match(confirmed.html, /og-image\.jpg/);
+  assert.match(confirmed.html, /background-image:linear-gradient/);
+  assert.match(confirmed.html, /width="74" height="74"/);
+  assert.match(confirmed.html, /golden light/);
   assert.match(confirmed.html, /تم تأكيد إقامتك/);
   assert.match(confirmed.html, /رقم الحجز/);
   assert.match(confirmed.html, /What happens next/);

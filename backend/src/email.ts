@@ -394,6 +394,8 @@ export function renderOutboxEmail(
       note: "Reply from the owner workspace so the conversation stays with the booking record.",
       senderName,
       siteUrl,
+      locale,
+      heroSubtitle: tr("A message from the heart of the oasis."),
     });
     return { subject: `${subject} — ${senderName}`, ...rendered };
   }
@@ -458,6 +460,11 @@ export function renderOutboxEmail(
       : "To view or cancel, open the link and enter your booking reference and this email address.",
     senderName,
     siteUrl,
+    locale,
+    heroSubtitle:
+      locale === "ar"
+        ? "بحيرات ملح ونخيل وضوء ذهبي. وقتك في الواحة يبدأ من هنا."
+        : tr("Salt lakes, palm groves and golden light. Your time in the oasis begins here."),
   });
   return {
     subject: `${tr(subject)}${reference ? ` · ${reference}` : ""} — ${senderName}`,

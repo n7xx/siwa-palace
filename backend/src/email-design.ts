@@ -49,6 +49,8 @@ export interface BrandedEmailContent {
   arabicParagraph?: string;
   arabicTitle?: string;
   statusLabel?: string;
+  heroSubtitle?: string;
+  locale?: string;
   nextSteps?: string[];
   details?: EmailDetail[];
   cta?: { label: string; url: string };
@@ -177,7 +179,7 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
     : "";
 
   const html = `<!doctype html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="${escapeEmailHtml(content.locale || "en")}" dir="${content.locale === "ar" ? "rtl" : "ltr"}" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -198,20 +200,27 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${b.sand}">
 <tr><td class="siwa-shell" align="center" style="padding:32px 16px">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" class="siwa-card" style="width:100%;max-width:640px;background:${b.white};border:1px solid ${b.line};border-radius:18px;overflow:hidden">
-  <tr><td style="background:#2E3438;text-align:center;padding:26px 24px 22px">
-    <img src="${escapeEmailHtml(siteUrl)}/email-logo.jpg" width="168" height="168" alt="Siwa Palace Ecolodges Houses logo" style="display:block;margin:0 auto;width:168px;height:168px;border-radius:50%">
-    <div style="margin-top:14px;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:${b.mist}">Siwa Oasis · Egypt · واحة سيوة</div>
+  <tr><td background="${escapeEmailHtml(siteUrl)}/og-image.jpg" bgcolor="#2A160D" style="background-color:#2A160D;background-image:linear-gradient(180deg,rgba(26,13,6,.18) 0%,rgba(26,13,6,.34) 42%,rgba(26,13,6,.88) 100%),url('${escapeEmailHtml(siteUrl)}/og-image.jpg');background-size:cover;background-position:center 58%">
+    <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:640px;height:520px"><v:fill type="frame" src="${escapeEmailHtml(siteUrl)}/og-image.jpg" color="#2A160D"/><v:textbox inset="0,0,0,0"><![endif]-->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="siwa-pad" style="padding:28px 40px 42px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="middle"><img src="${escapeEmailHtml(siteUrl)}/email-logo.jpg" width="74" height="74" alt="Siwa Palace Ecolodges Houses logo" style="display:block;width:74px;height:74px;border-radius:50%;border:2px solid rgba(255,255,255,.72)"></td>
+        <td align="right" valign="middle" style="font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 1px 12px rgba(0,0,0,.55)">Siwa Oasis<br><span style="font-weight:400;letter-spacing:.18em;color:#F1E7D7">Egypt · واحة سيوة</span></td>
+      </tr></table>
+      <div style="height:118px;line-height:118px;font-size:118px">&nbsp;</div>
+      <div style="margin:0 0 16px"><span style="display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(251,247,239,.94);color:${b.rust};font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase">${escapeEmailHtml(content.statusLabel || content.eyebrow)}</span></div>
+      <h1 class="siwa-title" style="margin:0;max-width:520px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:48px;line-height:1.04;font-weight:600;color:#FFFFFF;text-shadow:0 2px 22px rgba(0,0,0,.48)">${escapeEmailHtml(content.title)}</h1>
+      <p style="margin:16px 0 0;max-width:500px;font-size:16px;line-height:1.65;color:#FFF7EA;text-shadow:0 1px 14px rgba(0,0,0,.62)">${escapeEmailHtml(content.heroSubtitle || "Salt lakes, palm groves and golden light. Your time in the oasis begins here.")}</p>
+      ${cta ? `<div style="margin-top:24px">${cta}</div>` : ""}
+    </td></tr></table>
+    <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
   </td></tr>
-  <tr><td><img src="${escapeEmailHtml(siteUrl)}/og-image.jpg" width="640" alt="Siwa Oasis" style="display:block;width:100%;max-width:640px;height:auto"></td></tr>
   <tr>
     <td class="siwa-pad" style="padding:36px 40px 34px">
-      <div style="margin:0 0 14px"><span style="display:inline-block;padding:7px 13px;border-radius:999px;background:#F7E8D8;color:${b.rust};font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase">${escapeEmailHtml(content.statusLabel || content.eyebrow)}</span></div>
-      <h1 class="siwa-title" style="margin:0 0 20px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:38px;line-height:1.12;font-weight:600;color:${b.earth}">${escapeEmailHtml(content.title)}</h1>
       ${paragraphs}
       ${arabic}
       ${detailsTable}
       ${nextSteps}
-      ${cta}
       ${note}
     </td>
   </tr>
