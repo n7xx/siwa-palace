@@ -17,6 +17,8 @@ import {
   normalizeLegacyMediaUrl,
 } from "@/lib/legacy-media";
 import { COPY } from "@/lib/site-copy";
+import { siteData as arSite } from "@/lib/tuple-copy/ar";
+import { siteData as frSite } from "@/lib/tuple-copy/fr";
 import type { Room } from "@/lib/types";
 import { Route as HomeRoute } from "@/routes/index";
 import { Route as GalleryRoute } from "@/routes/gallery";
@@ -102,9 +104,9 @@ describe("Remediation 3: honest home and gallery metadata (H3)", () => {
   });
 });
 
-const BADGE_EN = COPY["room.photoBadge"][0];
-const BADGE_AR = COPY["room.photoBadge"][1];
-const BADGE_FR = COPY["room.photoBadge"][2];
+const BADGE_EN = COPY["room.photoBadge"];
+const BADGE_AR = arSite["room.photoBadge"];
+const BADGE_FR = frSite["room.photoBadge"];
 
 function roomWith(images: Room["images"]): Room {
   const name = {

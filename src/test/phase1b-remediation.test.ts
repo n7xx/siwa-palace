@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { ALL_LANGUAGES } from "@/lib/i18n";
+import { ALL_LANGUAGES, loadBaseLang } from "@/lib/i18n";
 import { EXTRA_LANGUAGES, loadExtraLang, tx } from "@/lib/locales";
 import { COPY, copyFor } from "@/lib/site-copy";
 import {
@@ -19,9 +19,9 @@ import {
   listingSeedAllowExisting,
 } from "@/lib/listing-seed";
 
-const ROOM_NOTE = COPY["room.photoNote"][0];
-const ROOM_BADGE = COPY["room.photoBadge"][0];
-const FALLBACK_NOTE = COPY["dest.catalogFallback"][0];
+const ROOM_NOTE = COPY["room.photoNote"];
+const ROOM_BADGE = COPY["room.photoBadge"];
+const FALLBACK_NOTE = COPY["dest.catalogFallback"];
 
 describe("Phase 1B remediation: honest metadata and labels", () => {
   it("home SEO and OG metadata do not claim actual hotel photographs", () => {
@@ -30,8 +30,9 @@ describe("Phase 1B remediation: honest metadata and labels", () => {
     expect(source).not.toContain('content: "Hotel photographs');
   });
 
-  it("admin inventory placeholder badge is translated in all seven authored languages", () => {
+  it("admin inventory placeholder badge is translated in all seven authored languages", async () => {
     for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"] as const) {
+      await loadBaseLang(lang);
       const text = interfaceCopy(lang, "Placeholder — awaiting owner photos");
       expect(text.trim(), lang).not.toBe("");
       expect(text, lang).not.toBe(interfaceCopy(lang, "Missing translation"));

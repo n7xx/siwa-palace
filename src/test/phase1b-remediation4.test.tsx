@@ -12,7 +12,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalizedPageMetadata } from "@/components/LocalizedPageMetadata";
 import { I18nProvider } from "@/lib/i18n";
 import { EXTRA_LANGUAGES, loadExtraLang, type SiteLang } from "@/lib/locales";
-import { COPY, copyFor } from "@/lib/site-copy";
+import { COPY, copyFor, type CopyKey } from "@/lib/site-copy";
+import { siteData as arSite } from "@/lib/tuple-copy/ar";
+import { siteData as deSite } from "@/lib/tuple-copy/de";
+import { siteData as esSite } from "@/lib/tuple-copy/es";
+import { siteData as frSite } from "@/lib/tuple-copy/fr";
+import { siteData as itSite } from "@/lib/tuple-copy/it";
+import { siteData as ruSite } from "@/lib/tuple-copy/ru";
+
+const SITE_BY_INDEX = [COPY, arSite, frSite, deSite, itSite, esSite, ruSite] as const;
+const copyAt = (key: CopyKey, index: number) => SITE_BY_INDEX[index]?.[key] ?? "";
 import { seedData } from "@/lib/store";
 import type { StoreData } from "@/lib/types";
 import { Route as GalleryRoute } from "@/routes/gallery";
@@ -98,22 +107,22 @@ describe("Remediation 4: gallery metadata after hydration", () => {
     ).options.head();
     const description = head.meta.find((m) => m.name === "description")?.content;
     const og = head.meta.find((m) => m.property === "og:description")?.content;
-    expect(description).toBe(COPY["gal.metaDescription"][0]);
+    expect(description).toBe(COPY["gal.metaDescription"]);
     expect(og).toContain("Illustrative");
     expect(og).toContain("shown when available");
   });
 
   it("hydrated gallery description is truthful and non-empty in all seven authored languages", async () => {
     for (const [index, lang] of AUTHORED.entries()) {
-      seedHead(COPY["gal.metaDescription"][0]);
+      seedHead(COPY["gal.metaDescription"]);
       await renderMetadata("/gallery", lang);
-      const expected = COPY["gal.metaDescription"][index] ?? "";
+      const expected = copyAt("gal.metaDescription", index) ?? "";
       await waitFor(() => {
         expect(metaContent('meta[name="description"]'), lang).toBe(expected);
         expect(metaContent('meta[property="og:description"]'), lang).toBe(expected);
       });
       expect(expected.trim(), lang).not.toBe("");
-      expect(document.title, lang).toContain(COPY["gal.title"][index]);
+      expect(document.title, lang).toContain(copyAt("gal.title", index));
       cleanup();
     }
   });
@@ -123,11 +132,11 @@ describe("Remediation 4: gallery metadata after hydration", () => {
       await loadExtraLang(lang);
       // The old generic overwrite used hero.lead, which these locales lack.
       expect(copyFor(lang, "hero.lead"), lang).toBe("");
-      seedHead(COPY["gal.metaDescription"][0]);
+      seedHead(COPY["gal.metaDescription"]);
       await renderMetadata("/gallery", lang);
       const expected = copyFor(lang, "gal.metaDescription");
       expect(expected.trim(), lang).not.toBe("");
-      expect(expected, lang).not.toBe(COPY["gal.metaDescription"][0]);
+      expect(expected, lang).not.toBe(COPY["gal.metaDescription"]);
       await waitFor(() => {
         expect(metaContent('meta[name="description"]'), lang).toBe(expected);
         expect(metaContent('meta[property="og:description"]'), lang).toBe(expected);
@@ -143,10 +152,8 @@ describe("Remediation 4: gallery metadata after hydration", () => {
       expect(copyFor(code, "gal.metaDescription").trim(), code).not.toBe("");
       expect(copyFor(code, "gal.leadIllustrative").trim(), code).not.toBe("");
       if (code !== "en-GB") {
-        expect(copyFor(code, "gal.metaDescription"), code).not.toBe(COPY["gal.metaDescription"][0]);
-        expect(copyFor(code, "gal.leadIllustrative"), code).not.toBe(
-          COPY["gal.leadIllustrative"][0],
-        );
+        expect(copyFor(code, "gal.metaDescription"), code).not.toBe(COPY["gal.metaDescription"]);
+        expect(copyFor(code, "gal.leadIllustrative"), code).not.toBe(COPY["gal.leadIllustrative"]);
       }
     }
   });
@@ -227,14 +234,14 @@ describe("Remediation 4: gallery visible lead", () => {
   it("zero owner photographs: lead is illustrative and does not claim hotel images", async () => {
     store.data = seedData();
     await renderGallery("en");
-    expect(await screen.findByText(COPY["gal.leadIllustrative"][0])).toBeTruthy();
-    expect(screen.queryByText(COPY["gal.lead"][0])).toBeNull();
+    expect(await screen.findByText(COPY["gal.leadIllustrative"])).toBeTruthy();
+    expect(screen.queryByText(COPY["gal.lead"])).toBeNull();
   });
 
   it("zero owner photographs: lead is localized in Arabic and an extra locale", async () => {
     store.data = seedData();
     await renderGallery("ar");
-    expect(await screen.findByText(COPY["gal.leadIllustrative"][1])).toBeTruthy();
+    expect(await screen.findByText(copyAt("gal.leadIllustrative", 1))).toBeTruthy();
     cleanup();
     await loadExtraLang("nl");
     await renderGallery("nl");
@@ -247,8 +254,8 @@ describe("Remediation 4: gallery visible lead", () => {
     data.gallery = [ownerPhoto()];
     store.data = data;
     await renderGallery("en");
-    expect(await screen.findByText(COPY["gal.lead"][0])).toBeTruthy();
-    expect(screen.queryByText(COPY["gal.leadIllustrative"][0])).toBeNull();
+    expect(await screen.findByText(COPY["gal.lead"])).toBeTruthy();
+    expect(screen.queryByText(COPY["gal.leadIllustrative"])).toBeNull();
   });
 
   it("mixed owner and placeholder photographs: owner state governs the lead", async () => {
@@ -265,6 +272,6 @@ describe("Remediation 4: gallery visible lead", () => {
     ];
     store.data = data;
     await renderGallery("en");
-    expect(await screen.findByText(COPY["gal.lead"][0])).toBeTruthy();
+    expect(await screen.findByText(COPY["gal.lead"])).toBeTruthy();
   });
 });

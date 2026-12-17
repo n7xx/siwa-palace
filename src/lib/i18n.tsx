@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Currency, Lang } from "./types";
 import { EXTRA_LANGUAGES, isExtraLang, loadExtraLang, localize, type SiteLang } from "./locales";
 import { dict as enDict } from "./i18n-dicts/en";
+import { loadTupleCopy } from "./tuple-copy";
 export type { SiteLang } from "./locales";
 
 export const LANGUAGES: { code: Lang; label: string; dir: "ltr" | "rtl" }[] = [
@@ -35,8 +36,14 @@ const BASE_LOADERS: Record<Exclude<Lang, "en">, () => Promise<{ dict: Dict }>> =
 };
 
 export async function loadBaseLang(lang: Lang): Promise<void> {
-  if (DICTS[lang]) return;
-  DICTS[lang] = (await BASE_LOADERS[lang as Exclude<Lang, "en">]()).dict;
+  if (lang === "en") return;
+  // Catalog and tuple copy load together; the language only activates after
+  // both arrive, so interface/site copy never lags behind the catalog.
+  const [loaded] = await Promise.all([
+    DICTS[lang] ? Promise.resolve(null) : BASE_LOADERS[lang as Exclude<Lang, "en">](),
+    loadTupleCopy(lang),
+  ]);
+  if (loaded) DICTS[lang] = loaded.dict;
 }
 
 /** Every selectable interface language, hand-written ones first. */
