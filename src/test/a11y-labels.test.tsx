@@ -118,7 +118,7 @@ describe("accessible names for form fields", () => {
     expect(reset).toContain('id="reset-error"');
     expect(reset).toContain('"reset-error"');
     expect(reset).toContain('id="reset-password-hint"');
-    expect(reset).toContain('document.getElementById(first)?.focus()');
+    expect(reset).toContain("document.getElementById(first)?.focus()");
   });
 
   it("ties booking lookup errors to their inputs without revealing which field mismatched", () => {
