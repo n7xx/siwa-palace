@@ -94,13 +94,18 @@ describe("legacy Supabase boundary", () => {
       "lib/booking/db.ts",
       "lib/backend/media.ts",
       "lib/backend/auth-middleware.ts",
+      "lib/backend/realtime.ts",
     ];
     for (const path of migrated) {
       const file = files.find((f) => f.path === path);
       expect(file, path).toBeDefined();
       expect(file?.text).not.toContain("loadLegacySupabase");
       expect(file?.text).not.toContain("supabase-config");
-      expect(file?.text).not.toContain("contact_messages");
+      // realtime.ts names contact_messages only as an SSE resource on
+      // the independent admin stream, not as a legacy table branch.
+      if (path !== "lib/backend/realtime.ts") {
+        expect(file?.text).not.toContain("contact_messages");
+      }
       expect(file?.text).not.toContain("staff_invitations");
       expect(file?.text).not.toContain("user_roles");
       expect(file?.text).not.toContain("staff.functions");
