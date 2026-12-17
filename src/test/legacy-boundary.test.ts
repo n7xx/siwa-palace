@@ -58,6 +58,23 @@ describe("legacy Supabase boundary", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("keeps only referenced ui primitives from the retired scaffold", () => {
+    // The Lovable/shadcn scaffold shipped 47 ui primitives, 38 of them
+    // unreferenced; only the ones
+    // a screen (or another kept primitive) imports may stay, so the dead
+    // set and its orphaned Radix/vaul/input-otp dependencies cannot creep
+    // back in unnoticed.
+    const primitives = files
+      .map((f) => f.path)
+      .filter((p) => p.startsWith("components/ui/"))
+      .map((p) => p.replace("components/ui/", "").replace(/\.tsx$/, ""));
+    const unreferenced = primitives.filter((name) => {
+      const pattern = new RegExp(`(?:components/ui/${name}|\\./${name})["']`);
+      return !files.some((f) => f.path !== `components/ui/${name}.tsx` && pattern.test(f.text));
+    });
+    expect(unreferenced).toEqual([]);
+  });
+
   it("loads the legacy client only through the dynamic loader", () => {
     const loader = files.find((f) => f.path === "lib/backend/supabase-config.ts");
     expect(loader?.text).toContain('await import("@/integrations/supabase/client")');
