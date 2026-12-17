@@ -34,19 +34,28 @@ function ResetPage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"password" | "repeat", boolean | undefined>>
+  >({});
   const valid = !!token;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (
-      !valid ||
-      !passwordSchema.safeParse(password).success ||
-      password.length < minPasswordLength(true) ||
-      password !== repeat
-    ) {
+    const invalid: typeof fieldErrors = {
+      ...(!passwordSchema.safeParse(password).success ||
+      password.length < minPasswordLength(true)
+        ? { password: true }
+        : {}),
+      ...(password !== repeat ? { repeat: true } : {}),
+    };
+    if (!valid || invalid.password || invalid.repeat) {
+      setFieldErrors(invalid);
       setError(ac("invalid"));
+      const first = invalid.password ? "reset-new" : "reset-repeat";
+      document.getElementById(first)?.focus();
       return;
     }
+    setFieldErrors({});
     setBusy(true);
     try {
       await apiResetPassword(token!, password);
@@ -95,13 +104,22 @@ function ResetPage() {
                 type="password"
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setFieldErrors((f) => ({ ...f, password: undefined }));
+                }}
                 className={field}
+                aria-invalid={!!fieldErrors.password}
+                aria-describedby={
+                  fieldErrors.password ? "reset-password-hint reset-error" : "reset-password-hint"
+                }
                 required
                 minLength={minPasswordLength(true)}
                 maxLength={128}
               />
-              <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint12")}</p>
+              <p id="reset-password-hint" className="mt-2 text-xs text-muted-foreground">
+                {ac("passwordHint12")}
+              </p>
             </div>
             <div>
               <label htmlFor="reset-repeat">{ac("repeat")}</label>
@@ -110,8 +128,13 @@ function ResetPage() {
                 type="password"
                 autoComplete="new-password"
                 value={repeat}
-                onChange={(e) => setRepeat(e.target.value)}
+                onChange={(e) => {
+                  setRepeat(e.target.value);
+                  setFieldErrors((f) => ({ ...f, repeat: undefined }));
+                }}
                 className={field}
+                aria-invalid={!!fieldErrors.repeat}
+                aria-describedby={fieldErrors.repeat ? "reset-error" : undefined}
                 required
                 maxLength={128}
               />
@@ -127,7 +150,7 @@ function ResetPage() {
           </form>
         )}
         {error && (
-          <p role="alert" className="mt-4 text-sm text-destructive">
+          <p id="reset-error" role="alert" className="mt-4 text-sm text-destructive">
             {error}
           </p>
         )}
