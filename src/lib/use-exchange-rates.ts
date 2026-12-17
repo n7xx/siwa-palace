@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EXCHANGE_RATE_CACHE, fetchExchangeRates, snapshotSchema } from "./exchange-rates";
 const queryKey = ["indicative-exchange-rates", "EGP"] as const;
-export function useExchangeRates() {
+export function useExchangeRates(enabled = true) {
   const [hydrated, setHydrated] = useState(false);
   const client = useQueryClient();
   useEffect(() => {
@@ -30,7 +30,7 @@ export function useExchangeRates() {
   return useQuery({
     queryKey,
     queryFn: ({ signal }) => fetchExchangeRates(signal),
-    enabled: hydrated,
+    enabled: hydrated && enabled,
     staleTime: 3600000,
     refetchInterval: 3600000,
     retry: 1,
