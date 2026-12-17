@@ -2,7 +2,9 @@
 // Synthetic admin verification prep: checks the admin email-outbox log
 // with an operator-provided session cookie. Never prints the cookie or
 // message contents, only status and row count. Staging/localhost only.
+// Optional STAGING_ACCESS_PASSWORD adds Basic auth for private staging.
 import { pathToFileURL } from "node:url";
+import { stagingAuthHeaders } from "./health-check.mjs";
 export function adminCheckUrl(raw = "https://staging.siwapalace.com") {
   const url = new URL(raw);
   const allowed =
@@ -30,8 +32,13 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const response = await fetch(adminCheckUrl(process.env.STAGING_BASE_URL), {
-    headers: { cookie, "user-agent": "siwa-palace-synthetic-admin-check" },
+  const url = adminCheckUrl(process.env.STAGING_BASE_URL);
+  const response = await fetch(url, {
+    headers: {
+      cookie,
+      "user-agent": "siwa-palace-synthetic-admin-check",
+      ...stagingAuthHeaders(url),
+    },
     signal: AbortSignal.timeout(10_000),
   });
   let rows = null;

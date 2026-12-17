@@ -7,7 +7,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * lowercase hex SHA-256 of the owner-chosen password, every SSR/API request
  * must present HTTP Basic credentials for user "staging". The password itself
  * is never stored in the image, repository, or Dokploy environment.
- *
  * Static assets are served by Nitro before src/server.ts, so this protects
  * pages and APIs, not already-public bundled asset URLs. Production is never
  * gated by this module. An unset/invalid hash leaves staging unchanged so a

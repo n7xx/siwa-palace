@@ -224,11 +224,12 @@ services:
       start_period: 20s
       retries: 5
 
-  # Independent public-health monitor. Probes staging over HTTPS every
+  # Independent health monitor. Probes staging over HTTPS every
   # five minutes and emails the owner through the existing Resend env on
   # down/recovery transitions only. It is not on the data network and
   # publishes no port. External off-VPS monitoring is still the only way
-  # to alert when the whole host is down.
+  # to alert when the whole host is down. STAGING_ACCESS_PASSWORD
+  # (monitor only, never web/backend) adds Basic auth when private.
   monitor:
     build:
       context: ./scripts/ops
@@ -240,6 +241,7 @@ services:
       HEALTH_URLS: ${HEALTH_URLS:-https://staging.siwapalace.com/,https://staging.siwapalace.com/api/public/rooms}
       HEALTH_INTERVAL_MS: ${HEALTH_INTERVAL_MS:-300000}
       HEALTH_TIMEOUT_MS: ${HEALTH_TIMEOUT_MS:-10000}
+      STAGING_ACCESS_PASSWORD: ${STAGING_ACCESS_PASSWORD:-}
       TLS_WARN_DAYS: ${TLS_WARN_DAYS:-14}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-nashaatfathy878@gmail.com}
       ALERT_STATE_FILE: ${ALERT_STATE_FILE:-/var/lib/siwa-monitor/state.json}

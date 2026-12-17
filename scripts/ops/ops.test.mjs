@@ -19,6 +19,7 @@ import {
   decideAlert,
   parseIntervalMs,
   parseUrls,
+  stagingAuthHeaders,
   sendResendAlert,
   backupHeartbeatOk,
   tlsDaysRemaining,
@@ -38,6 +39,18 @@ import {
 import { median, summarizeReports } from "./lighthouse-summary.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+test("staging Basic auth is scoped to the staging host", () => {
+  const expected = {
+    authorization: "Basic " + Buffer.from("staging:secret").toString("base64"),
+  };
+  assert.deepEqual(stagingAuthHeaders("https://staging.siwapalace.com/", "secret"), expected);
+  assert.deepEqual(stagingAuthHeaders("https://siwapalace.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("https://staging.example.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("http://staging.siwapalace.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("https://staging.siwapalace.com/", ""), {});
+  assert.deepEqual(stagingAuthHeaders("not a url", "secret"), {});
+});
 
 test("load target allowlist refuses production by default", () => {
   assert.equal(isAllowedTarget("https://staging.siwapalace.com"), true);

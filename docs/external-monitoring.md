@@ -9,16 +9,17 @@ recorded that gap as still open.
 `.github/workflows/uptime.yml` closes it with a scheduled GitHub
 Actions probe every 15 minutes (plus manual dispatch):
 
-- It runs the same credential-free `scripts/ops/health-check.mjs`
-  against the public staging homepage and rooms API, including the TLS
-  expiry warning, with three attempts 30 seconds apart so a single
-  transient failure does not page anyone.
+- It runs the same `scripts/ops/health-check.mjs` against the staging
+  homepage and rooms API, including the TLS expiry warning, with three
+  attempts 30 seconds apart so a single transient failure does not page
+  anyone.
 - On repeated failure it opens (or comments on) one deduplicated
   `[uptime] Staging unreachable from off-VPS probe` issue and fails the
   run, so GitHub notifications carry the alert. The next successful
   probe closes the issue with a recovery note.
-- Permissions are `contents: read` plus `issues: write` only. No
-  secrets, no Resend key, and no production URLs are involved.
+- Permissions are `contents: read` plus `issues: write` only. The only
+  secret is optional `STAGING_ACCESS_PASSWORD` for private staging; no
+  Resend key and no production URLs are involved.
 
 Limits, stated plainly:
 

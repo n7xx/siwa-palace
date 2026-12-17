@@ -3,7 +3,8 @@ name: Uptime (off-VPS)
 # Off-VPS supplement to the on-host monitor service. The compose monitor
 # shares the VPS, so it cannot alert when the whole host is lost; this
 # scheduled probe runs on GitHub-hosted runners instead and reuses the
-# same credential-free health check (public staging URLs, TLS expiry).
+# same health check (staging URLs, TLS expiry). Optional
+# STAGING_ACCESS_PASSWORD secret adds Basic auth for private staging.
 # GitHub cron is best-effort and can be delayed or dropped under load,
 # so this complements, and does not replace, the 5-minute on-host probe.
 # Scheduled workflows only run from the default branch, and GitHub
@@ -38,6 +39,8 @@ jobs:
 
       - name: Probe staging (three attempts)
         id: probe
+        env:
+          STAGING_ACCESS_PASSWORD: ${{ secrets.STAGING_ACCESS_PASSWORD }}
         run: |
           for attempt in 1 2 3; do
             if node scripts/ops/health-check.mjs; then

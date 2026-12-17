@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // Off-VPS monitoring guard (task 87): the compose monitor shares the
 // VPS, so whole-host loss needs the scheduled GitHub Actions probe.
-// These assertions keep that probe scheduled, credential-free, and
-// limited to read access plus alert-issue writes.
+// These assertions keep that probe scheduled and limited to read
+// access plus alert-issue writes, staging secret only.
 const root = process.cwd();
 const uptime = readFileSync(join(root, ".github/workflows/uptime.yml"), "utf8");
 const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
@@ -16,10 +16,12 @@ describe("off-VPS uptime workflow", () => {
     expect(uptime).toContain("workflow_dispatch:");
   });
 
-  it("reuses the credential-free health check with retries", () => {
+  it("reuses the health check with retries, staging secret only", () => {
     expect(uptime).toContain("node scripts/ops/health-check.mjs");
     expect(uptime).toContain("for attempt in 1 2 3");
-    expect(uptime).not.toMatch(/RESEND_API_KEY|ALERT_EMAIL_TO|secrets\./);
+    expect(uptime).toContain("secrets.STAGING_ACCESS_PASSWORD");
+    expect(uptime.match(/secrets\./g)).toHaveLength(1);
+    expect(uptime).not.toMatch(/RESEND_API_KEY|ALERT_EMAIL_TO/);
   });
 
   it("only writes alert issues, nothing else", () => {
