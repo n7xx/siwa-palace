@@ -110,7 +110,7 @@ while :; do
   today=$(TZ=Africa/Cairo date +%Y-%m-%d)
   target=$(TZ=Africa/Cairo date -d "$today 03:15:00" +%s)
   if [ "$target" -le "$now" ]; then
-    # BusyBox date (postgres:18-alpine) rejects GNU "+1 day" syntax and
+    # BusyBox date (postgres:18-alpine) rejects GNU relative-day syntax and
     # the failure crash-looped the service after BACKUP_OK (live
     # 2026-12-17). Derive tomorrow's Cairo date from epoch arithmetic,
     # then re-anchor to 03:15 local so DST shifts stay correct.
