@@ -120,10 +120,14 @@ in `backend/src/email.ts` turn a verified provider event
 idempotent `audit_events` row; bounce, complaint, and failure move a
 sent outbox row to `failed` with a sanitized `provider_*` last_error so
 admin retry sees the truth. Recipient addresses and raw provider
-messages are dropped during parsing. Still open: the signed webhook
-route itself. It needs the Resend webhook signing secret configured by
-the owner and signature verification over the raw body before
-`recordProviderEvent` is called; until then no bounce is recorded live.
+messages are dropped during parsing. The signed webhook route is
+`POST /api/webhooks/resend` (proxied by the web tier, Svix headers
+forwarded only to this route): it verifies the Svix signature over the
+raw body with a 5-minute replay window, acks and ignores unknown event
+types, and fails closed with 503 until the owner creates the Resend
+endpoint pointing at `https://<host>/api/webhooks/resend` and sets
+`RESEND_WEBHOOK_SECRET` to its `whsec_` signing secret. Until then no
+bounce is recorded live.
 
 Stepped evidence from 2026-12-17 (external client, staging on main
 `01634c7`, paths `/`, `/book`, `/api/public/rooms`, `/api/public/site`):

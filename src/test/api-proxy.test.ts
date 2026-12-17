@@ -230,6 +230,38 @@ describe("handleApiProxy forwarding", () => {
     expect(headers.has("authorization")).toBe(false);
   });
 
+  it("forwards Svix headers only to the Resend webhook route, body byte-identical", async () => {
+    const fetchFn = mockFetch(upstreamJson({ received: true }));
+    const raw = '{ "type": "email.bounced",  "data": {"email_id": "m1"} }';
+    const request = new Request(`${APP}/api/webhooks/resend`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "svix-id": "msg_1",
+        "svix-timestamp": "1614265330",
+        "svix-signature": "v1,abc",
+      },
+      body: raw,
+    });
+    expect((await handleApiProxy(request, { internalUrl: INTERNAL, fetchFn })).status).toBe(200);
+    const [, init] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(headers.get("svix-id")).toBe("msg_1");
+    expect(headers.get("svix-signature")).toBe("v1,abc");
+    // Signature covers exact bytes: no re-serialization in the proxy.
+    expect(new TextDecoder().decode(init.body as Uint8Array)).toBe(raw);
+
+    const otherFetch = mockFetch(upstreamJson());
+    const other = new Request(`${APP}/api/public/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: APP, "svix-id": "msg_1" },
+      body: "{}",
+    });
+    await handleApiProxy(other, { internalUrl: INTERNAL, fetchFn: otherFetch });
+    const [, otherInit] = otherFetch.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(new Headers(otherInit.headers).has("svix-id")).toBe(false);
+  });
+
   it("allows booking, CRUD, events and storage routes but not unknown ones", async () => {
     const { isAllowedApiRoute } = await import("@/lib/api/proxy.server");
     for (const [method, path] of [

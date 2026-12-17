@@ -5,9 +5,8 @@
  * network (`API_INTERNAL_URL`, e.g. http://backend:3001 in staging compose).
  * The backend joins no edge network and publishes no port; the browser only
  * ever sees same-origin `/api/...` paths and never learns the backend
- * address. Nothing here switches existing Supabase flows over: callers move
- * to `src/lib/api` in reviewed steps, and until then this proxy only serves
- * requests that already target `/api`.
+ * address. All live flows target `/api` on the independent backend; the
+ * retired hosted backend has no code path through this proxy.
  *
  * SSRF / boundary rules enforced here, fail-closed:
  * - The upstream origin comes only from the operator-set `API_INTERNAL_URL`
@@ -67,6 +66,7 @@ const EXACT_ROUTES = new Set([
   "GET /api/public/site",
   "GET /api/public/rooms",
   "POST /api/public/contact",
+  "POST /api/webhooks/resend",
   "POST /api/public/quote",
   "GET /api/public/availability",
   "POST /api/public/holds",
@@ -408,6 +408,15 @@ export async function handleApiProxy(
     if (name === "content-type" && body.byteLength === 0 && !uploadBody) continue;
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
+  }
+  // Svix signature headers cross only to the Resend webhook route, where
+  // the backend verifies them over the raw body; they are not credentials
+  // for any other service and mean nothing on other routes.
+  if (routeKey === "POST /api/webhooks/resend") {
+    for (const name of ["svix-id", "svix-timestamp", "svix-signature"]) {
+      const value = request.headers.get(name);
+      if (value) headers.set(name, value);
+    }
   }
   const cookie = filterRequestCookies(request.headers.get("cookie"));
   if (cookie) headers.set("cookie", cookie);
