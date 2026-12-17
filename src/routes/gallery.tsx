@@ -1,7 +1,7 @@
 import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 
@@ -14,6 +14,7 @@ import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { PropertyFactsBar } from "@/components/BookingProperty";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 export const Route = createFileRoute("/gallery")({
   head: () => ({
@@ -62,6 +63,10 @@ function GalleryPage() {
   const { data } = useStore();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<number | null>(null);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  // The lightbox is a hand-rolled aria-modal dialog, so it must trap Tab
+  // and return focus to the thumbnail on close like the Radix dialogs do.
+  useFocusTrap(open !== null, lightboxRef);
 
   const all = useMemo<Item[]>(() => {
     const owner: Item[] = data.gallery
@@ -260,6 +265,7 @@ function GalleryPage() {
 
       {cur && (
         <div
+          ref={lightboxRef}
           role="dialog"
           aria-modal="true"
           aria-label={cur.caption}
@@ -298,7 +304,7 @@ function GalleryPage() {
                 onClick={() => setOpen(null)}
                 className="size-11 shrink-0 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
                 aria-label={c("gal.close")}
-                autoFocus
+                data-focus-trap-initial
               >
                 <X aria-hidden />
               </Button>
