@@ -40,8 +40,8 @@ at launch; payment is last and not yet implemented.
 
 - The team owns auth, authorization, backup/restore, and monitoring;
   the ops runbook and staging gates exist because of this.
-- Frontend cutover is surface-by-surface behind
-  `VITE_BACKEND_API_ENABLED`; until a surface switches, Supabase legacy
-  code stays (see docs/supabase-legacy-removal.md).
+- Frontend cutover completed surface-by-surface behind
+  `VITE_BACKEND_API_ENABLED`; flag-off mode fails closed and legacy code
+  is deleted (see docs/supabase-legacy-removal.md).
 - KVM 1 sizing (1 vCPU / 4 GB) is unproven until staging load tests run
   against the full stack.

@@ -2,9 +2,8 @@
 
 This describes the staging stack defined by `docker-compose.staging.yml`,
 the root `Dockerfile`, and `.env.staging.example`. It is configuration
-only: nothing here deploys anything, changes DNS, or switches the app off
-Supabase. Deploying to the VPS, pointing a domain at it, and the eventual
-Supabase cutover are separate, explicitly approved steps.
+only: nothing here deploys anything or changes DNS. Deploying to the VPS
+and pointing a domain at it are separate, explicitly approved steps.
 
 ## Topology
 
@@ -34,9 +33,8 @@ Services:
 - `web`: this repository's TanStack Start app, built by the root
   multi-stage `Dockerfile` (Bun install/build, Nitro `node-server`
   output on Node.js 24, non-root `node` user, read-only filesystem with a
-  `/tmp` tmpfs, all capabilities dropped). It still runs the current
-  Supabase-backed data path; the Supabase server variables are injected
-  at runtime and are transitional.
+  `/tmp` tmpfs, all capabilities dropped). It serves the frontend and
+  proxies same-origin `/api` calls to the independent backend.
 - `backend`: the independent Node.js API, built from `backend/Dockerfile`
   (see the contract below), listening on port `3001` inside the stack.
 - `db`: `postgres:18-alpine` with a named volume

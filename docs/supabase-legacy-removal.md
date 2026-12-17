@@ -1,8 +1,11 @@
-# Supabase legacy removal: not yet safe (evidence)
+# Supabase legacy removal: complete in code
 
-Decision: do not remove Supabase legacy code yet. Reviewed 2026-12-16
-against main `43430fb`. Removing it now would break the running app;
-the backend replacement exists but the frontend has not cut over.
+Decision: legacy code removal is complete. The original evidence below
+was reviewed 2026-12-16 against main `43430fb`; every surface has since
+moved to the independent API and the final cleanup removed the remaining
+dependency, environment, compose, Dockerfile, CSP, scripts, and folder
+references. Hosted-service decommissioning remains a separate owner gate
+after production stability and explicit deletion approval.
 
 ## Evidence
 
@@ -88,7 +91,12 @@ the backend replacement exists but the frontend has not cut over.
   Callers (checkout, manage, confirmation, manual booking, guest history,
   contact form, integrations status) are independent-API only and fail
   closed when the cutover flag is off. `legacy-boundary.test.ts` guards
-  against regrowth. Remaining cleanup: the `@supabase/supabase-js`
-  dependency, Supabase env vars in compose/Dockerfile/examples, the
-  `supabase/` migrations folder, broad legacy CSP connect-src, and
-  stale copy/comments naming Supabase.
+  against regrowth.
+- Final cleanup deleted the `@supabase/supabase-js` dependency and its
+  lockfile entries, the two Supabase-only scripts, the `supabase/`
+  migrations folder, Supabase env vars from examples/compose/Dockerfile,
+  and the broad legacy CSP connect-src. CSP now always pins connect-src
+  to self plus Turnstile. README, AGENTS, backend reference, ADR status,
+  and stale comments were updated. Persisted legacy media URL
+  normalization remains only to map retired hosted photo URLs to local
+  placeholders; it makes no network call.

@@ -5,8 +5,7 @@ import { ApiError, apiFetch, apiJson } from "./client";
  * (backend/src/routes + the Better Auth handler under /api/auth/*).
  *
  * Rules:
- * - Every function here is only called behind independentApiEnabled();
- *   the legacy Supabase path never touches this module's network calls.
+ * - Every function here is only called behind independentApiEnabled().
  * - Responses are shape-checked before use. A malformed payload throws
  *   ApiError("invalid_response") instead of flowing into the UI as
  *   trusted identity or data.
