@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
@@ -111,6 +111,7 @@ export function LocalizedField({
 }) {
   const { lang } = useI18n();
   const d = useDashboardCopy();
+  const fieldId = useId();
   const [edit, setEdit] = useState<SiteLang>(lang);
   const [status, setStatus] = useState<{ kind: "busy" | "done" | "error"; text: string } | null>(
     null,
@@ -151,6 +152,11 @@ export function LocalizedField({
     }
   };
   const fieldProps = {
+    id: fieldId,
+    // The visible label alone does not say which language is being
+    // edited after switching language tabs, so the accessible name
+    // carries both; the label element still focuses the field.
+    "aria-label": `${label} (${languageName(edit)})`,
     dir,
     className: inputCls,
     value: rec[edit] ?? "",
@@ -167,7 +173,9 @@ export function LocalizedField({
   return (
     <div>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
+        <label htmlFor={fieldId} className="text-sm font-medium">
+          {label}
+        </label>
         <div
           className="flex flex-wrap items-center gap-1"
           role="tablist"
