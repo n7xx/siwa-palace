@@ -109,7 +109,14 @@ while :; do
   now=$(TZ=Africa/Cairo date +%s)
   today=$(TZ=Africa/Cairo date +%Y-%m-%d)
   target=$(TZ=Africa/Cairo date -d "$today 03:15:00" +%s)
-  [ "$target" -gt "$now" ] || target=$(TZ=Africa/Cairo date -d "$today 03:15:00 +1 day" +%s)
+  if [ "$target" -le "$now" ]; then
+    # BusyBox date (postgres:18-alpine) rejects GNU "+1 day" syntax and
+    # the failure crash-looped the service after BACKUP_OK (live
+    # 2026-12-17). Derive tomorrow's Cairo date from epoch arithmetic,
+    # then re-anchor to 03:15 local so DST shifts stay correct.
+    tomorrow=$(TZ=Africa/Cairo date -d "@$((now + 86400))" +%Y-%m-%d)
+    target=$(TZ=Africa/Cairo date -d "$tomorrow 03:15:00" +%s)
+  fi
   delay=$((target-now)); log "next backup in ${delay}s"
   while [ "$delay" -gt 0 ]; do chunk=3600; [ "$delay" -lt "$chunk" ] && chunk=$delay; sleep_bounded "$chunk"; delay=$((delay-chunk)); done
   until run_backup; do
