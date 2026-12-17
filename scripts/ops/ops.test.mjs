@@ -11,6 +11,7 @@ import {
   decideAlert,
   parseIntervalMs,
   parseUrls,
+  stagingAuthorization,
   sendResendAlert,
   backupHeartbeatOk,
   tlsDaysRemaining,
@@ -30,6 +31,16 @@ import {
 import { median, summarizeReports } from "./lighthouse-summary.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+test("staging Basic auth is scoped to the staging host", () => {
+  const expected = "Basic " + Buffer.from("staging:secret").toString("base64");
+  assert.equal(stagingAuthorization("https://staging.siwapalace.com/", "secret"), expected);
+  assert.equal(stagingAuthorization("https://siwapalace.com/", "secret"), undefined);
+  assert.equal(stagingAuthorization("https://staging.example.com/", "secret"), undefined);
+  assert.equal(stagingAuthorization("https://staging.siwapalace.com/", ""), undefined);
+  assert.equal(stagingAuthorization("not a url", "secret"), undefined);
+});
+
 
 test("load target allowlist refuses production by default", () => {
   assert.equal(isAllowedTarget("https://staging.siwapalace.com"), true);
