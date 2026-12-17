@@ -15,6 +15,7 @@ import type {
   RoomCategory,
 } from "@/lib/booking/types";
 import { emptyBookingData } from "@/lib/booking/seed";
+import { addCalendarDays, todayISO } from "@/lib/booking/engine";
 import type { Currency, GalleryItem, Settings, StoreData } from "@/lib/types";
 import {
   classifyPersistedMedia,
@@ -315,8 +316,8 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
     const { fetchApiStaffBookingData } = await import("./admin-data");
     return fetchApiStaffBookingData(base, admin);
   }
-  const today = new Date().toISOString().slice(0, 10);
-  const windowEnd = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+  const today = todayISO();
+  const windowEnd = addCalendarDays(today, 365);
   const availability = await apiPublicAvailability(today, windowEnd).catch(() => []);
   const availabilityByCategory = new Map(availability.map((entry) => [entry.categoryId, entry]));
   for (const categoryRow of categoryRows) {

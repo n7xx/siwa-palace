@@ -61,10 +61,17 @@ restores with `--no-owner --no-privileges` on purpose.
 
 ## Monitoring
 
-- `health-check.mjs` against the staging homepage and public rooms API
-  every few minutes from outside the VPS; alert on non-zero exit.
-  **Owner gate:** alert channel (email, Telegram, other) and who
-  receives it.
+- `health-check.mjs` every 5 minutes from outside the VPS (owner
+  approved 2026-12-17). With `ALERT_EMAIL_TO`, `RESEND_API_KEY`, and
+  `EMAIL_FROM` set it emails the owner via Resend only on the
+  down transition, once an hour while still down, and on recovery,
+  so a flapping check cannot spam. Transition state lives in
+  `ALERT_STATE_FILE`. Scheduling itself (host cron or Dokploy
+  schedule) is an operator step; no schedule is created by code.
+- Synthetic admin verification: `synthetic-admin-check.mjs` with an
+  operator-provided `ADMIN_SESSION_COOKIE` proves the admin email
+  outbox log answers on staging, printing only status and row count,
+  never the cookie or message contents.
 - Watch on the host: disk usage (backups and Docker images grow),
   container restarts and health, RAM/CPU on the KVM 1, TLS expiry
   (the health check warns 14 days out, and warns `tls_check_failed`
@@ -107,8 +114,8 @@ U15A staging checks, not by this read-only tool.
 
 ## Still open
 
-- External backup destination, encryption key custody, RPO/RTO
-  confirmation, alert channel: owner gates above.
+- External backup destination and encryption key custody: owner
+  gates above. Alert channel decided: owner email via Resend.
 - First real backup + verify + restore drill against staging data,
   with row-count comparison recorded.
 - Scheduled execution (cron on the host or Dokploy schedules) once the

@@ -9,6 +9,13 @@ import {
 } from "@/lib/booking/engine";
 import { seedBookingData } from "./fixtures/booking-fixture";
 
+describe("Cairo business date", () => {
+  it("rolls over at Cairo midnight, not UTC", () => {
+    expect(todayISO(new Date("2026-12-16T21:59:00Z"))).toBe("2026-12-16");
+    expect(todayISO(new Date("2026-12-16T22:00:00Z"))).toBe("2026-12-17");
+  });
+});
+
 describe("room availability calendar", () => {
   const arrival = addCalendarDays(todayISO(), 10);
   const busy = addCalendarDays(arrival, 2);
