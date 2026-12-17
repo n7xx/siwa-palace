@@ -9,7 +9,7 @@
 #
 # Build arguments are inlined into the browser bundle by Vite and are also
 # visible in image history. Pass ONLY publishable VITE_* values here.
-# Never pass a secret (service-role key, Turnstile secret, Resend key,
+# Never pass a secret (Turnstile secret, Resend key,
 # database password, auth secret) as a build argument; server-only values
 # are injected at container runtime through the compose environment.
 
@@ -25,9 +25,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Publishable, browser-exposed values only (see header). Empty defaults keep
 # `docker build .` working without configuration; data-backed pages then
-# simply have no Supabase project to talk to, matching local builds.
-ARG VITE_SUPABASE_URL=""
-ARG VITE_SUPABASE_PUBLISHABLE_KEY=""
+# fail closed until the independent API flag and backend are configured.
 ARG VITE_SITE_URL=""
 # Same-origin API path the browser will use once the independent backend is
 # wired in. It is a path, never an origin: src/lib/api rejects anything
@@ -37,9 +35,7 @@ ARG VITE_API_BASE_PATH="/api"
 ARG VITE_BACKEND_API_ENABLED=""
 ARG VITE_TURNSTILE_SITE_KEY=""
 ARG APP_ENV="production"
-ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
-    VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY \
-    VITE_SITE_URL=$VITE_SITE_URL \
+ENV VITE_SITE_URL=$VITE_SITE_URL \
     VITE_API_BASE_PATH=$VITE_API_BASE_PATH \
     VITE_BACKEND_API_ENABLED=$VITE_BACKEND_API_ENABLED \
     APP_ENV=$APP_ENV \

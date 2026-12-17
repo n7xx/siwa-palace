@@ -1,12 +1,6 @@
-// Pure defaults and error classification shared by the independent-API
-// path and the legacy Supabase repository.
-//
-// This module must stay free of any legacy-backend import: root
-// providers import it on every public page, and pulling the legacy
-// repository (row mappers for every table) into that chain costs every
-// visitor that bundle even in independent-API mode, where the legacy
-// repository is never called. The repository itself is loaded on
-// demand, only on the legacy path.
+// Pure defaults and error classification for the independent-API path.
+// This module stays dependency-light because root providers import it on
+// every public page.
 import type { Settings } from "./types";
 
 export function defaultSiteSettings(): Settings {

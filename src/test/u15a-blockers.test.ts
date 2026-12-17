@@ -47,7 +47,7 @@ describe("U15A blockers", () => {
     expect(isStagingRequest(request, {})).toBe(true);
   });
 
-  it("pins CSP connect-src to self plus Turnstile in independent-API mode", () => {
+  it("pins CSP connect-src to self plus Turnstile in every mode", () => {
     const request = new Request("https://staging.siwapalace.com/book");
     const apiMode = applySecurityHeaders(new Response("ok"), request, {
       APP_ENV: "staging",
@@ -63,8 +63,9 @@ describe("U15A blockers", () => {
         BACKEND_API_ENABLED: flag,
       });
       expect(legacy.headers.get("content-security-policy")).toContain(
-        "connect-src 'self' https: wss:",
+        "connect-src 'self' https://challenges.cloudflare.com;",
       );
+      expect(legacy.headers.get("content-security-policy")).not.toContain("wss:");
     }
     const viteFallback = applySecurityHeaders(new Response("ok"), request, {
       APP_ENV: "staging",
@@ -77,9 +78,7 @@ describe("U15A blockers", () => {
 
   it("builds Nitro route-rule headers from the same narrowed CSP", () => {
     // Regression: Nitro routeRules are applied after the app handler, so
-    // the hard-coded broad CSP that used to live in vite.config.ts kept
-    // connect-src 'self' https: wss: on staging after PR 38 narrowed the
-    // runtime policy.
+    // vite.config.ts must build the same narrow CSP as the runtime.
     const apiMode = nitroRouteHeaders({
       APP_ENV: "staging",
       VITE_BACKEND_API_ENABLED: "true",
@@ -89,9 +88,12 @@ describe("U15A blockers", () => {
     );
     expect(apiMode["content-security-policy"]).not.toContain("wss:");
     expect(apiMode["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
-    const legacy = nitroRouteHeaders({ APP_ENV: "production" });
-    expect(legacy["content-security-policy"]).toContain("connect-src 'self' https: wss:");
-    expect(legacy["x-robots-tag"]).toBeUndefined();
+    const production = nitroRouteHeaders({ APP_ENV: "production" });
+    expect(production["content-security-policy"]).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com;",
+    );
+    expect(production["content-security-policy"]).not.toContain("wss:");
+    expect(production["x-robots-tag"]).toBeUndefined();
   });
 
   it("denies crawlers on staging and serves robots plus sitemap in production", async () => {

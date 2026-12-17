@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -128,5 +128,23 @@ describe("legacy Supabase boundary", () => {
       )
       .map((f) => f.path);
     expect(references).toEqual([]);
+  });
+
+  it("keeps dependency, env, compose, Dockerfile, scripts, and folder cleanup final", () => {
+    const root = process.cwd();
+    expect(existsSync(join(root, "supabase"))).toBe(false);
+    expect(existsSync(join(root, "scripts/qa-permissions.ts"))).toBe(false);
+    expect(existsSync(join(root, "scripts/seed-listing-content.ts"))).toBe(false);
+    for (const name of [
+      "package.json",
+      "bun.lock",
+      ".env.example",
+      ".env.staging.example",
+      "docker-compose.staging.yml",
+      "Dockerfile",
+      ".dockerignore",
+    ]) {
+      expect(readFileSync(join(root, name), "utf8"), name).not.toMatch(/supabase/i);
+    }
   });
 });
