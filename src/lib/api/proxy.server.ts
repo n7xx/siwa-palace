@@ -129,6 +129,7 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/guest-details$/ },
   { method: "POST", pattern: /^\/api\/admin\/ops\/email-outbox\/[A-Za-z0-9_-]+\/retry$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+\/status$/ },
+  { method: "DELETE", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+$/ },
   { method: "POST", pattern: /^\/api\/public\/holds\/[A-Za-z0-9_-]+\/release$/ },
   { method: "GET", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },
