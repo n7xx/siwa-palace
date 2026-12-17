@@ -58,3 +58,8 @@ the backend replacement exists but the frontend has not cut over.
   only: the backend token flow is the sole path, the legacy hash
   recovery branch was removed, and `legacy-boundary.test.ts` guards
   against regrowth.
+
+- Site store and booking providers (`lib/store-context.tsx` and
+  `lib/booking/db.ts`) are independent-API only; their Supabase read and
+  write branches were removed, flag-off mode fails closed, and
+  `legacy-boundary.test.ts` guards against regrowth.

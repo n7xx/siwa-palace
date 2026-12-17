@@ -90,6 +90,8 @@ describe("legacy Supabase boundary", () => {
       "lib/auth-context.tsx",
       "lib/backend/roles.ts",
       "routes/_authenticated/route.tsx",
+      "lib/store-context.tsx",
+      "lib/booking/db.ts",
     ];
     for (const path of migrated) {
       const file = files.find((f) => f.path === path);
@@ -100,6 +102,7 @@ describe("legacy Supabase boundary", () => {
       expect(file?.text).not.toContain("staff_invitations");
       expect(file?.text).not.toContain("user_roles");
       expect(file?.text).not.toContain("staff.functions");
+      expect(file?.text).not.toContain("booking-repo");
     }
   });
 
