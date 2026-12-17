@@ -5,6 +5,7 @@ name: Load (staging)
 # staging/localhost hosts, and hard-caps concurrency/requests.
 # The script is configured via LOAD_* environment variables
 # (LOAD_ALLOW_PRODUCTION is never set, so production is refused).
+# Optional STAGING_ACCESS_PASSWORD secret adds Basic auth for private staging.
 # Documented steps (docs/operations.md): concurrency 1 -> 20 requests,
 # 10 -> 200, 25 -> 500. Runs are serialized via the concurrency group.
 on:
@@ -45,6 +46,7 @@ jobs:
       LOAD_BASE_URL: https://staging.siwapalace.com
       LOAD_CONCURRENCY: ${{ inputs.concurrency }}
       LOAD_REQUESTS: ${{ inputs.requests }}
+      STAGING_ACCESS_PASSWORD: ${{ secrets.STAGING_ACCESS_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
