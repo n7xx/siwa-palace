@@ -13,7 +13,6 @@
 //   LOAD_CONCURRENCY     parallel workers, 1..50 (default 10)
 //   LOAD_REQUESTS        total requests, 1..2000 (default 200)
 //   LOAD_TIMEOUT_MS      per-request timeout (default 10000)
-//   STAGING_ACCESS_PASSWORD  optional Basic password, staging host only
 //   LOAD_MAX_ERROR_RATE  fail above this 0..1 rate (default 0.01)
 //   LOAD_MAX_P95_MS      fail above this p95 latency, overall and per path
 //                        (default 2000)
@@ -21,7 +20,6 @@
 //                        larger body is cancelled and counted as an error
 //   STAGING_ACCESS_PASSWORD  private-staging password (staging host only)
 import { pathToFileURL } from "node:url";
-import { stagingAuthorization } from "./health-check.mjs";
 
 export const DEFAULT_PATHS = ["/", "/book", "/api/public/rooms", "/api/public/site"];
 
@@ -213,10 +211,6 @@ async function main() {
     "LOAD_MAX_RESPONSE_BYTES",
   );
 
-  const authorization = stagingAuthorization(
-    baseUrl,
-    process.env.STAGING_ACCESS_PASSWORD,
-  );
   const samples = [];
   let next = 0;
   const started = Date.now();
