@@ -938,6 +938,37 @@ test("website booking links the server session user only", async () => {
   assert.equal(row.rows[0].guest_user_id, me.json.user.id);
   r = await req("GET", "/api/me/reservations", { cookie, origin: null });
   assert.equal(r.json.reservations.length, 1);
+  // Payment summary: only settled movements count.
+  const totalMinor = r.json.reservations[0].price.totalMinor;
+  assert.deepEqual(r.json.reservations[0].payment, {
+    collectedMinor: 0,
+    refundedMinor: 0,
+    netMinor: 0,
+    outstandingMinor: totalMinor,
+  });
+  assert.ok(r.json.reservations[0].rate_plan_snapshot, "real snapshot is returned");
+  const reservationId = r.json.reservations[0].id;
+  const pay = await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ($1, 'payment', 100000, 'EGP', 'succeeded', 100000, 1),
+            ($1, 'payment', 50000, 'EGP', 'pending', 50000, 1)
+     RETURNING id`,
+    [reservationId],
+  );
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate, original_payment_id)
+     VALUES ($1, 'refund', 25000, 'EGP', 'refund_completed', 25000, 1, $2)`,
+    [reservationId, pay.rows[0].id],
+  );
+  r = await req("GET", "/api/me/reservations", { cookie, origin: null });
+  assert.deepEqual(r.json.reservations[0].payment, {
+    collectedMinor: 100000,
+    refundedMinor: 25000,
+    netMinor: 75000,
+    outstandingMinor: totalMinor - 75000,
+  });
 
   // Anonymous booking under the same email is not linked to the account.
   r = await req("POST", "/api/public/reservations", {

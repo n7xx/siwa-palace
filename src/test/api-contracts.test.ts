@@ -223,7 +223,7 @@ describe("admin contracts", () => {
   });
 
   it("deletes a contact message through the independent backend", async () => {
-    const calls: Array<{ url: string; method?: string }> = [];
+    const calls: Array<{ url: string; method?: string | undefined }> = [];
     mockFetch((url, init) => {
       calls.push({ url, method: init.method });
       return Response.json({ ok: true });
@@ -450,7 +450,7 @@ describe("public data mapping", () => {
     expect(data.payments).toMatchObject([{ id: "pay1", amountMinor: 100000 }]);
   });
 
-  it("maps a guest reservation without inventing payment state", () => {
+  it("maps a guest reservation with its real snapshot and payment summary", () => {
     const reservation = mapApiMyReservation(
       {
         id: "res1",
@@ -464,12 +464,25 @@ describe("public data mapping", () => {
         children: 0,
         status: "confirmed",
         price: { currency: "EGP", totalMinor: 300000 },
+        rate_plan_snapshot: {
+          name: { en: "Flexible" },
+          cancellation: "non_refundable",
+          payment: "deposit",
+        },
+        payment: {
+          collectedMinor: 100000,
+          refundedMinor: 0,
+          netMinor: 100000,
+          outstandingMinor: 200000,
+        },
         created_at: "2026-12-16T00:00:00Z",
       },
       "guest@example.com",
     );
     expect(reservation.guest.email).toBe("guest@example.com");
     expect(reservation.price.totalMinor).toBe(300000);
+    expect(reservation.ratePlanSnapshot.cancellation).toBe("non_refundable");
+    expect(reservation.ratePlanSnapshot.payment).toBe("deposit");
   });
 });
 

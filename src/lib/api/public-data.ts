@@ -394,8 +394,9 @@ export async function mapApiGuestView(view: ApiGuestReservationView): Promise<Gu
 
 /**
  * A guest's own reservation from /api/me/reservations. The contract has
- * no guest details, category, payments or rate-plan snapshot, so the
- * view built from this must omit payment balance rather than invent it.
+ * no guest details or category, but it does carry the real rate-plan
+ * snapshot and a settled-payment summary, so balances are shown from
+ * backend numbers rather than invented or hidden.
  */
 export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string): Reservation {
   const status = RESERVATION_STATUSES.includes(row.status as ReservationStatus)
@@ -416,7 +417,20 @@ export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string)
     guest: { name: "", email: accountEmail, phone: "", country: "", arrivalTime: "", requests: "" },
     status,
     price: toPrice(row.price),
-    ratePlanSnapshot: { name: l7(null), cancellation: "flexible", payment: "pay_at_property" },
+    ratePlanSnapshot: (() => {
+      const snapshot = isRecord(row.rate_plan_snapshot) ? row.rate_plan_snapshot : {};
+      return {
+        name: l7(snapshot["name"]),
+        cancellation:
+          snapshot["cancellation"] === "non_refundable"
+            ? ("non_refundable" as const)
+            : ("flexible" as const),
+        payment:
+          snapshot["payment"] === "deposit" || snapshot["payment"] === "full_prepay"
+            ? snapshot["payment"]
+            : ("pay_at_property" as const),
+      };
+    })(),
     createdAt: row.created_at,
     updatedAt: row.created_at,
     notes: "",
