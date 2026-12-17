@@ -31,6 +31,8 @@ are also rendered in the public footer.
 | `siwa-place-fatnas.webp`    | `Fatnas Island17.jpg`                                 | ولاء                 | Public domain |
 | `siwa-place-dakrour.webp`   | `Aldakrour mountain 3.jpg`                            | Mohamed hamdy sharawy | CC BY-SA 4.0 |
 | `siwa-place-bir.webp`       | `Bir Wahed Cold Spring.JPG`                           | Michael Hermann      | CC BY-SA 4.0  |
+| `siwa-place-reserve.webp`   | `SiwaShiyataLake1.jpg`                                | Roland Unger         | CC BY-SA 3.0  |
+| `siwa-place-museum.webp`    | `SiwaMuseumRoom.jpg`                                  | Roland Unger         | CC BY-SA 3.0  |
 
 The `siwa-place-*.webp` files (with `-768` responsive variants) are the
 destination guide place photographs; their short credits are shown under

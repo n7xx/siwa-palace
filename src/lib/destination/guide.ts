@@ -19,6 +19,9 @@ import placeDakrour from "@/assets/siwa-place-dakrour.webp";
 import placeDakrour768 from "@/assets/siwa-place-dakrour-768.webp";
 import placeBir from "@/assets/siwa-place-bir.webp";
 import placeBir768 from "@/assets/siwa-place-bir-768.webp";
+import placeReserve from "@/assets/siwa-place-reserve.webp";
+import placeReserve768 from "@/assets/siwa-place-reserve-768.webp";
+import placeMuseum from "@/assets/siwa-place-museum.webp";
 import research from "./research.json";
 
 export const CATEGORIES = ["history", "water", "adventure", "culture"] as const;
@@ -97,6 +100,16 @@ const PLACE_PHOTOS: Partial<Record<PlaceId, { image: string; srcSet: string; cre
     image: placeBir,
     srcSet: `${placeBir768} 768w, ${placeBir} 1200w`,
     credit: "Photo: Michael Hermann, CC BY-SA 4.0, via Wikimedia Commons",
+  },
+  reserve: {
+    image: placeReserve,
+    srcSet: `${placeReserve768} 768w, ${placeReserve} 1200w`,
+    credit: "Photo: Roland Unger, CC BY-SA 3.0, via Wikimedia Commons",
+  },
+  museum: {
+    image: placeMuseum,
+    srcSet: `${placeMuseum} 710w`,
+    credit: "Photo: Roland Unger, CC BY-SA 3.0, via Wikimedia Commons",
   },
 };
 
