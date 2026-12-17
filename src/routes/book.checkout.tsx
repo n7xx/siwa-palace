@@ -116,10 +116,28 @@ function CheckoutPage() {
     requests: "",
   });
   const [errors, setErrors] = useState<string[]>([]);
+  // Field errors stay tied to their input (aria-invalid + describedby)
+  // instead of only appearing in a detached summary list.
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"name" | "email" | "phone", string>>
+  >({});
   const [submitting, setSubmitting] = useState(false);
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
   const guestDraftKey = draftKey(s, user?.id ?? null);
-  const set = (k: keyof GuestInfo, v: string) => setG((p) => ({ ...p, [k]: v }));
+  const set = (k: keyof GuestInfo, v: string) => {
+    setG((p) => ({ ...p, [k]: v }));
+    // Editing a field clears its stale error; other errors stay.
+    setFieldErrors((prev) => (k in prev ? { ...prev, [k]: undefined } : prev));
+  };
+  const showFieldErrors = (
+    next: Partial<Record<"name" | "email" | "phone", string>>,
+    formErrors: string[] = [],
+  ) => {
+    setFieldErrors(next);
+    setErrors(formErrors);
+    const first = (["name", "email", "phone"] as const).find((k) => next[k]);
+    if (first) document.getElementById(`g-${first}`)?.focus();
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -200,14 +218,16 @@ function CheckoutPage() {
   const createReservation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return; // duplicate-submission guard (the server is idempotent too)
+    const nextFieldErrors: Partial<Record<"name" | "email" | "phone", string>> = {};
+    if (!g.name.trim()) nextFieldErrors.name = bc("bk.details.errName");
+    if (!EMAIL_RE.test(g.email.trim())) nextFieldErrors.email = bc("bk.details.errEmail");
+    if (g.phone && !PHONE_RE.test(g.phone.trim()))
+      nextFieldErrors.phone = bc("bk.details.errPhone");
     const errs: string[] = [];
-    if (!g.name.trim()) errs.push(bc("bk.details.errName"));
-    if (!EMAIL_RE.test(g.email.trim())) errs.push(bc("bk.details.errEmail"));
-    if (g.phone && !PHONE_RE.test(g.phone.trim())) errs.push(bc("bk.details.errPhone"));
     if (captchaOffline) errs.push(rc("captcha_unavailable"));
     else if (!captchaToken) errs.push(rc("captcha"));
-    setErrors(errs);
-    if (errs.length > 0) return;
+    showFieldErrors(nextFieldErrors, errs);
+    if (errs.length > 0 || Object.keys(nextFieldErrors).length > 0) return;
     setSubmitting(true);
     const guest = {
       name: g.name.trim(),
@@ -255,19 +275,20 @@ function CheckoutPage() {
         : { ok: false as const, error: "server" as const };
       if (!result.ok) {
         setSubmitting(false);
-        const fieldErrors =
-          "fields" in result && Array.isArray(result.fields)
-            ? result.fields.flatMap((field: { path: string }) =>
-                field.path === "guest.name"
-                  ? [bc("bk.details.errName")]
-                  : field.path === "guest.email"
-                    ? [bc("bk.details.errEmail")]
-                    : field.path === "guest.phone"
-                      ? [bc("bk.details.errPhone")]
-                      : [],
-              )
-            : [];
-        setErrors(fieldErrors.length ? [...new Set(fieldErrors)] : [rc(result.error)]);
+        const nextFieldErrors: Partial<Record<"name" | "email" | "phone", string>> = {};
+        if ("fields" in result && Array.isArray(result.fields)) {
+          for (const field of result.fields as { path: string }[]) {
+            if (field.path === "guest.name") nextFieldErrors.name = bc("bk.details.errName");
+            else if (field.path === "guest.email")
+              nextFieldErrors.email = bc("bk.details.errEmail");
+            else if (field.path === "guest.phone")
+              nextFieldErrors.phone = bc("bk.details.errPhone");
+          }
+        }
+        showFieldErrors(
+          nextFieldErrors,
+          Object.keys(nextFieldErrors).length > 0 ? [] : [rc(result.error)],
+        );
         setCaptchaReset((n) => n + 1); // tokens are single-use
         await refresh();
         return;
@@ -279,7 +300,7 @@ function CheckoutPage() {
     } catch {
       setSubmitting(false);
       setCaptchaReset((n) => n + 1);
-      setErrors([rc("server")]);
+      showFieldErrors({}, [rc("server")]);
     }
   };
 
@@ -331,10 +352,18 @@ function CheckoutPage() {
               <input
                 id="g-name"
                 autoComplete="name"
+                required
+                aria-invalid={!!fieldErrors.name}
+                aria-describedby={fieldErrors.name ? "g-name-error" : undefined}
                 value={g.name}
                 onChange={(e) => set("name", e.target.value)}
-                className={field}
+                className={field + (fieldErrors.name ? " border-destructive" : "")}
               />
+              {fieldErrors.name && (
+                <p id="g-name-error" className="mt-1 text-sm text-destructive">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
             <div>
               <label className={label} htmlFor="g-email">
@@ -344,10 +373,18 @@ function CheckoutPage() {
                 id="g-email"
                 type="email"
                 autoComplete="email"
+                required
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? "g-email-error" : undefined}
                 value={g.email}
                 onChange={(e) => set("email", e.target.value)}
-                className={field}
+                className={field + (fieldErrors.email ? " border-destructive" : "")}
               />
+              {fieldErrors.email && (
+                <p id="g-email-error" className="mt-1 text-sm text-destructive">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
             <div>
               <label className={label} htmlFor="g-phone">
@@ -358,7 +395,14 @@ function CheckoutPage() {
                 country={g.country}
                 value={g.phone}
                 onChange={(v) => set("phone", v)}
+                invalid={!!fieldErrors.phone}
+                describedBy={fieldErrors.phone ? "g-phone-error" : undefined}
               />
+              {fieldErrors.phone && (
+                <p id="g-phone-error" className="mt-1 text-sm text-destructive">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
             <div>
               <label className={label} htmlFor="g-country">
