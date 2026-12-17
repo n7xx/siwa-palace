@@ -354,6 +354,7 @@ function AdminRooms() {
                   <div key={im.id} className="flex items-center gap-2">
                     <input
                       className={inputCls}
+                      aria-label={`${t("admin.imageUrl")} ${i + 1}`}
                       placeholder={t("admin.imageUrl")}
                       value={im.url}
                       onChange={(e) =>
