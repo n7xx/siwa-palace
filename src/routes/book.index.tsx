@@ -188,6 +188,7 @@ function BookPage() {
     };
   });
   const [errors, setErrors] = useState<string[]>([]);
+  const [datesError, setDatesError] = useState(false);
   const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [catFilter, setCatFilter] = useState("");
@@ -224,7 +225,8 @@ function BookPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const errs: string[] = [];
-    if (!(f.checkIn >= todayISO() && f.checkOut > f.checkIn)) errs.push(bc("bk.search.errDates"));
+    const badDates = !(f.checkIn >= todayISO() && f.checkOut > f.checkIn);
+    if (badDates) errs.push(bc("bk.search.errDates"));
     if (
       f.adults < 1 ||
       f.adults > 30 ||
@@ -236,6 +238,9 @@ function BookPage() {
     )
       errs.push(bc("bk.search.errGuests"));
     setErrors(errs);
+    setDatesError(badDates);
+    if (badDates) document.getElementById("b-in")?.focus();
+    else if (errs.length > 0) document.getElementById("b-guests")?.focus();
     if (errs.length === 0) {
       setSearched(true);
       navigate({
@@ -324,10 +329,13 @@ function BookPage() {
               <StayDatePicker
                 id="b-in"
                 label={bc("bk.search.checkIn")}
+                invalid={datesError}
+                describedBy={datesError ? "book-search-errors" : undefined}
                 min={todayISO()}
                 value={f.checkIn}
                 onChange={(checkIn) => {
                   setDatesEdited(true);
+                  setDatesError(false);
                   setF((p) => ({
                     ...p,
                     checkIn,
@@ -344,10 +352,13 @@ function BookPage() {
               <StayDatePicker
                 id="b-out"
                 label={bc("bk.search.checkOut")}
+                invalid={datesError}
+                describedBy={datesError ? "book-search-errors" : undefined}
                 min={f.checkIn ? addCalendarDays(f.checkIn, 1) : todayISO()}
                 value={f.checkOut}
                 onChange={(checkOut) => {
                   setDatesEdited(true);
+                  setDatesError(false);
                   setF((p) => ({ ...p, checkOut }));
                 }}
               />
@@ -360,6 +371,7 @@ function BookPage() {
               <Popover open={guestsOpen} onOpenChange={setGuestsOpen}>
                 <PopoverTrigger asChild>
                   <Button
+                    id="b-guests"
                     type="button"
                     variant="outline"
                     aria-label={bc("bk.search.guests")}
@@ -420,6 +432,7 @@ function BookPage() {
           </div>
           {errors.length > 0 && (
             <ul
+              id="book-search-errors"
               role="alert"
               className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive"
             >

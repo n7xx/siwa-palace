@@ -79,7 +79,11 @@ export function StaySearch() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!checkIn || !checkOut || checkOut <= checkIn) return setError(c("search.invalid"));
+    if (!checkIn || !checkOut || checkOut <= checkIn) {
+      setError(c("search.invalid"));
+      document.getElementById("s-in")?.focus();
+      return;
+    }
     navigate({ to: "/book", search: { checkIn, checkOut, adults: guests, rooms } });
   };
 
@@ -101,6 +105,8 @@ export function StaySearch() {
           <StayDatePicker
             id="s-in"
             label={c("search.checkIn")}
+            invalid={!!error}
+            describedBy={error ? "stay-search-error" : undefined}
             value={checkIn}
             min={todayPlus(0)}
             onChange={(date) => {
@@ -119,6 +125,8 @@ export function StaySearch() {
           <StayDatePicker
             id="s-out"
             label={c("search.checkOut")}
+            invalid={!!error}
+            describedBy={error ? "stay-search-error" : undefined}
             value={checkOut}
             min={checkIn ? addCalendarDays(checkIn, 1) : todayPlus(0)}
             onChange={(date) => {
@@ -164,7 +172,11 @@ export function StaySearch() {
           {c("search.submit")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
         </Button>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground" role={error ? "alert" : undefined}>
+      <p
+        id={error ? "stay-search-error" : undefined}
+        className="mt-3 text-xs text-muted-foreground"
+        role={error ? "alert" : undefined}
+      >
         {error ? <span className="text-destructive">{error}</span> : c("search.note")}
       </p>
     </form>
