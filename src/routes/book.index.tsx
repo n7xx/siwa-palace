@@ -62,7 +62,6 @@ export const Route = createFileRoute("/book/")({
   component: BookPage,
 });
 
-
 // The availability calendar is heavy and sits inside a closed
 // <details>; load and mount it only when a guest opens it so it
 // never competes with the booking page LCP.
