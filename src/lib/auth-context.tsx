@@ -3,8 +3,8 @@ import { stableContext } from "@/lib/stable-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
-import { AUTH_RETURN_KEY, safeReturnPath } from "@/lib/auth-rules";
-import { clearGuestDrafts } from "@/lib/booking/guest-draft";
+import { AUTH_RETURN_KEY, safeReturnPath } from "@/lib/auth-navigation";
+import { clearGuestDrafts } from "@/lib/booking/guest-draft-clear";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiSignOut, fetchApiMe, type ApiMe, type ApiRole } from "@/lib/api/contracts";
 

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { GuestInfo } from "./types";
 
-export const GUEST_DRAFT_PREFIX = "siwapalace.guest-draft.";
+import { GUEST_DRAFT_PREFIX } from "./guest-draft-clear";
+
+export { GUEST_DRAFT_PREFIX, clearGuestDrafts } from "./guest-draft-clear";
 const guestSchema = z.object({
   name: z.string().max(120),
   email: z.string().max(320),
@@ -37,14 +39,5 @@ export function saveGuestDraft(key: string, guest: GuestInfo) {
     sessionStorage.setItem(key, JSON.stringify(guestSchema.parse(guest)));
   } catch {
     /* A draft failure must not prevent booking. */
-  }
-}
-export function clearGuestDrafts() {
-  try {
-    Object.keys(sessionStorage)
-      .filter((key) => key.startsWith(GUEST_DRAFT_PREFIX))
-      .forEach((key) => sessionStorage.removeItem(key));
-  } catch {
-    /* Storage may be unavailable. */
   }
 }
