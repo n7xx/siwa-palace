@@ -110,10 +110,11 @@ before(async () => {
     "0007_query_indexes.sql",
     "0008_maintenance_pruning.sql",
     "0009_admin_reservation_list_indexes.sql",
+    "0010_contact_user_list_indexes.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 9);
+  assert.equal(second.alreadyApplied.length, 10);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -235,7 +236,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 9);
+  assert.equal(r.json.migrationsApplied, 10);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -380,6 +381,16 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     `SELECT token_hash FROM invitations WHERE email = 'staff@siwa.test'`,
   );
   assert.equal(stored.rows[0].token_hash, hashToken(inviteToken));
+  const skippedOutbox = await built.pool.query(
+    `SELECT payload, status, attempts, last_error
+       FROM email_outbox WHERE dedupe_key = $1`,
+    [`invitation:${r.json.id}`],
+  );
+  assert.equal(skippedOutbox.rows.length, 1, "not-configured invitation outbox row exists");
+  assert.equal(skippedOutbox.rows[0].status, "skipped");
+  assert.equal(skippedOutbox.rows[0].attempts, 0);
+  assert.equal(skippedOutbox.rows[0].last_error, "not_configured");
+  assert.ok(!JSON.stringify(skippedOutbox.rows[0].payload).includes(inviteToken));
 
   await signup("staff@siwa.test");
   let staffCookie = await signin("staff@siwa.test");
@@ -428,7 +439,8 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [ua.rows[0].id]);
 
   // Direct invitation email through the configured provider: exactly one
-  // send, token only inside that email, never in DB/audit/outbox/response.
+  // send, token only inside that email. A token-free outbox audit row is
+  // recorded for Admin Emails and bounce correlation.
   const inviteMailer = new MockOutboxMailer();
   const inviteApp = buildApp(
     { ...built.config, email: { provider: "mock", from: "Siwa Palace <stay@siwa.test>" } },
@@ -480,6 +492,25 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       [emailedToken],
     );
     assert.equal(leaked.rows[0]?.found, false, "raw token stored nowhere");
+    const sentOutbox = await built.pool.query(
+      `SELECT kind, dedupe_key, to_email, payload, status, attempts,
+              last_error, provider_message_id, sent_at
+         FROM email_outbox WHERE dedupe_key = $1`,
+      [`invitation:${r.json.id}`],
+    );
+    assert.equal(sentOutbox.rows.length, 1, "invitation outbox audit row exists");
+    assert.equal(sentOutbox.rows[0].kind, "staff_invitation");
+    assert.equal(sentOutbox.rows[0].to_email, "emailed@siwa.test");
+    assert.deepEqual(sentOutbox.rows[0].payload, {
+      note: "direct_provider_token_not_stored",
+      invitationId: r.json.id,
+      role: "admin",
+    });
+    assert.equal(sentOutbox.rows[0].status, "sent");
+    assert.equal(sentOutbox.rows[0].attempts, 1);
+    assert.equal(sentOutbox.rows[0].last_error, "");
+    assert.equal(sentOutbox.rows[0].provider_message_id, `mock-${r.json.id}`);
+    assert.ok(sentOutbox.rows[0].sent_at);
     const sentAudit = await built.pool.query(
       `SELECT detail FROM audit_events WHERE action = 'invitation.email_sent' AND subject_id = $1`,
       [r.json.id],
@@ -541,6 +572,18 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       reason: "send_failed",
     });
     assert.ok(!JSON.stringify(fallbackAudit.rows[0].detail).includes(r.json.token));
+    const failedOutbox = await built.pool.query(
+      `SELECT payload, status, attempts, last_error, provider_message_id, sent_at
+         FROM email_outbox WHERE dedupe_key = $1`,
+      [`invitation:${r.json.id}`],
+    );
+    assert.equal(failedOutbox.rows.length, 1, "failed invitation outbox row exists");
+    assert.equal(failedOutbox.rows[0].status, "failed");
+    assert.equal(failedOutbox.rows[0].attempts, 1);
+    assert.equal(failedOutbox.rows[0].last_error, "send_failed");
+    assert.equal(failedOutbox.rows[0].provider_message_id, null);
+    assert.equal(failedOutbox.rows[0].sent_at, null);
+    assert.ok(!JSON.stringify(failedOutbox.rows[0].payload).includes(r.json.token));
 
     // Staff still cannot invite, and no email is attempted for them.
     r = await req("POST", "/api/admin/invitations", {

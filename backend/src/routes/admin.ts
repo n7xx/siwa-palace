@@ -108,9 +108,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       client.release();
     }
 
-    // Direct provider delivery, deliberately outside the transaction and
-    // outside email_outbox: the raw token exists only in this request and
-    // in the email sent to the invitee. The invitation id is the provider
+    // Direct provider delivery, deliberately outside the transaction: the
+    // raw token exists only in this request and in the email sent to the
+    // invitee. A token-free audit row is written to email_outbox below so
+    // Admin Emails and provider bounce webhooks can correlate delivery.
+    // The invitation id is the provider
     // idempotency key. On any failure (including an uncertain provider
     // response) the same invitation stays valid and the admin receives the
     // one-time manual link instead; provider internals are never exposed.
@@ -151,6 +153,36 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         delivery = { status: "manual", reason: "send_failed" };
       }
     }
+    await ctx.pool.query(
+      `INSERT INTO email_outbox
+         (kind, dedupe_key, to_email, payload, status, attempts, last_error,
+          provider_message_id, sent_at)
+       VALUES ('staff_invitation', $1, $2, $3,
+               $4, $5, $6, $7, CASE WHEN $4 = 'sent' THEN now() END)
+       ON CONFLICT (dedupe_key) DO UPDATE SET
+         status = EXCLUDED.status,
+         attempts = EXCLUDED.attempts,
+         last_error = EXCLUDED.last_error,
+         provider_message_id = EXCLUDED.provider_message_id,
+         sent_at = EXCLUDED.sent_at`,
+      [
+        `invitation:${invitation.id}`,
+        parsed.data.email,
+        JSON.stringify({
+          note: "direct_provider_token_not_stored",
+          invitationId: invitation.id,
+          role: parsed.data.role,
+        }),
+        delivery.status === "sent"
+          ? "sent"
+          : delivery.reason === "not_configured"
+            ? "skipped"
+            : "failed",
+        delivery.status === "manual" && delivery.reason === "not_configured" ? 0 : 1,
+        delivery.status === "manual" ? delivery.reason : "",
+        delivery.status === "sent" ? delivery.providerMessageId : null,
+      ],
+    );
     await audit(
       ctx.pool,
       identity.userId,

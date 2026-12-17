@@ -6,14 +6,14 @@ an explicit owner decision before they are switched on.
 
 ## What exists now
 
-| Tool                           | Purpose                                                                                                                                                                                                              |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/ops/backup.sh`        | Timestamped `pg_dump` (SELECT-only `siwa_backup` role) plus optional storage archive, sha256 manifest, optional age/gpg encryption, opt-in retention pruning of its own directories only.                            |
-| `scripts/ops/verify-backup.sh` | Refuses incomplete backups (no manifest), checks every hash and size, checks the dump is readable by `pg_restore`.                                                                                                   |
-| `scripts/ops/restore-drill.sh` | Restores into a disposable database whose name must end in `_drill` or `_restore_test`, refuses non-empty targets by default, prints exact per-table row counts and `restore_seconds` for RTO tracking. With `EXPECTED_FINGERPRINT_FILE` set, the restored database must also match the source fingerprint exactly or the drill fails. |
-| `scripts/ops/db-fingerprint.sh` | Read-only per-table row counts plus SHA-256 row checksums for ETL/restore/cutover verification; `--compare` or `EXPECTED_FILE` exits non-zero on any count, checksum, or table-set mismatch. Counts and hashes only, never row data. |
-| `scripts/ops/health-check.mjs` | External probe of public URLs, JSON output, TLS expiry warning, non-zero exit on failure. No credentials, no bodies printed.                                                                                         |
-| `scripts/ops/load-test.mjs`    | Bounded GET-only load test. Staging/localhost allowlist, hard caps (concurrency 50, requests 2000), p50/p95/p99 and error-rate thresholds. Production refused unless `LOAD_ALLOW_PRODUCTION=1` for a planned window. |
+| Tool                            | Purpose                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/ops/backup.sh`         | Timestamped `pg_dump` (SELECT-only `siwa_backup` role) plus optional storage archive, sha256 manifest, optional age/gpg encryption, opt-in retention pruning of its own directories only.                                                                                                                                              |
+| `scripts/ops/verify-backup.sh`  | Refuses incomplete backups (no manifest), checks every hash and size, checks the dump is readable by `pg_restore`.                                                                                                                                                                                                                     |
+| `scripts/ops/restore-drill.sh`  | Restores into a disposable database whose name must end in `_drill` or `_restore_test`, refuses non-empty targets by default, prints exact per-table row counts and `restore_seconds` for RTO tracking. With `EXPECTED_FINGERPRINT_FILE` set, the restored database must also match the source fingerprint exactly or the drill fails. |
+| `scripts/ops/db-fingerprint.sh` | Read-only per-table row counts plus SHA-256 row checksums for ETL/restore/cutover verification; `--compare` or `EXPECTED_FILE` exits non-zero on any count, checksum, or table-set mismatch. Counts and hashes only, never row data.                                                                                                   |
+| `scripts/ops/health-check.mjs`  | External probe of public URLs, JSON output, TLS expiry warning, non-zero exit on failure. No credentials, no bodies printed.                                                                                                                                                                                                           |
+| `scripts/ops/load-test.mjs`     | Bounded GET-only load test. Staging/localhost allowlist, hard caps (concurrency 50, requests 2000), p50/p95/p99 and error-rate thresholds. Production refused unless `LOAD_ALLOW_PRODUCTION=1` for a planned window.                                                                                                                   |
 
 Tests: `node --test scripts/ops/ops.test.mjs` (guard rails, percentiles,
 manifest tamper detection, dry runs). The shell tools need `pg_dump`,
@@ -148,10 +148,18 @@ U15A staging checks, not by this read-only tool.
 
 ## Still open
 
-- External backup destination and encryption key custody: owner
-  gates above. Alert channel decided: owner email via Resend.
-- First real backup + verify + restore drill against staging data,
-  with row-count comparison recorded.
-- Scheduled execution (cron on the host or Dokploy schedules) once the
-  destination exists; nothing is scheduled by this change.
-- Production monitoring and load evidence before cutover.
+- Trusted load evidence at expected launch traffic with host CPU/RAM
+  observed; the stepped staging run above is not KVM 1 sizing proof.
+- Live Resend webhook proof: create the provider endpoint and set
+  `RESEND_WEBHOOK_SECRET` in Dokploy, then record a real bounce or
+  complaint against its `email_outbox` row. The signed route and audit
+  core are merged; provider configuration is the remaining owner step.
+- Live invitation, verification, retry, and bounce evidence in Admin
+  Emails. Auth and invitation direct sends now write token-free
+  `email_outbox` audit rows, but staging delivery proof is separate.
+- Lighthouse measurement above 99 in every category; image and bundle
+  guards are in place, but no current Chrome measurement proves it.
+- Production cutover execution and first-hour watch after the gates in
+  `docs/cutover-runbook.md` pass. Backup scheduling, restore proof,
+  on-host monitoring, and off-VPS uptime probing are already live on
+  staging and must be repointed or rechecked for production hostnames.

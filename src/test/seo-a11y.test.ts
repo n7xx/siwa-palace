@@ -248,5 +248,9 @@ describe("Accessibility landmarks", () => {
     expect(chrome).toContain('id="main-content"');
     expect(chrome).toContain('"aria-current": "page"');
     expect(chrome).not.toContain("siwa-logo-white-text.png");
+    const admin = sourceFile("routes/_authenticated/admin.tsx");
+    expect(admin).toContain('href="#admin-main-content"');
+    expect(admin).toContain('id="admin-main-content"');
+    expect(admin).toContain("skipToMainLabel(lang)");
   });
 });

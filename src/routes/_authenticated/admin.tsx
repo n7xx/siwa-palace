@@ -31,6 +31,7 @@ import { bookingCopy } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useTheme } from "@/lib/theme";
 import { LanguageSwitcher, CurrencySwitcher } from "@/components/SiteChrome";
+import { skipToMainLabel } from "@/lib/skip-label";
 import { Button } from "@/components/ui/button";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
@@ -138,6 +139,9 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   const email = user?.email ?? "";
   return (
     <div className="admin-shell flex min-h-screen bg-background">
+      <a href="#admin-main-content" className="skip-link">
+        {skipToMainLabel(lang)}
+      </a>
       <aside
         className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
       >
@@ -286,7 +290,11 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
             {dc("loadError")}
           </p>
         )}
-        <main className="admin-content admin-rise mx-auto max-w-[1440px] p-4 lg:p-8">
+        <main
+          id="admin-main-content"
+          tabIndex={-1}
+          className="admin-content admin-rise mx-auto max-w-[1440px] p-4 outline-none lg:p-8"
+        >
           {canOpen(active, isAdmin) ? (
             <Outlet />
           ) : (

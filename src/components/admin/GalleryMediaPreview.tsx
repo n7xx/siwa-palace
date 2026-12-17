@@ -51,5 +51,5 @@ export function GalleryMediaPreview({
   if (type === "video") {
     return <video src={src} className={className} preload="metadata" muted />;
   }
-  return <img src={src} alt={alt} className={className} />;
+  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" />;
 }
