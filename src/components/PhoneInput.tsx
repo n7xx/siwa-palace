@@ -90,6 +90,7 @@ export function PhoneInput({
         >
           <Command shouldFilter={false}>
             <CommandInput
+              aria-label={ac("searchCountry")}
               placeholder={ac("searchCountry")}
               value={search}
               onValueChange={setSearch}
