@@ -485,7 +485,12 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       [r.json.id],
     );
     assert.equal(sentAudit.rows.length, 1);
-    assert.deepEqual(sentAudit.rows[0].detail, { email: "emailed@siwa.test", role: "admin" });
+    assert.deepEqual(sentAudit.rows[0].detail, {
+      email: "emailed@siwa.test",
+      role: "admin",
+      // Provider id is audited for bounce correlation; the token never is.
+      providerMessageId: `mock-${r.json.id}`,
+    });
 
     // Re-inviting supersedes the emailed invitation and sends one new email.
     const firstId = r.json.id;
