@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { ALL_LANGUAGES, loadBaseLang } from "@/lib/i18n";
 import { EXTRA_LANGUAGES, loadExtraLang, tx } from "@/lib/locales";
@@ -10,6 +10,7 @@ import {
   loadDestinationCatalog,
 } from "@/lib/destination/copy";
 import { interfaceCopy } from "@/lib/interface-copy";
+import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { importListingBooking, importListingEditorial } from "@/lib/booking-listing";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { seedData } from "@/lib/store";
@@ -116,6 +117,9 @@ describe("Phase 1B remediation: extra-locale placeholder notices", () => {
 });
 
 describe("Phase 1B remediation: listing seed safety", () => {
+  beforeAll(async () => {
+    await loadAllTupleCopy();
+  });
   it("writes factual placeholder flags from import data", () => {
     const rows = buildListingSeedRows(
       importListingBooking(emptyBookingData()),

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { journeyStep, minPasswordLength, profileSchema, safeReturnPath } from "@/lib/auth-rules";
-import { guestCopy } from "@/lib/guest-copy";
+import { guestData as arGuest } from "@/lib/tuple-copy/ar";
+import { guestData as deGuest } from "@/lib/tuple-copy/de";
+import { guestData as enGuest } from "@/lib/tuple-copy/en";
+import { guestData as esGuest } from "@/lib/tuple-copy/es";
+import { guestData as frGuest } from "@/lib/tuple-copy/fr";
+import { guestData as itGuest } from "@/lib/tuple-copy/it";
+import { guestData as ruGuest } from "@/lib/tuple-copy/ru";
 
 describe("guest account return destinations", () => {
   it("preserves a selected stay through login", () => {
@@ -55,7 +61,10 @@ describe("password minimum hint", () => {
     expect(minPasswordLength(false)).toBe(8);
   });
   it("states 12 in every guest-copy language", () => {
-    expect(guestCopy.passwordHint12).toHaveLength(7);
-    for (const hint of guestCopy.passwordHint12) expect(hint).toMatch(/12|١٢/);
+    const hints = [enGuest, arGuest, frGuest, deGuest, itGuest, esGuest, ruGuest].map(
+      (data) => data.passwordHint12,
+    );
+    expect(hints).toHaveLength(7);
+    for (const hint of hints) expect(hint).toMatch(/12|١٢/);
   });
 });

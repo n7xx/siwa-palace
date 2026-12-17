@@ -1,0 +1,6 @@
+FROM node:24.22.1-alpine
+WORKDIR /app
+COPY --chown=node:node health-check.mjs ./
+RUN mkdir -p /var/lib/siwa-monitor && chown node:node /var/lib/siwa-monitor
+USER node
+CMD ["node", "health-check.mjs", "--watch"]

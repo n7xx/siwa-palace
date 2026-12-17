@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   importListingBooking,
@@ -9,11 +9,15 @@ import {
 } from "@/lib/booking-listing";
 import { listingCopy, importedText } from "@/lib/booking-listing-copy";
 import { EXTRA_LANGUAGES, loadExtraLang } from "@/lib/locales";
+import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { seedData } from "@/lib/store";
 import { seedBookingData } from "./fixtures/booking-fixture";
 import { categoryAvailability } from "@/lib/booking/engine";
 
 describe("Owner supplied property content import", () => {
+  beforeAll(async () => {
+    await loadAllTupleCopy();
+  });
   it("imports four listed types with 2, 3, 2 and 3 single beds", () => {
     expect(listedRooms.map((room) => room.beds)).toEqual([2, 3, 2, 3]);
     expect(listedRooms.map((room) => room.areaM2)).toEqual([10, 15, null, null]);
@@ -84,8 +88,8 @@ describe("Owner supplied property content import", () => {
   it("has complete extra-language translations for the new property catalog", () => {
     for (const { code } of EXTRA_LANGUAGES) {
       const dict = JSON.parse(readFileSync(`src/lib/locales/${code}.json`, "utf8"));
-      for (const row of Object.values(listingCopy))
-        expect(dict[row[0]], `${code}: ${row[0]}`).toBeTruthy();
+      for (const english of Object.values(listingCopy))
+        expect(dict[english], `${code}: ${english}`).toBeTruthy();
     }
   });
 });

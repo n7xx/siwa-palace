@@ -1,13 +1,13 @@
 // Run with: node --test scripts/ops/ops.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { decideAlert, parseUrls, sendResendAlert, tlsDaysRemaining } from "./health-check.mjs";
+import { decideAlert, parseIntervalMs, parseUrls, sendResendAlert, tlsDaysRemaining } from "./health-check.mjs";
 import { adminCheckUrl } from "./synthetic-admin-check.mjs";
 import { isAllowedTarget, percentile, summarize, summarizeByPath } from "./load-test.mjs";
 
@@ -190,4 +190,26 @@ test("synthetic admin check refuses non-staging targets", () => {
     "https://staging.siwapalace.com/api/admin/ops/email-outbox?limit=1",
   );
   assert.throws(() => adminCheckUrl("https://siwapalace.com"), /non-staging/);
+});
+
+test("monitor watch interval defaults to five minutes and is bounded", () => {
+  assert.equal(parseIntervalMs(undefined), 300_000);
+  assert.equal(parseIntervalMs("300000"), 300_000);
+  assert.throws(() => parseIntervalMs("1000"), /HEALTH_INTERVAL_MS/);
+  assert.throws(() => parseIntervalMs("99999999"), /HEALTH_INTERVAL_MS/);
+});
+
+test("compose wires the monitor service, alert env, and state volume", () => {
+  const root = join(here, "..", "..");
+  const compose = readFileSync(join(root, "docker-compose.staging.yml"), "utf8");
+  assert.match(compose, /^  monitor:/m);
+  assert.match(compose, /dockerfile: Dockerfile\.monitor/);
+  assert.match(compose, /ALERT_EMAIL_TO: \$\{ALERT_EMAIL_TO:-nashaatfathy878@gmail\.com\}/);
+  assert.match(compose, /ALERT_STATE_FILE: \$\{ALERT_STATE_FILE:-\/var\/lib\/siwa-monitor\/state\.json\}/);
+  assert.match(compose, /HEALTH_INTERVAL_MS: \$\{HEALTH_INTERVAL_MS:-300000\}/);
+  assert.match(compose, /RESEND_API_KEY: \$\{RESEND_API_KEY:-\}/);
+  assert.match(compose, /monitor-state:\/var\/lib\/siwa-monitor/);
+  const dockerfile = readFileSync(join(here, "Dockerfile.monitor"), "utf8");
+  assert.match(dockerfile, /COPY --chown=node:node health-check\.mjs/);
+  assert.match(dockerfile, /"--watch"/);
 });

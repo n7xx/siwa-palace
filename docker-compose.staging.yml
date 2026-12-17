@@ -224,6 +224,43 @@ services:
       start_period: 20s
       retries: 5
 
+  # Independent public-health monitor. Probes staging over HTTPS every
+  # five minutes and emails the owner through the existing Resend env on
+  # down/recovery transitions only. It is not on the data network and
+  # publishes no port. External off-VPS monitoring is still the only way
+  # to alert when the whole host is down.
+  monitor:
+    build:
+      context: ./scripts/ops
+      dockerfile: Dockerfile.monitor
+    image: siwa-palace-monitor:staging
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      HEALTH_URLS: ${HEALTH_URLS:-https://staging.siwapalace.com/,https://staging.siwapalace.com/api/public/rooms}
+      HEALTH_INTERVAL_MS: ${HEALTH_INTERVAL_MS:-300000}
+      HEALTH_TIMEOUT_MS: ${HEALTH_TIMEOUT_MS:-10000}
+      TLS_WARN_DAYS: ${TLS_WARN_DAYS:-14}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-nashaatfathy878@gmail.com}
+      ALERT_STATE_FILE: ${ALERT_STATE_FILE:-/var/lib/siwa-monitor/state.json}
+      ALERT_COOLDOWN_MS: ${ALERT_COOLDOWN_MS:-3600000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    volumes:
+      - monitor-state:/var/lib/siwa-monitor
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - app
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   db:
     image: postgres:18-alpine
     restart: unless-stopped
@@ -332,3 +369,5 @@ volumes:
     name: siwa-palace-staging-storage-data
   backup-data:
     name: siwa-palace-staging-backup-data
+  monitor-state:
+    name: siwa-palace-staging-monitor-state

@@ -61,13 +61,14 @@ restores with `--no-owner --no-privileges` on purpose.
 
 ## Monitoring
 
-- `health-check.mjs` every 5 minutes from outside the VPS (owner
-  approved 2026-12-17). With `ALERT_EMAIL_TO`, `RESEND_API_KEY`, and
-  `EMAIL_FROM` set it emails the owner via Resend only on the
-  down transition, once an hour while still down, and on recovery,
-  so a flapping check cannot spam. Transition state lives in
-  `ALERT_STATE_FILE`. Scheduling itself (host cron or Dokploy
-  schedule) is an operator step; no schedule is created by code.
+- The compose `monitor` service runs `health-check.mjs --watch` every
+  5 minutes (`HEALTH_INTERVAL_MS=300000`) in its own image, probing the
+  public staging URLs. Compose passes `ALERT_EMAIL_TO` (defaulting to
+  the owner), `ALERT_STATE_FILE` on the `monitor-state` volume, and the
+  existing `RESEND_API_KEY`/`EMAIL_FROM`, so alerts email the owner via
+  Resend only on the down transition, once an hour while still down,
+  and on recovery. Because the monitor shares the VPS, an additional
+  off-VPS probe is still needed to alert on whole-host loss.
 - Synthetic admin verification: `synthetic-admin-check.mjs` with an
   operator-provided `ADMIN_SESSION_COOKIE` proves the admin email
   outbox log answers on staging, printing only status and row count,
