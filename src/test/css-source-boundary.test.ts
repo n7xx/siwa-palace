@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 // classes silently never generate.
 const SRC = join(process.cwd(), "src");
 const styles = readFileSync(join(SRC, "styles.css"), "utf8");
+const adminStyles = readFileSync(join(SRC, "admin.css"), "utf8");
+const adminRoute = readFileSync(join(SRC, "routes/_authenticated/admin.tsx"), "utf8");
 
 const excludedPrimitives = [
   ...styles.matchAll(/@source not "\.\.\/src\/components\/ui\/([\w-]+)\.tsx";/g),
@@ -33,6 +35,19 @@ const files = sourceFiles(SRC).map((path) => ({
 describe("CSS source boundary", () => {
   it("excludes tests from Tailwind scanning", () => {
     expect(styles).toContain('@source not "../src/test";');
+  });
+
+  it("keeps dashboard sources out of the public sheet and in admin.css", () => {
+    expect(styles).toContain('@source not "../src/routes/_authenticated/admin*.tsx";');
+    expect(styles).toContain('@source not "../src/components/admin";');
+    expect(styles).not.toContain(".admin-shell");
+    expect(adminStyles).toContain('@source "./routes/_authenticated/admin*.tsx";');
+    expect(adminStyles).toContain('@source "./components/admin";');
+    expect(adminStyles).toContain(".admin-shell");
+    // The admin sheet must not repeat preflight or the public theme.
+    expect(adminStyles).not.toContain("tailwindcss/preflight");
+    expect(adminRoute).toContain('import adminCss from "@/admin.css?url";');
+    expect(adminRoute).toContain('{ rel: "stylesheet", href: adminCss }');
   });
 
   it("never excludes a primitive that reachable code imports", () => {
