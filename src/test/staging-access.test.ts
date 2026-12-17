@@ -8,8 +8,9 @@ const env = {
   STAGING_ACCESS_PASSWORD_SHA256: createHash("sha256").update(password).digest("hex"),
 } as NodeJS.ProcessEnv;
 
-function request(authorization?: string) {
-  return new Request("https://staging.siwapalace.com/", {
+function request(authorization?: string, path = "/", method = "GET") {
+  return new Request(`https://staging.siwapalace.com${path}`, {
+    method,
     headers: authorization ? { authorization } : {},
   });
 }
@@ -22,15 +23,39 @@ describe("private staging access", () => {
     expect(response?.headers.get("x-robots-tag")).toContain("noindex");
   });
 
-  it("accepts only the staging user and configured password", () => {
-    const good = Buffer.from(`staging:${password}`).toString("base64");
-    const wrong = Buffer.from("staging:wrong-password").toString("base64");
-    expect(stagingAccessResponse(request(`Basic ${good}`), env)).toBeNull();
-    expect(stagingAccessResponse(request(`Basic ${wrong}`), env)?.status).toBe(401);
+  it("accepts only the staging user with the configured password", () => {
+    const valid = `Basic ${Buffer.from(`staging:${password}`).toString("base64")}`;
+    const wrongUser = `Basic ${Buffer.from(`admin:${password}`).toString("base64")}`;
+    const wrongPassword = `Basic ${Buffer.from("staging:wrong").toString("base64")}`;
+    expect(stagingAccessResponse(request(valid), env)).toBeNull();
+    expect(stagingAccessResponse(request(wrongUser), env)?.status).toBe(401);
+    expect(stagingAccessResponse(request(wrongPassword), env)?.status).toBe(401);
   });
 
-  it("never gates production or unconfigured staging", () => {
+  it("exempts only the exact Resend webhook POST", () => {
+    expect(
+      stagingAccessResponse(request(undefined, "/api/webhooks/resend", "POST"), env),
+    ).toBeNull();
+    for (const [path, method] of [
+      ["/api/webhooks/resend", "GET"],
+      ["/api/webhooks/resend/", "POST"],
+      ["/api/webhooks/resend/extra", "POST"],
+      ["/api/webhooks", "POST"],
+    ] as const) {
+      expect(stagingAccessResponse(request(undefined, path, method), env)?.status).toBe(401);
+    }
+  });
+
+  it("never gates production or an unconfigured staging hash", () => {
     expect(stagingAccessResponse(request(), { ...env, APP_ENV: "production" })).toBeNull();
-    expect(stagingAccessResponse(request(), { APP_ENV: "staging" })).toBeNull();
+    expect(
+      stagingAccessResponse(request(), { APP_ENV: "staging" } as NodeJS.ProcessEnv),
+    ).toBeNull();
+    expect(
+      stagingAccessResponse(request(), {
+        APP_ENV: "staging",
+        STAGING_ACCESS_PASSWORD_SHA256: "not-a-hash",
+      } as NodeJS.ProcessEnv),
+    ).toBeNull();
   });
 });
