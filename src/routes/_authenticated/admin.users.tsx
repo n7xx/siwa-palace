@@ -8,7 +8,7 @@ import { supabase } from "@/lib/backend/supabase-client";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useBooking, saveErrorMessage } from "@/lib/booking/db";
-import { backendErrorKey } from "@/lib/backend/booking-repo";
+import { backendErrorKey } from "@/lib/site-defaults";
 import { inviteSchema } from "@/lib/staff-rules";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
