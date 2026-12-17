@@ -82,6 +82,7 @@ describe("legacy Supabase boundary", () => {
     const migrated = [
       "routes/_authenticated/admin.messages.tsx",
       "routes/_authenticated/admin.index.tsx",
+      "routes/_authenticated/admin.emails.tsx",
     ];
     for (const path of migrated) {
       const file = files.find((f) => f.path === path);
@@ -89,6 +90,7 @@ describe("legacy Supabase boundary", () => {
       expect(file?.text).not.toContain("loadLegacySupabase");
       expect(file?.text).not.toContain("supabase-config");
       expect(file?.text).not.toContain("contact_messages");
+      expect(file?.text).not.toContain("staff.functions");
     }
   });
 
