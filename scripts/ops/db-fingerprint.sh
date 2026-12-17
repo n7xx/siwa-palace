@@ -15,6 +15,11 @@
 #     scripts/ops/db-fingerprint.sh            # exit 1 on any mismatch
 #   scripts/ops/db-fingerprint.sh --compare expected.txt actual.txt
 #
+# Comparison is strict: both files are shape-validated before they
+# are compared, so a duplicate table, a malformed checksum, or a
+# negative/non-canonical row count fails the gate even when the same
+# malformed line appears on both sides.
+#
 # Optional environment:
 #   EXCLUDE_TABLES   comma-separated public tables to skip (for example
 #                    schema_migrations,session when the target was
@@ -41,8 +46,56 @@ set -eu
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ) db-fingerprint: $*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
+# Strict shape check for one fingerprint file. Every table= line must
+# be exactly the canonical line this script generates:
+#   table=<[a-z_][a-z0-9_]*> rows=<0|[1-9][0-9]*> sha256=<64 lower hex>
+# with single-space separators and each table appearing at most once.
+# Without this, two identically malformed files (duplicate table,
+# truncated/uppercase checksum, negative or non-canonical row count)
+# would compare equal and pass the cutover gate on garbage. Comments
+# and other non-table= lines stay ignored, as before. The offending
+# line itself is never echoed; only its number and the reason.
+validate_fingerprint_file() {
+  label="$1"
+  file="$2"
+  reason="$(awk '
+    /^table=/ {
+      count++
+      if ($0 != $1 " " $2 " " $3 || NF != 3) {
+        printf "line %d: malformed fingerprint line (want: table=<name> rows=<count> sha256=<64 lower hex>)", NR
+        exit 1
+      }
+      if ($1 !~ /^table=[a-z_][a-z0-9_]*$/) {
+        printf "line %d: malformed table name", NR
+        exit 1
+      }
+      name = substr($1, 7)
+      if (name in seen) {
+        printf "line %d: duplicate table %s", NR, name
+        exit 1
+      }
+      seen[name] = 1
+      if ($2 !~ /^rows=(0|[1-9][0-9]*)$/) {
+        printf "line %d: rows must be a non-negative integer without sign or leading zeros", NR
+        exit 1
+      }
+      if (length($3) != 71 || $3 !~ /^sha256=[0-9a-f]+$/) {
+        printf "line %d: sha256 must be exactly 64 lowercase hex characters", NR
+        exit 1
+      }
+    }
+    END {
+      if (count == 0) {
+        printf "no table= lines"
+        exit 1
+      }
+    }
+  ' "$file")" || die "invalid $label fingerprint in $file: $reason"
+}
+
 # Pure file comparison, also used internally after generating a
-# fingerprint. Prints one line per differing table (counts and hashes
+# fingerprint. Both files are shape-validated first, then compared
+# exactly. Prints one line per differing table (counts and hashes
 # only) and exits 1 when the two fingerprints differ in any table,
 # including tables present on only one side.
 compare_files() {
@@ -50,11 +103,11 @@ compare_files() {
   actual="$2"
   [ -f "$expected" ] || die "expected fingerprint not found: $expected"
   [ -f "$actual" ] || die "actual fingerprint not found: $actual"
+  validate_fingerprint_file "expected" "$expected"
+  validate_fingerprint_file "actual" "$actual"
   # Only table= lines participate; comments or log noise are ignored.
   exp_sorted="$(grep '^table=' "$expected" | sort || true)"
   act_sorted="$(grep '^table=' "$actual" | sort || true)"
-  [ -n "$exp_sorted" ] || die "expected fingerprint has no table= lines: $expected"
-  [ -n "$act_sorted" ] || die "actual fingerprint has no table= lines: $actual"
   if [ "$exp_sorted" = "$act_sorted" ]; then
     tables="$(printf '%s\n' "$exp_sorted" | wc -l | tr -d ' ')"
     log "fingerprint MATCH tables=$tables"
