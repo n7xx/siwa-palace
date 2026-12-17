@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,16 +9,28 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ALL_LANGUAGES, useI18n, type SiteLang } from "@/lib/i18n";
-import { flagUrl } from "@/lib/flag-assets";
+import { flagUrl, loadFlagUrl } from "@/lib/flag-assets";
 import { useCopy } from "@/lib/site-copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 
 const SUGGESTED: SiteLang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
 
 function Flag({ code }: { code: string }) {
+  const [src, setSrc] = useState(() => flagUrl(code));
+  useEffect(() => {
+    if (src) return;
+    let live = true;
+    void loadFlagUrl(code).then((url) => {
+      if (live) setSrc(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [code, src]);
+  if (!src) return <span className="size-[22px] shrink-0" aria-hidden />;
   return (
     <img
-      src={flagUrl(code)}
+      src={src}
       alt=""
       width={22}
       height={22}

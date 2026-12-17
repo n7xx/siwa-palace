@@ -20,12 +20,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ALL_LANGUAGES, useI18n } from "@/lib/i18n";
-import { flagUrl } from "@/lib/flag-assets";
+import { flagUrl, loadFlagUrl } from "@/lib/flag-assets";
 import { CURRENCIES } from "@/lib/currency";
 import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
-import brandLogo from "@/assets/siwa-logo.webp";
+import brandLogo from "@/assets/siwa-logo-128.webp";
 import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
 import { useTheme } from "@/lib/theme";
 import type { Currency } from "@/lib/types";
@@ -82,8 +82,20 @@ export function LanguageSwitcher() {
   const { lang } = useI18n();
   const c = useCopy();
   const [requested, setRequested] = useState(false);
+  const [extraFlag, setExtraFlag] = useState<string | undefined>(undefined);
   const current =
     ALL_LANGUAGES.find((l) => l.code === lang) ?? ALL_LANGUAGES.find((l) => l.code === "en");
+  const currentFlag = current ? (flagUrl(current.flag) ?? extraFlag) : undefined;
+  useEffect(() => {
+    if (!current || flagUrl(current.flag)) return;
+    let live = true;
+    void loadFlagUrl(current.flag).then((url) => {
+      if (live) setExtraFlag(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [current]);
   const trigger = (
     <Button
       type="button"
@@ -95,9 +107,9 @@ export function LanguageSwitcher() {
       onClick={() => setRequested(true)}
       className="h-11 gap-2 rounded-lg border border-current/25 px-2.5 text-xs text-current hover:bg-current/10 hover:text-current"
     >
-      {current && (
+      {current && currentFlag && (
         <img
-          src={flagUrl(current.flag)}
+          src={currentFlag}
           alt=""
           width={22}
           height={22}
