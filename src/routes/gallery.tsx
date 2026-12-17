@@ -135,6 +135,7 @@ function GalleryPage() {
   const items =
     filter === "all" ? all : all.filter((i) => (filter === "rooms" ? i.room : i.group === filter));
   const hasOwner = all.some((i) => i.group === "property");
+  const hasReferences = all.some((i) => i.group === "reference" && i.room);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
 
   const step = useCallback(
@@ -209,7 +210,7 @@ function GalleryPage() {
             {all.length} · {c("nav.gallery")}
           </p>
         </div>
-        {!hasOwner && (
+        {hasReferences && (
           <p className="mb-8 border-y border-border py-5 text-sm text-muted-foreground">
             {c("room.photoNote")}
           </p>

@@ -28,6 +28,7 @@ import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import brandLogo from "@/assets/siwa-logo-128.webp";
 import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
+import { ROOM_REFERENCE_CREDITS } from "@/lib/room-reference-media";
 import { useTheme } from "@/lib/theme";
 import type { Currency } from "@/lib/types";
 import { listingRecord, useListingCopy } from "@/lib/booking-listing-copy";
@@ -587,7 +588,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           {c("footer.imagery")}
         </p>
         <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
-          {EDITORIAL_CREDITS.join(" · ")}. Resized and converted to WebP.
+          {[...new Set([...EDITORIAL_CREDITS, ...ROOM_REFERENCE_CREDITS])].join(" · ")}. Resized and converted to WebP.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>
