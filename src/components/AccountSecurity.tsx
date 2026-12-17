@@ -119,6 +119,14 @@ export function AccountSecurity() {
     }
   };
 
+  // Failures render in one alert at the top of the panel, far from
+  // the form that failed, so focus moves to the alert itself instead
+  // of staying on the submit button.
+  const fail = (caught: unknown) => {
+    setError(errorText(caught));
+    requestAnimationFrame(() => document.getElementById("security-error")?.focus());
+  };
+
   const startLink = async (event: FormEvent) => {
     event.preventDefault();
     if (!linkProvider || busy) return;
@@ -137,7 +145,7 @@ export function AccountSecurity() {
       window.location.assign(url);
     } catch (caught) {
       setPassword("");
-      setError(errorText(caught));
+      fail(caught);
       setBusy(null);
     }
   };
@@ -152,7 +160,7 @@ export function AccountSecurity() {
       setUnlinkProvider(null);
       await refreshSecurity();
     } catch (caught) {
-      setError(errorText(caught));
+      fail(caught);
     } finally {
       setBusy(null);
     }
@@ -171,7 +179,7 @@ export function AccountSecurity() {
       await refreshIdentity();
     } catch (caught) {
       setPassword("");
-      setError(errorText(caught));
+      fail(caught);
     } finally {
       setBusy(null);
     }
@@ -190,7 +198,7 @@ export function AccountSecurity() {
       await refreshSecurity();
     } catch (caught) {
       setBootstrapToken("");
-      setError(errorText(caught));
+      fail(caught);
     } finally {
       setBusy(null);
     }
@@ -251,8 +259,10 @@ export function AccountSecurity() {
 
       {error && (
         <p
+          id="security-error"
+          tabIndex={-1}
           role="alert"
-          className="mb-6 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-sm leading-relaxed text-destructive"
+          className="mb-6 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-sm leading-relaxed text-destructive outline-none"
         >
           {error}
         </p>
