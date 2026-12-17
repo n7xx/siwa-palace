@@ -27,6 +27,7 @@ import {
   summarize,
   summarizeByPath,
 } from "./load-test.mjs";
+import { median, summarizeReports } from "./lighthouse-summary.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -455,4 +456,35 @@ test("load verdict names per-path failures a fast homepage would hide", () => {
   });
   assert.equal(verdict.pass, false);
   assert.deepEqual(verdict.failures, ["/api/public/rooms p95Ms 9000 > 2000"]);
+});
+
+test("lighthouse gate is median performance strictly above 99", () => {
+  const rep = (p) => ({
+    finalDisplayedUrl: "https://staging.siwapalace.com/",
+    lighthouseVersion: "13.9.0",
+    categories: {
+      performance: { score: p },
+      accessibility: { score: 1 },
+      "best-practices": { score: 1 },
+      seo: { score: 1 },
+    },
+    audits: { "largest-contentful-paint": { numericValue: 1200 } },
+  });
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(summarizeReports([rep(1), rep(0.995), rep(0.98)]).pass, true);
+  // A median of exactly 99 does not clear an above-99 gate, and one
+  // lucky run cannot hide two slower ones.
+  assert.equal(summarizeReports([rep(0.99), rep(0.99), rep(1)]).pass, false);
+  assert.throws(() => summarizeReports([{ categories: {} }]), /missing performance/);
+});
+
+test("lighthouse workflow is manual, staging-only, and pinned", () => {
+  const wf = readFileSync(join(here, "..", "..", ".github", "workflows", "lighthouse.yml"), "utf8");
+  assert.match(wf, /workflow_dispatch:/);
+  assert.doesNotMatch(wf, /^\s+(schedule|push|pull_request):/m);
+  assert.match(wf, /https:\/\/staging\.siwapalace\.com/);
+  assert.doesNotMatch(wf, /https:\/\/(www\.)?siwapalace\.com/);
+  assert.match(wf, /lighthouse@\d+\.\d+\.\d+/);
+  assert.match(wf, /--only-categories=performance,accessibility,best-practices,seo/);
+  assert.match(wf, /lighthouse-summary\.mjs/);
 });
