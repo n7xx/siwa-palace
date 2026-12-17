@@ -134,9 +134,7 @@ test("turnstile: replay pre-check rejects consumed tokens without calling out", 
 
 test("turnstile: future challenge, internal errors, and malformed bodies fail closed", async () => {
   const future = createTurnstileVerifier(turnstileConfig, {
-    fetchFn: siteverify(
-      okBody({ challenge_ts: new Date(Date.now() + 10 * 60_000).toISOString() }),
-    ),
+    fetchFn: siteverify(okBody({ challenge_ts: new Date(Date.now() + 10 *
   });
   assert.deepEqual(await future.verify("tok"), { ok: false, reason: "stale_challenge" });
 
