@@ -50,7 +50,7 @@ export function AuthForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<"name" | "email" | "password", boolean>>
+    Partial<Record<"name" | "email" | "password", boolean | undefined>>
   >({});
   const [sent, setSent] = useState<"confirm" | "reset" | null>(null);
   const changeMode = (value: typeof mode) => {
