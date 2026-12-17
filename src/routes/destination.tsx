@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  destinationJsonLd,
+} from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
@@ -48,7 +53,23 @@ export const Route = createFileRoute("/destination")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: canonicalMetadata("/destination").links,
-    scripts: [breadcrumbJsonLd("/destination", "Siwa Oasis guide")],
+    scripts: [
+      breadcrumbJsonLd("/destination", "Siwa Oasis guide"),
+      destinationJsonLd([
+        { id: "shali", name: "Shali Fortress" },
+        { id: "oracle", name: "Temple of the Oracle" },
+        { id: "mawta", name: "Mountain of the Dead" },
+        { id: "umm", name: "Temple of Umm Ubayda" },
+        { id: "salt", name: "Salt lakes & pools" },
+        { id: "cleopatra", name: "Cleopatra’s Spring" },
+        { id: "fatnas", name: "Fatnas Island" },
+        { id: "dunes", name: "The Great Sand Sea" },
+        { id: "dakrour", name: "Dakrour Mountain" },
+        { id: "reserve", name: "Siwa Protected Area" },
+        { id: "bir", name: "Bir Wahed" },
+        { id: "museum", name: "Siwan House Museum" },
+      ]),
+    ],
   }),
   component: DestinationPage,
 });

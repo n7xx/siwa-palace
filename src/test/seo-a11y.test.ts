@@ -1,11 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { crawlerResponse } from "@/lib/security-headers.server";
+import {
+  crawlerResponse,
+  isIndexableProductionRequest,
+  securityHeaders,
+} from "@/lib/security-headers.server";
 import {
   breadcrumbJsonLd,
   canonicalMetadata,
   canonicalUrl,
+  destinationJsonLd,
   lodgingJsonLd,
+  siteOrigin,
 } from "@/lib/social-metadata";
 import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
 
@@ -31,6 +37,33 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("aggregateRating");
     expect(serialized).not.toContain("priceRange");
     expect(serialized).not.toContain("offers");
+    expect(serialized).not.toContain("makesOffer");
+    expect(serialized).toContain("ReserveAction");
+    expect(graph[1]).not.toHaveProperty("image");
+  });
+
+  it("normalizes www and refuses staging as a canonical origin", () => {
+    expect(siteOrigin("https://www.siwapalace.com/path")).toBe("https://siwapalace.com");
+    expect(siteOrigin("https://staging.siwapalace.com")).toBe("https://siwapalace.com");
+    expect(siteOrigin("http://siwapalace.com")).toBe("https://siwapalace.com");
+  });
+
+  it("publishes breadcrumb and destination item-list structured data", () => {
+    const breadcrumb = JSON.parse(breadcrumbJsonLd("/faq", "FAQ").children) as Record<
+      string,
+      unknown
+    >;
+    expect(breadcrumb["@type"]).toBe("BreadcrumbList");
+    const destination = JSON.parse(
+      destinationJsonLd([
+        { id: "shali", name: "Shali Fortress" },
+        { id: "oracle", name: "Temple of the Oracle" },
+      ]).children,
+    ) as Record<string, unknown>;
+    expect(destination["@type"]).toBe("ItemList");
+    expect(destination["numberOfItems"]).toBe(2);
+    expect(JSON.stringify(destination)).toContain("TouristAttraction");
+    expect(JSON.stringify(destination)).not.toContain("openingHours");
   });
 
   it("publishes breadcrumb structured data on the production origin", () => {
@@ -66,6 +99,7 @@ describe("SEO and AEO metadata", () => {
     // it and ship demo room slugs in the sitemap.
     expect(existsSync("public/robots.txt")).toBe(false);
     expect(existsSync("public/sitemap.xml")).toBe(false);
+    expect(existsSync("public/llms.txt")).toBe(false);
     const stagingRobots = crawlerResponse(
       new Request("https://staging.siwapalace.com/robots.txt"),
       {},
@@ -100,13 +134,48 @@ describe("SEO and AEO metadata", () => {
     }
     expect(sitemap).not.toContain("/admin");
     expect(sitemap).not.toContain("listing-");
+    const stagingLlms = crawlerResponse(new Request("https://staging.siwapalace.com/llms.txt"), {});
+    expect(stagingLlms?.status).toBe(404);
+    expect(stagingLlms?.headers.get("x-robots-tag")).toContain("noindex");
+    const previewRobots = await crawlerResponse(
+      new Request("https://siwa-palace-test.vercel.app/robots.txt"),
+      { APP_ENV: "production" },
+    )?.text();
+    expect(previewRobots).toContain("Disallow: /");
+    expect(
+      crawlerResponse(new Request("https://siwa-palace-test.vercel.app/sitemap.xml"), {
+        APP_ENV: "production",
+      })?.status,
+    ).toBe(404);
+    expect(
+      isIndexableProductionRequest(new Request("https://www.siwapalace.com/"), {
+        APP_ENV: "production",
+      }),
+    ).toBe(true);
+    expect(
+      isIndexableProductionRequest(new Request("https://siwapalace.com/"), {
+        APP_ENV: "staging",
+      }),
+    ).toBe(false);
+    expect(
+      securityHeaders(new Request("https://siwa-palace-test.vercel.app/"), {
+        APP_ENV: "production",
+      }).get("x-robots-tag"),
+    ).toContain("noindex");
+    expect(
+      securityHeaders(new Request("https://siwapalace.com/"), {
+        APP_ENV: "production",
+      }).get("x-robots-tag"),
+    ).toBeNull();
     const manifest = JSON.parse(publicFile("manifest.webmanifest")) as {
       name: string;
       theme_color: string;
     };
     expect(manifest.name).toBe("Siwa Palace");
     expect(manifest.theme_color).toMatch(/^#/);
-    const llms = publicFile("llms.txt");
+    const llms = await crawlerResponse(new Request("https://www.siwapalace.com/llms.txt"), {
+      APP_ENV: "production",
+    })?.text();
     expect(llms).toContain("no payment is taken on the website");
     expect(llms).toContain("https://siwapalace.com/destination");
   });

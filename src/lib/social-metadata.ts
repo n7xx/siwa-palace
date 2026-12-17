@@ -8,7 +8,15 @@ export function siteOrigin(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
   if (siteUrl) {
     try {
       const origin = new URL(siteUrl);
-      if (origin.protocol === "https:") return origin.origin;
+      const hostname = origin.hostname.toLowerCase();
+      if (origin.protocol !== "https:") return FALLBACK_ORIGIN;
+      if (hostname === "staging.siwapalace.com" || hostname.startsWith("staging.")) {
+        return FALLBACK_ORIGIN;
+      }
+      if (hostname === "siwapalace.com" || hostname === "www.siwapalace.com") {
+        return FALLBACK_ORIGIN;
+      }
+      return origin.origin;
     } catch {
       /* An invalid origin must not produce broken crawler tags. */
     }
@@ -74,6 +82,7 @@ export function lodgingJsonLd() {
         "@id": `${origin}/#website`,
         url: `${origin}/`,
         name: "Siwa Palace",
+        publisher: { "@id": `${origin}/#lodging` },
         inLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
       },
       {
@@ -82,7 +91,7 @@ export function lodgingJsonLd() {
         name: "Siwa Palace Ecolodges Houses",
         alternateName: "Siwa Palace Lodge",
         url: `${origin}/`,
-        image: socialImageUrl(),
+        mainEntityOfPage: { "@id": `${origin}/#website` },
         description:
           "An eco-lodge in Siwa Oasis, Egypt, with double and triple rooms, an outdoor pool and a hot spring bath. Stay requests are confirmed directly by the lodge.",
         address: {
@@ -96,10 +105,18 @@ export function lodgingJsonLd() {
           { "@type": "LocationFeatureSpecification", name: "Outdoor pool" },
           { "@type": "LocationFeatureSpecification", name: "Hot spring bath" },
         ],
-        makesOffer: {
-          "@type": "Offer",
-          itemOffered: { "@type": "LodgingReservation", name: "Stay request" },
-          url: `${origin}/book`,
+        potentialAction: {
+          "@type": "ReserveAction",
+          name: "Request a stay",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${origin}/book`,
+            actionPlatform: [
+              "http://schema.org/DesktopWebPlatform",
+              "http://schema.org/MobileWebPlatform",
+            ],
+          },
+          result: { "@type": "LodgingReservation", name: "Stay request" },
         },
       },
     ],
@@ -123,6 +140,35 @@ export function breadcrumbJsonLd(
       position: index + 1,
       name: entry.name,
       item: entry.item,
+    })),
+  });
+}
+
+/**
+ * Destination guide structured data. Places link to their on-page anchors;
+ * no opening hours, admission prices or live access are claimed.
+ */
+export function destinationJsonLd(places: readonly { id: string; name: string }[]) {
+  const origin = siteOrigin();
+  return jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "@id": `${origin}/destination#places`,
+    name: "Twelve places to explore in Siwa Oasis",
+    url: `${origin}/destination`,
+    numberOfItems: places.length,
+    itemListOrder: "https://schema.org/ItemListOrderAscending",
+    itemListElement: places.map((place, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      item: {
+        "@type": "TouristAttraction",
+        "@id": `${origin}/destination#${place.id}`,
+        name: place.name,
+        url: `${origin}/destination#${place.id}`,
+        isPartOf: { "@id": `${origin}/destination#places` },
+        touristType: "Visitors to Siwa Oasis",
+      },
     })),
   });
 }
