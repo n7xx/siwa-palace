@@ -92,6 +92,8 @@ describe("legacy Supabase boundary", () => {
       "routes/_authenticated/route.tsx",
       "lib/store-context.tsx",
       "lib/booking/db.ts",
+      "lib/backend/media.ts",
+      "lib/backend/auth-middleware.ts",
     ];
     for (const path of migrated) {
       const file = files.find((f) => f.path === path);
