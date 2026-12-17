@@ -92,7 +92,7 @@ const MIGRATION_FILE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 export function validateMigrationFiles(files: string[]): string[] {
   const sorted = [...files].sort();
   const seen = new Set<string>();
-  for (const file of sorted) {
+  for (const [index, file] of sorted.entries()) {
     const match = MIGRATION_FILE.exec(file);
     if (!match) {
       throw new Error(`Migration file ${file} does not match NNNN_name.sql; refusing to run`);
@@ -101,6 +101,15 @@ export function validateMigrationFiles(files: string[]): string[] {
       throw new Error(`Duplicate migration prefix ${match[1]}; refusing to run`);
     }
     seen.add(match[1] as string);
+    // Contiguous from 0001: a gap means a migration file was deleted or
+    // renamed after later files shipped, which would silently skip schema
+    // steps on a fresh database while existing databases look fine.
+    const expected = String(index + 1).padStart(4, "0");
+    if (match[1] !== expected) {
+      throw new Error(
+        `Migration sequence gap: expected prefix ${expected}, found ${match[1]} (${file}); refusing to run`,
+      );
+    }
   }
   return sorted;
 }
@@ -141,6 +150,20 @@ export async function runMigrations(
          applied_at timestamptz NOT NULL DEFAULT now()
        )`,
     );
+    // An applied migration missing from disk means this build is older than
+    // the database (or a file was deleted). Running anyway would let new
+    // code start against a schema it does not know; refuse instead.
+    const appliedRows = await client.query<{ name: string }>(
+      "SELECT name FROM schema_migrations ORDER BY name",
+    );
+    const known = new Set(files);
+    for (const row of appliedRows.rows) {
+      if (!known.has(row.name)) {
+        throw new Error(
+          `Database has applied migration ${row.name} that is not in this build; refusing to run`,
+        );
+      }
+    }
     for (const file of files) {
       const sql = await readFile(join(dir, file), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");

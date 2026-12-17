@@ -62,6 +62,22 @@ test("config: pool/timeout/log knobs are bounded and validated", () => {
   assert.throws(() => loadConfig({ ...base, DB_POOL_MAX: "500" }), /DB_POOL_MAX/);
   assert.throws(() => loadConfig({ ...base, DB_STATEMENT_TIMEOUT_MS: "10" }), /STATEMENT/);
   assert.throws(() => loadConfig({ ...base, LOG_LEVEL: "verbose" }), /LOG_LEVEL/);
+  // Timeout layers must nest (statement < query < idle-in-transaction).
+  assert.throws(
+    () => loadConfig({ ...base, DB_STATEMENT_TIMEOUT_MS: "30000" }),
+    /DB_QUERY_TIMEOUT_MS/,
+  );
+  assert.throws(
+    () => loadConfig({ ...base, DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: "20000" }),
+    /DB_IDLE_IN_TRANSACTION_TIMEOUT_MS/,
+  );
+  const nested = loadConfig({
+    ...base,
+    DB_STATEMENT_TIMEOUT_MS: "5000",
+    DB_QUERY_TIMEOUT_MS: "6000",
+    DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: "7000",
+  });
+  assert.equal(nested.dbQueryTimeoutMs, 6_000);
 });
 
 test("migration files: naming and duplicate prefixes are refused", () => {
@@ -71,6 +87,9 @@ test("migration files: naming and duplicate prefixes are refused", () => {
   ]);
   assert.throws(() => validateMigrationFiles(["evil.sql"]), /does not match/);
   assert.throws(() => validateMigrationFiles(["0001_a.sql", "0001_b.sql"]), /Duplicate/);
+  assert.throws(() => validateMigrationFiles(["0002_b.sql"]), /sequence gap/);
+  assert.throws(() => validateMigrationFiles(["0001_a.sql", "0003_c.sql"]), /sequence gap/);
+  assert.deepEqual(validateMigrationFiles([]), []);
 });
 
 test("app boundary: security headers, request id, origin guard, 404", async () => {
