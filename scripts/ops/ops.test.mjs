@@ -41,7 +41,6 @@ test("staging Basic auth is scoped to the staging host", () => {
   assert.equal(stagingAuthorization("not a url", "secret"), undefined);
 });
 
-
 test("load target allowlist refuses production by default", () => {
   assert.equal(isAllowedTarget("https://staging.siwapalace.com"), true);
   assert.equal(isAllowedTarget("http://localhost:3000"), true);
