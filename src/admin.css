@@ -1,0 +1,181 @@
+/* Admin-only stylesheet: utilities scanned from dashboard sources plus
+   the owner-workspace rules. Loaded by the admin layout route only, so
+   public visitors never download dashboard CSS. The public sheet stays
+   the theme source via @reference; preflight is not repeated. */
+@reference "./styles.css";
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./routes/_authenticated/admin*.tsx";
+@source "./components/admin";
+
+/* Owner workspace: clear neutral surfaces and higher-contrast controls. */
+@theme inline {
+  --color-admin-background: var(--admin-background);
+  --color-admin-card: var(--admin-card);
+  --color-admin-muted: var(--admin-muted);
+  --color-admin-border: var(--admin-border);
+}
+:root {
+  --admin-background: oklch(0.965 0.01 258.37);
+  --admin-card: var(--popover);
+  --admin-muted: oklch(0.445 0.04 248.343);
+  --admin-border: oklch(0.81 0.032 258.37);
+}
+.dark {
+  --admin-background: oklch(0.19 0.015 37.184);
+  --admin-card: var(--popover);
+  --admin-muted: var(--brand-mist);
+  --admin-border: oklch(0.4 0.035 248.343);
+}
+.admin-shell {
+  --background: var(--admin-background);
+  --card: var(--admin-card);
+  --muted-foreground: var(--admin-muted);
+  --border: var(--admin-border);
+  --input: var(--admin-border);
+  letter-spacing: 0;
+}
+.admin-content h1 {
+  font-family: var(--font-body);
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 500;
+}
+.admin-content h2 {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.admin-content table {
+  background: var(--card);
+}
+.admin-content th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  text-align: start;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 14px 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.admin-content td {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+.admin-content tbody tr:hover {
+  background: color-mix(in oklab, var(--primary) 4%, var(--card));
+}
+.admin-content table th.text-end {
+  text-align: end;
+}
+.admin-content input:not([type="checkbox"]),
+.admin-content select,
+.admin-content textarea {
+  min-height: 42px;
+  border-radius: 6px;
+  color: var(--foreground);
+}
+.admin-content section {
+  scroll-margin-top: 100px;
+}
+.admin-content section.rounded-md {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.admin-status {
+  display: inline-flex;
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 0.75rem;
+}
+.admin-content [role="dialog"] h2 {
+  font-size: 1.25rem;
+}
+.admin-content [role="dialog"] label {
+  line-height: 1.6;
+}
+.admin-content [role="dialog"] input {
+  margin-top: 4px;
+}
+.admin-sidebar {
+  transition: width 0.18s ease;
+}
+.admin-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.admin-content .admin-card table {
+  background: transparent;
+}
+.admin-content .admin-card th:first-child,
+.admin-content .admin-card td:first-child {
+  padding-inline-start: 20px;
+}
+.admin-content .admin-card th:last-child,
+.admin-content .admin-card td:last-child {
+  padding-inline-end: 20px;
+}
+.admin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+}
+.admin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+  border-radius: 999px;
+}
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-nav-link[data-status="active"] {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.admin-nav-link[data-status="active"] svg {
+  color: var(--primary);
+}
+.admin-nav-link[data-status="active"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: -12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+@keyframes admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.admin-rise {
+  animation: admin-rise 0.35s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-rise {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .admin-content td {
+    padding: 12px;
+  }
+  .admin-content h1 {
+    font-size: 1.5rem;
+  }
+}

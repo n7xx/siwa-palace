@@ -36,8 +36,14 @@ import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { useQueryClient } from "@tanstack/react-query";
 import brandLogo from "@/assets/siwa-logo-128.webp";
+import adminCss from "@/admin.css?url";
 
-export const Route = createFileRoute("/_authenticated/admin")({ component: AdminLayout });
+export const Route = createFileRoute("/_authenticated/admin")({
+  // Dashboard utilities and owner-workspace rules live in their own
+  // sheet so public pages never download them.
+  head: () => ({ links: [{ rel: "stylesheet", href: adminCss }] }),
+  component: AdminLayout,
+});
 const NAV = [
   { to: "/admin", key: "admin.overview", icon: LayoutDashboard, group: "operations", staff: true },
   {
