@@ -97,3 +97,41 @@ admin CRUD writes with audit. All multi-write paths run in one
 transaction on one client with rollback on error; idempotency keys plus
 payload fingerprints make retries safe. The new idle-in-transaction
 timeout is the backstop for a client that dies mid-transaction.
+
+## Follow-up review 2026-12-17 (migration 0009)
+
+Re-audited every query shape in `backend/src/` against migrations 0001 to
+0008 after the availability, maintenance, and email-outbox work landed.
+Verified covered, left alone: availability overlap scans (category/date,
+hold partial-active, block room/date indexes), email outbox claim
+(`status, next_attempt_at` narrows to due rows; only that due set is sorted
+by `created_at`), domain-event replay (`audience, id`), sessions
+(`user_id, expires_at` plus token unique), admin newest-first lists
+(payments, invitations, storage objects, email outbox), audit events (PK
+descending), and all cleanup sweeps. No query-in-loop N+1 and no unbounded
+list endpoint was found; every list still goes through `src/pagination.ts`
+or a hard public cap. The storage sweep deliberately loads all object keys
+and references to decide orphans safely; that scan is unbounded by design,
+admin/maintenance only, and bounded in what it may delete, so it stays.
+
+Gap found and fixed in migration 0009: the staff reservation queue
+(`GET /api/admin/reservations`) orders by `check_in DESC, created_at DESC,
+id DESC`, optionally filtered by one status, and no index provided that
+ordering. Verified on PostgreSQL 18 seeded with 60,000 reservations and the
+pre-0009 index set: the unfiltered shape was a sequential scan plus a full
+sort, and the status-filtered shape an incremental sort over the whole
+status set. Migration 0009 adds `reservations_admin_list_idx`
+(`check_in DESC, created_at DESC, id DESC`) and
+`reservations_status_admin_list_idx` (same ordering led by `status`); both
+shapes then plan as a plain index scan with no sort node. Reservations are
+the table that grows without bound in normal operation, which is why this
+list was worth two ordering indexes at hotel write volume.
+
+Known and deliberately not indexed yet: contact-message queue ordering
+(`created_at DESC, id DESC`, optional status) is only presorted by the
+existing indexes, so it pays an incremental sort over the filtered set;
+admin users list orders by `"user".created_at` with no index. Both tables
+are small and slow-growing next to reservations; revisit with
+`pg_stat_user_indexes` / `pg_stat_statements` evidence from staging instead
+of adding speculative indexes. The NOT VALID constraint validation and the
+staging `idx_scan` check from the first review remain operator steps.
