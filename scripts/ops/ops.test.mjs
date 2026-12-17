@@ -1,7 +1,7 @@
 // Run with: node --test scripts/ops/ops.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -404,6 +404,60 @@ test("restic retention prunes and groups by tags, not timestamped paths", () => 
   assert.match(forget, /--group-by tags\b/);
   assert.match(forget, /--keep-daily 30\b/);
   assert.match(forget, /--keep-weekly 12\b/);
+});
+
+test("backup service is a long-running daily loop with fingerprint in snapshot", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-backup-loop-"));
+  const bin = join(dir, "bin"); mkdirSync(bin);
+  const work = join(dir, "backups"); const storage = join(dir, "storage");
+  const state = join(dir, "state"); mkdirSync(storage);
+  const calls = join(dir, "calls.log");
+  const stub = (name, body) => {
+    const f = join(bin, name);
+    writeFileSync(f, `#!/bin/sh\n${body}\n`); chmodSync(f, 0o755);
+  };
+  stub("pg_dump", 'while [ $# -gt 0 ]; do [ "$1" = "-f" ] && { shift; printf dump > "$1"; }; shift; done');
+  stub("restic", `printf '%s\\n' "$*" >> "${calls}"; [ "$1" = backup ] && [ -n "\${RESTIC_FAIL:-}" ] && exit 1; exit 0`);
+  const fingerprint = join(dir, "fp.sh");
+  writeFileSync(fingerprint, `#!/bin/sh\nprintf 'table=rooms rows=1 sha256=${"a".repeat(64)}\\n'\n`);
+  const env = {
+    ...process.env, PATH: `${bin}:${process.env.PATH}`,
+    POSTGRES_DB: "siwa_staging", PGPASSWORD: "x", AWS_ACCESS_KEY_ID: "x",
+    AWS_SECRET_ACCESS_KEY: "x", RESTIC_PASSWORD: "x", RESTIC_REPOSITORY: "s3:x",
+    BACKUP_RUN_ONCE: "1", BACKUP_WORK_DIR: work, STORAGE_DIR: storage,
+    MONITOR_STATE_DIR: state, FINGERPRINT_SCRIPT: fingerprint,
+  };
+  const script = join(here, "backup-restic.sh");
+  const ok = spawnSync("sh", [script], { env, encoding: "utf8" });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /BACKUP_OK .*fingerprint=included/);
+  const log = readFileSync(calls, "utf8");
+  const backupLine = log.split("\n").find((l) => l.startsWith("backup "));
+  assert.match(backupLine, /\.dump .*\.fingerprint\.txt /);
+  assert.ok(backupLine.endsWith(storage));
+  assert.ok(existsSync(join(state, "backup-success.txt")));
+  assert.deepEqual(readdirSync(work), []);
+  // A failed upload must fail the run and must not refresh heartbeat.
+  const before = readFileSync(join(state, "backup-success.txt"), "utf8");
+  const bad = spawnSync("sh", [script], { env: { ...env, RESTIC_FAIL: "1" }, encoding: "utf8" });
+  assert.notEqual(bad.status, 0);
+  assert.equal(readFileSync(join(state, "backup-success.txt"), "utf8"), before);
+  assert.deepEqual(readdirSync(work), []);
+  // Loop + compose guards: daily schedule, hourly retry, stale-heartbeat
+  // startup run, prompt SIGTERM, restart policy, fingerprint mount.
+  const src = readFileSync(script, "utf8");
+  assert.match(src, /while :; do/);
+  assert.match(src, /03:15:00/);
+  assert.match(src, /heartbeat missing or older than 26h/);
+  assert.match(src, /retrying in 3600s/);
+  assert.match(src, /trap .*TERM INT/);
+  for (const name of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
+    const compose = readFileSync(join(here, "..", "..", name), "utf8");
+    const backup = compose.split("\n  backup:")[1];
+    assert.match(backup, /restart: unless-stopped/);
+    assert.doesNotMatch(backup.split("\nnetworks:")[0], /profiles:/);
+    assert.match(backup, /db-fingerprint\.sh:\/ops\/db-fingerprint\.sh:ro/);
+  }
 });
 
 test("backup heartbeat alerts after 26 hours", () => {
