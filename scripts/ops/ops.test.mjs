@@ -230,8 +230,7 @@ test("restore RTO drill guards the target and tolerates restic ownership failure
   };
   const script = join(here, "restore-rto-drill.sh");
   assert.ok(existsSync(script), "restore-rto-drill.sh must exist");
-  const run = (extra) =>
-    spawnSync("sh", [script], { env: { ...env, ...extra }, encoding: "utf8" });
+  const run = (extra) => spawnSync("sh", [script], { env: { ...env, ...extra }, encoding: "utf8" });
 
   // A non-drill target fails closed before restic is even called.
   const refused = run({ DRILL_DATABASE: "siwa_production" });
