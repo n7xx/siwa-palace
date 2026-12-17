@@ -498,7 +498,7 @@ test("production compose is isolated, indexable-env, and fail-closed", () => {
   assert.doesNotMatch(prod, /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/);
   assert.match(prod, /HEALTH_URLS:.*https:\/\/siwapalace\.com\//);
   assert.match(prod, /BACKUP_TAG: siwa-palace-production/);
-  for (const vol of ["db-data","storage-data","backup-data","monitor-state"]) {
+  for (const vol of ["db-data", "storage-data", "backup-data", "monitor-state"]) {
     assert.match(prod, new RegExp(`name: siwa-palace-production-${vol}`));
     assert.doesNotMatch(prod, new RegExp(`name: siwa-palace-staging-${vol}`));
   }
