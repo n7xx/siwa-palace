@@ -93,11 +93,34 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       `SELECT count(*)::text AS count FROM reservations WHERE guest_user_id = $1`,
       [identity.userId],
     );
+    // Payment summary mirrors src/lib/booking/finance.ts: only settled
+    // movements count (succeeded payments minus completed refunds, in
+    // base currency), and outstanding applies to active bookings only.
+    // Aggregated in one lateral join so the list stays a single query.
     const rows = await ctx.pool.query(
-      `SELECT id, reference, category_id, check_in, check_out, nights, rooms,
-              adults, children, status, price, created_at
-         FROM reservations WHERE guest_user_id = $1
-        ORDER BY check_in DESC, id DESC LIMIT $2 OFFSET $3`,
+      `SELECT r.id, r.reference, r.category_id, r.check_in, r.check_out,
+              r.nights, r.rooms, r.adults, r.children, r.status, r.price,
+              r.rate_plan_snapshot, r.created_at,
+              jsonb_build_object(
+                'collectedMinor', pay.collected,
+                'refundedMinor', pay.refunded,
+                'netMinor', pay.collected - pay.refunded,
+                'outstandingMinor',
+                  CASE WHEN r.status IN ('pending', 'awaiting_payment', 'confirmed')
+                       THEN GREATEST(0, COALESCE((r.price->>'totalMinor')::bigint, 0)
+                                         - (pay.collected - pay.refunded))
+                       ELSE 0 END
+              ) AS payment
+         FROM reservations r
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(sum(base_amount_minor) FILTER
+                    (WHERE kind = 'payment' AND status = 'succeeded'), 0)::bigint AS collected,
+                  COALESCE(sum(base_amount_minor) FILTER
+                    (WHERE kind = 'refund' AND status = 'refund_completed'), 0)::bigint AS refunded
+             FROM payments WHERE reservation_id = r.id
+         ) pay ON true
+        WHERE r.guest_user_id = $1
+        ORDER BY r.check_in DESC, r.id DESC LIMIT $2 OFFSET $3`,
       [identity.userId, limit, offset],
     );
     const totalCount = Number(total.rows[0]?.count ?? 0);

@@ -270,6 +270,14 @@ export interface ApiMyReservation {
   children: number;
   status: string;
   price: unknown;
+  rate_plan_snapshot: unknown;
+  /** Settled-money summary from the backend; null on older backends. */
+  payment: {
+    collectedMinor: number;
+    refundedMinor: number;
+    netMinor: number;
+    outstandingMinor: number;
+  } | null;
   created_at: string;
 }
 
@@ -290,6 +298,15 @@ export async function apiMyReservations(): Promise<ApiMyReservation[]> {
       children: Number(row["children"]) || 0,
       status: requireString(row, "status"),
       price: row["price"],
+      rate_plan_snapshot: row["rate_plan_snapshot"] ?? null,
+      payment: isRecord(row["payment"])
+        ? {
+            collectedMinor: Number(row["payment"]["collectedMinor"]) || 0,
+            refundedMinor: Number(row["payment"]["refundedMinor"]) || 0,
+            netMinor: Number(row["payment"]["netMinor"]) || 0,
+            outstandingMinor: Number(row["payment"]["outstandingMinor"]) || 0,
+          }
+        : null,
       created_at: optionalString(row, "created_at"),
     };
   });

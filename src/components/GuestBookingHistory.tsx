@@ -24,7 +24,7 @@ import type { L7, Reservation } from "@/lib/booking/types";
 interface HistoryView {
   reservation: Reservation;
   category: { id: string; name: L7; photo: string } | null;
-  /** Null on the independent API, whose contract has no payments yet. */
+  /** Null only when the backend sent no payment summary. */
   payment: { state: string; outstandingMinor: number } | null;
 }
 
@@ -51,7 +51,12 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
                     .find((photo) => photo.url && !photo.isPlaceholder)?.url ?? "",
               }
             : null,
-          payment: null,
+          payment: row.payment
+            ? {
+                state: row.payment.outstandingMinor > 0 ? "outstanding" : "paid",
+                outstandingMinor: row.payment.outstandingMinor,
+              }
+            : null,
         };
       });
     },
