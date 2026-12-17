@@ -615,6 +615,6 @@ test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () =
     );
     // Secret minimization: exactly one service (backend) gets the signing
     // secret; web/monitor/backup must not.
-    assert.equal(compose.match(/RESEND_WEBHOOK_SECRET:/g)?.length, 1, file);
+    assert.equal(compose.match(/^ {6}RESEND_WEBHOOK_SECRET:/gm)?.length, 1, file);
   }
 });
