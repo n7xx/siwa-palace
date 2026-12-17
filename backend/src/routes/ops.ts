@@ -41,6 +41,7 @@ const previewSchema = z
         "dates_changed",
         "staff_new_booking",
         "staff_new_message",
+        "payment_received",
       ])
       .default("confirmed"),
   })
@@ -152,6 +153,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
         rooms: 1,
         status: parsed.data.kind,
         total_minor: 450000,
+        paid_minor: 450000,
+        balance_minor: 0,
+        payment_method: "Card",
         old_total_minor: 420000,
         currency: "EGP",
         source: "website",

@@ -47,6 +47,9 @@ export interface BrandedEmailContent {
   paragraphs: string[];
   /** Optional Arabic paragraph rendered RTL under the English copy. */
   arabicParagraph?: string;
+  arabicTitle?: string;
+  statusLabel?: string;
+  nextSteps?: string[];
   details?: EmailDetail[];
   cta?: { label: string; url: string };
   /** Small print under the CTA, e.g. link expiry / ignore-if-unexpected. */
@@ -55,6 +58,13 @@ export interface BrandedEmailContent {
   siteUrl?: string;
 }
 
+const ARABIC_LABELS: Record<string,string> = {
+  "Booking reference":"رقم الحجز", Room:"الغرفة", Guest:"الضيف", "Check-in":"تسجيل الوصول",
+  "Check-out":"تسجيل المغادرة", Nights:"عدد الليالي", Guests:"عدد الضيوف", Status:"الحالة",
+  Total:"الإجمالي", "Amount paid":"المبلغ المدفوع", "Balance due":"المتبقي", "Payment method":"طريقة الدفع",
+  "Previous dates":"التواريخ السابقة", "Previous total":"الإجمالي السابق", Source:"المصدر",
+  Role:"الصلاحية", "Invitation expires":"انتهاء الدعوة", From:"من", Subject:"الموضوع",
+};
 const safeSiteUrl = (value?: string): string => {
   if (!value) return "https://siwapalace.com";
   try {
@@ -88,7 +98,9 @@ export function brandedEmailText(content: BrandedEmailContent): string {
     "",
     ...content.paragraphs.flatMap((paragraph) => [paragraph, ""]),
   ];
+  if (content.arabicTitle) lines.push(content.arabicTitle);
   if (content.arabicParagraph) lines.push(content.arabicParagraph, "");
+  if (content.nextSteps?.length) lines.push("What happens next:", ...content.nextSteps.map((s,i)=>`${i+1}. ${s}`), "");
   for (const detail of content.details ?? []) {
     if (detail.value) lines.push(`${detail.label}: ${detail.value}`);
   }
@@ -117,13 +129,16 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
     )
     .join("");
   const arabic = content.arabicParagraph
-    ? `<p dir="rtl" lang="ar" style="margin:0 0 20px;padding:14px 16px;background:${b.paper};border-right:3px solid ${b.terracotta};border-radius:6px;font-size:15px;line-height:1.8;color:${b.ink};text-align:right">${escapeEmailHtml(content.arabicParagraph)}</p>`
+    ? `<div dir="rtl" lang="ar" style="margin:0 0 24px;padding:20px 22px;background:${b.paper};border:1px solid ${b.line};border-right:4px solid ${b.terracotta};border-radius:12px;text-align:right">
+        ${content.arabicTitle ? `<div style="margin:0 0 8px;font-size:21px;line-height:1.5;font-weight:700;color:${b.earth}">${escapeEmailHtml(content.arabicTitle)}</div>` : ""}
+        <p style="margin:0;font-size:15px;line-height:1.9;color:${b.ink}">${escapeEmailHtml(content.arabicParagraph)}</p>
+      </div>`
     : "";
   const detailRows = details
     .map(
       (detail, index) => `<tr>
-        <td style="padding:11px 16px;${index ? `border-top:1px solid ${b.line};` : ""}font-size:12px;line-height:1.45;letter-spacing:.08em;text-transform:uppercase;color:${b.muted};vertical-align:top;width:42%">${escapeEmailHtml(detail.label)}</td>
-        <td ${detail.rtl ? 'dir="rtl" lang="ar"' : ""} style="padding:11px 16px;${index ? `border-top:1px solid ${b.line};` : ""}font-size:15px;line-height:1.5;font-weight:700;color:${b.earth};vertical-align:top;word-break:break-word">${escapeEmailHtml(detail.value)}</td>
+        <td style="padding:13px 18px;${index ? `border-top:1px solid ${b.line};` : ""}font-size:13px;line-height:1.55;color:${b.muted};vertical-align:top;width:44%">${escapeEmailHtml(detail.label)}${ARABIC_LABELS[detail.label] ? `<br><span dir="rtl" lang="ar" style="font-size:13px">${ARABIC_LABELS[detail.label]}</span>` : ""}</td>
+        <td ${detail.rtl ? 'dir="rtl" lang="ar"' : ""} style="padding:13px 18px;${index ? `border-top:1px solid ${b.line};` : ""}font-size:15px;line-height:1.5;font-weight:700;color:${b.earth};vertical-align:top;word-break:break-word">${escapeEmailHtml(detail.value)}</td>
       </tr>`,
     )
     .join("");
@@ -136,6 +151,11 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
           <a href="${escapeEmailHtml(ctaUrl)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;line-height:1;color:${b.white};text-decoration:none;border-radius:999px">${escapeEmailHtml(content.cta.label)} &nbsp;→</a>
         </td></tr></table>`
       : "";
+  const nextSteps = content.nextSteps?.length
+    ? `<div style="margin:0 0 22px;padding:18px 20px;background:#F4F8FB;border:1px solid ${b.mist};border-radius:12px">
+        <div style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:${b.sky}">What happens next · الخطوات التالية</div>
+        ${content.nextSteps.map((step,i)=>`<p style="margin:0 0 8px;font-size:14px;line-height:1.65;color:${b.ink}"><strong style="color:${b.rust}">${i+1}.</strong> ${escapeEmailHtml(step)}</p>`).join("")}
+      </div>` : "";
   const note = content.note
     ? `<p style="margin:0;font-size:13px;line-height:1.65;color:${b.muted}">${escapeEmailHtml(content.note)}</p>`
     : "";
@@ -162,25 +182,19 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${b.sand}">
 <tr><td class="siwa-shell" align="center" style="padding:32px 16px">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" class="siwa-card" style="width:100%;max-width:640px;background:${b.white};border:1px solid ${b.line};border-radius:18px;overflow:hidden">
-  <tr><td style="height:6px;background:${b.sky};font-size:0;line-height:0">&nbsp;</td></tr>
-  <tr>
-    <td class="siwa-pad" style="padding:30px 40px 26px;background:${b.earth};color:${b.white}">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-        <td style="vertical-align:middle">
-          <div style="font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:34px;line-height:1.05;font-weight:600;letter-spacing:.02em">${escapeEmailHtml(senderName)}</div>
-          <div style="margin-top:7px;font-size:11px;line-height:1.5;letter-spacing:.24em;text-transform:uppercase;color:${b.mist}">Siwa Oasis · Egypt</div>
-        </td>
-        <td align="right" style="vertical-align:middle;font-size:22px;letter-spacing:.35em;color:${b.terracotta}">◆◆◆</td>
-      </tr></table>
-    </td>
-  </tr>
+  <tr><td style="background:#2E3438;text-align:center;padding:26px 24px 22px">
+    <img src="${escapeEmailHtml(siteUrl)}/email-logo.jpg" width="168" height="168" alt="Siwa Palace Ecolodges Houses logo" style="display:block;margin:0 auto;width:168px;height:168px;border-radius:50%">
+    <div style="margin-top:14px;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:${b.mist}">Siwa Oasis · Egypt · واحة سيوة</div>
+  </td></tr>
+  <tr><td><img src="${escapeEmailHtml(siteUrl)}/og-image.jpg" width="640" alt="Siwa Oasis" style="display:block;width:100%;max-width:640px;height:auto"></td></tr>
   <tr>
     <td class="siwa-pad" style="padding:36px 40px 34px">
-      <div style="margin:0 0 12px;font-size:11px;font-weight:700;line-height:1.5;letter-spacing:.22em;text-transform:uppercase;color:${b.terracotta}">${escapeEmailHtml(content.eyebrow)}</div>
+      <div style="margin:0 0 14px"><span style="display:inline-block;padding:7px 13px;border-radius:999px;background:#F7E8D8;color:${b.rust};font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase">${escapeEmailHtml(content.statusLabel || content.eyebrow)}</span></div>
       <h1 class="siwa-title" style="margin:0 0 20px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:38px;line-height:1.12;font-weight:600;color:${b.earth}">${escapeEmailHtml(content.title)}</h1>
       ${paragraphs}
       ${arabic}
       ${detailsTable}
+      ${nextSteps}
       ${cta}
       ${note}
     </td>

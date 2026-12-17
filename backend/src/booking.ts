@@ -606,6 +606,7 @@ export interface ReservationEmailFacts {
   totalMinor: unknown;
   currency: string;
   source: string;
+  language?: string;
   /** Set only for dates_changed intents (old stay the guest was told). */
   oldCheckIn?: string;
   oldCheckOut?: string;
@@ -643,6 +644,7 @@ export async function enqueueReservationEmails(
     children: facts.children,
     rooms: facts.rooms,
     status: facts.status,
+    locale: facts.language ?? "en",
     total_minor: facts.totalMinor,
     currency: facts.currency,
     ...(kind === "dates_changed"
@@ -922,6 +924,7 @@ export async function releaseHold(
 export interface CreateReservationInput extends StayInput {
   clientRequestId: string;
   guest: GuestInput;
+  language?: string;
   source: "website" | "staff";
   status: "pending" | "confirmed";
   roomId: string | null;
@@ -1196,6 +1199,7 @@ export async function createReservation(
         [input.holdId, reservation.id],
       );
     }
+    await client.query(`UPDATE reservations SET guest_language = $2 WHERE id = $1`, [reservation.id, input.language ?? "en"]);
     await audit(client, input.actorId ?? input.guestUserId, "reservation.created", reservation.id, {
       reference: reservation.reference,
       source: input.source,
@@ -1221,6 +1225,7 @@ export async function createReservation(
         totalMinor: price.totalMinor,
         currency: price.currency,
         source: input.source,
+        language: input.language ?? "en",
       },
       { staffAlert: true },
     );
