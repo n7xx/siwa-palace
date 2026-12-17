@@ -41,6 +41,10 @@ built.app.log.info(
     turnstileConfigured: Boolean(built.turnstile),
     emailProvider: built.emailOutbox.status().provider,
     emailDispatchConfigured: built.emailOutbox.status().configured,
+    // Boolean only: proves RESEND_WEBHOOK_SECRET reached the backend
+    // container (a stale Dokploy compose patch or a duplicate empty env
+    // line shows up here as false) without ever logging the secret.
+    resendWebhookConfigured: Boolean(config.email?.resendWebhookSecret),
     storageSweepDeleteEnabled: built.storage.sweepDeleteEnabled,
     maintenanceEnabled: built.maintenanceWorker.status().enabled,
   },

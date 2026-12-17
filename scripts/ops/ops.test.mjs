@@ -618,3 +618,19 @@ test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () =
     assert.equal(compose.match(/^ {6}RESEND_WEBHOOK_SECRET:/gm)?.length, 1, file);
   }
 });
+
+test("webhook secret reachability is provable and Dokploy patch override is banned", () => {
+  const root = join(here, "..", "..");
+  const server = readFileSync(join(root, "backend", "src", "server.ts"), "utf8");
+  // Boot log proves the env reached the backend container, boolean only.
+  assert.match(server, /resendWebhookConfigured: Boolean\(config\.email\?\.resendWebhookSecret\)/);
+  assert.doesNotMatch(server, /resendWebhookSecret[^)]*log|log[^)]*resendWebhookSecret(?!Configured)/);
+  const docs = readFileSync(join(root, "docs", "staging-dokploy.md"), "utf8");
+  assert.match(docs, /Remove any Dokploy compose patch\/override/);
+  assert.match(docs, /exactly one `RESEND_WEBHOOK_SECRET` line/);
+  assert.match(docs, /resendWebhookConfigured: true/);
+  // No committed compose override may shadow the repository stack.
+  for (const name of ["docker-compose.override.yml", "compose.override.yml"]) {
+    assert.throws(() => readFileSync(join(root, name), "utf8"), /ENOENT/, name);
+  }
+});
