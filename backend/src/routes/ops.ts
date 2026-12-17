@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { EmailOutboxError, type EmailOutboxDispatcher } from "../email.js";
 import { consumeRateLimit, deny, requireAdmin } from "../identity.js";
+import type { MaintenanceWorker } from "../maintenance.js";
 import { StorageError } from "../storage.js";
 import type { RouteContext } from "./context.js";
 
@@ -9,6 +10,8 @@ export interface OpsRouteContext extends RouteContext {
   emailOutbox: EmailOutboxDispatcher;
   /** True when a Turnstile verifier (config or injected) guards public forms. */
   turnstileConfigured: boolean;
+  /** Opt-in maintenance scheduler; status is counts/config only, no PII. */
+  maintenance: MaintenanceWorker;
 }
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -77,6 +80,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
         orphanMinAgeHours: ctx.config.storageOrphanMinAgeHours ?? 24,
         unreferencedRetentionDays: ctx.config.storageUnreferencedRetentionDays ?? 30,
       },
+      maintenance: ctx.maintenance.status(),
     };
   });
 

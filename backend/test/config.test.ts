@@ -146,3 +146,69 @@ test("config: email worker defaults and bounds", () => {
   assert.throws(() => loadConfig({ ...base, EMAIL_WORKER_INTERVAL_MS: "999" }), /between/);
   assert.throws(() => loadConfig({ ...base, EMAIL_WORKER_BATCH_SIZE: "101" }), /between/);
 });
+
+test("config: maintenance scheduler is disabled by default with bounded defaults", () => {
+  const config = loadConfig({ ...base });
+  assert.equal(config.maintenance?.enabled, false);
+  assert.equal(config.maintenance?.intervalMs, 21_600_000);
+  assert.equal(config.maintenance?.domainEventRetentionDays, 30);
+  assert.equal(config.maintenance?.domainEventBatchSize, 1000);
+  assert.equal(config.maintenance?.domainEventMaxBatchesPerTick, 10);
+  assert.equal(config.maintenance?.storageSweepEnabled, true);
+  assert.equal(config.maintenance?.storageSweepLimit, 100);
+  // Empty strings (staging compose pass-through) keep the disabled default.
+  const empty = loadConfig({
+    ...base,
+    MAINTENANCE_ENABLED: "",
+    MAINTENANCE_INTERVAL_MS: "",
+    MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS: "",
+    MAINTENANCE_STORAGE_SWEEP_ENABLED: "",
+  });
+  assert.equal(empty.maintenance?.enabled, false);
+});
+
+test("config: maintenance knobs are validated and bounded", () => {
+  assert.throws(() => loadConfig({ ...base, MAINTENANCE_ENABLED: "yes" }), /true/);
+  assert.throws(
+    () => loadConfig({ ...base, MAINTENANCE_STORAGE_SWEEP_ENABLED: "yes" }),
+    /MAINTENANCE_STORAGE_SWEEP_ENABLED/,
+  );
+  assert.throws(() => loadConfig({ ...base, MAINTENANCE_INTERVAL_MS: "59999" }), /between/);
+  assert.throws(() => loadConfig({ ...base, MAINTENANCE_INTERVAL_MS: "604800001" }), /between/);
+  assert.throws(
+    () => loadConfig({ ...base, MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS: "6" }),
+    /between/,
+    "retention floor protects SSE replay",
+  );
+  assert.throws(
+    () => loadConfig({ ...base, MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS: "3651" }),
+    /between/,
+  );
+  assert.throws(() => loadConfig({ ...base, MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE: "0" }), /between/);
+  assert.throws(
+    () => loadConfig({ ...base, MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE: "10001" }),
+    /between/,
+  );
+  assert.throws(
+    () => loadConfig({ ...base, MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES: "101" }),
+    /between/,
+  );
+  assert.throws(() => loadConfig({ ...base, MAINTENANCE_STORAGE_SWEEP_LIMIT: "501" }), /between/);
+  const config = loadConfig({
+    ...base,
+    MAINTENANCE_ENABLED: "true",
+    MAINTENANCE_INTERVAL_MS: "3600000",
+    MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS: "14",
+    MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE: "500",
+    MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES: "4",
+    MAINTENANCE_STORAGE_SWEEP_ENABLED: "false",
+    MAINTENANCE_STORAGE_SWEEP_LIMIT: "50",
+  });
+  assert.equal(config.maintenance?.enabled, true);
+  assert.equal(config.maintenance?.intervalMs, 3_600_000);
+  assert.equal(config.maintenance?.domainEventRetentionDays, 14);
+  assert.equal(config.maintenance?.domainEventBatchSize, 500);
+  assert.equal(config.maintenance?.domainEventMaxBatchesPerTick, 4);
+  assert.equal(config.maintenance?.storageSweepEnabled, false);
+  assert.equal(config.maintenance?.storageSweepLimit, 50);
+});

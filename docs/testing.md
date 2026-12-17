@@ -10,15 +10,16 @@ external database via `TEST_DATABASE_URL` / `TEST_BOOKING_DATABASE_URL`).
 No mocks for the database: migrations, constraints, triggers, roles, and
 concurrency are exercised for real.
 
-| File                                            | Covers                                                                                                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `test/backend.test.ts`                          | health/readiness, origin guard, public projections, auth lifecycle, bootstrap/invitations, guards                                                |
-| `test/booking.test.ts`                          | quote/availability, holds, idempotent creation, oversell concurrency, cancel rules, staff queues pagination                                      |
-| `test/booking-unit.test.ts`                     | pricing, seasonal rates, fingerprints, transitions                                                                                               |
-| `test/platform.test.ts`                         | admin CRUD, dashboard authorization, payments ledger rules, storage, SSE, DB roles                                                               |
-| `test/ops.test.ts` / `ops-unit.test.ts`         | email outbox, Turnstile wiring, storage sweep, Resend adapter                                                                                    |
-| `test/config.test.ts` / `u15a-blockers.test.ts` | fail-closed config, staging Turnstile dummy rules, validation details                                                                            |
-| `test/hardening.test.ts`                        | pagination bounds, pool/timeout config, migration-file validation, security headers, request-id, 413, readyz timeout, SSE cap, graceful shutdown |
+| File                                                    | Covers                                                                                                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test/backend.test.ts`                                  | health/readiness, origin guard, public projections, auth lifecycle, bootstrap/invitations, guards                                                |
+| `test/booking.test.ts`                                  | quote/availability, holds, idempotent creation, oversell concurrency, cancel rules, staff queues pagination                                      |
+| `test/booking-unit.test.ts`                             | pricing, seasonal rates, fingerprints, transitions                                                                                               |
+| `test/platform.test.ts`                                 | admin CRUD, dashboard authorization, payments ledger rules, storage, SSE, DB roles                                                               |
+| `test/ops.test.ts` / `ops-unit.test.ts`                 | email outbox, Turnstile wiring, storage sweep, Resend adapter                                                                                    |
+| `test/maintenance.test.ts` / `maintenance-unit.test.ts` | opt-in maintenance scheduler: bounded domain_events pruning, advisory lock, dry-run sweep, runtime role limits                                   |
+| `test/config.test.ts` / `u15a-blockers.test.ts`         | fail-closed config, staging Turnstile dummy rules, validation details                                                                            |
+| `test/hardening.test.ts`                                | pagination bounds, pool/timeout config, migration-file validation, security headers, request-id, 413, readyz timeout, SSE cap, graceful shutdown |
 
 Frontend (`bun run test`): Vitest suite for components, booking logic,
 and the API client contracts.

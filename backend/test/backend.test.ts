@@ -108,10 +108,11 @@ before(async () => {
     "0005_storage_events_roles.sql",
     "0006_u15a_inventory_validation.sql",
     "0007_query_indexes.sql",
+    "0008_maintenance_pruning.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 7);
+  assert.equal(second.alreadyApplied.length, 8);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -233,7 +234,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 7);
+  assert.equal(r.json.migrationsApplied, 8);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(

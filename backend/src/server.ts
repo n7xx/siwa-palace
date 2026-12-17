@@ -32,18 +32,23 @@ await built.storage.init().catch(() => {
 });
 
 // Ops posture at boot (booleans/names only, never secret values). The
-// email outbox worker is the automatic consumer for booking/contact rows;
-// storage sweep remains an explicit admin action.
+// email outbox worker is the automatic consumer for booking/contact rows.
+// The maintenance scheduler (domain_events pruning + storage sweep) is
+// opt-in: it starts only when MAINTENANCE_ENABLED=true, and its storage
+// sweep stays dry-run unless STORAGE_SWEEP_DELETE_ENABLED is also true.
 built.app.log.info(
   {
     turnstileConfigured: Boolean(built.turnstile),
     emailProvider: built.emailOutbox.status().provider,
     emailDispatchConfigured: built.emailOutbox.status().configured,
     storageSweepDeleteEnabled: built.storage.sweepDeleteEnabled,
+    maintenanceEnabled: built.maintenanceWorker.status().enabled,
   },
   "ops configuration",
 );
 
 const emailWorkerStarted = config.email?.workerEnabled !== false && built.emailWorker.start();
 built.app.log.info({ emailWorkerStarted }, "email outbox worker");
+const maintenanceWorkerStarted = built.maintenanceWorker.start();
+built.app.log.info({ maintenanceWorkerStarted }, "maintenance worker");
 await built.app.listen({ host: config.host, port: config.port });

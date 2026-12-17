@@ -58,6 +58,30 @@ export interface EmailConfig {
   workerBatchSize?: number;
 }
 
+export interface MaintenanceConfig {
+  /**
+   * Master switch for the scheduled maintenance worker (domain_events
+   * pruning + storage sweep). Default false: nothing runs on a timer
+   * until an operator explicitly enables it (owner gate).
+   */
+  enabled: boolean;
+  /** Delay between maintenance ticks; also the delay before the first. */
+  intervalMs: number;
+  /** Days a domain_events row is kept for SSE replay before pruning. */
+  domainEventRetentionDays: number;
+  /** Maximum domain_events rows deleted per prune batch. */
+  domainEventBatchSize: number;
+  /** Maximum prune batches per tick, so one tick's work stays bounded. */
+  domainEventMaxBatchesPerTick: number;
+  /**
+   * Include the storage sweep in each tick. Defaults to true, but the
+   * sweep stays dry-run unless STORAGE_SWEEP_DELETE_ENABLED is also true.
+   */
+  storageSweepEnabled: boolean;
+  /** Per-category candidate cap for the scheduled storage sweep. */
+  storageSweepLimit: number;
+}
+
 export interface BackendConfig {
   databaseUrl: string;
   authSecret: string;
@@ -97,6 +121,8 @@ export interface BackendConfig {
   dbIdleInTransactionTimeoutMs?: number;
   /** Pino log level (LOG_LEVEL). */
   logLevel?: string;
+  /** Scheduled maintenance worker; disabled unless explicitly enabled. */
+  maintenance?: MaintenanceConfig;
 }
 
 export interface MigrationConfig {
@@ -270,6 +296,48 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   };
 }
 
+/**
+ * Scheduled maintenance is opt-in and bounded on every axis. Empty env
+ * (current staging) yields a disabled worker, so deploying this code
+ * changes no runtime behavior until an operator sets MAINTENANCE_ENABLED.
+ * The retention floor of 7 days protects SSE Last-Event-ID replay; the
+ * prune function in migration 0008 enforces the same bounds in SQL, so a
+ * misconfigured caller cannot prune recent events or delete unboundedly.
+ */
+function maintenanceConfig(env: NodeJS.ProcessEnv): MaintenanceConfig {
+  const sweepRaw = env.MAINTENANCE_STORAGE_SWEEP_ENABLED?.trim().toLowerCase();
+  if (sweepRaw && sweepRaw !== "true" && sweepRaw !== "false") {
+    throw new Error('MAINTENANCE_STORAGE_SWEEP_ENABLED must be "true" or "false"');
+  }
+  return {
+    enabled: optionalBoolean(env, "MAINTENANCE_ENABLED"),
+    intervalMs: boundedInteger(env, "MAINTENANCE_INTERVAL_MS", 21_600_000, 60_000, 604_800_000),
+    domainEventRetentionDays: boundedInteger(
+      env,
+      "MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS",
+      30,
+      7,
+      3650,
+    ),
+    domainEventBatchSize: boundedInteger(
+      env,
+      "MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE",
+      1000,
+      1,
+      10_000,
+    ),
+    domainEventMaxBatchesPerTick: boundedInteger(
+      env,
+      "MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES",
+      10,
+      1,
+      100,
+    ),
+    storageSweepEnabled: sweepRaw !== "false",
+    storageSweepLimit: boundedInteger(env, "MAINTENANCE_STORAGE_SWEEP_LIMIT", 100, 1, 500),
+  };
+}
+
 const LOG_LEVELS = new Set(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
 
 function logLevelConfig(env: NodeJS.ProcessEnv): string {
@@ -369,6 +437,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
       300_000,
     ),
     logLevel: logLevelConfig(env),
+    maintenance: maintenanceConfig(env),
   };
 }
 

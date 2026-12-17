@@ -67,13 +67,29 @@ whose files are gone.
 
 - Email outbox: `GET /api/admin/ops/status`,
   `GET /api/admin/ops/email-outbox`, `POST .../flush`,
-  `POST .../:id/retry`. No background scheduler runs yet; flush/sweep
-  are explicit admin actions until a scheduler is separately approved.
-  Outbound calls are timeout-bounded (Resend 10 s, Turnstile 8 s);
-  retries happen at the outbox layer with backoff and the row id as the
-  provider idempotency key, never as blind in-request retries.
+  `POST .../:id/retry`. Outbound calls are timeout-bounded (Resend 10 s,
+  Turnstile 8 s); retries happen at the outbox layer with backoff and the
+  row id as the provider idempotency key, never as blind in-request
+  retries.
 - Storage sweep: dry-run by default; deletion also requires
   `STORAGE_SWEEP_DELETE_ENABLED=true`. Review the dry-run plan first.
+- Maintenance scheduler (opt-in, owner gate): `MAINTENANCE_ENABLED=true`
+  starts a bounded tick (default every 6 h, first tick after one
+  interval) that prunes expired `domain_events` (default retention 30 d,
+  floor 7 d, batches of 1000, max 10 batches) and runs the storage sweep.
+  It is disabled by default, so empty staging env changes nothing. The
+  scheduled sweep stays dry-run unless `STORAGE_SWEEP_DELETE_ENABLED=true`
+  is also set; enabling deletion is a separate owner decision after
+  reviewing dry-run candidate counts. Pruning goes through the bounded
+  SECURITY DEFINER function from migration 0008: `siwa_runtime` still has
+  no direct DELETE on the append-only log. One advisory lock serializes
+  ticks across replicas; each tick writes a counts-only
+  `maintenance.tick_completed` audit row and shows in
+  `GET /api/admin/ops/status` under `maintenance`. Tunables:
+  `MAINTENANCE_INTERVAL_MS`, `MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS`,
+  `MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE`,
+  `MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES`,
+  `MAINTENANCE_STORAGE_SWEEP_ENABLED`, `MAINTENANCE_STORAGE_SWEEP_LIMIT`.
 - Load smoke: `scripts/ops/load-test.mjs` (bounded GET-only, staging
   allowlist; see `docs/operations.md`). A regression smoke, not a
   capacity proof.
@@ -88,7 +104,7 @@ above. Do not expose `/readyz` or metrics publicly to satisfy a tool.
 ## Owner gates still open
 
 Backup destination/encryption/custody/retention, RPO/RTO targets,
-monitoring vendor and alert routing, scheduler approval for outbox
-flush and sweeps, trusted-proxy/client-IP design, staging origin and
+monitoring vendor and alert routing, enabling the maintenance
+scheduler (and separately its storage deletion), trusted-proxy/client-IP design, staging origin and
 DNS, VPS sizing proof under load, Google/Apple/Turnstile/Resend live
 verification. Payment is last by owner decision and not implemented.

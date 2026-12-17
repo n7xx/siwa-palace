@@ -19,6 +19,7 @@ import {
   createOutboxMailer,
   type OutboxMailer,
 } from "./email.js";
+import { MaintenanceWorker } from "./maintenance.js";
 import { STORAGE_CONTENT_TYPES, StorageService } from "./storage.js";
 import { createTurnstileVerifier, type TurnstileVerifier } from "./turnstile.js";
 import { registerAccountRoutes } from "./routes/account.js";
@@ -54,6 +55,7 @@ export interface BuiltApp {
   events: EventHub;
   emailOutbox: EmailOutboxDispatcher;
   emailWorker: EmailOutboxWorker;
+  maintenanceWorker: MaintenanceWorker;
   /** Present only when Turnstile env config is complete. */
   turnstile?: TurnstileVerifier;
   close: () => Promise<void>;
@@ -164,6 +166,32 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
       }
     },
     onError: (error) => app.log.error({ err: error }, "email outbox worker failed"),
+  });
+
+  // Opt-in maintenance scheduler (domain_events pruning + storage sweep).
+  // Disabled by default; server.ts starts it only when explicitly enabled.
+  const maintenanceWorker = new MaintenanceWorker(pool, storage, config.maintenance, {
+    onSummary: (summary) => {
+      if (summary.ran || summary.errors.length) {
+        app.log.info(
+          {
+            domainEventsPruned: summary.domainEventsPruned,
+            domainEventBatches: summary.domainEventBatches,
+            domainEventPruneTruncated: summary.domainEventPruneTruncated,
+            storageSweepDryRun: summary.storageSweepDryRun,
+            storageOrphanCandidates: summary.storageOrphanCandidates,
+            storageTempCandidates: summary.storageTempCandidates,
+            storageUnreferencedCandidates: summary.storageUnreferencedCandidates,
+            storageDeletedOrphanFiles: summary.storageDeletedOrphanFiles,
+            storageDeletedTempFiles: summary.storageDeletedTempFiles,
+            storageDeletedUnreferencedObjects: summary.storageDeletedUnreferencedObjects,
+            errors: summary.errors,
+          },
+          "maintenance tick",
+        );
+      }
+    },
+    onError: (error) => app.log.error({ err: error }, "maintenance worker failed"),
   });
 
   // Apple posts callbacks as form_post.
@@ -346,6 +374,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     ...ctx,
     emailOutbox,
     turnstileConfigured: Boolean(captchaVerifier),
+    maintenance: maintenanceWorker,
   });
 
   return {
@@ -358,8 +387,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     events,
     emailOutbox,
     emailWorker,
+    maintenanceWorker,
     ...(turnstile ? { turnstile } : {}),
     close: async () => {
+      await maintenanceWorker.stop();
       await emailWorker.stop();
       await events.close();
       await app.close();
