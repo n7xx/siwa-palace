@@ -35,6 +35,7 @@ import {
 import { listedRoom, listingPhoto, listingFacilities } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
+import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
@@ -197,6 +198,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
   const cover = listingPhoto(spec.coverId);
   const realPhotos = room.images.filter((photo) => photo.url && !photo.isPlaceholder);
   const url = realPhotos.find((photo) => photo.url === cover)?.url ?? realPhotos[0]?.url;
+  const reference = url ? null : roomReferencePhotos(room.category)[0];
   return (
     <article className="room-card listed-room-card flex h-full min-w-0 flex-col">
       <RoomPhotoLink
@@ -213,6 +215,23 @@ export function ListedRoomCard({ room }: { room: Room }) {
             loading="lazy"
             className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
           />
+        ) : reference ? (
+          <>
+            <img
+              src={reference.url}
+              srcSet={reference.srcSet}
+              sizes="(max-width: 768px) 100vw, 33vw"
+              width={reference.w}
+              height={reference.h}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+            />
+            <span className="absolute start-3 top-3 rounded-full bg-ink/75 px-2.5 py-1 text-[11px] font-medium text-ink-foreground">
+              {c("room.photoBadge")}
+            </span>
+          </>
         ) : (
           <PlaceholderImage className="aspect-[16/10] w-full" />
         )}

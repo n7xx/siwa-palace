@@ -144,6 +144,10 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
   },
 ];
 
+export const ROOM_REFERENCE_CREDITS: string[] = [
+  ...new Set(ROOM_REFERENCES.map((photo) => photo.credit)),
+];
+
 export function roomReferencePhotos(category: RoomCategory) {
   const offset = category === "single" ? 1 : category === "triple" ? 2 : 0;
   return [...ROOM_REFERENCES.slice(offset), ...ROOM_REFERENCES.slice(0, offset)];
