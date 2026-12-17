@@ -31,7 +31,7 @@ export function PhoneInput({
   country: string;
   className?: string;
   invalid?: boolean;
-  describedBy?: string;
+  describedBy?: string | undefined;
 }) {
   const { lang } = useI18n();
   const ac = useGuestCopy();
