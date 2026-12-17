@@ -4,7 +4,6 @@ import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { UserPlus, Trash2 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
-import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useBooking, saveErrorMessage } from "@/lib/booking/db";
@@ -12,7 +11,6 @@ import { backendErrorKey } from "@/lib/site-defaults";
 import { inviteSchema } from "@/lib/staff-rules";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
-import { independentApiEnabled } from "@/lib/api/config";
 import {
   apiCreateInvitation,
   apiListInvitations,
@@ -47,14 +45,6 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 
 type Role = "admin" | "staff";
 
-/** Re-inviting replaces any earlier invitation so the role is granted again on verified sign-in. */
-async function reinvite(email: string, role: Role) {
-  const supabase = await loadLegacySupabase();
-  const removed = await supabase.from("staff_invitations").delete().eq("email", email);
-  if (removed.error) return removed;
-  return supabase.from("staff_invitations").insert({ email, role });
-}
-
 function UsersPage() {
   const dc = useDashboardCopy();
   const role = useStaffRole();
@@ -71,13 +61,12 @@ function UsersPage() {
   const [pendingRevoke, setPendingRevoke] = useState<{ userId: string; role: Role } | null>(null);
   const [reauthPassword, setReauthPassword] = useState("");
   const gc = useGuestCopy();
-  const apiMode = independentApiEnabled();
 
   const q = useQuery({
-    queryKey: ["admin-users", apiMode ? "api" : "legacy"],
+    queryKey: ["admin-users", "api"],
     enabled: role.isAdmin,
     queryFn: async () => {
-      if (apiMode) {
+      {
         const [users, invitations] = await Promise.all([apiListUsers(), apiListInvitations()]);
         return {
           profiles: users.map((u) => ({
@@ -100,25 +89,6 @@ function UsersPage() {
           })),
         };
       }
-      const supabase = await loadLegacySupabase();
-      const [profiles, roles, invites] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id, email, full_name, phone, country, created_at")
-          .order("created_at", { ascending: false })
-          .limit(1000),
-        supabase.from("user_roles").select("id, user_id, role"),
-        supabase
-          .from("staff_invitations")
-          .select("email, role, created_at, accepted_at")
-          .order("created_at", { ascending: false }),
-      ]);
-      for (const r of [profiles, roles, invites]) if (r.error) throw r.error;
-      return {
-        profiles: profiles.data ?? [],
-        roles: roles.data ?? [],
-        invites: (invites.data ?? []).map((i) => ({ id: i.email, ...i })),
-      };
     },
   });
 
@@ -178,11 +148,7 @@ function UsersPage() {
       toast.error(saveErrorMessage("unknown"));
       return;
     }
-    if (apiMode) {
-      if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
-      return;
-    }
-    if (await run(() => reinvite(parsed.data.email, parsed.data.role))) setEmail("");
+    if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
   };
 
   const data = q.data;
@@ -254,7 +220,7 @@ function UsersPage() {
           {dc("loadError")}
         </p>
       )}
-      {apiMode && pendingRevoke && (
+      {pendingRevoke && (
         <form
           className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-5"
           onSubmit={(e) => {
@@ -301,17 +267,10 @@ function UsersPage() {
                   className="ms-auto text-destructive"
                   disabled={busy}
                   onClick={() =>
-                    void (apiMode
-                      ? run(async () => {
-                          await apiRevokeInvitation(i.id);
-                          return { error: null };
-                        })
-                      : run(async () =>
-                          (await loadLegacySupabase())
-                            .from("staff_invitations")
-                            .delete()
-                            .eq("email", i.email),
-                        ))
+                    void run(async () => {
+                      await apiRevokeInvitation(i.id);
+                      return { error: null };
+                    })
                   }
                 >
                   <Trash2 />
@@ -347,16 +306,7 @@ function UsersPage() {
                             aria-label={`${dc("revoke")} ${dc(r.role)}`}
                             disabled={busy}
                             className="text-destructive"
-                            onClick={() =>
-                              apiMode
-                                ? setPendingRevoke({ userId: p.id, role: r.role })
-                                : void run(async () =>
-                                    (await loadLegacySupabase())
-                                      .from("user_roles")
-                                      .delete()
-                                      .eq("id", r.id),
-                                  )
-                            }
+                            onClick={() => setPendingRevoke({ userId: p.id, role: r.role })}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -396,11 +346,7 @@ function UsersPage() {
                         variant="outline"
                         size="sm"
                         disabled={busy || !p.email}
-                        onClick={() =>
-                          void (apiMode
-                            ? createInvitation(p.email, "staff")
-                            : run(() => reinvite(p.email, "staff")))
-                        }
+                        onClick={() => void createInvitation(p.email, "staff")}
                       >
                         {dc("staff")}
                       </Button>
