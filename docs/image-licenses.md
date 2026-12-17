@@ -25,6 +25,12 @@ are also rendered in the public footer.
 | `siwa-place-oracle.webp` | `Siwa Oasis, Temple of the Oracle of Amun, Egypt.jpg` | Vyacheslav Argenberg | CC BY 4.0     |
 | `siwa-place-salt.webp`   | `Siwa Salt pools06.jpg`                               | ولاء                 | Public domain |
 | `siwa-place-dunes.webp`  | `Great Sand Sea16.jpg`                                | ولاء                 | Public domain |
+| `siwa-place-mawta.webp`     | `Mountain of the Dead Siwa.JPG`                       | Kevin Gabbert        | Public domain |
+| `siwa-place-umm.webp`       | `SiwaUbeidaWenamum.jpg`                               | Roland Unger         | CC BY-SA 3.0  |
+| `siwa-place-cleopatra.webp` | `Cleopatra spring of water in Siwa.jpg`               | Sara Nabih           | CC BY-SA 4.0  |
+| `siwa-place-fatnas.webp`    | `Fatnas Island17.jpg`                                 | ولاء                 | Public domain |
+| `siwa-place-dakrour.webp`   | `Aldakrour mountain 3.jpg`                            | Mohamed hamdy sharawy | CC BY-SA 4.0 |
+| `siwa-place-bir.webp`       | `Bir Wahed Cold Spring.JPG`                           | Michael Hermann      | CC BY-SA 4.0  |
 
 The `siwa-place-*.webp` files (with `-768` responsive variants) are the
 destination guide place photographs; their short credits are shown under

@@ -8,6 +8,17 @@ import placeSalt from "@/assets/siwa-place-salt.webp";
 import placeSalt768 from "@/assets/siwa-place-salt-768.webp";
 import placeDunes from "@/assets/siwa-place-dunes.webp";
 import placeDunes768 from "@/assets/siwa-place-dunes-768.webp";
+import placeMawta from "@/assets/siwa-place-mawta.webp";
+import placeMawta768 from "@/assets/siwa-place-mawta-768.webp";
+import placeUmm from "@/assets/siwa-place-umm.webp";
+import placeCleopatra from "@/assets/siwa-place-cleopatra.webp";
+import placeCleopatra768 from "@/assets/siwa-place-cleopatra-768.webp";
+import placeFatnas from "@/assets/siwa-place-fatnas.webp";
+import placeFatnas768 from "@/assets/siwa-place-fatnas-768.webp";
+import placeDakrour from "@/assets/siwa-place-dakrour.webp";
+import placeDakrour768 from "@/assets/siwa-place-dakrour-768.webp";
+import placeBir from "@/assets/siwa-place-bir.webp";
+import placeBir768 from "@/assets/siwa-place-bir-768.webp";
 import research from "./research.json";
 
 export const CATEGORIES = ["history", "water", "adventure", "culture"] as const;
@@ -56,6 +67,36 @@ const PLACE_PHOTOS: Partial<Record<PlaceId, { image: string; srcSet: string; cre
     image: placeDunes,
     srcSet: `${placeDunes768} 768w, ${placeDunes} 1200w`,
     credit: "Photo: ولاء, public domain, via Wikimedia Commons",
+  },
+  mawta: {
+    image: placeMawta,
+    srcSet: `${placeMawta768} 768w, ${placeMawta} 1029w`,
+    credit: "Photo: Kevin Gabbert, public domain, via Wikimedia Commons",
+  },
+  umm: {
+    image: placeUmm,
+    srcSet: `${placeUmm} 710w`,
+    credit: "Photo: Roland Unger, CC BY-SA 3.0, via Wikimedia Commons",
+  },
+  cleopatra: {
+    image: placeCleopatra,
+    srcSet: `${placeCleopatra768} 768w, ${placeCleopatra} 1200w`,
+    credit: "Photo: Sara Nabih, CC BY-SA 4.0, via Wikimedia Commons",
+  },
+  fatnas: {
+    image: placeFatnas,
+    srcSet: `${placeFatnas768} 768w, ${placeFatnas} 1200w`,
+    credit: "Photo: ولاء, public domain, via Wikimedia Commons",
+  },
+  dakrour: {
+    image: placeDakrour,
+    srcSet: `${placeDakrour768} 768w, ${placeDakrour} 1200w`,
+    credit: "Photo: Mohamed hamdy sharawy, CC BY-SA 4.0, via Wikimedia Commons",
+  },
+  bir: {
+    image: placeBir,
+    srcSet: `${placeBir768} 768w, ${placeBir} 1200w`,
+    credit: "Photo: Michael Hermann, CC BY-SA 4.0, via Wikimedia Commons",
   },
 };
 

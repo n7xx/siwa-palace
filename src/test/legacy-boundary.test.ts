@@ -1,0 +1,70 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Legacy-removal guard (task 74): the independent API is the only runtime
+// path on staging/production, so no screen may statically pull the legacy
+// Supabase browser client into its chunk. Legacy mode must keep loading it
+// on demand through loadLegacySupabase() in supabase-config.ts, and the
+// unused supabase-client shim stays deleted. Type-only imports of the
+// generated Database types are erased at build time and remain allowed
+// until the legacy server functions themselves are removed.
+const SRC = join(process.cwd(), "src");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) {
+      return entry === "test" ? [] : sourceFiles(path);
+    }
+    return /\.(ts|tsx)$/.test(entry) ? [path] : [];
+  });
+}
+
+const files = sourceFiles(SRC).map((path) => ({
+  path: relative(SRC, path),
+  text: readFileSync(path, "utf8"),
+}));
+
+describe("legacy Supabase boundary", () => {
+  it("keeps the deleted supabase-client shim deleted", () => {
+    expect(files.map((f) => f.path)).not.toContain("lib/backend/supabase-client.ts");
+    const importers = files
+      .filter((f) => /from\s+["'][^"']*supabase-client["']/.test(f.text))
+      .map((f) => f.path);
+    expect(importers).toEqual([]);
+  });
+
+  it("never statically imports the legacy browser client outside its loader", () => {
+    const offenders = files
+      .filter((f) => f.path !== "lib/backend/supabase-config.ts")
+      .filter((f) => !f.path.startsWith("integrations/supabase/"))
+      .filter((f) =>
+        /^\s*import\s+(?!type\b)[^;]*from\s+["'][^"']*integrations\/supabase\/client["']/m.test(
+          f.text,
+        ),
+      )
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it("confines the supabase-js runtime package to the integrations folder", () => {
+    const offenders = files
+      .filter((f) => !f.path.startsWith("integrations/supabase/"))
+      .filter((f) =>
+        /^\s*import\s+(?!type\b)[^;]*from\s+["']@supabase\/supabase-js["']/m.test(f.text),
+      )
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it("loads the legacy client only through the dynamic loader", () => {
+    const loader = files.find((f) => f.path === "lib/backend/supabase-config.ts");
+    expect(loader?.text).toContain('await import("@/integrations/supabase/client")');
+    const dynamicImporters = files
+      .filter((f) => f.path !== "lib/backend/supabase-config.ts")
+      .filter((f) => /import\(\s*["'][^"']*integrations\/supabase\/client["']\s*\)/.test(f.text))
+      .map((f) => f.path);
+    expect(dynamicImporters).toEqual([]);
+  });
+});

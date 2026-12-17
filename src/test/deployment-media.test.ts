@@ -25,16 +25,22 @@ describe("Social image metadata", () => {
     expect(PLACES).toHaveLength(12);
     const photographed = PLACES.filter((place) => place.credit);
     expect(photographed.map((place) => place.id).sort()).toEqual([
+      "bir",
+      "cleopatra",
+      "dakrour",
       "dunes",
+      "fatnas",
+      "mawta",
       "oracle",
       "salt",
       "shali",
+      "umm",
     ]);
     for (const place of PLACES) {
       expect(place.image).not.toContain("lovable");
       if (place.credit) {
         expect(place.image).not.toContain("placeholder");
-        expect(place.srcSet).toContain("768w");
+        expect(place.srcSet).toMatch(/\d+w/);
         expect(place.credit).toContain("Wikimedia Commons");
       } else {
         expect(place.image).toContain("/placeholder.svg");
