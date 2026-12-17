@@ -61,10 +61,13 @@ candidate in a later migration, not before.
 - Dashboard summary is two aggregate queries with subselect counts; at
   hotel scale this is fine and index-supported. Revisit only if
   `pg_stat_statements` shows it hot.
-- Availability is one set-based query per category over at most 92
-  nights; booking writes serialize per category with advisory transaction
-  locks inside one transaction (hold, reservation, audit, outbox commit
-  together). No change needed.
+- Availability is one set-based query across all active categories over
+  at most 366 nights (the 365-night visitor horizon plus one), with each
+  source table scanned once for window-overlapping rows instead of
+  correlated subqueries per night; the all-categories response is also
+  bounded by the public category cap. Booking writes serialize per
+  category with advisory transaction locks inside one transaction (hold,
+  reservation, audit, outbox commit together).
 
 ## Pooling and timeouts
 

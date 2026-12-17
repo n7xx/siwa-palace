@@ -107,8 +107,9 @@ npm test   # config unit tests + integration tests on a disposable
 - `POST /api/public/quote` — server price breakdown (EGP minor units,
   seasonal rates, tax, service fee, deposit) plus sellable room count.
 - `GET /api/public/availability?from=YYYY-MM-DD&to=YYYY-MM-DD[&categoryId=]`
-  — per-night available-room counts per active category (range max 92
-  nights, counts only, never guest data).
+  — per-night available-room counts per active category (range max 366
+  nights, one set-based query across categories, counts only, never
+  guest data).
 - `POST /api/public/holds` — captcha + rate limits; freezes price/terms for
   `booking_settings.hold_minutes` and blocks inventory. Returns a hold token
   (only its SHA-256 is stored). `POST /api/public/holds/:id/release` frees it.

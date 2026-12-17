@@ -2,8 +2,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
   BookingError,
+  PUBLIC_AVAILABILITY_MAX_NIGHTS,
   availableRoomsForStay,
-  categoryAvailability,
   createHold,
   createReservation,
   findHoldReplay,
@@ -12,6 +12,7 @@ import {
   isIsoDate,
   lookupGuestReservation,
   nightsBetween,
+  publicAvailability,
   quoteStay,
   releaseHold,
   rescheduleReservation,
@@ -21,6 +22,7 @@ import {
 } from "../booking.js";
 import { consumeRateLimit, currentIdentity, deny, hashToken, requireStaff } from "../identity.js";
 import type { RouteContext } from "./context.js";
+import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
 import { denyValidation, fieldDetail } from "../validation.js";
 
 /**
@@ -230,39 +232,41 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  // Calendar availability: per-night counts per active category, range-capped.
+  // Calendar availability: per-night counts per active category in one
+  // set-based query, range-capped at PUBLIC_AVAILABILITY_MAX_NIGHTS (the
+  // 365-night visitor horizon plus one). No per-IP rate limit here: the
+  // backend is socket-peer-first (trustProxy off, forwarded headers never
+  // trusted), so req.ip is the shared web-tier proxy for every visitor and
+  // a per-IP bucket would throttle legitimate page loads collectively.
+  // Cost is bounded instead by the night cap, the public category cap, and
+  // the single bounded query, like the other public GET projections.
   app.get("/api/public/availability", async (req, reply) => {
     const query = req.query as { from?: string; to?: string; categoryId?: string };
     const from = query.from ?? "";
     const to = query.to ?? "";
-    if (!isIsoDate(from) || !isIsoDate(to) || to <= from || nightsBetween(from, to) > 92) {
+    const rangeTooLong =
+      isIsoDate(from) &&
+      isIsoDate(to) &&
+      to > from &&
+      nightsBetween(from, to) > PUBLIC_AVAILABILITY_MAX_NIGHTS;
+    if (!isIsoDate(from) || !isIsoDate(to) || to <= from || rangeTooLong) {
       const fields = [
         ...(!isIsoDate(from) ? fieldDetail("from", "invalid_date") : []),
         ...(!isIsoDate(to) ? fieldDetail("to", "invalid_date") : []),
         ...(isIsoDate(from) && isIsoDate(to) && to <= from
           ? fieldDetail("to", "must_be_after_from")
           : []),
-        ...(isIsoDate(from) && isIsoDate(to) && to > from && nightsBetween(from, to) > 92
-          ? fieldDetail("to", "range_too_long")
-          : []),
+        ...(rangeTooLong ? fieldDetail("to", "range_too_long") : []),
       ];
       return deny(reply, 400, "invalid_availability_range", fields);
     }
-    const categories = query.categoryId
-      ? await ctx.pool.query<{ id: string }>(
-          `SELECT id FROM room_categories WHERE id = $1 AND active = true`,
-          [query.categoryId],
-        )
-      : await ctx.pool.query<{ id: string }>(
-          `SELECT id FROM room_categories WHERE active = true ORDER BY sort_order, id`,
-        );
-    const availability = [];
-    for (const category of categories.rows) {
-      availability.push({
-        categoryId: category.id,
-        nights: await categoryAvailability(ctx.pool, category.id, from, to),
-      });
-    }
+    const availability = await publicAvailability(
+      ctx.pool,
+      from,
+      to,
+      query.categoryId ?? null,
+      PUBLIC_CATEGORY_LIMIT,
+    );
     return { from, to, availability };
   });
 

@@ -561,43 +561,67 @@ describe("booking contracts", () => {
     expect(view.category?.id).toBe("c1");
   });
 
-  it("synthesizes exact visitor availability from per-night counts", async () => {
-    mockFetch((url) =>
-      url.includes("/public/availability")
-        ? Response.json({
-            from: "2026-12-16",
-            to: "2027-03-18",
-            availability: [
-              {
-                categoryId: "c1",
-                nights: [
-                  { date: "2027-01-10", availableRooms: 3 },
-                  { date: "2027-01-11", availableRooms: 1 },
-                ],
-              },
+  it("requests a 365-night window and synthesizes exact visitor availability", async () => {
+    const addDays = (date: string, days: number) => {
+      const value = new Date(`${date}T00:00:00Z`);
+      value.setUTCDate(value.getUTCDate() + days);
+      return value.toISOString().slice(0, 10);
+    };
+    let requestedFrom = "";
+    let requestedTo = "";
+    mockFetch((url) => {
+      if (!url.includes("/public/availability")) {
+        return Response.json({
+          categories: [
+            {
+              id: "c1",
+              name: { en: "Room" },
+              description: {},
+              max_occupancy: 2,
+              beds: "",
+              amenities: [],
+              photos: [],
+              inventory: 3,
+              ratePlans: [],
+            },
+          ],
+          bookingSettings: null,
+        });
+      }
+      const params = new URLSearchParams(url.split("?")[1]);
+      requestedFrom = params.get("from") ?? "";
+      requestedTo = params.get("to") ?? "";
+      return Response.json({
+        from: requestedFrom,
+        to: requestedTo,
+        availability: [
+          {
+            categoryId: "c1",
+            nights: [
+              { date: requestedFrom, availableRooms: 3 },
+              // Well beyond the old 92-night window: a long booking still
+              // reduces availability there.
+              { date: addDays(requestedFrom, 200), availableRooms: 1 },
+              { date: addDays(requestedFrom, 364), availableRooms: 2 },
             ],
-          })
-        : Response.json({
-            categories: [
-              {
-                id: "c1",
-                name: { en: "Room" },
-                description: {},
-                max_occupancy: 2,
-                beds: "",
-                amenities: [],
-                photos: [],
-                ratePlans: [],
-              },
-            ],
-            bookingSettings: null,
-          }),
-    );
+          },
+        ],
+      });
+    });
     const { fetchApiBookingData } = await import("@/lib/api/public-data");
     const { categoryAvailability } = await import("@/lib/booking/engine");
     const data = await fetchApiBookingData(false);
+    const requestedNights =
+      (Date.parse(`${requestedTo}T00:00:00Z`) - Date.parse(`${requestedFrom}T00:00:00Z`)) /
+      86_400_000;
+    expect(requestedNights).toBe(365);
     expect(data.rooms).toHaveLength(3);
-    expect(categoryAvailability(data, "c1", "2027-01-10", "2027-01-12")).toBe(1);
+    expect(
+      categoryAvailability(data, "c1", addDays(requestedFrom, 200), addDays(requestedFrom, 201)),
+    ).toBe(1);
+    expect(
+      categoryAvailability(data, "c1", addDays(requestedFrom, 364), addDays(requestedFrom, 365)),
+    ).toBe(2);
   });
 });
 
