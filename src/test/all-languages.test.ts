@@ -21,8 +21,8 @@ describe("Booking-style language list", () => {
       >;
       for (const english of Object.values(interfaceText))
         expect(dict[english], `${code}: ${english}`).toBeTruthy();
-      for (const row of Object.values(guestCopy))
-        expect(dict[row[0]], `${code}: ${row[0]}`).toBeTruthy();
+      for (const english of Object.values(guestCopy))
+        expect(dict[english], `${code}: ${english}`).toBeTruthy();
     }
   });
   it("never shows English owner content in an extra language", () => {
