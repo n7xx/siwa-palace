@@ -3,6 +3,7 @@ import { z } from "zod";
 import { consumeRateLimit, deny } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
+import { ExchangeRateCache } from "../exchange-rates.js";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -29,7 +30,24 @@ export const PUBLIC_FAQ_LIMIT = 500;
 export const PUBLIC_GALLERY_LIMIT = 1_000;
 export const PUBLIC_CATEGORY_LIMIT = 200;
 export const PUBLIC_RATE_PLAN_LIMIT = 500;
+const exchangeRateCache = new ExchangeRateCache();
+
 export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  // Same-origin proxy for indicative EGP rates: the browser CSP forbids
+  // calling the provider directly. Payload shape matches the provider so
+  // the frontend parser is unchanged; stale cache is served on outage.
+  app.get("/api/public/exchange-rates", async (_req, reply) => {
+    try {
+      const { payload, stale } = await exchangeRateCache.get();
+      return reply
+        .header("Cache-Control", "public, max-age=3600")
+        .header("X-Exchange-Rates-Stale", stale ? "1" : "0")
+        .send(payload);
+    } catch {
+      return deny(reply, 502, "exchange_rates_unavailable");
+    }
+  });
+
   app.get("/api/public/site", async () => {
     const [content, faqs, gallery, settings] = await Promise.all([
       ctx.pool.query(
