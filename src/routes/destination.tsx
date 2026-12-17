@@ -221,7 +221,11 @@ function DestinationPage() {
         eyebrow={ready ? text("eyebrow") : c("home.destEyebrow")}
         title={c("nav.destination")}
         {...(ready ? { lead: text("lead") } : {})}
-        image={{ src: HERO.src, alt: `${c("img.shali")} — ${c("gal.illustrative")}` }}
+        image={{
+          src: HERO.src,
+          srcSet: HERO.srcSet,
+          alt: `${c("img.shali")} — ${c("gal.illustrative")}`,
+        }}
       />
       <div className="border-b border-border bg-background">
         <p className="mx-auto max-w-7xl px-5 py-3 text-xs text-muted-foreground lg:px-8">

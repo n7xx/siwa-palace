@@ -240,7 +240,10 @@ function GalleryPage() {
                   width={it.w}
                   height={it.h}
                   alt={it.alt}
-                  loading={i < 3 ? "eager" : "lazy"}
+                  // The PageIntro hero is this page's LCP image and the
+                  // grid starts below it, so eager grid photos only
+                  // compete with the hero for bandwidth on slow links.
+                  loading="lazy"
                   decoding="async"
                   className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
                 />
