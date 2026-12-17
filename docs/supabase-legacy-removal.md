@@ -74,3 +74,10 @@ the backend replacement exists but the frontend has not cut over.
   the legacy storage bucket branch and its ten-year signed links were
   removed, flag-off mode fails closed, and `legacy-boundary.test.ts`
   guards against regrowth.
+
+- Client auth middleware (`lib/backend/auth-middleware.ts`) no longer
+  loads the legacy client or attaches a bearer token; identity is the
+  independent backend httpOnly session cookie, and
+  `legacy-boundary.test.ts` guards against regrowth. The server-side
+  `requireSupabaseAuth` re-export remains until the legacy server
+  functions that use it are migrated.
