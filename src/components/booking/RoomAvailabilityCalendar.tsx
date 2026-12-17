@@ -15,7 +15,7 @@ import {
 } from "@/lib/booking/engine";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBc } from "@/lib/booking/copy";
-import { calendarLocales, useCalendarCopy } from "@/lib/booking/calendar-copy";
+import { useCalendarCopy, useCalendarLocale } from "@/lib/booking/calendar-copy";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Props {
@@ -42,7 +42,7 @@ export function RoomAvailabilityCalendar({
   const { lang } = useI18n();
   const c = useCalendarCopy();
   const bc = useBc();
-  const locale = calendarLocales[lang];
+  const locale = useCalendarLocale();
   const [now, setNow] = useState(0);
   const [range, setRange] = useState<DateRange | undefined>(() =>
     checkIn && checkOut ? { from: parseISO(checkIn), to: parseISO(checkOut) } : undefined,

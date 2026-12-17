@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
-import { calendarLocales } from "@/lib/booking/calendar-copy";
+import { useCalendarLocale } from "@/lib/booking/calendar-copy";
 
 export function StayDatePicker({
   id,
@@ -22,7 +22,7 @@ export function StayDatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const { lang } = useI18n();
-  const locale = calendarLocales[lang];
+  const locale = useCalendarLocale();
   const selected = value ? parseISO(value) : undefined;
   const earliest = min ? parseISO(min) : undefined;
   const initialMonth = selected ?? earliest;
