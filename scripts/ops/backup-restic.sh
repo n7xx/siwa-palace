@@ -14,7 +14,12 @@ run_backup(){
   mv "$dump.tmp" "$dump"
   restic snapshots >/dev/null 2>&1 || restic init
   restic backup --tag siwa-palace-staging "$dump" /storage
-  restic forget --keep-daily 30 --keep-weekly 12 --tag siwa-palace-staging
+  # Group by tags only: the dump filename carries a timestamp and the
+  # container hostname changes on recreate, so the default host+paths
+  # grouping would put every snapshot in its own group and retention
+  # would keep them all. --prune reclaims the forgotten data; without
+  # it forget only removes snapshot references.
+  restic forget --prune --group-by tags --keep-daily 30 --keep-weekly 12 --tag siwa-palace-staging
   restic check --read-data-subset=5%
   restic snapshots --tag siwa-palace-staging
   date -u +%Y-%m-%dT%H:%M:%SZ > /monitor-state/backup-success.txt.tmp
