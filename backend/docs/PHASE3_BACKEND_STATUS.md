@@ -143,11 +143,14 @@ owner gates still apply.
 
 ## Not done / explicit gaps
 
-- Resend adapter is implemented for auth mail and outbox notifications
-  when `EMAIL_PROVIDER=resend` with `RESEND_API_KEY` and `EMAIL_FROM`.
-  Invitation tokens are still returned once to the inviting admin rather
-  than emailed. Real staging delivery still requires deployment
-  and a live send test.
+- Resend adapter is implemented for auth mail, outbox notifications, and
+  direct staff/admin invitation email when `EMAIL_PROVIDER=resend` with
+  `RESEND_API_KEY` and `EMAIL_FROM`. Invitation tokens are never stored
+  raw (including in the outbox or audit); the invitation id is the
+  provider idempotency key, a successful send returns no token to the
+  admin, and the one-time manual link is returned only when the provider
+  is not configured or a send fails. Real staging invitation delivery
+  still requires deployment and a live send test.
 - Turnstile needs real keys in the backend env plus the site key in
   the web build; without them public forms stay fail-closed. Real
   Cloudflare validation is untested.

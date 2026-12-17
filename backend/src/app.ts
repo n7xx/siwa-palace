@@ -331,6 +331,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     auth,
     storage,
     events,
+    outboxMailer,
     ...(captchaVerifier ? { captchaVerifier } : {}),
     captchaTestMode: config.turnstile?.mode === "test",
   };
