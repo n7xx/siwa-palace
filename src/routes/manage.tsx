@@ -68,6 +68,7 @@ function ManagePage() {
   const [email, setEmail] = useState("");
   const [view, setView] = useState<GuestBookingView | null>(null);
   const [error, setError] = useState("");
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -76,6 +77,7 @@ function ManagePage() {
     if (busy) return;
     setBusy(true);
     setError("");
+    setLookupFailed(false);
     setNotice("");
     try {
       const reference = ref.trim().toUpperCase();
@@ -97,11 +99,15 @@ function ManagePage() {
         rememberGuestLookup(result.value.reservation.reference, email);
       } else {
         setView(null);
+        setLookupFailed(true);
         setError(result.error === "rate_limited" ? rc("rate_limited") : bc("bk.manage.notFound"));
+        document.getElementById("m-ref")?.focus();
       }
     } catch {
       setView(null);
+      setLookupFailed(true);
       setError(bc("bk.manage.notFound"));
+      document.getElementById("m-ref")?.focus();
     } finally {
       setBusy(false);
     }
@@ -192,7 +198,12 @@ function ManagePage() {
                   autoComplete="off"
                   required
                   value={ref}
-                  onChange={(e) => setRef(e.target.value)}
+                  onChange={(e) => {
+                    setRef(e.target.value);
+                    setLookupFailed(false);
+                    setError("");
+                  }}
+                  aria-describedby={lookupFailed ? "manage-error" : undefined}
                   className={`${field} font-mono`}
                 />
               </div>
@@ -212,7 +223,12 @@ function ManagePage() {
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setLookupFailed(false);
+                    setError("");
+                  }}
+                  aria-describedby={lookupFailed ? "manage-error" : undefined}
                   className={field}
                 />
               </div>
@@ -230,7 +246,7 @@ function ManagePage() {
               <ArrowRight className="rtl:rotate-180" aria-hidden />
             </Button>
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p id="manage-error" role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}

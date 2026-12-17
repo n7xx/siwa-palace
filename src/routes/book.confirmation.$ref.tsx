@@ -52,7 +52,7 @@ function ConfirmationPage() {
   const [state, setState] = useState<"loading" | "ask" | "ready" | "error">("loading");
   const [error, setError] = useState("");
 
-  const load = async (address: string) => {
+  const load = async (address: string, focusOnError = false) => {
     setState("loading");
     setError("");
     try {
@@ -75,10 +75,12 @@ function ConfirmationPage() {
       } else {
         setError(result.error === "rate_limited" ? rc("rate_limited") : bc("bk.manage.notFound"));
         setState("ask");
+        if (focusOnError) requestAnimationFrame(() => document.getElementById("c-email")?.focus());
       }
     } catch {
       setError(rc("server"));
       setState("ask");
+      if (focusOnError) requestAnimationFrame(() => document.getElementById("c-email")?.focus());
     }
   };
   useEffect(() => {
@@ -91,7 +93,7 @@ function ConfirmationPage() {
   if (state !== "ready" || !view) {
     const submit = (e: FormEvent) => {
       e.preventDefault();
-      void load(email.trim().toLowerCase());
+      void load(email.trim().toLowerCase(), true);
     };
     return (
       <PageShell>
@@ -112,14 +114,18 @@ function ConfirmationPage() {
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError("");
+                }}
+                aria-describedby={error ? "confirmation-error" : undefined}
                 className="public-form-field"
               />
               <Button type="submit" variant="hospitality">
                 {bc("bk.manage.find")}
               </Button>
               {error && (
-                <p role="alert" className="text-sm text-destructive">
+                <p id="confirmation-error" role="alert" className="text-sm text-destructive">
                   {error}
                 </p>
               )}
