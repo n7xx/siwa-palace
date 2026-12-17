@@ -22,12 +22,16 @@ export function PhoneInput({
   onChange,
   country,
   className = "",
+  invalid = false,
+  describedBy,
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
   country: string;
   className?: string;
+  invalid?: boolean;
+  describedBy?: string | undefined;
 }) {
   const { lang } = useI18n();
   const ac = useGuestCopy();
@@ -133,6 +137,8 @@ export function PhoneInput({
           autoComplete="tel-national"
           value={local}
           maxLength={20}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
           onChange={(e) => onChange(joinPhone(dial, e.target.value.replace(/[^\d\s\-()]/g, "")))}
           className="guest-input public-form-field !h-12 !rounded-s-none ps-11"
         />

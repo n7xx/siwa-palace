@@ -47,4 +47,23 @@ describe("accessible names for form fields", () => {
     const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
     expect(rooms).toContain('aria-label={`${t("admin.imageUrl")} ${i + 1}`}');
   });
+
+  it("ties checkout field errors to their inputs and focuses the first invalid field", () => {
+    const checkout = readFileSync("src/routes/book.checkout.tsx", "utf8");
+    for (const field of ["name", "email", "phone"]) {
+      expect(checkout).toContain(`g-${field}-error`);
+      expect(checkout).toContain(`fieldErrors.${field}`);
+    }
+    expect(checkout).toContain("aria-invalid={!!fieldErrors.name}");
+    expect(checkout).toContain("aria-invalid={!!fieldErrors.email}");
+    expect(checkout).toContain("invalid={!!fieldErrors.phone}");
+    // Server field paths map onto the same per-field errors, and the
+    // first invalid input receives focus instead of a detached summary.
+    expect(checkout).toContain('field.path === "guest.name"');
+    expect(checkout).toContain("document.getElementById(`g-${first}`)?.focus()");
+
+    const phone = readFileSync("src/components/PhoneInput.tsx", "utf8");
+    expect(phone).toContain("aria-invalid={invalid}");
+    expect(phone).toContain("aria-describedby={describedBy}");
+  });
 });
