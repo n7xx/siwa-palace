@@ -110,8 +110,9 @@ export interface BackendConfig {
   /** Absent means captcha stays fail-closed (503 on public submissions). */
   turnstile?: TurnstileConfig;
   email?: EmailConfig;
-  /** PostgreSQL pool ceiling (DB_POOL_MAX). One backend instance only;
-   *  scale-out must re-budget against the siwa_runtime connection limit. */
+  /** PostgreSQL pool ceiling (DB_POOL_MAX, default 8, cap 9). Two
+   *  instances during a rolling restart must stay under the siwa_runtime
+   *  CONNECTION LIMIT 20; scale-out must re-budget both together. */
   dbPoolMax?: number;
   /** Server-side statement timeout for runtime queries (ms). */
   dbStatementTimeoutMs?: number;
@@ -119,6 +120,8 @@ export interface BackendConfig {
   dbQueryTimeoutMs?: number;
   /** Kill transactions idle too long so locks/pool slots cannot leak. */
   dbIdleInTransactionTimeoutMs?: number;
+  /** Bound lock waits so a queued writer fails instead of pinning a slot. */
+  dbLockTimeoutMs?: number;
   /** Pino log level (LOG_LEVEL). */
   logLevel?: string;
   /** Scheduled maintenance worker; disabled unless explicitly enabled. */
@@ -416,6 +419,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     1_000,
     300_000,
   );
+  const dbLockTimeoutMs = boundedInteger(env, "DB_LOCK_TIMEOUT_MS", 5_000, 100, 30_000);
   // Timeout layers must nest: PostgreSQL cancels the statement first, the
   // client gives up second, and idle-in-transaction only reaps a transaction
   // that outlived both. Inverted values make the outer layer fire first and
@@ -425,6 +429,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   }
   if (dbIdleInTransactionTimeoutMs <= dbQueryTimeoutMs) {
     throw new Error("DB_IDLE_IN_TRANSACTION_TIMEOUT_MS must be greater than DB_QUERY_TIMEOUT_MS");
+  }
+  // Lock waits must expire before the statement budget does, otherwise the
+  // statement timeout fires first and the lock bound never applies.
+  if (dbLockTimeoutMs >= dbStatementTimeoutMs) {
+    throw new Error("DB_LOCK_TIMEOUT_MS must be less than DB_STATEMENT_TIMEOUT_MS");
   }
   return {
     databaseUrl,
@@ -451,10 +460,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     storageSweepDeleteEnabled: optionalBoolean(env, "STORAGE_SWEEP_DELETE_ENABLED"),
     ...(turnstile ? { turnstile } : {}),
     email: emailConfig(env, nodeEnv),
-    dbPoolMax: boundedInteger(env, "DB_POOL_MAX", 10, 1, 50),
+    dbPoolMax: boundedInteger(env, "DB_POOL_MAX", 8, 1, 9),
     dbStatementTimeoutMs,
     dbQueryTimeoutMs,
     dbIdleInTransactionTimeoutMs,
+    dbLockTimeoutMs,
     logLevel: logLevelConfig(env),
     maintenance: maintenanceConfig(env),
   };

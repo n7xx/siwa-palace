@@ -79,6 +79,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
       ...(config.dbIdleInTransactionTimeoutMs
         ? { idleInTransactionTimeoutMs: config.dbIdleInTransactionTimeoutMs }
         : {}),
+      ...(config.dbLockTimeoutMs ? { lockTimeoutMs: config.dbLockTimeoutMs } : {}),
     });
   const db = createDb(pool);
   const outboxMailer = options.outboxMailer ?? createOutboxMailer(config.email);

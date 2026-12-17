@@ -1,6 +1,6 @@
 // Run with: node --test scripts/ops/ops.test.mjs
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -160,6 +160,83 @@ test("restore drill refuses a non-drill database name", () => {
     encoding: "utf8",
   });
   assert.match(out, /DRY_RUN/);
+});
+
+test("db fingerprint dry run connects to nothing and validates inputs", () => {
+  // Fingerprint data owns stdout; the plan line is logged to stderr.
+  const dry = spawnSync("sh", [join(here, "db-fingerprint.sh")], {
+    env: {
+      ...process.env,
+      DRY_RUN: "1",
+      FINGERPRINT_DATABASE_URL: "postgresql://siwa_backup@localhost:5432/siwa",
+      EXCLUDE_TABLES: "schema_migrations,session",
+    },
+    encoding: "utf8",
+  });
+  assert.equal(dry.status, 0);
+  assert.match(dry.stderr, /DRY_RUN/);
+  assert.equal(dry.stdout, "");
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "db-fingerprint.sh")], {
+        env: { ...process.env, DRY_RUN: "1", FINGERPRINT_DATABASE_URL: "" },
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /FINGERPRINT_DATABASE_URL/,
+  );
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "db-fingerprint.sh")], {
+        env: {
+          ...process.env,
+          DRY_RUN: "1",
+          FINGERPRINT_DATABASE_URL: "postgresql://siwa_backup@localhost:5432/siwa",
+          EXCLUDE_TABLES: "x'; DROP TABLE reservations; --",
+        },
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /EXCLUDE_TABLES/,
+  );
+});
+
+test("db fingerprint compare is exact on counts, checksums, and table set", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-fingerprint-test-"));
+  const expected = join(dir, "expected.txt");
+  const actual = join(dir, "actual.txt");
+  const lines = [
+    "table=reservations rows=3 sha256=" + "a".repeat(64),
+    "table=rooms rows=0 sha256=" + "e".repeat(64),
+  ];
+  writeFileSync(expected, lines.join("\n") + "\n");
+  // Order does not matter; the table set, counts, and hashes do.
+  writeFileSync(actual, [...lines].reverse().join("\n") + "\n");
+  const ok = spawnSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+    encoding: "utf8",
+  });
+  assert.equal(ok.status, 0);
+  assert.match(ok.stderr, /MATCH/);
+  // One row lost in transfer: count and checksum both change.
+  writeFileSync(actual, lines.join("\n").replace("rows=3", "rows=2") + "\n");
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /MISMATCH/,
+  );
+  // A table missing on one side is a mismatch, not a pass.
+  writeFileSync(actual, lines[0] + "\n");
+  assert.throws(
+    () =>
+      execFileSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    /MISMATCH/,
+  );
 });
 
 test("health alerts fire on transitions only, hourly while down", async () => {

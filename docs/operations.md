@@ -10,7 +10,8 @@ an explicit owner decision before they are switched on.
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/ops/backup.sh`        | Timestamped `pg_dump` (SELECT-only `siwa_backup` role) plus optional storage archive, sha256 manifest, optional age/gpg encryption, opt-in retention pruning of its own directories only.                            |
 | `scripts/ops/verify-backup.sh` | Refuses incomplete backups (no manifest), checks every hash and size, checks the dump is readable by `pg_restore`.                                                                                                   |
-| `scripts/ops/restore-drill.sh` | Restores into a disposable database whose name must end in `_drill` or `_restore_test`, refuses non-empty targets by default, prints exact per-table row counts and `restore_seconds` for RTO tracking.              |
+| `scripts/ops/restore-drill.sh` | Restores into a disposable database whose name must end in `_drill` or `_restore_test`, refuses non-empty targets by default, prints exact per-table row counts and `restore_seconds` for RTO tracking. With `EXPECTED_FINGERPRINT_FILE` set, the restored database must also match the source fingerprint exactly or the drill fails. |
+| `scripts/ops/db-fingerprint.sh` | Read-only per-table row counts plus SHA-256 row checksums for ETL/restore/cutover verification; `--compare` or `EXPECTED_FILE` exits non-zero on any count, checksum, or table-set mismatch. Counts and hashes only, never row data. |
 | `scripts/ops/health-check.mjs` | External probe of public URLs, JSON output, TLS expiry warning, non-zero exit on failure. No credentials, no bodies printed.                                                                                         |
 | `scripts/ops/load-test.mjs`    | Bounded GET-only load test. Staging/localhost allowlist, hard caps (concurrency 50, requests 2000), p50/p95/p99 and error-rate thresholds. Production refused unless `LOAD_ALLOW_PRODUCTION=1` for a planned window. |
 
@@ -52,6 +53,12 @@ RTO measured by the drill below rather than assumed.
 4. Compare the printed per-table row counts with the counts recorded at
    backup time, and record `restore_seconds` as the current RTO
    evidence. A drill that has not run in 30 days means RTO is unknown.
+   For a mechanical check instead of eyeballing counts, capture
+   `db-fingerprint.sh` output from the source under a write freeze
+   before the backup and pass it as `EXPECTED_FINGERPRINT_FILE` to
+   the drill: exact counts and row checksums must match table for
+   table. The production sequence, DNS TTL 300 preparation, smoke
+   list, and rollback triggers live in `docs/cutover-runbook.md`.
 5. Drop the drill database afterwards (operator step; the script never
    drops anything).
 

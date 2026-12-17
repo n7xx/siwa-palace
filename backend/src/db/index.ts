@@ -13,26 +13,34 @@ export interface PoolOptions {
   statementTimeoutMs?: number;
   queryTimeoutMs?: number;
   idleInTransactionTimeoutMs?: number;
+  lockTimeoutMs?: number;
   applicationName?: string;
 }
 
 /**
  * Runtime pool defaults. Every wait is bounded so a dead or saturated
  * database fails requests fast instead of piling up sockets behind it:
- * connect 5 s, server statement 15 s, client query 20 s, idle-in-
- * transaction 30 s (a leaked transaction must not hold locks or a pool
- * slot forever). The SSE LISTEN client is the one deliberate exception:
- * it holds no transaction, so idle-in-transaction does not apply to it.
+ * connect 5 s, lock wait 5 s (a transaction queued behind another writer
+ * must fail visibly instead of holding its pool slot for the full statement
+ * budget), server statement 15 s, client query 20 s, idle-in-transaction
+ * 30 s (a leaked transaction must not hold locks or a pool slot forever).
+ * The SSE LISTEN client is the one deliberate exception: it holds no
+ * transaction, so idle-in-transaction does not apply to it. It does occupy
+ * one pool slot for the life of the process, so usable query concurrency
+ * is max - 1 while any SSE client is connected.
  *
- * Sizing: max 10 against the siwa_runtime CONNECTION LIMIT 20 leaves room
- * for the LISTEN client, operator sessions, and a second instance during
- * a rolling restart. Raising DB_POOL_MAX without raising the role limit
- * (bootstrap-roles.sql) just moves the queue into PostgreSQL.
+ * Sizing: max 8 against the siwa_runtime CONNECTION LIMIT 20
+ * (bootstrap-roles.sql) keeps two instances during a rolling restart at
+ * 16 connections, leaving headroom instead of saturating the role limit
+ * exactly (the previous default of 10 did saturate it: 2 x 10 = 20, so
+ * the next connection was refused by PostgreSQL rather than queued in
+ * the pool). loadConfig caps DB_POOL_MAX at 9 for the same reason;
+ * raising it further requires raising the role limit first.
  */
 export function poolConfig(databaseUrl: string, options: PoolOptions = {}): PoolConfig {
   return {
     connectionString: databaseUrl,
-    max: options.max ?? 10,
+    max: options.max ?? 8,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
     // Recycle clients periodically so a silently broken socket or a
@@ -41,6 +49,7 @@ export function poolConfig(databaseUrl: string, options: PoolOptions = {}): Pool
     statement_timeout: options.statementTimeoutMs ?? 15_000,
     query_timeout: options.queryTimeoutMs ?? 20_000,
     idle_in_transaction_session_timeout: options.idleInTransactionTimeoutMs ?? 30_000,
+    lock_timeout: options.lockTimeoutMs ?? 5_000,
     application_name: options.applicationName ?? "siwa-backend",
   };
 }

@@ -101,6 +101,14 @@ readyz polling from the host, log tailing for 5xx and pool errors, and
 the admin ops status endpoint. Suggested thresholds are under Health
 above. Do not expose `/readyz` or metrics publicly to satisfy a tool.
 
+## Production cutover
+
+The ordered, gated procedure (TTL 300 preparation, write freeze,
+source fingerprint, ETL checksum gate, smoke list, DNS switch, first
+hour watch, rollback triggers and point of no return) is
+`docs/cutover-runbook.md`. It is an owner-executed procedure; nothing
+in it runs automatically.
+
 ## Owner gates still open
 
 Backup destination/encryption/custody/retention, RPO/RTO targets,

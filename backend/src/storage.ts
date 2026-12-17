@@ -250,7 +250,7 @@ export class StorageService {
   async listObjects(limit: number, offset: number): Promise<StorageObjectRow[]> {
     const result = await this.pool.query<StorageObjectRow>(
       `SELECT * FROM storage_objects WHERE bucket = $1
-        ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+        ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`,
       [STORAGE_BUCKET, limit, offset],
     );
     return result.rows;

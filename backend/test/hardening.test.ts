@@ -39,11 +39,14 @@ test("pagination: defaults, caps, and hostile inputs are bounded", () => {
 
 test("pool config: every wait is bounded by default and overridable", () => {
   const defaults = poolConfig("postgresql://x/y");
-  assert.equal(defaults.max, 10);
+  // 8 per instance keeps a two-instance rolling restart at 16, under the
+  // siwa_runtime CONNECTION LIMIT 20 (bootstrap-roles.sql).
+  assert.equal(defaults.max, 8);
   assert.equal(defaults.connectionTimeoutMillis, 5_000);
   assert.equal(defaults.statement_timeout, 15_000);
   assert.equal(defaults.query_timeout, 20_000);
   assert.equal(defaults.idle_in_transaction_session_timeout, 30_000);
+  assert.equal(defaults.lock_timeout, 5_000);
   const custom = poolConfig("postgresql://x/y", { max: 4, statementTimeoutMs: 2_000 });
   assert.equal(custom.max, 4);
   assert.equal(custom.statement_timeout, 2_000);
@@ -56,10 +59,17 @@ test("config: pool/timeout/log knobs are bounded and validated", () => {
     APP_ORIGIN: ORIGIN,
   };
   const loaded = loadConfig(base);
-  assert.equal(loaded.dbPoolMax, 10);
+  assert.equal(loaded.dbPoolMax, 8);
+  assert.equal(loaded.dbLockTimeoutMs, 5_000);
   assert.equal(loaded.dbStatementTimeoutMs, 15_000);
   assert.equal(loaded.logLevel, "info");
   assert.throws(() => loadConfig({ ...base, DB_POOL_MAX: "500" }), /DB_POOL_MAX/);
+  // 10 would saturate the runtime role limit during a rolling restart
+  // (2 x 10 = CONNECTION LIMIT 20); the cap refuses it at boot.
+  assert.throws(() => loadConfig({ ...base, DB_POOL_MAX: "10" }), /DB_POOL_MAX/);
+  assert.equal(loadConfig({ ...base, DB_POOL_MAX: "9" }).dbPoolMax, 9);
+  // A lock timeout at or above the statement timeout could never fire.
+  assert.throws(() => loadConfig({ ...base, DB_LOCK_TIMEOUT_MS: "15000" }), /DB_LOCK_TIMEOUT_MS/);
   assert.throws(() => loadConfig({ ...base, DB_STATEMENT_TIMEOUT_MS: "10" }), /STATEMENT/);
   assert.throws(() => loadConfig({ ...base, LOG_LEVEL: "verbose" }), /LOG_LEVEL/);
   // Timeout layers must nest (statement < query < idle-in-transaction).
@@ -76,6 +86,7 @@ test("config: pool/timeout/log knobs are bounded and validated", () => {
     DB_STATEMENT_TIMEOUT_MS: "5000",
     DB_QUERY_TIMEOUT_MS: "6000",
     DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: "7000",
+    DB_LOCK_TIMEOUT_MS: "1000",
   });
   assert.equal(nested.dbQueryTimeoutMs, 6_000);
 });
