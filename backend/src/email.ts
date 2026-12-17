@@ -402,11 +402,31 @@ export function renderOutboxEmail(
 
   const copy = GUEST_COPY[kind];
   const isStaffBooking = kind === "staff_new_booking";
+  const price =
+    payload["price"] && typeof payload["price"] === "object"
+      ? (payload["price"] as Record<string, unknown>)
+      : {};
+  const money = (key: string) =>
+    formatMoney(numberField(payload, key) ?? numberField(price, key), currency);
+  const snapshot =
+    payload["rate_plan_snapshot"] && typeof payload["rate_plan_snapshot"] === "object"
+      ? (payload["rate_plan_snapshot"] as Record<string, unknown>)
+      : {};
   add("Booking reference", reference);
-  add(isStaffBooking ? "Guest" : "Room", isStaffBooking ? guestName : roomName(payload));
-  if (isStaffBooking) add("Room", roomName(payload));
+  add("Guest", guestName);
+  add("Guest email", textField(payload, "guest_email"));
+  add("Room", roomName(payload));
+  add(
+    "Rate plan",
+    textField(payload, "rate_plan_name") ||
+      (typeof snapshot["name"] === "string"
+        ? snapshot["name"]
+        : roomName({ room_name: snapshot["name"] })),
+  );
   add("Check-in", formatDate(checkIn));
+  add("Check-in time", textField(payload, "check_in_time"));
   add("Check-out", formatDate(checkOut));
+  add("Check-out time", textField(payload, "check_out_time"));
   if (kind === "dates_changed") {
     const oldCheckIn = textField(payload, "old_check_in");
     const oldCheckOut = textField(payload, "old_check_out");
@@ -415,15 +435,64 @@ export function renderOutboxEmail(
     }
   }
   add("Nights", nights);
+  if (adults !== null) add("Adults", String(adults));
+  if (children !== null) add("Children", String(children));
+  if (rooms !== null) add("Rooms", String(rooms));
   if (adults !== null || children !== null) {
-    const guests = (adults ?? 0) + (children ?? 0);
-    add("Guests", `${guests}${rooms && rooms > 1 ? ` · ${rooms} rooms` : ""}`);
+    add("Guests", String((adults ?? 0) + (children ?? 0)));
   }
   add("Status", copy?.status || status);
-  add("Total", total);
+  const nightlyMinor =
+    numberField(payload, "nightly_rate_minor") ??
+    (Array.isArray(price["nightly"]) && price["nightly"].length
+      ? Math.round(
+          (price["nightly"] as Array<Record<string, unknown>>).reduce(
+            (sum, n) => sum + (typeof n["rateMinor"] === "number" ? n["rateMinor"] : 0),
+            0,
+          ) / price["nightly"].length,
+        )
+      : null);
+  add("Price per night", formatMoney(nightlyMinor, currency));
+  add(
+    "Subtotal",
+    money("subtotal_minor") || formatMoney(numberField(price, "subtotalMinor"), currency),
+  );
+  add("Taxes", money("tax_minor") || formatMoney(numberField(price, "taxMinor"), currency));
+  add(
+    "Service fees",
+    money("fees_minor") || formatMoney(numberField(price, "feesMinor"), currency),
+  );
+  add("Total", total || formatMoney(numberField(price, "totalMinor"), currency));
+  add(
+    "Deposit",
+    money("deposit_minor") || formatMoney(numberField(price, "depositMinor"), currency),
+  );
   add("Amount paid", formatMoney(numberField(payload, "paid_minor"), currency));
-  add("Balance due", formatMoney(numberField(payload, "balance_minor"), currency));
+  add(
+    "Balance due",
+    formatMoney(
+      numberField(payload, "balance_minor") ?? numberField(price, "balanceMinor"),
+      currency,
+    ),
+  );
   add("Payment method", textField(payload, "payment_method"));
+  add("Payment status", textField(payload, "payment_status"));
+  add(
+    "Cancellation policy",
+    textField(payload, "cancellation_policy") ||
+      (snapshot["cancellation"] === "flexible"
+        ? "Flexible cancellation according to the rate plan terms shown at booking."
+        : snapshot["cancellation"] === "non_refundable"
+          ? "Non-refundable rate plan."
+          : ""),
+  );
+  add(
+    "Hotel contact",
+    [textField(payload, "contact_email"), textField(payload, "contact_phone")]
+      .filter(Boolean)
+      .join(" · ") || "no-reply@siwapalace.com",
+  );
+  add("Address", textField(payload, "hotel_address") || "Siwa Palace, Siwa Oasis, Egypt");
   if (kind === "dates_changed") {
     const oldTotal = formatMoney(numberField(payload, "old_total_minor"), currency);
     if (oldTotal && oldTotal !== total) add("Previous total", oldTotal);

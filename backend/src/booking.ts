@@ -611,6 +611,12 @@ export interface ReservationEmailFacts {
   oldCheckIn?: string;
   oldCheckOut?: string;
   oldTotalMinor?: unknown;
+  price?: unknown;
+  ratePlanSnapshot?: unknown;
+  checkInTime?: string;
+  checkOutTime?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
 /**
@@ -647,6 +653,13 @@ export async function enqueueReservationEmails(
     locale: facts.language ?? "en",
     total_minor: facts.totalMinor,
     currency: facts.currency,
+    guest_email: facts.guestEmail,
+    price: facts.price ?? null,
+    rate_plan_snapshot: facts.ratePlanSnapshot ?? null,
+    check_in_time: facts.checkInTime ?? "",
+    check_out_time: facts.checkOutTime ?? "",
+    contact_email: facts.contactEmail ?? "",
+    contact_phone: facts.contactPhone ?? "",
     ...(kind === "dates_changed"
       ? {
           old_check_in: facts.oldCheckIn ?? null,
@@ -1229,6 +1242,8 @@ export async function createReservation(
         currency: price.currency,
         source: input.source,
         language: input.language ?? "en",
+        price,
+        ratePlanSnapshot: snapshot,
       },
       { staffAlert: true },
     );
@@ -1438,6 +1453,8 @@ export async function guestCancelReservation(
       totalMinor: price?.totalMinor ?? null,
       currency: price?.currency ?? "EGP",
       source: String(next.source),
+      price: next.price,
+      ratePlanSnapshot: next.rate_plan_snapshot,
     });
     const view = await guestView(client, next);
     await client.query("COMMIT");
@@ -1723,6 +1740,16 @@ export async function rescheduleReservation(
       totalMinor: quoted.price.totalMinor,
       currency: quoted.price.currency,
       source: row.source,
+      price: quoted.price,
+      ratePlanSnapshot: {
+        name: quoted.plan.name,
+        cancellation: quoted.plan.cancellation,
+        payment: quoted.plan.payment,
+      },
+      checkInTime: quoted.settings.check_in_time,
+      checkOutTime: quoted.settings.check_out_time,
+      contactEmail: quoted.settings.contact_email,
+      contactPhone: quoted.settings.contact_phone,
       oldCheckIn: row.check_in,
       oldCheckOut: row.check_out,
       oldTotalMinor: row.price?.totalMinor ?? null,

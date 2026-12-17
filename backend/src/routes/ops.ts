@@ -44,6 +44,7 @@ const previewSchema = z
         "payment_received",
       ])
       .default("confirmed"),
+    locale: z.enum(["en", "ar", "fr", "de", "it", "es", "ru"]).default("ar"),
   })
   .strict();
 
@@ -141,7 +142,22 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
       {
         reference: "SP-PREVIEW",
         guest_name: "Nashaat",
+        guest_email: parsed.data.to,
         name: "Nashaat",
+        locale: parsed.data.locale,
+        rate_plan_name: "Flexible rate",
+        check_in_time: "14:00",
+        check_out_time: "12:00",
+        nightly_rate_minor: 150000,
+        subtotal_minor: 450000,
+        tax_minor: 0,
+        fees_minor: 0,
+        deposit_minor: 90000,
+        payment_status: "Deposit paid",
+        cancellation_policy:
+          "Flexible cancellation according to the rate plan terms shown at booking.",
+        contact_email: "no-reply@siwapalace.com",
+        hotel_address: "Siwa Palace, Siwa Oasis, Egypt",
         room_name: { en: "Palm Courtyard Room", ar: "غرفة فناء النخيل" },
         check_in: "2027-01-15",
         check_out: "2027-01-18",
@@ -153,8 +169,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
         rooms: 1,
         status: parsed.data.kind,
         total_minor: 450000,
-        paid_minor: 450000,
-        balance_minor: 0,
+        paid_minor: 90000,
+        balance_minor: 360000,
         payment_method: "Card",
         old_total_minor: 420000,
         currency: "EGP",
