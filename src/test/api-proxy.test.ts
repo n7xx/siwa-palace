@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -80,6 +82,61 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("DELETE", "/api/me")).toBe(false);
     expect(isAllowedApiRoute("PUT", "/api/auth/sign-in/email")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin")).toBe(false);
+  });
+
+  it("allowlists every route the backend registers", () => {
+    // A backend route missing here 404s at the web tier and never reaches
+    // Fastify (that hid DELETE /api/admin/contact-messages/:id). Parse the
+    // literal registrations plus the admin CRUD/settings expansions so a
+    // new backend route fails this test until the proxy allows it.
+    const backendSrc = join(process.cwd(), "backend", "src");
+    const routeFiles = [
+      join(backendSrc, "app.ts"),
+      ...readdirSync(join(backendSrc, "routes"))
+        .filter((name) => name.endsWith(".ts"))
+        .map((name) => join(backendSrc, "routes", name)),
+    ];
+    const registered: Array<[string, string]> = [];
+    for (const file of routeFiles) {
+      const text = readFileSync(file, "utf8");
+      for (const match of text.matchAll(/app\.(get|post|put|patch|delete)\("([^"]+)"/g)) {
+        registered.push([match[1]!.toUpperCase(), match[2]!]);
+      }
+    }
+    const crud = readFileSync(join(backendSrc, "routes", "admin-crud.ts"), "utf8");
+    const resources = [
+      "room-categories",
+      "physical-rooms",
+      "rate-plans",
+      "inventory-blocks",
+      "site-content",
+      "faqs",
+      "gallery-items",
+    ];
+    const settings = ["booking-settings", "site-settings", "notification-settings"];
+    for (const path of [...resources, ...settings]) {
+      expect(crud).toContain(`path: "${path}"`);
+    }
+    for (const resource of resources) {
+      registered.push(
+        ["GET", `/api/admin/${resource}`],
+        ["POST", `/api/admin/${resource}`],
+        ["GET", `/api/admin/${resource}/:id`],
+        ["PATCH", `/api/admin/${resource}/:id`],
+        ["DELETE", `/api/admin/${resource}/:id`],
+      );
+    }
+    for (const setting of settings) {
+      registered.push(["GET", `/api/admin/${setting}`], ["PATCH", `/api/admin/${setting}`]);
+    }
+    // Health probes stay private to the container network by design.
+    const publicRoutes = registered.filter(([, path]) => path.startsWith("/api/"));
+    expect(publicRoutes.length).toBeGreaterThan(80);
+    const blocked = publicRoutes.filter(
+      ([method, path]) => !isAllowedApiRoute(method, path.replace(":id", "abc-123")),
+    );
+    expect(blocked).toEqual([]);
+    expect(isAllowedApiRoute("DELETE", "/api/admin/contact-messages/abc-123")).toBe(true);
   });
 });
 
