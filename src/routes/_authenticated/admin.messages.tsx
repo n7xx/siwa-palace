@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Phone } from "lucide-react";
-import { supabase } from "@/lib/backend/supabase-client";
+import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, btnOutline, btnDanger, useToast, Toast } from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
@@ -48,7 +48,9 @@ function MessagesPage() {
     queryKey: ["contact-messages"],
     queryFn: async () => {
       if (independentApiEnabled()) return apiListAllContactMessages();
-      const res = await supabase
+      const res = await (
+        await loadLegacySupabase()
+      )
         .from("contact_messages")
         .select("*")
         .order("created_at", { ascending: false })
@@ -76,7 +78,12 @@ function MessagesPage() {
       if (independentApiEnabled()) {
         await apiSetContactMessageStatus(id, status);
       } else {
-        const { error } = await supabase.from("contact_messages").update({ status }).eq("id", id);
+        const { error } = await (
+          await loadLegacySupabase()
+        )
+          .from("contact_messages")
+          .update({ status })
+          .eq("id", id);
         if (error) throw error;
       }
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
@@ -91,7 +98,12 @@ function MessagesPage() {
       if (independentApiEnabled()) {
         await apiDeleteContactMessage(id);
       } else {
-        const { error } = await supabase.from("contact_messages").delete().eq("id", id);
+        const { error } = await (
+          await loadLegacySupabase()
+        )
+          .from("contact_messages")
+          .delete()
+          .eq("id", id);
         if (error) throw error;
       }
       setOpen(null);
