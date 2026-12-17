@@ -91,4 +91,21 @@ describe("accessible names for form fields", () => {
     expect(modal).toContain('"manual-booking-error"');
     expect(modal).toContain("document.getElementById(`manual-booking-${first}`)?.focus()");
   });
+
+  it("ties date search errors to their date fields and focuses the first invalid field", () => {
+    const picker = readFileSync("src/components/booking/StayDatePicker.tsx", "utf8");
+    expect(picker).toContain("aria-invalid={invalid || undefined}");
+    expect(picker).toContain("aria-describedby={describedBy}");
+
+    const editorial = readFileSync("src/components/Editorial.tsx", "utf8");
+    expect(editorial).toContain('"stay-search-error"');
+    expect(editorial).toContain("invalid={!!error}");
+    expect(editorial).toContain('document.getElementById("s-in")?.focus()');
+
+    const search = readFileSync("src/routes/book.index.tsx", "utf8");
+    expect(search).toContain('id="book-search-errors"');
+    expect(search).toContain("invalid={datesError}");
+    expect(search).toContain('document.getElementById("b-in")?.focus()');
+    expect(search).toContain('document.getElementById("b-guests")?.focus()');
+  });
 });
