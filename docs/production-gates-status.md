@@ -1,7 +1,7 @@
 # Production gates status
 
-Last reconciled: 2026-12-17 21:52 (Africa/Cairo), main through PR 122
-(`5bae1b4`). No pull requests were open at reconciliation time.
+Last reconciled: 2026-12-17 23:41 (Africa/Cairo), main through PR 125
+(`2e0126f`).
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Payment is the
@@ -29,10 +29,12 @@ arrives.
   revoke-sessions) return 404 live, so they cannot bypass the custom
   reauth-gated, audited account routes. The Apple callback is not
   allowlisted; Apple stays skipped.
-- CI is live on GitHub Actions and green on main. The verify job is the
-  gate; Vercel preview failures during this period were deployment rate
-  limits, not code failures. One gap remains open below: backend
-  typecheck and backend tests are not part of that CI verify job yet.
+- CI is live on GitHub Actions and green on main. The verify and
+  backend jobs are the gates; Vercel preview failures during this
+  period were deployment rate limits, not code failures. Backend CI
+  landed in PR 125: backend typecheck, build, and tests run against
+  PostgreSQL 18 in CI, and main CI is green with both jobs, so a
+  backend type or test regression can no longer merge green.
 - Daily encrypted off-VPS backup to Cloudflare R2 is deployed
   (PR 80), with a verified first snapshot. Retention policy approved by
   the owner: 30 daily and 12 weekly, RPO 24 hours, RTO target 4 hours.
@@ -53,8 +55,22 @@ arrives.
   evidence on 2026-12-17: `BACKUP_OK fingerprint=included` with
   snapshot `9974ef35`, heartbeat written, backup service steady
   running after the PR 122 deploy with no invalid-date errors, next
-  scheduled run 03:15 Africa/Cairo. The first fully scheduled 03:15
-  run, the absence alert, and the restore drill are still owed below.
+  scheduled run 03:15 Africa/Cairo. The restore drill below is done;
+  the first fully scheduled 03:15 run and the absence alert are still
+  owed below.
+- Live restore drill passed on 2026-12-17 23:41 (Africa/Cairo):
+  snapshot `9974ef35` was restored with pg_restore into the disposable
+  `siwa_restore_drill` database only, yielding 30 public tables with
+  `schema_migrations=11`, an exact fingerprint match against the
+  fingerprint stored in the snapshot, and a measured RTO of 3 seconds
+  against the 4 hour target. The drill database and temp files were
+  cleaned up and staging stayed at 200. One caveat is on record:
+  `restic restore` exited 1 on lchown ownership metadata (operation
+  not permitted under cap_drop ALL in the backup container) although
+  the files restored fine, so the drill tolerated that exit only
+  after verifying the dump and fingerprint files existed. The drill
+  is codified as `scripts/ops/restore-rto-drill.sh` with that exact
+  tolerance rule and fail-closed drill-database naming.
 - Off-VPS uptime probing runs every 15 minutes from GitHub Actions
   (PR 82), verified live against the staging homepage and rooms API,
   opening one deduplicated alert issue on failure and closing it on
@@ -85,9 +101,9 @@ arrives.
   `POST /api/webhooks/resend` (PR 111 and PR 113) so Resend can reach
   private staging, and the backend boot log reports
   `resendWebhookConfigured` as a boolean, never the secret (PR 112).
-  The route still fails closed with 503 until the signing secret is
-  set; no bounce is recorded live before that step, which is still
-  owed below.
+  The signing secret is set and the webhook bounce gate is done live:
+  a real bounce is recorded through the signed route, so this gate no
+  longer blocks cutover.
 - Staging password gate code is merged (PR 102 and PR 111): anonymous
   requests are challenged once a password hash is configured, the
   Resend webhook POST above is the only exemption, and the health,
@@ -102,6 +118,10 @@ arrives.
   explicit group roles in the footer, and distinct destination and
   gallery link names. PR 91 added a localized dashboard skip link to
   the admin main landmark and lazy async admin gallery previews.
+- Checkout field-level errors landed in PR 124, closing the
+  booking-completion part of the UX audit findings. Final UX and UI
+  closure (remaining loading and error state findings and polish)
+  is still listed below.
 - Licensed temporary room and gallery images merged in PR 104 and
   verified live on staging: ten Pexels License room photographs as
   local WebP with credits, source links, and alt text stating they are
@@ -135,30 +155,19 @@ arrives.
   SEO above 99 can only be measured after cutover and is listed below.
 - Production cutover and rollback runbook is prepared (PR 83). The
   owner approved a conditional production go: execute cutover once the
-  scheduled backup, external monitoring, load proof, and email gates
-  below pass, without another go decision. Deletion of the old
+  remaining gates below pass, without another go decision. Deletion of the old
   Supabase, Lovable, and Vercel services stays excluded until
   production is stable for 30 days of monitoring, with the conditional
   removal approval already recorded.
 
 ## Still open gates
 
-1. Backup completion: evidence of the first fully scheduled 03:15
-   Africa/Cairo run (not an immediate or retry run), the absence alert
-   firing when the newest verified backup is older than the RPO, and a
-   live restore drill against staging data with fingerprint comparison
-   and measured restore time recorded against the 4 hour RTO target.
-   The earlier isolated drill proved table and row counts only, with
-   no fingerprint match and no measured RTO, so it does not close
-   this gate.
-2. Resend webhook activation and live bounce proof: create the Resend
-   endpoint for `https://staging.siwapalace.com/api/webhooks/resend`,
-   set `RESEND_WEBHOOK_SECRET` in Dokploy exactly once with no compose
-   patch or override shadowing it, redeploy, confirm the boot log
-   shows `resendWebhookConfigured` true and an unsigned probe returns
-   401 invalid signature rather than 503, then prove a real bounce
-   recorded in the admin email log. The secret is not set yet.
-3. Staging password gate activation: the owner chooses the staging
+1. Backup completion evidence: the first fully scheduled 03:15
+   Africa/Cairo run (not an immediate or retry run) and the absence
+   alert firing when the newest verified backup is older than the
+   RPO. The live restore drill is done (see above: fingerprint match,
+   RTO 3 seconds), so it no longer blocks this gate.
+2. Staging password gate activation: the owner chooses the staging
    password through the secure path, the GitHub secret
    `STAGING_ACCESS_PASSWORD` is set first so uptime, load, and
    Lighthouse probes keep passing, then only the SHA-256 hash goes
@@ -167,16 +176,12 @@ arrives.
    green. Workflow file edits cannot be pushed by the GitHub App
    integration, so any remaining workflow secret wiring needs the
    browser or owner route.
-4. Backend checks in CI: backend typecheck and backend tests are not
-   in the CI verify job yet. The root tsconfig and vitest config
-   exclude the backend, and the workflow verifies frontend and ops
-   only, so a backend type or test regression can merge green today.
-   Add backend typecheck and tests to CI before cutover.
-5. Final UX and UI closure: audit findings such as loading and error
-   states being conflated and checkout field-level errors are recorded
-   but not all closed. Non-blocking polish may be explicitly deferred
-   by the owner; anything affecting booking completion is not polish.
-6. Cutover execution itself, only after gates 1 to 4 pass: production
+3. Final UX and UI closure: checkout field-level errors are done
+   (PR 124); remaining audit findings such as loading and error
+   states being conflated are recorded but not all closed.
+   Non-blocking polish may be explicitly deferred by the owner;
+   anything affecting booking completion is not polish.
+4. Cutover execution itself, only after gates 1 to 3 pass: production
    domains and TLS in Dokploy, apex and www records created fresh with
    a short TTL, Google OAuth production origin and redirect, Turnstile
    production hostname, monitoring repointed to production URLs,
