@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { stableContext } from "@/lib/stable-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { AUTH_RETURN_KEY, safeReturnPath } from "@/lib/auth-navigation";
 import { clearGuestDrafts } from "@/lib/booking/guest-draft-clear";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -17,7 +16,7 @@ export interface GuestUser {
 
 interface GuestAuth {
   user: GuestUser | null;
-  /** Roles from the identity source; empty for guests and on the legacy path. */
+  /** Roles from the independent identity source; empty for guests. */
   roles: ApiRole[];
   loading: boolean;
   recovering: boolean;
@@ -28,10 +27,9 @@ interface GuestAuth {
 const AuthContext = stableContext<GuestAuth | undefined>("GuestAuth", undefined);
 
 /**
- * One root provider owns session identity, recovery events and cache
- * transitions. Exactly one identity system is active per deployment:
- * the independent backend session (cutover flag on, seeded by SSR
- * identity) or the legacy Supabase session (flag off).
+ * One root provider owns the independent backend session identity and
+ * cache transitions. With the cutover flag off there is no identity
+ * system to read, so the provider stays signed out.
  */
 export function GuestAuthProvider({
   children,
@@ -48,7 +46,7 @@ export function GuestAuthProvider({
     apiMode && initialIdentity ? initialIdentity.roles : [],
   );
   const [loading, setLoading] = useState(true);
-  const [recovering, setRecovering] = useState(false);
+  const recovering = false;
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
@@ -87,28 +85,8 @@ export function GuestAuthProvider({
         return userRef.current;
       }
     }
-    if (!isSupabaseConfigured) {
-      if (run === generationRef.current) applyIdentity(null, []);
-      return null;
-    }
-    try {
-      const supabase = await loadLegacySupabase();
-      const { data, error } = await supabase.auth.getUser();
-      if (run !== generationRef.current) return userRef.current;
-      return applyIdentity(
-        error || !data.user
-          ? null
-          : {
-              id: data.user.id,
-              email: data.user.email ?? "",
-              emailVerified: !!data.user.email_confirmed_at,
-            },
-        [],
-      );
-    } catch {
-      if (run === generationRef.current) applyIdentity(null, []);
-      return null;
-    }
+    if (run === generationRef.current) applyIdentity(null, []);
+    return null;
   }, [apiMode, applyIdentity]);
 
   useEffect(() => {
@@ -124,51 +102,11 @@ export function GuestAuthProvider({
         window.removeEventListener("online", reverify);
       };
     }
-    // Legacy path: without a configured backend there is no session to verify.
-    if (!isSupabaseConfigured) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    let unsubscribe: (() => void) | undefined;
-    // The legacy client chunk loads on demand; in independent-API mode
-    // (handled above) or without a configured project it never loads.
-    void loadLegacySupabase()
-      .then((supabase) => {
-        if (!active) return;
-        const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-          if (event === "PASSWORD_RECOVERY") setRecovering(true);
-          if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event))
-            return;
-          if (event === "SIGNED_OUT") {
-            generationRef.current++;
-            applyIdentity(null, []);
-            setRecovering(false);
-            void router.invalidate();
-            return;
-          }
-          queueMicrotask(() => {
-            void refreshIdentity().then(() => {
-              if (active) {
-                void router.invalidate();
-                void queryClient.invalidateQueries();
-              }
-            });
-          });
-        });
-        unsubscribe = () => subscription.subscription.unsubscribe();
-        if (!active) unsubscribe();
-      })
-      .catch(() => {
-        if (active) applyIdentity(null, []);
-      });
-    void refreshIdentity();
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [apiMode, queryClient, refreshIdentity, router, applyIdentity]);
+    setUser(null);
+    setRoles([]);
+    setLoading(false);
+    return;
+  }, [apiMode, refreshIdentity]);
 
   useEffect(() => {
     if (!user || loading || recovering || router.state.location.pathname !== "/") return;
@@ -182,18 +120,11 @@ export function GuestAuthProvider({
     await queryClient.cancelQueries();
     queryClient.clear();
     clearGuestDrafts();
-    if (apiMode) {
-      await apiSignOut();
-      generationRef.current++;
-      setUser(null);
-      setRoles([]);
-      setRecovering(false);
-      setLoading(false);
-    } else if (isSupabaseConfigured) {
-      const supabase = await loadLegacySupabase();
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-    }
+    if (apiMode) await apiSignOut();
+    generationRef.current++;
+    setUser(null);
+    setRoles([]);
+    setLoading(false);
     await navigate({ to: "/auth", replace: true, search: { next: "/account" } });
   };
   return (
