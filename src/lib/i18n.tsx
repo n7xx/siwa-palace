@@ -3,6 +3,7 @@ import type { Currency, Lang } from "./types";
 import { EXTRA_LANGUAGES, isExtraLang, loadExtraLang, localize, type SiteLang } from "./locales";
 import { dict as enDict } from "./i18n-dicts/en";
 import { loadTupleCopy } from "./tuple-copy";
+import { loadBookingCopy } from "./booking/copy-loader";
 export type { SiteLang } from "./locales";
 
 export const LANGUAGES: { code: Lang; label: string; dir: "ltr" | "rtl" }[] = [
@@ -42,6 +43,7 @@ export async function loadBaseLang(lang: Lang): Promise<void> {
   const [loaded] = await Promise.all([
     DICTS[lang] ? Promise.resolve(null) : BASE_LOADERS[lang as Exclude<Lang, "en">](),
     loadTupleCopy(lang),
+    loadBookingCopy(lang),
   ]);
   if (loaded) DICTS[lang] = loaded.dict;
 }
