@@ -55,15 +55,22 @@ whose files are gone.
   recreate, so default host+paths grouping would retain every snapshot,
   and `--prune` is what actually reclaims forgotten data. The monitor
   alerts when the backup success heartbeat is older than 26 hours.
-  Live proof still owed: a scheduled run showing prune output, and a
-  restore drill against staging data with fingerprint comparison and
-  measured restore time recorded against the RTO target.
+  Live proof still owed: the first fully scheduled 03:15 run and the
+  absence alert. The restore drill is done live (2026-12-17,
+  fingerprint match, RTO 3 s against the 4 h target).
 
 ## Restore
 
 - Verify first with `scripts/ops/verify-backup.sh`; restore only into
   a disposable drill database with `scripts/ops/restore-drill.sh`
-  (procedures in `docs/operations.md`). After restore: run migrations,
+  (procedures in `docs/operations.md`). For the restic snapshot drill
+  inside the backup container, use `scripts/ops/restore-rto-drill.sh`:
+  it restores the latest tagged snapshot into a pre-created drill
+  database owned by `siwa_backup`, compares the restored fingerprint
+  against the snapshot fingerprint, prints `RESTORE_RTO_OK` with the
+  measured seconds, and tolerates the known restic lchown ownership
+  exit only when the dump and fingerprint files are present. After
+  restore: run migrations,
   restore the storage archive into `STORAGE_ROOT`, start the backend,
   check `/readyz`, spot-check counts against the dump date.
 - Rehearse this on staging before real data exists, and time it. The
