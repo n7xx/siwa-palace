@@ -51,10 +51,25 @@ export function ManualBookingModal({
     requests: "",
   });
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"checkIn" | "checkOut" | "name" | "email", boolean>>
+  >({});
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
     setError("");
+    setFieldErrors((prev) => ({ ...prev, [k]: undefined }));
+  };
+  const failFields = (
+    invalid: Partial<Record<"checkIn" | "checkOut" | "name" | "email", boolean>>,
+    message: string,
+  ) => {
+    setFieldErrors(invalid);
+    setError(message);
+    const first = (["checkIn", "checkOut", "name", "email"] as const).find(
+      (field) => invalid[field],
+    );
+    if (first) document.getElementById(`manual-booking-${first}`)?.focus();
   };
 
   const plans = data.ratePlans.filter((p) => p.categoryId === f.categoryId && p.active);
@@ -92,22 +107,31 @@ export function ManualBookingModal({
       setError(rc("unavailable"));
       return;
     }
-    if (!f.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) {
-      setError(rc("invalid"));
+    const invalidGuest = {
+      ...(!f.name.trim() ? { name: true } : {}),
+      ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? { email: true } : {}),
+    };
+    if (Object.keys(invalidGuest).length > 0) {
+      failFields(invalidGuest, rc("invalid"));
       return;
     }
     if (q && !q.ok) {
-      setError(
-        rc(
-          q.error === "stay_length"
-            ? "stay_length"
-            : q.error === "occupancy"
-              ? "occupancy"
-              : "invalid_dates",
-        ),
+      const message = rc(
+        q.error === "stay_length"
+          ? "stay_length"
+          : q.error === "occupancy"
+            ? "occupancy"
+            : "invalid_dates",
       );
+      if (q.error === "occupancy") {
+        setFieldErrors({});
+        setError(message);
+      } else {
+        failFields({ checkIn: true, checkOut: true }, message);
+      }
       return;
     }
+    setFieldErrors({});
     setBusy(true);
     try {
       const guest = {
@@ -212,22 +236,28 @@ export function ManualBookingModal({
         <label className="text-sm">
           {o("checkIn")}
           <input
+            id="manual-booking-checkIn"
             type="date"
             required
             value={f.checkIn}
             onChange={(e) => set("checkIn", e.target.value)}
             className={inputCls + " mt-1"}
+            aria-invalid={!!fieldErrors.checkIn}
+            aria-describedby={fieldErrors.checkIn ? "manual-booking-error" : undefined}
           />
         </label>
         <label className="text-sm">
           {o("checkOut")}
           <input
+            id="manual-booking-checkOut"
             type="date"
             required
             min={f.checkIn}
             value={f.checkOut}
             onChange={(e) => set("checkOut", e.target.value)}
             className={inputCls + " mt-1"}
+            aria-invalid={!!fieldErrors.checkOut}
+            aria-describedby={fieldErrors.checkOut ? "manual-booking-error" : undefined}
           />
         </label>
         <label className="text-sm sm:col-span-2">
@@ -253,22 +283,28 @@ export function ManualBookingModal({
         <label className="text-sm">
           {o("guestName")}
           <input
+            id="manual-booking-name"
             required
             maxLength={100}
             value={f.name}
             onChange={(e) => set("name", e.target.value)}
             className={inputCls + " mt-1"}
+            aria-invalid={!!fieldErrors.name}
+            aria-describedby={fieldErrors.name ? "manual-booking-error" : undefined}
           />
         </label>
         <label className="text-sm">
           {o("guestEmail")}
           <input
+            id="manual-booking-email"
             type="email"
             required
             maxLength={254}
             value={f.email}
             onChange={(e) => set("email", e.target.value)}
             className={inputCls + " mt-1"}
+            aria-invalid={!!fieldErrors.email}
+            aria-describedby={fieldErrors.email ? "manual-booking-error" : undefined}
           />
         </label>
         <label className="text-sm">
@@ -322,7 +358,11 @@ export function ManualBookingModal({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive sm:col-span-2">
+          <p
+            id="manual-booking-error"
+            role="alert"
+            className="text-sm text-destructive sm:col-span-2"
+          >
             {error}
           </p>
         )}
