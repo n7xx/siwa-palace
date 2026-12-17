@@ -40,18 +40,51 @@ const escapeHtml = (value: string): string =>
  * Direct auth mail through the configured provider. Token URLs are sent to
  * the recipient only and are never stored in the outbox or logs.
  */
-export function createProviderAuthMailer(mailer: OutboxMailer, from?: string): Mailer {
+export function createProviderAuthMailer(mailer: OutboxMailer, from?: string, pool?: Pool): Mailer {
   return async (mail) => {
     const copy = AUTH_MAIL_COPY[mail.kind];
-    await mailer.send({
-      id: `auth-${mail.kind}-${randomUUID()}`,
-      kind: `auth_${mail.kind}`,
-      to: mail.to,
-      ...(from ? { from } : {}),
-      subject: copy.subject,
-      text: `${copy.action}: ${mail.url}\n\nIf you did not request this, ignore this email.\n\nSiwa Palace`,
-      html: `<p><a href="${escapeHtml(mail.url)}">${copy.action}</a></p><p>If you did not request this, ignore this email.</p><p>Siwa Palace</p>`,
-    });
+    const id = randomUUID();
+    try {
+      const result = await mailer.send({
+        id: `auth-${mail.kind}-${id}`,
+        kind: `auth_${mail.kind}`,
+        to: mail.to,
+        ...(from ? { from } : {}),
+        subject: copy.subject,
+        text: `${copy.action}: ${mail.url}\n\nIf you did not request this, ignore this email.\n\nSiwa Palace`,
+        html: `<p><a href="${escapeHtml(mail.url)}">${copy.action}</a></p><p>If you did not request this, ignore this email.</p><p>Siwa Palace</p>`,
+      });
+      await pool?.query(
+        `INSERT INTO email_outbox (kind,dedupe_key,to_email,payload,status,attempts,provider_message_id,sent_at)
+         VALUES ($1,$2,$3,$4,'sent',1,$5,now()) ON CONFLICT (dedupe_key) DO NOTHING`,
+        [
+          `auth_${mail.kind}`,
+          `auth:${mail.kind}:${id}`,
+          mail.to,
+          JSON.stringify({ note: "direct_provider_token_not_stored" }),
+          result.providerMessageId,
+        ],
+      );
+    } catch (error) {
+      const code =
+        error instanceof Error && /^[a-z0-9_]+$/.test(error.message)
+          ? error.message
+          : "auth_mail_failed";
+      await pool
+        ?.query(
+          `INSERT INTO email_outbox (kind,dedupe_key,to_email,payload,status,attempts,last_error)
+         VALUES ($1,$2,$3,$4,'failed',1,$5) ON CONFLICT (dedupe_key) DO NOTHING`,
+          [
+            `auth_${mail.kind}`,
+            `auth:${mail.kind}:${id}`,
+            mail.to,
+            JSON.stringify({ note: "direct_provider_token_not_stored" }),
+            code,
+          ],
+        )
+        .catch(() => undefined);
+      throw error;
+    }
   };
 }
 

@@ -238,6 +238,8 @@ services:
       TLS_WARN_DAYS: ${TLS_WARN_DAYS:-14}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-nashaatfathy878@gmail.com}
       ALERT_STATE_FILE: ${ALERT_STATE_FILE:-/var/lib/siwa-monitor/state.json}
+      BACKUP_HEARTBEAT_FILE: ${BACKUP_HEARTBEAT_FILE:-/var/lib/siwa-monitor/backup-success.txt}
+      BACKUP_MAX_AGE_MS: ${BACKUP_MAX_AGE_MS:-93600000}
       ALERT_COOLDOWN_MS: ${ALERT_COOLDOWN_MS:-3600000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
@@ -319,23 +321,30 @@ services:
   # One-shot pg_dump (profile: backup) as the SELECT-only siwa_backup role.
   # Writes a timestamped custom-format dump to the backup-data volume; copy
   # it off-host and rehearse restore. Storage volume backup is separate.
+  # Daily encrypted offsite backup to Cloudflare R2 via restic at
+  # 03:15 Africa/Cairo; retains 30 daily and 12 weekly snapshots.
   backup:
-    profiles: ["backup"]
     image: postgres:18-alpine
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >-
-        pg_dump -h db -U siwa_backup -d "$$POSTGRES_DB" -Fc
-        -f "/backups/siwa-$$(date +%Y%m%dT%H%M%S).dump"
+    restart: unless-stopped
+    logging: *default-logging
+    entrypoint: ["/bin/sh", "/ops/backup-restic.sh"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.staging}
       PGPASSWORD: ${SIWA_BACKUP_PASSWORD:?set SIWA_BACKUP_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
     volumes:
       - backup-data:/backups
+      - storage-data:/storage:ro
+      - monitor-state:/monitor-state
+      - ./scripts/ops/backup-restic.sh:/ops/backup-restic.sh:ro
     depends_on:
       db:
         condition: service_healthy
     networks:
+      - app
       - data
     cap_drop:
       - ALL

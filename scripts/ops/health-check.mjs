@@ -161,6 +161,11 @@ function writeAlertState(path, state) {
   writeFileSync(path, JSON.stringify(state) + "\n", { mode: 0o600 });
 }
 
+export function backupHeartbeatOk(raw, now = Date.now(), maxAgeMs = 93_600_000) {
+  const at = Date.parse(String(raw || "").trim());
+  return Number.isFinite(at) && now - at >= 0 && now - at <= maxAgeMs;
+}
+
 export async function runHealthCheck() {
   const urls = parseUrls(process.env.HEALTH_URLS);
   const timeoutMs = Number(process.env.HEALTH_TIMEOUT_MS || 10_000);
@@ -170,6 +175,25 @@ export async function runHealthCheck() {
     const result = await checkUrl(url, { timeoutMs, tlsWarnDays });
     results.push(result);
     console.log(JSON.stringify({ check: "health", ...result }));
+  }
+  if (process.env.BACKUP_HEARTBEAT_FILE) {
+    let raw = "";
+    try {
+      raw = readFileSync(process.env.BACKUP_HEARTBEAT_FILE, "utf8");
+    } catch {}
+    const ok = backupHeartbeatOk(
+      raw,
+      Date.now(),
+      Number(process.env.BACKUP_MAX_AGE_MS || 93_600_000),
+    );
+    results.push({
+      url: "backup-heartbeat",
+      ok,
+      status: ok ? 200 : null,
+      latencyMs: 0,
+      tlsDaysRemaining: null,
+      error: ok ? null : "backup_stale",
+    });
   }
   const failed = results.filter((r) => !r.ok).length;
   const statePath = process.env.ALERT_STATE_FILE || "/tmp/siwa-palace-health-state.json";

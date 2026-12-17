@@ -85,7 +85,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   const mailer =
     options.mailer ??
     (outboxMailer.configured
-      ? createProviderAuthMailer(outboxMailer, config.email?.from)
+      ? createProviderAuthMailer(outboxMailer, config.email?.from, pool)
       : createOutboxIntentMailer(pool));
   const auth = createAuth(config, pool, db, mailer);
   const storage = new StorageService(pool, config);
