@@ -1,0 +1,86 @@
+name: Uptime (off-VPS)
+
+# Off-VPS supplement to the on-host monitor service. The compose monitor
+# shares the VPS, so it cannot alert when the whole host is lost; this
+# scheduled probe runs on GitHub-hosted runners instead and reuses the
+# same credential-free health check (public staging URLs, TLS expiry).
+# GitHub cron is best-effort and can be delayed or dropped under load,
+# so this complements, and does not replace, the 5-minute on-host probe.
+# Scheduled workflows only run from the default branch, and GitHub
+# disables them after 60 days without repository activity.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: probe staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Probe staging (three attempts)
+        id: probe
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/ops/health-check.mjs; then
+              echo "healthy=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "attempt $attempt failed"
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+          echo "healthy=false" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the alert issue
+        if: steps.probe.outputs.healthy == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="[uptime] Staging unreachable from off-VPS probe"
+          body="The off-VPS probe failed three attempts against the public staging URLs (homepage and public rooms API, including TLS expiry) at $(date -u +%FT%TZ).
+
+          Run: $RUN_URL
+
+          This issue is closed automatically by the next successful probe. The on-host monitor cannot see whole-host loss, so treat this as a possible VPS or DNS outage until proven otherwise."
+          existing="$(gh issue list --state open --search 'in:title "Staging unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing at $(date -u +%FT%TZ). Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+
+      - name: Close the alert issue on recovery
+        if: steps.probe.outputs.healthy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing="$(gh issue list --state open --search 'in:title "Staging unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Recovered: off-VPS probe passed at $(date -u +%FT%TZ). Run: $RUN_URL"
+          fi
+
+      - name: Fail the run while staging is unreachable
+        if: steps.probe.outputs.healthy == 'false'
+        run: |
+          echo "Staging unreachable from the off-VPS probe; see the alert issue."
+          exit 1
