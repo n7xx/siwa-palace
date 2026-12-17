@@ -127,7 +127,9 @@ function CheckoutPage() {
   const set = (k: keyof GuestInfo, v: string) => {
     setG((p) => ({ ...p, [k]: v }));
     // Editing a field clears its stale error; other errors stay.
-    setFieldErrors((prev) => (k in prev ? { ...prev, [k]: undefined } : prev));
+    if (k === "name" || k === "email" || k === "phone") {
+      setFieldErrors((prev) => (prev[k] ? { ...prev, [k]: undefined } : prev));
+    }
   };
   const showFieldErrors = (
     next: Partial<Record<"name" | "email" | "phone", string>>,
