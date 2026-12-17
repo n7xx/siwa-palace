@@ -371,11 +371,17 @@ function BookPage() {
           )}
         </form>
 
-        {searched && valid && (
-          <div className="mt-10">
+        {(!ready || (!searched && !datesEdited) || (searched && valid)) && (
+          <div className="mt-10" aria-busy={!ready || !searched}>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-display text-2xl">
-                {bc("bk.results.title")} · {nights} {bc("bk.results.nights")}
+                {bc("bk.results.title")}
+                {valid && (
+                  <>
+                    {" "}
+                    · {nights} {bc("bk.results.nights")}
+                  </>
+                )}
               </h2>
               <div className="flex flex-wrap gap-3">
                 <select
@@ -415,7 +421,16 @@ function BookPage() {
               </div>
             </div>
 
-            {data.categories.length === 0 ? (
+            {!ready || !searched ? (
+              <ul className="mt-6 space-y-5" aria-hidden="true">
+                {[0, 1].map((i) => (
+                  <li
+                    key={i}
+                    className="h-[30rem] animate-pulse rounded-lg border border-border bg-card"
+                  />
+                ))}
+              </ul>
+            ) : data.categories.length === 0 ? (
               <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
                 {bc("bk.results.noInventory")}
               </p>
