@@ -479,10 +479,7 @@ test("lighthouse gate is median performance strictly above 99", () => {
 });
 
 test("lighthouse workflow is manual, staging-only, and pinned", () => {
-  const wf = readFileSync(
-    join(here, "..", "..", ".github", "workflows", "lighthouse.yml"),
-    "utf8",
-  );
+  const wf = readFileSync(join(here, "..", "..", ".github", "workflows", "lighthouse.yml"), "utf8");
   assert.match(wf, /workflow_dispatch:/);
   assert.doesNotMatch(wf, /^\s+(schedule|push|pull_request):/m);
   assert.match(wf, /https:\/\/staging\.siwapalace\.com/);
