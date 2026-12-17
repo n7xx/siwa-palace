@@ -74,3 +74,9 @@ the backend replacement exists but the frontend has not cut over.
   the legacy storage bucket branch and its ten-year signed links were
   removed, flag-off mode fails closed, and `legacy-boundary.test.ts`
   guards against regrowth.
+
+- Realtime (`lib/backend/realtime.ts`) is independent-API only through
+  backend SSE, with bounded polling fallback. The legacy Supabase
+  realtime subscription, browser client, and dynamic loader were
+  deleted; flag-off mode reports offline and polls visible tabs instead
+  of loading Supabase. `legacy-boundary.test.ts` guards against regrowth.

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { isSupabaseConfigured } from "./supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 import {
   channelStates,
@@ -26,12 +25,8 @@ export function useLiveState(): LiveState {
 }
 
 /**
- * Calls `onChange` (debounced) whenever any row in the given public tables changes.
- * Row-level security applies: a subscriber only hears about rows it may read.
- * A dropped channel is replaced by a fresh one with backoff, and immediately when the
- * browser comes back online or the tab becomes visible again.
- *
- * Independent API mode rides the backend SSE streams
+ * Calls `onChange` (debounced) whenever a matching backend resource changes.
+ * The independent API rides the backend SSE streams
  * (/api/public/events, /api/admin/events) with reconnect backoff and
  * Last-Event-ID resume; polling covers stream outages.
  */
@@ -149,22 +144,27 @@ export function useTableChanges(
         recomputeLiveState();
       };
     }
-    // Legacy realtime needs a configured project; without one there is
-    // nothing to subscribe to and public pages must stay silent.
-    if (!isSupabaseConfigured) return;
-    // Legacy channel code loads on demand so independent-API visitors
-    // never download it.
-    let disposed = false;
-    let cleanup: (() => void) | undefined;
-    void import("./realtime-legacy")
-      .then((mod) => {
-        if (disposed) return;
-        cleanup = mod.subscribeLegacyTableChanges(key, () => cb.current(), debounceMs);
-      })
-      .catch(() => undefined);
+    // Independent-API only: with the cutover flag off there is no legacy
+    // realtime fallback. Report offline honestly and keep visible tabs
+    // fresh through the same bounded polling fallback used during SSE
+    // outages, rather than loading the retired Supabase browser client.
+    const name = `offline-${key}-${Math.random().toString(36).slice(2)}`;
+    const wake = () => {
+      if (document.visibilityState === "visible") cb.current();
+    };
+    channelStates.set(name, "offline");
+    recomputeLiveState();
+    const poll = setInterval(wake, FALLBACK_REFRESH_MS);
+    retryHandlers.add(wake);
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
     return () => {
-      disposed = true;
-      cleanup?.();
+      clearInterval(poll);
+      retryHandlers.delete(wake);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake);
+      channelStates.delete(name);
+      recomputeLiveState();
     };
   }, [key, enabled, debounceMs]);
 }
