@@ -22,7 +22,7 @@ import { fetchIsStaff } from "@/lib/backend/roles";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { Button } from "@/components/ui/button";
 import { SocialProviderLogo } from "@/components/SocialProviderLogo";
-import { independentApiEnabled } from "@/lib/api/config";
+import { appleSignInEnabled, independentApiEnabled } from "@/lib/api/config";
 import {
   apiRequestPasswordReset,
   apiSendVerificationEmail,
@@ -306,15 +306,17 @@ export function AuthForm({
                   <SocialProviderLogo provider="google" />
                   <span className="flex-1 text-center">{ac("google")}</span>
                 </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy || offline}
-                  onClick={() => social("apple")}
-                  className="h-auto min-h-12 justify-start whitespace-normal border-border bg-card px-5 shadow-none"
-                >
-                  <SocialProviderLogo provider="apple" />
-                  <span className="flex-1 text-center">{ac("apple")}</span>
-                </Button>
+                {appleSignInEnabled() && (
+                  <Button
+                    variant="outline"
+                    disabled={busy || offline}
+                    onClick={() => social("apple")}
+                    className="h-auto min-h-12 justify-start whitespace-normal border-border bg-card px-5 shadow-none"
+                  >
+                    <SocialProviderLogo provider="apple" />
+                    <span className="flex-1 text-center">{ac("apple")}</span>
+                  </Button>
+                )}
               </div>
               <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />

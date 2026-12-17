@@ -89,3 +89,22 @@ export function resolveIndependentApiEnabled(raw?: string | null): boolean {
 export function independentApiEnabled(): boolean {
   return resolveIndependentApiEnabled(import.meta.env["VITE_BACKEND_API_ENABLED"]);
 }
+
+/**
+ * Apple sign-in is skipped by owner decision until the Apple Developer
+ * setup exists. In independent-API mode the Apple button and account
+ * linking row stay hidden unless this publishable build flag is exactly
+ * "true" (set it only together with backend APPLE_CLIENT_ID/SECRET).
+ * Legacy mode is untouched. Anything else (unset, "1", a typo) hides it,
+ * so a misconfigured build never offers a provider that cannot complete.
+ */
+export function resolveAppleSignInEnabled(independentMode: boolean, raw?: string | null): boolean {
+  return !independentMode || raw === "true";
+}
+
+export function appleSignInEnabled(): boolean {
+  return resolveAppleSignInEnabled(
+    independentApiEnabled(),
+    import.meta.env["VITE_APPLE_SIGNIN_ENABLED"],
+  );
+}

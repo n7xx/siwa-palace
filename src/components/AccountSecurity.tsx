@@ -9,6 +9,7 @@ import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { useI18n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/client";
+import { appleSignInEnabled } from "@/lib/api/config";
 import {
   apiBootstrapClaim,
   apiLinkSocialUrl,
@@ -33,10 +34,16 @@ import {
  * are cleared after every attempt; nothing is written to web storage.
  */
 
-const PROVIDERS: Array<{ id: ApiSocialProvider; name: string }> = [
-  { id: "google", name: "Google" },
-  { id: "apple", name: "Apple" },
-];
+// Apple is skipped by owner decision: its linking row stays hidden in
+// independent mode until VITE_APPLE_SIGNIN_ENABLED=true ships with the
+// backend Apple credentials. Evaluated per render, never module-level.
+function visibleProviders(): Array<{ id: ApiSocialProvider; name: string }> {
+  const providers: Array<{ id: ApiSocialProvider; name: string }> = [
+    { id: "google", name: "Google" },
+  ];
+  if (appleSignInEnabled()) providers.push({ id: "apple", name: "Apple" });
+  return providers;
+}
 
 export function AccountSecurity() {
   const { lang } = useI18n();
@@ -294,7 +301,7 @@ export function AccountSecurity() {
                 </span>
               </span>
             </li>
-            {PROVIDERS.map(({ id, name }) => {
+            {visibleProviders().map(({ id, name }) => {
               const linked = accounts.some((a) => a.providerId === id);
               const onlyMethod = linked && accounts.length <= 1;
               return (
