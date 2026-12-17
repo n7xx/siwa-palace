@@ -1,6 +1,48 @@
 @import "./fonts.css";
 @import "tailwindcss" source(none);
 @source "../src";
+/* Tests and currently unimported shadcn primitives must not ship their
+   utilities to every public visitor. Remove a primitive from this list
+   in the same change that first imports it. */
+@source not "../src/test";
+@source not "../src/components/ui/alert-dialog.tsx";
+@source not "../src/components/ui/alert.tsx";
+@source not "../src/components/ui/aspect-ratio.tsx";
+@source not "../src/components/ui/avatar.tsx";
+@source not "../src/components/ui/badge.tsx";
+@source not "../src/components/ui/breadcrumb.tsx";
+@source not "../src/components/ui/card.tsx";
+@source not "../src/components/ui/chart.tsx";
+@source not "../src/components/ui/checkbox.tsx";
+@source not "../src/components/ui/collapsible.tsx";
+@source not "../src/components/ui/context-menu.tsx";
+@source not "../src/components/ui/drawer.tsx";
+@source not "../src/components/ui/dropdown-menu.tsx";
+@source not "../src/components/ui/form.tsx";
+@source not "../src/components/ui/hover-card.tsx";
+@source not "../src/components/ui/input-otp.tsx";
+@source not "../src/components/ui/input.tsx";
+@source not "../src/components/ui/label.tsx";
+@source not "../src/components/ui/menubar.tsx";
+@source not "../src/components/ui/navigation-menu.tsx";
+@source not "../src/components/ui/pagination.tsx";
+@source not "../src/components/ui/progress.tsx";
+@source not "../src/components/ui/radio-group.tsx";
+@source not "../src/components/ui/resizable.tsx";
+@source not "../src/components/ui/scroll-area.tsx";
+@source not "../src/components/ui/select.tsx";
+@source not "../src/components/ui/separator.tsx";
+@source not "../src/components/ui/sheet.tsx";
+@source not "../src/components/ui/sidebar.tsx";
+@source not "../src/components/ui/skeleton.tsx";
+@source not "../src/components/ui/slider.tsx";
+@source not "../src/components/ui/switch.tsx";
+@source not "../src/components/ui/table.tsx";
+@source not "../src/components/ui/tabs.tsx";
+@source not "../src/components/ui/textarea.tsx";
+@source not "../src/components/ui/toggle-group.tsx";
+@source not "../src/components/ui/toggle.tsx";
+@source not "../src/components/ui/tooltip.tsx";
 @import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *));
