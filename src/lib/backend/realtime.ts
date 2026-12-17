@@ -1,60 +1,28 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import {
-  isSupabaseConfigured,
-  loadLegacySupabase,
-  type LegacySupabaseClient,
-} from "./supabase-config";
+import { isSupabaseConfigured } from "./supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
+import {
+  channelStates,
+  getLiveState,
+  recomputeLiveState,
+  reconnectDelayMs,
+  retryHandlers,
+  subscribeLiveState,
+  FALLBACK_REFRESH_MS,
+  type LiveState,
+} from "./realtime-shared";
 
-/** Live connection state shared by every subscription, shown in the dashboard header. */
-export type LiveState = "connecting" | "live" | "offline";
-let state: LiveState = "connecting";
-const listeners = new Set<() => void>();
-const channelStates = new Map<string, LiveState>();
-function recompute() {
-  const values = [...channelStates.values()];
-  const next: LiveState =
-    values.length === 0
-      ? "connecting"
-      : values.includes("offline")
-        ? "offline"
-        : values.every((v) => v === "live")
-          ? "live"
-          : "connecting";
-  if (next !== state) {
-    state = next;
-    listeners.forEach((l) => l());
-  }
-}
+export {
+  reconnectDelayMs,
+  retryLiveNow,
+  FALLBACK_REFRESH_MS,
+  JOIN_TIMEOUT_MS,
+  OFFLINE_AFTER_MS,
+  type LiveState,
+} from "./realtime-shared";
+
 export function useLiveState(): LiveState {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-    () => "connecting",
-  );
-}
-
-/** Wait before re-opening a dropped live channel: 2s, 4s, 8s … capped at 30s. */
-export function reconnectDelayMs(attempt: number): number {
-  return Math.min(30_000, 2_000 * 2 ** Math.max(0, attempt));
-}
-
-/** A short drop (sleeping laptop, background tab, Wi-Fi blip) shows "connecting"; only a lasting one shows offline. */
-export const OFFLINE_AFTER_MS = 15_000;
-
-/** A join that gets no answer within this time counts as failed and is retried. */
-export const JOIN_TIMEOUT_MS = 12_000;
-
-/** While the live link is down (some networks block it), data is re-read this often instead. */
-export const FALLBACK_REFRESH_MS = 30_000;
-
-/** Asks every live channel to reconnect now (the dashboard badge is clickable). */
-const retryHandlers = new Set<() => void>();
-export function retryLiveNow() {
-  retryHandlers.forEach((h) => h());
+  return useSyncExternalStore(subscribeLiveState, getLiveState, () => "connecting");
 }
 
 /**
@@ -105,7 +73,7 @@ export function useTableChanges(
       };
       const setState = (next: LiveState) => {
         channelStates.set(name, next);
-        recompute();
+        recomputeLiveState();
       };
       setState("connecting");
       const poll = setInterval(() => {
@@ -178,144 +146,25 @@ export function useTableChanges(
         window.removeEventListener("online", wake);
         document.removeEventListener("visibilitychange", wake);
         channelStates.delete(name);
-        recompute();
+        recomputeLiveState();
       };
     }
     // Legacy realtime needs a configured project; without one there is
     // nothing to subscribe to and public pages must stay silent.
     if (!isSupabaseConfigured) return;
-    const name = `live-${key}-${Math.random().toString(36).slice(2)}`;
-    let supabase: LegacySupabaseClient | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-    let joinTimer: ReturnType<typeof setTimeout> | undefined;
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
-    let attempt = 0;
-    let topicSeq = 0;
+    // Legacy channel code loads on demand so independent-API visitors
+    // never download it.
     let disposed = false;
-    let channel: ReturnType<LegacySupabaseClient["channel"]> | null = null;
-    const fire = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => cb.current(), debounceMs);
-    };
-    const setState = (s: LiveState) => {
-      channelStates.set(name, s);
-      recompute();
-    };
-
-    /** Not connected (error, timeout, silent stall): show it and try again with backoff. */
-    const fail = (stalled = false, reason?: string) => {
-      if (disposed) return;
-      if (reason) console.warn("Live updates interrupted:", reason);
-      clearTimeout(joinTimer);
-      joinTimer = undefined;
-      // A join with no answer means the socket is frozen (half-open link, slept laptop): drop it so
-      // the retry opens a fresh one instead of queueing behind the dead socket forever.
-      if (supabase && (stalled || !supabase.realtime.isConnected()))
-        void supabase.realtime.disconnect().catch(() => undefined);
-      if (channelStates.get(name) !== "offline") setState("connecting");
-      if (!offlineTimer)
-        offlineTimer = setTimeout(() => {
-          if (!disposed) setState("offline");
-        }, OFFLINE_AFTER_MS);
-      // Keep the data fresh by re-reading it until the live link is back.
-      if (!pollTimer)
-        pollTimer = setInterval(() => {
-          if (document.visibilityState === "visible") cb.current();
-        }, FALLBACK_REFRESH_MS);
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(() => void open(), reconnectDelayMs(attempt++));
-    };
-
-    const open = async () => {
-      if (disposed) return;
-      // Load the legacy client chunk on demand (legacy mode only).
-      if (!supabase) {
-        try {
-          supabase = await loadLegacySupabase();
-        } catch {
-          fail(false, "legacy client failed to load");
-          return;
-        }
+    let cleanup: (() => void) | undefined;
+    void import("./realtime-legacy")
+      .then((mod) => {
         if (disposed) return;
-      }
-      const client = supabase;
-      // A token that expired while the laptop slept is refused by the live server: hand it the current one.
-      try {
-        const { data } = await client.auth.getSession();
-        if (disposed) return;
-        await client.realtime.setAuth(data.session?.access_token ?? null);
-      } catch {
-        /* keep the previous token */
-      }
-      if (disposed) return;
-      clearTimeout(retryTimer);
-      clearTimeout(joinTimer);
-      const previous = channel;
-      channel = null;
-      if (previous) void client.removeChannel(previous);
-      try {
-        // Every attempt gets a never-reused topic: the client hands back an existing channel
-        // for a known topic, and a half-closed one would never report "connected".
-        let next = client.channel(`${name}-${topicSeq++}`);
-        for (const table of key.split(",")) {
-          next = next.on("postgres_changes", { event: "*", schema: "public", table }, fire);
-        }
-        channel = next;
-        // A join that never answers would otherwise leave the badge on "connecting" forever.
-        joinTimer = setTimeout(() => {
-          if (channel === next) fail(true);
-        }, JOIN_TIMEOUT_MS);
-        next.subscribe((status, err) => {
-          if (disposed || channel !== next) return;
-          if (status === "SUBSCRIBED") {
-            attempt = 0;
-            clearTimeout(joinTimer);
-            joinTimer = undefined;
-            clearTimeout(offlineTimer);
-            offlineTimer = undefined;
-            clearInterval(pollTimer);
-            pollTimer = undefined;
-            setState("live");
-            fire(); // catch up on anything missed while disconnected
-            return;
-          }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED")
-            fail(status === "TIMED_OUT", `${status}${err?.message ? ` ${err.message}` : ""}`);
-        });
-      } catch (e) {
-        fail(false, e instanceof Error ? e.message : String(e));
-      }
-    };
-    const wake = () => {
-      if (!disposed && channelStates.get(name) !== "live") {
-        attempt = 0;
-        void open();
-      }
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") wake();
-    };
-
-    setState("connecting");
-    void open();
-    retryHandlers.add(wake);
-    window.addEventListener("online", wake);
-    document.addEventListener("visibilitychange", onVisible);
+        cleanup = mod.subscribeLegacyTableChanges(key, () => cb.current(), debounceMs);
+      })
+      .catch(() => undefined);
     return () => {
       disposed = true;
-      clearTimeout(timer);
-      clearTimeout(retryTimer);
-      clearTimeout(offlineTimer);
-      clearTimeout(joinTimer);
-      clearInterval(pollTimer);
-      retryHandlers.delete(wake);
-      window.removeEventListener("online", wake);
-      document.removeEventListener("visibilitychange", onVisible);
-      channelStates.delete(name);
-      recompute();
-      if (channel && supabase) void supabase.removeChannel(channel);
+      cleanup?.();
     };
   }, [key, enabled, debounceMs]);
 }
