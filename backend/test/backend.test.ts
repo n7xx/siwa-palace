@@ -8,6 +8,7 @@ import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
 import { runMigrations } from "../src/db/index.js";
 import { hashToken } from "../src/identity.js";
+import { MockOutboxMailer } from "../src/email.js";
 
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
@@ -160,6 +161,9 @@ interface TestJson {
   role: string;
   roles: string[];
   token: string;
+  id: string;
+  delivery: { status: string; reason?: string };
+  expiresAt: string;
   user: { emailVerified: boolean; id: string };
 }
 
@@ -366,6 +370,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     body: { email: "staff@siwa.test", role: "staff" },
   });
   assert.equal(r.status, 201);
+  assert.deepEqual(r.json.delivery, { status: "manual", reason: "not_configured" });
   const inviteToken = r.json.token;
   assert.ok(inviteToken);
   const stored = await built.pool.query(
@@ -418,6 +423,145 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 403);
   await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [ua.rows[0].id]);
+
+  // Direct invitation email through the configured provider: exactly one
+  // send, token only inside that email, never in DB/audit/outbox/response.
+  const inviteMailer = new MockOutboxMailer();
+  const inviteApp = buildApp(
+    { ...built.config, email: { provider: "mock", from: "Siwa Palace <stay@siwa.test>" } },
+    {
+      pool: built.pool,
+      mailer: async (mail) => {
+        mails.push(mail);
+      },
+      outboxMailer: inviteMailer,
+    },
+  );
+  try {
+    r = await req("POST", "/api/admin/invitations", {
+      cookie: adminCookie,
+      body: { email: "emailed@siwa.test", role: "admin" },
+      app: inviteApp,
+    });
+    assert.equal(r.status, 201);
+    assert.deepEqual(r.json.delivery, { status: "sent" });
+    assert.equal(r.json.token, undefined, "raw token must not reach the admin after a send");
+    assert.equal(inviteMailer.sent.length, 1, "exactly one invitation email");
+    const sentMail = inviteMailer.sent[0] as (typeof inviteMailer.sent)[number];
+    assert.equal(sentMail.id, r.json.id, "invitation id is the provider idempotency key");
+    assert.equal(sentMail.kind, "staff_invitation");
+    assert.equal(sentMail.to, "emailed@siwa.test");
+    assert.equal(sentMail.from, "Siwa Palace <stay@siwa.test>");
+    assert.match(sentMail.subject, /admin/);
+    const link = sentMail.text.match(/https:\/\/[^\s]+/)?.[0] ?? "";
+    const linkUrl = new URL(link);
+    assert.equal(linkUrl.origin, ORIGIN);
+    assert.equal(linkUrl.pathname, "/auth/invite");
+    const emailedToken = linkUrl.searchParams.get("token") ?? "";
+    assert.ok(emailedToken);
+    assert.ok(sentMail.text.includes("admin"));
+    assert.ok(sentMail.text.includes(new Date(r.json.expiresAt).toISOString()));
+    assert.ok(sentMail.html.includes("/auth/invite?token="));
+    const emailedRow = await built.pool.query(
+      `SELECT token_hash, status, intended_user_id FROM invitations WHERE id = $1`,
+      [r.json.id],
+    );
+    assert.equal(emailedRow.rows[0].token_hash, hashToken(emailedToken));
+    assert.equal(emailedRow.rows[0].status, "pending");
+    const leaked = await built.pool.query<{ found: boolean }>(
+      `SELECT (
+         EXISTS (SELECT 1 FROM invitations WHERE row_to_json(invitations)::text LIKE '%' || $1 || '%')
+         OR EXISTS (SELECT 1 FROM audit_events WHERE row_to_json(audit_events)::text LIKE '%' || $1 || '%')
+         OR EXISTS (SELECT 1 FROM email_outbox WHERE row_to_json(email_outbox)::text LIKE '%' || $1 || '%')
+       ) AS found`,
+      [emailedToken],
+    );
+    assert.equal(leaked.rows[0]?.found, false, "raw token stored nowhere");
+    const sentAudit = await built.pool.query(
+      `SELECT detail FROM audit_events WHERE action = 'invitation.email_sent' AND subject_id = $1`,
+      [r.json.id],
+    );
+    assert.equal(sentAudit.rows.length, 1);
+    assert.deepEqual(sentAudit.rows[0].detail, { email: "emailed@siwa.test", role: "admin" });
+
+    // Re-inviting supersedes the emailed invitation and sends one new email.
+    const firstId = r.json.id;
+    r = await req("POST", "/api/admin/invitations", {
+      cookie: adminCookie,
+      body: { email: "emailed@siwa.test", role: "admin" },
+      app: inviteApp,
+    });
+    assert.equal(r.status, 201);
+    assert.equal(inviteMailer.sent.length, 2);
+    const statuses = await built.pool.query<{ id: string; status: string }>(
+      `SELECT id, status FROM invitations WHERE email = 'emailed@siwa.test' ORDER BY created_at`,
+    );
+    assert.deepEqual(
+      statuses.rows.map((row) => [row.id === firstId, row.status]),
+      [
+        [true, "superseded"],
+        [false, "pending"],
+      ],
+    );
+
+    // Provider failure: honest manual fallback, same token stays valid,
+    // no provider internals in the response or audit.
+    inviteMailer.failNext(1);
+    r = await req("POST", "/api/admin/invitations", {
+      cookie: adminCookie,
+      body: { email: "fallback@siwa.test", role: "staff" },
+      app: inviteApp,
+    });
+    assert.equal(r.status, 201);
+    assert.deepEqual(r.json.delivery, { status: "manual", reason: "send_failed" });
+    assert.ok(r.json.token);
+    assert.equal(inviteMailer.sent.length, 2, "failed send recorded no email");
+    const fallbackRow = await built.pool.query(
+      `SELECT token_hash, status FROM invitations WHERE id = $1`,
+      [r.json.id],
+    );
+    assert.equal(fallbackRow.rows[0].token_hash, hashToken(r.json.token));
+    assert.equal(fallbackRow.rows[0].status, "pending");
+    const fallbackAudit = await built.pool.query(
+      `SELECT detail FROM audit_events
+        WHERE action = 'invitation.email_manual_fallback' AND subject_id = $1`,
+      [r.json.id],
+    );
+    assert.deepEqual(fallbackAudit.rows[0].detail, {
+      email: "fallback@siwa.test",
+      role: "staff",
+      reason: "send_failed",
+    });
+    assert.ok(!JSON.stringify(fallbackAudit.rows[0].detail).includes(r.json.token));
+
+    // Staff still cannot invite, and no email is attempted for them.
+    r = await req("POST", "/api/admin/invitations", {
+      cookie: staffCookie,
+      body: { email: "nope@siwa.test", role: "staff" },
+      app: inviteApp,
+    });
+    assert.equal(r.status, 403);
+    assert.equal(inviteMailer.sent.length, 2);
+
+    // Rate limit still applies before any send is attempted.
+    await built.pool.query(
+      `INSERT INTO rate_limits (bucket_key, count, window_started_at) VALUES ($1, 20, now())
+       ON CONFLICT (bucket_key) DO UPDATE SET count = 20, window_started_at = now()`,
+      [hashToken(`invite-create:${adminId}`)],
+    );
+    r = await req("POST", "/api/admin/invitations", {
+      cookie: adminCookie,
+      body: { email: "limited@siwa.test", role: "staff" },
+      app: inviteApp,
+    });
+    assert.equal(r.status, 429);
+    assert.equal(inviteMailer.sent.length, 2);
+    await built.pool.query(`DELETE FROM rate_limits WHERE bucket_key = $1`, [
+      hashToken(`invite-create:${adminId}`),
+    ]);
+  } finally {
+    await inviteApp.app.close();
+  }
 
   // Contact: fail-closed without verifier, captcha enforced with one.
   const contact = {

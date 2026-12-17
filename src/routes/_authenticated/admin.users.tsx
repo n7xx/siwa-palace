@@ -63,6 +63,10 @@ function UsersPage() {
   const [newRole, setNewRole] = useState<Role>("staff");
   const [busy, setBusy] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
+  const [inviteDelivery, setInviteDelivery] = useState<{
+    status: "sent" | "manual";
+    email: string;
+  } | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<{ userId: string; role: Role } | null>(null);
   const [reauthPassword, setReauthPassword] = useState("");
   const gc = useGuestCopy();
@@ -141,6 +145,30 @@ function UsersPage() {
     await qc.invalidateQueries({ queryKey: ["staff-role"] });
     return true;
   };
+  const createInvitation = async (inviteEmail: string, inviteRole: Role): Promise<boolean> => {
+    setBusy(true);
+    setInviteLink("");
+    setInviteDelivery(null);
+    try {
+      const created = await apiCreateInvitation(inviteEmail, inviteRole);
+      setInviteDelivery({ status: created.delivery.status, email: created.email });
+      if (created.delivery.status === "manual" && created.token) {
+        setInviteLink(
+          `${window.location.origin}/auth/invite?token=${encodeURIComponent(created.token)}`,
+        );
+        toast.success(dc("inviteEmailManual"));
+      } else {
+        toast.success(dc("inviteEmailSent"));
+      }
+      await refresh();
+      return true;
+    } catch {
+      toast.error(saveErrorMessage("unknown"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
   const invite = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = inviteSchema.safeParse({ email, role: newRole });
@@ -149,23 +177,7 @@ function UsersPage() {
       return;
     }
     if (apiMode) {
-      // The backend returns the raw invitation token once, for delivery
-      // to the invitee; only its hash is stored server-side.
-      setBusy(true);
-      setInviteLink("");
-      try {
-        const created = await apiCreateInvitation(parsed.data.email, parsed.data.role);
-        setInviteLink(
-          `${window.location.origin}/auth/invite?token=${encodeURIComponent(created.token)}`,
-        );
-        setEmail("");
-        toast.success(dc("saved"));
-        await refresh();
-      } catch {
-        toast.error(saveErrorMessage("unknown"));
-      } finally {
-        setBusy(false);
-      }
+      if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
       return;
     }
     if (await run(() => reinvite(parsed.data.email, parsed.data.role))) setEmail("");
@@ -212,17 +224,27 @@ function UsersPage() {
           {dc("invite")}
         </Button>
         <p className="text-xs text-muted-foreground sm:col-span-3">{dc("inviteHint")}</p>
-        {inviteLink && (
-          <label className="text-sm sm:col-span-3">
-            {dc("invite")}
-            <input
-              readOnly
-              value={inviteLink}
-              onFocus={(e) => e.target.select()}
-              className={inputCls + " mt-1 font-mono text-xs"}
-              dir="ltr"
-            />
-          </label>
+        {inviteDelivery?.status === "sent" && (
+          <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
+            {dc("inviteEmailSent")} <span dir="ltr">{inviteDelivery.email}</span>
+          </p>
+        )}
+        {inviteDelivery?.status === "manual" && inviteLink && (
+          <>
+            <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
+              {dc("inviteEmailManual")} <span dir="ltr">{inviteDelivery.email}</span>
+            </p>
+            <label className="text-sm sm:col-span-3">
+              {dc("inviteManualLink")}
+              <input
+                readOnly
+                value={inviteLink}
+                onFocus={(e) => e.target.select()}
+                className={inputCls + " mt-1 font-mono text-xs"}
+                dir="ltr"
+              />
+            </label>
+          </>
         )}
       </form>
       {q.isError && (
@@ -366,13 +388,7 @@ function UsersPage() {
                         disabled={busy || !p.email}
                         onClick={() =>
                           void (apiMode
-                            ? run(async () => {
-                                const created = await apiCreateInvitation(p.email, "staff");
-                                setInviteLink(
-                                  `${window.location.origin}/auth/invite?token=${encodeURIComponent(created.token)}`,
-                                );
-                                return { error: null };
-                              })
+                            ? createInvitation(p.email, "staff")
                             : run(() => reinvite(p.email, "staff")))
                         }
                       >

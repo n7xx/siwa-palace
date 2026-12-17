@@ -22,6 +22,17 @@ const invitationSchema = z.object({
   role: z.enum(["staff", "admin"]),
 });
 
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+type InvitationDelivery =
+  { status: "sent" } | { status: "manual"; reason: "not_configured" | "send_failed" };
+
 const roleRevokeSchema = z.object({
   userId: z.string().min(1).max(128),
   role: z.enum(["staff", "admin"]),
@@ -53,6 +64,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!allowed) return deny(reply, 429, "rate_limited");
     const rawToken = newToken();
     const client = await ctx.pool.connect();
+    let invitation: { id: string; expires_at: Date };
     try {
       await client.query("BEGIN");
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
@@ -80,26 +92,85 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           String(INVITE_TTL_SECONDS[parsed.data.role]),
         ],
       );
-      await audit(client, identity.userId, "invitation.created", inserted.rows[0]?.id ?? null, {
+      const row = inserted.rows[0];
+      if (!row) throw new Error("invitation_insert_failed");
+      invitation = row;
+      await audit(client, identity.userId, "invitation.created", invitation.id, {
         email: parsed.data.email,
         role: parsed.data.role,
       });
       await client.query("COMMIT");
-      // The raw token is returned once to the inviting admin for delivery
-      // through the (not yet integrated) email channel; only its hash is stored.
-      return reply.code(201).send({
-        id: inserted.rows[0]?.id,
-        email: parsed.data.email,
-        role: parsed.data.role,
-        token: rawToken,
-        expiresAt: inserted.rows[0]?.expires_at,
-      });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
     } finally {
       client.release();
     }
+
+    // Direct provider delivery, deliberately outside the transaction and
+    // outside email_outbox: the raw token exists only in this request and
+    // in the email sent to the invitee. The invitation id is the provider
+    // idempotency key. On any failure (including an uncertain provider
+    // response) the same invitation stays valid and the admin receives the
+    // one-time manual link instead; provider internals are never exposed.
+    let delivery: InvitationDelivery;
+    if (!ctx.outboxMailer.configured) {
+      delivery = { status: "manual", reason: "not_configured" };
+    } else {
+      const expiresAt = new Date(invitation.expires_at).toISOString();
+      const inviteUrl = `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`;
+      try {
+        await ctx.outboxMailer.send({
+          id: invitation.id,
+          kind: "staff_invitation",
+          to: parsed.data.email,
+          ...(ctx.config.email?.from ? { from: ctx.config.email.from } : {}),
+          subject: `Your Siwa Palace ${parsed.data.role} invitation`,
+          text: [
+            `You have been invited to join Siwa Palace as ${parsed.data.role}.`,
+            "",
+            `Accept your invitation: ${inviteUrl}`,
+            "",
+            `This single-use link expires at ${expiresAt}. Sign in with this verified email address to accept it.`,
+            "",
+            "If you did not expect this invitation, ignore this email.",
+            "",
+            "Siwa Palace",
+          ].join("\n"),
+          html: [
+            `<p>You have been invited to join Siwa Palace as ${parsed.data.role}.</p>`,
+            `<p><a href="${escapeHtml(inviteUrl)}">Accept your invitation</a></p>`,
+            `<p>This single-use link expires at ${escapeHtml(expiresAt)}. Sign in with this verified email address to accept it.</p>`,
+            "<p>If you did not expect this invitation, ignore this email.</p>",
+            "<p>Siwa Palace</p>",
+          ].join(""),
+        });
+        delivery = { status: "sent" };
+      } catch {
+        delivery = { status: "manual", reason: "send_failed" };
+      }
+    }
+    await audit(
+      ctx.pool,
+      identity.userId,
+      delivery.status === "sent" ? "invitation.email_sent" : "invitation.email_manual_fallback",
+      invitation.id,
+      {
+        email: parsed.data.email,
+        role: parsed.data.role,
+        ...(delivery.status === "manual" ? { reason: delivery.reason } : {}),
+      },
+    );
+    return reply.code(201).send({
+      id: invitation.id,
+      email: parsed.data.email,
+      role: parsed.data.role,
+      // The raw token is exposed to the admin only when email delivery did
+      // not succeed and manual delivery is the honest fallback.
+      ...(delivery.status === "manual" ? { token: rawToken } : {}),
+      delivery,
+      expiresAt: invitation.expires_at,
+    });
   });
 
   app.post("/api/admin/invitations/:id/revoke", async (req, reply) => {

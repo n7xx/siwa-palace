@@ -136,19 +136,67 @@ describe("admin contracts", () => {
               id: "i1",
               email: "s@hotel.example",
               role: "staff",
-              token: "raw-token",
+              delivery: { status: "sent" },
               expiresAt: "2027-01-01",
             },
             { status: 201 },
           )
         : Response.json({ ok: true, role: "staff" }),
     );
-    await expect(apiCreateInvitation("s@hotel.example", "staff")).resolves.toMatchObject({
-      token: "raw-token",
-    });
+    const sent = await apiCreateInvitation("s@hotel.example", "staff");
+    expect(sent).toMatchObject({ delivery: { status: "sent" } });
+    expect(sent.token).toBeUndefined();
     await expect(apiAcceptInvitation("raw-token")).resolves.toBe("staff");
     const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ token: "raw-token", accept: true });
+  });
+
+  it("keeps the manual token fallback and rejects malformed delivery", async () => {
+    mockFetch(() =>
+      Response.json(
+        {
+          id: "i2",
+          email: "s@hotel.example",
+          role: "admin",
+          token: "manual-token",
+          delivery: { status: "manual", reason: "send_failed" },
+          expiresAt: "2027-01-01",
+        },
+        { status: 201 },
+      ),
+    );
+    await expect(apiCreateInvitation("s@hotel.example", "admin")).resolves.toMatchObject({
+      token: "manual-token",
+      delivery: { status: "manual", reason: "send_failed" },
+    });
+    // A token must never surface after a successful email send.
+    mockFetch(() =>
+      Response.json(
+        {
+          id: "i3",
+          email: "s@hotel.example",
+          role: "staff",
+          token: "must-not-surface",
+          delivery: { status: "sent" },
+          expiresAt: "2027-01-01",
+        },
+        { status: 201 },
+      ),
+    );
+    expect((await apiCreateInvitation("s@hotel.example", "staff")).token).toBeUndefined();
+    mockFetch(() =>
+      Response.json(
+        {
+          id: "i4",
+          email: "s@hotel.example",
+          role: "staff",
+          delivery: { status: "manual", reason: "provider_exploded" },
+          expiresAt: "2027-01-01",
+        },
+        { status: 201 },
+      ),
+    );
+    await expect(apiCreateInvitation("s@hotel.example", "staff")).rejects.toBeInstanceOf(ApiError);
   });
 
   it("validates contact message rows and statuses", async () => {

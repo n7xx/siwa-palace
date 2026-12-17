@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { Auth } from "../auth.js";
 import type { BackendConfig } from "../config.js";
 import type { Db } from "../db/index.js";
+import type { OutboxMailer } from "../email.js";
 import type { EventHub } from "../events.js";
 import type { StorageService } from "../storage.js";
 
@@ -15,6 +16,8 @@ export interface RouteContext {
   auth: Auth;
   storage: StorageService;
   events: EventHub;
+  /** Direct provider mailer for token-bearing mail that must never enter the outbox. */
+  outboxMailer: OutboxMailer;
   captchaVerifier?: CaptchaVerifier;
   /** Official dummy-token mode; only ever set on explicit staging. */
   captchaTestMode?: boolean;

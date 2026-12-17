@@ -691,12 +691,19 @@ export async function apiSetContactMessageStatus(
   });
 }
 
+export type ApiInvitationDelivery =
+  { status: "sent" } | { status: "manual"; reason: "not_configured" | "send_failed" };
+
 export interface ApiInvitationCreated {
   id: string;
   email: string;
   role: ApiRole;
-  /** Raw token, returned once by the backend for delivery to the invitee. */
-  token: string;
+  /**
+   * Raw token for manual delivery only. Present solely when the backend
+   * could not send the invitation email; omitted after a successful send.
+   */
+  token?: string;
+  delivery: ApiInvitationDelivery;
   expiresAt: string;
 }
 
@@ -708,11 +715,31 @@ export async function apiCreateInvitation(
   if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
     throw invalidResponse();
   }
+  const deliveryRaw = value["delivery"];
+  let delivery: ApiInvitationDelivery;
+  if (deliveryRaw === undefined && typeof value["token"] === "string") {
+    // Rolling-deploy tolerance for a backend that predates direct email:
+    // a returned token is by definition the manual-delivery path.
+    delivery = { status: "manual", reason: "not_configured" };
+  } else if (isRecord(deliveryRaw) && deliveryRaw["status"] === "sent") {
+    delivery = { status: "sent" };
+  } else if (
+    isRecord(deliveryRaw) &&
+    deliveryRaw["status"] === "manual" &&
+    (deliveryRaw["reason"] === "not_configured" || deliveryRaw["reason"] === "send_failed")
+  ) {
+    delivery = { status: "manual", reason: deliveryRaw["reason"] };
+  } else {
+    throw invalidResponse();
+  }
   return {
     id: requireString(value, "id"),
     email: requireString(value, "email"),
     role: value["role"],
-    token: requireString(value, "token"),
+    // Never surface a token after a successful email send, even if a
+    // misbehaving backend included one.
+    ...(delivery.status === "manual" ? { token: requireString(value, "token") } : {}),
+    delivery,
     expiresAt: optionalString(value, "expiresAt"),
   };
 }
