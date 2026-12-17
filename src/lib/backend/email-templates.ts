@@ -109,7 +109,11 @@ export function renderEmail(
   if (kind === "staff_new_booking") {
     const subject = `New booking ${p.reference ?? ""} (${p.source === "staff" ? "staff" : "website"})`;
     const text = `${subject}\nGuest: ${p.guest_name}\nRoom: ${p.room_name?.["en"] ?? ""}\n${date(p.check_in)} → ${date(p.check_out)}\nStatus: ${p.status}\n${hotel.siteUrl}/admin/reservations`;
-    return { subject, text, html: `<pre style="font-family:sans-serif">${esc(text)}</pre>` };
+    return {
+      subject,
+      text,
+      html: `<div style="background:#F1E7D7;padding:32px 16px;font-family:Arial,sans-serif;color:#3A2115"><div style="max-width:640px;margin:auto;background:#fff;border:1px solid #E3D3BE;border-radius:18px;overflow:hidden"><div style="height:6px;background:#5684B0"></div><div style="padding:28px 36px;background:#531E0E;color:#fff"><div style="font-family:Georgia,serif;font-size:32px">Siwa Palace</div><div style="margin-top:6px;font-size:11px;letter-spacing:3px;color:#C3D1E6">SIWA OASIS · EGYPT</div></div><div style="padding:32px 36px"><div style="font-size:11px;font-weight:bold;letter-spacing:2px;color:#C16630">STAFF ALERT</div><h1 style="font-family:Georgia,serif;color:#531E0E">New booking request</h1><pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:15px;line-height:1.65">${esc(text)}</pre></div></div></div>`,
+    };
   }
   if (kind === "staff_new_message") {
     const subject = `New contact message: ${p.subject ?? ""}`;
@@ -117,7 +121,7 @@ export function renderEmail(
     return {
       subject,
       text,
-      html: `<pre style="font-family:sans-serif;white-space:pre-wrap">${esc(text)}</pre>`,
+      html: `<div style="background:#F1E7D7;padding:32px 16px;font-family:Arial,sans-serif;color:#3A2115"><div style="max-width:640px;margin:auto;background:#fff;border:1px solid #E3D3BE;border-radius:18px;overflow:hidden"><div style="height:6px;background:#5684B0"></div><div style="padding:28px 36px;background:#531E0E;color:#fff"><div style="font-family:Georgia,serif;font-size:32px">Siwa Palace</div><div style="margin-top:6px;font-size:11px;letter-spacing:3px;color:#C3D1E6">SIWA OASIS · EGYPT</div></div><div style="padding:32px 36px"><div style="font-size:11px;font-weight:bold;letter-spacing:2px;color:#C16630">STAFF ALERT</div><h1 style="font-family:Georgia,serif;color:#531E0E">New contact message</h1><pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:15px;line-height:1.65">${esc(text)}</pre></div></div></div>`,
     };
   }
   const c = COPY[kind];
@@ -161,19 +165,19 @@ export function renderEmail(
     contact,
     "Siwa Palace — Siwa Oasis, Egypt",
   ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#f6f1e9;font-family:Georgia,'Times New Roman',serif;color:#3b2417">
+  const html = `<!doctype html><html><body style="margin:0;background:#F1E7D7;font-family:Georgia,'Times New Roman',serif;color:#3A2115">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 0"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fffdf9;border:1px solid #e6dccd;border-radius:8px">
-<tr><td style="padding:28px 32px;border-bottom:1px solid #e6dccd"><div style="font-size:24px;letter-spacing:.5px">Siwa Palace</div><div style="font-size:12px;color:#8a6b55;letter-spacing:2px;text-transform:uppercase">Eco-friendly accommodation · Siwa Oasis</div></td></tr>
-<tr><td style="padding:28px 32px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border:1px solid #E3D3BE;border-radius:18px;overflow:hidden">
+<tr><td style="padding:30px 40px;background:#531E0E;color:#ffffff"><div style="font-family:Georgia,serif;font-size:34px">Siwa Palace</div><div style="font-size:12px;color:#C3D1E6;letter-spacing:3px;text-transform:uppercase">Siwa Oasis · Egypt</div></td></tr>
+<tr><td style="padding:36px 40px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6">
 <p>Dear ${esc(p.guest_name ?? "guest")},</p><p>${esc(c.en)}</p><p dir="rtl" style="text-align:right">${esc(c.ar)}</p>
 <table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="margin:20px 0;border-collapse:collapse;font-size:14px">
-${rows.map(([k, v]) => `<tr><td style="border-bottom:1px solid #eee;color:#8a6b55">${esc(k)}</td><td style="border-bottom:1px solid #eee;font-weight:bold">${esc(v)}</td></tr>`).join("")}
+${rows.map(([k, v]) => `<tr><td style="border-bottom:1px solid #E3D3BE;color:#7A5B47">${esc(k)}</td><td style="border-bottom:1px solid #E3D3BE;font-weight:bold;color:#531E0E">${esc(v)}</td></tr>`).join("")}
 </table>
-<p><a href="${esc(manage)}" style="display:inline-block;background:#7a3b1d;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px">Manage your booking</a></p>
-<p style="font-size:13px;color:#6b5444">To view or cancel, open the link and enter your booking reference and this email address.</p>
+<p><a href="${esc(manage)}" style="display:inline-block;background:#783215;color:#fff;text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold">Manage your booking</a></p>
+<p style="font-size:13px;color:#7A5B47">To view or cancel, open the link and enter your booking reference and this email address.</p>
 </td></tr>
-<tr><td style="padding:20px 32px;border-top:1px solid #e6dccd;font-family:Arial,sans-serif;font-size:12px;color:#8a6b55">${esc(contact)}<br>Siwa Palace — Siwa Oasis, Egypt</td></tr>
+<tr><td style="padding:24px 40px;background:#FBF7EF;border-top:1px solid #E3D3BE;font-family:Arial,sans-serif;font-size:12px;color:#7A5B47">${esc(contact)}<br>Siwa Palace — Siwa Oasis, Egypt</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, html, text };
 }

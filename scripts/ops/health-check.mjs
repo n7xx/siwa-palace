@@ -143,7 +143,13 @@ export async function sendResendAlert(kind, results, env = process.env, fetchFn 
   const response = await fetchFn("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text: lines.join("\n") }),
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text: lines.join("\n"),
+      html: `<div style="background:#F1E7D7;padding:32px 16px;font-family:Arial,sans-serif;color:#3A2115"><div style="max-width:640px;margin:auto;background:#fff;border:1px solid #E3D3BE;border-radius:18px;overflow:hidden"><div style="height:6px;background:${kind === "recovered" ? "#5684B0" : "#C16630"}"></div><div style="padding:28px 36px;background:#531E0E;color:#fff"><div style="font-family:Georgia,serif;font-size:32px">Siwa Palace</div><div style="margin-top:6px;font-size:11px;letter-spacing:3px;color:#C3D1E6">SIWA OASIS · EGYPT</div></div><div style="padding:32px 36px"><div style="font-size:11px;font-weight:bold;letter-spacing:2px;color:#C16630">OPERATIONS ALERT</div><h1 style="font-family:Georgia,serif;color:#531E0E">${subject}</h1><pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:14px;line-height:1.65">${lines.join("\n").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></div></div></div>`,
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   return { sent: response.ok, status: response.status, failed: failed.length };
