@@ -11,7 +11,6 @@
 //   HEALTH_URLS            comma-separated URLs
 //                          (default: staging homepage + public rooms API)
 //   HEALTH_TIMEOUT_MS      per-request timeout (default 10000)
-//   STAGING_ACCESS_PASSWORD  optional Basic password, staging host only
 //   ALERT_EMAIL_TO + RESEND_API_KEY + EMAIL_FROM  Resend alert on
 //                          down/recovery only (hourly repeat while down)
 //   ALERT_STATE_FILE       transition state (default /tmp/...)
@@ -28,20 +27,6 @@ export const DEFAULT_URLS = [
   "https://staging.siwapalace.com/",
   "https://staging.siwapalace.com/api/public/rooms",
 ];
-
-// Basic header for the private staging gate, scoped to the staging host
-// so the password can never leak to production or a stray target URL.
-export function stagingAuthorization(url, password) {
-  if (!password) return undefined;
-  let hostname;
-  try {
-    hostname = new URL(url).hostname;
-  } catch {
-    return undefined;
-  }
-  if (hostname !== "staging.siwapalace.com") return undefined;
-  return "Basic " + Buffer.from("staging:" + password).toString("base64");
-}
 
 export function parseUrls(raw) {
   if (!raw) return [...DEFAULT_URLS];
@@ -119,10 +104,6 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
     error: null,
   };
   try {
-    const authorization = stagingAuthorization(
-      url,
-      process.env.STAGING_ACCESS_PASSWORD,
-    );
     const response = await fetch(url, {
       method: "GET",
       redirect: "manual",
