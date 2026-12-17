@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-import { parseUrls, tlsDaysRemaining } from "./health-check.mjs";
+import { decideAlert, parseUrls, sendResendAlert, tlsDaysRemaining } from "./health-check.mjs";
+import { adminCheckUrl } from "./synthetic-admin-check.mjs";
 import { isAllowedTarget, percentile, summarize, summarizeByPath } from "./load-test.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -142,4 +143,51 @@ test("restore drill refuses a non-drill database name", () => {
     encoding: "utf8",
   });
   assert.match(out, /DRY_RUN/);
+});
+
+test("health alerts fire on transitions only, hourly while down", async () => {
+  assert.equal(decideAlert(null, false, 0), "down");
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, false, 60_000), null);
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, false, 3_600_000), "still_down");
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, true, 1), "recovered");
+  assert.equal(decideAlert({ state: "up" }, true, 1), null);
+  let calls = 0;
+  const sent = await sendResendAlert(
+    "down",
+    [
+      {
+        url: "https://staging.siwapalace.com/",
+        ok: false,
+        status: 503,
+        error: "http_503",
+        latencyMs: 5,
+      },
+    ],
+    {
+      ALERT_EMAIL_TO: "owner@example.invalid",
+      RESEND_API_KEY: "test",
+      EMAIL_FROM: "no-reply@siwapalace.com",
+    },
+    async () => {
+      calls++;
+      return { ok: true, status: 200 };
+    },
+  );
+  assert.equal(sent.sent, true);
+  assert.equal(calls, 1);
+  assert.equal(
+    (
+      await sendResendAlert("down", [], {}, async () => {
+        throw new Error("must not call");
+      })
+    ).sent,
+    false,
+  );
+});
+test("synthetic admin check refuses non-staging targets", () => {
+  assert.equal(
+    adminCheckUrl(),
+    "https://staging.siwapalace.com/api/admin/ops/email-outbox?limit=1",
+  );
+  assert.throws(() => adminCheckUrl("https://siwapalace.com"), /non-staging/);
 });

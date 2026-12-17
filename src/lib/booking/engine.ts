@@ -27,8 +27,14 @@ export function eachNight(checkIn: ISODate, checkOut: ISODate): ISODate[] {
   return out;
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+/** Hotel business date: Africa/Cairo, regardless of visitor/server zone. */
+export function todayISO(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 /** Date-only arithmetic independent of the visitor's time zone. */

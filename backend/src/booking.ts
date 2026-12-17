@@ -121,8 +121,14 @@ export function addDays(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** Hotel business date in Africa/Cairo (name kept for existing callers). */
 export function todayUtc(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 function eachNight(checkIn: string, checkOut: string): string[] {

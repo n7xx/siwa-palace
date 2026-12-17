@@ -10,9 +10,14 @@
 //   HEALTH_URLS            comma-separated URLs
 //                          (default: staging homepage + public rooms API)
 //   HEALTH_TIMEOUT_MS      per-request timeout (default 10000)
+//   ALERT_EMAIL_TO + RESEND_API_KEY + EMAIL_FROM  Resend alert on
+//                          down/recovery only (hourly repeat while down)
+//   ALERT_STATE_FILE       transition state (default /tmp/...)
 //   TLS_WARN_DAYS          warn when a certificate expires within this
 //                          many days (default 14); expiry is a failure
 import tls from "node:tls";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const DEFAULT_URLS = [
@@ -106,6 +111,46 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
   return result;
 }
 
+/** Alert only on down/recovery transitions, or hourly while still down. */
+export function decideAlert(previous, ok, now = Date.now(), cooldownMs = 3_600_000) {
+  if (ok) return previous?.state === "down" ? "recovered" : null;
+  if (previous?.state !== "down") return "down";
+  return now - (previous.lastAlertAt || 0) >= cooldownMs ? "still_down" : null;
+}
+
+export async function sendResendAlert(kind, results, env = process.env, fetchFn = fetch) {
+  const to = env.ALERT_EMAIL_TO?.trim();
+  const key = env.RESEND_API_KEY?.trim();
+  const from = env.EMAIL_FROM?.trim();
+  if (!to || !key || !from) return { sent: false, reason: "alert_not_configured" };
+  const failed = results.filter((r) => !r.ok);
+  const subject =
+    kind === "recovered" ? "Siwa Palace health recovered" : "Siwa Palace health alert";
+  const lines = results.map(
+    (r) =>
+      `${r.ok ? "OK" : "FAIL"} ${r.url} status=${r.status ?? "-"} error=${r.error ?? "-"} latencyMs=${r.latencyMs ?? "-"}`,
+  );
+  const response = await fetchFn("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ from, to: [to], subject, text: lines.join("\n") }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { sent: response.ok, status: response.status, failed: failed.length };
+}
+
+function readAlertState(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+function writeAlertState(path, state) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(state) + "\n", { mode: 0o600 });
+}
+
 async function main() {
   const urls = parseUrls(process.env.HEALTH_URLS);
   const timeoutMs = Number(process.env.HEALTH_TIMEOUT_MS || 10_000);
@@ -117,6 +162,32 @@ async function main() {
     console.log(JSON.stringify({ check: "health", ...result }));
   }
   const failed = results.filter((r) => !r.ok).length;
+  const statePath = process.env.ALERT_STATE_FILE || "/tmp/siwa-palace-health-state.json";
+  const previous = readAlertState(statePath);
+  const kind = decideAlert(
+    previous,
+    failed === 0,
+    Date.now(),
+    Number(process.env.ALERT_COOLDOWN_MS || 3_600_000),
+  );
+  if (kind) {
+    const alert = await sendResendAlert(kind, results).catch(() => ({
+      sent: false,
+      reason: "alert_send_failed",
+    }));
+    console.log(JSON.stringify({ check: "alert", kind, ...alert }));
+    writeAlertState(statePath, {
+      state: failed === 0 ? "up" : "down",
+      lastAlertAt: alert.sent ? Date.now() : previous?.lastAlertAt || 0,
+      updatedAt: new Date().toISOString(),
+    });
+  } else {
+    writeAlertState(statePath, {
+      state: failed === 0 ? "up" : "down",
+      lastAlertAt: previous?.lastAlertAt || 0,
+      updatedAt: new Date().toISOString(),
+    });
+  }
   console.log(
     JSON.stringify({ check: "summary", total: results.length, failed, ok: failed === 0 }),
   );

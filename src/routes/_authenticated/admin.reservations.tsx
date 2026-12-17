@@ -12,7 +12,7 @@ import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import type { Currency } from "@/lib/types";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { assignRoom, canTransition, TRANSITIONS } from "@/lib/booking/engine";
+import { assignRoom, canTransition, todayISO, TRANSITIONS } from "@/lib/booking/engine";
 import { formatMinor, useBc } from "@/lib/booking/copy";
 import {
   PAYMENT_METHODS,
@@ -162,7 +162,7 @@ function ReservationsPage() {
       ),
     [data.reservations],
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const confirmedUpcoming = data.reservations.filter(
     (r) => r.status === "confirmed" && r.checkOut >= today,
   ).length;
