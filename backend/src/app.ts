@@ -31,6 +31,7 @@ import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerStorageRoutes } from "./routes/storage.js";
+import { registerWebhookRoutes } from "./routes/webhooks.js";
 
 export interface BuildAppOptions {
   mailer?: Mailer;
@@ -240,6 +241,9 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     if (!MUTATING.has(req.method)) return;
     const pathname = new URL(req.url, config.appOrigin).pathname;
     if (pathname.startsWith("/api/auth/callback/")) return;
+    // Provider webhook: authenticated by Svix signature over the raw body
+    // (routes/webhooks.ts), never by Origin, which Resend does not send.
+    if (pathname === "/api/webhooks/resend") return;
     if (req.headers.origin !== config.appOrigin) {
       return deny(reply, 403, "untrusted_origin");
     }
@@ -371,6 +375,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerAdminCrudRoutes(app, ctx);
   registerStorageRoutes(app, ctx);
   registerEventRoutes(app, ctx);
+  registerWebhookRoutes(app, { ...ctx, emailOutbox });
   registerOpsRoutes(app, {
     ...ctx,
     emailOutbox,

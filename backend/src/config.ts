@@ -50,6 +50,11 @@ export interface EmailConfig {
   from?: string;
   /** Server-only Resend credential. Never sent to the browser or logged. */
   resendApiKey?: string;
+  /**
+   * Resend webhook endpoint signing secret (`whsec_...`). Absent means the
+   * webhook route fails closed (503) and no bounce is recorded live.
+   */
+  resendWebhookSecret?: string;
   /** Automatic outbox worker switch. Defaults to true when a provider is configured. */
   workerEnabled?: boolean;
   /** Poll interval for due outbox rows. */
@@ -282,6 +287,10 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
     throw new Error("EMAIL_FROM must be a single email address");
   }
   const resendApiKey = env.RESEND_API_KEY?.trim() || undefined;
+  const resendWebhookSecret = env.RESEND_WEBHOOK_SECRET?.trim() || undefined;
+  if (resendWebhookSecret && !/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(resendWebhookSecret)) {
+    throw new Error("RESEND_WEBHOOK_SECRET must be a whsec_ signing secret");
+  }
   if (provider === "resend" && (!resendApiKey || !from)) {
     throw new Error("EMAIL_PROVIDER=resend requires RESEND_API_KEY and EMAIL_FROM together");
   }
@@ -293,6 +302,7 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
     provider,
     ...(from ? { from } : {}),
     ...(resendApiKey ? { resendApiKey } : {}),
+    ...(resendWebhookSecret ? { resendWebhookSecret } : {}),
     workerEnabled: workerEnabledRaw !== "false",
     workerIntervalMs: boundedInteger(env, "EMAIL_WORKER_INTERVAL_MS", 15_000, 1_000, 300_000),
     workerBatchSize: boundedInteger(env, "EMAIL_WORKER_BATCH_SIZE", 20, 1, 100),
