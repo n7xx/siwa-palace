@@ -150,3 +150,18 @@ the local override as the staging definition.
 - TLS, domain, and DNS are Dokploy/owner steps outside this file. The
   Dokploy admin interface itself must stay off the public internet except
   through its intended access path; this stack does not change that.
+
+## Private staging access
+
+Staging can be password-protected without Cloudflare Access or a purchase.
+Set `STAGING_ACCESS_PASSWORD_SHA256` in Dokploy to the lowercase SHA-256 hex
+of an owner-chosen password, then redeploy. Browsers prompt for HTTP Basic
+Auth with username `staging`. The password itself is not stored in Git, the
+image, or Dokploy. Production (`APP_ENV` other than `staging`) is never gated.
+
+This protects SSR pages and same-origin APIs. Nitro serves bundled static
+assets before `src/server.ts`, so asset URLs remain fetchable; do not put
+secrets or private content in static assets. Before enabling, update external
+uptime, load, and Lighthouse checks to supply credentials through their
+secret stores or expect 401 responses. Rollback is clearing the variable and
+redeploying.

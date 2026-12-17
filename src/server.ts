@@ -5,6 +5,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { compressHtmlResponse } from "./lib/html-compression.server";
 import { applySecurityHeaders, crawlerResponse } from "./lib/security-headers.server";
+import { stagingAccessResponse } from "./lib/staging-access.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -53,6 +54,8 @@ export default {
       // Same-origin /api goes to the independent backend on the private
       // network (allowlisted proxy; see lib/api/proxy.server.ts). Everything
       // else is the SSR app. The backend address never reaches the browser.
+      const stagingAccess = stagingAccessResponse(request);
+      if (stagingAccess) return applySecurityHeaders(stagingAccess, request);
       const crawler = crawlerResponse(request);
       if (crawler) return crawler;
       if (isApiProxyRequest(request)) {
