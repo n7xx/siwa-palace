@@ -3,13 +3,16 @@
 //
 // Probes public URLs and reports one JSON object per check plus a
 // summary line. Exit code 0 only when every check passes, so cron or
-// any uptime monitor can alert on non-zero. No credentials are used
-// and no response bodies are printed.
+// any uptime monitor can alert on non-zero. No response bodies are
+// printed. Optional STAGING_ACCESS_PASSWORD (check-runner secret only)
+// is sent as Basic auth to staging.* hosts so private staging stays
+// checkable; it is never sent to production or other hosts.
 //
 // Environment:
 //   HEALTH_URLS            comma-separated URLs
 //                          (default: staging homepage + public rooms API)
 //   HEALTH_TIMEOUT_MS      per-request timeout (default 10000)
+//   STAGING_ACCESS_PASSWORD  optional Basic password, staging.* only
 //   ALERT_EMAIL_TO + RESEND_API_KEY + EMAIL_FROM  Resend alert on
 //                          down/recovery only (hourly repeat while down)
 //   ALERT_STATE_FILE       transition state (default /tmp/...)
@@ -25,6 +28,21 @@ export const DEFAULT_URLS = [
   "https://staging.siwapalace.com/",
   "https://staging.siwapalace.com/api/public/rooms",
 ];
+
+// Basic header for the private staging gate, scoped to staging.* hosts
+// so the password can never leak to production or a stray target URL.
+export function stagingAuthorization(url, password) {
+  if (!password) return undefined;
+  let hostname;
+  try {
+    hostname = new URL(url).hostname;
+  } catch {
+    return undefined;
+  }
+  if (!hostname.startsWith("staging.")) return undefined;
+  return "Basic " + Buffer.from("staging:" + password).toString("base64");
+}
+
 
 export function parseUrls(raw) {
   if (!raw) return [...DEFAULT_URLS];
@@ -89,11 +107,18 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
     error: null,
   };
   try {
+    const authorization = stagingAuthorization(
+      url,
+      process.env.STAGING_ACCESS_PASSWORD,
+    );
     const response = await fetch(url, {
       method: "GET",
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { "user-agent": "siwa-palace-health-check" },
+      headers: {
+        "user-agent": "siwa-palace-health-check",
+        ...(authorization ? { authorization } : {}),
+      },
     });
     result.status = response.status;
     result.latencyMs = Date.now() - started;
