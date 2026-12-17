@@ -133,4 +133,16 @@ describe("accessible names for form fields", () => {
     expect(confirmation).toContain("focusOnError");
     expect(confirmation).not.toContain("aria-invalid");
   });
+
+  it("focuses the first invalid contact field and moves focus to send failures", () => {
+    const contact = readFileSync("src/components/ContactForm.tsx", "utf8");
+    expect(contact).toContain("document.getElementById(`contact-${fields[0]}`)?.focus()");
+    expect(contact).toContain('id="contact-failure"');
+    expect(contact).toContain('document.getElementById("contact-failure")?.focus()');
+    // The message field only references the error summary while it exists.
+    expect(contact).toContain(
+      'errors.includes("message") ? "contact-count contact-errors" : "contact-count"',
+    );
+    expect(contact).not.toContain('aria-describedby="contact-count contact-errors"');
+  });
 });
