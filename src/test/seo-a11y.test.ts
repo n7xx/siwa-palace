@@ -11,6 +11,7 @@ import {
   canonicalUrl,
   destinationJsonLd,
   lodgingJsonLd,
+  brandImageMetadata,
   pageSocialMetadata,
   siteOrigin,
 } from "@/lib/social-metadata";
@@ -75,6 +76,15 @@ describe("SEO and AEO metadata", () => {
     expect(sourceFile("components/LocalizedPageMetadata.tsx")).toContain(
       'meta[name="twitter:description"]',
     );
+  });
+
+  it("declares alternate og locales for the seven shipped languages", () => {
+    const meta = brandImageMetadata();
+    expect(meta).toContainEqual({ property: "og:locale", content: "en_US" });
+    const alternates = meta
+      .filter((entry) => entry.property === "og:locale:alternate")
+      .map((entry) => entry.content);
+    expect(alternates).toEqual(["ar_EG", "fr_FR", "de_DE", "it_IT", "es_ES", "ru_RU"]);
   });
 
   it("publishes breadcrumb and destination item-list structured data", () => {
