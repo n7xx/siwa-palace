@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   classifyPersistedMedia,
   isLegacyMediaUrl,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/legacy-media";
 import { toCategory, toGallery } from "@/lib/backend/booking-repo";
 import { connectedSiteData, applySiteChanges } from "@/lib/dashboard-data";
+import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { importListingEditorial } from "@/lib/booking-listing";
 import { guestView } from "@/lib/booking/guest-view";
 import { seedData } from "@/lib/store";
@@ -149,6 +150,9 @@ describe("legacy persisted media normalization (H2)", () => {
 });
 
 describe("placeholder classification (H3)", () => {
+  beforeAll(async () => {
+    await loadAllTupleCopy();
+  });
   it("listing import marks all 63 retired photos as placeholders", () => {
     const after = importListingEditorial(seedData());
     const listing = after.gallery.filter((g) => g.id.startsWith("listing-photo-"));

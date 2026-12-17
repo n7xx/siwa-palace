@@ -1,8 +1,9 @@
 import source from "./booking-listing-source.json";
 import { bookingPhotoAssets } from "./booking-photo-assets";
 import { listingRecord, type ListingCopyKey } from "./booking-listing-copy";
+import { isTupleCopyLoaded } from "./tuple-copy";
 import type { BookingData, RoomCategory } from "./booking/types";
-import type { ContentBlock, FAQ, GalleryItem, StoreData } from "./types";
+import type { ContentBlock, FAQ, GalleryItem, Lang, StoreData } from "./types";
 import { PLACEHOLDER_CAPTION } from "./legacy-media";
 
 export const BOOKING_LISTING_URL = source.url;
@@ -78,9 +79,20 @@ export function listedRoomPhotos(id: string) {
     .filter((photo) => photo.url);
 }
 
+const ALL_LANGS: Lang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
+
+/**
+ * One-time imports persist seven-language records, so they only run once
+ * every language has loaded (loadAllTupleCopy); until then the import is
+ * deferred unchanged instead of storing English as other languages.
+ */
+function allCopyLoaded(): boolean {
+  return ALL_LANGS.every((lang) => isTupleCopyLoaded(lang));
+}
+
 /** Descriptions only: importing a listing never creates stock, rates, bookings or payments. */
 export function importListingBooking(data: BookingData): BookingData {
-  if (data.listingImport === LISTING_REVISION) return data;
+  if (data.listingImport === LISTING_REVISION || !allCopyLoaded()) return data;
   const categories: RoomCategory[] = listedRooms.map((room) => ({
     id: room.id,
     name: listingRecord(room.key),
@@ -124,7 +136,7 @@ const faqSpec: [string, ListingCopyKey, ListingCopyKey][] = [
 
 /** One-time import ledger prevents hidden, edited or deleted owner records being resurrected. */
 export function importListingEditorial(data: StoreData): StoreData {
-  if (data.listingImport === LISTING_REVISION) return data;
+  if (data.listingImport === LISTING_REVISION || !allCopyLoaded()) return data;
   const content: ContentBlock[] = contentSpec.map((record) => ({
     ...record,
     title: listingRecord(record.title),
