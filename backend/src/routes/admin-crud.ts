@@ -777,10 +777,10 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
             ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`,
           [query.reservationId, limit, offset],
         )
-      : await ctx.pool.query(`SELECT * FROM payments ORDER BY created_at DESC, id LIMIT $1 OFFSET $2`, [
-          limit,
-          offset,
-        ]);
+      : await ctx.pool.query(
+          `SELECT * FROM payments ORDER BY created_at DESC, id LIMIT $1 OFFSET $2`,
+          [limit, offset],
+        );
     return { items: rows.rows, limit, offset };
   });
 
