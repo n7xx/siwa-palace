@@ -109,10 +109,11 @@ before(async () => {
     "0006_u15a_inventory_validation.sql",
     "0007_query_indexes.sql",
     "0008_maintenance_pruning.sql",
+    "0009_admin_reservation_list_indexes.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 8);
+  assert.equal(second.alreadyApplied.length, 9);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -234,16 +235,17 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 8);
+  assert.equal(r.json.migrationsApplied, 9);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
     `SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
       AND indexname IN ('site_content_published_idx','gallery_items_visible_idx',
         'reservations_guest_checkin_idx','email_outbox_created_idx',
-        'used_captcha_tokens_used_idx')`,
+        'used_captcha_tokens_used_idx','reservations_admin_list_idx',
+        'reservations_status_admin_list_idx')`,
   );
-  assert.equal(indexes.rows.length, 5, "migration 0007 indexes must exist");
+  assert.equal(indexes.rows.length, 7, "migration 0007/0009 indexes must exist");
   r = await req("GET", "/api/unknown-resource", { origin: null });
   assert.equal(r.status, 404);
   assert.equal(r.json.error, "not_found");
