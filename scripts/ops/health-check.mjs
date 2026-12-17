@@ -5,14 +5,14 @@
 // summary line. Exit code 0 only when every check passes, so cron or
 // any uptime monitor can alert on non-zero. No response bodies are
 // printed. Optional STAGING_ACCESS_PASSWORD (check-runner secret only)
-// is sent as Basic auth to staging.* hosts so private staging stays
-// checkable; it is never sent to production or other hosts.
+// is sent as Basic auth only to staging.siwapalace.com, so private
+// staging stays checkable; never to production or other hosts.
 //
 // Environment:
 //   HEALTH_URLS            comma-separated URLs
 //                          (default: staging homepage + public rooms API)
 //   HEALTH_TIMEOUT_MS      per-request timeout (default 10000)
-//   STAGING_ACCESS_PASSWORD  optional Basic password, staging.* only
+//   STAGING_ACCESS_PASSWORD  optional Basic password, staging host only
 //   ALERT_EMAIL_TO + RESEND_API_KEY + EMAIL_FROM  Resend alert on
 //                          down/recovery only (hourly repeat while down)
 //   ALERT_STATE_FILE       transition state (default /tmp/...)
@@ -29,7 +29,7 @@ export const DEFAULT_URLS = [
   "https://staging.siwapalace.com/api/public/rooms",
 ];
 
-// Basic header for the private staging gate, scoped to staging.* hosts
+// Basic header for the private staging gate, scoped to the staging host
 // so the password can never leak to production or a stray target URL.
 export function stagingAuthorization(url, password) {
   if (!password) return undefined;
@@ -39,7 +39,7 @@ export function stagingAuthorization(url, password) {
   } catch {
     return undefined;
   }
-  if (!hostname.startsWith("staging.")) return undefined;
+  if (hostname !== "staging.siwapalace.com") return undefined;
   return "Basic " + Buffer.from("staging:" + password).toString("base64");
 }
 
