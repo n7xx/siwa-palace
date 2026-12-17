@@ -45,7 +45,7 @@ jobs:
         run: bun run test
 
       - name: Ops guard-rail tests
-      run: node --test scripts/ops/ops.test.mjs
+        run: node --test scripts/ops/ops.test.mjs
 
       - name: Build
         run: bun run build
