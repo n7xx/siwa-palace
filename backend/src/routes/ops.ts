@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { EmailOutboxError, type EmailOutboxDispatcher } from "../email.js";
-import { consumeRateLimit, deny, requireAdmin } from "../identity.js";
+import { EmailOutboxError, renderOutboxEmail, type EmailOutboxDispatcher } from "../email.js";
+import { audit, consumeRateLimit, deny, requireAdmin } from "../identity.js";
 import type { MaintenanceWorker } from "../maintenance.js";
 import { StorageError } from "../storage.js";
 import type { RouteContext } from "./context.js";
@@ -25,6 +26,23 @@ const listQuerySchema = z
       .optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     offset: z.coerce.number().int().min(0).max(100_000).optional(),
+  })
+  .strict();
+
+const previewSchema = z
+  .object({
+    to: z.string().trim().toLowerCase().email().max(254),
+    kind: z
+      .enum([
+        "request_received",
+        "confirmed",
+        "rejected",
+        "cancelled",
+        "dates_changed",
+        "staff_new_booking",
+        "staff_new_message",
+      ])
+      .default("confirmed"),
   })
   .strict();
 
@@ -95,6 +113,98 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: OpsRouteContext): v
       ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
       ...(parsed.data.offset !== undefined ? { offset: parsed.data.offset } : {}),
     });
+  });
+
+  /**
+   * Send one clearly-labelled design preview through the configured
+   * provider. Admin-only and rate limited; sample data only, never a real
+   * reservation or token. The audit row records recipient domain only.
+   */
+  app.post("/api/admin/ops/email-preview", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = previewSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_email_preview_request");
+    if (!ctx.outboxMailer.configured) {
+      return deny(reply, 503, "email_provider_not_configured");
+    }
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `ops-email-preview:${identity.userId}`,
+      10,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const rendered = renderOutboxEmail(
+      parsed.data.kind,
+      {
+        reference: "SP-PREVIEW",
+        guest_name: "Nashaat",
+        name: "Nashaat",
+        room_name: { en: "Palm Courtyard Room", ar: "غرفة فناء النخيل" },
+        check_in: "2027-01-15",
+        check_out: "2027-01-18",
+        old_check_in: "2027-01-14",
+        old_check_out: "2027-01-17",
+        nights: 3,
+        adults: 2,
+        children: 0,
+        rooms: 1,
+        status: parsed.data.kind,
+        total_minor: 450000,
+        old_total_minor: 420000,
+        currency: "EGP",
+        source: "website",
+        subject: "Preview message",
+        message: "This is a sample contact message showing the Siwa Palace email design.",
+      },
+      { siteUrl: ctx.config.appOrigin },
+    );
+    if (!rendered) return deny(reply, 400, "invalid_email_preview_request");
+    const id = randomUUID();
+    try {
+      const sent = await ctx.outboxMailer.send({
+        id: `email-preview-${id}`,
+        kind: "email_preview",
+        to: parsed.data.to,
+        ...(ctx.config.email?.from ? { from: ctx.config.email.from } : {}),
+        subject: `[Preview] ${rendered.subject}`,
+        text: `DESIGN PREVIEW — sample data only.\n\n${rendered.text}`,
+        html: rendered.html.replace(
+          "Transactional email from",
+          "Design preview with sample data · Transactional email from",
+        ),
+      });
+      await ctx.pool.query(
+        `INSERT INTO email_outbox
+           (kind, dedupe_key, to_email, payload, status, attempts, provider_message_id, sent_at)
+         VALUES ('email_preview', $1, $2, $3, 'sent', 1, $4, now())
+         ON CONFLICT (dedupe_key) DO NOTHING`,
+        [
+          `email_preview:${id}`,
+          parsed.data.to,
+          JSON.stringify({ preview_kind: parsed.data.kind, sample_data: true }),
+          sent.providerMessageId,
+        ],
+      );
+      await audit(ctx.pool, identity.userId, "email_preview.sent", id, {
+        kind: parsed.data.kind,
+        recipientDomain: parsed.data.to.split("@")[1] ?? "",
+        providerMessageId: sent.providerMessageId,
+      });
+      return { ok: true, kind: parsed.data.kind, providerMessageId: sent.providerMessageId };
+    } catch (error) {
+      const code =
+        error instanceof Error && /^[a-z0-9_]+$/.test(error.message)
+          ? error.message
+          : "email_preview_failed";
+      await audit(ctx.pool, identity.userId, "email_preview.failed", id, {
+        kind: parsed.data.kind,
+        recipientDomain: parsed.data.to.split("@")[1] ?? "",
+        errorCode: code,
+      }).catch(() => undefined);
+      return deny(reply, 502, code);
+    }
   });
 
   app.post("/api/admin/ops/email-outbox/flush", async (req, reply) => {
