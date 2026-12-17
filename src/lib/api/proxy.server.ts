@@ -185,6 +185,10 @@ const AUTH_ROUTES = new Set([
   "GET /api/auth/list-accounts",
   "GET /api/auth/verify-email",
   "GET /api/auth/callback/google",
+  // Apple stays unconfigured/skipped; its form_post callback path is
+  // retained so enabling it later needs no proxy change. Better Auth
+  // refuses it while no Apple provider is configured.
+  "POST /api/auth/callback/apple",
 ]);
 
 const SEGMENT_PATTERN = /^[A-Za-z0-9._~-]+$/;
