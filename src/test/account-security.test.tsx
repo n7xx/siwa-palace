@@ -75,6 +75,9 @@ function renderSecurity() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Apple linking exists only when explicitly enabled (owner skip).
+  vi.stubEnv("VITE_BACKEND_API_ENABLED", "true");
+  vi.stubEnv("VITE_APPLE_SIGNIN_ENABLED", "true");
   localStorage.clear();
   setLocation();
   mocks.fetchApiMe.mockResolvedValue(me());
@@ -91,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
 });
 
@@ -123,6 +127,14 @@ describe("AccountSecurity", () => {
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://appleid.apple.com/auth/authorize?x=1"),
     );
+  });
+
+  it("hides the Apple linking row while Apple is skipped", async () => {
+    vi.stubEnv("VITE_APPLE_SIGNIN_ENABLED", "");
+    renderSecurity();
+    expect(await screen.findByText("Google")).toBeTruthy();
+    expect(screen.queryByText("Apple")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Link/ })).toBeNull();
   });
 
   it("revokes all sessions with a sensitive reauth grant", async () => {

@@ -83,6 +83,7 @@ services:
         # Cutover flag: set to "true" in Dokploy only when the staging
         # backend is migrated and ready to serve identity/data.
         VITE_BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
+        VITE_APPLE_SIGNIN_ENABLED: ${VITE_APPLE_SIGNIN_ENABLED:-}
         VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
         APP_ENV: staging
     image: siwa-palace-web:staging
