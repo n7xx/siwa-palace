@@ -7,6 +7,8 @@ name: Lighthouse (staging)
 # kept as an artifact. The summary step fails while the median is at
 # or below 99, so a red run is the honest gate state, not a broken
 # workflow. Production is never targeted.
+# Optional STAGING_ACCESS_PASSWORD secret adds Basic auth when the
+# private staging gate is enabled; it is redacted from artifacts.
 
 on:
   workflow_dispatch:
@@ -37,6 +39,7 @@ jobs:
     timeout-minutes: 15
     env:
       TARGET_URL: https://staging.siwapalace.com${{ inputs.path }}
+      STAGING_ACCESS_PASSWORD: ${{ secrets.STAGING_ACCESS_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,14 +49,29 @@ jobs:
         run: |
           export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           echo "Chrome: $CHROME_PATH"
+          extra_headers="{}"
+          if [ -n "$STAGING_ACCESS_PASSWORD" ]; then
+            basic="$(printf 'staging:%s' "$STAGING_ACCESS_PASSWORD" | base64 -w0)"
+            echo "::add-mask::$basic"
+            extra_headers="{\"Authorization\":\"Basic $basic\"}"
+          fi
           for i in 1 2 3; do
             npx --yes lighthouse@13.9.0 "$TARGET_URL" \
               --quiet \
               --chrome-flags="--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage" \
               --only-categories=performance,accessibility,best-practices,seo \
               --output=json \
+              --extra-headers="$extra_headers" \
               --output-path="lighthouse-$i.json"
           done
+      - name: Redact staging auth from reports
+        if: always()
+        run: |
+          for f in lighthouse-*.json; do
+            [ -e "$f" ] || continue
+            node -e 'const fs=require("fs");const p=process.argv[1];const r=JSON.parse(fs.readFileSync(p,"utf8"));if(r.configSettings)delete r.configSettings.extraHeaders;fs.writeFileSync(p,JSON.stringify(r));' "$f"
+          done
+
       - name: Summarize median and enforce the above-99 gate
         run: |
           set -o pipefail
