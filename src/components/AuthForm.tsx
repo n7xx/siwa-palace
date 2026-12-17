@@ -49,10 +49,14 @@ export function AuthForm({
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"name" | "email" | "password", boolean>>
+  >({});
   const [sent, setSent] = useState<"confirm" | "reset" | null>(null);
   const changeMode = (value: typeof mode) => {
     setMode(value);
     setError("");
+    setFieldErrors({});
     setSent(null);
     setPassword("");
   };
@@ -66,16 +70,25 @@ export function AuthForm({
     }
     setError("");
     const address = email.trim();
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ||
-      (mode !== "forgot" &&
-        (!passwordSchema.safeParse(password).success ||
-          (mode === "signup" && password.length < minPasswordLength(true)))) ||
-      (mode === "signup" && (!name.trim() || name.trim().length > 120))
-    ) {
+    const invalid: typeof fieldErrors = {
+      ...(mode === "signup" && (!name.trim() || name.trim().length > 120)
+        ? { name: true }
+        : {}),
+      ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? { email: true } : {}),
+      ...(mode !== "forgot" &&
+      (!passwordSchema.safeParse(password).success ||
+        (mode === "signup" && password.length < minPasswordLength(true)))
+        ? { password: true }
+        : {}),
+    };
+    if (Object.keys(invalid).length > 0) {
+      setFieldErrors(invalid);
       setError(ac("invalid"));
+      const first = (["name", "email", "password"] as const).find((f) => invalid[f]);
+      if (first) document.getElementById(`auth-${first}`)?.focus();
       return;
     }
+    setFieldErrors({});
     setBusy(true);
     try {
       if (mode === "forgot") {
@@ -205,7 +218,7 @@ export function AuthForm({
       {sent ? (
         <div className="mt-8 space-y-5">
           <CheckCircle2 aria-hidden className="size-10 text-primary" />
-          <p className="text-sm leading-relaxed text-muted-foreground">
+          <p role="status" className="text-sm leading-relaxed text-muted-foreground">
             {ac(sent === "confirm" ? "confirmNote" : "resetSent")}
           </p>
           <bdi className="block break-all text-sm">{email}</bdi>
@@ -272,8 +285,13 @@ export function AuthForm({
                     autoComplete="name"
                     maxLength={120}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setFieldErrors((f) => ({ ...f, name: undefined }));
+                    }}
                     className={inputClass}
+                    aria-invalid={!!fieldErrors.name}
+                    aria-describedby={fieldErrors.name ? "auth-error" : undefined}
                     required
                   />
                 </div>
@@ -293,8 +311,13 @@ export function AuthForm({
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((f) => ({ ...f, email: undefined }));
+                  }}
                   className={inputClass}
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={fieldErrors.email ? "auth-error" : undefined}
                   required
                 />
               </div>
@@ -328,8 +351,21 @@ export function AuthForm({
                     minLength={mode === "signup" ? minPasswordLength(true) : undefined}
                     maxLength={128}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setFieldErrors((f) => ({ ...f, password: undefined }));
+                    }}
                     className={`${inputClass} pe-12`}
+                    aria-invalid={!!fieldErrors.password}
+                    aria-describedby={
+                      fieldErrors.password
+                        ? mode === "signup"
+                          ? "auth-password-hint auth-error"
+                          : "auth-error"
+                        : mode === "signup"
+                          ? "auth-password-hint"
+                          : undefined
+                    }
                     required
                   />
                   <Button
@@ -344,7 +380,9 @@ export function AuthForm({
                   </Button>
                 </div>
                 {mode === "signup" && (
-                  <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint12")}</p>
+                  <p id="auth-password-hint" className="mt-2 text-xs text-muted-foreground">
+                    {ac("passwordHint12")}
+                  </p>
                 )}
               </div>
             )}
@@ -384,6 +422,7 @@ export function AuthForm({
       )}
       {error && (
         <p
+          id="auth-error"
           role="alert"
           className="mt-4 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-sm text-destructive"
         >
