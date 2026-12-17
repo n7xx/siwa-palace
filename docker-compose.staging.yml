@@ -55,8 +55,7 @@
 # API_INTERNAL_URL server-side (src/lib/api/proxy.server.ts), so the
 # backend stays off the edge network and the browser never learns its
 # address. VITE_API_BASE_PATH must stay /api to match the proxy allowlist
-# and the backend routes. Current Supabase data flows are untouched until
-# callers are switched over in reviewed steps.
+# and the backend routes. Flag-off data surfaces fail closed.
 
 name: siwa-palace-staging
 
@@ -76,8 +75,6 @@ services:
       args:
         # Publishable values only; Vite inlines them into the browser
         # bundle. Never add a secret here.
-        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
-        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
         VITE_SITE_URL: ${VITE_SITE_URL:-}
         VITE_API_BASE_PATH: ${VITE_API_BASE_PATH:-/api}
         # Cutover flag: set to "true" in Dokploy only when the staging
@@ -102,11 +99,6 @@ services:
       # Server-side address of the backend on the app network. This value
       # must never reach the browser; the browser only sees /api paths.
       API_INTERNAL_URL: http://backend:3001
-      # Transitional Supabase configuration (server-only). Removed when
-      # the independent backend replaces Supabase.
-      SUPABASE_URL: ${SUPABASE_URL:-}
-      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
@@ -114,9 +106,9 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
     depends_on:
       backend:
-        # Not service_healthy: the web tier still serves the current
-        # Supabase-backed app if the backend is down; /api then answers a
-        # generic 502 from the proxy instead of taking the site down.
+        # Not service_healthy: the web tier still serves public pages if
+        # the backend is down; /api then answers a generic 502 from the
+        # proxy instead of taking the site down.
         condition: service_started
     expose:
       - "3000"

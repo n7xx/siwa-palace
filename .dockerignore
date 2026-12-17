@@ -17,5 +17,4 @@ coverage
 .DS_Store
 # Not needed to build the web app; the backend has its own image/context.
 backend
-supabase
 docs

@@ -7,35 +7,25 @@ guest accounts, and a staff/admin dashboard in one codebase.
 GitHub is the single source of truth for this code. Development is done
 with independent tools such as Cursor or VS Code.
 
-## Current state: in transition
+## Current architecture
 
-This project is mid-migration. Read this before assuming anything about
-the architecture:
-
-- The app **currently still runs on Supabase** (Postgres, Auth, Storage,
-  Realtime, row-level security, and RPCs) through the Supabase client in
-  `src/lib/backend/` and `src/integrations/supabase/`.
-- The **target architecture** is fully independent: a native PostgreSQL
-  database on a private network, a custom Node.js backend exposing an
-  API, independent authentication and authorization, independent file
-  storage, and independent backup/restore. The frontend will talk to the
-  backend API only and will hold no database credentials.
-- That migration **has not happened yet**. There is no new backend in
-  this repository today, and the Supabase integration must not be removed
-  until its replacement exists and is verified.
-- All data in the current Supabase project is Demo/QA data only. There
-  are no real customers, reservations, payments, or users in it, and it
-  must not be treated as Production data.
+- The frontend talks only to the independent Fastify backend through the
+  same-origin `/api` proxy. The browser holds no database credentials and
+  never learns the backend address.
+- PostgreSQL 18, authentication, authorization, file storage, SSE
+  realtime, email outbox, backup, and restore are independent of hosted
+  database/auth/storage providers.
+- `VITE_BACKEND_API_ENABLED=true` enables data surfaces. Any other value
+  fails closed; there is no legacy database fallback.
 - The build is fully independent: `vite.config.ts` wires the official
   Vite, TanStack Start, Tailwind CSS, and Nitro plugins directly, with
   the Nitro Node.js server preset as the production target. No hosted
   editor, preview, sandbox, or image CDN is needed to develop, build,
   test, or deploy.
-- Photographs that were formerly served from a hosted CDN were retired
-  intentionally. The affected galleries, room references, destination
-  guide, and logos currently resolve to a local placeholder
+- Retired hosted photographs resolve to a local placeholder
   (`public/placeholder.svg`) or existing local image files until new
-  owner photography is added.
+  owner photography is added. Destination imagery is licensed and
+  credited in the app.
 
 ## Prerequisites
 
@@ -70,26 +60,21 @@ contains variable names only, no values.
 
 Variables the code reads today:
 
-| Variable                        | Where                | Purpose                                                                                                                |
-| ------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | Browser (build time) | Supabase project URL for the browser client                                                                            |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser (build time) | Publishable (anon) key, safe only because RLS enforces access                                                          |
-| `VITE_SITE_URL`                 | Browser (build time) | Public site origin for social/OG image URLs; set it to your own domain before a production build                       |
-| `SUPABASE_URL`                  | Server only          | Supabase project URL for server functions                                                                              |
-| `SUPABASE_PUBLISHABLE_KEY`      | Server only          | Publishable key used by server-side auth middleware                                                                    |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Server only, secret  | Service-role key. Bypasses RLS. Never expose to the browser, never commit                                              |
-| `PUBLIC_SITE_URL`               | Server only          | Public origin used in outgoing email links                                                                             |
-| `TURNSTILE_SITE_KEY`            | Server only          | Cloudflare Turnstile site key. Booking/contact submissions are refused (fail-closed) until both Turnstile keys are set |
-| `TURNSTILE_SECRET_KEY`          | Server only, secret  | Cloudflare Turnstile secret key                                                                                        |
-| `RESEND_API_KEY`                | Server only, secret  | Resend API key for sending queued email                                                                                |
-| `EMAIL_FROM`                    | Server only          | Sender address for outgoing email                                                                                      |
+| Variable               | Where                | Purpose                                                                                                                |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SITE_URL`        | Browser (build time) | Public site origin for social/OG image URLs; set it to your own domain before a production build                       |
+| `PUBLIC_SITE_URL`      | Server only          | Public origin used in outgoing email links                                                                             |
+| `TURNSTILE_SITE_KEY`   | Server only          | Cloudflare Turnstile site key. Booking/contact submissions are refused (fail-closed) until both Turnstile keys are set |
+| `TURNSTILE_SECRET_KEY` | Server only, secret  | Cloudflare Turnstile secret key                                                                                        |
+| `RESEND_API_KEY`       | Server only, secret  | Resend API key for sending queued email                                                                                |
+| `EMAIL_FROM`           | Server only          | Sender address for outgoing email                                                                                      |
 
 Rules:
 
 - Only `VITE_*` variables reach the browser. Anything secret must never
   use that prefix.
-- Without the Supabase variables the app builds, but data-backed pages
-  cannot load real content.
+- Without `VITE_BACKEND_API_ENABLED=true` and a reachable backend,
+  data-backed pages fail closed.
 - Without both Turnstile keys, public booking and contact submissions
   are refused by design.
 - Without `RESEND_API_KEY` and `EMAIL_FROM`, email stays queued in the
@@ -124,9 +109,8 @@ bun run test
 
 Runs the Vitest suite once (`bun run test:watch` for watch mode).
 Tests use fictional fixtures from `src/test/fixtures/` only; they do not
-touch the live database. Live permission and booking checks against a
-real database are separate: see `scripts/qa-permissions.ts`, which needs
-temporary QA accounts and self-cleans.
+touch a live database. Backend integration tests use disposable
+PostgreSQL where configured.
 
 ## Production build
 
@@ -171,18 +155,15 @@ src/
                  guest account, _authenticated/admin dashboard)
   components/    React components, including ui/ primitives
   lib/
-    backend/     Data access layer over the current Supabase backend
+    backend/     Realtime, media, roles, and session helpers over /api
+    api/         Same-origin independent-backend client and proxy
     booking/     Booking business logic (pricing, availability, history)
     destination/ Siwa destination guide content and research
     locales/     Extra language catalogs
-  integrations/
-    supabase/    Supabase client and auth middleware
   assets/        Local bundled images and the photo placeholder
   test/          Vitest suites and fictional fixtures
-supabase/
-  migrations/    SQL migrations for the current database (see below)
-  config.toml    Supabase CLI configuration
-scripts/         QA permission checks and seeding tooling
+backend/         Fastify API, PostgreSQL migrations, auth, storage, ops
+scripts/         Operations and load tooling
 docs/            Project documentation
 public/          Static files served as-is (icons, robots.txt)
 ```
@@ -191,30 +172,20 @@ Architecture rules for contributors live in `AGENTS.md` (and nested
 `AGENTS.md` files under `src/lib/booking/` and `src/components/`).
 Business logic belongs in library modules, never in components.
 
-## Database migrations (current system)
+## Database migrations
 
-`supabase/migrations/` holds the SQL migrations that built the current
-database: tables, row-level security policies, triggers that enforce
-booking rules (no double booking, frozen prices, refund caps), and RPCs.
-
-- Treat applied migrations as immutable history. Never edit or delete a
-  migration that has already run; add a new one instead.
-- New schema changes go in a new timestamped `.sql` file in that folder,
-  reviewed like code, and are applied deliberately, never as a side
-  effect of running the app.
-- The `site-media` storage bucket is not created by any migration, so a
-  database rebuilt from migrations alone will not have it. This is a
-  known gap to close during the backend migration.
-- These migrations describe the current Supabase system. They are the
-  reference for the business rules the future independent PostgreSQL
-  schema must preserve; they are not a finished independent schema.
+Independent PostgreSQL migrations live in `backend/migrations/` and are
+applied by the backend migration runner with checksums. Treat applied
+migrations as immutable history; add a new reviewed migration instead of
+editing an applied one. Runtime, migrator, and backup database roles are
+separate, and the database publishes no public port in staging compose.
 
 ## Deployment notes
 
-- Nothing in this repository deploys itself. There is no CI pipeline yet.
+- GitHub Actions CI runs typecheck, lint, tests, and build; `main` requires the `verify` check. Staging deploys through Dokploy.
 - Do not deploy to Production from an unverified build. At minimum:
   typecheck clean, full test suite green, production build green, and
   the Node server started locally and serving the home page.
-- Keep the database off the public internet in the target architecture;
+- Keep the database off the public internet;
   only the backend API should be reachable, and the frontend must never
   hold database credentials.

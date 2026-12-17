@@ -9,11 +9,9 @@
  * service keys. The base path must stay "/api" to match the proxy
  * allowlist and the backend routes.
  *
- * Callers switch to this layer only behind the explicit cutover flag
- * below (independentApiEnabled). With the flag off, the legacy Supabase
- * path is untouched; with it on, switched surfaces talk only to this API
- * and surfaces the backend does not implement yet fail honestly instead
- * of writing to the legacy database. The flag is a build-time,
+ * Callers use this layer only behind the explicit cutover flag below
+ * (independentApiEnabled). With the flag off, data surfaces fail closed;
+ * with it on, they talk only to this API. The flag is a build-time,
  * publishable value: flipping it is a deployment decision, and it must
  * only be enabled where the independent backend is actually running
  * behind the same-origin proxy.
@@ -77,8 +75,8 @@ export function buildApiUrl(path: string, basePath: string = apiBasePath()): str
 
 /**
  * Cutover flag for the independent backend. Only the exact string "true"
- * enables it; anything else (unset, "1", "yes", a typo) keeps the legacy
- * Supabase path, so a misconfigured build can never half-switch identity
+ * enables it; anything else (unset, "1", "yes", a typo) fails closed,
+ * so a misconfigured build can never half-switch identity
  * or data flows. There is deliberately no runtime or per-user toggle:
  * identity must come from exactly one system per deployment.
  */
@@ -95,7 +93,7 @@ export function independentApiEnabled(): boolean {
  * setup exists. In independent-API mode the Apple button and account
  * linking row stay hidden unless this publishable build flag is exactly
  * "true" (set it only together with backend APPLE_CLIENT_ID/SECRET).
- * Legacy mode is untouched. Anything else (unset, "1", a typo) hides it,
+ * Anything else (unset, "1", a typo) hides it,
  * so a misconfigured build never offers a provider that cannot complete.
  */
 export function resolveAppleSignInEnabled(independentMode: boolean, raw?: string | null): boolean {

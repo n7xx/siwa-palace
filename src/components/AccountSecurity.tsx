@@ -24,8 +24,7 @@ import {
 /**
  * Account security for the independent backend: explicit Google/Apple
  * linking and unlinking, revoke-all-sessions, and the one-time
- * bootstrap admin claim. Rendered only in cutover mode; the legacy
- * Supabase path has none of these contracts.
+ * bootstrap admin claim. Rendered only in cutover mode.
  *
  * Linking is never implicit: the account password mints a single-use
  * link grant first, and the backend re-checks that grant, both
