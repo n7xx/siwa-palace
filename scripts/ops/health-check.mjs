@@ -15,6 +15,7 @@
 //   ALERT_STATE_FILE       transition state (default /tmp/...)
 //   TLS_WARN_DAYS          warn when a certificate expires within this
 //                          many days (default 14); expiry is a failure
+//   HEALTH_INTERVAL_MS     --watch interval (default 300000, 1m..1h)
 import tls from "node:tls";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -42,6 +43,15 @@ export function parseUrls(raw) {
       }
       return url.toString();
     });
+}
+
+export function parseIntervalMs(raw) {
+  if (!raw) return 300_000;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 60_000 || value > 3_600_000) {
+    throw new Error("HEALTH_INTERVAL_MS must be an integer between 60000 and 3600000");
+  }
+  return value;
 }
 
 export function tlsDaysRemaining(validTo, now = new Date()) {
@@ -151,7 +161,7 @@ function writeAlertState(path, state) {
   writeFileSync(path, JSON.stringify(state) + "\n", { mode: 0o600 });
 }
 
-async function main() {
+export async function runHealthCheck() {
   const urls = parseUrls(process.env.HEALTH_URLS);
   const timeoutMs = Number(process.env.HEALTH_TIMEOUT_MS || 10_000);
   const tlsWarnDays = Number(process.env.TLS_WARN_DAYS || 14);
@@ -191,7 +201,22 @@ async function main() {
   console.log(
     JSON.stringify({ check: "summary", total: results.length, failed, ok: failed === 0 }),
   );
-  process.exitCode = failed === 0 ? 0 : 1;
+  return failed === 0;
+}
+
+async function main() {
+  if (process.argv.includes("--watch")) {
+    const intervalMs = parseIntervalMs(process.env.HEALTH_INTERVAL_MS);
+    for (;;) {
+      await runHealthCheck().catch((err) => {
+        console.error(
+          JSON.stringify({ check: "summary", ok: false, error: String(err.message || err) }),
+        );
+      });
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+  }
+  process.exitCode = (await runHealthCheck()) ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
