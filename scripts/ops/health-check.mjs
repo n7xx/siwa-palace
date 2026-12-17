@@ -3,8 +3,9 @@
 //
 // Probes public URLs and reports one JSON object per check plus a
 // summary line. Exit code 0 only when every check passes, so cron or
-// any uptime monitor can alert on non-zero. No credentials are used
-// and no response bodies are printed.
+// any uptime monitor can alert on non-zero. No response bodies are
+// printed. When STAGING_ACCESS_PASSWORD is set, the private-staging
+// Basic credentials are sent to the staging host only, never elsewhere.
 //
 // Environment:
 //   HEALTH_URLS            comma-separated URLs
@@ -16,6 +17,7 @@
 //   TLS_WARN_DAYS          warn when a certificate expires within this
 //                          many days (default 14); expiry is a failure
 //   HEALTH_INTERVAL_MS     --watch interval (default 300000, 1m..1h)
+//   STAGING_ACCESS_PASSWORD  private-staging password (staging host only)
 import tls from "node:tls";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -78,6 +80,19 @@ function checkTls(url, timeoutMs) {
   });
 }
 
+/** Basic header for the private staging gate, staging host only. */
+export function stagingAuthHeaders(url, password = process.env.STAGING_ACCESS_PASSWORD) {
+  if (!password) return {};
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return {};
+  }
+  if (parsed.protocol !== "https:" || parsed.hostname !== "staging.siwapalace.com") return {};
+  return { authorization: `Basic ${Buffer.from(`staging:${password}`).toString("base64")}` };
+}
+
 export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {}) {
   const started = Date.now();
   const result = {
@@ -93,7 +108,7 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
       method: "GET",
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { "user-agent": "siwa-palace-health-check" },
+      headers: { "user-agent": "siwa-palace-health-check", ...stagingAuthHeaders(url) },
     });
     result.status = response.status;
     result.latencyMs = Date.now() - started;

@@ -12,12 +12,24 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * pages and APIs, not already-public bundled asset URLs. Production is never
  * gated by this module. An unset/invalid hash leaves staging unchanged so a
  * bad rollout cannot lock the owner out before the secret is configured.
+ *
+ * The single anonymous exception is POST /api/webhooks/resend: Resend cannot
+ * present Basic credentials, and the backend verifies the Svix signature
+ * fail-closed (503 without RESEND_WEBHOOK_SECRET), so the gate must not
+ * swallow bounce/complaint deliveries before they reach that check.
  */
 export function stagingAccessResponse(
   request: Request,
   env: NodeJS.ProcessEnv = process.env,
 ): Response | null {
   if (env["APP_ENV"] !== "staging") return null;
+  if (request.method === "POST") {
+    try {
+      if (new URL(request.url).pathname === "/api/webhooks/resend") return null;
+    } catch {
+      // Unparseable URL: fall through to the normal challenge.
+    }
+  }
   const expectedHex = env["STAGING_ACCESS_PASSWORD_SHA256"]?.trim().toLowerCase();
   if (!expectedHex || !/^[a-f0-9]{64}$/.test(expectedHex)) return null;
 

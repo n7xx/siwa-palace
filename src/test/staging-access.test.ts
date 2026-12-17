@@ -29,6 +29,23 @@ describe("private staging access", () => {
     expect(stagingAccessResponse(request(`Basic ${wrong}`), env)?.status).toBe(401);
   });
 
+  it("exempts only the signed Resend webhook POST from the gate", () => {
+    const webhook = new Request("https://staging.siwapalace.com/api/webhooks/resend", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(webhook, env)).toBeNull();
+    const webhookGet = new Request("https://staging.siwapalace.com/api/webhooks/resend");
+    expect(stagingAccessResponse(webhookGet, env)?.status).toBe(401);
+    const otherPost = new Request("https://staging.siwapalace.com/api/public/contact", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(otherPost, env)?.status).toBe(401);
+    const lookalike = new Request("https://staging.siwapalace.com/api/webhooks/resend/extra", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(lookalike, env)?.status).toBe(401);
+  });
+
   it("never gates production or unconfigured staging", () => {
     expect(stagingAccessResponse(request(), { ...env, APP_ENV: "production" })).toBeNull();
     expect(stagingAccessResponse(request(), { APP_ENV: "staging" })).toBeNull();
