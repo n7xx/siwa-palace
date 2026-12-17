@@ -11,16 +11,16 @@ export function mediaFileProblem(file: { type: string; size: number }): "type" |
 
 /**
  * Uploads an admin-chosen photo/video through the independent API and
- * returns the durable storage:// reference: gallery/category rows
- * persist it and public projections resolve a fresh short-lived
- * signed URL per response (signed links themselves expire in minutes
- * and must never be stored). With the independent API disabled this
- * fails closed instead of falling back to the legacy storage bucket.
+ * returns the durable storage:// reference: gallery/category rows persist
+ * it and public projections resolve a fresh short-lived signed URL per
+ * response (signed links themselves expire in minutes and must never be
+ * stored). With the cutover flag off there is no media backend, so the
+ * upload fails closed instead of falling back to the legacy client.
  */
 export async function uploadSiteMedia(file: File): Promise<string> {
   const problem = mediaFileProblem(file);
   if (problem) throw new Error(`media_${problem}`);
-  if (!independentApiEnabled()) throw new Error("media_api_disabled");
+  if (!independentApiEnabled()) throw new Error("media_backend_not_configured");
   const { apiUploadStorageObject } = await import("@/lib/api/contracts");
   return (await apiUploadStorageObject(file)).ref;
 }
