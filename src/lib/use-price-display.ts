@@ -8,7 +8,7 @@ import { formatMinor } from "./booking/copy";
 export function usePriceDisplay(indicative = false) {
   const { currency, lang } = useI18n();
   const { data } = useStore();
-  const live = useExchangeRates();
+  const live = useExchangeRates(indicative);
   const rates = indicative ? live.data?.rates : data.settings.demoRates;
   const convert = (egpMinor: number) =>
     currency === "EGP" ? egpMinor : rates ? convertFromEGP(egpMinor, currency, rates) : undefined;

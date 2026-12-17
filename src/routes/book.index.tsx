@@ -8,7 +8,7 @@ import { useInterfaceCopy, ownerLabel } from "@/lib/interface-copy";
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
@@ -24,7 +24,6 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
-import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -62,6 +61,59 @@ export const Route = createFileRoute("/book/")({
   }),
   component: BookPage,
 });
+
+// The availability calendar is heavy and sits inside a closed
+// <details>; load and mount it only when a guest opens it so it
+// never competes with the booking page LCP.
+const LazyRoomAvailabilityCalendar = lazy(() =>
+  import("@/components/booking/RoomAvailabilityCalendar").then((m) => ({
+    default: m.RoomAvailabilityCalendar,
+  })),
+);
+
+function AvailabilityDetails({
+  categoryId,
+  rooms,
+  adults,
+  children,
+}: {
+  categoryId: string;
+  rooms: number;
+  adults: number;
+  children: number;
+}) {
+  const bc = useBc();
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="group/calendar border-t border-border"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-primary transition-colors hover:bg-secondary/20 lg:px-6">
+        <span className="flex items-center gap-2">
+          <CalendarCheck2 aria-hidden className="size-4" />
+          {bc("bk.results.seeAvailability")}
+        </span>
+        <ChevronDown
+          aria-hidden
+          className="size-4 transition-transform group-open/calendar:rotate-180"
+        />
+      </summary>
+      {open && (
+        <div className="px-5 pb-5 lg:px-6">
+          <Suspense fallback={<div className="min-h-64" aria-hidden />}>
+            <LazyRoomAvailabilityCalendar
+              categoryId={categoryId}
+              rooms={rooms}
+              adults={adults}
+              children={children}
+            />
+          </Suspense>
+        </div>
+      )}
+    </details>
+  );
+}
 
 function GuestStepper({
   label,
@@ -121,15 +173,22 @@ function BookPage() {
   const { data: raw, ready } = useBooking();
   const data = pruneHolds(raw);
 
-  const [f, setF] = useState({
-    checkIn: s.checkIn ?? "",
-    checkOut: s.checkOut ?? "",
-    adults: s.adults ?? 2,
-    children: s.children ?? 0,
-    rooms: s.rooms ?? 1,
+  // Open searched with the Cairo business date so the results heading
+  // is server-rendered (LCP) instead of appearing after the client
+  // availability fetch; the suggested-stay effect below still moves
+  // the dates to the nearest sellable stay once data arrives.
+  const [f, setF] = useState(() => {
+    const checkIn = s.checkIn ?? todayISO();
+    return {
+      checkIn,
+      checkOut: s.checkOut ?? addCalendarDays(checkIn, 1),
+      adults: s.adults ?? 2,
+      children: s.children ?? 0,
+      rooms: s.rooms ?? 1,
+    };
   });
   const [errors, setErrors] = useState<string[]>([]);
-  const [searched, setSearched] = useState(!!s.checkIn && !!s.checkOut);
+  const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [catFilter, setCatFilter] = useState("");
   const [sort, setSort] = useState<"priceAsc" | "priceDesc" | "capacity">("priceAsc");
@@ -372,7 +431,7 @@ function BookPage() {
         </form>
 
         {searched && valid && (
-          <div className="mt-10">
+          <div className="mt-10 min-h-[57rem] sm:min-h-[40rem] lg:min-h-[31rem]">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-display text-2xl">
                 {bc("bk.results.title")} · {nights} {bc("bk.results.nights")}
@@ -415,7 +474,12 @@ function BookPage() {
               </div>
             </div>
 
-            {data.categories.length === 0 ? (
+            {!ready ? (
+              <div className="mt-6 space-y-5" aria-hidden>
+                <div className="h-[26rem] animate-pulse rounded-lg border border-border bg-card sm:h-80" />
+                <div className="h-[26rem] animate-pulse rounded-lg border border-border bg-card sm:h-80" />
+              </div>
+            ) : data.categories.length === 0 ? (
               <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
                 {bc("bk.results.noInventory")}
               </p>
@@ -536,26 +600,12 @@ function BookPage() {
                           </div>
                         </div>
                       </div>
-                      <details className="group/calendar border-t border-border">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-primary transition-colors hover:bg-secondary/20 lg:px-6">
-                          <span className="flex items-center gap-2">
-                            <CalendarCheck2 aria-hidden className="size-4" />
-                            {bc("bk.results.seeAvailability")}
-                          </span>
-                          <ChevronDown
-                            aria-hidden
-                            className="size-4 transition-transform group-open/calendar:rotate-180"
-                          />
-                        </summary>
-                        <div className="px-5 pb-5 lg:px-6">
-                          <RoomAvailabilityCalendar
-                            categoryId={cat.id}
-                            rooms={f.rooms}
-                            adults={f.adults}
-                            children={f.children}
-                          />
-                        </div>
-                      </details>
+                      <AvailabilityDetails
+                        categoryId={cat.id}
+                        rooms={f.rooms}
+                        adults={f.adults}
+                        children={f.children}
+                      />
                     </li>
                   );
                 })}
