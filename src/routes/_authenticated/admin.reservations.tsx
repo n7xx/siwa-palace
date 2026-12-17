@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import type { Currency } from "@/lib/types";
@@ -35,8 +34,6 @@ import {
   useToast,
   Toast,
 } from "@/components/admin/AdminUI";
-import { useServerFn } from "@tanstack/react-start";
-import { flushEmailOutbox, rescheduleReservation } from "@/lib/booking/staff.functions";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
@@ -371,8 +368,6 @@ function ReservationDetail({
   const [busy, setBusy] = useState(false);
   const o = useOpsCopy();
   const rc = useReservationCopy();
-  const flush = useServerFn(flushEmailOutbox);
-  const reschedule = useServerFn(rescheduleReservation);
   const { refresh } = useBooking();
   const [newIn, setNewIn] = useState(res.checkIn);
   const [newOut, setNewOut] = useState(res.checkOut);
@@ -387,7 +382,11 @@ function ReservationDetail({
   }, [res.id, res.checkIn, res.checkOut]);
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   const runReschedule = async (confirm: boolean) => {
-    if (independentApiEnabled()) {
+    if (!independentApiEnabled()) {
+      setRsError(rc("server"));
+      return;
+    }
+    {
       setBusy(true);
       setRsError("");
       try {
@@ -415,30 +414,6 @@ function ReservationDetail({
       } finally {
         setBusy(false);
       }
-      return;
-    }
-    setBusy(true);
-    setRsError("");
-    try {
-      const r = await reschedule({
-        data: { reservationId: res.id, checkIn: newIn, checkOut: newOut, confirm },
-      });
-      if (!r.ok) {
-        setPreview(null);
-        setRsError(r.error === "forbidden" ? dc("adminOnly") : rc(r.error));
-        return;
-      }
-      if (!confirm)
-        setPreview({ old: r.value.oldPrice.totalMinor, next: r.value.newPrice.totalMinor });
-      else {
-        setPreview(null);
-        await refresh();
-        show(o("rescheduled"));
-      }
-    } catch {
-      setRsError(rc("server"));
-    } finally {
-      setBusy(false);
     }
   };
   const cat = data.categories.find((c) => c.id === res.categoryId);
@@ -457,7 +432,6 @@ function ReservationDetail({
     setBusy(false);
     if (result.ok) {
       show(message);
-      if (!independentApiEnabled()) void flush().catch(() => undefined);
     }
   };
   const setStatus = (to: ReservationStatus) => {
@@ -849,21 +823,12 @@ function useTeam() {
     queryKey: ["team"],
     staleTime: 60_000,
     queryFn: async () => {
-      if (independentApiEnabled()) {
-        // /admin/users is admin-only; staff simply see no assignee list.
-        const users = await apiListUsers().catch(() => []);
-        return users
-          .filter((u) => u.roles.length > 0)
-          .map((u) => ({ id: u.id, label: u.name || u.email }));
-      }
-      const supabase = await loadLegacySupabase();
-      const roles = await supabase.from("user_roles").select("user_id");
-      if (roles.error) throw roles.error;
-      const ids = [...new Set(roles.data.map((r) => r.user_id))];
-      if (!ids.length) return [];
-      const profiles = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
-      if (profiles.error) throw profiles.error;
-      return profiles.data.map((p) => ({ id: p.id, label: p.full_name || p.email }));
+      if (!independentApiEnabled()) return [];
+      // /admin/users is admin-only; staff simply see no assignee list.
+      const users = await apiListUsers().catch(() => []);
+      return users
+        .filter((u) => u.roles.length > 0)
+        .map((u) => ({ id: u.id, label: u.name || u.email }));
     },
   });
   return q.data ?? [];
