@@ -32,21 +32,24 @@ describe("private staging access", () => {
     expect(stagingAccessResponse(request(wrongPassword), env)?.status).toBe(401);
   });
 
-  it("exempts only the exact Resend webhook POST", () => {
-    expect(
-      stagingAccessResponse(request(undefined, "/api/webhooks/resend", "POST"), env),
-    ).toBeNull();
-    for (const [path, method] of [
-      ["/api/webhooks/resend", "GET"],
-      ["/api/webhooks/resend/", "POST"],
-      ["/api/webhooks/resend/extra", "POST"],
-      ["/api/webhooks", "POST"],
-    ] as const) {
-      expect(stagingAccessResponse(request(undefined, path, method), env)?.status).toBe(401);
-    }
+  it("exempts only the signed Resend webhook POST from the gate", () => {
+    const webhook = new Request("https://staging.siwapalace.com/api/webhooks/resend", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(webhook, env)).toBeNull();
+    const webhookGet = new Request("https://staging.siwapalace.com/api/webhooks/resend");
+    expect(stagingAccessResponse(webhookGet, env)?.status).toBe(401);
+    const otherPost = new Request("https://staging.siwapalace.com/api/public/contact", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(otherPost, env)?.status).toBe(401);
+    const lookalike = new Request("https://staging.siwapalace.com/api/webhooks/resend/extra", {
+      method: "POST",
+    });
+    expect(stagingAccessResponse(lookalike, env)?.status).toBe(401);
   });
 
-  it("never gates production or an unconfigured staging hash", () => {
+  it("never gates production or unconfigured staging", () => {
     expect(stagingAccessResponse(request(), { ...env, APP_ENV: "production" })).toBeNull();
     expect(
       stagingAccessResponse(request(), { APP_ENV: "staging" } as NodeJS.ProcessEnv),

@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import type { EmailConfig } from "./config.js";
 import { audit } from "./identity.js";
 import { boundedLimit, parsePagination } from "./pagination.js";
+import { renderBrandedEmail, type EmailDetail } from "./email-design.js";
+import { normalizeEmailLocale, translateEmail } from "./email-locale.js";
 
 /**
  * Email outbox dispatcher.
@@ -180,6 +182,7 @@ const SUBJECTS: Record<string, string> = {
   dates_changed: "Your reservation dates changed",
   staff_new_booking: "New booking request",
   staff_new_message: "New contact message",
+  payment_received: "Payment received",
 };
 
 /** notification_settings flag per kind; staff alerts follow the master switch. */
@@ -193,18 +196,150 @@ const SETTING_FLAG: Record<string, string> = {
 
 export const DISPATCHABLE_KINDS = Object.keys(SUBJECTS);
 
-const esc = (value: unknown): string =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
 const textField = (payload: Record<string, unknown>, key: string): string => {
   const value = payload[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 };
+
+const numberField = (payload: Record<string, unknown>, key: string): number | null => {
+  const value = payload[key];
+  const parsed =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const roomName = (payload: Record<string, unknown>): string => {
+  const value = payload["room_name"];
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    const names = value as Record<string, unknown>;
+    if (typeof names["en"] === "string" && names["en"]) return names["en"];
+    if (typeof names["ar"] === "string" && names["ar"]) return names["ar"];
+  }
+  return "";
+};
+
+const formatDate = (value: string): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(date);
+};
+
+const formatMoney = (minor: number | null, currency: string): string => {
+  if (minor === null) return "";
+  try {
+    return new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: currency || "EGP",
+      minimumFractionDigits: 2,
+    }).format(minor / 100);
+  } catch {
+    return `${(minor / 100).toFixed(2)} ${currency || "EGP"}`;
+  }
+};
+
+const GUEST_COPY: Record<
+  string,
+  {
+    eyebrow: string;
+    title: string;
+    intro: string;
+    arabic: string;
+    arabicTitle: string;
+    status: string;
+    next: string[];
+  }
+> = {
+  request_received: {
+    eyebrow: "Reservation request",
+    title: "We received your request",
+    intro:
+      "Thank you for choosing Siwa Palace. Our team will review availability and confirm your stay shortly. No payment has been taken online.",
+    arabic:
+      "شكرًا لاختيارك قصر سيوة. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
+    arabicTitle: "استلمنا طلب الحجز",
+    status: "Request received · awaiting confirmation",
+    next: [
+      "Our team reviews availability.",
+      "You receive a confirmation email once approved.",
+      "No online payment is taken before confirmation.",
+    ],
+  },
+  confirmed: {
+    eyebrow: "Reservation confirmed",
+    title: "Your stay is confirmed",
+    intro:
+      "Good news. Your reservation at Siwa Palace is confirmed. We look forward to welcoming you to the oasis.",
+    arabic: "خبر سعيد. تم تأكيد حجزك في قصر سيوة، ونتطلع لاستقبالك في الواحة.",
+    arabicTitle: "تم تأكيد إقامتك",
+    status: "Confirmed",
+    next: [
+      "Keep this email and your booking reference.",
+      "Bring the same email address details at check-in.",
+      "Use Manage your booking if your plans change.",
+    ],
+  },
+  rejected: {
+    eyebrow: "Reservation request",
+    title: "We could not confirm these dates",
+    intro:
+      "We are sorry. We are unable to confirm this request for the selected dates. Please contact us and we will help you find another option.",
+    arabic:
+      "نعتذر. لا يمكننا تأكيد هذا الطلب للتواريخ المختارة. تواصل معنا وسنساعدك في إيجاد بديل.",
+    arabicTitle: "تعذر تأكيد هذه التواريخ",
+    status: "Not confirmed",
+    next: ["Contact us for alternative dates.", "No payment was taken for this request."],
+  },
+  cancelled: {
+    eyebrow: "Reservation cancelled",
+    title: "Your reservation was cancelled",
+    intro:
+      "Your reservation at Siwa Palace has been cancelled. If this was not expected, please contact us.",
+    arabic: "تم إلغاء حجزك في قصر سيوة. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
+    arabicTitle: "تم إلغاء الحجز",
+    status: "Cancelled",
+    next: [
+      "This reservation is no longer active.",
+      "Contact us if you need a new booking or a refund review.",
+    ],
+  },
+  dates_changed: {
+    eyebrow: "Reservation updated",
+    title: "Your dates have changed",
+    intro:
+      "The dates of your reservation at Siwa Palace have been updated. Please review the new details below.",
+    arabic: "تم تعديل تواريخ حجزك في قصر سيوة. يرجى مراجعة التفاصيل الجديدة أدناه.",
+    arabicTitle: "تم تعديل تواريخ الحجز",
+    status: "Dates updated",
+    next: ["Review the new dates and total below.", "Contact us if anything looks incorrect."],
+  },
+  payment_received: {
+    eyebrow: "Payment received",
+    title: "Thank you, payment received",
+    intro:
+      "We received your payment for this Siwa Palace reservation. The amount paid and any balance due are shown clearly below.",
+    arabic: "استلمنا دفعتك الخاصة بحجز قصر سيوة. يظهر المبلغ المدفوع وأي مبلغ متبق بوضوح أدناه.",
+    arabicTitle: "شكرًا لك، تم استلام الدفع",
+    status: "Payment received",
+    next: [
+      "Keep this email as your payment receipt.",
+      "Any balance due is shown in the summary.",
+      "Contact us if the amount does not match your records.",
+    ],
+  },
+};
+
+export interface RenderOutboxEmailOptions {
+  senderName?: string;
+  siteUrl?: string;
+}
 
 /**
  * Render a dispatchable kind from its stored payload. Unknown kinds return
@@ -216,33 +351,125 @@ const textField = (payload: Record<string, unknown>, key: string): string => {
 export function renderOutboxEmail(
   kind: string,
   payload: Record<string, unknown>,
-  senderName = "Siwa Palace",
+  senderNameOrOptions: string | RenderOutboxEmailOptions = "Siwa Palace",
 ): { subject: string; text: string; html: string } | null {
   const subject = SUBJECTS[kind];
   if (!subject) return null;
-  const lines: string[] = [];
+  const options =
+    typeof senderNameOrOptions === "string"
+      ? { senderName: senderNameOrOptions }
+      : senderNameOrOptions;
+  const senderName = options.senderName?.trim() || "Siwa Palace";
+  const siteUrl = options.siteUrl || "https://siwapalace.com";
+  const locale = normalizeEmailLocale(payload["locale"] ?? payload["language"]);
+  const tr = (v: string) => translateEmail(locale, v);
   const guestName = textField(payload, "guest_name") || textField(payload, "name");
-  if (guestName)
-    lines.push(kind.startsWith("staff_") ? `From: ${guestName}` : `Hello ${guestName},`);
   const reference = textField(payload, "reference");
-  if (reference) lines.push(`Reference: ${reference}`);
   const checkIn = textField(payload, "check_in");
   const checkOut = textField(payload, "check_out");
-  if (checkIn && checkOut) lines.push(`Stay: ${checkIn} to ${checkOut}`);
   const nights = textField(payload, "nights");
-  if (nights) lines.push(`Nights: ${nights}`);
   const status = textField(payload, "status");
-  if (status) lines.push(`Status: ${status}`);
+  const adults = numberField(payload, "adults");
+  const children = numberField(payload, "children");
+  const rooms = numberField(payload, "rooms");
+  const currency = textField(payload, "currency") || "EGP";
+  const total = formatMoney(numberField(payload, "total_minor"), currency);
+  const details: EmailDetail[] = [];
+  const add = (label: string, value: string) => {
+    if (value) details.push({ label: tr(label), value });
+  };
+
   if (kind === "staff_new_message") {
     const messageSubject = textField(payload, "subject");
-    const message = textField(payload, "message");
-    if (messageSubject) lines.push(`Subject: ${messageSubject}`);
-    if (message) lines.push(message.slice(0, 2000));
+    const message = textField(payload, "message").slice(0, 2000);
+    add("From", guestName);
+    add("Subject", messageSubject);
+    const rendered = renderBrandedEmail({
+      preheader: messageSubject || "A new contact message arrived for Siwa Palace.",
+      eyebrow: "Staff alert",
+      title: "New contact message",
+      paragraphs: [message || "A new contact message is waiting in the owner workspace."],
+      details,
+      cta: { label: "Open messages", url: `${siteUrl}/admin/messages` },
+      note: "Reply from the owner workspace so the conversation stays with the booking record.",
+      senderName,
+      siteUrl,
+      locale,
+      heroSubtitle: tr("A message from the heart of the oasis."),
+    });
+    return { subject: `${subject} — ${senderName}`, ...rendered };
   }
-  lines.push(`— ${senderName}`);
-  const text = lines.join("\n");
-  const html = lines.map((line) => `<p>${esc(line)}</p>`).join("");
-  return { subject: `${subject} — ${senderName}`, text, html };
+
+  const copy = GUEST_COPY[kind];
+  const isStaffBooking = kind === "staff_new_booking";
+  add("Booking reference", reference);
+  add(isStaffBooking ? "Guest" : "Room", isStaffBooking ? guestName : roomName(payload));
+  if (isStaffBooking) add("Room", roomName(payload));
+  add("Check-in", formatDate(checkIn));
+  add("Check-out", formatDate(checkOut));
+  if (kind === "dates_changed") {
+    const oldCheckIn = textField(payload, "old_check_in");
+    const oldCheckOut = textField(payload, "old_check_out");
+    if (oldCheckIn && oldCheckOut) {
+      add("Previous dates", `${formatDate(oldCheckIn)} to ${formatDate(oldCheckOut)}`);
+    }
+  }
+  add("Nights", nights);
+  if (adults !== null || children !== null) {
+    const guests = (adults ?? 0) + (children ?? 0);
+    add("Guests", `${guests}${rooms && rooms > 1 ? ` · ${rooms} rooms` : ""}`);
+  }
+  add("Status", copy?.status || status);
+  add("Total", total);
+  add("Amount paid", formatMoney(numberField(payload, "paid_minor"), currency));
+  add("Balance due", formatMoney(numberField(payload, "balance_minor"), currency));
+  add("Payment method", textField(payload, "payment_method"));
+  if (kind === "dates_changed") {
+    const oldTotal = formatMoney(numberField(payload, "old_total_minor"), currency);
+    if (oldTotal && oldTotal !== total) add("Previous total", oldTotal);
+  }
+  if (isStaffBooking) add("Source", textField(payload, "source"));
+
+  const rendered = renderBrandedEmail({
+    preheader: reference ? `${subject} · ${reference}` : `${subject} at ${senderName}, Siwa Oasis.`,
+    eyebrow: isStaffBooking ? "Staff alert" : (copy?.eyebrow ?? "Siwa Palace"),
+    title: isStaffBooking ? "New booking request" : tr(copy?.title ?? subject),
+    paragraphs: [
+      guestName && !isStaffBooking ? `Dear ${guestName},` : "",
+      isStaffBooking
+        ? "A new reservation request is waiting for review in the owner workspace."
+        : (copy?.intro ?? ""),
+    ].filter(Boolean),
+    ...(isStaffBooking || !copy
+      ? {}
+      : {
+          arabicParagraph: copy.arabic,
+          arabicTitle: copy.arabicTitle,
+          statusLabel: copy.status,
+          nextSteps: copy.next,
+        }),
+    details,
+    cta: isStaffBooking
+      ? { label: "Review reservation", url: `${siteUrl}/admin/reservations` }
+      : {
+          label: tr("Manage your booking"),
+          url: `${siteUrl}/manage${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`,
+        },
+    note: isStaffBooking
+      ? "Open the owner workspace to confirm, reject or message the guest."
+      : "To view or cancel, open the link and enter your booking reference and this email address.",
+    senderName,
+    siteUrl,
+    locale,
+    heroSubtitle:
+      locale === "ar"
+        ? "بحيرات ملح ونخيل وضوء ذهبي. وقتك في الواحة يبدأ من هنا."
+        : tr("Salt lakes, palm groves and golden light. Your time in the oasis begins here."),
+  });
+  return {
+    subject: `${tr(subject)}${reference ? ` · ${reference}` : ""} — ${senderName}`,
+    ...rendered,
+  };
 }
 
 // --- Provider delivery events (bounce / complaint audit) --------------------
@@ -356,7 +583,7 @@ export class EmailOutboxDispatcher {
   constructor(
     private readonly pool: Pool,
     readonly mailer: OutboxMailer,
-    private readonly options: { from?: string; maxAttempts?: number } = {},
+    private readonly options: { from?: string; maxAttempts?: number; siteUrl?: string } = {},
   ) {}
 
   status(): { provider: string; configured: boolean; reason?: string } {
@@ -592,7 +819,10 @@ export class EmailOutboxDispatcher {
       const flag = SETTING_FLAG[row.kind];
       const disabled =
         !settings || settings.enabled !== true || (flag !== undefined && settings[flag] !== true);
-      const rendered = renderOutboxEmail(row.kind, row.payload ?? {}, senderName);
+      const rendered = renderOutboxEmail(row.kind, row.payload ?? {}, {
+        senderName,
+        ...(this.options.siteUrl ? { siteUrl: this.options.siteUrl } : {}),
+      });
       if (!rendered || disabled) {
         await this.pool.query(
           `UPDATE email_outbox SET status = 'skipped', last_error = $2 WHERE id = $1`,

@@ -72,6 +72,7 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("GET", "/api/admin/ops/status")).toBe(true);
     expect(isAllowedApiRoute("GET", "/api/admin/ops/email-outbox")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/ops/email-outbox/flush")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/ops/email-preview")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/ops/email-outbox/abc-123/retry")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/ops/storage/sweep")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/admin/ops/email-outbox/abc-123")).toBe(false);

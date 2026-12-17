@@ -325,11 +325,12 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # One-shot pg_dump (profile: backup) as the SELECT-only siwa_backup role.
-  # Writes a timestamped custom-format dump to the backup-data volume; copy
-  # it off-host and rehearse restore. Storage volume backup is separate.
-  # Daily encrypted offsite backup to Cloudflare R2 via restic at
-  # 03:15 Africa/Cairo; retains 30 daily and 12 weekly snapshots.
+  # Long-running daily backup service (never exits on success): at
+  # 03:15 Africa/Cairo it dumps via the SELECT-only siwa_backup role,
+  # captures a source fingerprint, and uploads dump + fingerprint +
+  # storage to Cloudflare R2 via restic; retains 30 daily and 12
+  # weekly snapshots. Runs immediately on start when the success
+  # heartbeat is missing or older than 26 hours.
   backup:
     image: postgres:18-alpine
     restart: unless-stopped
@@ -342,11 +343,13 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      BACKUP_TAG: siwa-palace-staging
     volumes:
       - backup-data:/backups
       - storage-data:/storage:ro
       - monitor-state:/monitor-state
       - ./scripts/ops/backup-restic.sh:/ops/backup-restic.sh:ro
+      - ./scripts/ops/db-fingerprint.sh:/ops/db-fingerprint.sh:ro
     depends_on:
       db:
         condition: service_healthy

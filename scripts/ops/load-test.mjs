@@ -19,6 +19,7 @@
 //                        (default 2000)
 //   LOAD_MAX_RESPONSE_BYTES  per-response body cap (default 2000000); a
 //                        larger body is cancelled and counted as an error
+//   STAGING_ACCESS_PASSWORD  private-staging password (staging host only)
 import { pathToFileURL } from "node:url";
 import { stagingAuthorization } from "./health-check.mjs";
 
@@ -119,6 +120,19 @@ export function summarizeByPath(samples) {
   );
 }
 
+/** Basic header for the private staging gate, staging host only. */
+export function stagingAuthHeaders(baseUrl, password = process.env.STAGING_ACCESS_PASSWORD) {
+  if (!password) return {};
+  let parsed;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    return {};
+  }
+  if (parsed.protocol !== "https:" || parsed.hostname !== "staging.siwapalace.com") return {};
+  return { authorization: `Basic ${Buffer.from(`staging:${password}`).toString("base64")}` };
+}
+
 export function isOkStatus(status) {
   return status >= 200 && status < 400;
 }
@@ -216,10 +230,7 @@ async function main() {
           method: "GET",
           redirect: "manual",
           signal: AbortSignal.timeout(timeoutMs),
-          headers: {
-            "user-agent": "siwa-palace-load-test",
-            ...(authorization ? { authorization } : {}),
-          },
+          headers: { "user-agent": "siwa-palace-load-test", ...stagingAuthHeaders(baseUrl) },
         });
         const body = await readBodyCapped(response, maxResponseBytes);
         samples.push({

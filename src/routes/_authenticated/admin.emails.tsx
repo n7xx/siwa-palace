@@ -13,6 +13,7 @@ import {
   apiOpsStatus,
   apiPatchSettings,
   apiRetryEmailOutbox,
+  apiSendEmailPreview,
 } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/emails")({
@@ -106,6 +107,7 @@ function EmailsPage() {
   });
   const [form, setForm] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewTo, setPreviewTo] = useState("");
   useEffect(() => {
     if (settingsQ.data) setForm(settingsQ.data);
   }, [settingsQ.data]);
@@ -220,6 +222,54 @@ function EmailsPage() {
           </Button>
         </form>
       )}
+
+      <form
+        className="mt-6 rounded-md border border-border bg-card p-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await apiSendEmailPreview(previewTo.trim());
+            show(lang === "ar" ? "تم إرسال معاينة الإيميل" : "Email preview sent");
+            await after();
+          } catch {
+            show(o("failedSave"));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <h2 className="text-base font-semibold">
+          {lang === "ar" ? "معاينة تصميم الإيميل" : "Email design preview"}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {lang === "ar"
+            ? "ابعت نموذج تأكيد حجز بالهوية الجديدة لأي إيميل تختاره. البيانات تجريبية ومكتوب عليها Preview."
+            : "Send a branded confirmed-stay sample to an email you choose. Sample data only, clearly marked Preview."}
+        </p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="min-w-64 flex-1 text-sm">
+            {lang === "ar" ? "إيميل المعاينة" : "Preview email"}
+            <input
+              type="email"
+              required
+              className={inputCls + " mt-1"}
+              maxLength={254}
+              value={previewTo}
+              onChange={(e) => setPreviewTo(e.target.value)}
+              placeholder="you@example.com"
+            />
+          </label>
+          <Button
+            type="submit"
+            variant="ghost"
+            disabled={busy || !previewTo.trim()}
+            className={btnPrimary}
+          >
+            {lang === "ar" ? "ابعت المعاينة" : "Send preview"}
+          </Button>
+        </div>
+      </form>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold">{o("emailLog")}</h2>

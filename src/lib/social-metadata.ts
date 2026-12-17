@@ -48,6 +48,13 @@ export function brandImageMetadata() {
     },
     { property: "og:site_name", content: "Siwa Palace" },
     { property: "og:locale", content: "en_US" },
+    // The site ships seven locales on the same URLs (client switch,
+    // no per-locale paths), so og:locale:alternate is the truthful
+    // signal; hreflang would need distinct locale URLs.
+    ...["ar_EG", "fr_FR", "de_DE", "it_IT", "es_ES", "ru_RU"].map((locale) => ({
+      property: "og:locale:alternate",
+      content: locale,
+    })),
     { name: "twitter:image", content: url },
     {
       name: "twitter:image:alt",

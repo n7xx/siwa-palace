@@ -11,6 +11,7 @@ import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 
 import { DEST, DEST_LIST } from "@/lib/editorial-media";
+import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
@@ -53,6 +54,8 @@ interface Item {
   caption: string;
   group: "property" | "oasis" | "reference";
   room?: boolean;
+  credit?: string;
+  source?: string;
 }
 type Filter = "all" | "property" | "rooms" | "oasis";
 
@@ -95,9 +98,25 @@ function GalleryPage() {
             room: true,
           })),
       );
-    // Retired room references are placeholders, not photographs: they never
-    // join the gallery collection or its count.
-    const references: Item[] = [];
+    // Temporary licensed room references join the gallery only while no
+    // owner room photograph exists, so real owner photos replace them
+    // instead of mixing with illustrative stock.
+    const references: Item[] =
+      roomPhotos.length > 0
+        ? []
+        : ROOM_REFERENCES.map((photo) => ({
+            id: photo.id,
+            src: photo.url,
+            srcSet: photo.srcSet,
+            w: photo.w,
+            h: photo.h,
+            alt: photo.alt,
+            caption: photo.alt,
+            group: "reference" as const,
+            room: true,
+            credit: photo.credit,
+            source: photo.source,
+          }));
     const dest: Item[] = DEST_LIST.map((d) => ({
       id: d.id,
       src: d.src,
@@ -116,6 +135,7 @@ function GalleryPage() {
   const items =
     filter === "all" ? all : all.filter((i) => (filter === "rooms" ? i.room : i.group === filter));
   const hasOwner = all.some((i) => i.group === "property");
+  const hasReferences = all.some((i) => i.group === "reference" && i.room);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
 
   const step = useCallback(
@@ -190,7 +210,7 @@ function GalleryPage() {
             {all.length} · {c("nav.gallery")}
           </p>
         </div>
-        {!hasOwner && (
+        {hasReferences && (
           <p className="mb-8 border-y border-border py-5 text-sm text-muted-foreground">
             {c("room.photoNote")}
           </p>
@@ -256,7 +276,7 @@ function GalleryPage() {
                 <span>{it.caption}</span>
                 <span className="text-[10px] leading-relaxed">
                   {it.group === "reference"
-                    ? c("room.photoBadge")
+                    ? `${c("room.photoBadge")}${it.credit ? ` · ${it.credit}` : ""}`
                     : it.group === "oasis"
                       ? c("gal.illustrative")
                       : ui("Siwa Palace")}
@@ -349,6 +369,7 @@ function GalleryPage() {
               {cur.caption}
               {cur.group !== "property" &&
                 ` · ${c(cur.group === "reference" ? "room.photoBadge" : "gal.illustrative")}`}
+              {cur.credit && ` · ${cur.credit}`}
             </span>
           </p>
         </div>

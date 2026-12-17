@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { BackendConfig } from "./config.js";
 import type { Db } from "./db/index.js";
 import type { OutboxMailer } from "./email.js";
+import { renderBrandedEmail } from "./email-design.js";
 import { schema } from "./db/schema.js";
 
 export type AuthMailKind = "verify-email" | "reset-password" | "change-email";
@@ -22,19 +23,52 @@ export const PRIVILEGED_REAUTH_TTL_SECONDS = 2 * 60;
 
 export const SOCIAL_PROVIDER_IDS = ["google", "apple"] as const;
 
-const AUTH_MAIL_COPY: Record<AuthMailKind, { subject: string; action: string }> = {
-  "verify-email": { subject: "Verify your Siwa Palace email", action: "Verify email" },
-  "reset-password": { subject: "Reset your Siwa Palace password", action: "Reset password" },
-  "change-email": { subject: "Confirm your Siwa Palace email change", action: "Confirm email" },
+const AUTH_MAIL_COPY: Record<
+  AuthMailKind,
+  {
+    subject: string;
+    action: string;
+    eyebrow: string;
+    title: string;
+    intro: string;
+    arabic: string;
+    arabicTitle: string;
+  }
+> = {
+  "verify-email": {
+    subject: "Verify your Siwa Palace email",
+    action: "Verify email",
+    eyebrow: "Welcome to Siwa Palace",
+    title: "Verify your email",
+    intro:
+      "Welcome to Siwa Palace. Confirm this email address to finish setting up your account and keep your reservations in one place.",
+    arabicTitle: "أكد بريدك الإلكتروني",
+    arabic:
+      "مرحبًا بك في قصر سيوة. أكد عنوان البريد الإلكتروني هذا لإكمال إعداد حسابك وحفظ حجوزاتك في مكان واحد.",
+  },
+  "reset-password": {
+    subject: "Reset your Siwa Palace password",
+    action: "Reset password",
+    eyebrow: "Account security",
+    title: "Reset your password",
+    intro:
+      "We received a request to reset your Siwa Palace password. Use the secure button below to choose a new one.",
+    arabicTitle: "إعادة تعيين كلمة المرور",
+    arabic:
+      "تلقينا طلبًا لإعادة تعيين كلمة مرور حسابك في قصر سيوة. استخدم الزر الآمن أدناه لاختيار كلمة مرور جديدة.",
+  },
+  "change-email": {
+    subject: "Confirm your Siwa Palace email change",
+    action: "Confirm email",
+    eyebrow: "Account security",
+    title: "Confirm your new email",
+    intro:
+      "Confirm this address to finish changing the email on your Siwa Palace account. Your account stays unchanged until you confirm.",
+    arabicTitle: "تأكيد البريد الإلكتروني الجديد",
+    arabic:
+      "أكد هذا العنوان لإكمال تغيير البريد الإلكتروني في حسابك بقصر سيوة. لن يتغير حسابك قبل التأكيد.",
+  },
 };
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 
 /**
  * Direct auth mail through the configured provider. Token URLs are sent to
@@ -51,8 +85,22 @@ export function createProviderAuthMailer(mailer: OutboxMailer, from?: string, po
         to: mail.to,
         ...(from ? { from } : {}),
         subject: copy.subject,
-        text: `${copy.action}: ${mail.url}\n\nIf you did not request this, ignore this email.\n\nSiwa Palace`,
-        html: `<p><a href="${escapeHtml(mail.url)}">${copy.action}</a></p><p>If you did not request this, ignore this email.</p><p>Siwa Palace</p>`,
+        ...renderBrandedEmail({
+          preheader: copy.intro,
+          eyebrow: copy.eyebrow,
+          title: copy.title,
+          paragraphs: [copy.intro],
+          arabicParagraph: copy.arabic,
+          arabicTitle: copy.arabicTitle,
+          nextSteps: [
+            "Open the secure button in this email.",
+            "Complete the step on the Siwa Palace website.",
+            "Ignore this email if you did not request it.",
+          ],
+          cta: { label: copy.action, url: mail.url },
+          note: "This secure link is personal to you. If you did not request this, ignore this email and your account will stay unchanged.",
+          siteUrl: new URL(mail.url).origin,
+        }),
       });
       await pool?.query(
         `INSERT INTO email_outbox (kind,dedupe_key,to_email,payload,status,attempts,provider_message_id,sent_at)

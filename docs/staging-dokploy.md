@@ -174,3 +174,31 @@ checks against private staging fail with 401 by design.
 
 Rollback is clearing the hash variable and
 redeploying.
+
+## Dokploy compose patch override and the Resend webhook secret
+
+The repository compose file is the single source of truth for the staging
+stack. Dokploy can store a compose patch/override on top of the Git source;
+an old patch (created when the backup service was still a one-shot job)
+silently wins over the repository file at deploy time. That can resurrect
+the old one-shot backup command and drop newer backend environment lines
+such as `RESEND_WEBHOOK_SECRET`, so the webhook route keeps failing closed
+with 503 even though the variable looks set in the Dokploy UI.
+
+Rules:
+
+- Remove any Dokploy compose patch/override for this service and redeploy
+  from the repository file. The long-running backup loop and every backend
+  environment line now live in `docker-compose.staging.yml`; nothing needs
+  a patch.
+- Keep exactly one `RESEND_WEBHOOK_SECRET` line in the Dokploy environment
+  editor. A duplicate empty line makes interpolation ambiguous and can
+  shadow the real `whsec_` value. The handler reads exactly this name
+  (`backend/src/config.ts` -> `email.resendWebhookSecret`); there is no
+  alternate name.
+- Verify after redeploy, without exposing the secret: the backend boot log
+  line `ops configuration` must show `resendWebhookConfigured: true`, and
+  an unsigned `POST /api/webhooks/resend` probe must return 401
+  `invalid_signature`, not 503 `webhook_not_configured` and not a Basic
+  Auth challenge (the staging gate exempts exactly this POST; Svix
+  signature verification is its protection).

@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 
 export interface RoomPhoto {
   url: string;
+  srcSet?: string;
   alt: string;
   credit?: string;
   source?: string;
@@ -73,6 +74,8 @@ function PhotoSlider({
             >
               <img
                 src={photo.url}
+                srcSet={photo.srcSet}
+                sizes="(max-width: 1024px) 100vw, 66vw"
                 alt={
                   illustrative
                     ? `${c("room.photoBadge")} ${i + 1}`

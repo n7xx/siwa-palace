@@ -1,7 +1,15 @@
 // Run with: node --test scripts/ops/ops.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -419,6 +427,81 @@ test("restic retention prunes and groups by tags, not timestamped paths", () => 
   assert.match(forget, /--keep-weekly 12\b/);
 });
 
+test("backup service is a long-running daily loop with fingerprint in snapshot", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-backup-loop-"));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const work = join(dir, "backups");
+  const storage = join(dir, "storage");
+  const state = join(dir, "state");
+  mkdirSync(storage);
+  const calls = join(dir, "calls.log");
+  const stub = (name, body) => {
+    const f = join(bin, name);
+    writeFileSync(f, `#!/bin/sh\n${body}\n`);
+    chmodSync(f, 0o755);
+  };
+  stub(
+    "pg_dump",
+    'while [ $# -gt 0 ]; do [ "$1" = "-f" ] && { shift; printf dump > "$1"; }; shift; done',
+  );
+  stub(
+    "restic",
+    `printf '%s\\n' "$*" >> "${calls}"; [ "$1" = backup ] && [ -n "\${RESTIC_FAIL:-}" ] && exit 1; exit 0`,
+  );
+  const fingerprint = join(dir, "fp.sh");
+  writeFileSync(
+    fingerprint,
+    `#!/bin/sh\nprintf 'table=rooms rows=1 sha256=${"a".repeat(64)}\\n'\n`,
+  );
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    POSTGRES_DB: "siwa_staging",
+    PGPASSWORD: "x",
+    AWS_ACCESS_KEY_ID: "x",
+    AWS_SECRET_ACCESS_KEY: "x",
+    RESTIC_PASSWORD: "x",
+    RESTIC_REPOSITORY: "s3:x",
+    BACKUP_RUN_ONCE: "1",
+    BACKUP_WORK_DIR: work,
+    STORAGE_DIR: storage,
+    MONITOR_STATE_DIR: state,
+    FINGERPRINT_SCRIPT: fingerprint,
+  };
+  const script = join(here, "backup-restic.sh");
+  const ok = spawnSync("sh", [script], { env, encoding: "utf8" });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /BACKUP_OK .*fingerprint=included/);
+  const log = readFileSync(calls, "utf8");
+  const backupLine = log.split("\n").find((l) => l.startsWith("backup "));
+  assert.match(backupLine, /\.dump .*\.fingerprint\.txt /);
+  assert.ok(backupLine.endsWith(storage));
+  assert.ok(existsSync(join(state, "backup-success.txt")));
+  assert.deepEqual(readdirSync(work), []);
+  // A failed upload must fail the run and must not refresh heartbeat.
+  const before = readFileSync(join(state, "backup-success.txt"), "utf8");
+  const bad = spawnSync("sh", [script], { env: { ...env, RESTIC_FAIL: "1" }, encoding: "utf8" });
+  assert.notEqual(bad.status, 0);
+  assert.equal(readFileSync(join(state, "backup-success.txt"), "utf8"), before);
+  assert.deepEqual(readdirSync(work), []);
+  // Loop + compose guards: daily schedule, hourly retry, stale-heartbeat
+  // startup run, prompt SIGTERM, restart policy, fingerprint mount.
+  const src = readFileSync(script, "utf8");
+  assert.match(src, /while :; do/);
+  assert.match(src, /03:15:00/);
+  assert.match(src, /heartbeat missing or older than 26h/);
+  assert.match(src, /retrying in 3600s/);
+  assert.match(src, /trap .*TERM INT/);
+  for (const name of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
+    const compose = readFileSync(join(here, "..", "..", name), "utf8");
+    const backup = compose.split("\n  backup:")[1];
+    assert.match(backup, /restart: unless-stopped/);
+    assert.doesNotMatch(backup.split("\nnetworks:")[0], /profiles:/);
+    assert.match(backup, /db-fingerprint\.sh:\/ops\/db-fingerprint\.sh:ro/);
+  }
+});
+
 test("backup heartbeat alerts after 26 hours", () => {
   const now = Date.parse("2026-12-17T12:00:00Z");
   assert.equal(backupHeartbeatOk("2026-12-17T00:15:00Z", now), true);
@@ -500,4 +583,66 @@ test("lighthouse workflow is manual, staging-only, and pinned", () => {
   assert.match(wf, /lighthouse@\d+\.\d+\.\d+/);
   assert.match(wf, /--only-categories=performance,accessibility,best-practices,seo/);
   assert.match(wf, /lighthouse-summary\.mjs/);
+});
+
+test("production compose is isolated, indexable-env, and fail-closed", () => {
+  const root = join(here, "..", "..");
+  const prod = readFileSync(join(root, "docker-compose.production.yml"), "utf8");
+  const staging = readFileSync(join(root, "docker-compose.staging.yml"), "utf8");
+  assert.match(prod, /^name: siwa-palace-production$/m);
+  assert.match(prod, /APP_ENV: production/);
+  assert.doesNotMatch(prod, /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/);
+  assert.match(prod, /HEALTH_URLS:.*https:\/\/siwapalace\.com\//);
+  assert.match(prod, /BACKUP_TAG: siwa-palace-production/);
+  for (const vol of ["db-data", "storage-data", "backup-data", "monitor-state"]) {
+    assert.match(prod, new RegExp(`name: siwa-palace-production-${vol}`));
+    assert.doesNotMatch(prod, new RegExp(`name: siwa-palace-staging-${vol}`));
+  }
+  assert.doesNotMatch(prod, /^\s+ports:/m);
+  assert.match(prod, /internal: true/);
+  assert.match(prod, /cap_drop:\s*\n\s+- ALL/);
+  assert.match(prod, /no-new-privileges:true/);
+  // Required secrets stay fail-closed (:?) in both stacks.
+  for (const compose of [prod, staging]) {
+    assert.match(compose, /BETTER_AUTH_SECRET: \$\{BETTER_AUTH_SECRET:\?/);
+    assert.match(compose, /POSTGRES_PASSWORD: \$\{POSTGRES_PASSWORD:\?/);
+  }
+  const env = readFileSync(join(root, ".env.production.example"), "utf8");
+  assert.match(env, /^APP_ENV=production$/m);
+  assert.match(env, /^APP_ORIGIN=https:\/\/siwapalace\.com$/m);
+  assert.doesNotMatch(env, /STAGING_ACCESS/);
+  const backup = readFileSync(join(here, "backup-restic.sh"), "utf8");
+  assert.match(backup, /BACKUP_TAG.*siwa-palace-staging/);
+  assert.match(backup, /siwa-palace-production/);
+});
+
+test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () => {
+  const root = join(here, "..", "..");
+  for (const file of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
+    const compose = readFileSync(join(root, file), "utf8");
+    const backend = compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
+    assert.match(
+      backend,
+      /^      RESEND_WEBHOOK_SECRET: \$\{RESEND_WEBHOOK_SECRET:-\}$/m,
+      `${file} backend must receive RESEND_WEBHOOK_SECRET from Dokploy env`,
+    );
+    // Secret minimization: exactly one service (backend) gets the signing
+    // secret; web/monitor/backup must not.
+    assert.equal(compose.match(/^ {6}RESEND_WEBHOOK_SECRET:/gm)?.length, 1, file);
+  }
+});
+
+test("webhook secret reachability is provable and Dokploy patch override is banned", () => {
+  const root = join(here, "..", "..");
+  const server = readFileSync(join(root, "backend", "src", "server.ts"), "utf8");
+  // Boot log proves the env reached the backend container, boolean only.
+  assert.match(server, /resendWebhookConfigured: Boolean\(config\.email\?\.resendWebhookSecret\)/);
+  const docs = readFileSync(join(root, "docs", "staging-dokploy.md"), "utf8");
+  assert.match(docs, /Remove any Dokploy compose patch\/override/);
+  assert.match(docs, /exactly one `RESEND_WEBHOOK_SECRET` line/);
+  assert.match(docs, /resendWebhookConfigured: true/);
+  // No committed compose override may shadow the repository stack.
+  for (const name of ["docker-compose.override.yml", "compose.override.yml"]) {
+    assert.throws(() => readFileSync(join(root, name), "utf8"), /ENOENT/, name);
+  }
 });

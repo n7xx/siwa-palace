@@ -39,3 +39,4 @@ dist-ssr
 
 # Private backend storage binaries (volume in staging).
 backend/storage-data/
+!.env.production.example

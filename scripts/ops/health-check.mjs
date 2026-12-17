@@ -4,9 +4,8 @@
 // Probes staging URLs and reports one JSON object per check plus a
 // summary line. Exit code 0 only when every check passes, so cron or
 // any uptime monitor can alert on non-zero. No response bodies are
-// printed. Optional STAGING_ACCESS_PASSWORD (check-runner secret only)
-// is sent as Basic auth only to staging.siwapalace.com, so private
-// staging stays checkable; never to production or other hosts.
+// printed. When STAGING_ACCESS_PASSWORD is set, the private-staging
+// Basic credentials are sent to the staging host only, never elsewhere.
 //
 // Environment:
 //   HEALTH_URLS            comma-separated URLs
@@ -19,6 +18,7 @@
 //   TLS_WARN_DAYS          warn when a certificate expires within this
 //                          many days (default 14); expiry is a failure
 //   HEALTH_INTERVAL_MS     --watch interval (default 300000, 1m..1h)
+//   STAGING_ACCESS_PASSWORD  private-staging password (staging host only)
 import tls from "node:tls";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -95,6 +95,19 @@ function checkTls(url, timeoutMs) {
   });
 }
 
+/** Basic header for the private staging gate, staging host only. */
+export function stagingAuthHeaders(url, password = process.env.STAGING_ACCESS_PASSWORD) {
+  if (!password) return {};
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return {};
+  }
+  if (parsed.protocol !== "https:" || parsed.hostname !== "staging.siwapalace.com") return {};
+  return { authorization: `Basic ${Buffer.from(`staging:${password}`).toString("base64")}` };
+}
+
 export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {}) {
   const started = Date.now();
   const result = {
@@ -114,10 +127,7 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
       method: "GET",
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        "user-agent": "siwa-palace-health-check",
-        ...(authorization ? { authorization } : {}),
-      },
+      headers: { "user-agent": "siwa-palace-health-check", ...stagingAuthHeaders(url) },
     });
     result.status = response.status;
     result.latencyMs = Date.now() - started;
@@ -167,7 +177,13 @@ export async function sendResendAlert(kind, results, env = process.env, fetchFn 
   const response = await fetchFn("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text: lines.join("\n") }),
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text: lines.join("\n"),
+      html: `<div style="background:#F1E7D7;padding:32px 16px;font-family:Arial,sans-serif;color:#3A2115"><div style="max-width:640px;margin:auto;background:#fff;border:1px solid #E3D3BE;border-radius:18px;overflow:hidden"><div style="height:6px;background:${kind === "recovered" ? "#5684B0" : "#C16630"}"></div><div style="padding:28px 36px;background:#531E0E;color:#fff"><div style="font-family:Georgia,serif;font-size:32px">Siwa Palace</div><div style="margin-top:6px;font-size:11px;letter-spacing:3px;color:#C3D1E6">SIWA OASIS · EGYPT</div></div><div style="padding:32px 36px"><div style="font-size:11px;font-weight:bold;letter-spacing:2px;color:#C16630">OPERATIONS ALERT</div><h1 style="font-family:Georgia,serif;color:#531E0E">${subject}</h1><pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:14px;line-height:1.65">${lines.join("\n").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></div></div></div>`,
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   return { sent: response.ok, status: response.status, failed: failed.length };

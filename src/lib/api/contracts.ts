@@ -340,6 +340,10 @@ export async function apiCreateReservation(input: {
         ...input.stay,
         clientRequestId: input.clientRequestId,
         guest: input.guest,
+        language:
+          typeof localStorage !== "undefined"
+            ? (localStorage.getItem("siwapalace.lang") ?? "en")
+            : "en",
         ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
         website: input.website ?? "",
       },
@@ -1112,6 +1116,13 @@ export async function apiOpsStatus(): Promise<ApiOpsStatus> {
     emailConfigured: value["email"]["configured"] === true,
     turnstileConfigured: value["turnstile"]["configured"] === true,
   };
+}
+
+export async function apiSendEmailPreview(to: string): Promise<void> {
+  await apiJson<unknown>("/admin/ops/email-preview", {
+    method: "POST",
+    json: { to, kind: "confirmed" },
+  });
 }
 
 export async function apiFlushEmailOutbox(): Promise<void> {

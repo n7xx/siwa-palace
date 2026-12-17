@@ -1,0 +1,382 @@
+# Siwa Palace production stack for Dokploy (Docker Compose).
+#
+# Topology and exposure rules:
+#   browser -> Traefik (Dokploy) -> web:3000        [dokploy-network]
+#   web     -> backend:3001                          [app network, internal]
+#   backend -> db:5432 (PostgreSQL 18)               [data network, internal]
+#
+# No service publishes a host port. Only `web` joins the external
+# dokploy-network, so Traefik can route the production domains (siwapalace.com, www.siwapalace.com) to it and
+# nothing else in this stack is reachable from the host or from other
+# Dokploy applications. `backend` and `db` have no `ports:` at all, and
+# `web` is not on the data network, so the web tier cannot reach
+# PostgreSQL even by container DNS. The data network is `internal: true`
+# (no egress); the app network is a plain bridge so the backend keeps
+# outbound access for OAuth provider calls and email, while still having
+# no inbound path except from `web`.
+#
+# Configuration comes from variable interpolation only (no env_file), so
+# the same file works in Dokploy, where variables are set in the UI, and
+# locally with:  docker compose --env-file .env.production \
+#                  -f docker-compose.production.yml up --build
+# See .env.production.example for every variable. Required secrets use the
+# :? form so the stack refuses to start instead of booting with empty or
+# default credentials. Never commit a filled .env.production.
+#
+# Backend contract (backend/Dockerfile):
+#   - Multi-stage Node.js image, non-root `node` user, compiled dist/ plus
+#     production dependencies and migrations/ only. Default command starts
+#     the API server; it listens on HOST/PORT from the environment
+#     (0.0.0.0:3001 here, reachable only from the app network).
+#   - It reads DATABASE_URL, BETTER_AUTH_SECRET, APP_ORIGIN and the
+#     optional GOOGLE_*/APPLE_*/BOOTSTRAP_TOKEN_SHA256 variables, as in
+#     backend/.env.example. Secrets are runtime environment only, never
+#     build arguments.
+#   - Liveness is GET /healthz on port 3001 (image HEALTHCHECK and the
+#     compose healthcheck below). /healthz and /readyz are not proxied to
+#     the browser; they stay private to the container networks.
+#   - Database roles are separated: the API connects as siwa_runtime
+#     (DML only), migrations run as siwa_migrator (object owner), and
+#     pg_dump runs as siwa_backup (SELECT only). POSTGRES_USER is only the
+#     cluster bootstrap superuser; no application service uses it. The db
+#     init script creates the roles on a fresh volume; on an existing volume
+#     run backend/db/bootstrap-roles.sh once as the superuser instead.
+#   - Migrations are an explicit operator step, never automatic on boot:
+#       docker compose -f docker-compose.production.yml --profile tools \
+#         run --rm migrate
+#   - A one-shot database backup (siwa_backup, custom format):
+#       docker compose -f docker-compose.production.yml --profile backup \
+#         run --rm backup
+#   - Storage binaries live on the private storage-data volume mounted only
+#     into backend; downloads go through short-lived signed URLs. The volume
+#     needs its own backup alongside the database dump.
+#
+# Same-origin API routing: the web tier proxies allowlisted /api paths to
+# API_INTERNAL_URL server-side (src/lib/api/proxy.server.ts), so the
+# backend stays off the edge network and the browser never learns its
+# address. VITE_API_BASE_PATH must stay /api to match the proxy allowlist
+# and the backend routes. Flag-off data surfaces fail closed.
+
+name: siwa-palace-production
+
+# Bounded container logs: json-file rotation so a chatty service cannot
+# fill the VPS disk silently (see docs/operations.md).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Publishable values only; Vite inlines them into the browser
+        # bundle. Never add a secret here.
+        VITE_SITE_URL: ${VITE_SITE_URL:-}
+        VITE_API_BASE_PATH: ${VITE_API_BASE_PATH:-/api}
+        # Cutover flag: set to "true" in Dokploy only when the production
+        # backend is migrated and ready to serve identity/data.
+        VITE_BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
+        VITE_APPLE_SIGNIN_ENABLED: ${VITE_APPLE_SIGNIN_ENABLED:-}
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+        APP_ENV: production
+    image: siwa-palace-web:production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      # Same publishable cutover flag as the build arg above, under a
+      # non-VITE name: Vite statically replaces VITE_-prefixed
+      # process.env reads in the server bundle, so only this name lets
+      # the web server read it at runtime to pin CSP connect-src.
+      BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
+      HOST: 0.0.0.0
+      PORT: "3000"
+      # Server-side address of the backend on the app network. This value
+      # must never reach the browser; the browser only sees /api paths.
+      API_INTERNAL_URL: http://backend:3001
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    depends_on:
+      backend:
+        # Not service_healthy: the web tier still serves public pages if
+        # the backend is down; /api then answers a generic 502 from the
+        # proxy instead of taking the site down.
+        condition: service_started
+    expose:
+      - "3000"
+    networks:
+      - edge
+      - app
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: siwa-palace-backend:production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      # 0.0.0.0 inside the container only; no host port is published, so
+      # this is reachable solely from the app network (the web tier).
+      HOST: 0.0.0.0
+      PORT: "3001"
+      # SIWA_RUNTIME_PASSWORD is interpolated into a URL, so it must be
+      # URL-safe (letters, digits, - and _). Generate it that way; see
+      # .env.production.example. The API role is DML-only (migration 0005).
+      DATABASE_URL: postgresql://siwa_runtime:${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in Dokploy or .env.production}
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN to https://siwapalace.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET:-}
+      BOOTSTRAP_TOKEN_SHA256: ${BOOTSTRAP_TOKEN_SHA256:-}
+      # Private storage volume (see volumes below); never web-served.
+      STORAGE_ROOT: /var/lib/siwa/storage
+      STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
+      # Optional Turnstile / email / storage-sweep config (backend/src/config.ts).
+      # Empty means fail-closed defaults: no captcha verifier, no mailer,
+      # sweep delete disabled. Values come from Dokploy/.env.production only.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_ALLOWED_HOSTNAMES: ${TURNSTILE_ALLOWED_HOSTNAMES:-}
+      TURNSTILE_ALLOWED_ACTIONS: ${TURNSTILE_ALLOWED_ACTIONS:-}
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-live}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_WORKER_ENABLED: ${EMAIL_WORKER_ENABLED:-true}
+      EMAIL_WORKER_INTERVAL_MS: ${EMAIL_WORKER_INTERVAL_MS:-15000}
+      EMAIL_WORKER_BATCH_SIZE: ${EMAIL_WORKER_BATCH_SIZE:-20}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # Empty = webhook route fail-closed 503 until owner sets the secret.
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+      STORAGE_ORPHAN_MIN_AGE_HOURS: ${STORAGE_ORPHAN_MIN_AGE_HOURS:-}
+      STORAGE_UNREFERENCED_RETENTION_DAYS: ${STORAGE_UNREFERENCED_RETENTION_DAYS:-}
+      STORAGE_SWEEP_DELETE_ENABLED: ${STORAGE_SWEEP_DELETE_ENABLED:-}
+      # Opt-in maintenance scheduler (domain_events pruning + storage
+      # sweep). Empty = disabled, so current production behavior is unchanged.
+      # Enabling is an owner decision; the scheduled sweep stays dry-run
+      # unless STORAGE_SWEEP_DELETE_ENABLED is also true.
+      MAINTENANCE_ENABLED: ${MAINTENANCE_ENABLED:-}
+      MAINTENANCE_INTERVAL_MS: ${MAINTENANCE_INTERVAL_MS:-}
+      MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS: ${MAINTENANCE_DOMAIN_EVENT_RETENTION_DAYS:-}
+      MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE: ${MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE:-}
+      MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES: ${MAINTENANCE_DOMAIN_EVENT_MAX_BATCHES:-}
+      MAINTENANCE_STORAGE_SWEEP_ENABLED: ${MAINTENANCE_STORAGE_SWEEP_ENABLED:-}
+      MAINTENANCE_STORAGE_SWEEP_LIMIT: ${MAINTENANCE_STORAGE_SWEEP_LIMIT:-}
+      # Pool/timeout budgets and log level; empty uses backend defaults.
+      DB_POOL_MAX: ${DB_POOL_MAX:-}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
+      DB_QUERY_TIMEOUT_MS: ${DB_QUERY_TIMEOUT_MS:-}
+      DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: ${DB_IDLE_IN_TRANSACTION_TIMEOUT_MS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+    volumes:
+      - storage-data:/var/lib/siwa/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3001"
+    networks:
+      - app
+      - data
+    # Same hardening as web: the root filesystem is read-only and the only
+    # writable path is the private storage volume; the backend binds an
+    # unprivileged port as the non-root node user, so it needs no caps.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # HTTP liveness against the backend's own /healthz (no database
+      # dependency; /readyz is the readiness probe and stays unproxied).
+      # Mirrors the image HEALTHCHECK in backend/Dockerfile.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/healthz').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  # Independent public-health monitor. Probes production over HTTPS every
+  # five minutes and emails the owner through the existing Resend env on
+  # down/recovery transitions only. It is not on the data network and
+  # publishes no port. External off-VPS monitoring is still the only way
+  # to alert when the whole host is down.
+  monitor:
+    build:
+      context: ./scripts/ops
+      dockerfile: Dockerfile.monitor
+    image: siwa-palace-monitor:production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      HEALTH_URLS: ${HEALTH_URLS:-https://siwapalace.com/,https://siwapalace.com/api/public/rooms}
+      HEALTH_INTERVAL_MS: ${HEALTH_INTERVAL_MS:-300000}
+      HEALTH_TIMEOUT_MS: ${HEALTH_TIMEOUT_MS:-10000}
+      TLS_WARN_DAYS: ${TLS_WARN_DAYS:-14}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-nashaatfathy878@gmail.com}
+      ALERT_STATE_FILE: ${ALERT_STATE_FILE:-/var/lib/siwa-monitor/state.json}
+      BACKUP_HEARTBEAT_FILE: ${BACKUP_HEARTBEAT_FILE:-/var/lib/siwa-monitor/backup-success.txt}
+      BACKUP_MAX_AGE_MS: ${BACKUP_MAX_AGE_MS:-93600000}
+      ALERT_COOLDOWN_MS: ${ALERT_COOLDOWN_MS:-3600000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    volumes:
+      - monitor-state:/var/lib/siwa-monitor
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - app
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.production}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in Dokploy or .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Dokploy or .env.production}
+      # Role passwords consumed by the init script on a fresh volume only.
+      SIWA_MIGRATOR_PASSWORD: ${SIWA_MIGRATOR_PASSWORD:?set SIWA_MIGRATOR_PASSWORD}
+      SIWA_RUNTIME_PASSWORD: ${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}
+      SIWA_BACKUP_PASSWORD: ${SIWA_BACKUP_PASSWORD:?set SIWA_BACKUP_PASSWORD}
+      # Explicit data directory inside the named volume, independent of
+      # image-default changes across PostgreSQL major versions.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Fresh-volume role bootstrap (existing volumes: run
+      # backend/db/bootstrap-roles.sh manually once as the superuser).
+      - ./backend/db/init/01-siwa-roles.sh:/docker-entrypoint-initdb.d/01-siwa-roles.sh:ro
+      - ./backend/db/bootstrap-roles.sql:/opt/siwa/bootstrap-roles.sql:ro
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+
+  # One-shot migration runner (profile: tools). Connects as siwa_migrator,
+  # the object owner; the backend runtime role cannot run DDL.
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: siwa-palace-backend:production
+    command: ["node", "dist/migrate.js"]
+    environment:
+      NODE_ENV: production
+      MIGRATION_DATABASE_URL: postgresql://siwa_migrator:${SIWA_MIGRATOR_PASSWORD:?set SIWA_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
+      BOOTSTRAP_TOKEN_SHA256: ${BOOTSTRAP_TOKEN_SHA256:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Long-running daily backup service (never exits on success): at
+  # 03:15 Africa/Cairo it dumps via the SELECT-only siwa_backup role,
+  # captures a source fingerprint, and uploads dump + fingerprint +
+  # storage to Cloudflare R2 via restic; retains 30 daily and 12
+  # weekly snapshots. Runs immediately on start when the success
+  # heartbeat is missing or older than 26 hours.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    entrypoint: ["/bin/sh", "/ops/backup-restic.sh"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in Dokploy or .env.production}
+      PGPASSWORD: ${SIWA_BACKUP_PASSWORD:?set SIWA_BACKUP_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      BACKUP_TAG: siwa-palace-production
+    volumes:
+      - backup-data:/backups
+      - storage-data:/storage:ro
+      - monitor-state:/monitor-state
+      - ./scripts/ops/backup-restic.sh:/ops/backup-restic.sh:ro
+      - ./scripts/ops/db-fingerprint.sh:/ops/db-fingerprint.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # Created and owned by Dokploy; Traefik routes the production domains (siwapalace.com, www.siwapalace.com) to
+  # web:3000 over it. For a purely local run, create it once with
+  # `docker network create dokploy-network`.
+  edge:
+    name: dokploy-network
+    external: true
+  app:
+    name: siwa-palace-production-app
+    driver: bridge
+  data:
+    name: siwa-palace-production-data
+    driver: bridge
+    internal: true
+
+volumes:
+  db-data:
+    name: siwa-palace-production-db-data
+  storage-data:
+    name: siwa-palace-production-storage-data
+  backup-data:
+    name: siwa-palace-production-backup-data
+  monitor-state:
+    name: siwa-palace-production-monitor-state

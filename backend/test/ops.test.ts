@@ -266,6 +266,44 @@ test("ops: admin-only status, list, and authorization", async () => {
   assert.equal(r.status, 403);
 });
 
+test("ops: branded email preview is admin-only and audited", async () => {
+  let r = await req("POST", "/api/admin/ops/email-preview", {
+    cookie: staffCookie,
+    body: { to: "owner@example.com", kind: "confirmed" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/admin/ops/email-preview", {
+    cookie: adminCookie,
+    body: { to: "not-an-email", kind: "confirmed" },
+  });
+  assert.equal(r.status, 400);
+  const before = mockMailer.sent.length;
+  r = await req("POST", "/api/admin/ops/email-preview", {
+    cookie: adminCookie,
+    body: { to: "owner@example.com", kind: "confirmed" },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.ok, true);
+  assert.equal(mockMailer.sent.length, before + 1);
+  const sent = mockMailer.sent[mockMailer.sent.length - 1];
+  assert.equal(sent?.to, "owner@example.com");
+  assert.match(sent?.subject ?? "", /^\[Preview\]/);
+  assert.match(sent?.html ?? "", /Siwa Palace/);
+  assert.match(sent?.html ?? "", /Design preview with sample data/);
+  const row = await built.pool.query(
+    `SELECT kind, status, payload FROM email_outbox
+      WHERE kind = 'email_preview' ORDER BY created_at DESC LIMIT 1`,
+  );
+  assert.equal(row.rows[0].status, "sent");
+  assert.equal(row.rows[0].payload.sample_data, true);
+  const audit = await built.pool.query(
+    `SELECT detail FROM audit_events WHERE action = 'email_preview.sent'
+      ORDER BY created_at DESC LIMIT 1`,
+  );
+  assert.equal(audit.rows[0].detail.recipientDomain, "example.com");
+  assert.doesNotMatch(JSON.stringify(audit.rows[0].detail), /owner@/);
+});
+
 test("ops: flush sends via mock, ignores auth intents, backs off on failure", async () => {
   // Send the earlier confirmed row first so the injected failure below
   // deterministically lands on the cancelled row (FIFO dispatch).

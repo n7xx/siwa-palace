@@ -95,6 +95,8 @@ function StayPage() {
                   >
                     <img
                       src={photos[0]?.url}
+                      srcSet={photos[0]?.srcSet}
+                      sizes="(max-width: 768px) 100vw, 33vw"
                       alt=""
                       loading="lazy"
                       className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"

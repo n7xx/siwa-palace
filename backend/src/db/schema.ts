@@ -102,6 +102,7 @@ export const profiles = pgTable("profiles", {
   phone: text("phone").notNull().default(""),
   country: text("country").notNull().default(""),
   avatarUrl: text("avatar_url").notNull().default(""),
+  preferredLanguage: text("preferred_language").notNull().default("en"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
@@ -217,6 +218,7 @@ export const reservations = pgTable("reservations", {
   guestCountry: text("guest_country").notNull().default(""),
   guestArrivalTime: text("guest_arrival_time").notNull().default(""),
   guestRequests: text("guest_requests").notNull().default(""),
+  guestLanguage: text("guest_language").notNull().default("en"),
   guestUserId: text("guest_user_id").references(() => user.id, { onDelete: "set null" }),
   status: text("status").notNull().default("pending"),
   price: jsonb("price").notNull(),

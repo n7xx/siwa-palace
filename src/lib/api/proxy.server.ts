@@ -99,6 +99,7 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/ops/status",
   "GET /api/admin/ops/email-outbox",
   "POST /api/admin/ops/email-outbox/flush",
+  "POST /api/admin/ops/email-preview",
   "POST /api/admin/ops/storage/sweep",
 ]);
 
