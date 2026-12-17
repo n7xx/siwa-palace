@@ -74,6 +74,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://siwa_test:siwa_test_only@localhost:5432/siwa_test
       TEST_BOOKING_DATABASE_URL: postgres://siwa_test:siwa_test_only@localhost:5432/siwa_test
+      TEST_PG_BIN: /usr/lib/postgresql/18/bin
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -87,5 +88,11 @@ jobs:
         run: npm run typecheck
       - name: Backend build
         run: npm run build
+      - name: Install PostgreSQL 18 binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18
       - name: Backend tests
         run: npm test
