@@ -12,6 +12,7 @@ import {
   parseIntervalMs,
   parseUrls,
   sendResendAlert,
+  backupHeartbeatOk,
   tlsDaysRemaining,
 } from "./health-check.mjs";
 import { adminCheckUrl } from "./synthetic-admin-check.mjs";
@@ -247,4 +248,11 @@ test("load status classification counts 4xx as errors and validates thresholds",
   assert.equal(boundedNumber(undefined, 0.01, 0, 1, "X"), 0.01);
   assert.throws(() => boundedNumber("nope", 0.01, 0, 1, "X"), /between/);
   assert.throws(() => boundedNumber("2", 0.01, 0, 1, "X"), /between/);
+});
+
+test("backup heartbeat alerts after 26 hours", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  assert.equal(backupHeartbeatOk("2026-12-17T00:15:00Z", now), true);
+  assert.equal(backupHeartbeatOk("2026-12-16T09:00:00Z", now), false);
+  assert.equal(backupHeartbeatOk("", now), false);
 });

@@ -308,7 +308,13 @@ test("email: resend sends with idempotency and sanitizes provider failures", asy
 
 test("email: provider auth mailer sends token link without storing it", async () => {
   const mock = new MockOutboxMailer();
-  const mailer = createProviderAuthMailer(mock, "stay@example.com");
+  const audits: unknown[][] = [];
+  const pool = {
+    query: async (_sql: string, values: unknown[]) => {
+      audits.push(values);
+    },
+  };
+  const mailer = createProviderAuthMailer(mock, "stay@example.com", pool as never);
   await mailer({
     kind: "reset-password",
     to: "guest@example.com",
@@ -319,6 +325,9 @@ test("email: provider auth mailer sends token link without storing it", async ()
   assert.match(mock.sent[0]?.text ?? "", /token=abc/);
   assert.match(mock.sent[0]?.html ?? "", /token=abc&amp;next/);
   assert.match(mock.sent[0]?.id ?? "", /^auth-reset-password-/);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0]?.[0], "auth_reset-password");
+  assert.doesNotMatch(JSON.stringify(audits), /token=/);
 });
 
 test("email: rendering allowlists fields and escapes html", () => {
