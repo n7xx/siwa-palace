@@ -108,4 +108,16 @@ describe("accessible names for form fields", () => {
     expect(search).toContain('document.getElementById("b-in")?.focus()');
     expect(search).toContain('document.getElementById("b-guests")?.focus()');
   });
+
+  it("ties reset password field errors to their inputs and focuses the first invalid field", () => {
+    const reset = readFileSync("src/routes/reset-password.tsx", "utf8");
+    for (const field of ["password", "repeat"]) {
+      expect(reset).toContain(`fieldErrors.${field}`);
+      expect(reset).toContain(`aria-invalid={!!fieldErrors.${field}}`);
+    }
+    expect(reset).toContain('id="reset-error"');
+    expect(reset).toContain('"reset-error"');
+    expect(reset).toContain('id="reset-password-hint"');
+    expect(reset).toContain('document.getElementById(first)?.focus()');
+  });
 });
