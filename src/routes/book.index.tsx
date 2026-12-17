@@ -13,7 +13,7 @@ import {
   categoryAvailability,
   checkoutAfterCheckInChange,
   nightsBetween,
-  nearestAvailableStay,
+  firstLoadStay,
   pruneHolds,
   quote,
   todayISO,
@@ -116,7 +116,7 @@ function BookPage() {
   const bc = useBc();
   const siteCopy = useCopy();
   const { lang } = useI18n();
-  const { data: raw } = useBooking();
+  const { data: raw, ready } = useBooking();
   const data = pruneHolds(raw);
 
   const [f, setF] = useState({
@@ -135,19 +135,19 @@ function BookPage() {
 
   const [datesEdited, setDatesEdited] = useState(false);
   const suggestedStay = useMemo(() => {
-    if (datesEdited || s.checkIn || s.checkOut) return null;
-    return nearestAvailableStay(raw, { adults: f.adults, children: f.children, rooms: f.rooms });
-  }, [raw, datesEdited, s.checkIn, s.checkOut, f.adults, f.children, f.rooms]);
+    if (!ready || datesEdited || s.checkIn || s.checkOut) return null;
+    return firstLoadStay(raw, { adults: f.adults, children: f.children, rooms: f.rooms });
+  }, [ready, raw, datesEdited, s.checkIn, s.checkOut, f.adults, f.children, f.rooms]);
 
   useEffect(() => {
-    if (datesEdited || s.checkIn || s.checkOut) return;
+    if (!suggestedStay) return;
     setF((previous) => ({
       ...previous,
-      checkIn: suggestedStay?.checkIn ?? "",
-      checkOut: suggestedStay?.checkOut ?? "",
+      checkIn: suggestedStay.checkIn,
+      checkOut: suggestedStay.checkOut,
     }));
-    setSearched(!!suggestedStay);
-  }, [suggestedStay, datesEdited, s.checkIn, s.checkOut]);
+    setSearched(true);
+  }, [suggestedStay]);
 
   const valid =
     f.checkIn >= todayISO() &&
