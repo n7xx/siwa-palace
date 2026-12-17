@@ -31,7 +31,8 @@ const escapeHtml = (value: string): string =>
     .replace(/'/g, "&#39;");
 
 type InvitationDelivery =
-  { status: "sent" } | { status: "manual"; reason: "not_configured" | "send_failed" };
+  | { status: "sent"; providerMessageId: string }
+  | { status: "manual"; reason: "not_configured" | "send_failed" };
 
 const roleRevokeSchema = z.object({
   userId: z.string().min(1).max(128),
@@ -120,7 +121,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       const expiresAt = new Date(invitation.expires_at).toISOString();
       const inviteUrl = `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`;
       try {
-        await ctx.outboxMailer.send({
+        const sent = await ctx.outboxMailer.send({
           id: invitation.id,
           kind: "staff_invitation",
           to: parsed.data.email,
@@ -145,7 +146,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
             "<p>Siwa Palace</p>",
           ].join(""),
         });
-        delivery = { status: "sent" };
+        delivery = { status: "sent", providerMessageId: sent.providerMessageId };
       } catch {
         delivery = { status: "manual", reason: "send_failed" };
       }
@@ -158,7 +159,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       {
         email: parsed.data.email,
         role: parsed.data.role,
-        ...(delivery.status === "manual" ? { reason: delivery.reason } : {}),
+        ...(delivery.status === "manual"
+          ? { reason: delivery.reason }
+          : { providerMessageId: delivery.providerMessageId }),
       },
     );
     return reply.code(201).send({
@@ -168,7 +171,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       // The raw token is exposed to the admin only when email delivery did
       // not succeed and manual delivery is the honest fallback.
       ...(delivery.status === "manual" ? { token: rawToken } : {}),
-      delivery,
+      delivery: delivery.status === "sent" ? { status: "sent" as const } : delivery,
       expiresAt: invitation.expires_at,
     });
   });

@@ -18,9 +18,12 @@ import {
 import { adminCheckUrl } from "./synthetic-admin-check.mjs";
 import {
   boundedNumber,
+  evaluateLoad,
   isAllowedTarget,
   isOkStatus,
+  parsePaths,
   percentile,
+  readBodyCapped,
   summarize,
   summarizeByPath,
 } from "./load-test.mjs";
@@ -332,4 +335,49 @@ test("backup heartbeat alerts after 26 hours", () => {
   assert.equal(backupHeartbeatOk("2026-12-17T00:15:00Z", now), true);
   assert.equal(backupHeartbeatOk("2026-12-16T09:00:00Z", now), false);
   assert.equal(backupHeartbeatOk("", now), false);
+});
+
+test("load production flag unlocks only this site's production hosts", () => {
+  assert.equal(isAllowedTarget("https://www.siwapalace.com", true), true);
+  assert.equal(isAllowedTarget("https://example.com", true), false);
+  assert.equal(isAllowedTarget("https://siwapalace.com.evil.example", true), false);
+  assert.equal(isAllowedTarget("https://user:pass@staging.siwapalace.com"), false);
+  assert.equal(isAllowedTarget("https://staging.siwapalace.com/base"), false);
+  assert.equal(isAllowedTarget("https://staging.siwapalace.com/?x=1"), false);
+  assert.equal(isAllowedTarget("ftp://localhost:3000"), false);
+});
+
+test("load paths are bounded, same-origin, and deduplicated", () => {
+  assert.deepEqual(parsePaths("/, /book ,/"), ["/", "/book"]);
+  assert.throws(() => parsePaths(""), /at least one/);
+  assert.throws(() => parsePaths("//evil.example/"), /same-origin/);
+  assert.throws(() => parsePaths("/\\evil.example"), /same-origin/);
+  assert.throws(() => parsePaths("https://example.com/"), /same-origin/);
+  assert.throws(
+    () => parsePaths(Array.from({ length: 21 }, (_, i) => `/p${i}`).join(",")),
+    /at most 20/,
+  );
+});
+
+test("load body cap cancels oversized responses instead of buffering", async () => {
+  const small = await readBodyCapped(new Response("hello"), 1024);
+  assert.deepEqual(small, { bytes: 5, tooLarge: false });
+  const big = await readBodyCapped(new Response("x".repeat(5000)), 1024);
+  assert.equal(big.tooLarge, true);
+  assert.ok(big.bytes > 1024);
+});
+
+test("load verdict names per-path failures a fast homepage would hide", () => {
+  const samples = [
+    ...Array.from({ length: 99 }, () => ({ path: "/", ok: true, status: 200, latencyMs: 10 })),
+    { path: "/api/public/rooms", ok: true, status: 200, latencyMs: 9000 },
+  ];
+  const summary = summarize(samples);
+  assert.equal(summary.meanMs, 99.9);
+  const verdict = evaluateLoad(summary, summarizeByPath(samples), {
+    maxErrorRate: 0.01,
+    maxP95Ms: 2000,
+  });
+  assert.equal(verdict.pass, false);
+  assert.deepEqual(verdict.failures, ["/api/public/rooms p95Ms 9000 > 2000"]);
 });

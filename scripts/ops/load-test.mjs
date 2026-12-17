@@ -14,10 +14,15 @@
 //   LOAD_REQUESTS        total requests, 1..2000 (default 200)
 //   LOAD_TIMEOUT_MS      per-request timeout (default 10000)
 //   LOAD_MAX_ERROR_RATE  fail above this 0..1 rate (default 0.01)
-//   LOAD_MAX_P95_MS      fail above this p95 latency (default 2000)
+//   LOAD_MAX_P95_MS      fail above this p95 latency, overall and per path
+//                        (default 2000)
+//   LOAD_MAX_RESPONSE_BYTES  per-response body cap (default 2000000); a
+//                        larger body is cancelled and counted as an error
 import { pathToFileURL } from "node:url";
 
 export const DEFAULT_PATHS = ["/", "/book", "/api/public/rooms", "/api/public/site"];
+
+const PRODUCTION_HOSTS = new Set(["siwapalace.com", "www.siwapalace.com"]);
 
 export function isAllowedTarget(baseUrl, allowProduction = false) {
   let url;
@@ -26,10 +31,73 @@ export function isAllowedTarget(baseUrl, allowProduction = false) {
   } catch {
     return false;
   }
-  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return true;
+  // Origin only: credentials, a base path, query, or fragment would make
+  // the effective target ambiguous (and could leak userinfo into reports).
+  if (url.username || url.password || url.search || url.hash) return false;
+  if (url.pathname !== "/" && url.pathname !== "") return false;
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+    return url.protocol === "http:" || url.protocol === "https:";
+  }
   if (url.protocol !== "https:") return false;
   if (url.hostname === "staging.siwapalace.com") return true;
-  return allowProduction === true;
+  // The production flag unlocks this site's production hosts only, never
+  // an arbitrary third-party hostname a typo could point the load at.
+  return allowProduction === true && PRODUCTION_HOSTS.has(url.hostname);
+}
+
+export function parsePaths(raw) {
+  const paths = String(raw)
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (paths.length === 0) throw new Error("LOAD_PATHS must contain at least one path");
+  if (paths.length > 20) throw new Error("LOAD_PATHS must contain at most 20 paths");
+  for (const path of paths) {
+    if (
+      path.length > 512 ||
+      !path.startsWith("/") ||
+      path.startsWith("//") ||
+      /[\\\s#\u0000-\u001f\u007f]/.test(path)
+    ) {
+      throw new Error(`LOAD_PATHS entries must be same-origin paths: ${path}`);
+    }
+  }
+  return [...new Set(paths)];
+}
+
+/** Read a response body with a hard byte cap; cancels instead of buffering. */
+export async function readBodyCapped(response, maxBytes) {
+  if (!response.body) return { bytes: 0, tooLarge: false };
+  const reader = response.body.getReader();
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return { bytes, tooLarge: false };
+    bytes += value.byteLength;
+    if (bytes > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { bytes, tooLarge: true };
+    }
+  }
+}
+
+/**
+ * Threshold verdict with named failures. Per-path checks stop a fast
+ * homepage from hiding a slow or erroring API path in the overall p95.
+ */
+export function evaluateLoad(summary, byPath, { maxErrorRate, maxP95Ms }) {
+  const failures = [];
+  const check = (label, group) => {
+    if (group.errorRate > maxErrorRate) {
+      failures.push(`${label} errorRate ${group.errorRate} > ${maxErrorRate}`);
+    }
+    if ((group.p95Ms ?? Infinity) > maxP95Ms) {
+      failures.push(`${label} p95Ms ${group.p95Ms} > ${maxP95Ms}`);
+    }
+  };
+  check("overall", summary);
+  for (const [path, group] of Object.entries(byPath)) check(path, group);
+  return { pass: failures.length === 0, failures };
 }
 
 export function percentile(sorted, p) {
@@ -75,6 +143,9 @@ export function summarize(samples) {
     bytes,
     errors,
     errorRate: samples.length ? errors / samples.length : 0,
+    meanMs: samples.length
+      ? Math.round((latencies.reduce((a, b) => a + b, 0) / samples.length) * 10) / 10
+      : null,
     minMs: latencies[0] ?? null,
     p50Ms: percentile(latencies, 50),
     p95Ms: percentile(latencies, 95),
@@ -106,19 +177,10 @@ async function main() {
       `refusing load target ${baseUrl}: staging/localhost only unless LOAD_ALLOW_PRODUCTION=1`,
     );
   }
-  const paths = (process.env.LOAD_PATHS || DEFAULT_PATHS.join(","))
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  for (const path of paths) {
-    if (!path.startsWith("/") || path.startsWith("//")) {
-      throw new Error(`LOAD_PATHS entries must be same-origin paths: ${path}`);
-    }
-  }
+  const paths = parsePaths(process.env.LOAD_PATHS || DEFAULT_PATHS.join(","));
   const concurrency = boundedInt(process.env.LOAD_CONCURRENCY, 10, 1, 50, "LOAD_CONCURRENCY");
   const total = boundedInt(process.env.LOAD_REQUESTS, 200, 1, 2000, "LOAD_REQUESTS");
   const timeoutMs = boundedInt(process.env.LOAD_TIMEOUT_MS, 10_000, 100, 60_000, "LOAD_TIMEOUT_MS");
-  if (paths.length === 0) throw new Error("LOAD_PATHS must contain at least one path");
   const maxErrorRate = boundedNumber(
     process.env.LOAD_MAX_ERROR_RATE,
     0.01,
@@ -127,6 +189,13 @@ async function main() {
     "LOAD_MAX_ERROR_RATE",
   );
   const maxP95Ms = boundedNumber(process.env.LOAD_MAX_P95_MS, 2000, 1, 600_000, "LOAD_MAX_P95_MS");
+  const maxResponseBytes = boundedInt(
+    process.env.LOAD_MAX_RESPONSE_BYTES,
+    2_000_000,
+    1024,
+    10_000_000,
+    "LOAD_MAX_RESPONSE_BYTES",
+  );
 
   const samples = [];
   let next = 0;
@@ -143,12 +212,13 @@ async function main() {
           signal: AbortSignal.timeout(timeoutMs),
           headers: { "user-agent": "siwa-palace-load-test" },
         });
-        const body = await response.arrayBuffer();
+        const body = await readBodyCapped(response, maxResponseBytes);
         samples.push({
           path,
-          ok: isOkStatus(response.status),
+          ok: isOkStatus(response.status) && !body.tooLarge,
           status: response.status,
-          bytes: body.byteLength,
+          bytes: body.bytes,
+          ...(body.tooLarge ? { errorKind: "response_too_large" } : {}),
           latencyMs: Date.now() - t0,
         });
       } catch (err) {
@@ -168,19 +238,22 @@ async function main() {
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, total) }, worker));
   const summary = summarize(samples);
-  const durationMs = Date.now() - started;
-  const pass = summary.errorRate <= maxErrorRate && (summary.p95Ms ?? Infinity) <= maxP95Ms;
+  const byPath = summarizeByPath(samples);
+  const durationMs = Math.max(Date.now() - started, 1);
+  const { pass, failures } = evaluateLoad(summary, byPath, { maxErrorRate, maxP95Ms });
   console.log(
     JSON.stringify({
       check: "load",
       baseUrl,
       paths,
       concurrency,
+      startedAt: new Date(started).toISOString(),
       durationMs,
       requestsPerSecond: Math.round((summary.requests / durationMs) * 1000 * 10) / 10,
       ...summary,
-      byPath: summarizeByPath(samples),
-      thresholds: { maxErrorRate, maxP95Ms },
+      byPath,
+      thresholds: { maxErrorRate, maxP95Ms, maxResponseBytes },
+      failures,
       pass,
     }),
   );
