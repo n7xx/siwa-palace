@@ -67,7 +67,8 @@ restores with `--no-owner --no-privileges` on purpose.
   receives it.
 - Watch on the host: disk usage (backups and Docker images grow),
   container restarts and health, RAM/CPU on the KVM 1, TLS expiry
-  (the health check warns 14 days out), email outbox failures, and
+  (the health check warns 14 days out, and warns `tls_check_failed`
+  instead of staying silent when it cannot read the certificate), email outbox failures, and
   backup age (alert when the newest verified backup is older than the
   RPO). Log rotation is set in `docker-compose.staging.yml`
   (json-file, 10 MB x 3 per service) so container logs cannot fill the
@@ -83,7 +84,22 @@ LOAD_CONCURRENCY=25 LOAD_REQUESTS=500 node scripts/ops/load-test.mjs
 ```
 
 Raise concurrency in steps, watch host CPU/RAM and container health
-during the run, and record p95/error rate per step. The KVM 1
+during the run, and record p95/error rate per step. Output includes a
+per-path breakdown and status counts, so a slow SSR page cannot hide
+inside a fast API average (or the reverse).
+
+Stepped evidence from 2026-12-17 (external client, staging on main
+`01634c7`, paths `/`, `/book`, `/api/public/rooms`, `/api/public/site`):
+concurrency 10, 200 requests, 0 errors, 13 req/s, p50 731 ms,
+p95 1100 ms, pass. Concurrency 25, 400 requests, 0 errors,
+11.5 req/s, p50 2141 ms, p95 2574 ms, fail on the 2000 ms p95
+threshold. Per-path latencies were uniform (p50 656 to 764 ms at
+concurrency 10) with a 475 ms floor, so this run cannot separate
+client network/proxy latency from server time, and host CPU/RAM was
+not observed during the run. It proves zero 5xx under bounded read
+load; it does not prove or disprove KVM 1 production sizing. The
+next stepped run must watch host metrics and use a client path with
+a known latency floor. The KVM 1
 (1 vCPU, 4 GB) is not proven for production until a stepped run like
 this passes at the expected launch traffic with headroom; booking
 write concurrency (last-room race) is covered by backend tests and the

@@ -97,6 +97,10 @@ export async function checkUrl(url, { timeoutMs = 10_000, tlsWarnDays = 14 } = {
       result.error = "tls_expired";
     } else if (result.tlsDaysRemaining !== null && result.tlsDaysRemaining <= tlsWarnDays) {
       result.warning = "tls_expiring_soon";
+    } else if (result.tlsDaysRemaining === null) {
+      // A probe that cannot read the certificate must not look like a
+      // healthy TLS check. Warn loudly; HTTP result still decides ok.
+      result.warning = "tls_check_failed";
     }
   }
   return result;

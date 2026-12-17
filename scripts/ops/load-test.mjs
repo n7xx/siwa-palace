@@ -38,11 +38,28 @@ export function percentile(sorted, p) {
   return sorted[Math.min(rank, sorted.length) - 1];
 }
 
+export function summarizeByPath(samples) {
+  const byPath = {};
+  for (const sample of samples) {
+    const key = sample.path ?? "unknown";
+    (byPath[key] ??= []).push(sample);
+  }
+  return Object.fromEntries(
+    Object.entries(byPath).map(([path, group]) => [path, summarize(group)]),
+  );
+}
+
 export function summarize(samples) {
   const latencies = samples.map((s) => s.latencyMs).sort((a, b) => a - b);
   const errors = samples.filter((s) => !s.ok).length;
+  const statusCounts = {};
+  for (const sample of samples) {
+    const key = sample.status ?? "network_error";
+    statusCounts[key] = (statusCounts[key] ?? 0) + 1;
+  }
   return {
     requests: samples.length,
+    statusCounts,
     errors,
     errorRate: samples.length ? errors / samples.length : 0,
     minMs: latencies[0] ?? null,
@@ -100,12 +117,13 @@ async function main() {
         });
         await response.body?.cancel().catch(() => {});
         samples.push({
+          path,
           ok: response.status < 500,
           status: response.status,
           latencyMs: Date.now() - t0,
         });
       } catch {
-        samples.push({ ok: false, status: null, latencyMs: Date.now() - t0 });
+        samples.push({ path, ok: false, status: null, latencyMs: Date.now() - t0 });
       }
     }
   }
@@ -122,6 +140,7 @@ async function main() {
       durationMs,
       requestsPerSecond: Math.round((summary.requests / durationMs) * 1000 * 10) / 10,
       ...summary,
+      byPath: summarizeByPath(samples),
       thresholds: { maxErrorRate, maxP95Ms },
       pass,
     }),
