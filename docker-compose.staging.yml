@@ -104,6 +104,9 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Optional private staging: SHA-256 hex of the owner-chosen Basic
+      # Auth password (user "staging"). Empty leaves staging public.
+      STAGING_ACCESS_PASSWORD_SHA256: ${STAGING_ACCESS_PASSWORD_SHA256:-}
     depends_on:
       backend:
         # Not service_healthy: the web tier still serves public pages if
