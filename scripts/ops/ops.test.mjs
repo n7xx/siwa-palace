@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { parseUrls, tlsDaysRemaining } from "./health-check.mjs";
-import { isAllowedTarget, percentile, summarize } from "./load-test.mjs";
+import { isAllowedTarget, percentile, summarize, summarizeByPath } from "./load-test.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +35,24 @@ test("percentiles and summary are exact on known samples", () => {
   assert.equal(summary.p95Ms, 95);
   assert.equal(summary.p99Ms, 99);
   assert.equal(summary.maxMs, 100);
+});
+
+test("load summary breaks down by path and status", () => {
+  const samples = [
+    { path: "/", ok: true, status: 200, latencyMs: 100 },
+    { path: "/", ok: false, status: 503, latencyMs: 300 },
+    { path: "/api/public/rooms", ok: true, status: 200, latencyMs: 50 },
+    { path: "/api/public/rooms", ok: false, status: null, latencyMs: 900 },
+  ];
+  const byPath = summarizeByPath(samples);
+  assert.equal(byPath["/"].requests, 2);
+  assert.equal(byPath["/"].errors, 1);
+  assert.deepEqual(byPath["/"].statusCounts, { 200: 1, 503: 1 });
+  assert.equal(byPath["/api/public/rooms"].p95Ms, 900);
+  assert.deepEqual(byPath["/api/public/rooms"].statusCounts, {
+    200: 1,
+    network_error: 1,
+  });
 });
 
 test("health URL parsing refuses plain http off localhost", () => {
