@@ -3,12 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Phone } from "lucide-react";
-import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, btnOutline, btnDanger, useToast, Toast } from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
-import { independentApiEnabled } from "@/lib/api/config";
 import {
   apiDeleteContactMessage,
   apiListAllContactMessages,
@@ -46,18 +44,10 @@ function MessagesPage() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ["contact-messages"],
-    queryFn: async () => {
-      if (independentApiEnabled()) return apiListAllContactMessages();
-      const res = await (
-        await loadLegacySupabase()
-      )
-        .from("contact_messages")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (res.error) throw res.error;
-      return res.data;
-    },
+    // Contact messages are an independent-backend surface: the legacy
+    // Supabase branch was removed after list/status/delete were verified
+    // against the Fastify API, so this page never loads the legacy client.
+    queryFn: () => apiListAllContactMessages(),
   });
   const list = useMemo(
     () => (q.data ?? []).filter((m) => !filter || m.status === filter),
@@ -75,17 +65,7 @@ function MessagesPage() {
   );
   const setStatus = async (id: string, status: Status) => {
     try {
-      if (independentApiEnabled()) {
-        await apiSetContactMessageStatus(id, status);
-      } else {
-        const { error } = await (
-          await loadLegacySupabase()
-        )
-          .from("contact_messages")
-          .update({ status })
-          .eq("id", id);
-        if (error) throw error;
-      }
+      await apiSetContactMessageStatus(id, status);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
     } catch {
@@ -95,17 +75,7 @@ function MessagesPage() {
   const remove = async (id: string) => {
     setConfirmDelete(null);
     try {
-      if (independentApiEnabled()) {
-        await apiDeleteContactMessage(id);
-      } else {
-        const { error } = await (
-          await loadLegacySupabase()
-        )
-          .from("contact_messages")
-          .delete()
-          .eq("id", id);
-        if (error) throw error;
-      }
+      await apiDeleteContactMessage(id);
       setOpen(null);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });

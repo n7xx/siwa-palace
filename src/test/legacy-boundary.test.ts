@@ -75,6 +75,23 @@ describe("legacy Supabase boundary", () => {
     expect(unreferenced).toEqual([]);
   });
 
+  it("keeps migrated contact-message surfaces off the legacy client", () => {
+    // List/status/delete and the dashboard new-message count are served by
+    // the independent Fastify API; these screens must not regrow a
+    // Supabase branch or load the legacy client chunk.
+    const migrated = [
+      "routes/_authenticated/admin.messages.tsx",
+      "routes/_authenticated/admin.index.tsx",
+    ];
+    for (const path of migrated) {
+      const file = files.find((f) => f.path === path);
+      expect(file, path).toBeDefined();
+      expect(file?.text).not.toContain("loadLegacySupabase");
+      expect(file?.text).not.toContain("supabase-config");
+      expect(file?.text).not.toContain("contact_messages");
+    }
+  });
+
   it("loads the legacy client only through the dynamic loader", () => {
     const loader = files.find((f) => f.path === "lib/backend/supabase-config.ts");
     expect(loader?.text).toContain('await import("@/integrations/supabase/client")');
