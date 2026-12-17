@@ -3,6 +3,7 @@ import {
   breadcrumbJsonLd,
   canonicalMetadata,
   jsonLdScript,
+  siteOrigin,
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
@@ -38,6 +39,11 @@ export const Route = createFileRoute("/faq")({
       jsonLdScript({
         "@context": "https://schema.org",
         "@type": "FAQPage",
+        "@id": `${siteOrigin()}/faq#faq`,
+        url: `${siteOrigin()}/faq`,
+        inLanguage: "en",
+        isPartOf: { "@id": `${siteOrigin()}/#website` },
+        about: { "@id": `${siteOrigin()}/#lodging` },
         mainEntity: (
           [
             ["faq.q1", "faq.a1"],

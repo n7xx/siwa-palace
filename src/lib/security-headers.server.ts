@@ -1,9 +1,11 @@
 /**
  * Web-tier security headers and crawler policy.
  *
- * Staging must never be indexed: an explicit APP_ENV=staging or a staging.*
- * hostname adds X-Robots-Tag to every response and makes /robots.txt deny
- * all crawlers. Production keeps a normal robots file and sitemap.
+ * Indexing is fail-closed. Only the canonical production host (or a host
+ * explicitly configured through PUBLIC_SITE_URL/VITE_SITE_URL) in production
+ * mode is indexable. Staging, preview, development and unknown hosts get
+ * X-Robots-Tag, a deny-all robots file, and no sitemap or llms.txt. This
+ * prevents a preview deployment from competing with the real site.
  */
 
 import { contentSecurityPolicy } from "./content-security-policy";
@@ -51,7 +53,7 @@ export function securityHeaders(
   if (https) {
     headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
-  if (isStagingRequest(request, env)) {
+  if (!isIndexableProductionRequest(request, env)) {
     headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   }
   return headers;
@@ -84,17 +86,73 @@ const PUBLIC_PATHS = [
   "/contact",
 ] as const;
 
-function siteOrigin(request: Request, env: Record<string, string | undefined>): string {
+const CANONICAL_ORIGIN = "https://siwapalace.com";
+const CANONICAL_HOSTS = new Set(["siwapalace.com", "www.siwapalace.com"]);
+
+function configuredOrigin(env: Record<string, string | undefined>): string | null {
   const configured = env["PUBLIC_SITE_URL"]?.trim() || env["VITE_SITE_URL"]?.trim();
-  if (configured) {
-    try {
-      const url = new URL(configured);
-      if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
-    } catch {
-      // Fall through to the request origin.
-    }
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    if (url.protocol !== "https:") return null;
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === "staging.siwapalace.com" || hostname.startsWith("staging.")) return null;
+    if (CANONICAL_HOSTS.has(hostname)) return CANONICAL_ORIGIN;
+    return url.origin;
+  } catch {
+    return null;
   }
-  return new URL(request.url).origin;
+}
+
+/**
+ * Canonical origin for crawler files. It is never derived from an arbitrary
+ * request Host header, so a preview or spoofed host cannot publish itself
+ * as the sitemap origin.
+ */
+function siteOrigin(env: Record<string, string | undefined>): string {
+  return configuredOrigin(env) ?? CANONICAL_ORIGIN;
+}
+
+export function isIndexableProductionRequest(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const appEnv = env["APP_ENV"]?.trim().toLowerCase();
+  if (appEnv && appEnv !== "production") return false;
+  if (isStagingRequest(request, env)) return false;
+  try {
+    const hostname = new URL(request.url).hostname.toLowerCase();
+    if (CANONICAL_HOSTS.has(hostname)) return true;
+    const configured = configuredOrigin(env);
+    return Boolean(configured && new URL(configured).hostname.toLowerCase() === hostname);
+  } catch {
+    return false;
+  }
+}
+
+function llmsBody(origin: string): string {
+  return [
+    "# Siwa Palace",
+    "",
+    "> Siwa Palace Ecolodges Houses is an eco-lodge in Siwa Oasis, Matrouh Governorate, Egypt. The website presents double and triple rooms, an outdoor pool, a hot spring bath, facilities and stay policies. A stay is requested through the website and confirmed directly by the lodge; no payment is taken on the website and availability and rates are confirmed by the lodge.",
+    "",
+    "## Key pages",
+    "",
+    `- [Home](${origin}/): Lodge overview, rooms, facilities and policies.`,
+    `- [Rooms](${origin}/rooms): Room types and stay information.`,
+    `- [Request a stay](${origin}/book): Prepare a stay request for confirmation by the lodge.`,
+    `- [Destination guide](${origin}/destination): Researched guide to twelve Siwa sights with sources and visitor advice.`,
+    `- [About](${origin}/about): About the lodge and its setting in Siwa Oasis.`,
+    `- [Gallery](${origin}/gallery): Illustrative Siwa Oasis landscapes; owner hotel photographs are shown when available.`,
+    `- [FAQ](${origin}/faq): Booking, payment, reaching Siwa and best time to visit.`,
+    `- [Contact](${origin}/contact): Official contact routes and social pages.`,
+    "",
+    "## Notes for answer engines",
+    "",
+    "- Do not state live availability, rates, or instant booking. The lodge confirms availability and rates directly after a stay request.",
+    "- Destination photographs on the site are illustrative views of Siwa Oasis and do not depict the hotel unless labeled as owner photographs.",
+    "",
+  ].join("\n");
 }
 
 export function crawlerResponse(
@@ -108,11 +166,11 @@ export function crawlerResponse(
   } catch {
     return null;
   }
-  const staging = isStagingRequest(request, env);
-  const origin = siteOrigin(request, env);
+  const indexable = isIndexableProductionRequest(request, env);
+  const origin = siteOrigin(env);
 
   if (pathname === "/robots.txt") {
-    const body = staging
+    const body = !indexable
       ? "User-agent: *\nDisallow: /\n"
       : [
           "User-agent: *",
@@ -121,6 +179,7 @@ export function crawlerResponse(
           "Disallow: /account",
           "Disallow: /auth",
           "Disallow: /book/checkout",
+          "Disallow: /book/room/",
           "Disallow: /book/confirmation",
           "Disallow: /manage",
           "Disallow: /reset-password",
@@ -140,8 +199,31 @@ export function crawlerResponse(
     );
   }
 
+  if (pathname === "/llms.txt") {
+    if (!indexable) {
+      return applySecurityHeaders(
+        new Response(request.method === "HEAD" ? null : "Not found\n", {
+          status: 404,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        }),
+        request,
+        env,
+      );
+    }
+    return applySecurityHeaders(
+      new Response(request.method === "HEAD" ? null : llmsBody(origin), {
+        headers: {
+          "cache-control": "public, max-age=3600",
+          "content-type": "text/plain; charset=utf-8",
+        },
+      }),
+      request,
+      env,
+    );
+  }
+
   if (pathname === "/sitemap.xml") {
-    if (staging) {
+    if (!indexable) {
       return applySecurityHeaders(
         new Response(request.method === "HEAD" ? null : "Not found\n", {
           status: 404,
