@@ -1,0 +1,71 @@
+name: Load (staging)
+
+# Manual bounded load smoke against staging only. Wraps
+# scripts/ops/load-test.mjs, which is GET-only, allowlists
+# staging/localhost hosts, and hard-caps concurrency/requests.
+# Production is never targeted here (no --allow-production).
+# Documented steps (docs/operations.md): concurrency 1 -> 20 requests,
+# 10 -> 200, 25 -> 500. Runs are serialized via the concurrency group.
+on:
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: "Concurrent workers"
+        required: true
+        default: "10"
+        type: choice
+        options:
+          - "1"
+          - "10"
+          - "25"
+      requests:
+        description: "Total requests (documented steps: 20 / 200 / 500)"
+        required: true
+        default: "200"
+        type: choice
+        options:
+          - "20"
+          - "200"
+          - "500"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-staging
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: Load staging (concurrency ${{ inputs.concurrency }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CONCURRENCY: ${{ inputs.concurrency }}
+      REQUESTS: ${{ inputs.requests }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Bounded load smoke against staging
+        run: |
+          set -o pipefail
+          node scripts/ops/load-test.mjs \
+            --url https://staging.siwapalace.com \
+            --concurrency "$CONCURRENCY" \
+            --requests "$REQUESTS" | tee load-result.json
+      - name: Publish result summary
+        if: always()
+        run: |
+          {
+            echo "## Load (staging)"
+            echo ""
+            echo "- Concurrency: $CONCURRENCY"
+            echo "- Requests: $REQUESTS"
+            echo "- Target: https://staging.siwapalace.com (GET-only, allowlisted in scripts/ops/load-test.mjs)"
+            echo ""
+            echo '```json'
+            cat load-result.json 2>/dev/null || echo '{"error":"no result file produced"}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
