@@ -287,6 +287,23 @@ export function nearestAvailableStay(
   return null;
 }
 
+/**
+ * Dates for the booking page's automatic first search: the nearest sellable
+ * stay when inventory exists, otherwise the Cairo business date and the next
+ * day so the page still opens searched with an honest no-results state
+ * instead of blank dates waiting for a manual submit.
+ */
+export function firstLoadStay(
+  data: BookingData,
+  guests: { adults?: number; children?: number; rooms?: number } = {},
+  now = Date.now(),
+): { checkIn: ISODate; checkOut: ISODate } {
+  const suggested = nearestAvailableStay(data, guests, now);
+  if (suggested) return suggested;
+  const checkIn = todayISO(new Date(now));
+  return { checkIn, checkOut: addCalendarDays(checkIn, 1) };
+}
+
 /** Centralized pricing engine — all totals derive from stored data, never UI fields. */
 export function quote(input: QuoteInput): QuoteResult {
   const {

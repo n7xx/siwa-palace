@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addCalendarDays, nearestAvailableStay, todayISO } from "@/lib/booking/engine";
+import {
+  addCalendarDays,
+  firstLoadStay,
+  nearestAvailableStay,
+  todayISO,
+} from "@/lib/booking/engine";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { seedBookingData } from "./fixtures/booking-fixture";
 
@@ -54,5 +59,27 @@ describe("nearest available stay", () => {
       reason: "Closed",
     }));
     expect(nearestAvailableStay(data)).toBeNull();
+  });
+});
+
+describe("booking first-load auto search dates", () => {
+  const start = todayISO();
+  it("uses the nearest sellable stay when inventory exists", () => {
+    expect(firstLoadStay(seedBookingData())).toEqual({
+      checkIn: start,
+      checkOut: addCalendarDays(start, 1),
+    });
+  });
+  it("falls back to Cairo today and tomorrow when nothing is sellable", () => {
+    expect(firstLoadStay(emptyBookingData())).toEqual({
+      checkIn: start,
+      checkOut: addCalendarDays(start, 1),
+    });
+    const blocked = seedBookingData();
+    blocked.ratePlans = [];
+    expect(firstLoadStay(blocked)).toEqual({
+      checkIn: start,
+      checkOut: addCalendarDays(start, 1),
+    });
   });
 });
