@@ -85,6 +85,49 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("GET", "/api/admin")).toBe(false);
   });
 
+  it("allowlists only the Better Auth endpoints the product uses", () => {
+    for (const route of [
+      "POST /api/auth/sign-in/email",
+      "POST /api/auth/sign-up/email",
+      "POST /api/auth/request-password-reset",
+      "POST /api/auth/reset-password",
+      "POST /api/auth/send-verification-email",
+      "POST /api/auth/sign-in/social",
+      "POST /api/auth/link-social",
+      "POST /api/auth/unlink-account",
+      "POST /api/auth/sign-out",
+      "GET /api/auth/list-accounts",
+      "GET /api/auth/verify-email",
+      "GET /api/auth/callback/google",
+    ]) {
+      const [method, pathname] = route.split(" ");
+      expect(isAllowedApiRoute(method!, pathname!), route).toBe(true);
+    }
+    // Sensitive Better Auth endpoints the UI never offers must stay
+    // unreachable; they bypass the reauth-gated, audited custom routes.
+    for (const route of [
+      "POST /api/auth/update-user",
+      "POST /api/auth/change-email",
+      "POST /api/auth/change-password",
+      "POST /api/auth/set-password",
+      "POST /api/auth/revoke-sessions",
+      "POST /api/auth/revoke-other-sessions",
+      "POST /api/auth/revoke-session",
+      "POST /api/auth/delete-user",
+      "POST /api/auth/verify-password",
+      "GET /api/auth/get-session",
+      "GET /api/auth/list-sessions",
+      "GET /api/auth/ok",
+      "POST /api/auth/callback/apple",
+      "GET /api/auth/callback/apple",
+      "GET /api/auth/sign-in/email",
+      "POST /api/auth/list-accounts",
+    ]) {
+      const [method, pathname] = route.split(" ");
+      expect(isAllowedApiRoute(method!, pathname!), route).toBe(false);
+    }
+  });
+
   it("allowlists every route the backend registers", () => {
     // A backend route missing here 404s at the web tier and never reaches
     // Fastify (that hid DELETE /api/admin/contact-messages/:id). Parse the
