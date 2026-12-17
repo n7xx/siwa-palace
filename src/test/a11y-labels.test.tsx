@@ -66,4 +66,18 @@ describe("accessible names for form fields", () => {
     expect(phone).toContain("aria-invalid={invalid}");
     expect(phone).toContain("aria-describedby={describedBy}");
   });
+
+  it("ties auth field errors to their inputs and focuses the first invalid field", () => {
+    const auth = readFileSync("src/components/AuthForm.tsx", "utf8");
+    for (const field of ["name", "email", "password"]) {
+      expect(auth).toContain(`fieldErrors.${field}`);
+      expect(auth).toContain(`aria-invalid={!!fieldErrors.${field}}`);
+    }
+    expect(auth).toContain('id="auth-error"');
+    expect(auth).toContain('"auth-error"');
+    expect(auth).toContain('id="auth-password-hint"');
+    expect(auth).toContain("document.getElementById(`auth-${first}`)?.focus()");
+    // The sent confirmation is an async result, announced as status.
+    expect(auth).toContain('<p role="status"');
+  });
 });
