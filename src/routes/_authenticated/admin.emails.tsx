@@ -2,15 +2,10 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { Button } from "@/components/ui/button";
 import { inputCls, btnOutline, btnPrimary, useToast, Toast } from "@/components/admin/AdminUI";
 import { useOpsCopy, type OpsKey } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
-import { flushEmailOutbox, getIntegrationStatus, retryEmail } from "@/lib/booking/staff.functions";
-import type { Database } from "@/integrations/supabase/types";
-import { independentApiEnabled } from "@/lib/api/config";
 import {
   apiFlushEmailOutbox,
   apiGetSettings,
@@ -42,7 +37,17 @@ export const Route = createFileRoute("/_authenticated/admin/emails")({
   component: EmailsPage,
 });
 
-type Settings = Database["public"]["Tables"]["notification_settings"]["Row"];
+type Settings = {
+  enabled: boolean;
+  send_request_received: boolean;
+  send_confirmed: boolean;
+  send_rejected: boolean;
+  send_cancelled: boolean;
+  send_dates_changed: boolean;
+  sender_name: string;
+  reply_to: string;
+  staff_alert_email: string;
+};
 const TOGGLES = [
   "send_request_received",
   "send_confirmed",
@@ -56,74 +61,47 @@ function EmailsPage() {
   const { lang } = useI18n();
   const qc = useQueryClient();
   const { msg, show } = useToast();
-  const apiMode = independentApiEnabled();
   const status = useQuery({
-    queryKey: ["integration-status", apiMode ? "api" : "legacy"],
+    queryKey: ["integration-status"],
     queryFn: async () => {
-      if (apiMode) {
-        const ops = await apiOpsStatus();
-        return { email: ops.emailConfigured };
-      }
-      return getIntegrationStatus();
+      const ops = await apiOpsStatus();
+      return { email: ops.emailConfigured };
     },
   });
   const settingsQ = useQuery({
-    queryKey: ["notification-settings", apiMode ? "api" : "legacy"],
+    queryKey: ["notification-settings"],
     queryFn: async (): Promise<Settings | null> => {
-      if (apiMode) {
-        const row = await apiGetSettings("notification-settings");
-        if (!row) return null;
-        return {
-          id: true,
-          enabled: row["enabled"] !== false,
-          send_request_received: row["send_request_received"] !== false,
-          send_confirmed: row["send_confirmed"] !== false,
-          send_rejected: row["send_rejected"] !== false,
-          send_cancelled: row["send_cancelled"] !== false,
-          send_dates_changed: row["send_dates_changed"] !== false,
-          sender_name: typeof row["sender_name"] === "string" ? row["sender_name"] : "",
-          reply_to: typeof row["reply_to"] === "string" ? row["reply_to"] : "",
-          staff_alert_email:
-            typeof row["staff_alert_email"] === "string" ? row["staff_alert_email"] : "",
-          updated_at: typeof row["updated_at"] === "string" ? row["updated_at"] : "",
-        } as Settings;
-      }
-      const r = await (
-        await loadLegacySupabase()
-      )
-        .from("notification_settings")
-        .select("*")
-        .maybeSingle();
-      if (r.error) throw r.error;
-      return r.data;
+      const row = await apiGetSettings("notification-settings");
+      if (!row) return null;
+      return {
+        enabled: row["enabled"] !== false,
+        send_request_received: row["send_request_received"] !== false,
+        send_confirmed: row["send_confirmed"] !== false,
+        send_rejected: row["send_rejected"] !== false,
+        send_cancelled: row["send_cancelled"] !== false,
+        send_dates_changed: row["send_dates_changed"] !== false,
+        sender_name: typeof row["sender_name"] === "string" ? row["sender_name"] : "",
+        reply_to: typeof row["reply_to"] === "string" ? row["reply_to"] : "",
+        staff_alert_email:
+          typeof row["staff_alert_email"] === "string" ? row["staff_alert_email"] : "",
+      };
     },
   });
   const log = useQuery({
-    queryKey: ["email-outbox", apiMode ? "api" : "legacy"],
+    queryKey: ["email-outbox"],
     queryFn: async () => {
-      if (apiMode) {
-        const rows = await apiListEmailOutbox(100);
-        return rows.map((r) => ({
-          id: r.id,
-          kind: r.kind,
-          to_email: r.toEmail,
-          status: r.status,
-          attempts: r.attempts,
-          last_error: r.lastError,
-          created_at: r.createdAt,
-          sent_at: r.sentAt,
-          payload: {} as { reference?: string },
-        }));
-      }
-      const r = await (
-        await loadLegacySupabase()
-      )
-        .from("email_outbox")
-        .select("id, kind, to_email, status, attempts, last_error, created_at, sent_at, payload")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (r.error) throw r.error;
-      return r.data;
+      const rows = await apiListEmailOutbox(100);
+      return rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        to_email: r.toEmail,
+        status: r.status,
+        attempts: r.attempts,
+        last_error: r.lastError,
+        created_at: r.createdAt,
+        sent_at: r.sentAt,
+        payload: {} as { reference?: string },
+      }));
     },
   });
   const [form, setForm] = useState<Settings | null>(null);
@@ -131,50 +109,30 @@ function EmailsPage() {
   useEffect(() => {
     if (settingsQ.data) setForm(settingsQ.data);
   }, [settingsQ.data]);
-  const flush = useServerFn(flushEmailOutbox);
-  const retry = useServerFn(retryEmail);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const { id: _id, updated_at: _u, ...patch } = form;
-    if (apiMode) {
-      try {
-        await apiPatchSettings("notification-settings", {
-          enabled: patch.enabled,
-          sendRequestReceived: patch.send_request_received,
-          sendConfirmed: patch.send_confirmed,
-          sendRejected: patch.send_rejected,
-          sendCancelled: patch.send_cancelled,
-          sendDatesChanged: patch.send_dates_changed,
-          senderName: patch.sender_name.trim() || "Siwa Palace",
-          replyTo: patch.reply_to.trim(),
-          staffAlertEmail: patch.staff_alert_email.trim(),
-        });
-        show(o("saved"));
-        await qc.invalidateQueries({ queryKey: ["notification-settings"] });
-      } catch {
-        show(o("failedSave"));
-      } finally {
-        setBusy(false);
-      }
-      return;
+    try {
+      await apiPatchSettings("notification-settings", {
+        enabled: form.enabled,
+        sendRequestReceived: form.send_request_received,
+        sendConfirmed: form.send_confirmed,
+        sendRejected: form.send_rejected,
+        sendCancelled: form.send_cancelled,
+        sendDatesChanged: form.send_dates_changed,
+        senderName: form.sender_name.trim() || "Siwa Palace",
+        replyTo: form.reply_to.trim(),
+        staffAlertEmail: form.staff_alert_email.trim(),
+      });
+      show(o("saved"));
+      await qc.invalidateQueries({ queryKey: ["notification-settings"] });
+    } catch {
+      show(o("failedSave"));
+    } finally {
+      setBusy(false);
     }
-    const { error } = await (
-      await loadLegacySupabase()
-    )
-      .from("notification_settings")
-      .update({
-        ...patch,
-        sender_name: patch.sender_name.trim() || "Siwa Palace",
-        reply_to: patch.reply_to.trim(),
-        staff_alert_email: patch.staff_alert_email.trim(),
-      })
-      .eq("id", true);
-    setBusy(false);
-    show(error ? o("failedSave") : o("saved"));
-    if (!error) await qc.invalidateQueries({ queryKey: ["notification-settings"] });
   };
   const KNOWN_KINDS = new Set([
     "request_received",
@@ -272,8 +230,7 @@ function EmailsPage() {
           onClick={async () => {
             setBusy(true);
             try {
-              if (apiMode) await apiFlushEmailOutbox();
-              else await flush();
+              await apiFlushEmailOutbox();
             } catch {
               show(o("failedSave"));
             }
@@ -331,8 +288,7 @@ function EmailsPage() {
                         className={btnOutline}
                         onClick={async () => {
                           try {
-                            if (apiMode) await apiRetryEmailOutbox(r.id);
-                            else await retry({ data: { id: r.id } });
+                            await apiRetryEmailOutbox(r.id);
                           } catch {
                             show(o("failedSave"));
                           }

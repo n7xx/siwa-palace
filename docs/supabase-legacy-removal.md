@@ -42,3 +42,7 @@ the backend replacement exists but the frontend has not cut over.
 - Contact messages (admin list/status/delete and the dashboard
   new-message count) are independent-API only; their Supabase branches
   were removed and `legacy-boundary.test.ts` guards against regrowth.
+
+- Admin emails (notification settings, outbox list, flush and retry)
+  are independent-API only; their Supabase branches were removed and
+  `legacy-boundary.test.ts` guards against regrowth.
