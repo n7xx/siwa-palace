@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Siwa Palace external health check.
 //
-// Probes public URLs and reports one JSON object per check plus a
+// Probes staging URLs and reports one JSON object per check plus a
 // summary line. Exit code 0 only when every check passes, so cron or
 // any uptime monitor can alert on non-zero. No response bodies are
 // printed. Optional STAGING_ACCESS_PASSWORD (check-runner secret only)
@@ -42,7 +42,6 @@ export function stagingAuthorization(url, password) {
   if (hostname !== "staging.siwapalace.com") return undefined;
   return "Basic " + Buffer.from("staging:" + password).toString("base64");
 }
-
 
 export function parseUrls(raw) {
   if (!raw) return [...DEFAULT_URLS];
