@@ -10,11 +10,6 @@ import {
 import { stableContext } from "@/lib/stable-context";
 import type { BookingData } from "./types";
 import { emptyBookingData } from "./seed";
-import {
-  BackendNotConfiguredError,
-  isSupabaseConfigured,
-  loadLegacySupabase,
-} from "@/lib/backend/supabase-config";
 import { backendErrorKey } from "@/lib/site-defaults";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
@@ -68,18 +63,12 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      if (!independentApiEnabled() && !isSupabaseConfigured) {
-        // No legacy project configured: report unavailable without
-        // initializing (or console-erroring from) the legacy client.
-        throw new BackendNotConfiguredError();
+      if (!independentApiEnabled()) {
+        // Booking data is independent-API only; never fall back to the
+        // retired legacy database when the cutover flag is off.
+        throw new Error("independent_api_disabled");
       }
-      // Legacy repository loads only on the legacy path, never for
-      // independent-API visitors.
-      const next = independentApiEnabled()
-        ? await fetchApiBookingData(staff, admin)
-        : await (
-            await import("@/lib/backend/booking-repo")
-          ).fetchBookingData(await loadLegacySupabase(), staff);
+      const next = await fetchApiBookingData(staff, admin);
       setData(next);
       setError(null);
     } catch (e) {
@@ -124,17 +113,15 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       if (!staff) return { ok: false, reason: "row-level security" };
       setData(next);
       try {
-        if (independentApiEnabled()) {
-          // Diff persistence over the admin CRUD contracts; unsupported
-          // reservation edits are refused before any write.
-          // Admin write contracts load only for staff saves, never on
-          // public pages.
-          const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
-          await persistApiBookingDiff(before, next);
-        } else {
-          const { persistBookingDiff } = await import("@/lib/backend/booking-repo");
-          await persistBookingDiff(await loadLegacySupabase(), before, next);
+        if (!independentApiEnabled()) {
+          throw new Error("independent_api_disabled");
         }
+        // Diff persistence over the admin CRUD contracts; unsupported
+        // reservation edits are refused before any write.
+        // Admin write contracts load only for staff saves, never on
+        // public pages.
+        const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
+        await persistApiBookingDiff(before, next);
         await refresh();
         return { ok: true };
       } catch (e) {

@@ -3,7 +3,6 @@ import { stableContext } from "@/lib/stable-context";
 import type { StoreData } from "./types";
 import { useBooking, saveErrorMessage } from "./booking/db";
 import { applySiteChanges, connectedSiteData } from "./dashboard-data";
-import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { backendErrorKey, defaultSiteSettings } from "@/lib/site-defaults";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useTableChanges } from "@/lib/backend/realtime";
@@ -51,15 +50,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } else {
           setData(publicData);
         }
-      } else if (isSupabaseConfigured) {
-        // Legacy repository loads only on the legacy path, never for
-        // independent-API visitors.
-        const { fetchSiteData } = await import("@/lib/backend/booking-repo");
-        setData(await fetchSiteData(await loadLegacySupabase()));
       }
-      // Legacy mode without a configured project: keep the empty
-      // state silently instead of initializing the legacy client and
-      // logging a console error on every public page.
+      // Independent-API mode is the only site-data path. With the
+      // cutover flag off, keep the empty state instead of falling back
+      // to the retired legacy database.
     } catch (e) {
       console.error("Website content unavailable", e);
     } finally {
@@ -92,13 +86,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return false;
           }
         }
-        if (independentApiEnabled()) {
-          const { persistApiSiteDiff } = await import("@/lib/api/admin-data");
-          await persistApiSiteDiff(previous, next);
-        } else {
-          const { persistSiteDiff } = await import("@/lib/backend/booking-repo");
-          await persistSiteDiff(await loadLegacySupabase(), previous, next);
+        if (!independentApiEnabled()) {
+          throw new Error("independent_api_disabled");
         }
+        const { persistApiSiteDiff } = await import("@/lib/api/admin-data");
+        await persistApiSiteDiff(previous, next);
         await refresh();
         return true;
       } catch (e) {
