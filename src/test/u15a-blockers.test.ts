@@ -46,6 +46,27 @@ describe("U15A blockers", () => {
     expect(isStagingRequest(request, {})).toBe(true);
   });
 
+  it("pins CSP connect-src to self plus Turnstile in independent-API mode", () => {
+    const request = new Request("https://staging.siwapalace.com/book");
+    const apiMode = applySecurityHeaders(new Response("ok"), request, {
+      APP_ENV: "staging",
+      VITE_BACKEND_API_ENABLED: "true",
+    });
+    expect(apiMode.headers.get("content-security-policy")).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com;",
+    );
+    expect(apiMode.headers.get("content-security-policy")).not.toContain("wss:");
+    for (const flag of [undefined, "", "1", "yes", "TRUE"]) {
+      const legacy = applySecurityHeaders(new Response("ok"), request, {
+        APP_ENV: "staging",
+        VITE_BACKEND_API_ENABLED: flag,
+      });
+      expect(legacy.headers.get("content-security-policy")).toContain(
+        "connect-src 'self' https: wss:",
+      );
+    }
+  });
+
   it("denies crawlers on staging and serves robots plus sitemap in production", async () => {
     const stagingRobots = crawlerResponse(
       new Request("https://staging.siwapalace.com/robots.txt"),

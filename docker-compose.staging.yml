@@ -91,6 +91,9 @@ services:
     environment:
       NODE_ENV: production
       APP_ENV: staging
+      # Same publishable cutover flag as the build arg above; the web
+      # server reads it at runtime to pin CSP connect-src in API mode.
+      VITE_BACKEND_API_ENABLED: ${VITE_BACKEND_API_ENABLED:-}
       HOST: 0.0.0.0
       PORT: "3000"
       # Server-side address of the backend on the app network. This value

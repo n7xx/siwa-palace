@@ -6,23 +6,41 @@
  * all crawlers. Production keeps a normal robots file and sitemap.
  */
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  "form-action 'self' https://accounts.google.com https://appleid.apple.com",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
-  "connect-src 'self' https: wss:",
-  "frame-src https://challenges.cloudflare.com",
-  "worker-src 'self' blob:",
-  "manifest-src 'self'",
-  "upgrade-insecure-requests",
-].join("; ");
+/**
+ * In independent-API mode the browser only ever talks to this origin
+ * (same-origin /api proxy, SSE included) plus Cloudflare Turnstile, so
+ * connect-src is pinned to exactly that: a broad https:/wss: allowance
+ * would let any injected script exfiltrate to an arbitrary origin.
+ * Legacy mode still needs Supabase https/wss, so it keeps the broad
+ * value until that path is deleted. The flag is the same publishable
+ * build-time value the bundle uses; compose also passes it at runtime
+ * so this server code can read it. Missing or non-"true" keeps the
+ * legacy policy, matching resolveIndependentApiEnabled.
+ */
+export function contentSecurityPolicy(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const independentApi = env["VITE_BACKEND_API_ENABLED"] === "true";
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self' https://accounts.google.com https://appleid.apple.com",
+    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    independentApi
+      ? "connect-src 'self' https://challenges.cloudflare.com"
+      : "connect-src 'self' https: wss:",
+    "frame-src https://challenges.cloudflare.com",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
 
 const PERMISSIONS_POLICY =
   "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
@@ -45,7 +63,7 @@ export function securityHeaders(
   env: Record<string, string | undefined> = process.env,
 ): Headers {
   const headers = new Headers({
-    "content-security-policy": CONTENT_SECURITY_POLICY,
+    "content-security-policy": contentSecurityPolicy(env),
     "cross-origin-opener-policy": "same-origin",
     "cross-origin-resource-policy": "same-origin",
     "permissions-policy": PERMISSIONS_POLICY,
