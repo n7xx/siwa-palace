@@ -47,9 +47,17 @@ whose files are gone.
 - Canonical tooling lives in `scripts/ops/` (backup, verify, restore
   drill, health check, load test) with procedures in
   `docs/operations.md`. Do not add a second backup path.
-- Copy dumps off-host and encrypt them. Destination, encryption key
-  custody, retention, RPO, and RTO are owner decisions (below); until
-  they are made, treat every backup as unproven.
+- Daily encrypted off-VPS backup runs from `scripts/ops/backup-restic.sh`
+  to Cloudflare R2 (owner-approved retention 30 daily + 12 weekly, RPO
+  24 h, RTO target 4 h). Retention uses `restic forget --prune
+  --group-by tags`: grouping by tags is required because the dump
+  filename is timestamped and the container hostname changes on
+  recreate, so default host+paths grouping would retain every snapshot,
+  and `--prune` is what actually reclaims forgotten data. The monitor
+  alerts when the backup success heartbeat is older than 26 hours.
+  Live proof still owed: a scheduled run showing prune output, and a
+  restore drill against staging data with fingerprint comparison and
+  measured restore time recorded against the RTO target.
 
 ## Restore
 
