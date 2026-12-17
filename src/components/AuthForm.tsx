@@ -10,7 +10,7 @@ import {
   UserRound,
   LoaderCircle,
 } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "@/lib/backend/supabase-client";
+import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import {
   AUTH_RETURN_KEY,
   minPasswordLength,
@@ -83,7 +83,9 @@ export function AuthForm({
         if (apiMode) {
           await apiRequestPasswordReset(address, `${window.location.origin}/reset-password`);
         } else {
-          const result = await supabase.auth.resetPasswordForEmail(address, {
+          const result = await (
+            await loadLegacySupabase()
+          ).auth.resetPasswordForEmail(address, {
             redirectTo: `${window.location.origin}/reset-password`,
           });
           if (result.error) throw result.error;
@@ -116,7 +118,9 @@ export function AuthForm({
         }
       } else if (mode === "signup") {
         sessionStorage.setItem(AUTH_RETURN_KEY, next);
-        const result = await supabase.auth.signUp({
+        const result = await (
+          await loadLegacySupabase()
+        ).auth.signUp({
           email: address,
           password,
           options: {
@@ -135,7 +139,9 @@ export function AuthForm({
           setPassword("");
         }
       } else {
-        const result = await supabase.auth.signInWithPassword({ email: address, password });
+        const result = await (
+          await loadLegacySupabase()
+        ).auth.signInWithPassword({ email: address, password });
         if (result.error) {
           setError(ac("wrong"));
           return;
@@ -174,7 +180,9 @@ export function AuthForm({
         window.location.assign(url);
         return;
       }
-      const result = await supabase.auth.signInWithOAuth({
+      const result = await (
+        await loadLegacySupabase()
+      ).auth.signInWithOAuth({
         provider,
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
@@ -198,7 +206,9 @@ export function AuthForm({
         );
         return;
       }
-      const result = await supabase.auth.resend({
+      const result = await (
+        await loadLegacySupabase()
+      ).auth.resend({
         type: "signup",
         email: email.trim(),
         options: {
