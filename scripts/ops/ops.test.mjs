@@ -488,3 +488,34 @@ test("lighthouse workflow is manual, staging-only, and pinned", () => {
   assert.match(wf, /--only-categories=performance,accessibility,best-practices,seo/);
   assert.match(wf, /lighthouse-summary\.mjs/);
 });
+
+test("production compose is isolated, indexable-env, and fail-closed", () => {
+  const root = join(here, "..", "..");
+  const prod = readFileSync(join(root, "docker-compose.production.yml"), "utf8");
+  const staging = readFileSync(join(root, "docker-compose.staging.yml"), "utf8");
+  assert.match(prod, /^name: siwa-palace-production$/m);
+  assert.match(prod, /APP_ENV: production/);
+  assert.doesNotMatch(prod, /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/);
+  assert.match(prod, /HEALTH_URLS:.*https:\/\/siwapalace\.com\//);
+  assert.match(prod, /BACKUP_TAG: siwa-palace-production/);
+  for (const vol of ["db-data", "storage-data", "backup-data", "monitor-state"]) {
+    assert.match(prod, new RegExp(`name: siwa-palace-production-${vol}`));
+    assert.doesNotMatch(prod, new RegExp(`name: siwa-palace-staging-${vol}`));
+  }
+  assert.doesNotMatch(prod, /^\s+ports:/m);
+  assert.match(prod, /internal: true/);
+  assert.match(prod, /cap_drop:\s*\n\s+- ALL/);
+  assert.match(prod, /no-new-privileges:true/);
+  // Required secrets stay fail-closed (:?) in both stacks.
+  for (const compose of [prod, staging]) {
+    assert.match(compose, /BETTER_AUTH_SECRET: \$\{BETTER_AUTH_SECRET:\?/);
+    assert.match(compose, /POSTGRES_PASSWORD: \$\{POSTGRES_PASSWORD:\?/);
+  }
+  const env = readFileSync(join(root, ".env.production.example"), "utf8");
+  assert.match(env, /^APP_ENV=production$/m);
+  assert.match(env, /^APP_ORIGIN=https:\/\/siwapalace\.com$/m);
+  assert.doesNotMatch(env, /STAGING_ACCESS/);
+  const backup = readFileSync(join(here, "backup-restic.sh"), "utf8");
+  assert.match(backup, /BACKUP_TAG.*siwa-palace-staging/);
+  assert.match(backup, /siwa-palace-production/);
+});

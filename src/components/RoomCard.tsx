@@ -25,6 +25,8 @@ export function RoomCard({ room }: { room: Room }) {
       >
         <img
           src={img?.url ?? reference?.url}
+          srcSet={img ? undefined : reference?.srcSet}
+          sizes="(max-width: 768px) 100vw, 33vw"
           alt={pick(room.name, lang)}
           loading="lazy"
           className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
