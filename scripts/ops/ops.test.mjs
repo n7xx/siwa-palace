@@ -11,7 +11,7 @@ import {
   decideAlert,
   parseIntervalMs,
   parseUrls,
-  stagingAuthorization,
+  stagingAuthHeaders,
   sendResendAlert,
   backupHeartbeatOk,
   tlsDaysRemaining,
@@ -33,12 +33,15 @@ import { median, summarizeReports } from "./lighthouse-summary.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 
 test("staging Basic auth is scoped to the staging host", () => {
-  const expected = "Basic " + Buffer.from("staging:secret").toString("base64");
-  assert.equal(stagingAuthorization("https://staging.siwapalace.com/", "secret"), expected);
-  assert.equal(stagingAuthorization("https://siwapalace.com/", "secret"), undefined);
-  assert.equal(stagingAuthorization("https://staging.example.com/", "secret"), undefined);
-  assert.equal(stagingAuthorization("https://staging.siwapalace.com/", ""), undefined);
-  assert.equal(stagingAuthorization("not a url", "secret"), undefined);
+  const expected = {
+    authorization: "Basic " + Buffer.from("staging:secret").toString("base64"),
+  };
+  assert.deepEqual(stagingAuthHeaders("https://staging.siwapalace.com/", "secret"), expected);
+  assert.deepEqual(stagingAuthHeaders("https://siwapalace.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("https://staging.example.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("http://staging.siwapalace.com/", "secret"), {});
+  assert.deepEqual(stagingAuthHeaders("https://staging.siwapalace.com/", ""), {});
+  assert.deepEqual(stagingAuthHeaders("not a url", "secret"), {});
 });
 
 test("load target allowlist refuses production by default", () => {
