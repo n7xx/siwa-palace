@@ -1199,7 +1199,10 @@ export async function createReservation(
         [input.holdId, reservation.id],
       );
     }
-    await client.query(`UPDATE reservations SET guest_language = $2 WHERE id = $1`, [reservation.id, input.language ?? "en"]);
+    await client.query(`UPDATE reservations SET guest_language = $2 WHERE id = $1`, [
+      reservation.id,
+      input.language ?? "en",
+    ]);
     await audit(client, input.actorId ?? input.guestUserId, "reservation.created", reservation.id, {
       reference: reservation.reference,
       source: input.source,
