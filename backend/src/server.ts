@@ -28,9 +28,7 @@ installGracefulShutdown({
 // Migrations are an explicit operator step as siwa_migrator
 // (node dist/migrate.js); the runtime role has no DDL rights by design.
 await built.storage.init().catch(() => {
-  built.app.log.warn(
-    "storage root not writable; uploads will fail until it is",
-  );
+  built.app.log.warn("storage root not writable; uploads will fail until it is");
 });
 
 // Ops posture at boot (booleans/names only, never secret values). The
@@ -53,8 +51,7 @@ built.app.log.info(
   "ops configuration",
 );
 
-const emailWorkerStarted =
-  config.email?.workerEnabled !== false && built.emailWorker.start();
+const emailWorkerStarted = config.email?.workerEnabled !== false && built.emailWorker.start();
 built.app.log.info({ emailWorkerStarted }, "email outbox worker");
 const maintenanceWorkerStarted = built.maintenanceWorker.start();
 built.app.log.info({ maintenanceWorkerStarted }, "maintenance worker");

@@ -132,16 +132,11 @@ test("verify-backup accepts a correct manifest and rejects tampering", () => {
     join(dir, "manifest.txt"),
     `format=siwa-backup-v1\nfile=storage.tar.gz sha256=${hash} bytes=9\n`,
   );
-  const ok = execFileSync("sh", [join(here, "verify-backup.sh"), dir], {
-    encoding: "utf8",
-  });
+  const ok = execFileSync("sh", [join(here, "verify-backup.sh"), dir], { encoding: "utf8" });
   assert.match(ok, /PASSED/);
   writeFileSync(join(dir, "storage.tar.gz"), "tampered!");
   assert.throws(
-    () =>
-      execFileSync("sh", [join(here, "verify-backup.sh"), dir], {
-        stdio: "pipe",
-      }),
+    () => execFileSync("sh", [join(here, "verify-backup.sh"), dir], { stdio: "pipe" }),
     /FAILED|Command failed/,
   );
 });
@@ -205,8 +200,7 @@ test("db fingerprint dry run connects to nothing and validates inputs", () => {
         env: {
           ...process.env,
           DRY_RUN: "1",
-          FINGERPRINT_DATABASE_URL:
-            "postgresql://siwa_backup@localhost:5432/siwa",
+          FINGERPRINT_DATABASE_URL: "postgresql://siwa_backup@localhost:5432/siwa",
           EXCLUDE_TABLES: "x'; DROP TABLE reservations; --",
         },
         encoding: "utf8",
@@ -227,41 +221,29 @@ test("db fingerprint compare is exact on counts, checksums, and table set", () =
   writeFileSync(expected, lines.join("\n") + "\n");
   // Order does not matter; the table set, counts, and hashes do.
   writeFileSync(actual, [...lines].reverse().join("\n") + "\n");
-  const ok = spawnSync(
-    "sh",
-    [join(here, "db-fingerprint.sh"), "--compare", expected, actual],
-    {
-      encoding: "utf8",
-    },
-  );
+  const ok = spawnSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+    encoding: "utf8",
+  });
   assert.equal(ok.status, 0);
   assert.match(ok.stderr, /MATCH/);
   // One row lost in transfer: count and checksum both change.
   writeFileSync(actual, lines.join("\n").replace("rows=3", "rows=2") + "\n");
   assert.throws(
     () =>
-      execFileSync(
-        "sh",
-        [join(here, "db-fingerprint.sh"), "--compare", expected, actual],
-        {
-          encoding: "utf8",
-          stdio: "pipe",
-        },
-      ),
+      execFileSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
     /MISMATCH/,
   );
   // A table missing on one side is a mismatch, not a pass.
   writeFileSync(actual, lines[0] + "\n");
   assert.throws(
     () =>
-      execFileSync(
-        "sh",
-        [join(here, "db-fingerprint.sh"), "--compare", expected, actual],
-        {
-          encoding: "utf8",
-          stdio: "pipe",
-        },
-      ),
+      execFileSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
     /MISMATCH/,
   );
 });
@@ -272,59 +254,25 @@ test("db fingerprint compare rejects malformed files even when identical", () =>
   const actual = join(dir, "actual.txt");
   const good = "table=rooms rows=3 sha256=" + "a".repeat(64);
   const compare = () =>
-    spawnSync(
-      "sh",
-      [join(here, "db-fingerprint.sh"), "--compare", expected, actual],
-      {
-        encoding: "utf8",
-      },
-    );
+    spawnSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+      encoding: "utf8",
+    });
   // The same malformed content on both sides must never read as MATCH:
   // shape validation runs before the equality check.
   const malformedBothSides = [
     [`${good}\n${good}\n`, /duplicate table rooms/],
-    [
-      "table=rooms rows=3 sha256=" + "a".repeat(63) + "\n",
-      /sha256 must be exactly 64/,
-    ],
-    [
-      "table=rooms rows=3 sha256=" + "a".repeat(65) + "\n",
-      /sha256 must be exactly 64/,
-    ],
-    [
-      "table=rooms rows=3 sha256=" + "A".repeat(64) + "\n",
-      /sha256 must be exactly 64/,
-    ],
-    [
-      "table=rooms rows=3 sha256=" + "g".repeat(64) + "\n",
-      /sha256 must be exactly 64/,
-    ],
-    [
-      "table=rooms rows=-1 sha256=" + "a".repeat(64) + "\n",
-      /rows must be a non-negative/,
-    ],
-    [
-      "table=rooms rows=+3 sha256=" + "a".repeat(64) + "\n",
-      /rows must be a non-negative/,
-    ],
-    [
-      "table=rooms rows=03 sha256=" + "a".repeat(64) + "\n",
-      /rows must be a non-negative/,
-    ],
-    [
-      "table=rooms rows=3.0 sha256=" + "a".repeat(64) + "\n",
-      /rows must be a non-negative/,
-    ],
+    ["table=rooms rows=3 sha256=" + "a".repeat(63) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "a".repeat(65) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "A".repeat(64) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "g".repeat(64) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=-1 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=+3 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=03 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=3.0 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
     [`${good} extra=1\n`, /malformed fingerprint line/],
     ["table=rooms rows=3\n", /malformed fingerprint line/],
-    [
-      "table=Rooms rows=3 sha256=" + "a".repeat(64) + "\n",
-      /malformed table name/,
-    ],
-    [
-      "table=rooms  rows=3 sha256=" + "a".repeat(64) + "\n",
-      /malformed fingerprint line/,
-    ],
+    ["table=Rooms rows=3 sha256=" + "a".repeat(64) + "\n", /malformed table name/],
+    ["table=rooms  rows=3 sha256=" + "a".repeat(64) + "\n", /malformed fingerprint line/],
   ];
   for (const [content, pattern] of malformedBothSides) {
     writeFileSync(expected, content);
@@ -338,10 +286,7 @@ test("db fingerprint compare rejects malformed files even when identical", () =>
   // A duplicate hiding in only the actual file, with a different
   // checksum, is invalid input, not a plain mismatch.
   writeFileSync(expected, good + "\n");
-  writeFileSync(
-    actual,
-    `${good}\ntable=rooms rows=3 sha256=${"b".repeat(64)}\n`,
-  );
+  writeFileSync(actual, `${good}\ntable=rooms rows=3 sha256=${"b".repeat(64)}\n`);
   const dupActual = compare();
   assert.notEqual(dupActual.status, 0);
   assert.match(dupActual.stderr, /invalid actual fingerprint/);
@@ -363,18 +308,9 @@ test("db fingerprint compare rejects malformed files even when identical", () =>
 
 test("health alerts fire on transitions only, hourly while down", async () => {
   assert.equal(decideAlert(null, false, 0), "down");
-  assert.equal(
-    decideAlert({ state: "down", lastAlertAt: 0 }, false, 60_000),
-    null,
-  );
-  assert.equal(
-    decideAlert({ state: "down", lastAlertAt: 0 }, false, 3_600_000),
-    "still_down",
-  );
-  assert.equal(
-    decideAlert({ state: "down", lastAlertAt: 0 }, true, 1),
-    "recovered",
-  );
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, false, 60_000), null);
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, false, 3_600_000), "still_down");
+  assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, true, 1), "recovered");
   assert.equal(decideAlert({ state: "up" }, true, 1), null);
   let calls = 0;
   const sent = await sendResendAlert(
@@ -426,16 +362,10 @@ test("monitor watch interval defaults to five minutes and is bounded", () => {
 
 test("compose wires the monitor service, alert env, and state volume", () => {
   const root = join(here, "..", "..");
-  const compose = readFileSync(
-    join(root, "docker-compose.staging.yml"),
-    "utf8",
-  );
+  const compose = readFileSync(join(root, "docker-compose.staging.yml"), "utf8");
   assert.match(compose, /^  monitor:/m);
   assert.match(compose, /dockerfile: Dockerfile\.monitor/);
-  assert.match(
-    compose,
-    /ALERT_EMAIL_TO: \$\{ALERT_EMAIL_TO:-nashaatfathy878@gmail\.com\}/,
-  );
+  assert.match(compose, /ALERT_EMAIL_TO: \$\{ALERT_EMAIL_TO:-nashaatfathy878@gmail\.com\}/);
   assert.match(
     compose,
     /ALERT_STATE_FILE: \$\{ALERT_STATE_FILE:-\/var\/lib\/siwa-monitor\/state\.json\}/,
@@ -457,13 +387,7 @@ test("load status classification counts 4xx as errors and validates thresholds",
   const summary = summarize([
     { ok: true, status: 200, bytes: 10, latencyMs: 10 },
     { ok: false, status: 429, bytes: 5, latencyMs: 20 },
-    {
-      ok: false,
-      status: null,
-      bytes: 0,
-      errorKind: "timeout",
-      latencyMs: 10000,
-    },
+    { ok: false, status: null, bytes: 0, errorKind: "timeout", latencyMs: 10000 },
   ]);
   assert.equal(summary.errors, 2);
   assert.equal(summary.bytes, 15);
@@ -544,10 +468,7 @@ test("backup service is a long-running daily loop with fingerprint in snapshot",
   assert.deepEqual(readdirSync(work), []);
   // A failed upload must fail the run and must not refresh heartbeat.
   const before = readFileSync(join(state, "backup-success.txt"), "utf8");
-  const bad = spawnSync("sh", [script], {
-    env: { ...env, RESTIC_FAIL: "1" },
-    encoding: "utf8",
-  });
+  const bad = spawnSync("sh", [script], { env: { ...env, RESTIC_FAIL: "1" }, encoding: "utf8" });
   assert.notEqual(bad.status, 0);
   assert.equal(readFileSync(join(state, "backup-success.txt"), "utf8"), before);
   assert.deepEqual(readdirSync(work), []);
@@ -559,10 +480,7 @@ test("backup service is a long-running daily loop with fingerprint in snapshot",
   assert.match(src, /heartbeat missing or older than 26h/);
   assert.match(src, /retrying in 3600s/);
   assert.match(src, /trap .*TERM INT/);
-  for (const name of [
-    "docker-compose.staging.yml",
-    "docker-compose.production.yml",
-  ]) {
+  for (const name of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
     const compose = readFileSync(join(here, "..", "..", name), "utf8");
     const backup = compose.split("\n  backup:")[1];
     assert.match(backup, /restart: unless-stopped/);
@@ -581,14 +499,8 @@ test("backup heartbeat alerts after 26 hours", () => {
 test("load production flag unlocks only this site's production hosts", () => {
   assert.equal(isAllowedTarget("https://www.siwapalace.com", true), true);
   assert.equal(isAllowedTarget("https://example.com", true), false);
-  assert.equal(
-    isAllowedTarget("https://siwapalace.com.evil.example", true),
-    false,
-  );
-  assert.equal(
-    isAllowedTarget("https://user:pass@staging.siwapalace.com"),
-    false,
-  );
+  assert.equal(isAllowedTarget("https://siwapalace.com.evil.example", true), false);
+  assert.equal(isAllowedTarget("https://user:pass@staging.siwapalace.com"), false);
   assert.equal(isAllowedTarget("https://staging.siwapalace.com/base"), false);
   assert.equal(isAllowedTarget("https://staging.siwapalace.com/?x=1"), false);
   assert.equal(isAllowedTarget("ftp://localhost:3000"), false);
@@ -616,12 +528,7 @@ test("load body cap cancels oversized responses instead of buffering", async () 
 
 test("load verdict names per-path failures a fast homepage would hide", () => {
   const samples = [
-    ...Array.from({ length: 99 }, () => ({
-      path: "/",
-      ok: true,
-      status: 200,
-      latencyMs: 10,
-    })),
+    ...Array.from({ length: 99 }, () => ({ path: "/", ok: true, status: 200, latencyMs: 10 })),
     { path: "/api/public/rooms", ok: true, status: 200, latencyMs: 9000 },
   ];
   const summary = summarize(samples);
@@ -651,53 +558,30 @@ test("lighthouse gate is median performance strictly above 99", () => {
   // A median of exactly 99 does not clear an above-99 gate, and one
   // lucky run cannot hide two slower ones.
   assert.equal(summarizeReports([rep(0.99), rep(0.99), rep(1)]).pass, false);
-  assert.throws(
-    () => summarizeReports([{ categories: {} }]),
-    /missing performance/,
-  );
+  assert.throws(() => summarizeReports([{ categories: {} }]), /missing performance/);
 });
 
 test("lighthouse workflow is manual, staging-only, and pinned", () => {
-  const wf = readFileSync(
-    join(here, "..", "..", ".github", "workflows", "lighthouse.yml"),
-    "utf8",
-  );
+  const wf = readFileSync(join(here, "..", "..", ".github", "workflows", "lighthouse.yml"), "utf8");
   assert.match(wf, /workflow_dispatch:/);
   assert.doesNotMatch(wf, /^\s+(schedule|push|pull_request):/m);
   assert.match(wf, /https:\/\/staging\.siwapalace\.com/);
   assert.doesNotMatch(wf, /https:\/\/(www\.)?siwapalace\.com/);
   assert.match(wf, /lighthouse@\d+\.\d+\.\d+/);
-  assert.match(
-    wf,
-    /--only-categories=performance,accessibility,best-practices,seo/,
-  );
+  assert.match(wf, /--only-categories=performance,accessibility,best-practices,seo/);
   assert.match(wf, /lighthouse-summary\.mjs/);
 });
 
 test("production compose is isolated, indexable-env, and fail-closed", () => {
   const root = join(here, "..", "..");
-  const prod = readFileSync(
-    join(root, "docker-compose.production.yml"),
-    "utf8",
-  );
-  const staging = readFileSync(
-    join(root, "docker-compose.staging.yml"),
-    "utf8",
-  );
+  const prod = readFileSync(join(root, "docker-compose.production.yml"), "utf8");
+  const staging = readFileSync(join(root, "docker-compose.staging.yml"), "utf8");
   assert.match(prod, /^name: siwa-palace-production$/m);
   assert.match(prod, /APP_ENV: production/);
-  assert.doesNotMatch(
-    prod,
-    /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/,
-  );
+  assert.doesNotMatch(prod, /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/);
   assert.match(prod, /HEALTH_URLS:.*https:\/\/siwapalace\.com\//);
   assert.match(prod, /BACKUP_TAG: siwa-palace-production/);
-  for (const vol of [
-    "db-data",
-    "storage-data",
-    "backup-data",
-    "monitor-state",
-  ]) {
+  for (const vol of ["db-data", "storage-data", "backup-data", "monitor-state"]) {
     assert.match(prod, new RegExp(`name: siwa-palace-production-${vol}`));
     assert.doesNotMatch(prod, new RegExp(`name: siwa-palace-staging-${vol}`));
   }
@@ -721,13 +605,9 @@ test("production compose is isolated, indexable-env, and fail-closed", () => {
 
 test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () => {
   const root = join(here, "..", "..");
-  for (const file of [
-    "docker-compose.staging.yml",
-    "docker-compose.production.yml",
-  ]) {
+  for (const file of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
     const compose = readFileSync(join(root, file), "utf8");
-    const backend =
-      compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
+    const backend = compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
     assert.match(
       backend,
       /^      RESEND_WEBHOOK_SECRET: \$\{RESEND_WEBHOOK_SECRET:-\}$/m,
@@ -735,25 +615,15 @@ test("compose passes RESEND_WEBHOOK_SECRET to backend only in both stacks", () =
     );
     // Secret minimization: exactly one service (backend) gets the signing
     // secret; web/monitor/backup must not.
-    assert.equal(
-      compose.match(/^ {6}RESEND_WEBHOOK_SECRET:/gm)?.length,
-      1,
-      file,
-    );
+    assert.equal(compose.match(/^ {6}RESEND_WEBHOOK_SECRET:/gm)?.length, 1, file);
   }
 });
 
 test("webhook secret reachability is provable and Dokploy patch override is banned", () => {
   const root = join(here, "..", "..");
-  const server = readFileSync(
-    join(root, "backend", "src", "server.ts"),
-    "utf8",
-  );
+  const server = readFileSync(join(root, "backend", "src", "server.ts"), "utf8");
   // Boot log proves the env reached the backend container, boolean only.
-  assert.match(
-    server,
-    /resendWebhookConfigured: Boolean\(config\.email\?\.resendWebhookSecret\)/,
-  );
+  assert.match(server, /resendWebhookConfigured: Boolean\(config\.email\?\.resendWebhookSecret\)/);
   const docs = readFileSync(join(root, "docs", "staging-dokploy.md"), "utf8");
   assert.match(docs, /Remove any Dokploy compose patch\/override/);
   assert.match(docs, /exactly one `RESEND_WEBHOOK_SECRET` line/);
