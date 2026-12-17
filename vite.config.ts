@@ -15,6 +15,7 @@ import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
+import { contentSecurityPolicy } from "./src/lib/content-security-policy";
 
 /**
  * Server-only import protection. Exported so tests can inspect the exact
@@ -31,6 +32,34 @@ export const importProtectionOptions = {
     specifiers: ["server-only", "@tanstack/react-start/server-only"],
   },
 };
+
+/**
+ * Headers Nitro stamps on every response through routeRules. Nitro
+ * applies these after the application handler, so they must be built from
+ * the same shared policy as the runtime headers; a hard-coded copy here
+ * previously kept the broad legacy connect-src on staging even though
+ * the runtime policy had narrowed. The cutover flag reaches this build
+ * through the same publishable VITE_BACKEND_API_ENABLED value compose
+ * passes as a Docker build argument and as a runtime environment value,
+ * so build-time and runtime policies cannot disagree in a deployment.
+ * Exported for tests.
+ */
+export function nitroRouteHeaders(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  return {
+    "content-security-policy": contentSecurityPolicy(env),
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "permissions-policy":
+      "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    ...(env["APP_ENV"] === "staging" ? { "x-robots-tag": "noindex, nofollow, noarchive" } : {}),
+  };
+}
 
 export default defineConfig(async ({ command, mode }) => {
   const plugins: PluginOption[] = [
@@ -66,21 +95,7 @@ export default defineConfig(async ({ command, mode }) => {
         // and API responses also get them from security-headers.server.ts.
         routeRules: {
           "/**": {
-            headers: {
-              "content-security-policy":
-                "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com https://appleid.apple.com; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss:; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests",
-              "cross-origin-opener-policy": "same-origin",
-              "cross-origin-resource-policy": "same-origin",
-              "permissions-policy":
-                "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
-              "referrer-policy": "strict-origin-when-cross-origin",
-              "strict-transport-security": "max-age=31536000; includeSubDomains",
-              "x-content-type-options": "nosniff",
-              "x-frame-options": "DENY",
-              ...(process.env["APP_ENV"] === "staging"
-                ? { "x-robots-tag": "noindex, nofollow, noarchive" }
-                : {}),
-            },
+            headers: nitroRouteHeaders(),
           },
         },
       }),

@@ -6,6 +6,7 @@ import {
   isStagingRequest,
 } from "@/lib/security-headers.server";
 import { validateBookSearch } from "@/routes/book";
+import { nitroRouteHeaders } from "../../vite.config";
 
 describe("U15A blockers", () => {
   it("rejects out-of-range booking search params instead of rendering them", () => {
@@ -72,6 +73,25 @@ describe("U15A blockers", () => {
     expect(viteFallback.headers.get("content-security-policy")).toContain(
       "connect-src 'self' https://challenges.cloudflare.com;",
     );
+  });
+
+  it("builds Nitro route-rule headers from the same narrowed CSP", () => {
+    // Regression: Nitro routeRules are applied after the app handler, so
+    // the hard-coded broad CSP that used to live in vite.config.ts kept
+    // connect-src 'self' https: wss: on staging after PR 38 narrowed the
+    // runtime policy.
+    const apiMode = nitroRouteHeaders({
+      APP_ENV: "staging",
+      VITE_BACKEND_API_ENABLED: "true",
+    });
+    expect(apiMode["content-security-policy"]).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com;",
+    );
+    expect(apiMode["content-security-policy"]).not.toContain("wss:");
+    expect(apiMode["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    const legacy = nitroRouteHeaders({ APP_ENV: "production" });
+    expect(legacy["content-security-policy"]).toContain("connect-src 'self' https: wss:");
+    expect(legacy["x-robots-tag"]).toBeUndefined();
   });
 
   it("denies crawlers on staging and serves robots plus sitemap in production", async () => {

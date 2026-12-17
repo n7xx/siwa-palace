@@ -1,4 +1,10 @@
-import countries from "i18n-iso-countries";
+// Import the browser entry explicitly. The package's Node entry
+// (entry-node.js) dynamically requires every langs/*.json file, which the
+// Nitro server bundle cannot trace into .output; that produced runtime
+// "Cannot find module './langs/br.json'" errors on staging. We only need
+// the alpha-2 code list here, and country names come from
+// Intl.DisplayNames below, so no locale JSON is needed at all.
+import countries from "i18n-iso-countries/index";
 
 export const COUNTRY_CODES = [
   ...new Set([...Object.keys(countries.getAlpha2Codes()), "XK"]),

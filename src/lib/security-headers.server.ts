@@ -6,48 +6,9 @@
  * all crawlers. Production keeps a normal robots file and sitemap.
  */
 
-/**
- * In independent-API mode the browser only ever talks to this origin
- * (same-origin /api proxy, SSE included) plus Cloudflare Turnstile, so
- * connect-src is pinned to exactly that: a broad https:/wss: allowance
- * would let any injected script exfiltrate to an arbitrary origin.
- * Legacy mode still needs Supabase https/wss, so it keeps the broad
- * value until that path is deleted. The flag is the same publishable
- * build-time value the bundle uses; compose also passes it at runtime
- * so this server code can read it. Missing or non-"true" keeps the
- * legacy policy, matching resolveIndependentApiEnabled. The runtime
- * copy uses the non-VITE name BACKEND_API_ENABLED: Vite statically
- * replaces VITE_-prefixed process.env reads in the server bundle with
- * build-time values, so a VITE_ name can never see the container
- * environment (verified live on staging 2026-12-17: runtime flag was
- * "true" yet the broad policy shipped). The VITE_ name stays as a
- * fallback for non-bundled execution.
- */
-export function contentSecurityPolicy(
-  env: Record<string, string | undefined> = process.env,
-): string {
-  const independentApi =
-    env["BACKEND_API_ENABLED"] === "true" || env["VITE_BACKEND_API_ENABLED"] === "true";
-  return [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    "frame-ancestors 'none'",
-    "form-action 'self' https://accounts.google.com https://appleid.apple.com",
-    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self' data:",
-    "img-src 'self' data: blob: https:",
-    "media-src 'self' blob: https:",
-    independentApi
-      ? "connect-src 'self' https://challenges.cloudflare.com"
-      : "connect-src 'self' https: wss:",
-    "frame-src https://challenges.cloudflare.com",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    "upgrade-insecure-requests",
-  ].join("; ");
-}
+import { contentSecurityPolicy } from "./content-security-policy";
+
+export { contentSecurityPolicy };
 
 const PERMISSIONS_POLICY =
   "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
