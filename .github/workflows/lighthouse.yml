@@ -1,0 +1,67 @@
+name: Lighthouse (staging)
+
+# Manual trusted Lighthouse measurement against staging only. Local
+# Chrome startup is blocked in the current execution environment, so
+# the mobile performance gate (strictly above 99) is measured on a
+# GitHub-hosted runner instead: three runs, median reported, raw JSON
+# kept as an artifact. The summary step fails while the median is at
+# or below 99, so a red run is the honest gate state, not a broken
+# workflow. Production is never targeted.
+
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Staging path to measure"
+        required: true
+        default: "/"
+        type: choice
+        options:
+          - "/"
+          - "/rooms"
+          - "/book"
+          - "/destination"
+          - "/gallery"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse-staging
+  cancel-in-progress: false
+
+jobs:
+  lighthouse:
+    name: Lighthouse staging ${{ inputs.path }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TARGET_URL: https://staging.siwapalace.com${{ inputs.path }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run Lighthouse three times (mobile)
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          echo "Chrome: $CHROME_PATH"
+          for i in 1 2 3; do
+            npx --yes lighthouse@13.9.0 "$TARGET_URL" \
+              --quiet \
+              --chrome-flags="--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --output=json \
+              --output-path="lighthouse-$i.json"
+          done
+      - name: Summarize median and enforce the above-99 gate
+        run: |
+          set -o pipefail
+          node scripts/ops/lighthouse-summary.mjs lighthouse-1.json lighthouse-2.json lighthouse-3.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload raw reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: lighthouse-*.json
+          if-no-files-found: ignore
