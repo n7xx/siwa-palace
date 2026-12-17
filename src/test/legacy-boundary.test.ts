@@ -3,11 +3,9 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Legacy-removal guard (task 74): the independent API is the only runtime
-// path on staging/production. The legacy Supabase browser client, its
-// loader, and the legacy realtime subscription are deleted and must stay
-// deleted. Type-only imports of the
-// generated Database types are erased at build time and remain allowed
-// until the legacy server functions themselves are removed.
+// path. The legacy Supabase browser/server clients, loader, realtime
+// subscription, server functions, and booking/pricing/email/captcha
+// legacy modules are deleted and must stay deleted.
 const SRC = join(process.cwd(), "src");
 
 function sourceFiles(dir: string): string[] {
@@ -34,26 +32,12 @@ describe("legacy Supabase boundary", () => {
     expect(importers).toEqual([]);
   });
 
-  it("never statically imports the deleted legacy browser client", () => {
+  it("never imports the deleted legacy integrations or supabase-js", () => {
     const offenders = files
-      .filter((f) => !f.path.startsWith("integrations/supabase/"))
-      .filter((f) =>
-        /^\s*import\s+(?!type\b)[^;]*from\s+["'][^"']*integrations\/supabase\/client["']/m.test(
-          f.text,
-        ),
-      )
+      .filter((f) => /integrations\/supabase|@supabase\/supabase-js/.test(f.text))
       .map((f) => f.path);
     expect(offenders).toEqual([]);
-  });
-
-  it("confines the supabase-js runtime package to the integrations folder", () => {
-    const offenders = files
-      .filter((f) => !f.path.startsWith("integrations/supabase/"))
-      .filter((f) =>
-        /^\s*import\s+(?!type\b)[^;]*from\s+["']@supabase\/supabase-js["']/m.test(f.text),
-      )
-      .map((f) => f.path);
-    expect(offenders).toEqual([]);
+    expect(files.map((f) => f.path).filter((path) => path.startsWith("integrations/"))).toEqual([]);
   });
 
   it("keeps only referenced ui primitives from the retired scaffold", () => {
@@ -92,6 +76,14 @@ describe("legacy Supabase boundary", () => {
       "lib/booking/db.ts",
       "lib/backend/media.ts",
       "lib/backend/auth-middleware.ts",
+      "routes/manage.tsx",
+      "routes/book.confirmation.$ref.tsx",
+      "routes/book.checkout.tsx",
+      "routes/_authenticated/admin.integrations.tsx",
+      "components/admin/ManualBookingModal.tsx",
+      "components/GuestBookingHistory.tsx",
+      "components/ContactForm.tsx",
+      "lib/guest-profile.functions.ts",
     ];
     for (const path of migrated) {
       const file = files.find((f) => f.path === path);
@@ -102,18 +94,35 @@ describe("legacy Supabase boundary", () => {
       expect(file?.text).not.toContain("staff_invitations");
       expect(file?.text).not.toContain("user_roles");
       expect(file?.text).not.toContain("staff.functions");
+      expect(file?.text).not.toContain("reservations.functions");
+      expect(file?.text).not.toContain("contact.functions");
       expect(file?.text).not.toContain("booking-repo");
     }
   });
 
-  it("keeps the legacy browser client, loader, and realtime deleted", () => {
+  it("keeps legacy clients, server functions, and backend modules deleted", () => {
     const paths = files.map((f) => f.path);
-    expect(paths).not.toContain("integrations/supabase/client.ts");
-    expect(paths).not.toContain("lib/backend/supabase-config.ts");
-    expect(paths).not.toContain("lib/backend/realtime-legacy.ts");
+    for (const deleted of [
+      "integrations/supabase/client.ts",
+      "integrations/supabase/client.server.ts",
+      "integrations/supabase/auth-middleware.ts",
+      "integrations/supabase/types.ts",
+      "lib/backend/supabase-config.ts",
+      "lib/backend/realtime-legacy.ts",
+      "lib/backend/booking-repo.ts",
+      "lib/backend/pricing.server.ts",
+      "lib/backend/email.server.ts",
+      "lib/backend/captcha.server.ts",
+      "lib/booking/reservations.functions.ts",
+      "lib/booking/staff.functions.ts",
+      "lib/booking/availability.functions.ts",
+      "lib/contact.functions.ts",
+    ]) {
+      expect(paths, deleted).not.toContain(deleted);
+    }
     const references = files
       .filter((f) =>
-        /loadLegacySupabase|realtime-legacy|supabase-config|integrations\/supabase\/client["']/.test(
+        /loadLegacySupabase|realtime-legacy|supabase-config|integrations\/supabase|booking-repo|pricing\.server|email\.server|captcha\.server|reservations\.functions|staff\.functions|availability\.functions|contact\.functions/.test(
           f.text,
         ),
       )

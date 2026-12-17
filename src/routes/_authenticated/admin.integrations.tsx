@@ -5,7 +5,6 @@ import { useI18n } from "@/lib/i18n";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useBooking } from "@/lib/booking/db";
 import { useQuery } from "@tanstack/react-query";
-import { getIntegrationStatus } from "@/lib/booking/staff.functions";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiOpsStatus } from "@/lib/api/contracts";
@@ -72,7 +71,7 @@ function AdminIntegrations() {
   const o = useOpsCopy();
   const apiMode = independentApiEnabled();
   const st = useQuery({
-    queryKey: ["integration-status", apiMode ? "api" : "legacy"],
+    queryKey: ["integration-status", apiMode ? "api" : "offline"],
     queryFn: async () => {
       if (apiMode) {
         const ops = await apiOpsStatus();
@@ -84,7 +83,7 @@ function AdminIntegrations() {
           paymentGateway: false,
         };
       }
-      return getIntegrationStatus();
+      return null;
     },
   }).data;
   const live = [

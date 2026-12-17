@@ -5,7 +5,7 @@ import {
   isPlaceholderUrl,
   normalizeLegacyMediaUrl,
 } from "@/lib/legacy-media";
-import { toCategory, toGallery } from "@/lib/backend/booking-repo";
+import { mapApiCategory as toCategory, mapApiGallery as toGallery } from "@/lib/api/admin-data";
 import { connectedSiteData, applySiteChanges } from "@/lib/dashboard-data";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { importListingEditorial } from "@/lib/booking-listing";
@@ -236,7 +236,8 @@ describe("placeholder classification (H3)", () => {
       photos: [null, "https://cdn.example/real.jpg"],
       active: true,
     } as never);
-    expect(category.photos).toEqual(["", "https://cdn.example/real.jpg"]);
+    // The API mapper drops empty photo entries instead of persisting them.
+    expect(category.photos).toEqual(["https://cdn.example/real.jpg"]);
   });
 
   it("classifyPersistedMedia flags placeholder and legacy urls", () => {
@@ -334,8 +335,8 @@ describe("server-only import protection (H1)", () => {
 
   const secretImportRoot = [
     'import { createRootRoute, Outlet } from "@tanstack/react-router";',
-    'import { supabaseAdmin } from "@/integrations/supabase/client.server";',
-    "export const Route = createRootRoute({ component: () => <div>{String(!!supabaseAdmin)}<Outlet /></div> });",
+    'import { handleApiProxy } from "@/lib/api/proxy.server";',
+    "export const Route = createRootRoute({ component: () => <div>{String(!!handleApiProxy)}<Outlet /></div> });",
     "",
   ].join("\n");
 
@@ -352,7 +353,7 @@ describe("server-only import protection (H1)", () => {
           plugins,
         } as never),
       ).rejects.toThrow(
-        /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*client\.server/,
+        /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*proxy\.server/,
       );
     });
   }, 60_000);
@@ -398,7 +399,7 @@ describe("server-only import protection (H1)", () => {
         await expect(
           server.environments.client.transformRequest("/src/routes/__root.tsx"),
         ).rejects.toThrow(
-          /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*client\.server/,
+          /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*proxy\.server/,
         );
       } finally {
         await server.close();

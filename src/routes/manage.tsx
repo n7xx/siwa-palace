@@ -4,8 +4,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
-import { useServerFn } from "@tanstack/react-start";
-import { cancelReservation, lookupReservation } from "@/lib/booking/reservations.functions";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
@@ -66,8 +64,6 @@ function ManagePage() {
   const dc = useDashboardCopy();
   const { refresh } = useBooking();
   const search = Route.useSearch();
-  const find = useServerFn(lookupReservation);
-  const cancelFn = useServerFn(cancelReservation);
   const [ref, setRef] = useState(search.ref ?? "");
   const [email, setEmail] = useState("");
   const [view, setView] = useState<GuestBookingView | null>(null);
@@ -95,7 +91,7 @@ function ManagePage() {
                   : ("not_found" as const),
             }),
           )
-        : await find({ data: { reference, email: address } });
+        : { ok: false as const, error: "not_found" as const };
       if (result.ok) {
         setView(result.value);
         rememberGuestLookup(result.value.reservation.reference, email);
@@ -130,7 +126,7 @@ function ManagePage() {
                   : ("invalid" as const),
             }),
           )
-        : await cancelFn({ data: { reference: res.reference, email: res.guest.email } });
+        : { ok: false as const, error: "invalid" as const };
       if (result.ok) {
         setView(result.value);
         setNotice(rc("cancelled"));

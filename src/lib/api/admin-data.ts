@@ -36,7 +36,7 @@ import {
 /**
  * Admin/staff data over the independent API: full row lists (including
  * inactive/draft rows the public projections hide) and diff persistence
- * mirroring the legacy persistBookingDiff/persistSiteDiff semantics.
+ * mirroring the retired diff-persistence semantics.
  *
  * Contract limits that shape this module:
  * - Creates are server-id only (strict schemas reject a client id), so
@@ -79,7 +79,7 @@ const l7 = (value: unknown): L7 => ({
 });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function diff<T extends { id: string }>(before: T[], after: T[]) {
+export function bookingDiff<T extends { id: string }>(before: T[], after: T[]) {
   const old = new Map(before.map((x) => [x.id, x]));
   const next = new Map(after.map((x) => [x.id, x]));
   return {
@@ -283,7 +283,7 @@ export async function persistApiBookingDiff(
   after: BookingData,
 ): Promise<void> {
   // Refuse unsupported reservation edits before writing anything.
-  const resDiff = diff(before.reservations, after.reservations);
+  const resDiff = bookingDiff(before.reservations, after.reservations);
   const oldRes = new Map(before.reservations.map((r) => [r.id, r]));
   for (const next of resDiff.changed) {
     const prev = oldRes.get(next.id)!;
@@ -310,7 +310,7 @@ export async function persistApiBookingDiff(
   const remap = new Map<string, string>();
   const remapped = (id: string) => remap.get(id) ?? id;
 
-  const cats = diff(before.categories, after.categories);
+  const cats = bookingDiff(before.categories, after.categories);
   await createAll(
     "room-categories",
     cats.added,
@@ -321,7 +321,7 @@ export async function persistApiBookingDiff(
     await apiPatchResource("room-categories", c.id, categoryBody(c, after.categories.indexOf(c)));
   }
 
-  const rooms = diff(before.rooms, after.rooms);
+  const rooms = bookingDiff(before.rooms, after.rooms);
   await createAll(
     "physical-rooms",
     rooms.added,
@@ -336,7 +336,7 @@ export async function persistApiBookingDiff(
     );
   }
 
-  const rates = diff(before.ratePlans, after.ratePlans);
+  const rates = bookingDiff(before.ratePlans, after.ratePlans);
   await createAll(
     "rate-plans",
     rates.added,
@@ -351,7 +351,7 @@ export async function persistApiBookingDiff(
     );
   }
 
-  const blocks = diff(before.blocks, after.blocks);
+  const blocks = bookingDiff(before.blocks, after.blocks);
   await createAll(
     "inventory-blocks",
     blocks.added,
@@ -396,7 +396,7 @@ export async function persistApiBookingDiff(
     if (Object.keys(patch).length) await apiPatchAdminReservation(next.id, patch);
   }
 
-  const pays = diff(before.payments, after.payments);
+  const pays = bookingDiff(before.payments, after.payments);
   for (const p of pays.added) {
     const created = await apiCreatePayment({
       reservationId: p.reservationId,
@@ -434,7 +434,7 @@ export async function persistApiBookingDiff(
 
 // ---------- Site fetch / diff (admin) ----------
 
-const mapApiGallery = (row: Row): GalleryItem => {
+export const mapApiGallery = (row: Row): GalleryItem => {
   const id = str(row, "id");
   const rawUrl = str(row, "url");
   const media = classifyPersistedMedia(rawUrl, row["is_placeholder"] === true, id);
@@ -523,7 +523,7 @@ export async function fetchApiAdminSiteData(publicData: StoreData): Promise<Stor
 
 export async function persistApiSiteDiff(before: StoreData, after: StoreData): Promise<void> {
   const remap = new Map<string, string>();
-  const content = diff(before.content, after.content);
+  const content = bookingDiff(before.content, after.content);
   await createAll(
     "site-content",
     content.added,
@@ -547,7 +547,7 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
   }
   for (const c of content.removed) await apiDeleteResource("site-content", c.id);
 
-  const faqs = diff(before.faqs, after.faqs);
+  const faqs = bookingDiff(before.faqs, after.faqs);
   await createAll(
     "faqs",
     faqs.added,
@@ -583,7 +583,7 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
     sortOrder: g.order,
     isPlaceholder: g.isPlaceholder,
   });
-  const gallery = diff(before.gallery, after.gallery);
+  const gallery = bookingDiff(before.gallery, after.gallery);
   for (const g of gallery.added) {
     const body = galleryBody(g);
     if (!body["url"]) throw new Error("api_gallery_url_not_persistable");

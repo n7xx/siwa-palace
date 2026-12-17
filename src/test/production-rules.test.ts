@@ -6,7 +6,8 @@ import {
   RATE_LIMITS,
 } from "@/lib/booking/reservation-rules";
 import { guestView } from "@/lib/booking/guest-view";
-import { bookingDiff, backendErrorKey } from "@/lib/backend/booking-repo";
+import { bookingDiff } from "@/lib/api/admin-data";
+import { backendErrorKey } from "@/lib/site-defaults";
 import { mediaFileProblem } from "@/lib/backend/media";
 import { inviteSchema } from "@/lib/staff-rules";
 import { seedBookingData } from "./fixtures/booking-fixture";
