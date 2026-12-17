@@ -509,6 +509,10 @@ test("backup service is a long-running daily loop with fingerprint in snapshot",
   assert.match(src, /timeout 7200 restic backup/);
   assert.match(src, /timeout 3600 restic forget/);
   assert.match(src, /timeout 3600 restic check/);
+  // BusyBox date rejects GNU relative syntax; the daily loop must
+  // compute tomorrow by epoch arithmetic or it crash-loops live.
+  assert.doesNotMatch(src, /\+1 day/);
+  assert.match(src, /date -d "@\$\(\(now \+ 86400\)\)"/);
 });
 
 test("backup heartbeat alerts after 26 hours", () => {
