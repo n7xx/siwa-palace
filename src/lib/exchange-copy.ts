@@ -1,8 +1,10 @@
 import { useI18n } from "./i18n";
 import { localize } from "@/lib/locales";
-import { englishExchangeData, tupleCopyFor } from "./tuple-copy";
+import { registerEnglishTuple, tupleCopyFor } from "./tuple-copy";
+import { exchangeData as englishExchangeData } from "./tuple-copy/en-exchange";
 
 /** English exchange copy; other locales load per language via tuple-copy. */
+registerEnglishTuple("exchangeData", englishExchangeData);
 export const copy = englishExchangeData;
 
 export function useExchangeCopy() {

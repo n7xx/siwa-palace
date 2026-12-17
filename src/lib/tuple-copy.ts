@@ -1,31 +1,19 @@
 import type { Lang } from "./types";
-import {
-  dashboardData as enDashboard,
-  exchangeData as enExchange,
-  guestData as enGuest,
-  interfaceData as enInterface,
-  listingData as enListing,
-  opsData as enOps,
-  reservationData as enReservation,
-  siteData as enSite,
-} from "./tuple-copy/en";
+import { interfaceData as enInterface, siteData as enSite } from "./tuple-copy/en";
 
 /**
  * Tuple copy split per locale, following the i18n catalog pattern from
- * PR 29. English is the SSR and fallback copy, so it ships in the main
- * bundle; the other six languages load on demand, one chunk each, instead
- * of every visitor downloading all seven. A language only becomes active
- * after its copy has loaded (see loadBaseLang in i18n.tsx), so pages
- * never mix languages.
+ * PR 29. Only English interface and site copy ship in the main bundle:
+ * every public page needs them for SSR and fallback. The other English
+ * surfaces (dashboard, guest, ops, exchange, reservation, listing) are
+ * imported directly by their own copy modules, so they ride only in the
+ * chunks that use them, and register themselves here as the English
+ * fallback. The other six languages load on demand, one chunk each. A
+ * language only becomes active after its copy has loaded (see
+ * loadBaseLang in i18n.tsx), so pages never mix languages.
  */
 export const englishInterfaceData = enInterface;
 export const englishSiteData = enSite;
-export const englishDashboardData = enDashboard;
-export const englishGuestData = enGuest;
-export const englishOpsData = enOps;
-export const englishExchangeData = enExchange;
-export const englishReservationData = enReservation;
-export const englishListingData = enListing;
 
 export type TupleKind =
   | "interfaceData"
@@ -39,18 +27,20 @@ export type TupleKind =
 
 type CopyData = Record<TupleKind, Record<string, string>>;
 
-const ENGLISH: CopyData = {
+const ENGLISH: Partial<CopyData> = {
   interfaceData: enInterface,
   siteData: enSite,
-  dashboardData: enDashboard,
-  guestData: enGuest,
-  opsData: enOps,
-  exchangeData: enExchange,
-  reservationData: enReservation,
-  listingData: enListing,
 };
 
-const DATA: Partial<Record<Lang, CopyData>> = { en: ENGLISH };
+const DATA: Partial<Record<Lang, Partial<CopyData>>> = { en: ENGLISH };
+
+/**
+ * A surface copy module registers its English data on import, so the
+ * fallback below works without the main bundle carrying every surface.
+ */
+export function registerEnglishTuple(kind: TupleKind, data: Record<string, string>): void {
+  ENGLISH[kind] = data;
+}
 
 const LOADERS: Record<Exclude<Lang, "en">, () => Promise<CopyData>> = {
   ar: () => import("./tuple-copy/ar"),
@@ -76,12 +66,12 @@ export function isTupleCopyLoaded(lang: Lang): boolean {
 }
 
 export function tupleText(lang: Lang, kind: TupleKind, key: string): string | undefined {
-  return DATA[lang]?.[kind][key];
+  return DATA[lang]?.[kind]?.[key];
 }
 
 /** Localized text, falling back to English only before that language has loaded. */
 export function tupleCopyFor(lang: Lang, kind: TupleKind, key: string): string {
-  return tupleText(lang, kind, key) ?? ENGLISH[kind][key] ?? "";
+  return tupleText(lang, kind, key) ?? ENGLISH[kind]?.[key] ?? "";
 }
 
 export function hasInterfaceKey(key: string): boolean {
