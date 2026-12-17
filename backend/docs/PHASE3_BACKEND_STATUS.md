@@ -164,10 +164,17 @@ owner gates still apply.
   email is verified; linking to an existing account always needs a grant.
 - Storage is a single-host filesystem volume: it needs its own off-host
   backup next to the database dump and a restore rehearsal. The sweep
-  endpoint exists but has no scheduler. Signed URLs are bearer
+  endpoint exists and can run on the opt-in maintenance scheduler
+  (dry-run unless the deletion master switch is on). Signed URLs are bearer
   credentials for their 5-minute life.
-- `domain_events` retention/pruning is not automated yet (index exists;
-  prune by migrator cron before the log grows unbounded).
+- `domain_events` retention/pruning and the storage sweep have an opt-in
+  maintenance scheduler (`src/maintenance.ts`, migration 0008 bounded
+  SECURITY DEFINER prune function; `siwa_runtime` still has no direct
+  DELETE on the append-only log). It is disabled by default
+  (`MAINTENANCE_ENABLED`), the scheduled sweep is dry-run unless
+  `STORAGE_SWEEP_DELETE_ENABLED` is also true, and enabling either on
+  staging/production is an owner decision. Status (config + last tick
+  counts) is in `GET /api/admin/ops/status` under `maintenance`.
 - TLS to PostgreSQL, external backup copy + restore drill, Dokploy
   bring-up of the new volumes/profiles, and load testing on KVM 1 remain
   staging gates (U15). Docker images were not built in this environment.

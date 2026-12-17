@@ -66,13 +66,17 @@ npm test   # config unit tests + integration tests on a disposable
   magic-byte checks, metadata in PostgreSQL, HMAC signed URLs (max 5 min).
 - `src/events.ts` — SSE hub over the `domain_events` log (pg_notify wakeup,
   Last-Event-ID replay, heartbeat revalidation for staff/admin streams).
+- `src/maintenance.ts` — opt-in maintenance scheduler (disabled unless
+  `MAINTENANCE_ENABLED=true`): bounded `domain_events` pruning via the
+  migration-0008 definer function plus the storage sweep, dry-run unless
+  `STORAGE_SWEEP_DELETE_ENABLED` is also true. Advisory-locked, audited.
 - `src/routes/` — public projections, booking, account, admin/staff,
   admin CRUD, storage, events.
 - `migrations/` — forward-only SQL with checksums: identity/roles,
   domain tables ported from the previous schema, ops tables, booking
   holds/idempotency (`0004_booking.sql`), storage/SSE/DB-role separation
   (`0005_storage_events_roles.sql`), inventory guards (`0006`), query
-  indexes (`0007`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`,
+  indexes (`0007`), bounded maintenance pruning (`0008`). Pool/timeout budgets are env-tunable (`DB_POOL_MAX`,
   `DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`,
   `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `LOG_LEVEL`).
 - Ops tooling (backup/restore/health/load) lives in `../scripts/ops/`

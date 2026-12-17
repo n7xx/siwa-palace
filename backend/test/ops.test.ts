@@ -243,6 +243,10 @@ test("ops: admin-only status, list, and authorization", async () => {
   assert.equal(r.json.turnstile.configured, true);
   assert.deepEqual(r.json.turnstile.allowedHostnames, ["app.siwa.test"]);
   assert.equal(r.json.storage.sweepDeleteEnabled, true);
+  assert.equal(r.json.maintenance.enabled, false, "maintenance scheduler off by default");
+  assert.equal(r.json.maintenance.running, false);
+  assert.equal(r.json.maintenance.storageSweepDryRun, false);
+  assert.equal(r.json.maintenance.lastTickAt, null);
   assert.doesNotMatch(r.body, /test-secret-key/);
 
   const id = await enqueue("confirmed", "ops:list:confirmed", { reference: "SP-OPS001" });
