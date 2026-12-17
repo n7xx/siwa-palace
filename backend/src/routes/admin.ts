@@ -457,4 +457,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     });
     return { ok: true, status: body.status };
   });
+
+  app.delete("/api/admin/contact-messages/:id", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const deleted = await ctx.pool.query(`DELETE FROM contact_messages WHERE id = $1`, [id]);
+    if (!deleted.rowCount) return deny(reply, 404, "message_not_found");
+    await audit(ctx.pool, identity.userId, "contact_message.deleted", id, {});
+    return { ok: true };
+  });
 }

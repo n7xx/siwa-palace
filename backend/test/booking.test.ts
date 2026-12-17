@@ -1429,4 +1429,31 @@ test("staff queues paginate beyond 50 with capped limit and stable order", async
     origin: null,
   });
   assert.equal(r.status, 403);
+
+  // Contact message delete: staff-only, 404 when missing, audited.
+  const deleteId = [...firstMessageIds][0];
+  r = await req("DELETE", `/api/admin/contact-messages/${deleteId}`, {
+    cookie: plainCookie,
+  });
+  assert.equal(r.status, 403);
+  r = await req("DELETE", "/api/admin/contact-messages/00000000-0000-0000-0000-000000000000", {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 404);
+  assert.equal(r.json.error, "message_not_found");
+  r = await req("DELETE", `/api/admin/contact-messages/${deleteId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ok, true);
+  r = await req("DELETE", `/api/admin/contact-messages/${deleteId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 404);
+  const auditRows = await built.pool.query(
+    "SELECT action, detail FROM audit_events WHERE action = 'contact_message.deleted' AND subject_id = $1",
+    [deleteId],
+  );
+  assert.equal(auditRows.rowCount, 1);
+  assert.deepEqual(auditRows.rows[0].detail, {});
 });

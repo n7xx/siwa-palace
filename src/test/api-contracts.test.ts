@@ -6,6 +6,7 @@ import {
   apiAcceptInvitation,
   apiBootstrapClaim,
   apiCreateInvitation,
+  apiDeleteContactMessage,
   apiLinkSocialUrl,
   apiListAllAdminReservations,
   apiListAllContactMessages,
@@ -219,6 +220,16 @@ describe("admin contracts", () => {
     await expect(apiListContactMessages()).resolves.toHaveLength(1);
     mockFetch(() => Response.json({ messages: [{ id: "m1", status: "bogus" }] }));
     await expect(apiListContactMessages()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("deletes a contact message through the independent backend", async () => {
+    const calls: Array<{ url: string; method?: string }> = [];
+    mockFetch((url, init) => {
+      calls.push({ url, method: init.method });
+      return Response.json({ ok: true });
+    });
+    await expect(apiDeleteContactMessage("m 1")).resolves.toBeUndefined();
+    expect(calls).toEqual([{ url: "/api/admin/contact-messages/m%201", method: "DELETE" }]);
   });
 
   it("maps backend denial codes from the { error: code } envelope", async () => {
