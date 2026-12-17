@@ -1,7 +1,15 @@
 // Run with: node --test scripts/ops/ops.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -408,24 +416,45 @@ test("restic retention prunes and groups by tags, not timestamped paths", () => 
 
 test("backup service is a long-running daily loop with fingerprint in snapshot", () => {
   const dir = mkdtempSync(join(tmpdir(), "siwa-backup-loop-"));
-  const bin = join(dir, "bin"); mkdirSync(bin);
-  const work = join(dir, "backups"); const storage = join(dir, "storage");
-  const state = join(dir, "state"); mkdirSync(storage);
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const work = join(dir, "backups");
+  const storage = join(dir, "storage");
+  const state = join(dir, "state");
+  mkdirSync(storage);
   const calls = join(dir, "calls.log");
   const stub = (name, body) => {
     const f = join(bin, name);
-    writeFileSync(f, `#!/bin/sh\n${body}\n`); chmodSync(f, 0o755);
+    writeFileSync(f, `#!/bin/sh\n${body}\n`);
+    chmodSync(f, 0o755);
   };
-  stub("pg_dump", 'while [ $# -gt 0 ]; do [ "$1" = "-f" ] && { shift; printf dump > "$1"; }; shift; done');
-  stub("restic", `printf '%s\\n' "$*" >> "${calls}"; [ "$1" = backup ] && [ -n "\${RESTIC_FAIL:-}" ] && exit 1; exit 0`);
+  stub(
+    "pg_dump",
+    'while [ $# -gt 0 ]; do [ "$1" = "-f" ] && { shift; printf dump > "$1"; }; shift; done',
+  );
+  stub(
+    "restic",
+    `printf '%s\\n' "$*" >> "${calls}"; [ "$1" = backup ] && [ -n "\${RESTIC_FAIL:-}" ] && exit 1; exit 0`,
+  );
   const fingerprint = join(dir, "fp.sh");
-  writeFileSync(fingerprint, `#!/bin/sh\nprintf 'table=rooms rows=1 sha256=${"a".repeat(64)}\\n'\n`);
+  writeFileSync(
+    fingerprint,
+    `#!/bin/sh\nprintf 'table=rooms rows=1 sha256=${"a".repeat(64)}\\n'\n`,
+  );
   const env = {
-    ...process.env, PATH: `${bin}:${process.env.PATH}`,
-    POSTGRES_DB: "siwa_staging", PGPASSWORD: "x", AWS_ACCESS_KEY_ID: "x",
-    AWS_SECRET_ACCESS_KEY: "x", RESTIC_PASSWORD: "x", RESTIC_REPOSITORY: "s3:x",
-    BACKUP_RUN_ONCE: "1", BACKUP_WORK_DIR: work, STORAGE_DIR: storage,
-    MONITOR_STATE_DIR: state, FINGERPRINT_SCRIPT: fingerprint,
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    POSTGRES_DB: "siwa_staging",
+    PGPASSWORD: "x",
+    AWS_ACCESS_KEY_ID: "x",
+    AWS_SECRET_ACCESS_KEY: "x",
+    RESTIC_PASSWORD: "x",
+    RESTIC_REPOSITORY: "s3:x",
+    BACKUP_RUN_ONCE: "1",
+    BACKUP_WORK_DIR: work,
+    STORAGE_DIR: storage,
+    MONITOR_STATE_DIR: state,
+    FINGERPRINT_SCRIPT: fingerprint,
   };
   const script = join(here, "backup-restic.sh");
   const ok = spawnSync("sh", [script], { env, encoding: "utf8" });
