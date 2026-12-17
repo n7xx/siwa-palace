@@ -80,6 +80,22 @@ const ARABIC_LABELS: Record<string, string> = {
   "Invitation expires": "انتهاء الدعوة",
   From: "من",
   Subject: "الموضوع",
+  "Guest email": "بريد الضيف",
+  "Rate plan": "خطة السعر",
+  "Check-in time": "وقت تسجيل الوصول",
+  "Check-out time": "وقت تسجيل المغادرة",
+  Adults: "البالغون",
+  Children: "الأطفال",
+  Rooms: "عدد الغرف",
+  "Price per night": "سعر الليلة",
+  Subtotal: "المجموع الفرعي",
+  Taxes: "الضرائب",
+  "Service fees": "رسوم الخدمة",
+  Deposit: "العربون",
+  "Payment status": "حالة الدفع",
+  "Cancellation policy": "سياسة الإلغاء",
+  "Hotel contact": "التواصل مع الفندق",
+  Address: "العنوان",
 };
 const safeSiteUrl = (value?: string): string => {
   if (!value) return "https://siwapalace.com";
@@ -114,14 +130,15 @@ export function brandedEmailText(content: BrandedEmailContent): string {
     "",
     ...content.paragraphs.flatMap((paragraph) => [paragraph, ""]),
   ];
-  if (content.arabicTitle) lines.push(content.arabicTitle);
-  if (content.arabicParagraph) lines.push(content.arabicParagraph, "");
-  if (content.nextSteps?.length)
-    lines.push("What happens next:", ...content.nextSteps.map((s, i) => `${i + 1}. ${s}`), "");
+  if (content.details?.some((detail) => detail.value)) lines.push("Booking details:");
   for (const detail of content.details ?? []) {
     if (detail.value) lines.push(`${detail.label}: ${detail.value}`);
   }
   if (content.details?.some((detail) => detail.value)) lines.push("");
+  if (content.arabicTitle) lines.push(content.arabicTitle);
+  if (content.arabicParagraph) lines.push(content.arabicParagraph, "");
+  if (content.nextSteps?.length)
+    lines.push("What happens next:", ...content.nextSteps.map((s, i) => `${i + 1}. ${s}`), "");
   const ctaUrl = content.cta ? safeCtaUrl(content.cta.url) : null;
   if (content.cta && ctaUrl) lines.push(`${content.cta.label}: ${ctaUrl}`, "");
   if (content.note) lines.push(content.note, "");
@@ -218,8 +235,9 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
   <tr>
     <td class="siwa-pad" style="padding:36px 40px 34px">
       ${paragraphs}
-      ${arabic}
+      ${details.length ? `<div style="margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:${b.rust}">Booking details · <span dir="rtl" lang="ar">تفاصيل الحجز</span></div>` : ""}
       ${detailsTable}
+      ${arabic}
       ${nextSteps}
       ${note}
     </td>
@@ -229,7 +247,8 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
       <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:21px;font-weight:600;color:${b.earth}">${escapeEmailHtml(senderName)}</div>
       <p style="margin:6px 0 0;font-size:13px;line-height:1.65;color:${b.muted}">Salt lakes, palm groves and kershef walls in the heart of Siwa Oasis.<br>
       <a href="${escapeEmailHtml(siteUrl)}" style="color:${b.sky};font-weight:700;text-decoration:none">${escapeEmailHtml(siteUrl.replace(/^https?:\/\//, ""))}</a>
-      &nbsp;·&nbsp; <span dir="rtl" lang="ar">قصر سيوة، واحة سيوة، مصر</span></p>
+      &nbsp;·&nbsp; <span dir="rtl" lang="ar">قصر سيوة، واحة سيوة، مصر</span><br>
+      <a href="mailto:no-reply@siwapalace.com" style="color:${b.sky};font-weight:700;text-decoration:none">no-reply@siwapalace.com</a></p>
     </td>
   </tr>
 </table>

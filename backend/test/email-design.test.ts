@@ -22,6 +22,19 @@ const payload = {
   paid_minor: 450000,
   balance_minor: 0,
   payment_method: "Card",
+  guest_email: "guest@example.com",
+  rate_plan_name: "Flexible rate",
+  check_in_time: "14:00",
+  check_out_time: "12:00",
+  nightly_rate_minor: 150000,
+  subtotal_minor: 450000,
+  tax_minor: 0,
+  fees_minor: 0,
+  deposit_minor: 90000,
+  payment_status: "Deposit paid",
+  cancellation_policy: "Flexible cancellation",
+  contact_email: "no-reply@siwapalace.com",
+  hotel_address: "Siwa Palace, Siwa Oasis, Egypt",
   old_total_minor: 420000,
   currency: "EGP",
   source: "website",
@@ -58,6 +71,27 @@ test("email design: guest confirmation is bilingual with stay details and CTA", 
   assert.match(rendered.html, /Palm Courtyard Room/);
   assert.match(rendered.html, /15 January 2027/);
   assert.match(rendered.html, /Manage your booking/);
+  for (const detail of [
+    "Booking details",
+    "Guest email",
+    "Rate plan",
+    "Check-in time",
+    "Adults",
+    "Children",
+    "Rooms",
+    "Price per night",
+    "Subtotal",
+    "Taxes",
+    "Service fees",
+    "Deposit",
+    "Payment status",
+    "Cancellation policy",
+    "Hotel contact",
+    "Address",
+    "تفاصيل الحجز",
+  ])
+    assert.match(rendered.html, new RegExp(detail));
+  assert.ok(rendered.html.indexOf("Booking details") < rendered.html.indexOf("What happens next"));
   assert.match(rendered.html, /https:\/\/staging\.siwapalace\.com\/manage\?ref=SP-PREVIEW/);
   assert.match(rendered.html, /&lt;Nashaat&gt;/);
 });
