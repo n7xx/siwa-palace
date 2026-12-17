@@ -10,7 +10,6 @@ import {
   UserRound,
   LoaderCircle,
 } from "lucide-react";
-import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
 import {
   AUTH_RETURN_KEY,
   minPasswordLength,
@@ -57,7 +56,7 @@ export function AuthForm({
     setSent(null);
     setPassword("");
   };
-  const offline = !apiMode && !isSupabaseConfigured;
+  const offline = !apiMode;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -71,7 +70,7 @@ export function AuthForm({
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ||
       (mode !== "forgot" &&
         (!passwordSchema.safeParse(password).success ||
-          (apiMode && mode === "signup" && password.length < minPasswordLength(apiMode)))) ||
+          (mode === "signup" && password.length < minPasswordLength(true)))) ||
       (mode === "signup" && (!name.trim() || name.trim().length > 120))
     ) {
       setError(ac("invalid"));
@@ -80,18 +79,9 @@ export function AuthForm({
     setBusy(true);
     try {
       if (mode === "forgot") {
-        if (apiMode) {
-          await apiRequestPasswordReset(address, `${window.location.origin}/reset-password`);
-        } else {
-          const result = await (
-            await loadLegacySupabase()
-          ).auth.resetPasswordForEmail(address, {
-            redirectTo: `${window.location.origin}/reset-password`,
-          });
-          if (result.error) throw result.error;
-        }
+        await apiRequestPasswordReset(address, `${window.location.origin}/reset-password`);
         setSent("reset");
-      } else if (apiMode && mode === "signup") {
+      } else if (mode === "signup") {
         sessionStorage.setItem(AUTH_RETURN_KEY, next);
         const user = await apiSignUpEmail(
           name.trim(),
@@ -104,7 +94,7 @@ export function AuthForm({
           href: postSignInPath(next, await fetchIsStaff(user.id)),
           replace: true,
         });
-      } else if (apiMode) {
+      } else {
         try {
           const user = await apiSignInEmail(address, password);
           sessionStorage.removeItem(AUTH_RETURN_KEY);
@@ -116,42 +106,6 @@ export function AuthForm({
         } catch {
           setError(ac("wrong"));
         }
-      } else if (mode === "signup") {
-        sessionStorage.setItem(AUTH_RETURN_KEY, next);
-        const result = await (
-          await loadLegacySupabase()
-        ).auth.signUp({
-          email: address,
-          password,
-          options: {
-            data: { full_name: name.trim() },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-          },
-        });
-        if (result.error) throw result.error;
-        if (result.data.session)
-          await navigate({
-            href: postSignInPath(next, await fetchIsStaff(result.data.session.user.id)),
-            replace: true,
-          });
-        else {
-          setSent("confirm");
-          setPassword("");
-        }
-      } else {
-        const result = await (
-          await loadLegacySupabase()
-        ).auth.signInWithPassword({ email: address, password });
-        if (result.error) {
-          setError(ac("wrong"));
-          return;
-        }
-        sessionStorage.removeItem(AUTH_RETURN_KEY);
-        // Admins and staff open the dashboard directly; guests return where they were.
-        await navigate({
-          href: postSignInPath(next, await fetchIsStaff(result.data.user.id)),
-          replace: true,
-        });
       }
     } catch {
       setError(ac("error"));
@@ -169,24 +123,14 @@ export function AuthForm({
     setError("");
     try {
       sessionStorage.setItem(AUTH_RETURN_KEY, next);
-      if (apiMode) {
-        // Better Auth social sign-in: the backend returns the provider
-        // URL; an unconfigured provider errors instead of redirecting.
-        const url = await apiSocialSignInUrl(
-          provider,
-          `${window.location.origin}/auth/callback`,
-          `${window.location.origin}/auth/callback?error=provider`,
-        );
-        window.location.assign(url);
-        return;
-      }
-      const result = await (
-        await loadLegacySupabase()
-      ).auth.signInWithOAuth({
+      // Better Auth social sign-in: the backend returns the provider
+      // URL; an unconfigured provider errors instead of redirecting.
+      const url = await apiSocialSignInUrl(
         provider,
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (result.error) throw result.error;
+        `${window.location.origin}/auth/callback`,
+        `${window.location.origin}/auth/callback?error=provider`,
+      );
+      window.location.assign(url);
       return;
     } catch {
       setError(ac("error"));
@@ -199,23 +143,10 @@ export function AuthForm({
     setBusy(true);
     setError("");
     try {
-      if (apiMode) {
-        await apiSendVerificationEmail(
-          email.trim(),
-          `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-        );
-        return;
-      }
-      const result = await (
-        await loadLegacySupabase()
-      ).auth.resend({
-        type: "signup",
-        email: email.trim(),
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-        },
-      });
-      if (result.error) throw result.error;
+      await apiSendVerificationEmail(
+        email.trim(),
+        `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      );
     } catch {
       setError(ac("error"));
     } finally {
@@ -394,7 +325,7 @@ export function AuthForm({
                     id="auth-password"
                     type={show ? "text" : "password"}
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    minLength={mode === "signup" ? minPasswordLength(apiMode) : undefined}
+                    minLength={mode === "signup" ? minPasswordLength(true) : undefined}
                     maxLength={128}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -413,9 +344,7 @@ export function AuthForm({
                   </Button>
                 </div>
                 {mode === "signup" && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {ac(apiMode ? "passwordHint12" : "passwordHint")}
-                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint12")}</p>
                 )}
               </div>
             )}
