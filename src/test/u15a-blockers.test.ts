@@ -50,7 +50,7 @@ describe("U15A blockers", () => {
     const request = new Request("https://staging.siwapalace.com/book");
     const apiMode = applySecurityHeaders(new Response("ok"), request, {
       APP_ENV: "staging",
-      VITE_BACKEND_API_ENABLED: "true",
+      BACKEND_API_ENABLED: "true",
     });
     expect(apiMode.headers.get("content-security-policy")).toContain(
       "connect-src 'self' https://challenges.cloudflare.com;",
@@ -59,12 +59,19 @@ describe("U15A blockers", () => {
     for (const flag of [undefined, "", "1", "yes", "TRUE"]) {
       const legacy = applySecurityHeaders(new Response("ok"), request, {
         APP_ENV: "staging",
-        VITE_BACKEND_API_ENABLED: flag,
+        BACKEND_API_ENABLED: flag,
       });
       expect(legacy.headers.get("content-security-policy")).toContain(
         "connect-src 'self' https: wss:",
       );
     }
+    const viteFallback = applySecurityHeaders(new Response("ok"), request, {
+      APP_ENV: "staging",
+      VITE_BACKEND_API_ENABLED: "true",
+    });
+    expect(viteFallback.headers.get("content-security-policy")).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com;",
+    );
   });
 
   it("denies crawlers on staging and serves robots plus sitemap in production", async () => {
