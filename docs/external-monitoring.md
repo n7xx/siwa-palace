@@ -20,3 +20,15 @@ Actions probe every 15 minutes (plus manual dispatch):
 - Permissions are `contents: read` plus `issues: write` only. The only
   secret is optional `STAGING_ACCESS_PASSWORD` for private staging; no
   Resend key and no production URLs are involved.
+
+Limits, stated plainly:
+
+- GitHub cron is best-effort: runs can be delayed or dropped under
+  load, so detection of whole-host loss is roughly 15 to 30 minutes,
+  not the 5 minutes of the on-host monitor. This is a supplement.
+- Scheduled workflows run only from the default branch, and GitHub
+  disables them after 60 days without repository activity in public
+  repositories. Re-enable from the Actions tab if that happens.
+- At production cutover, point `HEALTH_URLS` in the workflow at the
+  production URLs (an owner-gated change, with the cutover itself) and
+  keep the staging probe if staging stays up.
