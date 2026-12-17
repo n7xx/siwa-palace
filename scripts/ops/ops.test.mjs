@@ -239,6 +239,64 @@ test("db fingerprint compare is exact on counts, checksums, and table set", () =
   );
 });
 
+test("db fingerprint compare rejects malformed files even when identical", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-fingerprint-strict-"));
+  const expected = join(dir, "expected.txt");
+  const actual = join(dir, "actual.txt");
+  const good = "table=rooms rows=3 sha256=" + "a".repeat(64);
+  const compare = () =>
+    spawnSync("sh", [join(here, "db-fingerprint.sh"), "--compare", expected, actual], {
+      encoding: "utf8",
+    });
+  // The same malformed content on both sides must never read as MATCH:
+  // shape validation runs before the equality check.
+  const malformedBothSides = [
+    [`${good}\n${good}\n`, /duplicate table rooms/],
+    ["table=rooms rows=3 sha256=" + "a".repeat(63) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "a".repeat(65) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "A".repeat(64) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=3 sha256=" + "g".repeat(64) + "\n", /sha256 must be exactly 64/],
+    ["table=rooms rows=-1 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=+3 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=03 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    ["table=rooms rows=3.0 sha256=" + "a".repeat(64) + "\n", /rows must be a non-negative/],
+    [`${good} extra=1\n`, /malformed fingerprint line/],
+    ["table=rooms rows=3\n", /malformed fingerprint line/],
+    ["table=Rooms rows=3 sha256=" + "a".repeat(64) + "\n", /malformed table name/],
+    ["table=rooms  rows=3 sha256=" + "a".repeat(64) + "\n", /malformed fingerprint line/],
+  ];
+  for (const [content, pattern] of malformedBothSides) {
+    writeFileSync(expected, content);
+    writeFileSync(actual, content);
+    const result = compare();
+    assert.notEqual(result.status, 0, content);
+    assert.match(result.stderr, /invalid expected fingerprint/);
+    assert.match(result.stderr, pattern);
+    assert.doesNotMatch(result.stderr, /MATCH/);
+  }
+  // A duplicate hiding in only the actual file, with a different
+  // checksum, is invalid input, not a plain mismatch.
+  writeFileSync(expected, good + "\n");
+  writeFileSync(actual, `${good}\ntable=rooms rows=3 sha256=${"b".repeat(64)}\n`);
+  const dupActual = compare();
+  assert.notEqual(dupActual.status, 0);
+  assert.match(dupActual.stderr, /invalid actual fingerprint/);
+  assert.match(dupActual.stderr, /duplicate table rooms/);
+  // Negative rows in only the actual file are likewise invalid.
+  writeFileSync(actual, "table=rooms rows=-3 sha256=" + "a".repeat(64) + "\n");
+  const negativeActual = compare();
+  assert.notEqual(negativeActual.status, 0);
+  assert.match(negativeActual.stderr, /invalid actual fingerprint/);
+  assert.match(negativeActual.stderr, /rows must be a non-negative/);
+  // Canonical zero rows and comment noise still pass.
+  const zero = "table=rooms rows=0 sha256=" + "e".repeat(64);
+  writeFileSync(expected, `# captured under freeze\n${zero}\n`);
+  writeFileSync(actual, zero + "\n");
+  const ok = compare();
+  assert.equal(ok.status, 0);
+  assert.match(ok.stderr, /MATCH/);
+});
+
 test("health alerts fire on transitions only, hourly while down", async () => {
   assert.equal(decideAlert(null, false, 0), "down");
   assert.equal(decideAlert({ state: "down", lastAlertAt: 0 }, false, 60_000), null);
