@@ -335,13 +335,144 @@ export interface NightAvailability {
   availableRooms: number;
 }
 
+export interface CategoryAvailability {
+  categoryId: string;
+  nights: NightAvailability[];
+}
+
 /**
- * Per-night sellable rooms for a category: active in-service physical rooms
- * minus blocking reservations, minus unexpired active holds, minus rooms
- * closed by inventory blocks. A room that is both blocked and assigned to a
- * blocking reservation is consumed once, not twice (assert_available rule).
- * Counts only; never guest data.
+ * Widest range the public availability endpoint serves: the visitor
+ * booking horizon is 365 nights from today, and 366 leaves one night of
+ * slack for a check-in on the horizon's last day. The cap bounds the
+ * response (categories x nights) and the query below.
  */
+export const PUBLIC_AVAILABILITY_MAX_NIGHTS = 366;
+
+/**
+ * One set-based availability query for one category or for every active
+ * category at once. Per night: active in-service physical rooms minus
+ * blocking reservations, minus unexpired active holds, minus distinct
+ * sellable rooms closed by inventory blocks, plus the overlap correction
+ * for a room that is both blocked and assigned to a blocking reservation
+ * (consumed once, not twice; assert_available rule). Counts only; never
+ * guest data.
+ *
+ * Each source table is scanned once for rows overlapping the requested
+ * window and joined to the generated nights, instead of correlated
+ * subqueries per night per category, so a 366-night public read stays one
+ * bounded query. `publicOnly` restricts to active categories (optionally
+ * one of them, capped like the other public projections); without it the
+ * single named category is reported even if inactive or unknown, which
+ * internal callers (quote, holds, reschedule) rely on. The exclude options
+ * drop one hold and/or one reservation from the counts for those callers.
+ */
+async function availabilityRows(
+  db: DbLike,
+  input: {
+    categoryId: string | null;
+    from: string;
+    to: string;
+    publicOnly: boolean;
+    categoryLimit: number;
+    excludeHoldId?: string | undefined;
+    excludeReservationId?: string | undefined;
+  },
+): Promise<Array<{ category_id: string; date: string; available: number }>> {
+  const result = await db.query<{ category_id: string; date: string; available: number }>(
+    `WITH nights AS (
+       SELECT generate_series($2::date, $3::date - 1, interval '1 day')::date AS night
+     ),
+     categories AS (
+       SELECT id, sort_order FROM (
+         SELECT id, sort_order FROM room_categories
+          WHERE $6::boolean AND active = true
+            AND ($1::text IS NULL OR id = $1)
+          ORDER BY sort_order, id
+          LIMIT $7
+       ) active_categories
+       UNION ALL
+       SELECT $1::text, 0 WHERE NOT $6::boolean
+     ),
+     sellable AS (
+       SELECT pr.id, pr.category_id FROM physical_rooms pr
+         JOIN categories c ON c.id = pr.category_id
+        WHERE pr.active = true AND pr.status = 'in_service'
+     ),
+     sellable_counts AS (
+       SELECT category_id, count(*)::integer AS rooms FROM sellable GROUP BY category_id
+     ),
+     reservation_nights AS (
+       SELECT r.category_id, n.night, sum(r.rooms)::integer AS rooms
+         FROM reservations r
+         JOIN categories c ON c.id = r.category_id
+         JOIN nights n ON r.check_in <= n.night AND r.check_out > n.night
+        WHERE r.status IN ('pending', 'awaiting_payment', 'confirmed')
+          AND r.check_in < $3::date AND r.check_out > $2::date
+          AND r.id IS DISTINCT FROM $5
+        GROUP BY r.category_id, n.night
+     ),
+     hold_nights AS (
+       SELECT h.category_id, n.night, sum(h.rooms)::integer AS rooms
+         FROM inventory_holds h
+         JOIN categories c ON c.id = h.category_id
+         JOIN nights n ON h.check_in <= n.night AND h.check_out > n.night
+        WHERE h.status = 'active' AND h.expires_at > now()
+          AND h.check_in < $3::date AND h.check_out > $2::date
+          AND h.id IS DISTINCT FROM $4::uuid
+        GROUP BY h.category_id, n.night
+     ),
+     blocked_nights AS (
+       SELECT s.category_id, n.night, count(DISTINCT b.room_id)::integer AS rooms
+         FROM inventory_blocks b
+         JOIN sellable s ON s.id = b.room_id
+         JOIN nights n ON b.start_date <= n.night AND b.end_date > n.night
+        WHERE b.start_date < $3::date AND b.end_date > $2::date
+        GROUP BY s.category_id, n.night
+     ),
+     overlap_nights AS (
+       SELECT r.category_id, n.night, count(DISTINCT r.room_id)::integer AS rooms
+         FROM reservations r
+         JOIN categories c ON c.id = r.category_id
+         JOIN inventory_blocks b ON b.room_id = r.room_id
+         JOIN nights n ON r.check_in <= n.night AND r.check_out > n.night
+                      AND b.start_date <= n.night AND b.end_date > n.night
+        WHERE r.room_id IS NOT NULL
+          AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
+          AND r.check_in < $3::date AND r.check_out > $2::date
+          AND b.start_date < $3::date AND b.end_date > $2::date
+          AND r.id IS DISTINCT FROM $5
+        GROUP BY r.category_id, n.night
+     )
+     SELECT c.id AS category_id, n.night::text AS date,
+            GREATEST(0,
+              COALESCE(sc.rooms, 0)
+              - COALESCE(rn.rooms, 0)
+              - COALESCE(hn.rooms, 0)
+              - COALESCE(bn.rooms, 0)
+              + COALESCE(ov.rooms, 0)
+            )::integer AS available
+       FROM categories c
+       CROSS JOIN nights n
+       LEFT JOIN sellable_counts sc ON sc.category_id = c.id
+       LEFT JOIN reservation_nights rn ON rn.category_id = c.id AND rn.night = n.night
+       LEFT JOIN hold_nights hn ON hn.category_id = c.id AND hn.night = n.night
+       LEFT JOIN blocked_nights bn ON bn.category_id = c.id AND bn.night = n.night
+       LEFT JOIN overlap_nights ov ON ov.category_id = c.id AND ov.night = n.night
+      ORDER BY c.sort_order, c.id, n.night`,
+    [
+      input.categoryId,
+      input.from,
+      input.to,
+      input.excludeHoldId ?? null,
+      input.excludeReservationId ?? null,
+      input.publicOnly,
+      input.categoryLimit,
+    ],
+  );
+  return result.rows;
+}
+
+/** Per-night sellable rooms for one category (see availabilityRows). */
 export async function categoryAvailability(
   db: DbLike,
   categoryId: string,
@@ -349,48 +480,45 @@ export async function categoryAvailability(
   checkOut: string,
   options: { excludeHoldId?: string; excludeReservationId?: string } = {},
 ): Promise<NightAvailability[]> {
-  const result = await db.query<{ date: string; available: number }>(
-    `WITH nights AS (
-       SELECT generate_series($2::date, $3::date - 1, interval '1 day')::date AS night
-     ),
-     sellable AS (
-       SELECT id FROM physical_rooms
-        WHERE category_id = $1 AND active = true AND status = 'in_service'
-     )
-     SELECT n.night::text AS date,
-            GREATEST(0,
-              (SELECT count(*) FROM sellable)
-              - COALESCE((SELECT sum(r.rooms) FROM reservations r
-                           WHERE r.category_id = $1
-                             AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
-                             AND r.check_in <= n.night AND r.check_out > n.night
-                             AND r.id IS DISTINCT FROM $5), 0)
-              - COALESCE((SELECT sum(h.rooms) FROM inventory_holds h
-                           WHERE h.category_id = $1 AND h.status = 'active'
-                             AND h.expires_at > now()
-                             AND h.check_in <= n.night AND h.check_out > n.night
-                             AND h.id IS DISTINCT FROM $4::uuid), 0)
-              - (SELECT count(DISTINCT b.room_id) FROM inventory_blocks b
-                   JOIN sellable s ON s.id = b.room_id
-                  WHERE b.start_date <= n.night AND b.end_date > n.night)
-              + (SELECT count(DISTINCT r.room_id) FROM reservations r
-                   JOIN inventory_blocks b ON b.room_id = r.room_id
-                    AND b.start_date <= n.night AND b.end_date > n.night
-                  WHERE r.category_id = $1 AND r.room_id IS NOT NULL
-                    AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
-                    AND r.check_in <= n.night AND r.check_out > n.night
-                    AND r.id IS DISTINCT FROM $5)
-            )::integer AS available
-       FROM nights n ORDER BY n.night`,
-    [
-      categoryId,
-      checkIn,
-      checkOut,
-      options.excludeHoldId ?? null,
-      options.excludeReservationId ?? null,
-    ],
-  );
-  return result.rows.map((row) => ({ date: row.date, availableRooms: row.available }));
+  const rows = await availabilityRows(db, {
+    categoryId,
+    from: checkIn,
+    to: checkOut,
+    publicOnly: false,
+    categoryLimit: 1,
+    excludeHoldId: options.excludeHoldId,
+    excludeReservationId: options.excludeReservationId,
+  });
+  return rows.map((row) => ({ date: row.date, availableRooms: row.available }));
+}
+
+/**
+ * Per-night sellable rooms for every active category (or one active
+ * category) in a single query, for the public availability endpoint.
+ * `categoryLimit` bounds the all-categories response the same way the
+ * other public projections are bounded.
+ */
+export async function publicAvailability(
+  db: DbLike,
+  from: string,
+  to: string,
+  categoryId: string | null,
+  categoryLimit: number,
+): Promise<CategoryAvailability[]> {
+  const rows = await availabilityRows(db, {
+    categoryId,
+    from,
+    to,
+    publicOnly: true,
+    categoryLimit,
+  });
+  const byCategory = new Map<string, NightAvailability[]>();
+  for (const row of rows) {
+    const nights = byCategory.get(row.category_id) ?? [];
+    nights.push({ date: row.date, availableRooms: row.available });
+    byCategory.set(row.category_id, nights);
+  }
+  return [...byCategory.entries()].map(([id, nights]) => ({ categoryId: id, nights }));
 }
 
 /** Minimum available rooms across the stay; the number that can still be sold. */

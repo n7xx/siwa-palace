@@ -27,13 +27,15 @@ import {
  * existing StoreData/BookingData shapes, so pages keep one model.
  *
  * Visitor availability comes from GET /api/public/availability
- * (per-night sellable counts, 92-night window). The engine model needs
- * physical rooms plus occupancy, so rooms are synthesized at the
- * window's maximum sellable count and each night's shortfall becomes
- * an anonymous occupancy stub: category availability is then exact
- * inside the window. Beyond 92 nights availability may overstate when
- * a long booking covers the whole window; the server re-checks every
- * quote/creation, so a booking can never be sold on stale counts.
+ * (per-night sellable counts, 365-night window matching the engine's
+ * booking horizon). The engine model needs physical rooms plus
+ * occupancy, so rooms are synthesized at the window's maximum sellable
+ * count and each night's shortfall becomes an anonymous occupancy stub:
+ * category availability is then exact for every night in the window,
+ * including nights after a long booking that covers the first months.
+ * Beyond the 365-night window availability may overstate; the server
+ * re-checks every quote/creation, so a booking can never be sold on
+ * stale counts.
  */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -314,7 +316,7 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
     return fetchApiStaffBookingData(base, admin);
   }
   const today = new Date().toISOString().slice(0, 10);
-  const windowEnd = new Date(Date.now() + 92 * 86_400_000).toISOString().slice(0, 10);
+  const windowEnd = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
   const availability = await apiPublicAvailability(today, windowEnd).catch(() => []);
   const availabilityByCategory = new Map(availability.map((entry) => [entry.categoryId, entry]));
   for (const categoryRow of categoryRows) {

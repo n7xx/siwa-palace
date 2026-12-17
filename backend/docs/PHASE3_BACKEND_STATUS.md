@@ -73,7 +73,7 @@ owner gates still apply.
   `guest_cancel_reservation`, `assert_available`, and the pricing engine):
   `POST /api/public/quote` (server pricing incl. seasonal rates, tax,
   service fee, deposit; sellable count), `GET /api/public/availability`
-  (per-night counts only, 92-night cap), `POST /api/public/holds` +
+  (per-night counts only, 366-night cap), `POST /api/public/holds` +
   release (captcha, rate limits, price frozen for `hold_minutes`, hashed
   token), `POST /api/public/reservations` (direct with single-use captcha
   or hold conversion; always pending, session-linked guest only),

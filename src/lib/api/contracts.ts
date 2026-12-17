@@ -525,7 +525,7 @@ export interface ApiCategoryAvailability {
   nights: Array<{ date: string; available: number }>;
 }
 
-/** Per-night sellable counts per active category (range capped at 92 nights). */
+/** Per-night sellable counts per active category (range capped at 366 nights). */
 export async function apiPublicAvailability(
   from: string,
   to: string,

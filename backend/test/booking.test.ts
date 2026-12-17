@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
-import { addDays, todayUtc } from "../src/booking.js";
+import { addDays, categoryAvailability, todayUtc } from "../src/booking.js";
 import { runMigrations } from "../src/db/index.js";
 
 /**
@@ -291,7 +291,9 @@ test("quote prices from DB rows and availability counts blocks", async () => {
   r = await req("GET", `/api/public/availability?from=${day(30)}&to=${day(30)}`, { origin: null });
   assert.equal(r.status, 400);
   r = await req("GET", `/api/public/availability?from=${day(0)}&to=${day(200)}`, { origin: null });
-  assert.equal(r.status, 400, "range is capped");
+  assert.equal(r.status, 200, "ranges beyond the old 92-night cap are served");
+  r = await req("GET", `/api/public/availability?from=${day(0)}&to=${day(367)}`, { origin: null });
+  assert.equal(r.status, 400, "range is capped at 366 nights");
 
   // Validation and unavailable projections.
   r = await req("POST", "/api/public/quote", { body: stay(30, 1) });
@@ -311,6 +313,147 @@ test("quote prices from DB rows and availability counts blocks", async () => {
     body: { ...stay(30, 3), price: { totalMinor: 1 } },
   });
   assert.equal(r.status, 400, "client price injection rejected");
+});
+
+test("availability is exact across the 365-night horizon", async () => {
+  // Dedicated category: 3 sellable rooms, one room of bookings chained
+  // across the first 150 nights (each stay respects the 60-night cap), so
+  // availability after day 92 must still reflect the long occupation.
+  const holdId = randomUUID();
+  try {
+    await built.pool.query(
+      `INSERT INTO room_categories (id, name, max_occupancy, active)
+       VALUES ('cat-horizon', '{"en":"Horizon"}', 2, true)`,
+    );
+    await built.pool.query(
+      `INSERT INTO physical_rooms (id, category_id, label, status, active) VALUES
+         ('room-h1', 'cat-horizon', 'H1', 'in_service', true),
+         ('room-h2', 'cat-horizon', 'H2', 'in_service', true),
+         ('room-h3', 'cat-horizon', 'H3', 'in_service', true),
+         ('room-h-maint', 'cat-horizon', 'HM', 'maintenance', true)`,
+    );
+    await built.pool.query(
+      `INSERT INTO rate_plans
+         (id, category_id, name, nightly_rate_minor, cancellation, payment,
+          deposit_percent, min_nights, max_nights, seasonal_rates, active)
+       VALUES ('plan-horizon', 'cat-horizon', '{"en":"Flex"}', 100000, 'flexible',
+               'pay_at_property', 0, 1, 60, '[]', true)`,
+    );
+    const reservation = (
+      id: string,
+      reference: string,
+      from: number,
+      to: number,
+      roomId: string | null,
+    ) =>
+      built.pool.query(
+        `INSERT INTO reservations (id, reference, category_id, room_id, rate_plan_id,
+           check_in, check_out, nights, rooms, adults, guest_name, guest_email,
+           status, price, rate_plan_snapshot)
+         VALUES ($1, $2, 'cat-horizon', $3, 'plan-horizon', $4, $5, $6, 1, 2,
+                 'Horizon Guest', 'horizon@siwa.test', 'confirmed', '{}', '{}')`,
+        [id, reference, roomId, day(from), day(to), to - from],
+      );
+    await reservation("res-horizon-1", "SP-HZN001", 0, 60, null);
+    await reservation("res-horizon-2", "SP-HZN002", 60, 120, null);
+    await reservation("res-horizon-3", "SP-HZN003", 120, 150, null);
+    // Assigned to room-h1 on night 130, which is also blocked that night:
+    // the overlap correction must consume that room only once.
+    await reservation("res-horizon-assigned", "SP-HZN004", 130, 131, "room-h1");
+    await built.pool.query(
+      `INSERT INTO inventory_blocks (room_id, start_date, end_date, reason) VALUES
+         ('room-h2', $1, $2, 'synthetic block'),
+         ('room-h1', $3, $4, 'synthetic overlap block')`,
+      [day(110), day(111), day(130), day(131)],
+    );
+    const hold = (id: string, tokenChar: string, expires: string) =>
+      built.pool.query(
+        `INSERT INTO inventory_holds (id, category_id, rate_plan_id, check_in,
+           check_out, nights, rooms, adults, guest_email, status, token_hash,
+           client_request_id, request_fingerprint, price, rate_plan_snapshot,
+           expires_at)
+         VALUES ($1, 'cat-horizon', 'plan-horizon', $2, $3, 1, 1, 2,
+                 'horizon@siwa.test', 'active', $4, $5, $6, '{}', '{}', $7)`,
+        [id, day(100), day(101), tokenChar.repeat(64), randomUUID(), tokenChar.repeat(64), expires],
+      );
+    // Live hold on night 100 counts; the expired one on the same night
+    // must not.
+    await hold(holdId, "a", new Date(Date.now() + 30 * 60_000).toISOString());
+    await hold(randomUUID(), "b", new Date(Date.now() - 30 * 60_000).toISOString());
+
+    // Boundary: 366 nights accepted, 367 rejected as range_too_long.
+    let r = await req(
+      "GET",
+      `/api/public/availability?from=${day(0)}&to=${day(366)}&categoryId=cat-horizon`,
+      { origin: null },
+    );
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const nights = r.json.availability[0].nights as Array<{
+      date: string;
+      availableRooms: number;
+    }>;
+    assert.equal(nights.length, 366);
+    assert.equal(nights[0]?.date, day(0));
+    assert.equal(nights[365]?.date, day(365));
+    const at = (offset: number) => nights[offset]?.availableRooms;
+    assert.equal(at(50), 2, "3 sellable minus the long booking");
+    assert.equal(at(100), 1, "long booking plus live hold; expired hold ignored");
+    assert.equal(at(101), 2, "hold released after its night");
+    assert.equal(at(110), 1, "long booking plus blocked room");
+    assert.equal(at(130), 1, "assigned reservation and its block consume one room");
+    assert.equal(at(149), 2, "still reduced after day 92 until the booking ends");
+    assert.equal(at(150), 3, "full inventory again after checkout");
+    assert.equal(at(365), 3);
+
+    r = await req(
+      "GET",
+      `/api/public/availability?from=${day(0)}&to=${day(367)}&categoryId=cat-horizon`,
+      { origin: null },
+    );
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error, "invalid_availability_range");
+    assert.deepEqual(r.json.fields, [{ path: "to", code: "range_too_long" }]);
+
+    // All-categories read in one response: active categories only.
+    r = await req("GET", `/api/public/availability?from=${day(100)}&to=${day(101)}`, {
+      origin: null,
+    });
+    assert.equal(r.status, 200);
+    const ids = r.json.availability.map((entry: { categoryId: string }) => entry.categoryId);
+    assert.ok(ids.includes("cat-horizon") && ids.includes("cat-book"));
+    assert.ok(!ids.includes("cat-off"), "inactive categories stay hidden");
+    const horizon = r.json.availability.find(
+      (entry: { categoryId: string }) => entry.categoryId === "cat-horizon",
+    );
+    assert.equal(horizon?.nights[0]?.availableRooms, 1);
+
+    // Internal exclude options keep working for quote/hold/reschedule.
+    const excludingHold = await categoryAvailability(
+      built.pool,
+      "cat-horizon",
+      day(100),
+      day(101),
+      {
+        excludeHoldId: holdId,
+      },
+    );
+    assert.equal(excludingHold[0]?.availableRooms, 2);
+    const excludingReservation = await categoryAvailability(
+      built.pool,
+      "cat-horizon",
+      day(100),
+      day(101),
+      { excludeReservationId: "res-horizon-2" },
+    );
+    assert.equal(excludingReservation[0]?.availableRooms, 2);
+  } finally {
+    await built.pool.query(`DELETE FROM inventory_holds WHERE category_id = 'cat-horizon'`);
+    await built.pool.query(`DELETE FROM inventory_blocks WHERE room_id IN ('room-h1', 'room-h2')`);
+    await built.pool.query(`DELETE FROM reservations WHERE category_id = 'cat-horizon'`);
+    await built.pool.query(`DELETE FROM physical_rooms WHERE category_id = 'cat-horizon'`);
+    await built.pool.query(`DELETE FROM rate_plans WHERE category_id = 'cat-horizon'`);
+    await built.pool.query(`DELETE FROM room_categories WHERE id = 'cat-horizon'`);
+  }
 });
 
 test("holds block inventory, replay idempotently, and release", async () => {
