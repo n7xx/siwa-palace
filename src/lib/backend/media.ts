@@ -1,4 +1,4 @@
-import { supabase } from "./supabase-client";
+import { loadLegacySupabase } from "./supabase-config";
 import { independentApiEnabled } from "@/lib/api/config";
 
 export const MEDIA_BUCKET = "site-media";
@@ -35,6 +35,7 @@ export async function uploadSiteMedia(file: File): Promise<string> {
       ?.toLowerCase()
       .replace(/[^a-z0-9]/g, "") || "bin";
   const path = `gallery/${crypto.randomUUID()}.${ext}`;
+  const supabase = await loadLegacySupabase();
   const up = await supabase.storage
     .from(MEDIA_BUCKET)
     .upload(path, file, { contentType: file.type, upsert: false });
