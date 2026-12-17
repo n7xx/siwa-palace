@@ -4,12 +4,7 @@ import type { StoreData } from "./types";
 import { useBooking, saveErrorMessage } from "./booking/db";
 import { applySiteChanges, connectedSiteData } from "./dashboard-data";
 import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
-import {
-  backendErrorKey,
-  defaultSiteSettings,
-  fetchSiteData,
-  persistSiteDiff,
-} from "@/lib/backend/booking-repo";
+import { backendErrorKey, defaultSiteSettings } from "@/lib/site-defaults";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -57,6 +52,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setData(publicData);
         }
       } else if (isSupabaseConfigured) {
+        // Legacy repository loads only on the legacy path, never for
+        // independent-API visitors.
+        const { fetchSiteData } = await import("@/lib/backend/booking-repo");
         setData(await fetchSiteData(await loadLegacySupabase()));
       }
       // Legacy mode without a configured project: keep the empty
@@ -97,7 +95,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (independentApiEnabled()) {
           const { persistApiSiteDiff } = await import("@/lib/api/admin-data");
           await persistApiSiteDiff(previous, next);
-        } else await persistSiteDiff(await loadLegacySupabase(), previous, next);
+        } else {
+          const { persistSiteDiff } = await import("@/lib/backend/booking-repo");
+          await persistSiteDiff(await loadLegacySupabase(), previous, next);
+        }
         await refresh();
         return true;
       } catch (e) {

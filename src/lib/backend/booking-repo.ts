@@ -22,6 +22,9 @@ import {
   normalizeLegacyMediaUrl,
   PLACEHOLDER_CAPTION,
 } from "@/lib/legacy-media";
+import { defaultSiteSettings } from "@/lib/site-defaults";
+
+export { backendErrorKey, defaultSiteSettings } from "@/lib/site-defaults";
 
 type DB = SupabaseClient<Database>;
 type Tables = Database["public"]["Tables"];
@@ -491,19 +494,6 @@ const fromGallery = (g: GalleryItem) => ({
   is_placeholder: g.isPlaceholder,
 });
 
-export function defaultSiteSettings(): Settings {
-  return {
-    demoRates: { EGP: 1, USD: 0, EUR: 0, GBP: 0 },
-    taxPercent: 0,
-    depositPercent: 0,
-    childrenEnabled: true,
-    maxOccupancyPerRoom: 3,
-    contact: { phone: "", email: "", address: "", mapUrl: "" },
-    checkInTime: "14:00",
-    checkOutTime: "12:00",
-    cancellationPolicy: l7({}),
-  };
-}
 const toSettings = (s: Row<"site_settings"> | null): Settings => {
   const d = defaultSiteSettings();
   if (!s) return d;
@@ -610,29 +600,4 @@ export async function persistSiteDiff(db: DB, before: StoreData, after: StoreDat
     before.settings.contact.mapUrl !== after.settings.contact.mapUrl
   )
     must(await db.from("site_settings").upsert(fromSettings(after.settings)), "Site settings");
-}
-
-/** Turns database refusals into short, translatable reasons. */
-export function backendErrorKey(error: unknown): string {
-  const m = error instanceof Error ? error.message : String(error);
-  for (const k of [
-    "invalid_status_transition",
-    "refund_exceeds_payment",
-    "invalid_refund_source",
-    "payment_immutable",
-    "gateway_only",
-    "room_category_mismatch",
-    "room_blocked",
-    "overlapping_seasons",
-    "invalid_seasons",
-    "physical_rooms_label_unique",
-    "rate_plans_nights_order",
-    "reservations_no_double_room",
-    "assignee_not_staff",
-    "last_admin",
-    "violates foreign key",
-    "row-level security",
-  ])
-    if (m.includes(k)) return k;
-  return "unknown";
 }

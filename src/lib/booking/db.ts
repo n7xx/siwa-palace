@@ -15,7 +15,7 @@ import {
   isSupabaseConfigured,
   loadLegacySupabase,
 } from "@/lib/backend/supabase-config";
-import { backendErrorKey, fetchBookingData, persistBookingDiff } from "@/lib/backend/booking-repo";
+import { backendErrorKey } from "@/lib/site-defaults";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useTableChanges } from "@/lib/backend/realtime";
@@ -73,9 +73,13 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         // initializing (or console-erroring from) the legacy client.
         throw new BackendNotConfiguredError();
       }
+      // Legacy repository loads only on the legacy path, never for
+      // independent-API visitors.
       const next = independentApiEnabled()
         ? await fetchApiBookingData(staff, admin)
-        : await fetchBookingData(await loadLegacySupabase(), staff);
+        : await (
+            await import("@/lib/backend/booking-repo")
+          ).fetchBookingData(await loadLegacySupabase(), staff);
       setData(next);
       setError(null);
     } catch (e) {
@@ -128,6 +132,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
           const { persistApiBookingDiff } = await import("@/lib/api/admin-data");
           await persistApiBookingDiff(before, next);
         } else {
+          const { persistBookingDiff } = await import("@/lib/backend/booking-repo");
           await persistBookingDiff(await loadLegacySupabase(), before, next);
         }
         await refresh();
