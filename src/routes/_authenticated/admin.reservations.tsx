@@ -47,7 +47,6 @@ import {
   statusTone,
 } from "@/components/admin/DashboardUI";
 import { BellRing, CalendarDays, CheckCircle2, Download, Plus, Search, Wallet } from "lucide-react";
-import { independentApiEnabled } from "@/lib/api/config";
 import { apiListUsers, apiRescheduleAdminReservation } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
@@ -382,38 +381,32 @@ function ReservationDetail({
   }, [res.id, res.checkIn, res.checkOut]);
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   const runReschedule = async (confirm: boolean) => {
-    if (!independentApiEnabled()) {
-      setRsError(rc("server"));
-      return;
-    }
-    {
-      setBusy(true);
-      setRsError("");
-      try {
-        const r = await apiRescheduleAdminReservation(res.id, {
-          checkIn: newIn,
-          checkOut: newOut,
-          confirm,
-        });
-        const total = (price: unknown) =>
-          typeof price === "object" && price !== null && "totalMinor" in price
-            ? Number((price as { totalMinor: unknown }).totalMinor) || 0
-            : 0;
-        if (!confirm) {
-          if (!r.available) {
-            setPreview(null);
-            setRsError(rc("sold_out"));
-          } else setPreview({ old: total(r.oldPrice), next: total(r.newPrice) });
-        } else {
+    setBusy(true);
+    setRsError("");
+    try {
+      const r = await apiRescheduleAdminReservation(res.id, {
+        checkIn: newIn,
+        checkOut: newOut,
+        confirm,
+      });
+      const total = (price: unknown) =>
+        typeof price === "object" && price !== null && "totalMinor" in price
+          ? Number((price as { totalMinor: unknown }).totalMinor) || 0
+          : 0;
+      if (!confirm) {
+        if (!r.available) {
           setPreview(null);
-          await refresh();
-          show(o("rescheduled"));
-        }
-      } catch {
-        setRsError(rc("server"));
-      } finally {
-        setBusy(false);
+          setRsError(rc("sold_out"));
+        } else setPreview({ old: total(r.oldPrice), next: total(r.newPrice) });
+      } else {
+        setPreview(null);
+        await refresh();
+        show(o("rescheduled"));
       }
+    } catch {
+      setRsError(rc("server"));
+    } finally {
+      setBusy(false);
     }
   };
   const cat = data.categories.find((c) => c.id === res.categoryId);
@@ -823,7 +816,6 @@ function useTeam() {
     queryKey: ["team"],
     staleTime: 60_000,
     queryFn: async () => {
-      if (!independentApiEnabled()) return [];
       // /admin/users is admin-only; staff simply see no assignee list.
       const users = await apiListUsers().catch(() => []);
       return users

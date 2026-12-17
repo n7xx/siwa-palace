@@ -47,6 +47,13 @@ the backend replacement exists but the frontend has not cut over.
   are independent-API only; their Supabase branches were removed and
   `legacy-boundary.test.ts` guards against regrowth.
 
+- Admin users are independent-API only; their Supabase branches were
+  removed and `legacy-boundary.test.ts` guards against regrowth.
+
+- Admin reservations (team list and reschedule) are independent-API
+  only; their Supabase and legacy server-function branches were removed
+  and `legacy-boundary.test.ts` guards against regrowth.
+
 - Password reset (`routes/reset-password.tsx`) is independent-API
   only: the backend token flow is the sole path, the legacy hash
   recovery branch was removed, and `legacy-boundary.test.ts` guards
