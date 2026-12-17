@@ -778,7 +778,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 200);
   assert.ok(r.json.revoked >= 1);
   r = await req("GET", "/api/me", { cookie: staffCookie, origin: null });
-  assert.equal(r.status, 401, "revoked session denied immediately (no cookie cache)");
+  assert.equal(r.status, 200);
+  assert.equal(r.json.user, null, "revoked session denied immediately (no cookie cache)");
+  assert.deepEqual(r.json.roles, []);
   r = await req("POST", `/api/admin/users/${staffRow.rows[0].id}/revoke-sessions`, {
     cookie: adminCookie,
     headers: { "x-reauth-grant": grant },

@@ -52,8 +52,17 @@ export function optionalApiString(record: Record<string, unknown>, key: string):
 }
 
 /** Validate a /api/me payload (also used for SSR identity seeding). */
-export function parseApiMe(value: unknown): ApiMe {
-  if (!isApiRecord(value) || !isApiRecord(value["user"])) throw invalidApiResponse();
+export function parseApiMe(value: unknown): ApiMe | null {
+  if (!isApiRecord(value)) throw invalidApiResponse();
+  // Anonymous session probe: 200 with a null user, empty roles/providers.
+  if (value["user"] === null) {
+    const rolesRaw = value["roles"];
+    const providersRaw = value["providers"];
+    if (!Array.isArray(rolesRaw) || rolesRaw.length !== 0) throw invalidApiResponse();
+    if (!Array.isArray(providersRaw) || providersRaw.length !== 0) throw invalidApiResponse();
+    return null;
+  }
+  if (!isApiRecord(value["user"])) throw invalidApiResponse();
   const user = value["user"];
   const rolesRaw = value["roles"];
   const providersRaw = value["providers"];
