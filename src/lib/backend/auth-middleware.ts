@@ -8,6 +8,6 @@ export { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * the request, so there is no bearer token to attach and the legacy
  * client is never loaded here.
  */
-export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
-  async ({ next }) => next({ headers: {} }),
+export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(async ({ next }) =>
+  next({ headers: {} }),
 );
