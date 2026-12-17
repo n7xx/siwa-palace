@@ -588,7 +588,8 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           {c("footer.imagery")}
         </p>
         <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
-          {[...new Set([...EDITORIAL_CREDITS, ...ROOM_REFERENCE_CREDITS])].join(" · ")}. Resized and converted to WebP.
+          {[...new Set([...EDITORIAL_CREDITS, ...ROOM_REFERENCE_CREDITS])].join(" · ")}. Resized and
+          converted to WebP.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>
