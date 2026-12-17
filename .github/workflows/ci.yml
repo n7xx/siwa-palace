@@ -49,3 +49,51 @@ jobs:
 
       - name: Build
         run: bun run build
+
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: siwa_test
+          POSTGRES_PASSWORD: siwa_test_only
+          POSTGRES_DB: siwa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U siwa_test -d siwa_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgres://siwa_test:siwa_test_only@localhost:5432/siwa_test
+      TEST_BOOKING_DATABASE_URL: postgres://siwa_test:siwa_test_only@localhost:5432/siwa_booking_test
+      TEST_PG_BIN: /usr/lib/postgresql/18/bin
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install backend dependencies
+        run: npm ci
+      - name: Backend typecheck
+        run: npm run typecheck
+      - name: Backend build
+        run: npm run build
+      - name: Install PostgreSQL 18 binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18
+          PGPASSWORD=siwa_test_only /usr/lib/postgresql/18/bin/createdb -h localhost -U siwa_test siwa_booking_test
+      - name: Backend tests
+        run: npm test
