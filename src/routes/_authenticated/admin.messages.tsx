@@ -9,7 +9,11 @@ import { ConfirmDialog, btnOutline, btnDanger, useToast, Toast } from "@/compone
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiListAllContactMessages, apiSetContactMessageStatus } from "@/lib/api/contracts";
+import {
+  apiDeleteContactMessage,
+  apiListAllContactMessages,
+  apiSetContactMessageStatus,
+} from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
   head: () => ({
@@ -83,11 +87,18 @@ function MessagesPage() {
   };
   const remove = async (id: string) => {
     setConfirmDelete(null);
-    const { error } = await supabase.from("contact_messages").delete().eq("id", id);
-    if (error) show(o("failedSave"));
-    else {
+    try {
+      if (independentApiEnabled()) {
+        await apiDeleteContactMessage(id);
+      } else {
+        const { error } = await supabase.from("contact_messages").delete().eq("id", id);
+        if (error) throw error;
+      }
       setOpen(null);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
+      await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
+    } catch {
+      show(o("failedSave"));
     }
   };
   const expand = (id: string, status: string) => {
@@ -192,16 +203,13 @@ function MessagesPage() {
                       {o("msg_new")}
                     </Button>
                   )}
-                  {/* No delete endpoint on the independent backend yet; archive instead. */}
-                  {!independentApiEnabled() && (
-                    <Button
-                      variant="ghost"
-                      className={btnDanger}
-                      onClick={() => setConfirmDelete(m.id)}
-                    >
-                      {o("remove")}
-                    </Button>
-                  )}
+                  <Button
+                    variant="ghost"
+                    className={btnDanger}
+                    onClick={() => setConfirmDelete(m.id)}
+                  >
+                    {o("remove")}
+                  </Button>
                 </div>
               </div>
             )}

@@ -691,6 +691,12 @@ export async function apiSetContactMessageStatus(
   });
 }
 
+export async function apiDeleteContactMessage(id: string): Promise<void> {
+  await apiJson<unknown>(`/admin/contact-messages/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
 export type ApiInvitationDelivery =
   { status: "sent" } | { status: "manual"; reason: "not_configured" | "send_failed" };
 
