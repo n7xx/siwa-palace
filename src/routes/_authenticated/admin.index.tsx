@@ -115,24 +115,24 @@ function AdminOverview() {
     (c) => c.active && bookingVisibilityIssues(bk, c.id).length > 0,
   );
   const forecast = useMemo(() => occupancyForecast(bk, today, 14), [bk, today]);
-  const newMessages =
-    useQuery({
-      queryKey: ["contact-messages-new-count"],
-      queryFn: async () => {
-        if (independentApiEnabled()) {
-          const dashboard = await apiDashboard();
-          return dashboard.counts["new_messages"] ?? 0;
-        }
-        const r = await (
-          await loadLegacySupabase()
-        )
-          .from("contact_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "new");
-        if (r.error) throw r.error;
-        return r.count ?? 0;
-      },
-    }).data ?? 0;
+  const newMessagesQuery = useQuery({
+    queryKey: ["contact-messages-new-count"],
+    queryFn: async () => {
+      if (independentApiEnabled()) {
+        const dashboard = await apiDashboard();
+        return dashboard.counts["new_messages"] ?? 0;
+      }
+      const r = await (
+        await loadLegacySupabase()
+      )
+        .from("contact_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "new");
+      if (r.error) throw r.error;
+      return r.count ?? 0;
+    },
+  });
+  const newMessages = newMessagesQuery.data ?? 0;
   const recent = [...bk.reservations]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
@@ -299,7 +299,21 @@ function AdminOverview() {
         </Panel>
 
         <Panel title={dc("needsAttention")} icon={BellRing} bodyClassName="p-2">
-          {attention.length === 0 ? (
+          {newMessagesQuery.isError ? (
+            <div className="px-3 py-6 text-center">
+              <p className="text-sm text-muted-foreground" role="alert">
+                {dc("loadError")}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => void newMessagesQuery.refetch()}
+              >
+                {o("retry")}
+              </Button>
+            </div>
+          ) : attention.length === 0 ? (
             <EmptyState icon={CheckCircle2} title={dc("allClear")} />
           ) : (
             <ul>

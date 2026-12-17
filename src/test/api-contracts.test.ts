@@ -6,6 +6,7 @@ import {
   apiAcceptInvitation,
   apiBootstrapClaim,
   apiCreateInvitation,
+  apiDashboard,
   apiDeleteContactMessage,
   apiLinkSocialUrl,
   apiListAllAdminReservations,
@@ -112,6 +113,23 @@ describe("auth contracts", () => {
         "https://hotel.example/auth/callback?error=provider",
       ),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("apiDashboard", () => {
+  it("parses counts and the Cairo business date, dropping a malformed date", async () => {
+    mockFetch(() =>
+      Response.json({
+        businessDate: "2026-12-17",
+        counts: { pending_reservations: 2, new_messages: "3" },
+      }),
+    );
+    await expect(apiDashboard()).resolves.toEqual({
+      businessDate: "2026-12-17",
+      counts: { pending_reservations: 2, new_messages: 3 },
+    });
+    mockFetch(() => Response.json({ businessDate: "yesterday", counts: {} }));
+    await expect(apiDashboard()).resolves.toEqual({ counts: {} });
   });
 });
 

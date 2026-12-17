@@ -1030,6 +1030,8 @@ export async function apiPatchAdminReservation(
 }
 
 export interface ApiDashboardCounts {
+  /** Hotel business date (Africa/Cairo) the counts were computed for. */
+  businessDate?: string;
   counts: Record<string, number>;
   adminCounts?: Record<string, number>;
 }
@@ -1040,6 +1042,10 @@ export async function apiDashboard(): Promise<ApiDashboardCounts> {
   const numbers = (row: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Number(v) || 0]));
   return {
+    ...(typeof value["businessDate"] === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value["businessDate"])
+      ? { businessDate: value["businessDate"] }
+      : {}),
     counts: numbers(value["counts"]),
     ...(isRecord(value["adminCounts"]) ? { adminCounts: numbers(value["adminCounts"]) } : {}),
   };
