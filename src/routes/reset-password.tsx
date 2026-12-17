@@ -1,17 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
-import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { minPasswordLength, passwordSchema } from "@/lib/auth-rules";
-import { isSupabaseConfigured, loadLegacySupabase } from "@/lib/backend/supabase-config";
-import { independentApiEnabled } from "@/lib/api/config";
 import { apiResetPassword } from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/reset-password")({
   // Independent backend reset links land here with ?token= after the
-  // backend callback; legacy recovery uses the URL hash instead.
+  // backend callback.
   validateSearch: (search: Record<string, unknown>): { token?: string } =>
     typeof search["token"] === "string" && search["token"].length <= 512
       ? { token: search["token"] }
@@ -32,29 +29,19 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPage() {
   const ac = useGuestCopy();
   const { token } = Route.useSearch();
-  const apiMode = independentApiEnabled();
-  const { recovering, user, loading } = useGuestAuth();
-  const [hashRecovery, setHashRecovery] = useState(false);
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    setHashRecovery(new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery");
-  }, []);
-  const valid = apiMode ? !!token : (recovering || hashRecovery) && !!user;
+  const valid = !!token;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (!apiMode && !isSupabaseConfigured) {
-      setError(ac("backendPending"));
-      return;
-    }
     if (
       !valid ||
       !passwordSchema.safeParse(password).success ||
-      (apiMode && password.length < minPasswordLength(apiMode)) ||
+      password.length < minPasswordLength(true) ||
       password !== repeat
     ) {
       setError(ac("invalid"));
@@ -62,13 +49,7 @@ function ResetPage() {
     }
     setBusy(true);
     try {
-      if (apiMode) {
-        await apiResetPassword(token!, password);
-      } else {
-        const supabase = await loadLegacySupabase();
-        const result = await supabase.auth.updateUser({ password });
-        if (result.error) throw result.error;
-      }
+      await apiResetPassword(token!, password);
       setSaved(true);
       setPassword("");
       setRepeat("");
@@ -83,32 +64,17 @@ function ResetPage() {
     <PageShell footerBookingCta={false}>
       <section className="mx-auto max-w-md px-5 py-16">
         <h1 className="font-display text-4xl">{ac("reset")}</h1>
-        {!apiMode && !isSupabaseConfigured && (
-          <p
-            role="status"
-            data-backend-pending
-            className="mt-6 rounded-md border border-border bg-muted/50 px-3 py-3 text-sm leading-relaxed text-muted-foreground"
-          >
-            {ac("backendPending")}
-          </p>
-        )}
         {saved ? (
           <>
             <p role="status" className="mt-6">
               {ac("passwordSaved")}
             </p>
             <Button asChild className="mt-6">
-              {apiMode ? (
-                <Link to="/auth" search={{ next: "/account" }}>
-                  {ac("signIn")}
-                </Link>
-              ) : (
-                <Link to="/account">{ac("account")}</Link>
-              )}
+              <Link to="/auth" search={{ next: "/account" }}>
+                {ac("signIn")}
+              </Link>
             </Button>
           </>
-        ) : !apiMode && loading ? (
-          <p className="mt-6">{ac("busy")}</p>
         ) : !valid ? (
           <>
             <p role="alert" className="mt-6 text-muted-foreground">
@@ -132,12 +98,10 @@ function ResetPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className={field}
                 required
-                minLength={minPasswordLength(apiMode)}
+                minLength={minPasswordLength(true)}
                 maxLength={128}
               />
-              <p className="mt-2 text-xs text-muted-foreground">
-                {ac(apiMode ? "passwordHint12" : "passwordHint")}
-              </p>
+              <p className="mt-2 text-xs text-muted-foreground">{ac("passwordHint12")}</p>
             </div>
             <div>
               <label htmlFor="reset-repeat">{ac("repeat")}</label>
