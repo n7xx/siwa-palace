@@ -71,9 +71,7 @@ export function AuthForm({
     setError("");
     const address = email.trim();
     const invalid: typeof fieldErrors = {
-      ...(mode === "signup" && (!name.trim() || name.trim().length > 120)
-        ? { name: true }
-        : {}),
+      ...(mode === "signup" && (!name.trim() || name.trim().length > 120) ? { name: true } : {}),
       ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? { email: true } : {}),
       ...(mode !== "forgot" &&
       (!passwordSchema.safeParse(password).success ||
