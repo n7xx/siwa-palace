@@ -388,6 +388,23 @@ test("load status classification counts 4xx as errors and validates thresholds",
   assert.throws(() => boundedNumber("2", 0.01, 0, 1, "X"), /between/);
 });
 
+test("restic retention prunes and groups by tags, not timestamped paths", () => {
+  const script = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "backup-restic.sh"),
+    "utf8",
+  );
+  const forget = script.split("\n").find((l) => l.includes("restic forget"));
+  assert.ok(forget, "backup-restic.sh must run restic forget");
+  // Without --prune, forget only drops snapshot references and the data
+  // stays. Without --group-by tags, the timestamped dump filename puts
+  // every snapshot in its own host+paths group and keep-daily/weekly
+  // retains all of them.
+  assert.match(forget, /--prune\b/);
+  assert.match(forget, /--group-by tags\b/);
+  assert.match(forget, /--keep-daily 30\b/);
+  assert.match(forget, /--keep-weekly 12\b/);
+});
+
 test("backup heartbeat alerts after 26 hours", () => {
   const now = Date.parse("2026-12-17T12:00:00Z");
   assert.equal(backupHeartbeatOk("2026-12-17T00:15:00Z", now), true);
