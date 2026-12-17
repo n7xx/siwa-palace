@@ -1,9 +1,11 @@
 import { useI18n } from "./i18n";
 import { localize, type SiteLang } from "@/lib/locales";
 import type { Lang } from "./types";
-import { englishDashboardData, tupleCopyFor } from "./tuple-copy";
+import { registerEnglishTuple, tupleCopyFor } from "./tuple-copy";
+import { dashboardData as englishDashboardData } from "./tuple-copy/en-dashboard";
 
 /** English dashboard copy; other locales load per language via tuple-copy. */
+registerEnglishTuple("dashboardData", englishDashboardData);
 export const dashboardText = englishDashboardData;
 export type DashboardKey = keyof typeof dashboardText;
 

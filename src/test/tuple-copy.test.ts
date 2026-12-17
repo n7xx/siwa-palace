@@ -5,10 +5,27 @@ import { dashboardCopyFor } from "@/lib/dashboard-copy";
 import { guestCopyFor } from "@/lib/guest-copy";
 import { listingCopyFor, listingRecord } from "@/lib/booking-listing-copy";
 import { reservationText } from "@/lib/booking/reservation-copy";
+import "@/lib/ops-copy";
+import "@/lib/exchange-copy";
 import { loadAllTupleCopy, loadTupleCopy, tupleCopyFor } from "@/lib/tuple-copy";
 import * as ar from "@/lib/tuple-copy/ar";
 import * as de from "@/lib/tuple-copy/de";
-import * as en from "@/lib/tuple-copy/en";
+import * as enCore from "@/lib/tuple-copy/en";
+import { dashboardData } from "@/lib/tuple-copy/en-dashboard";
+import { guestData } from "@/lib/tuple-copy/en-guest";
+import { opsData } from "@/lib/tuple-copy/en-ops";
+import { exchangeData } from "@/lib/tuple-copy/en-exchange";
+import { reservationData } from "@/lib/tuple-copy/en-reservation";
+import { listingData } from "@/lib/tuple-copy/en-listing";
+const en = {
+  ...enCore,
+  dashboardData,
+  guestData,
+  opsData,
+  exchangeData,
+  reservationData,
+  listingData,
+};
 import * as es from "@/lib/tuple-copy/es";
 import * as fr from "@/lib/tuple-copy/fr";
 import * as it_ from "@/lib/tuple-copy/it";
@@ -69,6 +86,8 @@ describe("per-locale tuple copy", () => {
     expect(dashboardCopyFor("ar", "workspace")).toBe(ar.dashboardData.workspace);
     expect(guestCopyFor("ar", "signIn")).toBe(ar.guestData.signIn);
     expect(tupleCopyFor("ar", "opsData", "newBooking")).toBe(ar.opsData.newBooking);
+    expect(tupleCopyFor("en", "opsData", "newBooking")).toBe(en.opsData.newBooking);
+    expect(tupleCopyFor("en", "exchangeData", "title")).toBe(en.exchangeData.title);
     expect(tupleCopyFor("ar", "exchangeData", "title")).toBe(ar.exchangeData.title);
     expect(reservationText("ar", "submit")).toBe(ar.reservationData.submit);
     expect(listingCopyFor("ar", "overview")).toBe(ar.listingData.overview);

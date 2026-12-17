@@ -1,11 +1,13 @@
 import { useI18n, pick } from "./i18n";
 import { isExtraLang, localize, type SiteLang } from "./locales";
 import type { Lang } from "./types";
-import { englishListingData, tupleCopyFor, tupleText } from "./tuple-copy";
+import { registerEnglishTuple, tupleCopyFor, tupleText } from "./tuple-copy";
+import { listingData as englishListingData } from "./tuple-copy/en-listing";
 
 const order: Lang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
 
 /** English listing copy; other locales load per language via tuple-copy. */
+registerEnglishTuple("listingData", englishListingData);
 export const listingCopy = englishListingData;
 export type ListingCopyKey = keyof typeof listingCopy;
 
