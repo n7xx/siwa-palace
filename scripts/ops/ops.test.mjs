@@ -184,6 +184,95 @@ test("restore drill refuses a non-drill database name", () => {
   assert.match(out, /DRY_RUN/);
 });
 
+test("restore RTO drill guards the target and tolerates restic ownership failure only with files present", () => {
+  const dir = mkdtempSync(join(tmpdir(), "siwa-rto-drill-"));
+  const bin = join(dir, "bin");
+  const work = join(dir, "backups");
+  mkdirSync(bin);
+  mkdirSync(work);
+  const calls = join(dir, "calls.log");
+  const stub = (name, body) => {
+    const f = join(bin, name);
+    writeFileSync(f, `#!/bin/sh\n${body}\n`);
+    chmodSync(f, 0o755);
+  };
+  // restic stub: restores the dump/fingerprint pair under --target
+  // unless RESTIC_FILES=0, and exits with RESTIC_EXIT so the lchown
+  // ownership-metadata failure proven live can be rehearsed.
+  stub(
+    "restic",
+    [
+      'target=""',
+      'while [ $# -gt 0 ]; do [ "$1" = "--target" ] && { shift; target="$1"; }; shift; done',
+      `printf 'restic target=%s\\n' "$target" >> "${calls}"`,
+      'if [ "${RESTIC_FILES:-1}" = "1" ]; then',
+      '  mkdir -p "$target/backups"',
+      '  printf dump > "$target/backups/siwa-20261217T000000Z.dump"',
+      '  printf fp > "$target/backups/siwa-20261217T000000Z.fingerprint.txt"',
+      "fi",
+      'exit "${RESTIC_EXIT:-0}"',
+    ].join("\n"),
+  );
+  stub("pg_restore", `printf 'pg_restore %s\\n' "$*" >> "${calls}"`);
+  stub("psql", `printf 'psql %s\\n' "$*" >> "${calls}"; printf '30\\n'`);
+  const fingerprint = join(dir, "fp.sh");
+  writeFileSync(
+    fingerprint,
+    `#!/bin/sh\nprintf 'fingerprint url=%s expected=%s\\n' "$FINGERPRINT_DATABASE_URL" "$EXPECTED_FILE" >> "${calls}"\n`,
+  );
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    BACKUP_WORK_DIR: work,
+    FINGERPRINT_SCRIPT: fingerprint,
+    PGPASSWORD: "test-secret-value",
+    RESTIC_PASSWORD: "test-secret-value",
+  };
+  const script = join(here, "restore-rto-drill.sh");
+  assert.ok(existsSync(script), "restore-rto-drill.sh must exist");
+  const run = (extra) =>
+    spawnSync("sh", [script], { env: { ...env, ...extra }, encoding: "utf8" });
+
+  // A non-drill target fails closed before restic is even called.
+  const refused = run({ DRILL_DATABASE: "siwa_production" });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stdout + refused.stderr, /_drill/);
+  assert.equal(existsSync(calls), false);
+
+  // Live caveat: restic exits 1 on lchown ownership metadata under
+  // cap_drop ALL although the files restored. With the dump and
+  // fingerprint verified present, the drill continues and passes.
+  const ok = run({ RESTIC_EXIT: "1", RESTIC_FILES: "1" });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /RESTORE_RTO_OK rto_seconds=\d+ tables=30/);
+  assert.match(ok.stdout, /lchown ownership-metadata failure/);
+  assert.doesNotMatch(ok.stdout + ok.stderr, /test-secret-value/);
+  const log = readFileSync(calls, "utf8");
+  assert.match(log, /pg_restore .*--no-owner --no-privileges --exit-on-error/);
+  assert.match(log, /pg_restore .*-d siwa_restore_drill /);
+  assert.match(
+    log,
+    /fingerprint url=postgres:\/\/siwa_backup@db:5432\/siwa_restore_drill expected=.*\.fingerprint\.txt/,
+  );
+  // Temp restore dir is cleaned up by default.
+  assert.deepEqual(readdirSync(work), []);
+
+  // The same nonzero restic exit with no files restored is a failure,
+  // never a tolerated pass, and nothing reaches pg_restore.
+  writeFileSync(calls, "");
+  const missing = run({ RESTIC_EXIT: "1", RESTIC_FILES: "0" });
+  assert.notEqual(missing.status, 0);
+  assert.doesNotMatch(missing.stdout, /RESTORE_RTO_OK/);
+  assert.doesNotMatch(readFileSync(calls, "utf8"), /pg_restore/);
+
+  // Text guards: drill-name suffix, fingerprint wiring, and no secret
+  // variable is ever expanded (so none can be echoed) by the script.
+  const src = readFileSync(script, "utf8");
+  assert.match(src, /\*_drill\|\*_restore_test/);
+  assert.match(src, /EXPECTED_FILE="\$fingerprint_file"/);
+  assert.doesNotMatch(src, /\$\{?(PGPASSWORD|RESTIC_PASSWORD|AWS_SECRET_ACCESS_KEY)/);
+});
+
 test("db fingerprint dry run connects to nothing and validates inputs", () => {
   // Fingerprint data owns stdout; the plan line is logged to stderr.
   const dry = spawnSync("sh", [join(here, "db-fingerprint.sh")], {
