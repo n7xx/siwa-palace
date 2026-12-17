@@ -500,7 +500,15 @@ test("backup service is a long-running daily loop with fingerprint in snapshot",
     assert.match(backup, /restart: unless-stopped/);
     assert.doesNotMatch(backup.split("\nnetworks:")[0], /profiles:/);
     assert.match(backup, /db-fingerprint\.sh:\/ops\/db-fingerprint\.sh:ro/);
+    // Storage is 0750/0640 node-owned on a read-only mount; the backup
+    // service needs DAC_READ_SEARCH or snapshots fail on /storage.
+    assert.match(backup, /cap_add:\s*\n\s*- DAC_READ_SEARCH/);
   }
+  assert.match(src, /timeout 3600 pg_dump/);
+  assert.match(src, /--lock-wait-timeout=60s/);
+  assert.match(src, /timeout 7200 restic backup/);
+  assert.match(src, /timeout 3600 restic forget/);
+  assert.match(src, /timeout 3600 restic check/);
 });
 
 test("backup heartbeat alerts after 26 hours", () => {

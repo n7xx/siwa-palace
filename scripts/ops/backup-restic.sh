@@ -12,6 +12,9 @@
 # container runs immediately when the heartbeat is missing or stale,
 # so a deploy can never silently skip a day.
 #
+# Every external step runs under `timeout` (busybox, in the alpine
+# image): a hung pg_dump/restic must fail so the hourly retry and the
+# 26h heartbeat alert can do their job instead of blocking forever.
 # BACKUP_RUN_ONCE=1 runs a single backup and exits (operator drills).
 # Directory overrides exist for stubbed tests; production uses defaults.
 set -eu
@@ -51,21 +54,22 @@ run_backup(){
   } > "$fingerprint.tmp" || { rm -f "$fingerprint.tmp"; return 1; }
   grep -q '^table=' "$fingerprint.tmp" || { rm -f "$fingerprint.tmp"; log "ERROR: fingerprint has no table lines"; return 1; }
   mv "$fingerprint.tmp" "$fingerprint" || return 1
-  pg_dump -h db -U siwa_backup -d "$POSTGRES_DB" -Fc -f "$dump.tmp" \
+  timeout 3600 pg_dump -h db -U siwa_backup -d "$POSTGRES_DB" -Fc \
+    --lock-wait-timeout=60s -f "$dump.tmp" \
     || { rm -f "$dump.tmp" "$fingerprint"; return 1; }
   mv "$dump.tmp" "$dump" || { rm -f "$fingerprint"; return 1; }
-  restic snapshots >/dev/null 2>&1 || restic init || { rm -f "$dump" "$fingerprint"; return 1; }
-  restic backup --tag "$BACKUP_TAG" "$dump" "$fingerprint" "$STORAGE_DIR" \
+  timeout 600 restic snapshots >/dev/null 2>&1 || timeout 600 restic init || { rm -f "$dump" "$fingerprint"; return 1; }
+  timeout 7200 restic backup --tag "$BACKUP_TAG" "$dump" "$fingerprint" "$STORAGE_DIR" \
     || { rm -f "$dump" "$fingerprint"; return 1; }
   # Group by tags only: the dump filename carries a timestamp and the
   # container hostname changes on recreate, so the default host+paths
   # grouping would put every snapshot in its own group and retention
   # would keep them all. --prune reclaims the forgotten data; without
   # it forget only removes snapshot references.
-  restic forget --prune --group-by tags --keep-daily 30 --keep-weekly 12 --tag "$BACKUP_TAG" \
+  timeout 3600 restic forget --prune --group-by tags --keep-daily 30 --keep-weekly 12 --tag "$BACKUP_TAG" \
     || { rm -f "$dump" "$fingerprint"; return 1; }
-  restic check --read-data-subset=5% || { rm -f "$dump" "$fingerprint"; return 1; }
-  restic snapshots --tag "$BACKUP_TAG" || { rm -f "$dump" "$fingerprint"; return 1; }
+  timeout 3600 restic check --read-data-subset=5% || { rm -f "$dump" "$fingerprint"; return 1; }
+  timeout 600 restic snapshots --tag "$BACKUP_TAG" || { rm -f "$dump" "$fingerprint"; return 1; }
   date -u +%Y-%m-%dT%H:%M:%SZ > "$MONITOR_STATE_DIR/backup-success.txt.tmp" || return 1
   mv "$MONITOR_STATE_DIR/backup-success.txt.tmp" "$MONITOR_STATE_DIR/backup-success.txt" || return 1
   date -u +%s > "$MONITOR_STATE_DIR/backup-success.epoch.tmp" || return 1
