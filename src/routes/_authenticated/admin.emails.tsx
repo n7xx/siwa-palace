@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/lib/backend/supabase-client";
+import { loadLegacySupabase } from "@/lib/backend/supabase-config";
 import { Button } from "@/components/ui/button";
 import { inputCls, btnOutline, btnPrimary, useToast, Toast } from "@/components/admin/AdminUI";
 import { useOpsCopy, type OpsKey } from "@/lib/ops-copy";
@@ -88,7 +88,12 @@ function EmailsPage() {
           updated_at: typeof row["updated_at"] === "string" ? row["updated_at"] : "",
         } as Settings;
       }
-      const r = await supabase.from("notification_settings").select("*").maybeSingle();
+      const r = await (
+        await loadLegacySupabase()
+      )
+        .from("notification_settings")
+        .select("*")
+        .maybeSingle();
       if (r.error) throw r.error;
       return r.data;
     },
@@ -110,7 +115,9 @@ function EmailsPage() {
           payload: {} as { reference?: string },
         }));
       }
-      const r = await supabase
+      const r = await (
+        await loadLegacySupabase()
+      )
         .from("email_outbox")
         .select("id, kind, to_email, status, attempts, last_error, created_at, sent_at, payload")
         .order("created_at", { ascending: false })
@@ -154,7 +161,9 @@ function EmailsPage() {
       }
       return;
     }
-    const { error } = await supabase
+    const { error } = await (
+      await loadLegacySupabase()
+    )
       .from("notification_settings")
       .update({
         ...patch,
