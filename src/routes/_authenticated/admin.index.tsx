@@ -140,6 +140,11 @@ function AdminOverview() {
     const c = bk.categories.find((x) => x.id === id);
     return c ? pick(c.name, lang) || c.id : id;
   };
+  const guestHint = (list: Reservation[]) =>
+    list
+      .slice(0, 3)
+      .map((r) => r.guest.name)
+      .join(", ") + (list.length > 3 ? ` +${list.length - 3}` : "");
   const dayLabel = (d: string) =>
     new Date(d + "T12:00:00Z").toLocaleDateString(lang, {
       weekday: "short",
@@ -193,14 +198,14 @@ function AdminOverview() {
           label={bc("adm.dash.arrivals")}
           value={arrivals.length}
           icon={LogIn}
-          hint={arrivals[0] ? arrivals.map((r) => r.guest.name).join(", ") : dc("nothingToday")}
+          hint={arrivals[0] ? guestHint(arrivals) : dc("nothingToday")}
         />
         <StatCard
           label={bc("adm.dash.departures")}
           value={departures.length}
           icon={LogOut}
           tone="copper"
-          hint={departures[0] ? departures.map((r) => r.guest.name).join(", ") : dc("nothingToday")}
+          hint={departures[0] ? guestHint(departures) : dc("nothingToday")}
         />
         <StatCard
           label={dc("occupancyRate")}
@@ -282,6 +287,25 @@ function AdminOverview() {
                   <Bar dataKey="free" stackId="a" fill="var(--accent)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
+              <table className="sr-only">
+                <caption>{dc("forecast")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{bc("adm.res.dates")}</th>
+                    <th scope="col">{dc("bookedRooms")}</th>
+                    <th scope="col">{dc("freeRooms")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {forecast.map((d) => (
+                    <tr key={d.date}>
+                      <th scope="row">{formatDate(d.date, lang)}</th>
+                      <td>{d.booked}</td>
+                      <td>{d.free}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
           {sellable > 0 && (
@@ -374,10 +398,12 @@ function AdminOverview() {
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr>
-                  <th>{bc("adm.res.guest")}</th>
-                  <th>{bc("adm.res.dates")}</th>
-                  <th>{bc("adm.res.filterStatus")}</th>
-                  <th className="text-end">{bc("adm.res.total")}</th>
+                  <th scope="col">{bc("adm.res.guest")}</th>
+                  <th scope="col">{bc("adm.res.dates")}</th>
+                  <th scope="col">{bc("adm.res.filterStatus")}</th>
+                  <th scope="col" className="text-end">
+                    {bc("adm.res.total")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -509,7 +535,7 @@ function AdminOverview() {
                         {/^SP-/.test(a.detail) ? ` · ${a.detail}` : ""}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {new Date(a.at).toLocaleString(lang)}
+                        {new Date(a.at).toLocaleString(lang, { timeZone: "Africa/Cairo" })}
                       </p>
                     </div>
                   </li>
