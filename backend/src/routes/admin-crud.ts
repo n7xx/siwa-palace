@@ -774,10 +774,10 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     const rows = query.reservationId
       ? await ctx.pool.query(
           `SELECT * FROM payments WHERE reservation_id = $1
-            ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+            ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`,
           [query.reservationId, limit, offset],
         )
-      : await ctx.pool.query(`SELECT * FROM payments ORDER BY created_at DESC LIMIT $1 OFFSET $2`, [
+      : await ctx.pool.query(`SELECT * FROM payments ORDER BY created_at DESC, id LIMIT $1 OFFSET $2`, [
           limit,
           offset,
         ]);
@@ -1036,7 +1036,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
               COALESCE(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')
                 AS roles
          FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
-        GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1 OFFSET $2`,
+        GROUP BY u.id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return { items: rows.rows, limit, offset };
@@ -1049,7 +1049,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const rows = await ctx.pool.query(
       `SELECT id, email, role, status, invited_by, intended_user_id,
               expires_at, accepted_by, accepted_at, created_at, updated_at
-         FROM invitations ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+         FROM invitations ORDER BY created_at DESC, id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return { items: rows.rows, limit, offset };

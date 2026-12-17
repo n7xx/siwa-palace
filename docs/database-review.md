@@ -72,18 +72,29 @@ candidate in a later migration, not before.
 ## Pooling and timeouts
 
 Runtime pool (`src/db/index.ts`, env-tunable, see `backend/.env.example`):
-max 10, connect timeout 5 s, idle timeout 30 s, `maxUses` 7500,
-`statement_timeout` 15 s, client `query_timeout` 20 s,
-`idle_in_transaction_session_timeout` 30 s, `application_name` set for
-`pg_stat_activity` attribution. An idle-client error handler prevents a
-database restart from crashing the process via an unhandled pool error.
+max 8, connect timeout 5 s, idle timeout 30 s, `maxUses` 7500,
+`lock_timeout` 5 s, `statement_timeout` 15 s, client `query_timeout`
+20 s, `idle_in_transaction_session_timeout` 30 s, `application_name`
+set for `pg_stat_activity` attribution. An idle-client error handler
+prevents a database restart from crashing the process via an unhandled
+pool error. The SSE LISTEN client occupies one pool slot for the life
+of the process, so usable query concurrency is max - 1 while any
+realtime client is connected.
 
-Sizing rule: pool max must stay below the `siwa_runtime` connection
-limit (20) with room for the SSE LISTEN client, operator sessions, and a
-second instance during rolling restart. Raising `DB_POOL_MAX` without
-raising the role limit moves the queue into PostgreSQL. The migration
-runner uses its own 2-connection pool with timeouts disabled (bounded
-instead by the runner's lock timeouts above).
+Sizing rule (corrected in the Gate C audit): the previous default of
+10 saturated the `siwa_runtime` CONNECTION LIMIT 20 exactly during a
+two-instance rolling restart (2 x 10 = 20), so the next connection
+was refused by PostgreSQL instead of queueing in the pool, and
+`DB_POOL_MAX` was allowed up to 50, far past the role limit. The
+default is now 8 and `loadConfig` caps `DB_POOL_MAX` at 9
+(2 x 9 = 18, leaving headroom); raising the cap requires raising the
+role limit in `bootstrap-roles.sql` first, in the same change. Lock
+waits are bounded at 5 s (`DB_LOCK_TIMEOUT_MS`, validated below the
+statement timeout) so a writer queued behind another transaction
+fails visibly instead of pinning its pool slot for the full statement
+budget. The migration runner uses its own 2-connection pool with
+timeouts disabled (bounded instead by the runner's lock timeouts
+above).
 
 Watch in production: `/readyz` pool `waiting > 0` sustained, and
 `pg_stat_activity` rows with `wait_event_type = 'Lock'` or
@@ -127,11 +138,48 @@ shapes then plan as a plain index scan with no sort node. Reservations are
 the table that grows without bound in normal operation, which is why this
 list was worth two ordering indexes at hotel write volume.
 
-Known and deliberately not indexed yet: contact-message queue ordering
-(`created_at DESC, id DESC`, optional status) is only presorted by the
-existing indexes, so it pays an incremental sort over the filtered set;
-admin users list orders by `"user".created_at` with no index. Both tables
-are small and slow-growing next to reservations; revisit with
-`pg_stat_user_indexes` / `pg_stat_statements` evidence from staging instead
-of adding speculative indexes. The NOT VALID constraint validation and the
-staging `idx_scan` check from the first review remain operator steps.
+Known and deliberately not indexed yet at that review: contact-message
+queue ordering and the admin users list. Both were closed in the Gate C
+audit below (migration 0010) rather than left to staging evidence,
+because the users table grows with every registered guest and the
+contact queue is a staff daily surface. The NOT VALID constraint
+validation and the staging `idx_scan` check from the first review
+remain operator steps.
+
+## Gate C audit 2026-12-17 (migration 0010, pooling, ETL gate)
+
+Re-audited indexes, pooling, and transaction bounds against main
+`a73b9a5` (PR 82), and added the missing ETL/cutover verification
+tooling. Findings and fixes:
+
+- Indexes: migration 0010 adds exact-ordering indexes for the contact
+  queue (`created_at DESC, id DESC`, plus the status-led shape) and
+  the admin users list (`"user" (created_at DESC, id)`), dropping the
+  two superseded contact indexes. The 0007 contact index was
+  `(created_at DESC, id ASC)`, which cannot produce `(DESC, DESC)`
+  order, so the queue paid an incremental sort on every page.
+- Deterministic pagination: payments, invitations, users, email
+  outbox, and storage lists ordered by `created_at DESC` alone, so
+  rows sharing a timestamp could repeat or vanish across pages. They
+  now tie-break on `id`, matching the existing `(created_at DESC, id)`
+  indexes, so no additional index was needed. The email claim query
+  orders by `created_at, id` for the same reason.
+- Pooling: default and cap corrected as described under Pooling
+  above; `lock_timeout` added. No unbounded transaction was found:
+  every multi-write path runs on one client with rollback on error,
+  no external call (provider send, Turnstile) happens inside a
+  transaction, and statement/query/idle-in-transaction/lock timeouts
+  now bound every wait. The storage sweep full scan remains the one
+  deliberate unbounded read (admin/maintenance only, bounded in what
+  it may delete).
+- ETL verification: `scripts/ops/db-fingerprint.sh` produces exact
+  per-table row counts plus a SHA-256 multiset hash of every row
+  (read-only session, pinned formatting), and `--compare` /
+  `EXPECTED_FILE` fails on any count, checksum, or table-set
+  difference. `restore-drill.sh` accepts `EXPECTED_FINGERPRINT_FILE`
+  and fails the drill on mismatch, which is the rollback gate in
+  `docs/cutover-runbook.md`. Counts/checksums only in output, never
+  row data. Not yet exercised against a live database from this
+  audit environment (no PostgreSQL client available); the compare
+  and guard-rail paths are covered by `scripts/ops/ops.test.mjs`,
+  and the first staging restore drill must run it for real.

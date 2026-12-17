@@ -323,7 +323,7 @@ export class EmailOutboxDispatcher {
     );
     const rows = await this.pool.query<OutboxRow>(
       `SELECT * FROM email_outbox ${clause}
-        ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        ORDER BY created_at DESC, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset],
     );
     return {
@@ -445,7 +445,7 @@ export class EmailOutboxDispatcher {
           SELECT id FROM email_outbox
            WHERE status = 'pending' AND next_attempt_at <= now()
              AND kind = ANY($2::text[])
-           ORDER BY created_at LIMIT $1
+           ORDER BY created_at, id LIMIT $1
            FOR UPDATE SKIP LOCKED
         )
         RETURNING *`,

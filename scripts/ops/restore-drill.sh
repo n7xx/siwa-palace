@@ -14,6 +14,12 @@
 #   RESTORE_DATABASE_URL  postgres URL of the disposable drill database
 # Optional:
 #   EXPECTED_TABLES       minimum public table count (default 1)
+#   EXPECTED_FINGERPRINT_FILE  db-fingerprint.sh output captured from the
+#                         source under a write freeze; the restored drill
+#                         database must match it table for table (exact
+#                         counts and row checksums) or the drill fails.
+#                         This is the ETL/cutover rollback gate: a
+#                         mismatch means do not cut over.
 #   DRY_RUN=1             print the plan, change nothing
 #
 # Output ends with restore_seconds=<n> so RTO can be tracked over time.
@@ -80,5 +86,15 @@ psql "$RESTORE_DATABASE_URL" -Atc \
                               false, true, '')))[1]::text
      from pg_tables where schemaname='public' order by tablename" \
   | while IFS= read -r line; do log "$line"; done
+
+if [ -n "${EXPECTED_FINGERPRINT_FILE:-}" ]; then
+  [ -f "$EXPECTED_FINGERPRINT_FILE" ] || die "EXPECTED_FINGERPRINT_FILE not found: $EXPECTED_FINGERPRINT_FILE"
+  log "comparing restored fingerprint against $EXPECTED_FINGERPRINT_FILE"
+  FINGERPRINT_DATABASE_URL="$RESTORE_DATABASE_URL" \
+  EXPECTED_FILE="$EXPECTED_FINGERPRINT_FILE" \
+    "$SCRIPT_DIR/db-fingerprint.sh" >/dev/null \
+    || die "restored fingerprint does not match the source fingerprint; drill FAILED"
+  log "restored fingerprint MATCHES source (counts and checksums)"
+fi
 
 log "restore drill PASSED database=$DB_NAME restore_seconds=$((END - START))"
