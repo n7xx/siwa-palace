@@ -118,6 +118,6 @@ describe("accessible names for form fields", () => {
     expect(reset).toContain('id="reset-error"');
     expect(reset).toContain('"reset-error"');
     expect(reset).toContain('id="reset-password-hint"');
-    expect(reset).toContain('document.getElementById(first)?.focus()');
+    expect(reset).toContain("document.getElementById(first)?.focus()");
   });
 });
