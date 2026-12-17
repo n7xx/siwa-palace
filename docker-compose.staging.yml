@@ -358,6 +358,12 @@ services:
       - data
     cap_drop:
       - ALL
+    # Storage objects are 0750/0640 owned by the backend node user and
+    # the mount is read-only; without DAC_READ_SEARCH the backup user
+    # cannot read /storage/site-media and every snapshot fails after
+    # uploading dump+fingerprint only (seen live 2026-12-17).
+    cap_add:
+      - DAC_READ_SEARCH
     security_opt:
       - no-new-privileges:true
 
