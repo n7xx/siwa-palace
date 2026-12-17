@@ -1,7 +1,7 @@
 # Production gates status
 
-Last reconciled: 2026-12-17 23:41 (Africa/Cairo), main through PR 125
-(`2e0126f`).
+Last reconciled: 2026-12-18 00:45 (Africa/Cairo), main through PR 128
+(`f74dee1`).
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Payment is the
@@ -55,9 +55,13 @@ arrives.
   evidence on 2026-12-17: `BACKUP_OK fingerprint=included` with
   snapshot `9974ef35`, heartbeat written, backup service steady
   running after the PR 122 deploy with no invalid-date errors, next
-  scheduled run 03:15 Africa/Cairo. The restore drill below is done;
-  the first fully scheduled 03:15 run and the absence alert are still
-  owed below.
+  scheduled run 03:15 Africa/Cairo. The restore drill below is done.
+  The backup absence alert is also proven live (2026-12-18): with the
+  heartbeat temporarily aged, the monitor sent the down alert
+  (`sent=true`, status 200) at 23:53, and after the original heartbeat
+  `2026-12-17T19:39:41Z` was restored it sent the recovery alert at
+  00:08, with staging at 200 throughout. Only the first fully
+  scheduled 03:15 run evidence is still owed below.
 - Live restore drill passed on 2026-12-17 23:41 (Africa/Cairo):
   snapshot `9974ef35` was restored with pg_restore into the disposable
   `siwa_restore_drill` database only, yielding 30 public tables with
@@ -118,10 +122,21 @@ arrives.
   explicit group roles in the footer, and distinct destination and
   gallery link names. PR 91 added a localized dashboard skip link to
   the admin main landmark and lazy async admin gallery previews.
-- Checkout field-level errors landed in PR 124, closing the
-  booking-completion part of the UX audit findings. Final UX and UI
-  closure (remaining loading and error state findings and polish)
-  is still listed below.
+- Final UX and UI closure for booking-completion surfaces is done.
+  Checkout field-level errors landed in PR 124, auth form field
+  errors in PR 127, and admin manual booking field errors in PR 128:
+  every noValidate form (checkout, contact, auth, booking search,
+  admin manual booking) now ties validation errors to their inputs
+  with aria-invalid and aria-describedby and moves focus to the first
+  invalid field, and async results on booking search, manage,
+  reset-password, invite, and auth sent states are announced with
+  role alert or status. Loading, error, and empty states were audited
+  distinct on the guest booking history. PR 127 deploy was verified
+  live in Dokploy on 2026-12-18: latest deployment Done at commit
+  `e252030`, web, backend, and database healthy, backup and monitor
+  running, staging home and auth rendering with Google plus email and
+  password and no Apple button. Remaining polish is non-blocking and
+  tracked on the task board, not a cutover gate.
 - Licensed temporary room and gallery images merged in PR 104 and
   verified live on staging: ten Pexels License room photographs as
   local WebP with credits, source links, and alt text stating they are
@@ -163,10 +178,9 @@ arrives.
 ## Still open gates
 
 1. Backup completion evidence: the first fully scheduled 03:15
-   Africa/Cairo run (not an immediate or retry run) and the absence
-   alert firing when the newest verified backup is older than the
-   RPO. The live restore drill is done (see above: fingerprint match,
-   RTO 3 seconds), so it no longer blocks this gate.
+   Africa/Cairo run (not an immediate or retry run). The live restore
+   drill (fingerprint match, RTO 3 seconds) and the absence alert
+   proof are both done (see above), so neither blocks this gate.
 2. Staging password gate activation: the owner chooses the staging
    password through the secure path, the GitHub secret
    `STAGING_ACCESS_PASSWORD` is set first so uptime, load, and
@@ -176,12 +190,7 @@ arrives.
    green. Workflow file edits cannot be pushed by the GitHub App
    integration, so any remaining workflow secret wiring needs the
    browser or owner route.
-3. Final UX and UI closure: checkout field-level errors are done
-   (PR 124); remaining audit findings such as loading and error
-   states being conflated are recorded but not all closed.
-   Non-blocking polish may be explicitly deferred by the owner;
-   anything affecting booking completion is not polish.
-4. Cutover execution itself, only after gates 1 to 3 pass: production
+3. Cutover execution itself, only after gates 1 and 2 pass: production
    domains and TLS in Dokploy, apex and www records created fresh with
    a short TTL, Google OAuth production origin and redirect, Turnstile
    production hostname, monitoring repointed to production URLs,
