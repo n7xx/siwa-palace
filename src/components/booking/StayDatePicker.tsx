@@ -13,12 +13,16 @@ export function StayDatePicker({
   value,
   min,
   onChange,
+  invalid,
+  describedBy,
 }: {
   id: string;
   label: string;
   value: string;
   min?: string;
   onChange: (value: string) => void;
+  invalid?: boolean | undefined;
+  describedBy?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const { lang } = useI18n();
@@ -34,6 +38,8 @@ export function StayDatePicker({
           type="button"
           variant="outline"
           aria-label={label}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-input bg-card px-3 text-start text-sm font-normal shadow-none hover:border-copper hover:bg-secondary focus-visible:ring-copper"
         >
           <span className="truncate">
