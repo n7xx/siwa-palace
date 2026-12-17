@@ -163,8 +163,33 @@ const UPLOAD_MEDIA_TYPES = new Set([
   "video/webm",
 ]);
 
-/** Better Auth handler (backend/src/app.ts): GET/POST under /api/auth/*. */
-const AUTH_ROUTE = /^\/api\/auth(?:\/[A-Za-z0-9._~-]+)+$/;
+/**
+ * Better Auth endpoints the product actually uses (contracts.ts,
+ * contracts-core.ts, and the Google callback / verification links).
+ * Everything else Better Auth registers (update-user, change-email,
+ * change/set-password, revoke-*, list-sessions, delete-user, ...)
+ * stays unreachable: sensitive account actions go through the custom
+ * reauth-gated, audited routes instead. Apple is skipped by owner
+ * decision, so its callback is not listed.
+ */
+const AUTH_ROUTES = new Set([
+  "POST /api/auth/sign-in/email",
+  "POST /api/auth/sign-up/email",
+  "POST /api/auth/request-password-reset",
+  "POST /api/auth/reset-password",
+  "POST /api/auth/send-verification-email",
+  "POST /api/auth/sign-in/social",
+  "POST /api/auth/link-social",
+  "POST /api/auth/unlink-account",
+  "POST /api/auth/sign-out",
+  "GET /api/auth/list-accounts",
+  "GET /api/auth/verify-email",
+  "GET /api/auth/callback/google",
+  // Apple stays unconfigured/skipped; its form_post callback path is
+  // retained so enabling it later needs no proxy change. Better Auth
+  // refuses it while no Apple provider is configured.
+  "POST /api/auth/callback/apple",
+]);
 
 const SEGMENT_PATTERN = /^[A-Za-z0-9._~-]+$/;
 const COOKIE_NAME_PATTERN = /^(?:__Secure-|__Host-)?siwa\./;
@@ -259,7 +284,7 @@ export function isAllowedApiRoute(method: string, pathname: string): boolean {
   if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
     return true;
   }
-  return (method === "GET" || method === "POST") && AUTH_ROUTE.test(pathname);
+  return AUTH_ROUTES.has(`${method} ${pathname}`);
 }
 
 function isSafeApiPathname(pathname: string): boolean {

@@ -303,6 +303,33 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     }
   });
 
+  // Only the Better Auth endpoints the product uses may reach the
+  // handler (defense in depth behind the web-tier proxy allowlist in
+  // src/lib/api/proxy.server.ts; keep both lists identical). Sensitive
+  // account actions Better Auth also registers (update-user,
+  // change-email, change/set-password, revoke-*, list-sessions,
+  // delete-user) stay 404 here: they belong to the custom
+  // reauth-gated, audited routes. Apple is skipped, so no Apple
+  // callback.
+  const AUTH_ROUTES = new Set([
+    "POST /api/auth/sign-in/email",
+    "POST /api/auth/sign-up/email",
+    "POST /api/auth/request-password-reset",
+    "POST /api/auth/reset-password",
+    "POST /api/auth/send-verification-email",
+    "POST /api/auth/sign-in/social",
+    "POST /api/auth/link-social",
+    "POST /api/auth/unlink-account",
+    "POST /api/auth/sign-out",
+    "GET /api/auth/list-accounts",
+    "GET /api/auth/verify-email",
+    "GET /api/auth/callback/google",
+    // Apple stays unconfigured/skipped; its form_post callback path is
+    // retained so enabling it later needs no proxy change. Better Auth
+    // refuses it while no Apple provider is configured.
+    "POST /api/auth/callback/apple",
+  ]);
+
   // Better Auth handler behind the same origin boundary. Inbound forwarding
   // headers are stripped and replaced with the socket peer IP so rate
   // limiting cannot be spoofed through headers (U09).
@@ -310,6 +337,10 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     method: ["GET", "POST"],
     url: "/api/auth/*",
     async handler(req, reply) {
+      const pathname = req.url.split("?")[0];
+      if (!AUTH_ROUTES.has(`${req.method} ${pathname}`)) {
+        return deny(reply, 404, "not_found");
+      }
       const headers = fromNodeHeaders(req.headers);
       for (const name of [
         "x-forwarded-for",

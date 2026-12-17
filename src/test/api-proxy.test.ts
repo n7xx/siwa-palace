@@ -85,6 +85,49 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("GET", "/api/admin")).toBe(false);
   });
 
+  it("allowlists only the Better Auth endpoints the product uses", () => {
+    for (const route of [
+      "POST /api/auth/sign-in/email",
+      "POST /api/auth/sign-up/email",
+      "POST /api/auth/request-password-reset",
+      "POST /api/auth/reset-password",
+      "POST /api/auth/send-verification-email",
+      "POST /api/auth/sign-in/social",
+      "POST /api/auth/link-social",
+      "POST /api/auth/unlink-account",
+      "POST /api/auth/sign-out",
+      "GET /api/auth/list-accounts",
+      "GET /api/auth/verify-email",
+      "GET /api/auth/callback/google",
+      "POST /api/auth/callback/apple",
+    ]) {
+      const [method, pathname] = route.split(" ");
+      expect(isAllowedApiRoute(method!, pathname!), route).toBe(true);
+    }
+    // Sensitive Better Auth endpoints the UI never offers must stay
+    // unreachable; they bypass the reauth-gated, audited custom routes.
+    for (const route of [
+      "POST /api/auth/update-user",
+      "POST /api/auth/change-email",
+      "POST /api/auth/change-password",
+      "POST /api/auth/set-password",
+      "POST /api/auth/revoke-sessions",
+      "POST /api/auth/revoke-other-sessions",
+      "POST /api/auth/revoke-session",
+      "POST /api/auth/delete-user",
+      "POST /api/auth/verify-password",
+      "GET /api/auth/get-session",
+      "GET /api/auth/list-sessions",
+      "GET /api/auth/ok",
+      "GET /api/auth/callback/apple",
+      "GET /api/auth/sign-in/email",
+      "POST /api/auth/list-accounts",
+    ]) {
+      const [method, pathname] = route.split(" ");
+      expect(isAllowedApiRoute(method!, pathname!), route).toBe(false);
+    }
+  });
+
   it("allowlists every route the backend registers", () => {
     // A backend route missing here 404s at the web tier and never reaches
     // Fastify (that hid DELETE /api/admin/contact-messages/:id). Parse the
@@ -363,10 +406,17 @@ describe("handleApiProxy response sanitization", () => {
         headers: { location: "https://accounts.google.com/o/oauth2/v2/auth?client_id=x" },
       }),
     );
-    const response = await handleApiProxy(new Request(`${APP}/api/auth/sign-in/social`), {
-      internalUrl: INTERNAL,
-      fetchFn,
-    });
+    const response = await handleApiProxy(
+      new Request(`${APP}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: APP },
+        body: JSON.stringify({ provider: "google" }),
+      }),
+      {
+        internalUrl: INTERNAL,
+        fetchFn,
+      },
+    );
     expect(response.headers.get("location")).toBe(
       "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
     );
@@ -440,17 +490,17 @@ describe("handleApiProxy rejection (SSRF and boundary)", () => {
   });
 
   it("forwards a dot segment only as its normalized, allowlisted path", async () => {
-    // The URL parser normalizes /api/auth/./sign-in to /api/auth/sign-in
+    // The URL parser normalizes /api/auth/./list-accounts to the exact path
     // before the proxy sees it; the rebuilt upstream target is that exact
     // allowlisted path, never a traversal outside /api.
     const fetchFn = mockFetch(upstreamJson());
-    const response = await handleApiProxy(new Request(`${APP}/api/auth/./sign-in`), {
+    const response = await handleApiProxy(new Request(`${APP}/api/auth/./list-accounts`), {
       internalUrl: INTERNAL,
       fetchFn,
     });
     expect(response.status).toBe(200);
     const [target] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(target.toString()).toBe("http://backend:3001/api/auth/sign-in");
+    expect(target.toString()).toBe("http://backend:3001/api/auth/list-accounts");
   });
 
   it("503s generically when the internal URL is unset or invalid, leaking nothing", async () => {
