@@ -44,6 +44,17 @@ export function addCalendarDays(date: ISODate, days: number): ISODate {
   return value.toISOString().slice(0, 10);
 }
 
+/**
+ * Keep a stay range valid when check-in moves: a check-out on/before the new
+ * check-in (or unset) rolls to the next day, so the form never sits in an
+ * invalid state waiting for a manual correction. A still-valid check-out is
+ * left untouched, preserving the guest's chosen length of stay.
+ */
+export function checkoutAfterCheckInChange(checkIn: ISODate, checkOut: ISODate): ISODate {
+  if (!checkIn) return checkOut;
+  return checkOut > checkIn ? checkOut : addCalendarDays(checkIn, 1);
+}
+
 /** Public calendars expose counts only, never guest details. */
 export function calendarAvailability(
   data: BookingData,

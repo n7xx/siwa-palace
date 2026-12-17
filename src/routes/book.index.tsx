@@ -9,7 +9,9 @@ import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import {
+  addCalendarDays,
   categoryAvailability,
+  checkoutAfterCheckInChange,
   nightsBetween,
   nearestAvailableStay,
   pruneHolds,
@@ -264,7 +266,11 @@ function BookPage() {
                 value={f.checkIn}
                 onChange={(checkIn) => {
                   setDatesEdited(true);
-                  setF((p) => ({ ...p, checkIn }));
+                  setF((p) => ({
+                    ...p,
+                    checkIn,
+                    checkOut: checkoutAfterCheckInChange(checkIn, p.checkOut),
+                  }));
                 }}
               />
             </div>
@@ -276,7 +282,7 @@ function BookPage() {
               <StayDatePicker
                 id="b-out"
                 label={bc("bk.search.checkOut")}
-                min={f.checkIn || todayISO()}
+                min={f.checkIn ? addCalendarDays(f.checkIn, 1) : todayISO()}
                 value={f.checkOut}
                 onChange={(checkOut) => {
                   setDatesEdited(true);

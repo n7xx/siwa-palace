@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canTransition,
   categoryAvailability,
+  checkoutAfterCheckInChange,
   makeReference,
   nightsBetween,
   pruneHolds,
@@ -24,6 +25,16 @@ function seedQuote(categoryId = "cat-sample-double", planIndex = 0) {
 describe("date math", () => {
   it("computes nights with check-out exclusive", () => {
     expect(nightsBetween("2026-03-01", "2026-03-05")).toBe(4);
+  });
+  it("rolls check-out to check-in + 1 when check-in moves past it", () => {
+    expect(checkoutAfterCheckInChange("2026-12-20", "2026-12-18")).toBe("2026-12-21");
+    expect(checkoutAfterCheckInChange("2026-12-20", "2026-12-20")).toBe("2026-12-21");
+    expect(checkoutAfterCheckInChange("2026-12-31", "2026-12-30")).toBe("2027-01-01");
+    expect(checkoutAfterCheckInChange("2026-12-20", "")).toBe("2026-12-21");
+  });
+  it("keeps a still-valid check-out untouched", () => {
+    expect(checkoutAfterCheckInChange("2026-12-17", "2026-12-22")).toBe("2026-12-22");
+    expect(checkoutAfterCheckInChange("", "2026-12-22")).toBe("2026-12-22");
   });
   it("back-to-back stays do not overlap", () => {
     expect(rangesOverlap("2026-03-01", "2026-03-05", "2026-03-05", "2026-03-08")).toBe(false);
