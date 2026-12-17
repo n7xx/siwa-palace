@@ -329,8 +329,9 @@ test("health alerts fire on transitions only, hourly while down", async () => {
       RESEND_API_KEY: "test",
       EMAIL_FROM: "no-reply@siwapalace.com",
     },
-    async () => {
+    async (_url, init) => {
       calls++;
+      assert.equal(JSON.parse(init.body).from, "siwapalace.com-noreply <no-reply@siwapalace.com>");
       return { ok: true, status: 200 };
     },
   );

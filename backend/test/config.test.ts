@@ -105,6 +105,20 @@ test("config: email provider validation", () => {
     EMAIL_FROM: "stay@example.com",
   });
   assert.equal(config.email?.provider, "resend");
+  const branded = loadConfig({
+    ...base,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "k",
+    EMAIL_FROM: "no-reply@siwapalace.com",
+  });
+  assert.equal(branded.email?.from, "siwapalace.com-noreply <no-reply@siwapalace.com>");
+  const alreadyNamed = loadConfig({
+    ...base,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "k",
+    EMAIL_FROM: "Wrong Name <no-reply@siwapalace.com>",
+  });
+  assert.equal(alreadyNamed.email?.from, "siwapalace.com-noreply <no-reply@siwapalace.com>");
 });
 
 test("config: storage sweep knobs are bounded", () => {
