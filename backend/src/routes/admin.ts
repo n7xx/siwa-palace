@@ -14,6 +14,7 @@ import {
 import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
+import { renderBrandedEmail } from "../email-design.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
 
@@ -21,14 +22,6 @@ const invitationSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   role: z.enum(["staff", "admin"]),
 });
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 
 type InvitationDelivery =
   | { status: "sent"; providerMessageId: string }
@@ -134,24 +127,23 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           to: parsed.data.email,
           ...(ctx.config.email?.from ? { from: ctx.config.email.from } : {}),
           subject: `Your Siwa Palace ${parsed.data.role} invitation`,
-          text: [
-            `You have been invited to join Siwa Palace as ${parsed.data.role}.`,
-            "",
-            `Accept your invitation: ${inviteUrl}`,
-            "",
-            `This single-use link expires at ${expiresAt}. Sign in with this verified email address to accept it.`,
-            "",
-            "If you did not expect this invitation, ignore this email.",
-            "",
-            "Siwa Palace",
-          ].join("\n"),
-          html: [
-            `<p>You have been invited to join Siwa Palace as ${parsed.data.role}.</p>`,
-            `<p><a href="${escapeHtml(inviteUrl)}">Accept your invitation</a></p>`,
-            `<p>This single-use link expires at ${escapeHtml(expiresAt)}. Sign in with this verified email address to accept it.</p>`,
-            "<p>If you did not expect this invitation, ignore this email.</p>",
-            "<p>Siwa Palace</p>",
-          ].join(""),
+          ...renderBrandedEmail({
+            preheader: `You have been invited to join Siwa Palace as ${parsed.data.role}.`,
+            eyebrow: "Owner workspace invitation",
+            title: "Join the Siwa Palace team",
+            paragraphs: [
+              `You have been invited to join Siwa Palace as ${parsed.data.role}. Accept the invitation, then sign in with this verified email address.`,
+            ],
+            arabicParagraph:
+              "تمت دعوتك للانضمام إلى فريق قصر سيوة. اقبل الدعوة ثم سجل الدخول بعنوان البريد الإلكتروني الموثق هذا.",
+            details: [
+              { label: "Role", value: parsed.data.role },
+              { label: "Invitation expires", value: expiresAt },
+            ],
+            cta: { label: "Accept your invitation", url: inviteUrl },
+            note: "This single-use link is personal to you. If you did not expect this invitation, ignore this email.",
+            siteUrl: ctx.config.appOrigin,
+          }),
         });
         delivery = { status: "sent", providerMessageId: sent.providerMessageId };
       } catch (error) {

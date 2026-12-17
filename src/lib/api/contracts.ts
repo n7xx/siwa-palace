@@ -1114,6 +1114,13 @@ export async function apiOpsStatus(): Promise<ApiOpsStatus> {
   };
 }
 
+export async function apiSendEmailPreview(to: string): Promise<void> {
+  await apiJson<unknown>("/admin/ops/email-preview", {
+    method: "POST",
+    json: { to, kind: "confirmed" },
+  });
+}
+
 export async function apiFlushEmailOutbox(): Promise<void> {
   await apiJson<unknown>("/admin/ops/email-outbox/flush", { method: "POST", json: {} });
 }

@@ -96,6 +96,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   // complete. An injected captchaVerifier (tests) takes precedence.
   const emailOutbox = new EmailOutboxDispatcher(pool, outboxMailer, {
     ...(config.email?.from ? { from: config.email.from } : {}),
+    siteUrl: config.appOrigin,
   });
   const turnstile = config.turnstile
     ? createTurnstileVerifier(config.turnstile, {
