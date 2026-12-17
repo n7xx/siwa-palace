@@ -41,21 +41,29 @@ export function ContactForm() {
     setErrors([]);
     setFailure(null);
   };
+  // Captcha and send failures are not tied to one field, so focus moves
+  // to the alert itself instead of staying on the submit button.
+  const fail = (message: string) => {
+    setFailure(message);
+    requestAnimationFrame(() => document.getElementById("contact-failure")?.focus());
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
     const parsed = contactMessageSchema.safeParse(form);
     if (!parsed.success) {
-      setErrors(parsed.error.issues.map((i) => String(i.path[0])));
+      const fields = parsed.error.issues.map((i) => String(i.path[0]));
+      setErrors(fields);
+      document.getElementById(`contact-${fields[0]}`)?.focus();
       return;
     }
     if (captchaOffline) {
-      setFailure(rc("captcha_unavailable"));
+      fail(rc("captcha_unavailable"));
       return;
     }
     if (!token) {
-      setFailure(rc("captcha"));
+      fail(rc("captcha"));
       return;
     }
     setSending(true);
@@ -74,10 +82,10 @@ export function ContactForm() {
         setRequestId(crypto.randomUUID());
         return;
       }
-      setFailure(c("contact.sendFailed"));
+      fail(c("contact.sendFailed"));
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined;
-      setFailure(
+      fail(
         code === "captcha_not_configured"
           ? rc("captcha_unavailable")
           : code === "captcha_failed"
@@ -184,7 +192,9 @@ export function ContactForm() {
               value={form.message}
               onChange={(e) => update("message", e.target.value)}
               aria-invalid={errors.includes("message")}
-              aria-describedby="contact-count contact-errors"
+              aria-describedby={
+                errors.includes("message") ? "contact-count contact-errors" : "contact-count"
+              }
             />
             <p id="contact-count" className="mt-2 text-end text-xs text-muted-foreground">
               {form.message.length} / 2,000
@@ -231,7 +241,12 @@ export function ContactForm() {
             </p>
           )}
           {failure && (
-            <p role="alert" className="text-sm text-destructive sm:col-span-2">
+            <p
+              id="contact-failure"
+              tabIndex={-1}
+              role="alert"
+              className="text-sm text-destructive outline-none sm:col-span-2"
+            >
               {failure}
             </p>
           )}
