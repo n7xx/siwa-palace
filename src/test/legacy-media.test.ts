@@ -335,8 +335,8 @@ describe("server-only import protection (H1)", () => {
 
   const secretImportRoot = [
     'import { createRootRoute, Outlet } from "@tanstack/react-router";',
-    'import { proxyApiRequest } from "@/lib/api/proxy.server";',
-    "export const Route = createRootRoute({ component: () => <div>{String(!!proxyApiRequest)}<Outlet /></div> });",
+    'import { handleApiProxy } from "@/lib/api/proxy.server";',
+    "export const Route = createRootRoute({ component: () => <div>{String(!!handleApiProxy)}<Outlet /></div> });",
     "",
   ].join("\n");
 
