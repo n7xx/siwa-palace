@@ -335,8 +335,8 @@ describe("server-only import protection (H1)", () => {
 
   const secretImportRoot = [
     'import { createRootRoute, Outlet } from "@tanstack/react-router";',
-    'import { supabaseAdmin } from "@/integrations/supabase/client.server";',
-    "export const Route = createRootRoute({ component: () => <div>{String(!!supabaseAdmin)}<Outlet /></div> });",
+    'import { proxyApiRequest } from "@/lib/api/proxy.server";',
+    "export const Route = createRootRoute({ component: () => <div>{String(!!proxyApiRequest)}<Outlet /></div> });",
     "",
   ].join("\n");
 
@@ -353,7 +353,7 @@ describe("server-only import protection (H1)", () => {
           plugins,
         } as never),
       ).rejects.toThrow(
-        /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*client\.server/,
+        /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*proxy\.server/,
       );
     });
   }, 60_000);
@@ -399,7 +399,7 @@ describe("server-only import protection (H1)", () => {
         await expect(
           server.environments.client.transformRequest("/src/routes/__root.tsx"),
         ).rejects.toThrow(
-          /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*client\.server/,
+          /Import denied in client environment[\s\S]*Denied by file pattern: \*\*\/\*\.server\.\*[\s\S]*proxy\.server/,
         );
       } finally {
         await server.close();
