@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUpRight,
   Mail,
@@ -13,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { contactMessageSchema } from "@/lib/contact-message";
-import { submitContactMessage } from "@/lib/contact.functions";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -26,7 +24,6 @@ export function ContactForm() {
   const c = useCopy();
   const rc = useReservationCopy();
   const ct = useStore().data.settings.contact;
-  const send = useServerFn(submitContactMessage);
   const captchaConfig = useCaptchaConfig();
   const siteKey = captchaConfig.data?.configured ? captchaConfig.data.siteKey : null;
   const captchaOffline = captchaConfig.isError || (captchaConfig.isSuccess && !siteKey);
@@ -77,19 +74,7 @@ export function ContactForm() {
         setRequestId(crypto.randomUUID());
         return;
       }
-      const result = await send({
-        data: {
-          ...parsed.data,
-          clientRequestId: requestId,
-          captchaToken: token,
-          website: honeypot,
-        },
-      });
-      if (result.ok) {
-        setSent(true);
-        setForm(EMPTY);
-        setRequestId(crypto.randomUUID());
-      } else setFailure(result.error === "server" ? c("contact.sendFailed") : rc(result.error));
+      setFailure(c("contact.sendFailed"));
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined;
       setFailure(

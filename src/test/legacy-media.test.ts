@@ -5,7 +5,7 @@ import {
   isPlaceholderUrl,
   normalizeLegacyMediaUrl,
 } from "@/lib/legacy-media";
-import { toCategory, toGallery } from "@/lib/backend/booking-repo";
+import { mapApiCategory as toCategory, mapApiGallery as toGallery } from "@/lib/api/admin-data";
 import { connectedSiteData, applySiteChanges } from "@/lib/dashboard-data";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { importListingEditorial } from "@/lib/booking-listing";
@@ -236,7 +236,8 @@ describe("placeholder classification (H3)", () => {
       photos: [null, "https://cdn.example/real.jpg"],
       active: true,
     } as never);
-    expect(category.photos).toEqual(["", "https://cdn.example/real.jpg"]);
+    // The API mapper drops empty photo entries instead of persisting them.
+    expect(category.photos).toEqual(["https://cdn.example/real.jpg"]);
   });
 
   it("classifyPersistedMedia flags placeholder and legacy urls", () => {

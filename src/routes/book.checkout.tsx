@@ -8,8 +8,6 @@ import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
-import { useServerFn } from "@tanstack/react-start";
-import { createReservation as createReservationFn } from "@/lib/booking/reservations.functions";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
@@ -91,7 +89,6 @@ function CheckoutPage() {
   const cc = useCalendarCopy();
   const { lang } = useI18n();
   const { data: raw, refresh, ready } = useBooking();
-  const submitReservation = useServerFn(createReservationFn);
   const rc = useReservationCopy();
   const [requestId] = useState(() => crypto.randomUUID());
   const [honeypot, setHoneypot] = useState("");
@@ -221,8 +218,7 @@ function CheckoutPage() {
       requests: g.requests.trim(),
     };
     try {
-      // Exactly one creation path per deployment: the independent API
-      // in cutover mode, the legacy server function otherwise. Never both.
+      // Independent API only; flag-off mode fails closed.
       const result = independentApiEnabled()
         ? await apiCreateReservation({
             clientRequestId: requestId,
@@ -256,21 +252,7 @@ function CheckoutPage() {
                       : mapReservationError(error instanceof ApiError ? (error.code ?? "") : ""),
             }),
           )
-        : await submitReservation({
-            data: {
-              clientRequestId: requestId,
-              categoryId: cat.id,
-              ratePlanId: plan.id,
-              checkIn,
-              checkOut,
-              adults,
-              children,
-              rooms,
-              guest,
-              website: honeypot,
-              ...(captchaToken ? { captchaToken } : {}),
-            },
-          });
+        : { ok: false as const, error: "server" as const };
       if (!result.ok) {
         setSubmitting(false);
         const fieldErrors =

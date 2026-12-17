@@ -3,13 +3,11 @@ import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { formatMinor, useBc } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
-import { lookupReservation } from "@/lib/booking/reservations.functions";
 import { recallGuestLookup, rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import type { GuestBookingView } from "@/lib/booking/guest-view";
@@ -49,7 +47,6 @@ function ConfirmationPage() {
   const rc = useReservationCopy();
   const dc = useDashboardCopy();
   const { lang } = useI18n();
-  const lookup = useServerFn(lookupReservation);
   const [view, setView] = useState<GuestBookingView | null>(null);
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"loading" | "ask" | "ready" | "error">("loading");
@@ -70,7 +67,7 @@ function ConfirmationPage() {
                   : ("not_found" as const),
             }),
           )
-        : await lookup({ data: { reference: ref, email: address } });
+        : { ok: false as const, error: "not_found" as const };
       if (result.ok) {
         rememberGuestLookup(ref, address);
         setView(result.value);

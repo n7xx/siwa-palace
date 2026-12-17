@@ -1,10 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Modal, inputCls, btnPrimary } from "@/components/admin/AdminUI";
 import { useBooking } from "@/lib/booking/db";
 import { availableRooms, isSellableRoom, quote } from "@/lib/booking/engine";
-import { createStaffReservation } from "@/lib/booking/staff.functions";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { useI18n, pick } from "@/lib/i18n";
@@ -31,7 +29,6 @@ export function ManualBookingModal({
   const { lang } = useI18n();
   const { price } = usePriceDisplay(true);
   const { data, refresh } = useBooking();
-  const create = useServerFn(createStaffReservation);
   const categories = data.categories.filter((c) => c.active);
   const [requestId] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({
@@ -149,17 +146,7 @@ export function ManualBookingModal({
                   : mapReservationError(error instanceof ApiError ? (error.code ?? "") : ""),
             }),
           )
-        : await create({
-            data: {
-              clientRequestId: requestId,
-              ...stay,
-              ...(f.roomId ? { roomId: f.roomId } : {}),
-              status: f.status,
-              source: f.source,
-              notes: f.notes,
-              guest,
-            },
-          });
+        : { ok: false as const, error: "server" as const };
       if (!r.ok) {
         setError(r.error === "forbidden" ? dc("accessDenied") : rc(r.error));
         return;

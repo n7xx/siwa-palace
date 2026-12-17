@@ -3,8 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, ArrowUpRight, Search, BedDouble } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listMyReservations } from "@/lib/booking/reservations.functions";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { filterBookings, type HistoryFilter } from "@/lib/booking/guest-history";
 import { todayISO } from "@/lib/booking/engine";
@@ -29,13 +27,12 @@ interface HistoryView {
 }
 
 export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
-  const listMine = useServerFn(listMyReservations);
   const { user } = useGuestAuth();
   const { data: booking } = useBooking();
   const mine = useQuery({
     queryKey: ["my-reservations", guestUserId],
     queryFn: async (): Promise<HistoryView[]> => {
-      if (!independentApiEnabled()) return listMine();
+      if (!independentApiEnabled()) throw new Error("independent_api_disabled");
       const rows = await apiMyReservations();
       return rows.map((row) => {
         const category = booking.categories.find((c) => c.id === row.category_id);

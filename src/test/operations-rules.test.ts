@@ -107,18 +107,6 @@ describe("seasonal prices and stay limits", () => {
   });
 });
 
-describe("CAPTCHA fails closed", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-  it("refuses submissions when Turnstile keys are missing", async () => {
-    vi.stubEnv("TURNSTILE_SECRET_KEY", "");
-    vi.stubEnv("TURNSTILE_SITE_KEY", "");
-    const { verifyCaptcha } = await import("@/lib/backend/captcha.server");
-    expect(await verifyCaptcha("any-token", "1.2.3.4")).toBe("not_configured");
-  });
-});
-
 describe("guest emails", () => {
   const hotel = { email: "", phone: "", address: "", siteUrl: "https://example.test" };
   it("include reference, dates, status and a manage link, and escape guest input", () => {

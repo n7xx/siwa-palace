@@ -80,3 +80,15 @@ the backend replacement exists but the frontend has not cut over.
   realtime subscription, browser client, and dynamic loader were
   deleted; flag-off mode reports offline and polls visible tabs instead
   of loading Supabase. `legacy-boundary.test.ts` guards against regrowth.
+
+- Server functions and legacy backend modules are deleted: reservation,
+  staff, availability, and contact server functions; guest profile legacy
+  branches; `booking-repo`, `pricing.server`, `email.server`, and
+  `captcha.server`; and the whole `src/integrations/supabase/` folder.
+  Callers (checkout, manage, confirmation, manual booking, guest history,
+  contact form, integrations status) are independent-API only and fail
+  closed when the cutover flag is off. `legacy-boundary.test.ts` guards
+  against regrowth. Remaining cleanup: the `@supabase/supabase-js`
+  dependency, Supabase env vars in compose/Dockerfile/examples, the
+  `supabase/` migrations folder, broad legacy CSP connect-src, and
+  stale copy/comments naming Supabase.
