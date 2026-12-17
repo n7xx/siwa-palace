@@ -4,6 +4,7 @@ import {
   canonicalMetadata,
   jsonLdScript,
   siteOrigin,
+  pageSocialMetadata,
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
@@ -28,10 +29,10 @@ export const Route = createFileRoute("/faq")({
         content:
           "Answers about requesting a stay at Siwa Palace, payment, reaching Siwa Oasis and the best time to visit.",
       },
-      { property: "og:title", content: "Frequently asked questions — Siwa Palace" },
-      { property: "og:description", content: "Planning a stay at Siwa Palace in Siwa Oasis." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Frequently asked questions — Siwa Palace",
+        "Planning a stay at Siwa Palace in Siwa Oasis.",
+      ),
     ],
     links: canonicalMetadata("/faq").links,
     scripts: [

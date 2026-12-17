@@ -11,6 +11,7 @@ import {
   canonicalUrl,
   destinationJsonLd,
   lodgingJsonLd,
+  pageSocialMetadata,
   siteOrigin,
 } from "@/lib/social-metadata";
 import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
@@ -46,6 +47,34 @@ describe("SEO and AEO metadata", () => {
     expect(siteOrigin("https://www.siwapalace.com/path")).toBe("https://siwapalace.com");
     expect(siteOrigin("https://staging.siwapalace.com")).toBe("https://siwapalace.com");
     expect(siteOrigin("http://siwapalace.com")).toBe("https://siwapalace.com");
+  });
+
+  it("publishes matching Open Graph and Twitter title and description", () => {
+    expect(pageSocialMetadata("Title", "Description", "article")).toEqual([
+      { property: "og:title", content: "Title" },
+      { property: "og:description", content: "Description" },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Title" },
+      { name: "twitter:description", content: "Description" },
+    ]);
+    for (const route of [
+      "__root.tsx",
+      "index.tsx",
+      "about.tsx",
+      "book.index.tsx",
+      "contact.tsx",
+      "destination.tsx",
+      "faq.tsx",
+      "gallery.tsx",
+      "rooms.index.tsx",
+      "rooms.$roomId.tsx",
+    ]) {
+      expect(sourceFile(`routes/${route}`), route).toContain("pageSocialMetadata(");
+    }
+    expect(sourceFile("components/LocalizedPageMetadata.tsx")).toContain(
+      'meta[name="twitter:description"]',
+    );
   });
 
   it("publishes breadcrumb and destination item-list structured data", () => {
@@ -234,6 +263,18 @@ describe("LCP image loading", () => {
     }
   });
 
+  it("prioritizes the hero over the header and footer logos", () => {
+    const home = sourceFile("routes/index.tsx");
+    expect(home).toContain('fetchPriority="high"');
+    expect(home).toContain('fetchPriority="low"');
+    const chrome = sourceFile("components/SiteChrome.tsx");
+    expect(chrome).toContain('fetchPriority="low"');
+    expect(chrome).toContain('loading="lazy"');
+    expect(sourceFile("components/Editorial.tsx")).toContain(
+      'fetchPriority={priority ? "high" : "low"}',
+    );
+  });
+
   it("keeps gallery grid photos lazy so they never compete with the hero", () => {
     const gallery = sourceFile("routes/gallery.tsx");
     expect(gallery).not.toContain('loading={i < 3 ? "eager" : "lazy"}');
@@ -252,5 +293,9 @@ describe("Accessibility landmarks", () => {
     expect(admin).toContain('href="#admin-main-content"');
     expect(admin).toContain('id="admin-main-content"');
     expect(admin).toContain("skipToMainLabel(lang)");
+    expect(chrome).toContain('role="group" aria-label={c("footer.follow")}');
+    expect(chrome).toContain('aria-label={c("footer.preferences")}');
+    expect(chrome.match(/role="group"/g)).toHaveLength(2);
+    expect(sourceFile("routes/index.tsx")).toContain("aria-label={c(p.key)}");
   });
 });

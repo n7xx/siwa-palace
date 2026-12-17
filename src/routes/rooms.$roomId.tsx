@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
@@ -35,18 +40,12 @@ export const Route = createFileRoute("/rooms/$roomId")({
           ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
           : "Room details at Siwa Palace. Confirm availability and rates with the hotel.",
       },
-      {
-        property: "og:title",
-        content: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace`,
-      },
-      {
-        property: "og:description",
-        content: listedRoom(params.roomId)
+      ...pageSocialMetadata(
+        `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace`,
+        listedRoom(params.roomId)
           ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
           : "Room details at Siwa Palace, Siwa Oasis.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ),
     ],
     links: canonicalMetadata(`/rooms/${params.roomId}`).links,
     scripts: [

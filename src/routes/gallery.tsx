@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,14 +32,10 @@ export const Route = createFileRoute("/gallery")({
         content:
           "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available.",
       },
-      { property: "og:title", content: "Gallery — Siwa Palace" },
-      {
-        property: "og:description",
-        content:
-          "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Gallery — Siwa Palace",
+        "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available.",
+      ),
     ],
     links: canonicalMetadata("/gallery").links,
     scripts: [breadcrumbJsonLd("/gallery", "Gallery")],

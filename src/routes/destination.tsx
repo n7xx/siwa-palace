@@ -3,6 +3,7 @@ import {
   breadcrumbJsonLd,
   canonicalMetadata,
   destinationJsonLd,
+  pageSocialMetadata,
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
@@ -43,14 +44,11 @@ export const Route = createFileRoute("/destination")({
         content:
           "A researched guide to twelve Siwa sights: Shali, the Oracle, Mountain of the Dead, Umm Ubayda, salt lakes, Cleopatra’s Spring, Fatnas, the Great Sand Sea, Dakrour, Siwa Protected Area, Bir Wahed and the Siwan House Museum. Sources and visitor advice.",
       },
-      { property: "og:title", content: "Siwa Oasis — Twelve places to explore | Siwa Palace" },
-      {
-        property: "og:description",
-        content:
-          "History, lakes and springs, desert adventures and Siwan heritage: cited research and practical advice for your visit.",
-      },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Siwa Oasis — Twelve places to explore | Siwa Palace",
+        "History, lakes and springs, desert adventures and Siwan heritage: cited research and practical advice for your visit.",
+        "article",
+      ),
     ],
     links: canonicalMetadata("/destination").links,
     scripts: [

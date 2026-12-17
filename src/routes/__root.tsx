@@ -1,3 +1,4 @@
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { LocalizedPageMetadata } from "@/components/LocalizedPageMetadata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -99,10 +100,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Siwa Palace is an eco-lodge in Siwa Oasis, Egypt. Palm groves, salt lakes and earthen architecture — request your stay.",
       },
-      { property: "og:title", content: "Siwa Palace — Eco-lodge in Siwa Oasis" },
-      { property: "og:description", content: "An eco-lodge in the heart of Siwa Oasis, Egypt." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Siwa Palace — Eco-lodge in Siwa Oasis",
+        "An eco-lodge in the heart of Siwa Oasis, Egypt.",
+      ),
     ],
     links: [
       { rel: "stylesheet", href: appCss },

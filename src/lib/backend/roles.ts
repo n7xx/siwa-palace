@@ -1,6 +1,6 @@
 import { useGuestAuth } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
-import { fetchApiMe } from "@/lib/api/contracts";
+import { fetchApiMe } from "@/lib/api/contracts-core";
 
 export interface StaffRole {
   loading: boolean;

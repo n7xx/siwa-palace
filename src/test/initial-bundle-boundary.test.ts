@@ -14,6 +14,31 @@ describe("initial bundle boundary", () => {
     expect(read("lib/booking/guest-draft-clear.ts")).not.toContain('from "zod"');
   });
 
+  it("keeps account/admin contracts and reservation mappers out of root imports", () => {
+    // contracts.ts and mappers.ts are shared chunks for lazy account,
+    // lookup and staff routes. Root providers and public-data preload
+    // on the home page, so they may import only the small core surface.
+    for (const path of [
+      "lib/auth-context.tsx",
+      "lib/backend/roles.ts",
+      "lib/api/identity.functions.ts",
+      "lib/api/public-data.ts",
+    ]) {
+      const text = read(path);
+      expect(text, path).toContain("contracts-core");
+      expect(text, path).not.toContain('from "@/lib/api/contracts"');
+      expect(text, path).not.toContain('from "./contracts"');
+      expect(text, path).not.toContain('from "./mappers"');
+      expect(text, path).not.toContain('from "@/lib/api/mappers"');
+    }
+    const core = read("lib/api/contracts-core.ts");
+    expect(core).toContain("apiPublicAvailability");
+    expect(core).not.toContain("/admin/");
+    expect(core).not.toContain("apiCreateReservation");
+    expect(read("lib/api/public-data.ts")).not.toContain("mapApiAdminReservation");
+    expect(read("lib/api/mappers.ts")).toContain("mapApiAdminReservation");
+  });
+
   it("keeps non-public English tuple surfaces out of the main bundle", () => {
     const tupleCopy = read("lib/tuple-copy.ts");
     // Only interface and site English ship to every visitor; the other

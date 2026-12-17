@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, BrandLogo } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
@@ -28,10 +33,7 @@ export const Route = createFileRoute("/about")({
         content:
           "Siwa Palace Ecolodges Houses is a lodge in Siwa Oasis, in Egypt's Western Desert, shaped by the oasis and its earthen building tradition.",
       },
-      { property: "og:title", content: "About Siwa Palace" },
-      { property: "og:description", content: "A lodge in Siwa Oasis, Egypt." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata("About Siwa Palace", "A lodge in Siwa Oasis, Egypt."),
     ],
     links: canonicalMetadata("/about").links,
     scripts: [breadcrumbJsonLd("/about", "About")],

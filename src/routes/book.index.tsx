@@ -1,4 +1,9 @@
-import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  pageSocialMetadata,
+} from "@/lib/social-metadata";
 import { useInterfaceCopy, ownerLabel } from "@/lib/interface-copy";
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
 import { usePriceDisplay } from "@/lib/use-price-display";
@@ -47,13 +52,10 @@ export const Route = createFileRoute("/book/")({
         content:
           "Request a stay at Siwa Palace in Siwa Oasis. The lodge confirms availability and rates directly with you.",
       },
-      { property: "og:title", content: "Book a stay — Siwa Palace" },
-      {
-        property: "og:description",
-        content: "Prepare a stay request for Siwa Palace in Siwa Oasis.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...pageSocialMetadata(
+        "Book a stay — Siwa Palace",
+        "Prepare a stay request for Siwa Palace in Siwa Oasis.",
+      ),
     ],
     links: canonicalMetadata("/book").links,
     scripts: [breadcrumbJsonLd("/book", "Book a stay")],

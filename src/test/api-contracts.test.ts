@@ -25,7 +25,8 @@ import {
   parseApiMe,
   storageObjectIdFromRef,
 } from "@/lib/api/contracts";
-import { fetchApiBookingData, fetchApiSiteData, mapApiMyReservation } from "@/lib/api/public-data";
+import { fetchApiBookingData, fetchApiSiteData } from "@/lib/api/public-data";
+import { mapApiMyReservation } from "@/lib/api/mappers";
 
 function mockFetch(handler: (url: string, init: RequestInit) => Response) {
   const fetchMock = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) =>
@@ -552,7 +553,7 @@ describe("booking contracts", () => {
 
   it("maps lookup payloads onto the guest view with payments", async () => {
     const { apiLookupReservation } = await import("@/lib/api/contracts");
-    const { mapApiGuestView } = await import("@/lib/api/public-data");
+    const { mapApiGuestView } = await import("@/lib/api/mappers");
     mockFetch(() =>
       Response.json({
         reservation: {

@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiMyReservations } from "@/lib/api/contracts";
-import { mapApiMyReservation } from "@/lib/api/public-data";
+import { mapApiMyReservation } from "@/lib/api/mappers";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useBooking } from "@/lib/booking/db";
 import { classifyPersistedMedia } from "@/lib/legacy-media";

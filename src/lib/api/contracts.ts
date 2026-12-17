@@ -1,4 +1,29 @@
 import { ApiError, apiFetch, apiJson } from "./client";
+import {
+  invalidApiResponse as invalidResponse,
+  isApiRecord as isRecord,
+  optionalApiString as optionalString,
+  requireApiString as requireString,
+  type ApiGuestReservationView,
+  type ApiMyReservation,
+  type ApiProfile,
+  type ApiRole,
+  type ApiUser,
+} from "./contracts-core";
+
+export {
+  apiPublicAvailability,
+  apiSignOut,
+  fetchApiMe,
+  parseApiMe,
+  type ApiCategoryAvailability,
+  type ApiGuestReservationView,
+  type ApiMe,
+  type ApiMyReservation,
+  type ApiProfile,
+  type ApiRole,
+  type ApiUser,
+} from "./contracts-core";
 
 /**
  * Typed client for the independent backend contracts that exist today
@@ -13,91 +38,6 @@ import { ApiError, apiFetch, apiJson } from "./client";
  *   backend's httpOnly cookie; reauth grants and invitation tokens are
  *   passed through memory only, exactly once, to their endpoint.
  */
-
-export type ApiRole = "admin" | "staff";
-
-export interface ApiUser {
-  id: string;
-  email: string;
-  emailVerified: boolean;
-}
-
-export interface ApiProfile {
-  full_name: string;
-  phone: string;
-  country: string;
-  avatar_url: string;
-}
-
-export interface ApiMe {
-  user: ApiUser;
-  roles: ApiRole[];
-  providers: string[];
-  profile: ApiProfile | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function invalidResponse(): ApiError {
-  return new ApiError(200, "API returned an unexpected response shape", "invalid_response");
-}
-
-function requireString(record: Record<string, unknown>, key: string): string {
-  const value = record[key];
-  if (typeof value !== "string") throw invalidResponse();
-  return value;
-}
-
-function optionalString(record: Record<string, unknown>, key: string): string {
-  const value = record[key];
-  return typeof value === "string" ? value : "";
-}
-
-/** Validate a /api/me payload (also used for SSR identity seeding). */
-export function parseApiMe(value: unknown): ApiMe {
-  if (!isRecord(value) || !isRecord(value["user"])) throw invalidResponse();
-  const user = value["user"];
-  const rolesRaw = value["roles"];
-  const providersRaw = value["providers"];
-  if (!Array.isArray(rolesRaw) || !Array.isArray(providersRaw)) throw invalidResponse();
-  const roles = rolesRaw.filter((r): r is ApiRole => r === "admin" || r === "staff");
-  if (roles.length !== rolesRaw.length) throw invalidResponse();
-  const providers = providersRaw.filter((p): p is string => typeof p === "string");
-  if (providers.length !== providersRaw.length) throw invalidResponse();
-  let profile: ApiProfile | null = null;
-  if (value["profile"] !== null && value["profile"] !== undefined) {
-    if (!isRecord(value["profile"])) throw invalidResponse();
-    const p = value["profile"];
-    profile = {
-      full_name: optionalString(p, "full_name"),
-      phone: optionalString(p, "phone"),
-      country: optionalString(p, "country"),
-      avatar_url: optionalString(p, "avatar_url"),
-    };
-  }
-  return {
-    user: {
-      id: requireString(user, "id"),
-      email: requireString(user, "email"),
-      emailVerified: user["emailVerified"] === true,
-    },
-    roles,
-    providers,
-    profile,
-  };
-}
-
-/** Current identity from the server session, or null when signed out. */
-export async function fetchApiMe(): Promise<ApiMe | null> {
-  try {
-    return parseApiMe(await apiJson<unknown>("/me"));
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return null;
-    throw error;
-  }
-}
 
 // ---------- Better Auth endpoints (/api/auth/*) ----------
 
@@ -128,10 +68,6 @@ export async function apiSignUpEmail(
       json: { name, email, password, callbackURL },
     }),
   );
-}
-
-export async function apiSignOut(): Promise<void> {
-  await apiJson<unknown>("/auth/sign-out", { method: "POST", json: {} });
 }
 
 export async function apiRequestPasswordReset(email: string, redirectTo: string): Promise<void> {
@@ -257,29 +193,6 @@ export async function apiUpdateProfile(input: ApiProfileInput): Promise<ApiProfi
 }
 
 /** One row of GET /api/me/reservations (ownership by guest_user_id only). */
-export interface ApiMyReservation {
-  id: string;
-  reference: string;
-  category_id: string;
-  check_in: string;
-  check_out: string;
-  nights: number;
-  rooms: number;
-  adults: number;
-  children: number;
-  status: string;
-  price: unknown;
-  rate_plan_snapshot: unknown;
-  /** Settled-money summary from the backend; null on older backends. */
-  payment: {
-    collectedMinor: number;
-    refundedMinor: number;
-    netMinor: number;
-    outstandingMinor: number;
-  } | null;
-  created_at: string;
-}
-
 export async function apiMyReservations(): Promise<ApiMyReservation[]> {
   const value = await apiJson<unknown>("/me/reservations");
   if (!isRecord(value) || !Array.isArray(value["reservations"])) throw invalidResponse();
@@ -459,14 +372,6 @@ export async function apiCreateStaffReservation(input: {
   );
 }
 
-/** Guest-safe reservation view rows from lookup/cancel (raw DB columns). */
-export interface ApiGuestReservationView {
-  reservation: Record<string, unknown>;
-  payments: Record<string, unknown>[];
-  category: { id: string; name: unknown; photos: string[] } | null;
-  cancellable: boolean;
-}
-
 function parseGuestView(value: unknown): ApiGuestReservationView {
   if (!isRecord(value) || !isRecord(value["reservation"]) || !Array.isArray(value["payments"])) {
     throw invalidResponse();
@@ -534,35 +439,6 @@ export async function apiQuoteStay(stay: ApiStayInput): Promise<ApiQuote> {
     checkInTime: optionalString(value, "checkInTime"),
     checkOutTime: optionalString(value, "checkOutTime"),
   };
-}
-
-export interface ApiCategoryAvailability {
-  categoryId: string;
-  nights: Array<{ date: string; available: number }>;
-}
-
-/** Per-night sellable counts per active category (range capped at 366 nights). */
-export async function apiPublicAvailability(
-  from: string,
-  to: string,
-): Promise<ApiCategoryAvailability[]> {
-  const value = await apiJson<unknown>(
-    `/public/availability?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-  );
-  if (!isRecord(value) || !Array.isArray(value["availability"])) throw invalidResponse();
-  return value["availability"].map((entry) => {
-    if (!isRecord(entry) || !Array.isArray(entry["nights"])) throw invalidResponse();
-    return {
-      categoryId: requireString(entry, "categoryId"),
-      nights: entry["nights"].map((night) => {
-        if (!isRecord(night)) throw invalidResponse();
-        return {
-          date: requireString(night, "date"),
-          available: Math.max(0, Number(night["availableRooms"] ?? night["available"]) || 0),
-        };
-      }),
-    };
-  });
 }
 
 // ---------- Admin / staff ----------

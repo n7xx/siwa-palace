@@ -15,7 +15,7 @@ import {
   apiSetAdminReservationStatus,
   type ApiCrudResource,
 } from "./contracts";
-import { mapApiAdminReservation } from "./public-data";
+import { mapApiAdminReservation } from "./mappers";
 import type {
   AuditEvent,
   BookingData,
