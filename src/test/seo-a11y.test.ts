@@ -167,6 +167,32 @@ describe("SEO and AEO metadata", () => {
         APP_ENV: "production",
       }).get("x-robots-tag"),
     ).toBeNull();
+    for (const path of [
+      "/admin",
+      "/admin/users",
+      "/account",
+      "/auth",
+      "/book/checkout",
+      "/book/room/abc",
+      "/book/confirmation/SP-1",
+      "/manage",
+      "/reset-password",
+    ]) {
+      expect(
+        securityHeaders(new Request(`https://siwapalace.com${path}`), {
+          APP_ENV: "production",
+        }).get("x-robots-tag"),
+        path,
+      ).toContain("noindex");
+    }
+    for (const path of ["/rooms", "/book", "/administrator-guide"]) {
+      expect(
+        securityHeaders(new Request(`https://siwapalace.com${path}`), {
+          APP_ENV: "production",
+        }).get("x-robots-tag"),
+        path,
+      ).toBeNull();
+    }
     const manifest = JSON.parse(publicFile("manifest.webmanifest")) as {
       name: string;
       theme_color: string;

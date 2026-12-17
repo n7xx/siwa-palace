@@ -53,7 +53,7 @@ export function securityHeaders(
   if (https) {
     headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
-  if (!isIndexableProductionRequest(request, env)) {
+  if (!isIndexableProductionRequest(request, env) || isPrivatePath(request)) {
     headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   }
   return headers;
@@ -73,6 +73,35 @@ export function applySecurityHeaders(
     statusText: response.statusText,
     headers,
   });
+}
+
+const PRIVATE_PATH_PREFIXES = [
+  "/admin",
+  "/account",
+  "/auth",
+  "/book/checkout",
+  "/book/room/",
+  "/book/confirmation",
+  "/manage",
+  "/reset-password",
+] as const;
+
+/**
+ * Authenticated and transactional paths stay out of search indexes even on
+ * the indexable production host. robots.txt Disallow alone does not stop a
+ * directly linked URL from being indexed, so these responses also carry
+ * X-Robots-Tag noindex.
+ */
+export function isPrivatePath(request: Request): boolean {
+  try {
+    const { pathname } = new URL(request.url);
+    return PRIVATE_PATH_PREFIXES.some((prefix) => {
+      const base = prefix.replace(/\/$/, "");
+      return pathname === base || pathname.startsWith(`${base}/`);
+    });
+  } catch {
+    return false;
+  }
 }
 
 const PUBLIC_PATHS = [
