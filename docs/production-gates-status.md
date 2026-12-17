@@ -31,6 +31,12 @@ arrives.
   grouped by tags, because the default host and path grouping put every
   timestamped dump in its own group and retained everything. The fix is
   merged and CI green; live scheduled prune output is still owed below.
+  The backup service is a long-running daily loop (03:15 Africa/Cairo,
+  hourly retry on failure, immediate run when the success heartbeat is
+  missing or older than 26 hours), and each snapshot now also carries
+  the source database fingerprint so a restore drill can compare
+  counts and checksums mechanically. The heartbeat is written only
+  after dump, fingerprint, upload, prune and check all succeed.
 - Off-VPS uptime probing runs every 15 minutes from GitHub Actions
   (PR 82), verified live against the staging homepage and rooms API,
   opening one deduplicated alert issue on failure and closing it on
