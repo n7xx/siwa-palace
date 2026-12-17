@@ -74,7 +74,9 @@ function PlaceArticle({
         <div className="overflow-hidden rounded-sm">
           <img
             src={place.image}
-            alt=""
+            srcSet={place.srcSet}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            alt={text(`${place.id}.name`)}
             width={1200}
             height={900}
             loading="lazy"
@@ -82,7 +84,9 @@ function PlaceArticle({
             className="aspect-[4/3] w-full object-cover"
           />
         </div>
-        <figcaption className="mt-2 text-xs text-muted-foreground">{text("photoNote")}</figcaption>
+        <figcaption className="mt-2 text-xs text-muted-foreground">
+          {place.credit ?? text("photoNote")}
+        </figcaption>
       </figure>
       <div className="min-w-0 md:col-span-6">
         <div className="flex items-start gap-4">

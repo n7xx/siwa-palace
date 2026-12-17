@@ -10,17 +10,25 @@ website. Cropping and resizing are the only changes. The resized
 versions retain the licence of the original photograph. Short credits
 are also rendered in the public footer.
 
-| Site file             | Original Wikimedia Commons file                       | Author               | Licence       |
-| --------------------- | ----------------------------------------------------- | -------------------- | ------------- |
-| `siwa-hero.webp`      | `Shali Fortress002.jpg`                               | ولاء                 | Public domain |
-| `siwa-kershef.webp`   | `Shali Fortress001.jpg`                               | ولاء                 | Public domain |
-| `siwa-shali.webp`     | `Shali Fortress003.jpg`                               | ولاء                 | Public domain |
-| `siwa-dusk.webp`      | `Shali Fortress000.jpg`                               | ولاء                 | Public domain |
-| `og-image.jpg`        | `Shali Fortress002.jpg`                               | ولاء                 | Public domain |
-| `siwa-salt-lake.webp` | `Siwa Oasis, Temple of the Oracle of Amun, Egypt.jpg` | Vyacheslav Argenberg | CC BY 4.0     |
-| `siwa-palms.webp`     | `Siwa Oasis springs 01.jpg`                           | Khaled E. Ahmed      | CC BY-SA 4.0  |
-| `siwa-spring.webp`    | `Siwa Oasis springs 01.jpg`                           | Khaled E. Ahmed      | CC BY-SA 4.0  |
-| `siwa-dunes.webp`     | `SiwaSandDunes.jpg`                                   | Roland Unger         | CC BY-SA 3.0  |
+| Site file                | Original Wikimedia Commons file                       | Author               | Licence       |
+| ------------------------ | ----------------------------------------------------- | -------------------- | ------------- |
+| `siwa-hero.webp`         | `Shali Fortress002.jpg`                               | ولاء                 | Public domain |
+| `siwa-kershef.webp`      | `Shali Fortress001.jpg`                               | ولاء                 | Public domain |
+| `siwa-shali.webp`        | `Shali Fortress003.jpg`                               | ولاء                 | Public domain |
+| `siwa-dusk.webp`         | `Shali Fortress000.jpg`                               | ولاء                 | Public domain |
+| `og-image.jpg`           | `Shali Fortress002.jpg`                               | ولاء                 | Public domain |
+| `siwa-salt-lake.webp`    | `Siwa Oasis, Temple of the Oracle of Amun, Egypt.jpg` | Vyacheslav Argenberg | CC BY 4.0     |
+| `siwa-palms.webp`        | `Siwa Oasis springs 01.jpg`                           | Khaled E. Ahmed      | CC BY-SA 4.0  |
+| `siwa-spring.webp`       | `Siwa Oasis springs 01.jpg`                           | Khaled E. Ahmed      | CC BY-SA 4.0  |
+| `siwa-dunes.webp`        | `SiwaSandDunes.jpg`                                   | Roland Unger         | CC BY-SA 3.0  |
+| `siwa-place-shali.webp`  | `Shali (Historic Center of Siwa) 01.JPG`              | Michael Hermann      | CC BY-SA 4.0  |
+| `siwa-place-oracle.webp` | `Siwa Oasis, Temple of the Oracle of Amun, Egypt.jpg` | Vyacheslav Argenberg | CC BY 4.0     |
+| `siwa-place-salt.webp`   | `Siwa Salt pools06.jpg`                               | ولاء                 | Public domain |
+| `siwa-place-dunes.webp`  | `Great Sand Sea16.jpg`                                | ولاء                 | Public domain |
+
+The `siwa-place-*.webp` files (with `-768` responsive variants) are the
+destination guide place photographs; their short credits are shown under
+each photograph on the guide page itself.
 
 Licence texts:
 
