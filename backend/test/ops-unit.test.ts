@@ -132,6 +132,61 @@ test("turnstile: replay pre-check rejects consumed tokens without calling out", 
   assert.deepEqual(await failClosed.verify("tok"), { ok: false, reason: "unavailable" });
 });
 
+test("turnstile: future challenge, internal errors, and malformed bodies fail closed", async () => {
+  const future = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(
+      okBody({ challenge_ts: new Date(Date.now() + 10 * 60_000).toISOString() }),
+    ),
+  });
+  assert.deepEqual(await future.verify("tok"), { ok: false, reason: "stale_challenge" });
+
+  const internal = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify({ success: false, "error-codes": ["internal-error"] }),
+  });
+  assert.deepEqual(await internal.verify("tok"), { ok: false, reason: "unavailable" });
+
+  const malformed = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: async () =>
+      new Response("not-json", { status: 200, headers: { "content-type": "application/json" } }),
+  });
+  assert.deepEqual(await malformed.verify("tok"), { ok: false, reason: "invalid" });
+
+  const truthyString = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ success: "true" })),
+  });
+  assert.deepEqual(await truthyString.verify("tok"), { ok: false, reason: "invalid" });
+
+  const missingHostname = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: siteverify(okBody({ hostname: undefined })),
+  });
+  assert.deepEqual(await missingHostname.verify("tok"), {
+    ok: false,
+    reason: "hostname_mismatch",
+  });
+});
+
+test("turnstile: siteverify request carries secret, token, ip, and a fresh idempotency key", async () => {
+  const forms: URLSearchParams[] = [];
+  const verifier = createTurnstileVerifier(turnstileConfig, {
+    fetchFn: async (url, init) => {
+      assert.equal(String(url), "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+      assert.equal(init?.method, "POST");
+      forms.push(init?.body as URLSearchParams);
+      return new Response(JSON.stringify(okBody()), {
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  assert.equal((await verifier.verify("tok-1", { remoteIp: "203.0.113.7" })).ok, true);
+  assert.equal((await verifier.verify("tok-2")).ok, true);
+  assert.equal(forms[0]?.get("secret"), "secret-key");
+  assert.equal(forms[0]?.get("response"), "tok-1");
+  assert.equal(forms[0]?.get("remoteip"), "203.0.113.7");
+  assert.equal(forms[1]?.get("remoteip"), null);
+  const keys = forms.map((form) => form.get("idempotency_key"));
+  assert.ok(keys[0] && keys[1] && keys[0] !== keys[1], "fresh idempotency key per attempt");
+});
+
 test("email: noop mailer refuses and mock records", async () => {
   const noop = new NoopOutboxMailer();
   assert.equal(noop.configured, false);
