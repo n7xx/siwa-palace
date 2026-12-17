@@ -80,4 +80,17 @@ describe("accessible names for form fields", () => {
     // The sent confirmation is an async result, announced as status.
     expect(auth).toContain('<p role="status"');
   });
+
+  it("ties manual booking field errors to their inputs and focuses the first invalid field", () => {
+    const modal = readFileSync("src/components/admin/ManualBookingModal.tsx", "utf8");
+    for (const field of ["checkIn", "checkOut", "name", "email"]) {
+      expect(modal).toContain(`id="manual-booking-${field}"`);
+      expect(modal).toContain(`aria-invalid={!!fieldErrors.${field}}`);
+    }
+    expect(modal).toContain('id="manual-booking-error"');
+    expect(modal).toContain('"manual-booking-error"');
+    expect(modal).toContain(
+      "document.getElementById(`manual-booking-${first}`)?.focus()",
+    );
+  });
 });
