@@ -500,9 +500,9 @@ test("backup service is a long-running daily loop with fingerprint in snapshot",
     assert.match(backup, /restart: unless-stopped/);
     assert.doesNotMatch(backup.split("\nnetworks:")[0], /profiles:/);
     assert.match(backup, /db-fingerprint\.sh:\/ops\/db-fingerprint\.sh:ro/);
-    // Storage is 0750/0640 node-owned on a read-only mount; the backup
-    // service needs DAC_READ_SEARCH or snapshots fail on /storage.
-    assert.match(backup, /cap_add:\s*\n\s*- DAC_READ_SEARCH/);
+    // Storage and monitor-state are node-owned; without DAC_OVERRIDE
+    // snapshots fail reading /storage or writing the heartbeat.
+    assert.match(backup, /cap_add:\s*\n\s*- DAC_OVERRIDE/);
   }
   assert.match(src, /timeout 3600 pg_dump/);
   assert.match(src, /--lock-wait-timeout=60s/);
