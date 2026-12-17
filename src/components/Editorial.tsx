@@ -1,7 +1,11 @@
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
 import { useEffect, useMemo, useState } from "react";
 import { useBooking } from "@/lib/booking/db";
-import { nearestAvailableStay } from "@/lib/booking/engine";
+import {
+  addCalendarDays,
+  checkoutAfterCheckInChange,
+  nearestAvailableStay,
+} from "@/lib/booking/engine";
 
 import { ArrowUpRight, CalendarDays, Users, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,6 +105,7 @@ export function StaySearch() {
             onChange={(date) => {
               setDatesEdited(true);
               setCheckIn(date);
+              setCheckOut((prev) => checkoutAfterCheckInChange(date, prev));
               setError("");
             }}
           />
@@ -114,7 +119,7 @@ export function StaySearch() {
             id="s-out"
             label={c("search.checkOut")}
             value={checkOut}
-            min={checkIn || todayPlus(0)}
+            min={checkIn ? addCalendarDays(checkIn, 1) : todayPlus(0)}
             onChange={(date) => {
               setDatesEdited(true);
               setCheckOut(date);
