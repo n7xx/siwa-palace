@@ -99,6 +99,7 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
       "GET /api/auth/list-accounts",
       "GET /api/auth/verify-email",
       "GET /api/auth/callback/google",
+      "POST /api/auth/callback/apple",
     ]) {
       const [method, pathname] = route.split(" ");
       expect(isAllowedApiRoute(method!, pathname!), route).toBe(true);
@@ -118,7 +119,6 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
       "GET /api/auth/get-session",
       "GET /api/auth/list-sessions",
       "GET /api/auth/ok",
-      "POST /api/auth/callback/apple",
       "GET /api/auth/callback/apple",
       "GET /api/auth/sign-in/email",
       "POST /api/auth/list-accounts",
@@ -406,10 +406,17 @@ describe("handleApiProxy response sanitization", () => {
         headers: { location: "https://accounts.google.com/o/oauth2/v2/auth?client_id=x" },
       }),
     );
-    const response = await handleApiProxy(new Request(`${APP}/api/auth/sign-in/social`), {
-      internalUrl: INTERNAL,
-      fetchFn,
-    });
+    const response = await handleApiProxy(
+      new Request(`${APP}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: APP },
+        body: JSON.stringify({ provider: "google" }),
+      }),
+      {
+        internalUrl: INTERNAL,
+        fetchFn,
+      },
+    );
     expect(response.headers.get("location")).toBe(
       "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
     );
@@ -483,17 +490,17 @@ describe("handleApiProxy rejection (SSRF and boundary)", () => {
   });
 
   it("forwards a dot segment only as its normalized, allowlisted path", async () => {
-    // The URL parser normalizes /api/auth/./sign-in to /api/auth/sign-in
+    // The URL parser normalizes /api/auth/./list-accounts to the exact path
     // before the proxy sees it; the rebuilt upstream target is that exact
     // allowlisted path, never a traversal outside /api.
     const fetchFn = mockFetch(upstreamJson());
-    const response = await handleApiProxy(new Request(`${APP}/api/auth/./sign-in`), {
+    const response = await handleApiProxy(new Request(`${APP}/api/auth/./list-accounts`), {
       internalUrl: INTERNAL,
       fetchFn,
     });
     expect(response.status).toBe(200);
     const [target] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(target.toString()).toBe("http://backend:3001/api/auth/sign-in");
+    expect(target.toString()).toBe("http://backend:3001/api/auth/list-accounts");
   });
 
   it("503s generically when the internal URL is unset or invalid, leaking nothing", async () => {
