@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   EmailNotConfiguredError,
+  EmailOutboxDispatcher,
   MockOutboxMailer,
   NoopOutboxMailer,
   ResendOutboxMailer,
   createOutboxMailer,
+  parseProviderEmailEvent,
   renderOutboxEmail,
 } from "../src/email.js";
 import { createProviderAuthMailer } from "../src/auth.js";
@@ -432,4 +434,140 @@ test("email worker: unconfigured provider never starts and errors do not kill po
   await worker.stop();
   assert.ok(calls >= 2);
   assert.equal(errors.length, 1);
+});
+
+test("email: provider bounce events parse sanitized, unknown shapes dropped", () => {
+  assert.deepEqual(
+    parseProviderEmailEvent({
+      type: "email.bounced",
+      data: {
+        email_id: "msg-1",
+        to: ["guest@example.com"],
+        bounce: { type: "Permanent", subType: "General", message: "550 guest@example.com gone" },
+      },
+    }),
+    { type: "bounced", providerMessageId: "msg-1", bounceType: "permanent", permanent: true },
+  );
+  assert.deepEqual(
+    parseProviderEmailEvent({ type: "email.complained", data: { email_id: "msg-2" } }),
+    { type: "complained", providerMessageId: "msg-2", permanent: false },
+  );
+  // Open/click tracking, malformed, and id-less payloads are never audited.
+  assert.equal(parseProviderEmailEvent({ type: "email.opened", data: { email_id: "m" } }), null);
+  assert.equal(parseProviderEmailEvent({ type: "email.bounced", data: {} }), null);
+  assert.equal(parseProviderEmailEvent(null), null);
+  assert.equal(parseProviderEmailEvent("email.bounced"), null);
+  const parsed = parseProviderEmailEvent({
+    type: "email.bounced",
+    data: { email_id: "msg-3", bounce: { type: "Transient; guest@example.com" } },
+  });
+  assert.ok(parsed && !JSON.stringify(parsed).includes("@"), "no recipient data survives parsing");
+});
+
+test("email: bounce audit transitions sent rows once, retries are duplicates", async () => {
+  const queries: { sql: string; values: unknown[] }[] = [];
+  let auditExists = false;
+  const row = {
+    id: "row-1",
+    kind: "confirmed",
+    status: "sent",
+    provider_message_id: "msg-1",
+  };
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      queries.push({ sql, values });
+      if (sql.includes("FROM email_outbox")) return { rows: [row], rowCount: 1 };
+      if (sql.includes("FROM audit_events"))
+        return { rows: auditExists ? [{}] : [], rowCount: auditExists ? 1 : 0 };
+      if (sql.includes("INSERT INTO audit_events")) auditExists = true;
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client, query: client.query };
+  const dispatcher = new EmailOutboxDispatcher(pool as never, new MockOutboxMailer());
+  const event = parseProviderEmailEvent({
+    type: "email.bounced",
+    data: { email_id: "msg-1", bounce: { type: "Permanent" } },
+  });
+  assert.ok(event);
+  assert.deepEqual(await dispatcher.recordProviderEvent(event), {
+    matched: true,
+    transitioned: true,
+    duplicate: false,
+  });
+  assert.deepEqual(await dispatcher.recordProviderEvent(event), {
+    matched: true,
+    transitioned: false,
+    duplicate: true,
+  });
+  const updates = queries.filter((q) => q.sql.includes("UPDATE email_outbox"));
+  assert.equal(updates.length, 1, "exactly one transition");
+  assert.deepEqual(updates[0]?.values, ["row-1", "provider_bounced"]);
+  const audits = queries.filter((q) => q.sql.includes("INSERT INTO audit_events"));
+  assert.equal(audits.length, 1, "exactly one audit row");
+  assert.equal(audits[0]?.values[1], "email_outbox.bounced");
+  assert.doesNotMatch(String(audits[0]?.values[3]), /@/);
+
+  // Unmatched provider ids (invitation mail) are reported, never thrown.
+  const noRow = {
+    query: async () => ({ rows: [], rowCount: 0 }),
+    release: () => undefined,
+  };
+  const unmatched = new EmailOutboxDispatcher(
+    { connect: async () => noRow, query: noRow.query } as never,
+    new MockOutboxMailer(),
+  );
+  assert.deepEqual(await unmatched.recordProviderEvent(event), {
+    matched: false,
+    transitioned: false,
+    duplicate: false,
+  });
+});
+
+test("email: verification and change-email audit rows never store the token", async () => {
+  for (const kind of ["verify-email", "change-email"] as const) {
+    const mock = new MockOutboxMailer();
+    const audits: unknown[][] = [];
+    const pool = {
+      query: async (_sql: string, values: unknown[]) => {
+        audits.push(values);
+      },
+    };
+    const mailer = createProviderAuthMailer(mock, "stay@example.com", pool as never);
+    await mailer({
+      kind,
+      to: "guest@example.com",
+      url: "https://staging.siwapalace.com/verify?token=sekret",
+    });
+    assert.equal(mock.sent[0]?.kind, `auth_${kind}`);
+    assert.equal(audits[0]?.[0], `auth_${kind}`);
+    assert.equal(
+      audits[0]?.[4],
+      `mock-${mock.sent[0]?.id}`,
+      "provider id audited for bounce match",
+    );
+    assert.doesNotMatch(JSON.stringify(audits), /sekret|token=/);
+  }
+
+  // Provider failure: sanitized code audited, original error still thrown.
+  const mock = new MockOutboxMailer();
+  mock.failNext(1);
+  const audits: unknown[][] = [];
+  const pool = {
+    query: async (_sql: string, values: unknown[]) => {
+      audits.push(values);
+    },
+  };
+  const mailer = createProviderAuthMailer(mock, "stay@example.com", pool as never);
+  await assert.rejects(
+    mailer({
+      kind: "verify-email",
+      to: "guest@example.com",
+      url: "https://staging.siwapalace.com/verify?token=sekret",
+    }),
+    /mock_provider_failure/,
+  );
+  assert.equal(audits[0]?.[4], "mock_provider_failure");
+  assert.doesNotMatch(JSON.stringify(audits), /sekret|token=/);
 });
