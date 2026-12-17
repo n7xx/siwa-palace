@@ -353,12 +353,15 @@ services:
       - data
     cap_drop:
       - ALL
-    # Storage objects are 0750/0640 owned by the backend node user and
-    # the mount is read-only; without DAC_READ_SEARCH the backup user
-    # cannot read /storage/site-media and every snapshot fails after
-    # uploading dump+fingerprint only (seen live 2026-12-17).
+    # Storage objects are 0750/0640 owned by the backend node user on a
+    # read-only mount, and the shared monitor-state volume is node-owned
+    # too; with cap_drop ALL the backup user could neither read
+    # /storage/site-media nor write the success heartbeat, so good
+    # snapshots still counted as failed runs (seen live 2026-12-17).
+    # DAC_OVERRIDE covers both; mounts stay limited to backup-data,
+    # read-only storage, monitor-state, and read-only scripts.
     cap_add:
-      - DAC_READ_SEARCH
+      - DAC_OVERRIDE
     security_opt:
       - no-new-privileges:true
 
