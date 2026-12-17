@@ -13,7 +13,7 @@
 //   LOAD_CONCURRENCY     parallel workers, 1..50 (default 10)
 //   LOAD_REQUESTS        total requests, 1..2000 (default 200)
 //   LOAD_TIMEOUT_MS      per-request timeout (default 10000)
-//   STAGING_ACCESS_PASSWORD  optional Basic password, staging.* only
+//   STAGING_ACCESS_PASSWORD  optional Basic password, staging host only
 //   LOAD_MAX_ERROR_RATE  fail above this 0..1 rate (default 0.01)
 //   LOAD_MAX_P95_MS      fail above this p95 latency, overall and per path
 //                        (default 2000)
