@@ -5,6 +5,7 @@ import { PRIVILEGED_REAUTH_TTL_SECONDS, REAUTH_TTL_SECONDS, SOCIAL_PROVIDER_IDS 
 import {
   audit,
   consumeRateLimit,
+  currentIdentity,
   consumeReauthGrant,
   deny,
   hashToken,
@@ -32,9 +33,14 @@ const reauthSchema = z.object({
 });
 
 export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): void {
-  app.get("/api/me", async (req, reply) => {
-    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
-    if (!identity) return;
+  // Session probe: anonymous visitors get 200 with a null user instead
+  // of 401. The root provider calls this on every public page, and a 401
+  // there logs a console error for every signed-out visitor (the sole
+  // Lighthouse best-practices deduction). No identity data is exposed:
+  // roles, providers and profile stay empty until a session resolves.
+  app.get("/api/me", async (req) => {
+    const identity = await currentIdentity(ctx.auth, ctx.pool, req);
+    if (!identity) return { user: null, roles: [], providers: [], profile: null };
     const profile = await ctx.pool.query(
       `SELECT full_name, phone, country, avatar_url FROM profiles WHERE id = $1`,
       [identity.userId],

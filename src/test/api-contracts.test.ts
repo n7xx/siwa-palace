@@ -61,6 +61,11 @@ describe("parseApiMe / fetchApiMe", () => {
     expect(parseApiMe(me)).toEqual(me);
   });
 
+  it("parses the anonymous session probe as null", () => {
+    expect(parseApiMe({ user: null, roles: [], providers: [], profile: null })).toBeNull();
+    expect(() => parseApiMe({ user: null, roles: ["admin"], providers: [] })).toThrow(ApiError);
+  });
+
   it("rejects malformed identities instead of trusting them", () => {
     expect(() => parseApiMe({ user: { id: 1 }, roles: [], providers: [] })).toThrow(ApiError);
     expect(() => parseApiMe({ ...me, roles: ["superuser"] })).toThrow(ApiError);
