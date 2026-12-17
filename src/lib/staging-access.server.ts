@@ -32,18 +32,6 @@ export function stagingAccessResponse(
   const expectedHex = env["STAGING_ACCESS_PASSWORD_SHA256"]?.trim().toLowerCase();
   if (!expectedHex || !/^[a-f0-9]{64}$/.test(expectedHex)) return null;
 
-  // Resend cannot present Basic credentials. Its Svix signature is verified
-  // by the backend before any event is processed, so this exact method+path
-  // bypasses the staging gate; every lookalike stays gated.
-  if (request.method === "POST") {
-    try {
-      const { pathname } = new URL(request.url);
-      if (pathname === "/api/webhooks/resend") return null;
-    } catch {
-      // Malformed URL: fall through to the credential check.
-    }
-  }
-
   const authorization = request.headers.get("authorization") ?? "";
   const [scheme, encoded] = authorization.split(" ", 2);
   if (scheme?.toLowerCase() === "basic" && encoded) {
