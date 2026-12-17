@@ -63,3 +63,14 @@ the backend replacement exists but the frontend has not cut over.
   `lib/booking/db.ts`) are independent-API only; their Supabase read and
   write branches were removed, flag-off mode fails closed, and
   `legacy-boundary.test.ts` guards against regrowth.
+
+- Auth surface (`components/AuthForm.tsx`, `lib/auth-context.tsx`,
+  authenticated route gate, `lib/backend/roles.ts`) is independent-API
+  only; its Supabase branches were removed and `legacy-boundary.test.ts`
+  guards against regrowth. Apple stays hidden and skipped by owner
+  decision.
+
+- Site media upload (`lib/backend/media.ts`) is independent-API only;
+  the legacy storage bucket branch and its ten-year signed links were
+  removed, flag-off mode fails closed, and `legacy-boundary.test.ts`
+  guards against regrowth.
