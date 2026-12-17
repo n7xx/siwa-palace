@@ -1,5 +1,5 @@
 import { PropertyFactsBar } from "@/components/BookingProperty";
-import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/contact")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: canonicalMetadata("/contact").links,
+    scripts: [breadcrumbJsonLd("/contact", "Contact")],
   }),
   component: ContactPage,
 });

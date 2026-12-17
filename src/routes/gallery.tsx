@@ -1,4 +1,4 @@
-import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/gallery")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: canonicalMetadata("/gallery").links,
+    scripts: [breadcrumbJsonLd("/gallery", "Gallery")],
   }),
   component: GalleryPage,
 });

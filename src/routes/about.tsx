@@ -1,4 +1,4 @@
-import { brandImageMetadata, canonicalMetadata } from "@/lib/social-metadata";
+import { brandImageMetadata, breadcrumbJsonLd, canonicalMetadata } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, BrandLogo } from "@/components/SiteChrome";
 import { DestFigure } from "@/components/Editorial";
@@ -34,6 +34,7 @@ export const Route = createFileRoute("/about")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: canonicalMetadata("/about").links,
+    scripts: [breadcrumbJsonLd("/about", "About")],
   }),
   component: AboutPage,
 });

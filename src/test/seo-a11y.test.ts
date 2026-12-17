@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { crawlerResponse } from "@/lib/security-headers.server";
-import { canonicalMetadata, canonicalUrl, lodgingJsonLd } from "@/lib/social-metadata";
+import {
+  breadcrumbJsonLd,
+  canonicalMetadata,
+  canonicalUrl,
+  lodgingJsonLd,
+} from "@/lib/social-metadata";
 import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
 
 const publicFile = (name: string) => readFileSync(`public/${name}`, "utf8");
@@ -26,6 +31,33 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("aggregateRating");
     expect(serialized).not.toContain("priceRange");
     expect(serialized).not.toContain("offers");
+  });
+
+  it("publishes breadcrumb structured data on the production origin", () => {
+    const data = JSON.parse(
+      breadcrumbJsonLd("/rooms/example", "Room", { path: "/rooms", name: "Accommodation" })
+        .children,
+    ) as Record<string, unknown>;
+    expect(data["@type"]).toBe("BreadcrumbList");
+    const items = data["itemListElement"] as Record<string, unknown>[];
+    expect(items.map((item) => item["position"])).toEqual([1, 2, 3]);
+    expect(items.map((item) => item["item"])).toEqual([
+      "https://siwapalace.com/",
+      "https://siwapalace.com/rooms",
+      "https://siwapalace.com/rooms/example",
+    ]);
+    for (const route of [
+      "about.tsx",
+      "book.index.tsx",
+      "contact.tsx",
+      "destination.tsx",
+      "faq.tsx",
+      "gallery.tsx",
+      "rooms.index.tsx",
+      "rooms.$roomId.tsx",
+    ]) {
+      expect(sourceFile(`routes/${route}`)).toContain("breadcrumbJsonLd(");
+    }
   });
 
   it("keeps robots, sitemap, manifest and llms.txt consistent", async () => {
