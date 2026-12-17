@@ -46,3 +46,10 @@ the backend replacement exists but the frontend has not cut over.
 - Admin emails (notification settings, outbox list, flush and retry)
   are independent-API only; their Supabase branches were removed and
   `legacy-boundary.test.ts` guards against regrowth.
+
+- Admin users are independent-API only; their Supabase branches were
+  removed and `legacy-boundary.test.ts` guards against regrowth.
+
+- Admin reservations (team list and reschedule) are independent-API
+  only; their Supabase and legacy server-function branches were removed
+  and `legacy-boundary.test.ts` guards against regrowth.
