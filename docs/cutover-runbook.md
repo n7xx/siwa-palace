@@ -30,7 +30,10 @@ mandatory, not optional.
       observed, or an explicit owner decision to launch on KVM 1
       without it. Zero-5xx alone is not sizing proof.
 - [ ] Email path proven live: a synthetic booking on staging
-      delivered its confirmation, and the admin outbox log answers.
+      delivered its confirmation, an invitation delivered and appears
+      as a token-free `staff_invitation` row in Admin Emails, and the
+      Resend webhook secret is configured so bounce or complaint events
+      correlate by provider message id.
 - [ ] Launch content decision recorded: real content entered, or
       the owner-approved labelled temporary content. No invented
       hotel facts, rates, or rooms either way.
@@ -105,6 +108,7 @@ skip in the cutover log. Otherwise:
    Exclude only tables that are volatile by design and named in
    advance (`EXCLUDE_TABLES`, for example `session`); every
    exclusion is written in the cutover log with its reason.
+
 3. Restore the storage archive into `STORAGE_ROOT` and confirm the
    object count matches the fingerprint's `storage_objects` rows.
 

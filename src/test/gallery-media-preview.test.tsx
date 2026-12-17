@@ -65,6 +65,8 @@ describe("GalleryMediaPreview", () => {
     renderPreview("https://example.com/pool.jpg");
     const img = await screen.findByRole("img", { name: "Pool" });
     expect(img.getAttribute("src")).toBe("https://example.com/pool.jpg");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(img.getAttribute("decoding")).toBe("async");
     expect(mocks.apiSignStorageObject).not.toHaveBeenCalled();
   });
 

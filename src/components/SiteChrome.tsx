@@ -1,4 +1,5 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
+import { skipToMainLabel } from "@/lib/skip-label";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
@@ -599,18 +600,7 @@ export function PageShell({
   footerBookingCta?: boolean;
 }) {
   const { lang } = useI18n();
-  const skipLabel =
-    (
-      {
-        en: "Skip to main content",
-        ar: "تخطَّ إلى المحتوى الرئيسي",
-        fr: "Aller au contenu principal",
-        de: "Zum Hauptinhalt springen",
-        it: "Vai al contenuto principale",
-        es: "Saltar al contenido principal",
-        ru: "Перейти к основному содержанию",
-      } as Record<string, string>
-    )[lang] ?? "Skip to main content";
+  const skipLabel = skipToMainLabel(lang);
   const path = useRouterState({ select: (state) => state.location.pathname });
   const booking = path === "/book" || path.startsWith("/book/");
   return (

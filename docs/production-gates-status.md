@@ -1,6 +1,6 @@
 # Production gates status
 
-Last reconciled: 2026-12-17 (Africa/Cairo), main through PR 87.
+Last reconciled: 2026-12-17 (Africa/Cairo), main through PR 89.
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Payment is the
@@ -51,8 +51,9 @@ arrives.
 
 ## Still open gates
 
-1. Invitation email outbox: a missing invitation outbox row was found
-   on 2026-12-17. The fix must merge, deploy, and be verified live
+1. Invitation email outbox: the missing invitation outbox row fix
+   merged in PR 89 with token-free audit rows for sent, failed, and
+   not-configured delivery. It still must deploy and be verified live
    (invitation, verification, reset, and booking mail all visible in
    the admin outbox and delivered) before cutover.
 2. Backup completion: retention prune actually running on schedule,
