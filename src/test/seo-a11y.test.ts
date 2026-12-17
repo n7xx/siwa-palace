@@ -195,6 +195,26 @@ describe("Licensed editorial imagery", () => {
   });
 });
 
+describe("LCP image loading", () => {
+  it("serves the destination hero responsively like the other interior heroes", () => {
+    // Without srcSet, phones downloaded the full 1400w hero as the LCP
+    // image instead of the existing 768w variant.
+    const guide = sourceFile("lib/destination/guide.ts");
+    expect(guide).toContain("siwa-shali-768.webp");
+    expect(guide).toContain("srcSet:");
+    expect(sourceFile("routes/destination.tsx")).toContain("srcSet: HERO.srcSet");
+    for (const route of ["about.tsx", "rooms.index.tsx", "contact.tsx", "gallery.tsx"]) {
+      expect(sourceFile(`routes/${route}`), route).toContain("srcSet:");
+    }
+  });
+
+  it("keeps gallery grid photos lazy so they never compete with the hero", () => {
+    const gallery = sourceFile("routes/gallery.tsx");
+    expect(gallery).not.toContain('loading={i < 3 ? "eager" : "lazy"}');
+    expect(gallery).toContain('loading="lazy"');
+  });
+});
+
 describe("Accessibility landmarks", () => {
   it("provides a skip link, main landmark and current-page navigation", () => {
     const chrome = sourceFile("components/SiteChrome.tsx");

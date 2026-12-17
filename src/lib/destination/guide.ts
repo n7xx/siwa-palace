@@ -1,5 +1,6 @@
 import { PLACEHOLDER_IMAGE as placeholder } from "../placeholder-image";
 import shaliImage from "@/assets/siwa-shali.webp";
+import shaliImage768 from "@/assets/siwa-shali-768.webp";
 import placeShali from "@/assets/siwa-place-shali.webp";
 import placeShali768 from "@/assets/siwa-place-shali-768.webp";
 import placeOracle from "@/assets/siwa-place-oracle.webp";
@@ -133,4 +134,10 @@ export function placesIn(category: Category): GuidePlace[] {
   return PLACES.filter((place) => place.category === category);
 }
 
-export const HERO = { src: shaliImage };
+// Responsive hero: without srcSet every phone downloads the full
+// 1400w file (about 170 kB) as the LCP image instead of the 768w
+// variant (about 50 kB) the other interior heroes already serve.
+export const HERO = {
+  src: shaliImage,
+  srcSet: `${shaliImage768} 768w, ${shaliImage} 1400w`,
+};
