@@ -36,3 +36,9 @@ the backend replacement exists but the frontend has not cut over.
 5. Owner gate: decommission the hosted Supabase project only after
    production cutover and a verified backup of anything worth keeping
    (current data is demo/QA by owner statement, reconfirm at cutover).
+
+## Progress
+
+- Contact messages (admin list/status/delete and the dashboard
+  new-message count) are independent-API only; their Supabase branches
+  were removed and `legacy-boundary.test.ts` guards against regrowth.

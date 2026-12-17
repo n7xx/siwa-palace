@@ -37,8 +37,6 @@ import { financeSummary } from "@/lib/booking/finance";
 import { useBc } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
-import { loadLegacySupabase } from "@/lib/backend/supabase-config";
-import { independentApiEnabled } from "@/lib/api/config";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
 import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
@@ -118,18 +116,8 @@ function AdminOverview() {
   const newMessagesQuery = useQuery({
     queryKey: ["contact-messages-new-count"],
     queryFn: async () => {
-      if (independentApiEnabled()) {
-        const dashboard = await apiDashboard();
-        return dashboard.counts["new_messages"] ?? 0;
-      }
-      const r = await (
-        await loadLegacySupabase()
-      )
-        .from("contact_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "new");
-      if (r.error) throw r.error;
-      return r.count ?? 0;
+      const dashboard = await apiDashboard();
+      return dashboard.counts["new_messages"] ?? 0;
     },
   });
   const newMessages = newMessagesQuery.data ?? 0;
