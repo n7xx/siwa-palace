@@ -4,7 +4,7 @@
 // message contents, only status and row count. Staging/localhost only.
 // Optional STAGING_ACCESS_PASSWORD adds Basic auth for private staging.
 import { pathToFileURL } from "node:url";
-import { stagingAuthorization } from "./health-check.mjs";
+import { stagingAuthHeaders } from "./health-check.mjs";
 export function adminCheckUrl(raw = "https://staging.siwapalace.com") {
   const url = new URL(raw);
   const allowed =
@@ -33,12 +33,11 @@ async function main() {
     return;
   }
   const url = adminCheckUrl(process.env.STAGING_BASE_URL);
-  const authorization = stagingAuthorization(url, process.env.STAGING_ACCESS_PASSWORD);
   const response = await fetch(url, {
     headers: {
       cookie,
       "user-agent": "siwa-palace-synthetic-admin-check",
-      ...(authorization ? { authorization } : {}),
+      ...stagingAuthHeaders(url),
     },
     signal: AbortSignal.timeout(10_000),
   });
