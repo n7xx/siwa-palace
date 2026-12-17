@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { journeyStep, minPasswordLength, profileSchema, safeReturnPath } from "@/lib/auth-rules";
 import { guestData as arGuest } from "@/lib/tuple-copy/ar";
 import { guestData as deGuest } from "@/lib/tuple-copy/de";
-import { guestData as enGuest } from "@/lib/tuple-copy/en";
+import { guestData as enGuest } from "@/lib/tuple-copy/en-guest";
 import { guestData as esGuest } from "@/lib/tuple-copy/es";
 import { guestData as frGuest } from "@/lib/tuple-copy/fr";
 import { guestData as itGuest } from "@/lib/tuple-copy/it";

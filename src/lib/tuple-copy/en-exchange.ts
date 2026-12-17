@@ -1,0 +1,20 @@
+/** en exchange tuple copy. Imported only by its own copy module, never by the main bundle. */
+export const exchangeData = {
+  selected: "Approximate value in selected currency",
+  selectedTotal: "Approximate total in selected currency",
+  title: "Currency converter",
+  note: "Indicative daily rates, not a bank buy/sell quote. Fees excluded. Saved payments keep their original rates.",
+  amount: "Amount",
+  from: "From",
+  to: "To",
+  swap: "Swap currencies",
+  refresh: "Refresh rates",
+  updated: "Source updated",
+  loading: "Loading rates…",
+  unavailable: "Rates unavailable. Try refreshing.",
+  cached: "Last known rates · refresh unavailable",
+  stale: "Outdated rates · estimate only",
+  equivalent: "Approximate EGP value",
+  total: "Total approximate EGP value",
+  invalid: "Enter a valid non-negative amount.",
+};
