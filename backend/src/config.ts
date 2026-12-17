@@ -273,6 +273,23 @@ function turnstileConfig(
   };
 }
 
+export const EMAIL_FROM_DISPLAY_NAME = "siwapalace.com-noreply";
+export const EMAIL_FROM_ADDRESS = "no-reply@siwapalace.com";
+export const EMAIL_FROM = `${EMAIL_FROM_DISPLAY_NAME} <${EMAIL_FROM_ADDRESS}>`;
+
+export function normalizeEmailFrom(value: string): string {
+  const trimmed = value.trim();
+  const plain = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
+  const named = /^([^<>\r\n]{1,80})\s*<([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>$/;
+  const match = trimmed.match(named);
+  const address = match?.[2] ?? trimmed;
+  if (trimmed.length > 320 || (!plain.test(trimmed) && !match)) {
+    throw new Error("EMAIL_FROM must be an email address or Name <email@example.com>");
+  }
+  if (address.toLowerCase() === EMAIL_FROM_ADDRESS) return EMAIL_FROM;
+  return match ? `${match[1]!.trim()} <${address}>` : address;
+}
+
 function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   const providerRaw = env.EMAIL_PROVIDER?.trim().toLowerCase() || "none";
   if (providerRaw !== "none" && providerRaw !== "mock" && providerRaw !== "resend") {
@@ -282,10 +299,8 @@ function emailConfig(env: NodeJS.ProcessEnv, nodeEnv: string): EmailConfig {
   if (provider === "mock" && nodeEnv === "production") {
     throw new Error("EMAIL_PROVIDER=mock is refused in production");
   }
-  const from = env.EMAIL_FROM?.trim() || undefined;
-  if (from && (from.length > 254 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(from))) {
-    throw new Error("EMAIL_FROM must be a single email address");
-  }
+  const rawFrom = env.EMAIL_FROM?.trim() || undefined;
+  const from = rawFrom ? normalizeEmailFrom(rawFrom) : undefined;
   const resendApiKey = env.RESEND_API_KEY?.trim() || undefined;
   const resendWebhookSecret = env.RESEND_WEBHOOK_SECRET?.trim() || undefined;
   if (resendWebhookSecret && !/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(resendWebhookSecret)) {

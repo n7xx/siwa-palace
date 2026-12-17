@@ -146,7 +146,11 @@ export function decideAlert(previous, ok, now = Date.now(), cooldownMs = 3_600_0
 export async function sendResendAlert(kind, results, env = process.env, fetchFn = fetch) {
   const to = env.ALERT_EMAIL_TO?.trim();
   const key = env.RESEND_API_KEY?.trim();
-  const from = env.EMAIL_FROM?.trim();
+  const rawFrom = env.EMAIL_FROM?.trim();
+  const from =
+    rawFrom?.toLowerCase() === "no-reply@siwapalace.com"
+      ? "siwapalace.com-noreply <no-reply@siwapalace.com>"
+      : rawFrom;
   if (!to || !key || !from) return { sent: false, reason: "alert_not_configured" };
   const failed = results.filter((r) => !r.ok);
   const subject =
