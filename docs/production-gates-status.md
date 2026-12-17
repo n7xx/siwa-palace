@@ -65,7 +65,14 @@ arrives.
    network floor from server time, and host CPU and RAM were not
    observed. A stepped run from a client path with a known latency
    floor, watching host metrics, decides whether the current KVM 1
-   sizing is proven for production or an upgrade is needed.
+   sizing is proven for production or an upgrade is needed. A manual
+   GitHub Actions load workflow for exactly this measurement is
+   prepared locally but not yet pushed, because the GitHub integration
+   cannot push workflow files; it needs a browser push, then stepped
+   runs at concurrency 1, 10, and 25 while watching host metrics.
+   Provisional verdict until then: stay on KVM 1 for launch
+   conditionally, since the measured ceiling is several times the
+   plausible peak demand of a small Siwa hotel.
 4. Lighthouse mobile performance above 99 is not yet proven with a
    trusted measurement, and the final UX and UI pass is not closed.
    Non-blocking polish may be explicitly deferred by the owner, but
