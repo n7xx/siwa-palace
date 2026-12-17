@@ -94,7 +94,29 @@ LOAD_CONCURRENCY=25 LOAD_REQUESTS=500 node scripts/ops/load-test.mjs
 Raise concurrency in steps, watch host CPU/RAM and container health
 during the run, and record p95/error rate per step. Output includes a
 per-path breakdown and status counts, so a slow SSR page cannot hide
-inside a fast API average (or the reverse).
+inside a fast API average (or the reverse). The verdict enforces the
+error-rate and p95 thresholds overall AND per path, naming each failing
+path in `failures`. Targets are origin-only (no credentials, base path,
+or query); `LOAD_ALLOW_PRODUCTION=1` unlocks only `siwapalace.com` and
+`www.siwapalace.com`, never an arbitrary hostname. Response bodies are
+read under a byte cap (`LOAD_MAX_RESPONSE_BYTES`, default 2 MB) and an
+oversized body is cancelled and counted as `response_too_large` instead
+of being buffered.
+
+## Email delivery audit (bounce / complaint)
+
+Auth mail (verification, reset, change-email), booking mail, and staff
+invitation mail all audit the provider message id, never the token.
+`parseProviderEmailEvent` + `EmailOutboxDispatcher.recordProviderEvent`
+in `backend/src/email.ts` turn a verified provider event
+(delivered / delivery_delayed / bounced / complained / failed) into an
+idempotent `audit_events` row; bounce, complaint, and failure move a
+sent outbox row to `failed` with a sanitized `provider_*` last_error so
+admin retry sees the truth. Recipient addresses and raw provider
+messages are dropped during parsing. Still open: the signed webhook
+route itself. It needs the Resend webhook signing secret configured by
+the owner and signature verification over the raw body before
+`recordProviderEvent` is called; until then no bounce is recorded live.
 
 Stepped evidence from 2026-12-17 (external client, staging on main
 `01634c7`, paths `/`, `/book`, `/api/public/rooms`, `/api/public/site`):

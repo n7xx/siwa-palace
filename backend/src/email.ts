@@ -244,6 +244,68 @@ export function renderOutboxEmail(
   return { subject: `${subject} — ${senderName}`, text, html };
 }
 
+// --- Provider delivery events (bounce / complaint audit) --------------------
+
+/**
+ * Normalized provider delivery event. Only machine-readable fields survive
+ * parsing: recipient addresses, raw bounce messages, and any token-bearing
+ * payload are deliberately dropped before anything is persisted, so the
+ * audit trail can never become a copy of guest PII or provider internals.
+ */
+export interface ProviderEmailEvent {
+  type: "delivered" | "delivery_delayed" | "bounced" | "complained" | "failed";
+  providerMessageId: string;
+  /** Sanitized bounce classification code, e.g. "permanent" / "transient". */
+  bounceType?: string;
+  permanent: boolean;
+}
+
+const PROVIDER_EVENT_TYPES: Record<string, ProviderEmailEvent["type"]> = {
+  "email.delivered": "delivered",
+  "email.delivery_delayed": "delivery_delayed",
+  "email.bounced": "bounced",
+  "email.complained": "complained",
+  "email.failed": "failed",
+};
+
+const codeField = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const code = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 64);
+  return code || undefined;
+};
+
+/**
+ * Parse a Resend-shaped webhook payload ({ type, data: { email_id, bounce } })
+ * into a sanitized event, or null for unknown/malformed payloads. Open/click
+ * tracking events are intentionally not audited. This parser is transport
+ * independent: the webhook route that feeds it must verify the provider
+ * signature over the raw body before calling recordProviderEvent.
+ */
+export function parseProviderEmailEvent(payload: unknown): ProviderEmailEvent | null {
+  if (!payload || typeof payload !== "object") return null;
+  const root = payload as Record<string, unknown>;
+  const type = typeof root.type === "string" ? PROVIDER_EVENT_TYPES[root.type] : undefined;
+  if (!type) return null;
+  const data =
+    root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : {};
+  const rawId = data.email_id ?? data.id;
+  if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256) return null;
+  const bounce =
+    data.bounce && typeof data.bounce === "object" ? (data.bounce as Record<string, unknown>) : {};
+  const bounceType = codeField(bounce.type) ?? codeField(bounce.subType);
+  return {
+    type,
+    providerMessageId: rawId.trim(),
+    ...(bounceType ? { bounceType } : {}),
+    permanent: type === "bounced" && /permanent|hard/.test(bounceType ?? ""),
+  };
+}
+
 // --- Dispatcher --------------------------------------------------------------
 
 export interface OutboxListOptions {
@@ -366,6 +428,70 @@ export class EmailOutboxDispatcher {
       await audit(client, actorId, "email_outbox.retried", id, { kind: row.kind });
       await client.query("COMMIT");
       return publicOutboxRow(updated.rows[0] as OutboxRow);
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Record a verified provider delivery event against its outbox row.
+   * Bounce/complaint/failure move a sent row to failed with a sanitized
+   * last_error (so admin retry and reporting see the truth instead of a
+   * stale "sent"); delivered/delayed only audit. Idempotent per
+   * (row, event type): provider webhook retries never duplicate the audit
+   * row or re-transition the outbox row. Unmatched ids (e.g. invitation
+   * mail, which is audited separately) return matched=false, never throw.
+   */
+  async recordProviderEvent(
+    event: ProviderEmailEvent,
+  ): Promise<{ matched: boolean; transitioned: boolean; duplicate: boolean }> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<OutboxRow>(
+        `SELECT * FROM email_outbox WHERE provider_message_id = $1
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [event.providerMessageId],
+      );
+      const row = found.rows[0];
+      if (!row) {
+        await client.query("COMMIT");
+        return { matched: false, transitioned: false, duplicate: false };
+      }
+      const action = `email_outbox.${event.type}`;
+      const existing = await client.query(
+        `SELECT 1 FROM audit_events
+          WHERE action = $1 AND subject_id = $2
+            AND detail->>'providerMessageId' = $3 LIMIT 1`,
+        [action, row.id, event.providerMessageId],
+      );
+      if (existing.rowCount) {
+        await client.query("COMMIT");
+        return { matched: true, transitioned: false, duplicate: true };
+      }
+      let transitioned = false;
+      if (
+        (event.type === "bounced" || event.type === "complained" || event.type === "failed") &&
+        row.status === "sent"
+      ) {
+        await client.query(
+          `UPDATE email_outbox SET status = 'failed', last_error = $2 WHERE id = $1`,
+          [row.id, `provider_${event.type}`],
+        );
+        transitioned = true;
+      }
+      await audit(client, null, action, row.id, {
+        kind: row.kind,
+        provider: this.mailer.provider,
+        providerMessageId: event.providerMessageId,
+        permanent: event.permanent,
+        ...(event.bounceType ? { bounceType: event.bounceType } : {}),
+      });
+      await client.query("COMMIT");
+      return { matched: true, transitioned, duplicate: false };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
