@@ -89,6 +89,7 @@ const publicReservationSchema = staySchema
   .extend({
     clientRequestId: z.string().uuid(),
     guest: guestSchema,
+    language: z.string().trim().max(12).default("en"),
     holdId: z.string().uuid().optional(),
     holdToken: z.string().min(1).max(512).optional(),
     captchaToken: z.string().min(1).max(4096).optional(),
@@ -338,6 +339,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       children: parsed.data.children,
       clientRequestId: parsed.data.clientRequestId,
       guest: parsed.data.guest,
+      language: parsed.data.language,
       source: "website",
       status: "pending",
       roomId: null,

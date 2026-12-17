@@ -25,7 +25,7 @@ export const SOCIAL_PROVIDER_IDS = ["google", "apple"] as const;
 
 const AUTH_MAIL_COPY: Record<
   AuthMailKind,
-  { subject: string; action: string; eyebrow: string; title: string; intro: string; arabic: string }
+  { subject: string; action: string; eyebrow: string; title: string; intro: string; arabic: string; arabicTitle: string }
 > = {
   "verify-email": {
     subject: "Verify your Siwa Palace email",
@@ -34,6 +34,7 @@ const AUTH_MAIL_COPY: Record<
     title: "Verify your email",
     intro:
       "Welcome to Siwa Palace. Confirm this email address to finish setting up your account and keep your reservations in one place.",
+    arabicTitle: "أكد بريدك الإلكتروني",
     arabic:
       "مرحبًا بك في قصر سيوة. أكد عنوان البريد الإلكتروني هذا لإكمال إعداد حسابك وحفظ حجوزاتك في مكان واحد.",
   },
@@ -44,6 +45,7 @@ const AUTH_MAIL_COPY: Record<
     title: "Reset your password",
     intro:
       "We received a request to reset your Siwa Palace password. Use the secure button below to choose a new one.",
+    arabicTitle: "إعادة تعيين كلمة المرور",
     arabic:
       "تلقينا طلبًا لإعادة تعيين كلمة مرور حسابك في قصر سيوة. استخدم الزر الآمن أدناه لاختيار كلمة مرور جديدة.",
   },
@@ -54,6 +56,7 @@ const AUTH_MAIL_COPY: Record<
     title: "Confirm your new email",
     intro:
       "Confirm this address to finish changing the email on your Siwa Palace account. Your account stays unchanged until you confirm.",
+    arabicTitle: "تأكيد البريد الإلكتروني الجديد",
     arabic:
       "أكد هذا العنوان لإكمال تغيير البريد الإلكتروني في حسابك بقصر سيوة. لن يتغير حسابك قبل التأكيد.",
   },
@@ -80,6 +83,8 @@ export function createProviderAuthMailer(mailer: OutboxMailer, from?: string, po
           title: copy.title,
           paragraphs: [copy.intro],
           arabicParagraph: copy.arabic,
+          arabicTitle: copy.arabicTitle,
+          nextSteps: ["Open the secure button in this email.", "Complete the step on the Siwa Palace website.", "Ignore this email if you did not request it."],
           cta: { label: copy.action, url: mail.url },
           note: "This secure link is personal to you. If you did not request this, ignore this email and your account will stay unchanged.",
           siteUrl: new URL(mail.url).origin,

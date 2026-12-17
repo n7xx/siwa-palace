@@ -3,6 +3,7 @@ import type { EmailConfig } from "./config.js";
 import { audit } from "./identity.js";
 import { boundedLimit, parsePagination } from "./pagination.js";
 import { renderBrandedEmail, type EmailDetail } from "./email-design.js";
+import { normalizeEmailLocale, translateEmail } from "./email-locale.js";
 
 /**
  * Email outbox dispatcher.
@@ -181,6 +182,7 @@ const SUBJECTS: Record<string, string> = {
   dates_changed: "Your reservation dates changed",
   staff_new_booking: "New booking request",
   staff_new_message: "New contact message",
+  payment_received: "Payment received",
 };
 
 /** notification_settings flag per kind; staff alerts follow the master switch. */
@@ -245,7 +247,7 @@ const formatMoney = (minor: number | null, currency: string): string => {
 
 const GUEST_COPY: Record<
   string,
-  { eyebrow: string; title: string; intro: string; arabic: string; status: string }
+  { eyebrow: string; title: string; intro: string; arabic: string; arabicTitle: string; status: string; next: string[] }
 > = {
   request_received: {
     eyebrow: "Reservation request",
@@ -254,7 +256,7 @@ const GUEST_COPY: Record<
       "Thank you for choosing Siwa Palace. Our team will review availability and confirm your stay shortly. No payment has been taken online.",
     arabic:
       "شكرًا لاختيارك قصر سيوة. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
-    status: "Request received · awaiting confirmation",
+    arabicTitle: "استلمنا طلب الحجز", status: "Request received · awaiting confirmation", next: ["Our team reviews availability.", "You receive a confirmation email once approved.", "No online payment is taken before confirmation."],
   },
   confirmed: {
     eyebrow: "Reservation confirmed",
@@ -262,7 +264,7 @@ const GUEST_COPY: Record<
     intro:
       "Good news. Your reservation at Siwa Palace is confirmed. We look forward to welcoming you to the oasis.",
     arabic: "خبر سعيد. تم تأكيد حجزك في قصر سيوة، ونتطلع لاستقبالك في الواحة.",
-    status: "Confirmed",
+    arabicTitle: "تم تأكيد إقامتك", status: "Confirmed", next: ["Keep this email and your booking reference.", "Bring the same email address details at check-in.", "Use Manage your booking if your plans change."],
   },
   rejected: {
     eyebrow: "Reservation request",
@@ -271,7 +273,7 @@ const GUEST_COPY: Record<
       "We are sorry. We are unable to confirm this request for the selected dates. Please contact us and we will help you find another option.",
     arabic:
       "نعتذر. لا يمكننا تأكيد هذا الطلب للتواريخ المختارة. تواصل معنا وسنساعدك في إيجاد بديل.",
-    status: "Not confirmed",
+    arabicTitle: "تعذر تأكيد هذه التواريخ", status: "Not confirmed", next: ["Contact us for alternative dates.", "No payment was taken for this request."],
   },
   cancelled: {
     eyebrow: "Reservation cancelled",
@@ -279,7 +281,7 @@ const GUEST_COPY: Record<
     intro:
       "Your reservation at Siwa Palace has been cancelled. If this was not expected, please contact us.",
     arabic: "تم إلغاء حجزك في قصر سيوة. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
-    status: "Cancelled",
+    arabicTitle: "تم إلغاء الحجز", status: "Cancelled", next: ["This reservation is no longer active.", "Contact us if you need a new booking or a refund review."],
   },
   dates_changed: {
     eyebrow: "Reservation updated",
@@ -287,7 +289,14 @@ const GUEST_COPY: Record<
     intro:
       "The dates of your reservation at Siwa Palace have been updated. Please review the new details below.",
     arabic: "تم تعديل تواريخ حجزك في قصر سيوة. يرجى مراجعة التفاصيل الجديدة أدناه.",
-    status: "Dates updated",
+    arabicTitle: "تم تعديل تواريخ الحجز", status: "Dates updated", next: ["Review the new dates and total below.", "Contact us if anything looks incorrect."],
+  },
+  payment_received: {
+    eyebrow: "Payment received", title: "Thank you, payment received",
+    intro: "We received your payment for this Siwa Palace reservation. The amount paid and any balance due are shown clearly below.",
+    arabic: "استلمنا دفعتك الخاصة بحجز قصر سيوة. يظهر المبلغ المدفوع وأي مبلغ متبق بوضوح أدناه.",
+    arabicTitle: "شكرًا لك، تم استلام الدفع", status: "Payment received",
+    next: ["Keep this email as your payment receipt.", "Any balance due is shown in the summary.", "Contact us if the amount does not match your records."],
   },
 };
 
@@ -316,6 +325,8 @@ export function renderOutboxEmail(
       : senderNameOrOptions;
   const senderName = options.senderName?.trim() || "Siwa Palace";
   const siteUrl = options.siteUrl || "https://siwapalace.com";
+  const locale = normalizeEmailLocale(payload["locale"] ?? payload["language"]);
+  const tr = (v: string) => translateEmail(locale, v);
   const guestName = textField(payload, "guest_name") || textField(payload, "name");
   const reference = textField(payload, "reference");
   const checkIn = textField(payload, "check_in");
@@ -329,7 +340,7 @@ export function renderOutboxEmail(
   const total = formatMoney(numberField(payload, "total_minor"), currency);
   const details: EmailDetail[] = [];
   const add = (label: string, value: string) => {
-    if (value) details.push({ label, value });
+    if (value) details.push({ label: tr(label), value });
   };
 
   if (kind === "staff_new_message") {
@@ -372,6 +383,9 @@ export function renderOutboxEmail(
   }
   add("Status", copy?.status || status);
   add("Total", total);
+  add("Amount paid", formatMoney(numberField(payload, "paid_minor"), currency));
+  add("Balance due", formatMoney(numberField(payload, "balance_minor"), currency));
+  add("Payment method", textField(payload, "payment_method"));
   if (kind === "dates_changed") {
     const oldTotal = formatMoney(numberField(payload, "old_total_minor"), currency);
     if (oldTotal && oldTotal !== total) add("Previous total", oldTotal);
@@ -381,19 +395,19 @@ export function renderOutboxEmail(
   const rendered = renderBrandedEmail({
     preheader: reference ? `${subject} · ${reference}` : `${subject} at ${senderName}, Siwa Oasis.`,
     eyebrow: isStaffBooking ? "Staff alert" : (copy?.eyebrow ?? "Siwa Palace"),
-    title: isStaffBooking ? "New booking request" : (copy?.title ?? subject),
+    title: isStaffBooking ? "New booking request" : tr(copy?.title ?? subject),
     paragraphs: [
       guestName && !isStaffBooking ? `Dear ${guestName},` : "",
       isStaffBooking
         ? "A new reservation request is waiting for review in the owner workspace."
         : (copy?.intro ?? ""),
     ].filter(Boolean),
-    ...(isStaffBooking || !copy ? {} : { arabicParagraph: copy.arabic }),
+    ...(isStaffBooking || !copy ? {} : { arabicParagraph: copy.arabic, arabicTitle: copy.arabicTitle, statusLabel: copy.status, nextSteps: copy.next }),
     details,
     cta: isStaffBooking
       ? { label: "Review reservation", url: `${siteUrl}/admin/reservations` }
       : {
-          label: "Manage your booking",
+          label: tr("Manage your booking"),
           url: `${siteUrl}/manage${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`,
         },
     note: isStaffBooking
@@ -403,7 +417,7 @@ export function renderOutboxEmail(
     siteUrl,
   });
   return {
-    subject: `${subject}${reference ? ` · ${reference}` : ""} — ${senderName}`,
+    subject: `${tr(subject)}${reference ? ` · ${reference}` : ""} — ${senderName}`,
     ...rendered,
   };
 }

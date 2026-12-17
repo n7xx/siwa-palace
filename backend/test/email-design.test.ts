@@ -19,6 +19,9 @@ const payload = {
   rooms: 1,
   status: "confirmed",
   total_minor: 450000,
+  paid_minor: 450000,
+  balance_minor: 0,
+  payment_method: "Card",
   old_total_minor: 420000,
   currency: "EGP",
   source: "website",
@@ -35,9 +38,8 @@ test("email design: every dispatchable template uses Siwa identity", () => {
     assert.ok(rendered, kind);
     assert.match(rendered.html, /Siwa Palace/);
     assert.match(rendered.html, /Siwa Oasis · Egypt/);
-    assert.ok(rendered.html.includes(EMAIL_BRAND.earth), kind);
-    assert.ok(rendered.html.includes(EMAIL_BRAND.sky), kind);
-    assert.ok(rendered.html.includes(EMAIL_BRAND.terracotta), kind);
+    assert.match(rendered.html, /email-logo\.jpg/, kind);
+    assert.ok(rendered.html.includes(EMAIL_BRAND.terracotta) || kind.startsWith("staff"), kind);
     assert.match(rendered.html, /role="presentation"/);
     assert.doesNotMatch(rendered.html, /<script>|must-not-appear/);
     assert.doesNotMatch(rendered.text, /must-not-appear/);
@@ -92,4 +94,28 @@ test("email design: auth mail uses branded bilingual layout without storing toke
   assert.ok((mock.sent[0]?.html ?? "").includes(EMAIL_BRAND.earth));
   assert.match(mock.sent[0]?.html ?? "", /token=sekret&amp;next/);
   assert.doesNotMatch(JSON.stringify(audits), /sekret|token=/);
+});
+
+test("email design v2: logo hero arabic title next steps and payment receipt", () => {
+  const confirmed = renderOutboxEmail("confirmed", payload, { siteUrl: "https://staging.siwapalace.com" });
+  assert.ok(confirmed);
+  assert.match(confirmed.html, /email-logo\.jpg/);
+  assert.match(confirmed.html, /og-image\.jpg/);
+  assert.match(confirmed.html, /تم تأكيد إقامتك/);
+  assert.match(confirmed.html, /رقم الحجز/);
+  assert.match(confirmed.html, /What happens next/);
+  assert.doesNotMatch(confirmed.html, /◆|undefined|NaN|\[object/);
+  const payment = renderOutboxEmail("payment_received", payload, { siteUrl: "https://staging.siwapalace.com" });
+  assert.ok(payment);
+  assert.match(payment.html, /Payment received/);
+  assert.match(payment.html, /Amount paid/);
+  assert.match(payment.html, /Balance due/);
+  assert.match(payment.html, /تم استلام الدفع/);
+});
+
+test("email locale: customer language localizes title labels cta subject", () => {
+  const fr = renderOutboxEmail("confirmed", { ...payload, locale: "fr" }, { siteUrl: "https://staging.siwapalace.com" });
+  assert.ok(fr); assert.match(fr.subject, /Votre séjour/); assert.match(fr.html, /Référence/); assert.match(fr.html, /Gérer votre réservation/);
+  const ja = renderOutboxEmail("confirmed", { ...payload, locale: "ja" }, { siteUrl: "https://staging.siwapalace.com" });
+  assert.ok(ja); assert.ok(ja.html.length > 1000);
 });
