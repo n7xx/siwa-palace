@@ -469,7 +469,7 @@ export const dashboardData = {
   upload: "Загрузить фото",
   uploading: "Загрузка…",
   signOut: "Выйти",
-  intDatabase: "База данных и вход (Supabase владельца)",
+  intDatabase: "База данных и вход (сервер владельца)",
   intPayments: "Онлайн-платежи (Paymob)",
   intPaymentsNeeds:
     "Нужны API-ключ Paymob, ID интеграции и HMAC-секрет. До этого оплата в отеле, её фиксируют администраторы.",

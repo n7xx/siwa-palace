@@ -467,7 +467,7 @@ export const dashboardData = {
   upload: "رفع صورة",
   uploading: "جاري الرفع…",
   signOut: "تسجيل الخروج",
-  intDatabase: "قاعدة بيانات الفندق وتسجيل الدخول (Supabase الخاص بالمالك)",
+  intDatabase: "قاعدة بيانات الفندق وتسجيل الدخول (سيرفر المالك)",
   intPayments: "الدفع الإلكتروني (Paymob)",
   intPaymentsNeeds:
     "محتاج مفتاح Paymob ومعرّفات التكامل وسر HMAC. لحد كده الضيوف بيدفعوا في الفندق والمدير بيسجل المدفوعات المؤكدة.",

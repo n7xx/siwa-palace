@@ -476,7 +476,7 @@ export const dashboardData = {
   upload: "Foto hochladen",
   uploading: "Wird hochgeladen…",
   signOut: "Abmelden",
-  intDatabase: "Hotel-Datenbank & Anmeldung (Supabase des Eigentümers)",
+  intDatabase: "Hotel-Datenbank & Anmeldung (Server des Eigentümers)",
   intPayments: "Online-Zahlungen (Paymob)",
   intPaymentsNeeds:
     "Benötigt Paymob-API-Schlüssel, Integrations-IDs und HMAC-Secret. Bis dahin Zahlung vor Ort, erfasst durch Administratoren.",
