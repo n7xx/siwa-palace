@@ -29,62 +29,98 @@ import { GuestAuthProvider } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
 import { getSsrIdentity } from "@/lib/api/identity.functions";
 
+function SiwanErrorShell({
+  code,
+  title,
+  note,
+  children,
+}: {
+  code: string;
+  title: string;
+  note: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#2b140d] px-4 py-12 text-[#fff7e8]">
+      <div
+        aria-hidden
+        className="absolute inset-0 opacity-20 [background-image:repeating-linear-gradient(45deg,transparent_0_22px,#d99a5b_22px_24px,transparent_24px_46px),repeating-linear-gradient(-45deg,transparent_0_22px,#7fb3a3_22px_24px,transparent_24px_46px)]"
+      />
+      <div
+        aria-hidden
+        className="absolute -top-24 start-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#d99a5b]/20 blur-3xl rtl:translate-x-1/2"
+      />
+      <section className="relative w-full max-w-2xl overflow-hidden rounded-[2rem] border border-[#d99a5b]/40 bg-[#3a1c11]/90 px-6 py-10 text-center shadow-2xl backdrop-blur sm:px-12">
+        <div
+          aria-hidden
+          className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[#d99a5b]/60 bg-[#531e0e] text-5xl text-[#f2b879]"
+        >
+          ⵣ
+        </div>
+        <p className="text-sm font-semibold tracking-[.35em] text-[#f2b879]">
+          SIWA PALACE · {code}
+        </p>
+        <h1 className="mt-4 font-display text-4xl leading-tight sm:text-5xl">{title}</h1>
+        <p className="mx-auto mt-4 max-w-lg text-base leading-7 text-[#f7e3c8]">{note}</p>
+        <div aria-hidden className="mx-auto my-7 flex max-w-xs items-center gap-3 text-[#d99a5b]">
+          <span className="h-px flex-1 bg-current/50" />
+          <span>◆ ⵣ ◆</span>
+          <span className="h-px flex-1 bg-current/50" />
+        </div>
+        {children}
+      </section>
+    </main>
+  );
+}
+
 function NotFoundComponent() {
   const ui = useInterfaceCopy();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">{ui("Page not found")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{ui("Missing page note")}</p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            {ui("Go home")}
-          </Link>
-        </div>
+    <SiwanErrorShell code="404" title={ui("Lost among palms")} note={ui("Missing page note")}>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Link
+          to="/"
+          className="rounded-full bg-[#e8a15c] px-6 py-3 font-semibold text-[#2b140d] transition hover:bg-[#f2b879] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2b879]"
+        >
+          {ui("Go home")}
+        </Link>
+        <Link
+          to="/rooms"
+          className="rounded-full border border-[#d99a5b]/60 px-6 py-3 font-semibold transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2b879]"
+        >
+          {ui("Explore rooms")}
+        </Link>
       </div>
-    </div>
+    </SiwanErrorShell>
   );
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const ui = useInterfaceCopy();
-  console.error(error);
   const router = useRouter();
   useEffect(() => {
-    // A page file from an older version: reload once instead of leaving a blank screen.
     if (isStaleChunkError(error) && reloadForStaleChunk()) return;
   }, [error]);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          {ui("This page didn’t load")}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{ui("This page didn’t load")}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            {ui("Try again")}
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            {ui("Go home")}
-          </a>
-        </div>
+    <SiwanErrorShell code="502" title={ui("Oasis gate resting")} note={ui("Server resting note")}>
+      <div className="flex flex-wrap justify-center gap-3">
+        <button
+          onClick={() => {
+            router.invalidate();
+            reset();
+          }}
+          className="rounded-full bg-[#e8a15c] px-6 py-3 font-semibold text-[#2b140d] transition hover:bg-[#f2b879] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2b879]"
+        >
+          {ui("Try again")}
+        </button>
+        <a
+          href="/"
+          className="rounded-full border border-[#d99a5b]/60 px-6 py-3 font-semibold transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2b879]"
+        >
+          {ui("Go home")}
+        </a>
       </div>
-    </div>
+    </SiwanErrorShell>
   );
 }
 
