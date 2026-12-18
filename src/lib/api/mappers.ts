@@ -86,6 +86,18 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
       typeof row["tab_payment_link_url"] === "string" ? row["tab_payment_link_url"] : null,
     tabPaymentLinkSentAt:
       typeof row["tab_payment_link_sent_at"] === "string" ? row["tab_payment_link_sent_at"] : null,
+    tabPaymentLinkEmailDeliveredAt:
+      typeof row["tab_payment_link_email_delivered_at"] === "string"
+        ? row["tab_payment_link_email_delivered_at"]
+        : null,
+    tabPaymentLinkEmailDeliveryFailedAt:
+      typeof row["tab_payment_link_email_delivery_failed_at"] === "string"
+        ? row["tab_payment_link_email_delivery_failed_at"]
+        : null,
+    tabPaymentLinkAccountSeenAt:
+      typeof row["tab_payment_link_account_seen_at"] === "string"
+        ? row["tab_payment_link_account_seen_at"]
+        : null,
     source: row["source"] === "staff" ? "staff" : "website",
   };
 }

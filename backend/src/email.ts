@@ -809,6 +809,41 @@ export class EmailOutboxDispatcher {
         );
         transitioned = true;
       }
+      // A Tab link is only "delivered to the customer" when Resend confirms
+      // delivery for the latest outbox row. Publish one staff realtime event
+      // in this same transaction; webhook retries are deduped above, and a
+      // stale resend can never mark the current link delivered or failed.
+      if (row.kind === "tab_payment_link" && row.reservation_id) {
+        const deliveryAction =
+          event.type === "delivered"
+            ? "delivered"
+            : event.type === "bounced" || event.type === "complained" || event.type === "failed"
+              ? "failed"
+              : null;
+        if (deliveryAction) {
+          const column =
+            deliveryAction === "delivered" ? "email_delivered_at" : "email_delivery_failed_at";
+          const updated = await client.query(
+            `UPDATE reservation_payment_links
+                SET ${column} = now(), updated_at = now()
+              WHERE reservation_id = $1 AND last_email_outbox_id = $2
+                AND ${column} IS NULL
+              RETURNING reservation_id`,
+            [row.reservation_id, row.id],
+          );
+          if (updated.rowCount) {
+            const staffEvent = await client.query<{ id: string }>(
+              `INSERT INTO domain_events (audience, resource, action, subject_id)
+               VALUES ('staff', 'tab_payment_link_delivery', $1, $2)
+               RETURNING id::text AS id`,
+              [deliveryAction, row.reservation_id],
+            );
+            await client.query(`SELECT pg_notify('siwa_domain_events', $1)`, [
+              staffEvent.rows[0]?.id,
+            ]);
+          }
+        }
+      }
       await audit(client, null, action, row.id, {
         kind: row.kind,
         provider: this.mailer.provider,

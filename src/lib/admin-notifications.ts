@@ -43,6 +43,7 @@ const ROUTES: Record<string, string> = {
   tab_receipts: "/admin/payments",
   contact_messages: "/admin/messages",
   email_outbox: "/admin/emails",
+  tab_payment_link_delivery: "/admin/reservations",
   room_categories: "/admin/rooms",
   physical_rooms: "/admin/rooms",
   rate_plans: "/admin/rates",
@@ -61,7 +62,12 @@ const ROUTES: Record<string, string> = {
 
 export function notificationCategory(resource: string): NotificationCategory | null {
   if (resource === "reservations" || resource === "inventory_holds") return "bookings";
-  if (resource === "payments" || resource === "tab_receipts") return "money";
+  if (
+    resource === "payments" ||
+    resource === "tab_receipts" ||
+    resource === "tab_payment_link_delivery"
+  )
+    return "money";
   if (resource === "contact_messages" || resource === "email_outbox") return "messages";
   // Occupancy and audit rows are derived duplicates of an underlying change;
   // every other current or future dashboard resource must surface, so a new

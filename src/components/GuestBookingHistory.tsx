@@ -14,7 +14,7 @@ import { useBc } from "@/lib/booking/copy";
 import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiMyReservations } from "@/lib/api/contracts";
+import { apiMarkTabPaymentLinkSeen, apiMyReservations } from "@/lib/api/contracts";
 import { mapApiMyReservation } from "@/lib/api/mappers";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useBooking } from "@/lib/booking/db";
@@ -62,9 +62,33 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
   });
   const views = useMemo(() => mine.data ?? [], [mine.data]);
   const notifiedLinks = useRef(new Set<string>());
+  const acknowledgedLinks = useRef(new Set<string>());
   useTableChanges(["tab_payment_link"], () => {
     void mine.refetch();
   });
+  useEffect(() => {
+    const acknowledgeVisibleLinks = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const view of views) {
+        const reservation = view.reservation;
+        const key = `${reservation.id}:${reservation.tabPaymentLinkSentAt ?? ""}`;
+        if (
+          reservation.tabPaymentLinkUrl &&
+          reservation.tabPaymentLinkSentAt &&
+          ["pending", "awaiting_payment", "payment_failed"].includes(reservation.status) &&
+          !acknowledgedLinks.current.has(key)
+        ) {
+          acknowledgedLinks.current.add(key);
+          void apiMarkTabPaymentLinkSeen(reservation.id).catch(() => {
+            acknowledgedLinks.current.delete(key);
+          });
+        }
+      }
+    };
+    acknowledgeVisibleLinks();
+    document.addEventListener("visibilitychange", acknowledgeVisibleLinks);
+    return () => document.removeEventListener("visibilitychange", acknowledgeVisibleLinks);
+  }, [views]);
   useEffect(() => {
     for (const view of views) {
       const reservation = view.reservation;
