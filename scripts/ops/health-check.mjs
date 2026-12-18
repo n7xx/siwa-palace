@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Siwa Palace external health check.
 //
-// Probes staging URLs and reports one JSON object per check plus a
+// Probes production and staging URLs and reports one JSON object per check plus a
 // summary line. Exit code 0 only when every check passes, so cron or
 // any uptime monitor can alert on non-zero. No response bodies are
 // printed. When STAGING_ACCESS_PASSWORD is set, the private-staging
@@ -9,7 +9,8 @@
 //
 // Environment:
 //   HEALTH_URLS            comma-separated URLs
-//                          (default: staging homepage + public rooms API)
+//                          (default: production and staging homepages
+//                          + public rooms APIs)
 //   HEALTH_TIMEOUT_MS      per-request timeout (default 10000)
 //   ALERT_EMAIL_TO + RESEND_API_KEY + EMAIL_FROM  Resend alert on
 //                          down/recovery only (hourly repeat while down)
@@ -23,7 +24,12 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 
+// The compose monitors set HEALTH_URLS explicitly per environment, so
+// these defaults decide the off-VPS GitHub uptime probe and manual
+// runs: both cover production and staging, no workflow edit needed.
 export const DEFAULT_URLS = [
+  "https://siwapalace.com/",
+  "https://siwapalace.com/api/public/rooms",
   "https://staging.siwapalace.com/",
   "https://staging.siwapalace.com/api/public/rooms",
 ];
