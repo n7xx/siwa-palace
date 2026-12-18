@@ -838,7 +838,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   const meList = meRes.json;
   const delAdminId = (meList as unknown as {email:string;id:string}[]).find(
     (u: { email: string }) => u.email === "admin@siwa.test",
-  ).id;
+  )?.id ?? "";
   del = await req("DELETE", `/api/admin/users/${delAdminId}`, {
     cookie: adminCookie,
     headers: { "x-reauth-grant": delGrant },
