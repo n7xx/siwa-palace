@@ -105,16 +105,63 @@ const publicReservationSchema = staySchema
   })
   .strict();
 
+const staffGuestSchema = guestSchema
+  .extend({
+    email: z.union([z.literal(""), z.string().trim().toLowerCase().email().max(254)]).default(""),
+  })
+  .strict();
+
 const staffReservationSchema = staySchema
   .extend({
     clientRequestId: z.string().uuid(),
-    guest: guestSchema,
+    guest: staffGuestSchema,
     roomId: z.string().min(1).max(120).optional(),
-    status: z.enum(["pending", "confirmed"]).default("pending"),
-    sourceChannel: z.enum(["phone", "walk_in", "email", "other"]).default("other"),
+    status: z.enum(["pending", "confirmed"]).default("confirmed"),
+    sourceChannel: z
+      .enum([
+        "phone",
+        "walk_in",
+        "email",
+        "messenger",
+        "whatsapp",
+        "booking_com",
+        "expedia",
+        "other",
+      ])
+      .default("other"),
+    externalReference: z.string().trim().max(120).default(""),
+    commissionMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+    initialPayment: z
+      .object({
+        amountMinor: z.number().int().positive().max(1_000_000_000_000),
+        method: z.enum(["cash", "card_terminal", "bank_transfer", "other"]).default("cash"),
+        note: z.string().trim().max(500).default(""),
+      })
+      .strict()
+      .nullable()
+      .default(null),
     notes: z.string().trim().max(2000).default(""),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      ["booking_com", "expedia"].includes(value.sourceChannel) &&
+      !value.externalReference.trim()
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["externalReference"],
+        message: "external reference is required for OTA bookings",
+      });
+    }
+    if (!value.guest.email && !value.guest.phone && !value.externalReference.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guest", "phone"],
+        message: "phone, email, or an external reference is required",
+      });
+    }
+  });
 
 const rescheduleSchema = z
   .object({
@@ -434,8 +481,10 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  // Staff-created booking (phone, walk-in, email): same pricing and locked
-  // availability, may confirm immediately and assign a physical room.
+  // Staff-created offline booking (Messenger, WhatsApp, walk-in, phone,
+  // email, Booking.com, Expedia): same pricing, exact-room inventory and
+  // payment ledger as the website, so channel bookings remove the same
+  // nights from sale and cannot double-book a room.
   app.post("/api/admin/reservations", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
@@ -444,7 +493,6 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       return denyValidation(reply, 400, "invalid_reservation_request", parsed.error);
     const allowed = await consumeRateLimit(ctx.pool, `staff-create:${identity.userId}`, 60, 600);
     if (!allowed) return deny(reply, 429, "rate_limited");
-    const sourceNote = `[${parsed.data.sourceChannel.replace("_", "-")}]`;
     const input: CreateReservationInput = {
       categoryId: parsed.data.categoryId,
       ratePlanId: parsed.data.ratePlanId,
@@ -457,9 +505,13 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       clientRequestId: parsed.data.clientRequestId,
       guest: parsed.data.guest,
       source: "staff",
+      sourceChannel: parsed.data.sourceChannel,
+      externalReference: parsed.data.externalReference || null,
+      commissionMinor: parsed.data.commissionMinor,
+      initialPayment: parsed.data.initialPayment,
       status: parsed.data.status,
       roomId: parsed.data.roomId ?? null,
-      notes: `${sourceNote} ${parsed.data.notes}`.trim(),
+      notes: parsed.data.notes,
       guestUserId: null,
       actorId: identity.userId,
       holdId: null,

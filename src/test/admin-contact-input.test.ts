@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // mobile keyboard, and URL fields were spellchecked as prose.
 const surfaces: Record<string, { off: number; tel?: number; url?: number }> = {
   // guest name, email, phone, arrival time, requests in a manual booking
-  "src/components/admin/ManualBookingModal.tsx": { off: 5, tel: 1 },
+  "src/components/admin/ManualBookingModal.tsx": { off: 6, tel: 1 },
   // reply-to and staff alert addresses
   "src/routes/_authenticated/admin.emails.tsx": { off: 2 },
   // gallery media URL and alt text

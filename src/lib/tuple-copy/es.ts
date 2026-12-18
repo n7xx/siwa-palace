@@ -941,6 +941,30 @@ export const guestData = {
 
 export const opsData = {
   newBooking: "Nueva reserva",
+  offlineBookingHint:
+    "Las reservas de Messenger, WhatsApp, sin reserva y OTA usan las mismas habitaciones y cuentas que el sitio web. Al guardar se bloquea la habitación exacta para estas noches.",
+  src_website: "Sitio web",
+  src_messenger: "Messenger",
+  src_whatsapp: "WhatsApp",
+  src_booking_com: "Booking.com",
+  src_expedia: "Expedia",
+  externalReference: "Referencia externa de reserva",
+  externalReferenceHint:
+    "Obligatoria para Booking.com y Expedia. La misma referencia activa no puede introducirse dos veces.",
+  commission: "Comisión del canal (USD, opcional)",
+  contactHint: "El correo es opcional sin conexión. Añade teléfono, correo o referencia externa.",
+  paymentState: "Dinero recibido ahora",
+  payUnpaid: "Nada todavía",
+  payDeposit: "Depósito pagado",
+  payFull: "Pagado por completo",
+  payCustom: "Importe personalizado",
+  amountReceived: "Importe recibido (USD)",
+  paymentMethod: "Método de pago",
+  balanceAfter: "Saldo después de guardar",
+  paidAfter: "Pagado después de guardar",
+  availabilityRooms: "Habitaciones exactas libres para todas las noches",
+  soldOutHint:
+    "No hay una habitación exacta libre durante toda la estancia. Elige otras fechas u otro tipo de habitación.",
   source: "Origen",
   src_phone: "Teléfono",
   src_walk_in: "Sin reserva",

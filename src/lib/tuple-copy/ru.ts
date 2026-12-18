@@ -933,6 +933,30 @@ export const guestData = {
 
 export const opsData = {
   newBooking: "Новая бронь",
+  offlineBookingHint:
+    "Бронирования через Messenger, WhatsApp, без брони и OTA используют те же номера и счета, что и сайт. Сохранение блокирует конкретный номер на эти ночи.",
+  src_website: "Сайт",
+  src_messenger: "Messenger",
+  src_whatsapp: "WhatsApp",
+  src_booking_com: "Booking.com",
+  src_expedia: "Expedia",
+  externalReference: "Внешний номер бронирования",
+  externalReferenceHint:
+    "Обязательно для Booking.com и Expedia. Один активный номер нельзя ввести дважды.",
+  commission: "Комиссия канала (USD, необязательно)",
+  contactHint: "Email необязателен офлайн. Укажите телефон, email или внешний номер.",
+  paymentState: "Деньги получены сейчас",
+  payUnpaid: "Пока ничего",
+  payDeposit: "Депозит оплачен",
+  payFull: "Оплачено полностью",
+  payCustom: "Своя сумма",
+  amountReceived: "Полученная сумма (USD)",
+  paymentMethod: "Способ оплаты",
+  balanceAfter: "Остаток после сохранения",
+  paidAfter: "Оплачено после сохранения",
+  availabilityRooms: "Конкретные номера, свободные на все ночи",
+  soldOutHint:
+    "Нет конкретного номера, свободного на весь срок. Выберите другие даты или тип номера.",
   source: "Источник",
   src_phone: "Телефон",
   src_walk_in: "Без брони",

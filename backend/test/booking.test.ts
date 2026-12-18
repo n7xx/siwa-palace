@@ -851,13 +851,15 @@ test("staff creation requires verified staff role; room assignment guarded", asy
   assert.equal(r.status, 201, JSON.stringify(r.json));
   assert.equal(r.json.status, "confirmed");
   const row = await built.pool.query(
-    `SELECT source, room_id, assigned_to, notes, guest_user_id FROM reservations WHERE id = $1`,
+    `SELECT source, source_channel, room_id, assigned_to, notes, guest_user_id
+       FROM reservations WHERE id = $1`,
     [r.json.id],
   );
   assert.equal(row.rows[0].source, "staff");
+  assert.equal(row.rows[0].source_channel, "walk_in");
   assert.equal(row.rows[0].room_id, "room-b1");
   assert.equal(row.rows[0].assigned_to, staffRow.rows[0].id);
-  assert.match(row.rows[0].notes, /\[walk-in\]/);
+  assert.equal(row.rows[0].notes, "Synthetic walk-in");
   assert.equal(row.rows[0].guest_user_id, null);
 
   // Same room, overlapping dates: refused even though another room is free.
@@ -948,6 +950,150 @@ test("staff creation requires verified staff role; room assignment guarded", asy
     [rejected.json.id],
   );
   assert.equal(rejectedMail.rows[0].kind, "rejected");
+});
+
+test("offline channels share exact inventory, accounts, and duplicate guards", async () => {
+  const staffCookie = await signupVerified("offline-staff@siwa.test");
+  const staffRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'offline-staff@siwa.test'`,
+  );
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')
+     ON CONFLICT DO NOTHING`,
+    [staffRow.rows[0].id],
+  );
+
+  // WhatsApp guest with no email: deposit is recorded atomically, the exact
+  // room is blocked, and the remaining balance stays in the same ledger.
+  const whatsappBody = {
+    ...stay(300, 2, { paymentChoice: "deposit" }),
+    clientRequestId: randomUUID(),
+    guest: {
+      name: "WhatsApp Guest",
+      email: "",
+      phone: "+20 100 000 0000",
+      country: "EG",
+      arrivalTime: "",
+      requests: "",
+    },
+    roomId: "room-b1",
+    status: "confirmed",
+    sourceChannel: "whatsapp",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: { amountMinor: 57250, method: "bank_transfer", note: "Deposit" },
+    notes: "Synthetic WhatsApp",
+  };
+  let r = await req("POST", "/api/admin/reservations", {
+    body: whatsappBody,
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.sourceChannel, "whatsapp");
+  assert.equal(r.json.email, "");
+  assert.equal(r.json.paidMinor, 57250);
+  assert.equal(r.json.balanceMinor, 171750);
+  assert.deepEqual(r.json.roomLabels, ["B1"]);
+  const whatsappRow = await built.pool.query(
+    `SELECT guest_email, source_channel, external_reference, commission_minor,
+            (price->>'depositMinor')::bigint AS deposit_minor
+       FROM reservations WHERE id = $1`,
+    [r.json.id],
+  );
+  assert.equal(whatsappRow.rows[0].guest_email, null);
+  assert.equal(whatsappRow.rows[0].source_channel, "whatsapp");
+  assert.equal(Number(whatsappRow.rows[0].deposit_minor), 57250);
+  const whatsappPayments = await built.pool.query(
+    `SELECT amount_minor, method, recorded_by, external_reference
+       FROM payments WHERE reservation_id = $1`,
+    [r.json.id],
+  );
+  assert.equal(whatsappPayments.rows.length, 1);
+  assert.equal(Number(whatsappPayments.rows[0].amount_minor), 57250);
+  assert.equal(whatsappPayments.rows[0].recorded_by, staffRow.rows[0].id);
+  const guestOutbox = await built.pool.query(
+    `SELECT count(*)::int AS n FROM email_outbox
+      WHERE reservation_id = $1 AND kind = 'confirmed'`,
+    [r.json.id],
+  );
+  assert.equal(guestOutbox.rows[0].n, 0, "no guest email is queued without an address");
+
+  // Idempotent replay does not record the deposit twice.
+  r = await req("POST", "/api/admin/reservations", {
+    body: whatsappBody,
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.replay, true);
+  assert.equal(r.json.paidMinor, 57250);
+
+  // The same exact room cannot be sold again through another channel.
+  r = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...whatsappBody,
+      clientRequestId: randomUUID(),
+      sourceChannel: "messenger",
+      initialPayment: null,
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "room_unavailable");
+
+  // OTA booking: external reference and commission are structured account
+  // data, full payment closes the balance, and re-entering the same active
+  // Booking.com reference is refused before it can double-book.
+  const otaBody = {
+    ...stay(310, 2, { paymentChoice: "full" }),
+    clientRequestId: randomUUID(),
+    guest: guest("ota-guest@siwa.test"),
+    roomId: "room-b2",
+    status: "confirmed",
+    sourceChannel: "booking_com",
+    externalReference: "BDC-123456",
+    commissionMinor: 34350,
+    initialPayment: { amountMinor: 229000, method: "other", note: "OTA virtual card" },
+    notes: "",
+  };
+  r = await req("POST", "/api/admin/reservations", { body: otaBody, cookie: staffCookie });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.sourceChannel, "booking_com");
+  assert.equal(r.json.externalReference, "BDC-123456");
+  assert.equal(r.json.commissionMinor, 34350);
+  assert.equal(r.json.paidMinor, 229000);
+  assert.equal(r.json.balanceMinor, 0);
+
+  r = await req("POST", "/api/admin/reservations", {
+    body: { ...otaBody, clientRequestId: randomUUID(), checkIn: day(320), checkOut: day(322) },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "external_reference_duplicate");
+
+  // OTA reference and a contact route are required for an easy, auditable entry.
+  r = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...otaBody,
+      clientRequestId: randomUUID(),
+      externalReference: "",
+      checkIn: day(330),
+      checkOut: day(332),
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 400);
+  r = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...whatsappBody,
+      clientRequestId: randomUUID(),
+      guest: { ...whatsappBody.guest, phone: "" },
+      checkIn: day(340),
+      checkOut: day(342),
+      initialPayment: null,
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 400);
 });
 
 test("expired holds free inventory and cannot convert", async () => {
