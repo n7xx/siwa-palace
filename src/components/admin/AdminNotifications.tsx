@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -39,6 +40,10 @@ import {
   type NotificationPreferences,
 } from "@/lib/admin-notifications";
 import { notificationCopy, type NotificationCopyKey } from "@/lib/admin-notification-copy";
+import {
+  notificationPanelPosition,
+  type NotificationPanelPosition,
+} from "@/lib/admin-notification-panel";
 import { createTabBadge, type TabBadgeController } from "@/lib/tab-badge";
 
 const PREF_KEY = "siwa-admin-notification-preferences";
@@ -74,7 +79,7 @@ function loadItems(): AdminNotification[] {
 }
 
 export function AdminNotifications() {
-  const { lang } = useI18n();
+  const { lang, dir } = useI18n();
   const copy = useCallback((key: NotificationCopyKey) => notificationCopy(lang, key), [lang]);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AdminNotification[]>(loadItems);
@@ -87,6 +92,8 @@ export function AdminNotifications() {
   itemsRef.current = items;
   const audioRef = useRef<AudioContext | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [panelPosition, setPanelPosition] = useState<NotificationPanelPosition | null>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const lastSoundAt = useRef(0);
   const unread = unreadNotificationCount(items);
@@ -106,13 +113,36 @@ export function AdminNotifications() {
       }),
     );
   }, [items]);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPanelPosition(null);
+      return;
+    }
+    const updatePosition = () => {
+      const anchor = rootRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+      setPanelPosition(
+        notificationPanelPosition(anchor, window.innerWidth, window.innerHeight, dir),
+      );
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [dir, open]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) {
+        setOpen(false);
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
@@ -365,9 +395,20 @@ export function AdminNotifications() {
 
   const panel = (
     <div
+      ref={panelRef}
       role="dialog"
       aria-label={copy("title")}
-      className="fixed inset-x-2 top-[4.25rem] z-[70] flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:start-auto sm:end-4 sm:w-[26rem] lg:end-8"
+      style={
+        panelPosition
+          ? {
+              left: panelPosition.left,
+              top: panelPosition.top,
+              width: panelPosition.width,
+              maxHeight: panelPosition.maxHeight,
+            }
+          : { visibility: "hidden" }
+      }
+      className="fixed z-[70] flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
     >
       <div className="shrink-0 border-b border-border p-4 pb-3">
         <div className="flex min-w-0 items-start gap-3">
@@ -592,7 +633,7 @@ export function AdminNotifications() {
           </span>
         )}
       </Button>
-      {open && panel}
+      {open && createPortal(panel, document.body)}
     </div>
   );
 }

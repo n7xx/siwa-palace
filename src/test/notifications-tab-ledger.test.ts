@@ -11,6 +11,7 @@ import {
   unreadNotificationCount,
 } from "@/lib/admin-notifications";
 import { notificationCopy } from "@/lib/admin-notification-copy";
+import { notificationPanelPosition } from "@/lib/admin-notification-panel";
 import { tabLedgerCopy } from "@/lib/tab-ledger-copy";
 
 const now = Date.parse("2026-12-18T10:00:00Z");
@@ -82,11 +83,53 @@ describe("admin notifications", () => {
     expect(groups[0]!.unreadCount).toBe(2);
     expect(groups[0]!.latest.id).toBe("11");
   });
+  it("clamps the panel inside narrow and edge-anchored viewports", () => {
+    // English/LTR shifts left from the bell; Arabic/RTL mirrors it and
+    // shifts right. Both rectangles remain fully inside the viewport.
+    expect(
+      notificationPanelPosition({ left: 900, right: 940, bottom: 56 }, 1024, 768, "ltr"),
+    ).toEqual({
+      left: 524,
+      top: 64,
+      width: 416,
+      maxHeight: 696,
+    });
+    expect(
+      notificationPanelPosition({ left: 84, right: 124, bottom: 56 }, 1024, 768, "rtl"),
+    ).toEqual({
+      left: 84,
+      top: 64,
+      width: 416,
+      maxHeight: 696,
+    });
+    const anchor = { left: 492, right: 532, bottom: 56 };
+    expect(notificationPanelPosition(anchor, 1024, 768, "ltr").left).toBe(116);
+    expect(notificationPanelPosition(anchor, 1024, 768, "rtl").left).toBe(492);
+    expect(notificationPanelPosition({ left: 300, right: 340, bottom: 56 }, 360, 640)).toEqual({
+      left: 8,
+      top: 64,
+      width: 344,
+      maxHeight: 568,
+    });
+    const narrowRtl = notificationPanelPosition(
+      { left: 20, right: 60, bottom: 56 },
+      360,
+      640,
+      "rtl",
+    );
+    expect(narrowRtl.left).toBe(8);
+    expect(narrowRtl.left + narrowRtl.width).toBeLessThanOrEqual(352);
+    const short = notificationPanelPosition({ left: 20, right: 60, bottom: 500 }, 390, 560);
+    expect(short.top + short.maxHeight).toBeLessThanOrEqual(552);
+  });
   it("keeps the panel inside the viewport with clear responsive actions", () => {
     const bell = readFileSync("src/components/admin/AdminNotifications.tsx", "utf8");
-    expect(bell).toContain("fixed inset-x-2");
-    expect(bell).toContain("max-h-[calc(100dvh-5rem)]");
-    expect(bell).toContain("sm:w-[26rem]");
+    expect(bell).toContain("createPortal(panel, document.body)");
+    expect(bell).toContain("notificationPanelPosition(anchor, window.innerWidth");
+    expect(bell).toContain("left: panelPosition.left");
+    expect(bell).toContain("width: panelPosition.width");
+    expect(bell).not.toContain("sm:start-auto");
+    expect(bell).not.toContain("sm:end-4");
     expect(bell).toContain("groupNotifications(items)");
     expect(bell).toContain('copy("markAllRead")');
     expect(bell).toContain('copy("clear")');
