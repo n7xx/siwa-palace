@@ -101,6 +101,13 @@ export function AuthForm({
           `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         );
         await refreshIdentity();
+        if (!user.emailVerified) {
+          // Verification first: do not continue to checkout/account with
+          // an unverified address. The callback URL carries `next`, so
+          // verifying on another device still lands on the destination.
+          setSent("confirm");
+          return;
+        }
         await navigate({
           href: postSignInPath(next, await fetchIsStaff(user.id)),
           replace: true,
@@ -108,8 +115,12 @@ export function AuthForm({
       } else {
         try {
           const user = await apiSignInEmail(address, password);
-          sessionStorage.removeItem(AUTH_RETURN_KEY);
           await refreshIdentity();
+          if (!user.emailVerified) {
+            setSent("confirm");
+            return;
+          }
+          sessionStorage.removeItem(AUTH_RETURN_KEY);
           await navigate({
             href: postSignInPath(next, await fetchIsStaff(user.id)),
             replace: true,

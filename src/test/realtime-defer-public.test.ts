@@ -12,7 +12,8 @@ const realtime = readFileSync(join(process.cwd(), "src/lib/backend/realtime.ts")
 
 describe("public live stream deferral", () => {
   it("defers only the public stream, on engagement only", () => {
-    expect(realtime).toContain("if (!staffStream) {");
+    expect(realtime).toContain("if (!stream.staff) {");
+    expect(realtime).toContain("await waitForEngagement();");
     expect(realtime).toContain('window.addEventListener("pointerdown", done');
     expect(realtime).toContain('window.addEventListener("keydown", done');
     expect(realtime).toContain('window.addEventListener("scroll", done');
@@ -21,8 +22,8 @@ describe("public live stream deferral", () => {
 
   it("never sends public booking tables to the staff stream", () => {
     const staffList = realtime.slice(
-      realtime.indexOf("const staffStream = ["),
-      realtime.indexOf("].some((table) => wanted.has(table));"),
+      realtime.indexOf("const STAFF_RESOURCES = ["),
+      realtime.indexOf("] as const;"),
     );
     expect(staffList).toContain('"reservations"');
     expect(staffList).toContain('"contact_messages"');
@@ -34,6 +35,7 @@ describe("public live stream deferral", () => {
   it("removes its listeners and respects disposal", () => {
     expect(realtime).toContain('window.removeEventListener("pointerdown", done)');
     expect(realtime).toContain('window.removeEventListener("scroll", done)');
-    expect(realtime).toContain("if (disposed) return;");
+    expect(realtime).toContain("if (stream.disposed) return;");
+    expect(realtime).toContain("streams.get(url)");
   });
 });

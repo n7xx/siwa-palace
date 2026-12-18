@@ -64,8 +64,9 @@ describe("dashboard translation goes through the same-origin proxy", () => {
 
 describe("live dashboard reconnects by itself", () => {
   it("retries after 2s, then waits longer, never more than 30s", () => {
-    expect(reconnectDelayMs(0)).toBe(2000);
-    expect(reconnectDelayMs(1)).toBe(4000);
-    expect(reconnectDelayMs(10)).toBe(30000);
+    expect(reconnectDelayMs(0, () => 1)).toBe(2000);
+    expect(reconnectDelayMs(1, () => 1)).toBe(4000);
+    expect(reconnectDelayMs(10, () => 1)).toBe(30000);
+    expect(reconnectDelayMs(0, () => 0)).toBe(1000);
   });
 });

@@ -29,9 +29,14 @@ export function getLiveState(): LiveState {
   return state;
 }
 
-/** Wait before re-opening a dropped live channel: 2s, 4s, 8s … capped at 30s. */
-export function reconnectDelayMs(attempt: number): number {
-  return Math.min(30_000, 2_000 * 2 ** Math.max(0, attempt));
+/**
+ * Wait before re-opening a dropped live channel: 2s, 4s, 8s … capped at
+ * 30s, with full jitter so many tabs/clients dropped together (deploy,
+ * network blip) do not reconnect in lockstep and thundering-herd the API.
+ */
+export function reconnectDelayMs(attempt: number, random: () => number = Math.random): number {
+  const ceiling = Math.min(30_000, 2_000 * 2 ** Math.max(0, attempt));
+  return Math.floor(ceiling / 2 + random() * (ceiling / 2));
 }
 
 /** A short drop (sleeping laptop, background tab, Wi-Fi blip) shows "connecting"; only a lasting one shows offline. */

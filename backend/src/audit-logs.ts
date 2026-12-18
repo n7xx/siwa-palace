@@ -53,7 +53,7 @@ export function auditWhere(f: AuditFilters) {
 export const AUDIT_RETENTION_DAYS = 2555;
 export function csvCell(value: unknown) {
   let s = value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-  if (/^[=+@\t\r-]/.test(s)) s = `'${s}`;
+  if (/^\s*[=+\-@|%\t\r]/.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }
 export function auditCsv(rows: Record<string, unknown>[]) {
