@@ -6,10 +6,7 @@ import { describe, expect, it } from "vitest";
 // long-lived public SSE fetches logged ERR_TIMED_OUT during the audit
 // window. The anonymous stream now waits for engagement or a short
 // idle delay; the staff stream must stay immediate.
-const realtime = readFileSync(
-  join(process.cwd(), "src/lib/backend/realtime.ts"),
-  "utf8",
-);
+const realtime = readFileSync(join(process.cwd(), "src/lib/backend/realtime.ts"), "utf8");
 
 describe("public live stream deferral", () => {
   it("defers only the public stream, on engagement or idle", () => {
