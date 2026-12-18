@@ -1,11 +1,14 @@
 # Production gates status
 
-Last reconciled: 2026-12-18 05:15 (Africa/Cairo), main through PR 149
-(`747682d`).
+Last reconciled: 2026-12-18 08:10 (Africa/Cairo), main through PR 160
+(`95382c4`), deployed to staging and production.
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
-Apple sign-in is deliberately skipped by owner decision. Payment is the
-last phase and is not started. Launch content is deferred by the owner
+Apple sign-in is deliberately skipped by owner decision. Programmatic
+Tab payment integration is a documented NO-GO (no independent API,
+Sandbox, or Webhooks); the manual Tab Semi Auto staff flow merged in
+PR 154 to PR 159 and deployed with main, but payment activation is not
+started and needs the owner. Launch content is deferred by the owner
 and will be entered later from the website dashboard; licensed temporary
 images are approved and labeled illustrative until owner photography
 arrives.
@@ -129,7 +132,11 @@ arrives.
   because the anonymous probe got the Basic Auth 401; PR 139 fixed the
   image HEALTHCHECK to accept that 401 as liveness only under the exact
   private-staging gate condition, and removing the temporary Dokploy
-  patch after a staging deploy of that fix is still owed below.
+  patch lines were removed on 2026-12-18 and staging redeployed with
+  the real healthcheck healthy and anonymous access still blocked. The
+  Dokploy file patch itself still exists without the disable lines;
+  comparing it with the repo compose file and removing the whole patch
+  is a separate deletion-gated step listed below.
 - SEO and AEO surfaces, breadcrumb structured data, per-locale copy
   splitting, restricted CSP in independent API mode, HTML compression,
   private-path noindex on the production host (PR 86), and the
@@ -202,41 +209,52 @@ arrives.
   old Supabase, Lovable, and Vercel services stays excluded until
   production is stable for 30 days of monitoring, with the conditional
   removal approval already recorded. UX, dashboard, and accessibility
-  slices through PR 149 are merged with CI green, including the
-  admin delete-user feature (PR 144, merged only; no user was deleted
-  and its production deploy is not yet proven), decimal input steps
-  (PR 145), admin contact input semantics (PR 147), checkout field
-  limits matching the server caps (PR 148), and manual booking guest
-  country, arrival time, and requests inputs (PR 149); deploy of the
-  most recent merges to staging and production is not yet separately
-  proven. The production Google redirect is fixed and the owner admin
-  account exists; production has two admins and no visible customers.
-  Turnstile and Resend are working on production. Vercel is
+  slices through PR 160 are merged with CI green and deployed to
+  staging and production (main `95382c4`, both stacks healthy),
+  including the admin delete-user feature (PR 144; deployed, and no
+  user was deleted), decimal input steps (PR 145), admin contact
+  input semantics (PR 147), checkout field limits matching the
+  server caps (PR 148), manual booking guest inputs (PR 149), the
+  manual Tab Semi Auto staff flow (PR 154 to PR 159, not activated),
+  public privacy and terms pages (PR 157, live on production with
+  sitemap and footer links), and the realtime fix keeping anonymous
+  visitors off the staff stream (PR 160). The production Google
+  redirect is fixed and the owner admin account exists; production
+  has two admins and no visible customers. The Google OAuth app was
+  published from Testing to In production (External) on 2026-12-18
+  with branding homepage, privacy, and terms on siwapalace.com; a
+  console notice says branding needs verification before it can be
+  shown to users, and that verification is not started. Production
+  PageSpeed on 2026-12-18 measured mobile and desktop Performance,
+  Accessibility, Best Practices, and SEO all at 100 with no console
+  errors. Turnstile and Resend are working on production. Vercel is
   disconnected from the repository; the Vercel project itself is not
   deleted.
 
 ## Still open gates
 
-1. Production Google sign-in for the public: the redirect is fixed
-   and the owner admin account was created through Google, but the
-   Google OAuth app is still in Testing audience with the owner as
-   the only test user, so public Google sign-in is not open yet.
-   Publishing needs the app branding, homepage, and privacy policy
-   completed in Google Cloud Console.
-2. Deploy proof for recent merges: staging deploy of the merges after
-   the staging gate activation, removal of the temporary Dokploy
-   web-healthcheck patch now that PR 139 fixed the image HEALTHCHECK,
-   and a manual production deploy, each verified live (staging
-   anonymous 401 with web healthy, production homepage 200).
-3. Production Lighthouse and SEO measurement on the live production
-   host (SEO above 99 is only provable there, since staging is
-   noindex by design), plus first-hour style host CPU and RAM watch
-   while both stacks share the KVM 1 host.
+1. Google branding verification: the OAuth app is In production, but
+   the console notice says branding needs verification before it can
+   be shown to users. Verification is not started.
+2. Dokploy staging compose patch: the healthcheck-disable lines are
+   removed and staging runs the real healthcheck, but the patch file
+   itself still exists. Compare it with the repo compose file before
+   any whole-patch removal, which stays deletion-gated.
+3. Owner inputs: real launch content and photography from the
+   dashboard, final email design approval, human review of machine
+   translations, and source and rights for the local Shali image,
+   which stays labeled illustrative.
+4. Stability monitoring: keep watching host CPU and RAM while both
+   stacks share the KVM 1 host, and delete the old Supabase, Lovable,
+   and Vercel services only after production is stable and monitored
+   for 30 days, under the conditional approval already recorded.
 
 ## Explicitly not blocking
 
 - Apple sign-in: stopped by owner decision, not a launch gate.
-- Payment: last phase, starts only after everything else is done.
+- Payment activation: manual Tab Semi Auto code is deployed but not
+  activated; programmatic Tab integration is a documented NO-GO and
+  the official inquiry draft to Tab is unsent, awaiting the owner.
 - Real launch content and owner photography: deferred by the owner,
   entered through the dashboard after launch.
 - Deleting Supabase, Lovable, and Vercel: only after production is
