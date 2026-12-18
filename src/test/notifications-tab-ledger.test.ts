@@ -84,26 +84,41 @@ describe("admin notifications", () => {
     expect(groups[0]!.latest.id).toBe("11");
   });
   it("clamps the panel inside narrow and edge-anchored viewports", () => {
-    // LTR bell near the right edge and RTL bell near the left edge use the
-    // same physical clamp; direction must not change the visible rectangle.
-    expect(notificationPanelPosition({ left: 900, right: 940, bottom: 56 }, 1024, 768)).toEqual({
+    // English/LTR shifts left from the bell; Arabic/RTL mirrors it and
+    // shifts right. Both rectangles remain fully inside the viewport.
+    expect(
+      notificationPanelPosition({ left: 900, right: 940, bottom: 56 }, 1024, 768, "ltr"),
+    ).toEqual({
       left: 524,
       top: 64,
       width: 416,
       maxHeight: 696,
     });
-    expect(notificationPanelPosition({ left: 84, right: 124, bottom: 56 }, 1024, 768)).toEqual({
-      left: 8,
+    expect(
+      notificationPanelPosition({ left: 84, right: 124, bottom: 56 }, 1024, 768, "rtl"),
+    ).toEqual({
+      left: 84,
       top: 64,
       width: 416,
       maxHeight: 696,
     });
+    const anchor = { left: 492, right: 532, bottom: 56 };
+    expect(notificationPanelPosition(anchor, 1024, 768, "ltr").left).toBe(116);
+    expect(notificationPanelPosition(anchor, 1024, 768, "rtl").left).toBe(492);
     expect(notificationPanelPosition({ left: 300, right: 340, bottom: 56 }, 360, 640)).toEqual({
       left: 8,
       top: 64,
       width: 344,
       maxHeight: 568,
     });
+    const narrowRtl = notificationPanelPosition(
+      { left: 20, right: 60, bottom: 56 },
+      360,
+      640,
+      "rtl",
+    );
+    expect(narrowRtl.left).toBe(8);
+    expect(narrowRtl.left + narrowRtl.width).toBeLessThanOrEqual(352);
     const short = notificationPanelPosition({ left: 20, right: 60, bottom: 500 }, 390, 560);
     expect(short.top + short.maxHeight).toBeLessThanOrEqual(552);
   });

@@ -79,7 +79,7 @@ function loadItems(): AdminNotification[] {
 }
 
 export function AdminNotifications() {
-  const { lang } = useI18n();
+  const { lang, dir } = useI18n();
   const copy = useCallback((key: NotificationCopyKey) => notificationCopy(lang, key), [lang]);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AdminNotification[]>(loadItems);
@@ -121,7 +121,9 @@ export function AdminNotifications() {
     const updatePosition = () => {
       const anchor = rootRef.current?.getBoundingClientRect();
       if (!anchor) return;
-      setPanelPosition(notificationPanelPosition(anchor, window.innerWidth, window.innerHeight));
+      setPanelPosition(
+        notificationPanelPosition(anchor, window.innerWidth, window.innerHeight, dir),
+      );
     };
     updatePosition();
     window.addEventListener("resize", updatePosition);
@@ -130,7 +132,7 @@ export function AdminNotifications() {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open]);
+  }, [dir, open]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {

@@ -26,10 +26,15 @@ export function notificationPanelPosition(
   anchor: NotificationPanelAnchor,
   viewportWidth: number,
   viewportHeight: number,
+  direction: "ltr" | "rtl" = "ltr",
 ): NotificationPanelPosition {
   const availableWidth = Math.max(0, viewportWidth - VIEWPORT_GUTTER * 2);
   const width = Math.min(PANEL_MAX_WIDTH, availableWidth);
-  const preferredLeft = anchor.right - width;
+  // English/LTR opens leftward from the bell's right edge. Arabic/RTL is
+  // the mirror image and opens rightward from the bell's left edge. The
+  // clamp below then guarantees the whole panel stays in the viewport, so
+  // opening it can never create horizontal scrolling.
+  const preferredLeft = direction === "rtl" ? anchor.left : anchor.right - width;
   const maxLeft = Math.max(VIEWPORT_GUTTER, viewportWidth - VIEWPORT_GUTTER - width);
   const left = Math.min(Math.max(preferredLeft, VIEWPORT_GUTTER), maxLeft);
   const preferredTop = anchor.bottom + PANEL_GAP;
