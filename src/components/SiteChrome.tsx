@@ -409,6 +409,7 @@ function MobileBottomNav() {
 }
 
 export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) {
+  const { lang } = useI18n();
   const ui = useInterfaceCopy();
   const l = useListingCopy();
   const c = useCopy();
@@ -523,6 +524,16 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             <li>
               <Link to="/contact" className={footerLink}>
                 {c("nav.contact")}
+              </Link>
+            </li>
+            <li>
+              <Link to="/privacy" className={footerLink}>
+                {lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy"}
+              </Link>
+            </li>
+            <li>
+              <Link to="/terms" className={footerLink}>
+                {lang === "ar" ? "شروط الإقامة" : "Terms of Stay"}
               </Link>
             </li>
           </ul>
