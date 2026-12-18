@@ -697,7 +697,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     await built.pool.query(
       `INSERT INTO rate_limits (bucket_key, count, window_started_at) VALUES ($1, 20, now())
        ON CONFLICT (bucket_key) DO UPDATE SET count = 20, window_started_at = now()`,
-      [hashToken(`invite-create:${delAdminId}`)],
+      [hashToken(`invite-create:${adminId}`)],
     );
     r = await req("POST", "/api/admin/invitations", {
       cookie: adminCookie,
@@ -707,7 +707,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.equal(r.status, 429);
     assert.equal(inviteMailer.sent.length, 2);
     await built.pool.query(`DELETE FROM rate_limits WHERE bucket_key = $1`, [
-      hashToken(`invite-create:${delAdminId}`),
+      hashToken(`invite-create:${adminId}`),
     ]);
   } finally {
     await inviteApp.app.close();
@@ -836,7 +836,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   const { grant: delGrant } = grantRes.json;
   const meRes = await req("GET", "/api/admin/users", { cookie: adminCookie });
   const meList = meRes.json;
-  const delAdminId = (meList.users ?? meList).find(
+  const delAdminId = (meList as unknown as {email:string;id:string}[]).find(
     (u: { email: string }) => u.email === "admin@siwa.test",
   ).id;
   del = await req("DELETE", `/api/admin/users/${delAdminId}`, {

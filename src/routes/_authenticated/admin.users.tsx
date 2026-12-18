@@ -162,7 +162,7 @@ function UsersPage() {
       return;
     setBusy(true);
     try {
-      const grant = await apiReauth(reauthPassword);
+      const grant = await apiReauth(reauthPassword, "admin");
       await apiDeleteUser(pendingDelete.userId, grant);
       setPendingDelete(null);
       setDeleteConfirm("");
