@@ -134,6 +134,8 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Depósito pagado",
   "adm.res.depositPending": "Depósito pendiente",
   "bk.rate.roomDeposit": "Depósito de la habitación",
+  "adm.rates.roomDepositHint":
+    "Define un porcentaje de depósito para cada habitación. Se muestra en el sitio web y se usa al finalizar la reserva.",
   "adm.inv.title": "Habitaciones e inventario",
   "adm.inv.categories": "Categorías",
   "adm.inv.rooms": "Habitaciones físicas",

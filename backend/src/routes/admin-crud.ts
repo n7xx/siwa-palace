@@ -1416,11 +1416,13 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       ),
       ctx.pool.query(`SELECT count(*)::int AS total ${base}`, where.values),
       ctx.pool.query(
-        `SELECT DISTINCT coalesce(u.email, a.actor_id) AS value FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE coalesce(u.email,a.actor_id) IS NOT NULL ORDER BY 1 LIMIT 200`,
+        `SELECT DISTINCT lower(trim(coalesce(u.email, a.actor_id))) AS value FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE coalesce(u.email,a.actor_id) IS NOT NULL AND trim(coalesce(u.email,a.actor_id)) <> '' ORDER BY 1 LIMIT 200`,
       ),
-      ctx.pool.query(`SELECT DISTINCT action AS value FROM audit_events ORDER BY 1 LIMIT 300`),
       ctx.pool.query(
-        `SELECT DISTINCT split_part(action,'.',1) AS value FROM audit_events ORDER BY 1 LIMIT 200`,
+        `SELECT DISTINCT lower(trim(action)) AS value FROM audit_events WHERE trim(action) <> '' ORDER BY 1 LIMIT 300`,
+      ),
+      ctx.pool.query(
+        `SELECT DISTINCT lower(trim(split_part(action,'.',1))) AS value FROM audit_events WHERE trim(split_part(action,'.',1)) <> '' ORDER BY 1 LIMIT 200`,
       ),
       ctx.pool.query(
         `SELECT min(created_at) AS oldest, max(created_at) AS newest FROM audit_events`,

@@ -37,7 +37,7 @@ describe("per-locale booking, calendar and currency copy", () => {
         ).toBe(true);
       }
     }
-    expect(Object.keys(en.dict).length).toBe(186);
+    expect(Object.keys(en.dict).length).toBe(187);
   });
 
   it("lazy loader resolves, is idempotent, and serves localized copy", async () => {

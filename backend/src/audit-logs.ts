@@ -35,8 +35,8 @@ export function auditWhere(f: AuditFilters) {
     values.push(f.actor, `%${f.actor}%`);
     clauses.push(`(a.actor_id=$${values.length - 1} OR u.email ILIKE $${values.length})`);
   }
-  if (f.action) add("a.action=?", f.action);
-  if (f.entity) add("split_part(a.action,'.',1)=?", f.entity);
+  if (f.action) add("lower(trim(a.action))=?", f.action.trim().toLowerCase());
+  if (f.entity) add("lower(trim(split_part(a.action,'.',1)))=?", f.entity.trim().toLowerCase());
   if (f.subject) add("a.subject_id=?", f.subject);
   if (f.from) add("a.created_at>=?", f.from);
   if (f.to) add("a.created_at<?", f.to);

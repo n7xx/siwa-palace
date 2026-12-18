@@ -132,6 +132,8 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "تم دفع العربون",
   "adm.res.depositPending": "العربون قيد الانتظار",
   "bk.rate.roomDeposit": "عربون الغرفة",
+  "adm.rates.roomDepositHint":
+    "حدد نسبة عربون واحدة لكل غرفة. تظهر في الموقع وتستخدم عند إتمام الحجز.",
   "adm.inv.title": "الغرف والمخزون",
   "adm.inv.categories": "فئات الغرف",
   "adm.inv.rooms": "الغرف الفعلية",

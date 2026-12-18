@@ -201,11 +201,7 @@ function RatesPage() {
         <h2 id="room-deposit-title" className="font-display text-xl">
           {bc("bk.rate.roomDeposit")}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {ui(
-            "Set one deposit percentage for each room. It is shown on the website and used in checkout.",
-          )}
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{bc("adm.rates.roomDepositHint")}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {data.categories.map((c) => (
             <label key={c.id} className="block space-y-1.5 text-sm">

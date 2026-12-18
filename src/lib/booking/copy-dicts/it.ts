@@ -135,6 +135,8 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Caparra pagata",
   "adm.res.depositPending": "Caparra in attesa",
   "bk.rate.roomDeposit": "Caparra della camera",
+  "adm.rates.roomDepositHint":
+    "Imposta una percentuale di caparra per ogni camera. Viene mostrata sul sito e usata al checkout.",
   "adm.inv.title": "Camere e inventario",
   "adm.inv.categories": "Categorie camere",
   "adm.inv.rooms": "Camere fisiche",
