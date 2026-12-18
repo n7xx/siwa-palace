@@ -284,6 +284,7 @@ export function ManualBookingModal({
           {o("guestName")}
           <input
             id="manual-booking-name"
+            autoComplete="off"
             required
             maxLength={100}
             value={f.name}
@@ -298,6 +299,7 @@ export function ManualBookingModal({
           <input
             id="manual-booking-email"
             type="email"
+            autoComplete="off"
             required
             maxLength={254}
             value={f.email}
@@ -311,6 +313,8 @@ export function ManualBookingModal({
           {o("guestPhone")}
           <input
             type="tel"
+            inputMode="tel"
+            autoComplete="off"
             maxLength={30}
             value={f.phone}
             onChange={(e) => set("phone", e.target.value)}
