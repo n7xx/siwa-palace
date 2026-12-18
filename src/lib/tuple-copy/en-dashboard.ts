@@ -52,6 +52,8 @@ export const dashboardData = {
   activityPaymentUpdated: "Payment updated",
   activityTabPaymentVerified: "Tab payment verified",
   activityTabManualReview: "Tab payment needs manual review",
+  activityTabReceiptRecorded: "Tab receipt recorded",
+  activityTabReceiptVoided: "Tab receipt voided",
   activityEmailPreviewSent: "Email preview sent",
   activityEmailPreviewFailed: "Email preview failed",
   activityEmailRetried: "Email retried",

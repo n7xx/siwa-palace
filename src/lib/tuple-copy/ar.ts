@@ -435,6 +435,8 @@ export const dashboardData = {
   activityPaymentUpdated: "تم تحديث الدفع",
   activityTabPaymentVerified: "تم التحقق من دفع Tab",
   activityTabManualReview: "دفع Tab محتاج مراجعة يدوية",
+  activityTabReceiptRecorded: "تم تسجيل مبلغ مستلم من Tab",
+  activityTabReceiptVoided: "تم إلغاء مبلغ مستلم من Tab",
   activityEmailPreviewSent: "تم إرسال معاينة الإيميل",
   activityEmailPreviewFailed: "فشلت معاينة الإيميل",
   activityEmailRetried: "تمت إعادة محاولة الإيميل",
