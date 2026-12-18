@@ -165,6 +165,7 @@ function AdminSettings() {
               type="tel"
               inputMode="tel"
               autoComplete="off"
+              maxLength={40}
               className={inputCls}
               value={s.contact.phone}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, phone: e.target.value } })}
@@ -196,6 +197,7 @@ function AdminSettings() {
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
+              maxLength={2048}
               className={inputCls}
               value={s.contact.mapUrl}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}

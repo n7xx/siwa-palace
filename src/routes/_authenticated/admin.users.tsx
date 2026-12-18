@@ -269,6 +269,7 @@ function UsersPage() {
               type="password"
               required
               autoComplete="current-password"
+              maxLength={128}
               value={reauthPassword}
               onChange={(e) => setReauthPassword(e.target.value)}
               className={inputCls + " mt-1"}
@@ -301,6 +302,8 @@ function UsersPage() {
             {dc("passwordConfirm")}
             <input
               type="password"
+              autoComplete="current-password"
+              maxLength={128}
               className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
               value={reauthPassword}
               onChange={(e) => setReauthPassword(e.target.value)}

@@ -369,6 +369,7 @@ function AdminRooms() {
                       inputMode="url"
                       autoComplete="off"
                       spellCheck={false}
+                      maxLength={2048}
                       className={inputCls}
                       aria-label={`${t("admin.imageUrl")} ${i + 1}`}
                       placeholder={t("admin.imageUrl")}

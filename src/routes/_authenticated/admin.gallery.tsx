@@ -252,6 +252,7 @@ function AdminGallery() {
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
+                maxLength={2048}
                 className={inputCls}
                 value={editing.url}
                 onChange={(e) => {
