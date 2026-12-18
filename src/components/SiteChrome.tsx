@@ -27,7 +27,7 @@ import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import brandLogo from "@/assets/siwa-logo-128.webp";
-import developerLogo from "@/assets/4-creative-logo.png";
+import developerLogo from "@/assets/4-creative-logo.webp";
 import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
 import { ROOM_REFERENCE_CREDITS } from "@/lib/room-reference-media";
 import { useTheme } from "@/lib/theme";
