@@ -156,6 +156,27 @@ describe("accessible names for form fields", () => {
     expect(security.match(/setError\(errorText\(caught\)\);/g)).toHaveLength(1);
   });
 
+  it("exposes segmented filters as toggle buttons, not incomplete tabs", () => {
+    // None of these controls has a tabpanel or the ARIA tabs keyboard
+    // pattern, so tablist/tab/aria-selected would promise behavior
+    // that is not there. They are toggle filters: group + aria-pressed.
+    for (const path of [
+      "src/components/AuthForm.tsx",
+      "src/components/GuestBookingHistory.tsx",
+      "src/components/admin/AdminUI.tsx",
+      "src/components/admin/DashboardUI.tsx",
+      "src/routes/_authenticated/admin.messages.tsx",
+      "src/routes/gallery.tsx",
+    ]) {
+      const source = readFileSync(path, "utf8");
+      expect(source, path).not.toContain('role="tablist"');
+      expect(source, path).not.toContain('role="tab"');
+      expect(source, path).not.toContain("aria-selected");
+      expect(source, path).toContain('role="group"');
+      expect(source, path).toContain("aria-pressed={");
+    }
+  });
+
   it("moves focus to the account and invite failure alerts", () => {
     const account = readFileSync("src/routes/_authenticated/account.tsx", "utf8");
     expect(account).toContain('id="account-error"');
