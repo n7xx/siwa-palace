@@ -19,13 +19,13 @@ export type GoogleTranslateResult = {
 function readResult(body: unknown, targets: string[]): GoogleTranslateResult | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
-  if (!record.translations || typeof record.translations !== "object") return null;
+  if (!record["translations"] || typeof record["translations"] !== "object") return null;
   const translations: Record<string, string> = {};
-  for (const [code, value] of Object.entries(record.translations as Record<string, unknown>)) {
+  for (const [code, value] of Object.entries(record["translations"] as Record<string, unknown>)) {
     if (typeof value === "string" && value.trim()) translations[code] = value.trim();
   }
   const failed = targets.filter((code) => !translations[code]);
-  return { translations, failed, rateLimited: record.rateLimited === true };
+  return { translations, failed, rateLimited: record["rateLimited"] === true };
 }
 
 export async function translateWithGoogle(
