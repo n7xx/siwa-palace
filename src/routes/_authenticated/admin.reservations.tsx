@@ -69,6 +69,7 @@ import {
   Plus,
   Search,
   Wallet,
+  X,
 } from "lucide-react";
 import {
   apiListUsers,
@@ -554,6 +555,11 @@ function ReservationDetail({
   const [preview, setPreview] = useState<{ old: number; next: number } | null>(null);
   const [rsError, setRsError] = useState("");
   const [tabPaymentLink, setTabPaymentLink] = useState(res.tabPaymentLinkUrl ?? "");
+  const [tabLinkFeedback, setTabLinkFeedback] = useState<{
+    id: number;
+    kind: "success" | "error";
+    message: string;
+  } | null>(null);
   const [tabReference, setTabReference] = useState("");
   const [tabAmount, setTabAmount] = useState("");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
@@ -564,7 +570,13 @@ function ReservationDetail({
     setNewOut(res.checkOut);
     setPreview(null);
     setRsError("");
+    setTabLinkFeedback(null);
   }, [res.id, res.checkIn, res.checkOut]);
+  useEffect(() => {
+    if (!tabLinkFeedback) return;
+    const timer = window.setTimeout(() => setTabLinkFeedback(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [tabLinkFeedback]);
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   // Reschedule failures render below the controls, away from the
   // button that failed, so focus moves to the alert itself.
@@ -685,23 +697,23 @@ function ReservationDetail({
   };
   const sendTabPaymentLink = async (resend = false) => {
     if (!tabPaymentLink.trim() || busyRef.current) {
-      if (!tabPaymentLink.trim()) setTabError(o("tabLinkError"));
+      if (!tabPaymentLink.trim()) {
+        setTabError(o("tabLinkError"));
+        setTabLinkFeedback({ id: Date.now(), kind: "error", message: o("tabLinkError") });
+      }
       return;
     }
     busyRef.current = true;
     setBusy(true);
     setTabError("");
+    setTabLinkFeedback(null);
     try {
       await apiSendTabPaymentLink(res.id, tabPaymentLink.trim(), resend);
       await refresh();
-      toast.success(o("tabLinkSent"), {
-        description: res.reference,
-        duration: 10_000,
-        closeButton: true,
-      });
+      setTabLinkFeedback({ id: Date.now(), kind: "success", message: o("tabLinkSent") });
     } catch {
       setTabError(o("tabLinkError"));
-      toast.error(o("tabLinkError"), { duration: 10_000, closeButton: true });
+      setTabLinkFeedback({ id: Date.now(), kind: "error", message: o("tabLinkError") });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -1215,10 +1227,49 @@ function ReservationDetail({
                   dir="ltr"
                   maxLength={2048}
                   value={tabPaymentLink}
-                  onChange={(e) => setTabPaymentLink(e.target.value)}
+                  aria-describedby={tabLinkFeedback ? "tab-payment-link-feedback" : undefined}
+                  onChange={(e) => {
+                    setTabPaymentLink(e.target.value);
+                    setTabLinkFeedback(null);
+                  }}
                   placeholder="https://book.tab.travel/..."
                   className={inputCls + " mt-3 min-h-12 text-left text-base"}
                 />
+                {tabLinkFeedback && (
+                  <div
+                    id="tab-payment-link-feedback"
+                    role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
+                    aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
+                    className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
+                      tabLinkFeedback.kind === "success"
+                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                        : "border-destructive/50 bg-destructive/10 text-destructive"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-start gap-2">
+                      {tabLinkFeedback.kind === "success" && (
+                        <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
+                      )}
+                      <span>
+                        {tabLinkFeedback.message}
+                        {tabLinkFeedback.kind === "success" && (
+                          <>
+                            {" "}
+                            <bdi className="tabular-nums">{res.reference}</bdi>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTabLinkFeedback(null)}
+                      aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
+                      className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X size={16} aria-hidden />
+                    </button>
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     type="button"
