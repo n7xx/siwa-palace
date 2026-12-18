@@ -96,6 +96,33 @@ export function useTableChanges(
       window.addEventListener("online", wake);
       document.addEventListener("visibilitychange", wake);
       void (async () => {
+        if (!staffStream) {
+          // Anonymous visitors get fresh server-rendered content, so the
+          // long-lived public stream waits for first engagement or a
+          // short idle delay instead of opening during first paint
+          // (where it also logs console timeouts in page audits).
+          // Polling above covers the gap; staff streams stay immediate.
+          await new Promise<void>((resolve) => {
+            function done() {
+              clearTimeout(idleTimer);
+              window.removeEventListener("pointerdown", done);
+              window.removeEventListener("keydown", done);
+              window.removeEventListener("scroll", done);
+              resolve();
+            }
+            const idleTimer = setTimeout(done, 5_000);
+            window.addEventListener("pointerdown", done, {
+              once: true,
+              passive: true,
+            });
+            window.addEventListener("keydown", done, { once: true });
+            window.addEventListener("scroll", done, {
+              once: true,
+              passive: true,
+            });
+          });
+          if (disposed) return;
+        }
         while (!disposed) {
           try {
             const response = await fetch(url, {
