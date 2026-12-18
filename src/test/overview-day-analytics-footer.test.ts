@@ -114,12 +114,13 @@ describe("footer crafted with love by 4 Creative", () => {
     const chrome = readFileSync("src/components/SiteChrome.tsx", "utf8");
     expect(chrome).toContain("https://www.facebook.com/4crevtive");
     expect(chrome).toContain('alt="4 Creative"');
-    expect(chrome).toContain("4-creative-logo.png");
+    expect(chrome).toContain("4-creative-logo.webp");
     const credit = chrome.slice(chrome.indexOf("https://www.facebook.com/4crevtive"));
     expect(credit.slice(0, credit.indexOf("</a>"))).not.toContain("<Facebook");
-    const logo = readFileSync("src/assets/4-creative-logo.png");
-    // PNG colour type 6 (RGBA): the cutout keeps a real alpha channel.
-    expect(logo[25]).toBe(6);
+    const logo = readFileSync("src/assets/4-creative-logo.webp");
+    // WebP keeps the transparent cutout at a fraction of the PNG size.
+    expect(logo.subarray(0, 4).toString()).toBe("RIFF");
+    expect(logo.length).toBeLessThan(40_000);
   });
 
   it("renders the day picker panel on the overview", () => {
