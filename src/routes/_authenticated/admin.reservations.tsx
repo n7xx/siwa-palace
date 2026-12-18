@@ -555,7 +555,10 @@ function ReservationDetail({
   );
   const recordPayment = async (e: FormEvent) => {
     e.preventDefault();
-    if (!payable) return;
+    if (!payable) {
+      show(dc("paymentNotPayable"));
+      return;
+    }
     const amountMinor = Math.round(Number(amount) * 100);
     if (
       !Number.isSafeInteger(amountMinor) ||
@@ -966,80 +969,81 @@ function ReservationDetail({
           onSubmit={(e) => void recordPayment(e)}
           className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end"
         >
-          <label className="text-sm">
-            {dc("amount")}
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              inputMode="decimal"
-              required
-              disabled={!payable}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
-              className={inputCls + " mt-1"}
-            />
-          </label>
-          <label className="text-sm">
-            {cc("choose")}
-            <select
-              value={paymentCurrency}
-              disabled={!payable}
-              onChange={(e) => setPaymentCurrency(e.target.value as Currency)}
-              className={inputCls + " mt-1"}
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            {dc("method")}
-            <select
-              value={method}
-              disabled={!payable}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className={inputCls + " mt-1"}
-            >
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {dc(m)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            {dc("note")}
-            <input
-              value={note}
-              disabled={!payable}
-              maxLength={500}
-              onChange={(e) => setNote(e.target.value)}
-              className={inputCls + " mt-1"}
-            />
-          </label>
-          {paymentCurrency !== "EGP" && (
-            <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">
-              1 EGP = {rate || "—"} {paymentCurrency}
-            </p>
+          {payable && (
+            <>
+              <label className="text-sm">
+                {dc("amount")}
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  required
+                  disabled={!payable}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
+                  className={inputCls + " mt-1"}
+                />
+              </label>
+              <label className="text-sm">
+                {cc("choose")}
+                <select
+                  value={paymentCurrency}
+                  disabled={!payable}
+                  onChange={(e) => setPaymentCurrency(e.target.value as Currency)}
+                  className={inputCls + " mt-1"}
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                {dc("method")}
+                <select
+                  value={method}
+                  disabled={!payable}
+                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                  className={inputCls + " mt-1"}
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {dc(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                {dc("note")}
+                <input
+                  value={note}
+                  disabled={!payable}
+                  maxLength={500}
+                  onChange={(e) => setNote(e.target.value)}
+                  className={inputCls + " mt-1"}
+                />
+              </label>
+              {paymentCurrency !== "EGP" && (
+                <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">
+                  1 EGP = {rate || "—"} {paymentCurrency}
+                </p>
+              )}
+            </>
           )}
           {!payable && (
-            <p role="note" className="text-sm text-muted-foreground sm:col-span-4">
+            <p role="alert" className="text-sm font-medium text-foreground sm:col-span-4">
               {dc("paymentNotPayable")}
             </p>
           )}
           <div className="flex flex-wrap gap-2 sm:col-span-4">
-            <Button
-              type="submit"
-              variant="ghost"
-              disabled={busy || !payable}
-              className={btnPrimary}
-            >
-              {dc("recordPayment")}
-            </Button>
+            {payable && (
+              <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary}>
+                {dc("recordPayment")}
+              </Button>
+            )}
             {financial.refundAvailable > 0 && financial.pendingRefund === 0 && (
               <Button
                 type="button"

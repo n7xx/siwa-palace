@@ -135,6 +135,10 @@ export function useTableChanges(
         while (!disposed) {
           try {
             controller = new AbortController();
+            // A stream whose headers never arrive (proxy buffering,
+            // half-open socket) must fail fast and retry instead of
+            // sitting in Connecting until the 35s watchdog.
+            const joinTimer = setTimeout(() => controller.abort(), 8_000);
             const response = await fetch(url, {
               credentials: "same-origin",
               headers: {
@@ -143,6 +147,7 @@ export function useTableChanges(
               },
               signal: controller.signal,
             });
+            clearTimeout(joinTimer);
             if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
             attempt = 0;
             setState("live");
@@ -190,8 +195,9 @@ export function useTableChanges(
           } catch {
             if (disposed) return;
             setState(attempt >= 3 ? "offline" : "connecting");
+            const delay = reconnectDelayMs(attempt);
             attempt += 1;
-            await new Promise((resolve) => setTimeout(resolve, reconnectDelayMs(attempt)));
+            await new Promise((resolve) => setTimeout(resolve, delay));
           }
         }
       })();

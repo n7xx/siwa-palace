@@ -5,13 +5,16 @@ const listeners = new Set<() => void>();
 export const channelStates = new Map<string, LiveState>();
 export function recomputeLiveState() {
   const values = [...channelStates.values()];
+  // One live channel proves realtime works; slower sibling channels
+  // (deferred public streams, reconnecting tabs) must not pin the
+  // badge to Connecting for 15s+ after the admin stream is up.
   const next: LiveState =
     values.length === 0
       ? "connecting"
-      : values.includes("offline")
-        ? "offline"
-        : values.every((v) => v === "live")
-          ? "live"
+      : values.includes("live")
+        ? "live"
+        : values.every((v) => v === "offline")
+          ? "offline"
           : "connecting";
   if (next !== state) {
     state = next;
