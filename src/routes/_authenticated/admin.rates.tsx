@@ -174,6 +174,8 @@ function RatesPage() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
@@ -184,6 +186,8 @@ function RatesPage() {
             <input
               type="number"
               min={0}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={s.serviceFeeMinor / 100}
               onChange={(e) =>
@@ -331,6 +335,7 @@ function PlanModal({
             type="number"
             min={0.01}
             step="0.01"
+            inputMode="decimal"
             required
             className={inputCls}
             value={egp}
@@ -396,6 +401,8 @@ function PlanModal({
               type="number"
               min={1}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={p.depositPercent}
               onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
@@ -438,6 +445,7 @@ function PlanModal({
                   type="number"
                   min={0.01}
                   step="0.01"
+                  inputMode="decimal"
                   className={inputCls}
                   value={x.egp}
                   onChange={(e) =>
