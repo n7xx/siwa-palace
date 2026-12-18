@@ -220,4 +220,19 @@ export const currencyCopy: Record<string, string> = {
   rate: "Currency converter",
   receipt: "Payment receipts",
   invalid: "Payment could not be saved. Please try again.",
+  "bk.account.title": "An account is required to book",
+  "bk.account.body":
+    "Sign in or create an account and confirm your email first. Your room, dates, and price stay selected.",
+  "bk.account.signIn": "Sign in",
+  "bk.account.create": "Create account",
+  "bk.account.verifyTitle": "Confirm your email to finish booking",
+  "bk.account.verifyBody":
+    "We sent a confirmation link to {email}. Confirm it, then return here to complete your booking.",
+  "bk.payChoice.title": "How much do you want to pay now?",
+  "bk.payChoice.deposit": "Pay deposit now",
+  "bk.payChoice.full": "Pay the full amount now",
+  "bk.payChoice.depositNote": "The rest is paid later according to the booking terms.",
+  "bk.payChoice.fullNote": "Nothing remains to pay for this booking.",
+  "bk.exactRoom.note": "Your exact room is locked for this booking.",
+  "bk.exactRoom.label": "Exact room(s)",
 };

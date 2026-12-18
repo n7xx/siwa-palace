@@ -23,10 +23,10 @@ import {
 import {
   clientIp,
   consumeRateLimit,
-  currentIdentity,
   deny,
   hashToken,
   requireStaff,
+  requireVerified,
 } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
@@ -60,6 +60,7 @@ const staySchema = z
     rooms: z.number().int().min(1).max(10),
     adults: z.number().int().min(1).max(60),
     children: z.number().int().min(0).max(60),
+    paymentChoice: z.enum(["deposit", "full"]).optional(),
   })
   .strict();
 
@@ -281,7 +282,16 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.post("/api/public/holds", async (req, reply) => {
     const parsed = holdSchema.safeParse(req.body);
     if (!parsed.success) return denyValidation(reply, 400, "invalid_hold_request", parsed.error);
-    const identity = await currentIdentity(ctx.auth, ctx.pool, req);
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    if (parsed.data.guestEmail !== identity.email.toLowerCase()) {
+      return deny(
+        reply,
+        403,
+        "account_email_mismatch",
+        fieldDetail("guestEmail", "account_email_mismatch"),
+      );
+    }
     const input = {
       categoryId: parsed.data.categoryId,
       ratePlanId: parsed.data.ratePlanId,
@@ -290,9 +300,10 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       rooms: parsed.data.rooms,
       adults: parsed.data.adults,
       children: parsed.data.children,
+      paymentChoice: parsed.data.paymentChoice,
       clientRequestId: parsed.data.clientRequestId,
       guestEmail: parsed.data.guestEmail,
-      guestUserId: identity?.userId ?? null,
+      guestUserId: identity.userId,
     };
     try {
       // Idempotent replay first: a retry must not burn rate limit or captcha.
@@ -335,7 +346,16 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
         fieldDetail(parsed.data.holdId === undefined ? "holdId" : "holdToken", "required_together"),
       );
     }
-    const identity = await currentIdentity(ctx.auth, ctx.pool, req);
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    if (parsed.data.guest.email !== identity.email.toLowerCase()) {
+      return deny(
+        reply,
+        403,
+        "account_email_mismatch",
+        fieldDetail("guest.email", "account_email_mismatch"),
+      );
+    }
     const input: CreateReservationInput = {
       categoryId: parsed.data.categoryId,
       ratePlanId: parsed.data.ratePlanId,
@@ -344,6 +364,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       rooms: parsed.data.rooms,
       adults: parsed.data.adults,
       children: parsed.data.children,
+      paymentChoice: parsed.data.paymentChoice,
       clientRequestId: parsed.data.clientRequestId,
       guest: parsed.data.guest,
       language: parsed.data.language,
@@ -353,7 +374,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       notes: "",
       // Ownership comes from the server session only, never from the payload
       // or from matching the guest email to an account.
-      guestUserId: identity?.userId ?? null,
+      guestUserId: identity.userId,
       actorId: null,
       holdId: parsed.data.holdId ?? null,
       holdToken: parsed.data.holdToken ?? null,
@@ -432,6 +453,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       rooms: parsed.data.rooms,
       adults: parsed.data.adults,
       children: parsed.data.children,
+      paymentChoice: parsed.data.paymentChoice,
       clientRequestId: parsed.data.clientRequestId,
       guest: parsed.data.guest,
       source: "staff",

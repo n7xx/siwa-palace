@@ -12,7 +12,7 @@ import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
 import { useBc } from "@/lib/booking/copy";
-import type { GuestInfo } from "@/lib/booking/types";
+import type { GuestInfo, PaymentChoice } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
 import { ArrivalTimePicker } from "@/components/booking/ArrivalTimePicker";
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,7 @@ function CheckoutPage() {
     Partial<Record<"name" | "email" | "phone" | "requests", string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
+  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>("deposit");
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
   const guestDraftKey = draftKey(s, user?.id ?? null);
   const set = (k: keyof GuestInfo, v: string) => {
@@ -163,7 +164,7 @@ function CheckoutPage() {
     setG((current) => ({
       ...current,
       name: current.name || profile.data?.full_name || "",
-      email: current.email || user.email || "",
+      email: user.email || "",
       phone: current.phone || profile.data?.phone || "",
       country: current.country || profile.data?.country || "",
     }));
@@ -193,7 +194,11 @@ function CheckoutPage() {
     );
   }
 
+  const depositPercent = effectiveDepositPercent(cat, plan);
+  const canChooseDeposit = depositPercent > 0;
+  const effectivePaymentChoice: PaymentChoice = canChooseDeposit ? paymentChoice : "full";
   const q = quote({
+    paymentChoice: effectivePaymentChoice,
     category: cat,
     ratePlan: plan,
     checkIn,
@@ -220,6 +225,21 @@ function CheckoutPage() {
     );
   }
   const price = q.price;
+  const depositQuote = canChooseDeposit
+    ? quote({
+        paymentChoice: "deposit",
+        category: cat,
+        ratePlan: plan,
+        checkIn,
+        checkOut,
+        rooms,
+        adults,
+        children,
+        taxPercent: data.settings.taxPercent,
+        serviceFeeMinor: data.settings.serviceFeeMinor,
+      })
+    : null;
+  const depositDueMinor = depositQuote?.ok ? depositQuote.price.depositMinor : price.totalMinor;
   const nights = nightsBetween(checkIn, checkOut);
 
   const createReservation = async (e: React.FormEvent) => {
@@ -235,6 +255,9 @@ function CheckoutPage() {
     // before burning the single-use captcha on a doomed submit.
     if (g.requests.trim().length > 1000) nextFieldErrors.requests = bc("bk.details.errRequests");
     const errs: string[] = [];
+    if (!user || !user.emailVerified) errs.push(bc("bk.account.title"));
+    if (user && g.email.trim().toLowerCase() !== user.email.toLowerCase())
+      nextFieldErrors.email = bc("bk.details.errEmail");
     if (captchaOffline) errs.push(rc("captcha_unavailable"));
     else if (!captchaToken) errs.push(rc("captcha"));
     showFieldErrors(nextFieldErrors, errs);
@@ -254,6 +277,7 @@ function CheckoutPage() {
         ? await apiCreateReservation({
             clientRequestId: requestId,
             stay: {
+              paymentChoice: effectivePaymentChoice,
               categoryId: cat.id,
               ratePlanId: plan.id,
               checkIn,
@@ -336,19 +360,41 @@ function CheckoutPage() {
           </Link>
         </Button>
         <h1 className="font-display text-3xl">{bc("bk.details.title")}</h1>
-        {!user && (
-          <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-border pb-5">
-            <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
-              <Link
-                to="/auth"
-                search={{
-                  next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
-                }}
-              >
-                {ac("autofill")}
-              </Link>
-            </Button>
-            <span className="text-xs text-muted-foreground">{ac("guest")}</span>
+        {(!user || !user.emailVerified) && !authLoading && (
+          <div className="mt-5 rounded-xl border border-border bg-card p-5">
+            <h2 className="font-display text-xl">
+              {user ? bc("bk.account.verifyTitle") : bc("bk.account.title")}
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {user
+                ? bc("bk.account.verifyBody").replace("{email}", user.email)
+                : bc("bk.account.body")}
+            </p>
+            {!user && (
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Button asChild variant="hospitality" className="h-auto min-h-11 whitespace-normal">
+                  <Link
+                    to="/auth"
+                    search={{
+                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                    }}
+                  >
+                    {bc("bk.account.signIn")}
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
+                  <Link
+                    to="/auth"
+                    search={{
+                      mode: "signup",
+                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                    }}
+                  >
+                    {bc("bk.account.create")}
+                  </Link>
+                </Button>
+              </div>
+            )}
           </div>
         )}
         {user && profile.isError && (
@@ -393,7 +439,8 @@ function CheckoutPage() {
                 maxLength={254}
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby={fieldErrors.email ? "g-email-error" : undefined}
-                value={g.email}
+                value={user?.email ?? g.email}
+                readOnly={!!user}
                 onChange={(e) => set("email", e.target.value)}
                 className={field + (fieldErrors.email ? " border-destructive" : "")}
               />
@@ -462,6 +509,51 @@ function CheckoutPage() {
                 </p>
               )}
             </div>
+            {canChooseDeposit && (
+              <fieldset className="sm:col-span-2">
+                <legend className={label}>{bc("bk.payChoice.title")}</legend>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <label
+                    className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "deposit" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentChoice"
+                      value="deposit"
+                      checked={paymentChoice === "deposit"}
+                      onChange={() => setPaymentChoice("deposit")}
+                      className="me-2"
+                    />
+                    <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
+                    <span className="mt-2 block text-lg font-semibold">
+                      {displayPrice(depositDueMinor)} ({depositPercent}%)
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {bc("bk.payChoice.depositNote")}
+                    </span>
+                  </label>
+                  <label
+                    className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "full" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentChoice"
+                      value="full"
+                      checked={paymentChoice === "full"}
+                      onChange={() => setPaymentChoice("full")}
+                      className="me-2"
+                    />
+                    <span className="font-medium">{bc("bk.payChoice.full")}</span>
+                    <span className="mt-2 block text-lg font-semibold">
+                      {displayPrice(price.totalMinor)}
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {bc("bk.payChoice.fullNote")}
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
             <p className="text-xs text-muted-foreground sm:col-span-2">
               {bc("bk.details.privacy")}
             </p>
@@ -504,7 +596,9 @@ function CheckoutPage() {
               <Button
                 type="submit"
                 variant="hospitality"
-                disabled={submitting || captchaOffline}
+                disabled={
+                  submitting || captchaOffline || authLoading || !user || !user.emailVerified
+                }
                 className="h-auto px-8 py-3 text-[13px] font-medium uppercase"
               >
                 {submitting ? rc("sending") : rc("submit")}
@@ -574,7 +668,7 @@ function CheckoutPage() {
                 <>
                   <div className="flex justify-between text-copper">
                     <dt>
-                      {bc("bk.review.deposit")} ({effectiveDepositPercent(cat, plan)}%)
+                      {bc("bk.review.deposit")} ({depositPercent}%)
                     </dt>
                     <dd>{displayPrice(price.depositMinor)}</dd>
                   </div>
@@ -594,8 +688,9 @@ function CheckoutPage() {
                 ? bc("bk.rate.payAtProperty")
                 : plan.payment === "full_prepay"
                   ? bc("bk.rate.fullPrepay")
-                  : `${effectiveDepositPercent(cat, plan)}% ${bc("bk.rate.deposit")}`}
+                  : `${depositPercent}% ${bc("bk.rate.deposit")}`}
             </p>
+            <p className="mt-2 text-xs font-medium text-copper">{bc("bk.exactRoom.note")}</p>
           </aside>
         </div>
       </section>

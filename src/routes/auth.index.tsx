@@ -12,12 +12,12 @@ import { ArrowLeft, MapPin } from "lucide-react";
 
 interface AuthSearch {
   next?: string;
-  mode?: "forgot" | "signin";
+  mode?: "forgot" | "signin" | "signup";
 }
 export const Route = createFileRoute("/auth/")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
     next: safeReturnPath(search["next"]),
-    mode: search["mode"] === "forgot" ? "forgot" : "signin",
+    mode: search["mode"] === "forgot" || search["mode"] === "signup" ? search["mode"] : "signin",
   }),
   head: () => ({
     meta: [

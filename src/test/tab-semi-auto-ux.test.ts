@@ -73,7 +73,9 @@ describe("Tab Semi Auto staff workflow", () => {
   it("keeps customer-supplied edits admin-only in the reservation detail UI", () => {
     const source = readFileSync("src/routes/_authenticated/admin.reservations.tsx", "utf8");
     expect(source).toContain("{canReschedule && role.isAdmin && (");
-    expect(source).toContain("{role.isAdmin &&");
+    expect(source).not.toContain("adm.res.assign");
+    expect(source).not.toContain("adm.res.unassign");
+    expect(source).toContain('bc("bk.exactRoom.label")');
     expect(source).toContain('o("customerDataReadOnly")');
     expect(source).toContain('o("customerDataAdminException")');
     expect(source).toContain('aria-describedby="tab-verify-reasons"');
