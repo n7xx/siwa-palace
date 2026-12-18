@@ -63,6 +63,8 @@ const ACTIVITY_KEYS: Record<string, DashboardKey> = {
   "payment.updated": "activityPaymentUpdated",
   "payment.tab_verified": "activityTabPaymentVerified",
   "payment.tab_manual_review": "activityTabManualReview",
+  "tab_receipt.recorded": "activityTabReceiptRecorded",
+  "tab_receipt.voided": "activityTabReceiptVoided",
   "email_preview.sent": "activityEmailPreviewSent",
   "email_preview.failed": "activityEmailPreviewFailed",
   "email_outbox.retried": "activityEmailRetried",

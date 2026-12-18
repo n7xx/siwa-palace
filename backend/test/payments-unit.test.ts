@@ -101,3 +101,50 @@ test("uuid and boolean filter validation", () => {
   assert.equal(parseBooleanFilter("1"), null);
   assert.equal(parseBooleanFilter(["true", "false"]), null);
 });
+
+import {
+  sameTabReceipt,
+  tabReceiptNetMinor,
+  validateTabReceiptAllocations,
+} from "../src/tab-ledger.js";
+
+test("Tab receipts: allocation ceilings, duplicates, net and replay identity", () => {
+  assert.equal(
+    validateTabReceiptAllocations(10000, [
+      { paymentId: "a", amountMinor: 6000 },
+      { paymentId: "b", amountMinor: 4000 },
+    ]),
+    null,
+  );
+  assert.equal(
+    validateTabReceiptAllocations(10000, [
+      { paymentId: "a", amountMinor: 6000 },
+      { paymentId: "a", amountMinor: 1 },
+    ]),
+    "duplicate_allocation",
+  );
+  assert.equal(
+    validateTabReceiptAllocations(10000, [{ paymentId: "a", amountMinor: 10001 }]),
+    "allocations_exceed_receipt",
+  );
+  assert.equal(tabReceiptNetMinor(10000, 290), 9710);
+  assert.equal(
+    sameTabReceipt(
+      {
+        received_on: "2026-12-18",
+        gross_amount_minor: "10000",
+        fee_amount_minor: "290",
+        note: "",
+        voided_at: null,
+      },
+      {
+        receivedOn: "2026-12-18",
+        grossAmountMinor: 10000,
+        feeAmountMinor: 290,
+        externalReference: "PAYOUT-1",
+        note: "",
+      },
+    ),
+    true,
+  );
+});

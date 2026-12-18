@@ -75,7 +75,7 @@ before(async () => {
   );
   const dir = join(process.cwd(), "migrations");
   const files = readdirSync(dir)
-    .filter((file) => file.endsWith(".sql") && file < "0016_")
+    .filter((file) => file.endsWith(".sql") && file < "0017_")
     .sort();
   for (const file of files) {
     await pool.query(readFileSync(join(dir, file), "utf8"));
@@ -94,7 +94,7 @@ after(async () => {
   rmSync(ROOT, { recursive: true, force: true });
 });
 
-test("0016 converts legacy EGP operations to USD and preserves exact USD payments", async () => {
+test("0017 converts legacy EGP operations to USD and preserves exact USD payments", async () => {
   await pool.query(
     `UPDATE site_settings SET display_rates = '{"EGP":1,"USD":0.02}'::jsonb WHERE id = true`,
   );
@@ -185,7 +185,7 @@ test("0016 converts legacy EGP operations to USD and preserves exact USD payment
     ],
   );
 
-  await pool.query(readFileSync(join(process.cwd(), "migrations/0016_usd_only.sql"), "utf8"));
+  await pool.query(readFileSync(join(process.cwd(), "migrations/0017_usd_only.sql"), "utf8"));
 
   const plan = await pool.query<{ nightly_rate_minor: string; seasonal_rates: unknown }>(
     `SELECT nightly_rate_minor::text, seasonal_rates FROM rate_plans WHERE id = 'plan-usd'`,
