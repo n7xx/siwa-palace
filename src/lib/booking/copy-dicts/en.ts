@@ -70,6 +70,7 @@ export const dict: Record<string, string> = {
   "bk.review.total": "Total",
   "bk.review.deposit": "Due now (deposit)",
   "bk.review.balance": "Balance at the property",
+  "bk.review.dueNowFull": "Due now (full amount)",
   "bk.review.terms": "Cancellation & payment terms",
   "bk.review.confirm": "Create reservation",
   "bk.review.devNote":

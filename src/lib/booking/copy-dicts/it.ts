@@ -69,6 +69,7 @@ export const dict: Record<string, string> = {
   "bk.review.total": "Totale",
   "bk.review.deposit": "Dovuto ora (caparra)",
   "bk.review.balance": "Saldo in struttura",
+  "bk.review.dueNowFull": "Dovuto ora (importo intero)",
   "bk.review.terms": "Condizioni di cancellazione e pagamento",
   "bk.review.confirm": "Crea prenotazione",
   "bk.review.devNote": "I prezzi sono calcolati dal sistema dell’hotel e bloccati all’invio.",
