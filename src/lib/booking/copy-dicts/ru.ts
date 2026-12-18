@@ -46,6 +46,7 @@ export const dict: Record<string, string> = {
   "bk.details.errName": "Введите полное имя.",
   "bk.details.errEmail": "Введите корректный адрес почты.",
   "bk.details.errPhone": "Введите корректный телефон.",
+  "bk.details.errRequests": "Сократите особые пожелания до 1 000 символов или меньше.",
   "bk.details.privacy":
     "Ваши данные безопасно передаются Siwa Palace и используются только для этого бронирования.",
   "bk.details.continue": "Проверить бронь",
