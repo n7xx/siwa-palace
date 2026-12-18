@@ -17,9 +17,12 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
   } as const;
   if (issues.length > 0) {
     return (
-      <ul className="mt-1 space-y-0.5 text-xs text-destructive">
+      <ul className="mt-2 max-w-72 space-y-1 text-xs leading-5 text-destructive">
         {issues.map((i) => (
-          <li key={i}>• {label[i]}</li>
+          <li key={i} className="flex gap-1.5">
+            <span aria-hidden>•</span>
+            <span className="min-w-0 break-words">{label[i]}</span>
+          </li>
         ))}
       </ul>
     );
@@ -33,8 +36,14 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
       year: "numeric",
     });
     return (
-      <p className="mt-1 text-xs text-copper">• {dc("closedUntil").replace("{date}", date)}</p>
+      <p className="mt-2 max-w-72 break-words text-xs leading-5 text-copper">
+        • {dc("closedUntil").replace("{date}", date)}
+      </p>
     );
   }
-  return <p className="mt-1 text-xs text-primary">✓ {dc("shownOnBooking")}</p>;
+  return (
+    <p className="mt-2 max-w-72 break-words text-xs leading-5 text-primary">
+      ✓ {dc("shownOnBooking")}
+    </p>
+  );
 }
