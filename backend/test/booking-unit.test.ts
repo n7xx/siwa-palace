@@ -7,6 +7,7 @@ import {
   holdToken,
   isIsoDate,
   nightsBetween,
+  effectiveDepositPercent,
   quotePrice,
   requestFingerprint,
   todayUtc,
@@ -194,4 +195,12 @@ test("fingerprints are stable and hold tokens are deterministic HMACs", () => {
   const token = holdToken("secret-secret-secret-secret-1234", "req-1", a);
   assert.equal(token, holdToken("secret-secret-secret-secret-1234", "req-1", a));
   assert.notEqual(token, holdToken("other-secret-other-secret-12345", "req-1", a));
+});
+
+test("pricing: room deposit percentage overrides legacy rate-plan percentage", () => {
+  const room = { ...category, deposit_percent: "40" };
+  assert.equal(effectiveDepositPercent(room, plan()), 40);
+  const price = quotePrice(room, plan(), settings, stay());
+  assert.equal(price.depositMinor, Math.round(price.totalMinor * 0.4));
+  assert.equal(price.balanceMinor, price.totalMinor - price.depositMinor);
 });

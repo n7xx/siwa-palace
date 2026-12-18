@@ -142,6 +142,7 @@ export interface CategoryRow {
   id: string;
   name: unknown;
   max_occupancy: number;
+  deposit_percent?: string;
   active: boolean;
 }
 
@@ -232,7 +233,8 @@ export function quotePrice(
   const nightlyRateMinor = Number(plan.nightly_rate_minor);
   const taxPercent = Number(settings.tax_percent);
   const serviceFeeMinor = Number(settings.service_fee_minor);
-  const depositPercent = Number(plan.deposit_percent);
+  const roomDepositPercent = Number(category.deposit_percent ?? 0);
+  const depositPercent = roomDepositPercent > 0 ? roomDepositPercent : Number(plan.deposit_percent);
   if (
     plan.category_id !== category.id ||
     !Number.isSafeInteger(nightlyRateMinor) ||
@@ -242,6 +244,9 @@ export function quotePrice(
     taxPercent > 100 ||
     !Number.isSafeInteger(serviceFeeMinor) ||
     serviceFeeMinor < 0 ||
+    !Number.isFinite(roomDepositPercent) ||
+    roomDepositPercent < 0 ||
+    roomDepositPercent > 100 ||
     !["pay_at_property", "deposit", "full_prepay"].includes(plan.payment) ||
     (plan.payment === "deposit" &&
       (!Number.isFinite(depositPercent) || depositPercent <= 0 || depositPercent > 100))
@@ -283,6 +288,11 @@ export function quotePrice(
   };
 }
 
+export function effectiveDepositPercent(category: CategoryRow, plan: RatePlanRow): number {
+  const room = Number(category.deposit_percent ?? 0);
+  return room > 0 ? room : Number(plan.deposit_percent);
+}
+
 type DbLike = Pool | PoolClient;
 
 export interface QuotedStay {
@@ -304,7 +314,7 @@ export async function quoteStay(
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
   const category = await db.query<CategoryRow>(
-    `SELECT id, name, max_occupancy, active FROM room_categories
+    `SELECT id, name, max_occupancy, deposit_percent::text, active FROM room_categories
       WHERE id = $1 AND active = true${lock}`,
     [stay.categoryId],
   );
@@ -907,6 +917,7 @@ export async function createHold(
       name: quoted.plan.name,
       cancellation: quoted.plan.cancellation,
       payment: quoted.plan.payment,
+      depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
     };
     const inserted = await client.query<{ id: string; expires_at: Date }>(
       `INSERT INTO inventory_holds
@@ -1223,7 +1234,7 @@ export async function createReservation(
     await pruneExpiredHolds(client, input.categoryId);
 
     let price: PriceBreakdown;
-    let snapshot: { name: unknown; cancellation: string; payment: string };
+    let snapshot: { name: unknown; cancellation: string; payment: string; depositPercent?: number };
     let roomName: unknown;
     if (input.holdId) {
       const hold = await lockAndValidateHold(client, input);
@@ -1232,7 +1243,7 @@ export async function createReservation(
       // The category must still be sellable; the held price/terms are honored
       // even if the rate plan was edited or deactivated during the hold.
       const category = await client.query<CategoryRow>(
-        `SELECT id, name, max_occupancy, active FROM room_categories
+        `SELECT id, name, max_occupancy, deposit_percent::text, active FROM room_categories
           WHERE id = $1 AND active = true FOR SHARE`,
         [input.categoryId],
       );
@@ -1248,6 +1259,7 @@ export async function createReservation(
         name: quoted.plan.name,
         cancellation: quoted.plan.cancellation,
         payment: quoted.plan.payment,
+        depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
       };
       roomName = quoted.category.name;
     }
@@ -1884,6 +1896,7 @@ export async function rescheduleReservation(
         name: quoted.plan.name,
         cancellation: quoted.plan.cancellation,
         payment: quoted.plan.payment,
+        depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
       },
       checkInTime: quoted.settings.check_in_time,
       checkOutTime: quoted.settings.check_out_time,

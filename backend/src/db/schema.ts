@@ -159,6 +159,7 @@ export const roomCategories = pgTable("room_categories", {
   beds: text("beds").notNull().default(""),
   amenities: text("amenities").array().notNull().default([]),
   photos: text("photos").array().notNull().default([]),
+  depositPercent: numeric("deposit_percent").notNull().default("0"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: ts("created_at"),

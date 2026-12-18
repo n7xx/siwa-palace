@@ -10,12 +10,12 @@ import { describe, expect, it } from "vitest";
 // units. Every decimal field must declare a fractional step and the
 // decimal mobile keyboard.
 const decimalSurfaces: Record<string, number> = {
-  // tax, service fee, deposit percent, two EGP rate fields
-  "src/routes/_authenticated/admin.rates.tsx": 5,
+  // tax, service fee, plan and room deposit percent, two EGP rate fields
+  "src/routes/_authenticated/admin.rates.tsx": 6,
   // demo rates, tax, deposit percent
   "src/routes/_authenticated/admin.settings.tsx": 3,
-  // room base rate
-  "src/routes/_authenticated/admin.rooms.tsx": 1,
+  // room base rate and deposit percent
+  "src/routes/_authenticated/admin.rooms.tsx": 2,
   // converter amount
   "src/components/admin/ExchangeRateConverter.tsx": 1,
   // record-payment amount plus Tab amount and EGP equivalent

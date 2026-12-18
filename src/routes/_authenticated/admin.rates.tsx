@@ -12,7 +12,7 @@ import { useRef, useState } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { makeId } from "@/lib/booking/engine";
+import { effectiveDepositPercent, makeId } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import {
@@ -85,6 +85,38 @@ function RatesPage() {
         showSaveErrorToast(r.error, lang, { context: "rate-plan" });
       }
       return r;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const saveRoomDeposit = async (categoryId: string, depositPercent: number) => {
+    if (busyRef.current) return;
+    if (!Number.isFinite(depositPercent) || depositPercent < 0 || depositPercent > 100) {
+      showSaveErrorToast(
+        clientSaveError(lang, "invalid_body", "depositPercent", "room-category"),
+        lang,
+        { context: "room-category" },
+      );
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const r = await update((d) => ({
+        ...d,
+        categories: d.categories.map((c) => (c.id === categoryId ? { ...c, depositPercent } : c)),
+        // Keep legacy plan values aligned so older clients cannot quote a
+        // different deposit for the same room.
+        ratePlans: d.ratePlans.map((plan) =>
+          plan.categoryId === categoryId && plan.payment === "deposit" && depositPercent > 0
+            ? { ...plan, depositPercent }
+            : plan,
+        ),
+      }));
+      if (r.ok) show(o("saved"));
+      else showSaveErrorToast(r.error, lang, { context: "room-category" });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -165,6 +197,44 @@ function RatesPage() {
         </Button>
       </div>
 
+      <section className="admin-card p-4 sm:p-5" aria-labelledby="room-deposit-title">
+        <h2 id="room-deposit-title" className="font-display text-xl">
+          {bc("bk.rate.roomDeposit")}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {ui(
+            "Set one deposit percentage for each room. It is shown on the website and used in checkout.",
+          )}
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {data.categories.map((c) => (
+            <label key={c.id} className="block space-y-1.5 text-sm">
+              <span className="font-medium">{pickAdminName(c.name, lang)}</span>
+              <span className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  inputMode="decimal"
+                  dir="ltr"
+                  disabled={busy}
+                  className={inputCls + " text-left tabular-nums"}
+                  defaultValue={c.depositPercent ?? 0}
+                  key={`${c.id}-${c.depositPercent ?? 0}`}
+                  aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value);
+                    if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
+                  }}
+                />
+                <span aria-hidden>%</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
+
       <ul className="grid gap-3 xl:grid-cols-2">
         {data.ratePlans.map((p) => {
           const c = data.categories.find((x) => x.id === p.categoryId);
@@ -223,7 +293,9 @@ function RatesPage() {
                   {p.payment === "deposit" ? (
                     <>
                       {" "}
-                      <bdi className="tabular-nums">{formatNumber(lang, p.depositPercent)}%</bdi>
+                      <bdi className="tabular-nums">
+                        {formatNumber(lang, c ? effectiveDepositPercent(c, p) : p.depositPercent)}%
+                      </bdi>
                     </>
                   ) : null}
                 </span>
@@ -446,7 +518,12 @@ function PlanModal({
       local["nightlyRateMinor"] = fieldError("nightlyRateMinor", "rate_required");
     }
     if (!nightsOk) local["maxNights"] = fieldError("maxNights", "rate_plans_nights_order");
-    if (p.payment === "deposit" && (p.depositPercent < 1 || p.depositPercent > 100)) {
+    const roomDeposit = data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0;
+    if (
+      p.payment === "deposit" &&
+      roomDeposit <= 0 &&
+      (p.depositPercent < 1 || p.depositPercent > 100)
+    ) {
       local["depositPercent"] = fieldError("depositPercent", "deposit_required");
     }
     if (!seasonsOk) local["seasonalRates"] = fieldError("seasonalRates", "invalid_seasons");
@@ -459,6 +536,7 @@ function PlanModal({
     try {
       const result = await onSave({
         ...p,
+        depositPercent: p.payment === "deposit" && roomDeposit > 0 ? roomDeposit : p.depositPercent,
         minNights: min,
         maxNights: max,
         nightlyRateMinor: Math.round(base * 100),
@@ -583,7 +661,14 @@ function PlanModal({
               inputMode="decimal"
               dir="ltr"
               className={inputCls + " text-left tabular-nums"}
-              value={p.depositPercent}
+              value={
+                (data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0) > 0
+                  ? data.categories.find((c) => c.id === p.categoryId)?.depositPercent
+                  : p.depositPercent
+              }
+              disabled={
+                (data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0) > 0
+              }
               onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
               aria-invalid={errors["depositPercent"] ? true : undefined}
               aria-describedby={errors["depositPercent"] ? "plan-deposit-error" : undefined}
