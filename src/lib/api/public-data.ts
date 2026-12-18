@@ -191,8 +191,14 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
   }
   const today = todayISO();
   const windowEnd = addCalendarDays(today, 365);
-  const availability = await apiPublicAvailability(today, windowEnd).catch(() => []);
-  const availabilityByCategory = new Map(availability.map((entry) => [entry.categoryId, entry]));
+  // Fail closed: a failed availability read must never present rooms as
+  // bookable. Null marks every category sold out for the whole window
+  // (listing stays visible, booking search shows unavailable) until a
+  // later refresh succeeds; the server re-checks creation regardless.
+  const availability = await apiPublicAvailability(today, windowEnd).catch(() => null);
+  const availabilityByCategory = new Map(
+    (availability ?? []).map((entry) => [entry.categoryId, entry]),
+  );
   for (const categoryRow of categoryRows) {
     const categoryId = requiredStr(categoryRow, "id");
     const entry = availabilityByCategory.get(categoryId);
@@ -214,7 +220,14 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
         status: "in_service",
       });
     }
-    for (const night of entry?.nights ?? []) {
+    // Missing entry (failed read or partial response) = sold out nightly.
+    const nights =
+      entry?.nights ??
+      Array.from({ length: 365 }, (_, i) => ({
+        date: addCalendarDays(today, i),
+        available: 0,
+      }));
+    for (const night of nights) {
       const occupied = total - night.available;
       if (occupied <= 0) continue;
       const nextDay = new Date(`${night.date}T00:00:00Z`);

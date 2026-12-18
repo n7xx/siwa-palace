@@ -49,12 +49,14 @@
  *   after 30 s and failures surface as a generic 502 with no internal
  *   detail.
  *
- * Known limitation: because forwarding headers are stripped and the backend
- * is socket-peer-first (`trustProxy: false`), the backend sees the web
- * tier's address for every request, so its per-IP rate limiting is shared
- * across clients. Resolving the real client IP needs an explicit trusted
- * proxy design (Traefik hop) as its own reviewed change; do not "fix" it by
- * forwarding client-supplied `x-forwarded-for` here.
+ * Client IP: in compose the web tier is reachable only through Traefik
+ * (one trusted hop, TRUST_FORWARDED_CLIENT_IP=true). The proxy then takes
+ * the last x-forwarded-for entry (the address Traefik itself observed; any
+ * client-supplied prefix is ignored) or x-real-ip, validates it, and sets
+ * x-siwa-client-ip for the backend, which honors it only under
+ * TRUST_CLIENT_IP_HEADER=true on the private app network. Without the env
+ * flag no client IP is forwarded and backend rate limits fall back to the
+ * shared web-tier address. Never forward raw client forwarding headers.
  */
 
 /** Matches the backend Fastify bodyLimit (backend/src/app.ts). */
@@ -242,7 +244,29 @@ const RESPONSE_HEADERS = [
 
 const ACCEPTED_MEDIA_TYPES = new Set(["application/json", "application/x-www-form-urlencoded"]);
 
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const IPV6 = /^[0-9a-fA-F:]+$/;
+export function isValidIp(value: string): boolean {
+  if (IPV4.test(value)) return value.split(".").every((o) => Number(o) <= 255);
+  return value.includes(":") && IPV6.test(value) && value.length <= 45;
+}
+
+/** Last-hop client IP from Traefik forwarding headers, or null. */
+export function trustedClientIp(request: Request): string | null {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const hops = (forwarded ?? "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean);
+  const last = hops[hops.length - 1];
+  if (last && isValidIp(last)) return last;
+  const real = request.headers.get("x-real-ip")?.trim();
+  return real && isValidIp(real) ? real : null;
+}
+
 export interface ApiProxyOptions {
+  /** Defaults to TRUST_FORWARDED_CLIENT_IP=true (compose/Traefik only). */
+  trustForwardedClientIp?: boolean;
   /** Defaults to process.env.API_INTERNAL_URL. Server-only; never exposed. */
   internalUrl?: string | null;
   /** Injectable for tests; defaults to the global fetch. */
@@ -360,6 +384,7 @@ function proxyError(status: number, code: string, message: string): Response {
         "cache-control": "no-store",
         "referrer-policy": "no-referrer",
         "x-content-type-options": "nosniff",
+        "x-robots-tag": "noindex, nofollow, noarchive",
       },
     },
   );
@@ -456,6 +481,12 @@ export async function handleApiProxy(
   }
   const cookie = filterRequestCookies(request.headers.get("cookie"));
   if (cookie) headers.set("cookie", cookie);
+  const trustForwarded =
+    options.trustForwardedClientIp ?? process.env["TRUST_FORWARDED_CLIENT_IP"] === "true";
+  if (trustForwarded) {
+    const ip = trustedClientIp(request);
+    if (ip) headers.set("x-siwa-client-ip", ip);
+  }
 
   const target = new URL(`${url.pathname}${url.search}`, internal);
   if (target.origin !== internal.origin || !target.pathname.startsWith("/api/")) {
@@ -517,6 +548,7 @@ export async function handleApiProxy(
   if (!responseHeaders.has("referrer-policy")) {
     responseHeaders.set("referrer-policy", "no-referrer");
   }
+  responseHeaders.set("x-robots-tag", "noindex, nofollow, noarchive");
 
   const nullBodyStatus =
     upstream.status === 204 || upstream.status === 205 || upstream.status === 304;

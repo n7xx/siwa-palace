@@ -20,7 +20,14 @@ import {
   type CreateReservationInput,
   type StayInput,
 } from "../booking.js";
-import { consumeRateLimit, deny, hashToken, requireStaff, requireVerified } from "../identity.js";
+import {
+  clientIp,
+  consumeRateLimit,
+  deny,
+  hashToken,
+  requireStaff,
+  requireVerified,
+} from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
 import { denyValidation, fieldDetail } from "../validation.js";
@@ -236,13 +243,13 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
 
   // Calendar availability: per-night counts per active category in one
   // set-based query, range-capped at PUBLIC_AVAILABILITY_MAX_NIGHTS (the
-  // 365-night visitor horizon plus one). No per-IP rate limit here: the
-  // backend is socket-peer-first (trustProxy off, forwarded headers never
-  // trusted), so req.ip is the shared web-tier proxy for every visitor and
-  // a per-IP bucket would throttle legitimate page loads collectively.
-  // Cost is bounded instead by the night cap, the public category cap, and
-  // the single bounded query, like the other public GET projections.
+  // 365-night visitor horizon plus one). Per-IP rate limited (generous:
+  // page loads plus the 60s occupancy refresh) now that clientIp resolves
+  // the real visitor through the trusted Traefik/web hop; cost is also
+  // bounded by the night cap and the public category cap.
   app.get("/api/public/availability", async (req, reply) => {
+    const allowed = await consumeRateLimit(ctx.pool, `availability:${clientIp(req)}`, 120, 60);
+    if (!allowed) return deny(reply, 429, "rate_limited");
     const query = req.query as { from?: string; to?: string; categoryId?: string };
     const from = query.from ?? "";
     const to = query.to ?? "";
@@ -302,10 +309,10 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       // Idempotent replay first: a retry must not burn rate limit or captcha.
       const replay = await findHoldReplay(ctx.pool, ctx.config.authSecret, input);
       if (replay) return reply.code(200).send({ ...replay, replay: true });
-      if (!(await checkCreateRateLimits(ctx, "hold", req.ip, input.guestEmail))) {
+      if (!(await checkCreateRateLimits(ctx, "hold", clientIp(req), input.guestEmail))) {
         return deny(reply, 429, "rate_limited");
       }
-      const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, req.ip);
+      const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, clientIp(req));
       if (!captcha.ok) return deny(reply, captcha.status, captcha.error);
       const hold = await createHold(ctx.pool, ctx.config.authSecret, input);
       return reply.code(hold.created ? 201 : 200).send({ ...hold, replay: !hold.created });
@@ -375,13 +382,13 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     try {
       const replay = await findReservationReplay(ctx.pool, input);
       if (replay) return reply.code(200).send({ ...replay, replay: true });
-      if (!(await checkCreateRateLimits(ctx, "create", req.ip, input.guest.email))) {
+      if (!(await checkCreateRateLimits(ctx, "create", clientIp(req), input.guest.email))) {
         return deny(reply, 429, "rate_limited");
       }
       // A valid hold already passed captcha at hold creation; direct
       // creation must pass it here.
       if (!input.holdId) {
-        const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, req.ip);
+        const captcha = await consumeCaptcha(ctx, parsed.data.captchaToken, clientIp(req));
         if (!captcha.ok) return deny(reply, captcha.status, captcha.error);
       }
       const reservation = await createReservation(ctx.pool, input);
@@ -398,7 +405,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (!parsed.success) return denyValidation(reply, 400, "invalid_lookup_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
-      `lookup:ip:${req.ip}`,
+      `lookup:ip:${clientIp(req)}`,
       RATE_LIMITS.lookupPerIp.limit,
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );
@@ -415,7 +422,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (!parsed.success) return denyValidation(reply, 400, "invalid_cancel_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
-      `lookup:ip:${req.ip}`,
+      `lookup:ip:${clientIp(req)}`,
       RATE_LIMITS.lookupPerIp.limit,
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );

@@ -54,11 +54,10 @@ describe("retest dashboard fixes", () => {
 
   it("deferred public stream does not pin Live to connecting and reconnect uses a fresh signal", () => {
     const s = read("src/lib/backend/realtime.ts");
-    expect(s).toContain('if (staffStream) setState("connecting");');
-    expect(s).toContain("let controller = new AbortController();");
-    expect(s).toContain("controller = new AbortController();");
-    expect(s).toContain("retryHandlers.add(retry);");
-    expect(s).toContain("setTimeout(() => controller.abort(), 8_000)");
+    expect(s).toContain('if (staff) setStreamState(stream, "connecting");');
+    expect(s).toContain("stream.controller = new AbortController();");
+    expect(s).toContain("retryHandlers.add(stream.retry);");
+    expect(s).toContain("setTimeout(() => stream.controller.abort(), 8_000)");
     const shared = read("src/lib/backend/realtime-shared.ts");
     expect(shared).toContain('values.includes("live")');
     expect(shared).not.toContain('values.every((v) => v === "live")');

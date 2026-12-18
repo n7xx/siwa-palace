@@ -193,11 +193,31 @@ export async function apiUpdateProfile(input: ApiProfileInput): Promise<ApiProfi
   };
 }
 
-/** One row of GET /api/me/reservations (ownership by guest_user_id only). */
+/** Every row of GET /api/me/reservations, draining offset pages (cap 100). */
 export async function apiMyReservations(): Promise<ApiMyReservation[]> {
-  const value = await apiJson<unknown>("/me/reservations");
+  const all: ApiMyReservation[] = [];
+  const seen = new Set<string>();
+  for (let page = 0; page < 100; page++) {
+    const rows = await apiMyReservationsPage(page * 100);
+    let added = 0;
+    for (const row of rows.items) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      all.push(row);
+      added++;
+    }
+    if (!rows.hasMore || rows.items.length === 0 || all.length >= rows.total) return all;
+    if (added === 0) throw invalidResponse();
+  }
+  throw invalidResponse();
+}
+
+async function apiMyReservationsPage(
+  offset: number,
+): Promise<{ items: ApiMyReservation[]; total: number; hasMore: boolean }> {
+  const value = await apiJson<unknown>(`/me/reservations?limit=100&offset=${offset}`);
   if (!isRecord(value) || !Array.isArray(value["reservations"])) throw invalidResponse();
-  return value["reservations"].map((row) => {
+  const items = value["reservations"].map((row) => {
     if (!isRecord(row)) throw invalidResponse();
     return {
       id: requireString(row, "id"),
@@ -223,6 +243,13 @@ export async function apiMyReservations(): Promise<ApiMyReservation[]> {
       created_at: optionalString(row, "created_at"),
     };
   });
+  const total = Number(value["total"]) || items.length;
+  return {
+    items,
+    total,
+    hasMore:
+      typeof value["hasMore"] === "boolean" ? value["hasMore"] : offset + items.length < total,
+  };
 }
 
 export type ReauthPurpose = "sensitive" | "admin" | "link";
@@ -1242,7 +1269,36 @@ export interface ApiTabReceiptLedger {
 }
 
 export async function apiTabReceipts(): Promise<ApiTabReceiptLedger> {
-  const value = await apiJson<unknown>("/admin/tab-receipts?limit=100&offset=0");
+  let merged: ApiTabReceiptLedger | null = null;
+  const seen = new Set<string>();
+  for (let page = 0; page < 100; page++) {
+    const ledger = await apiTabReceiptsPage(page * 100);
+    if (!merged) {
+      merged = ledger;
+      ledger.items.forEach((item) => seen.add(item.id));
+    } else {
+      for (const item of ledger.items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        merged.items.push(item);
+      }
+      const allocSeen = new Set(merged.allocations.map((a) => `${a.receipt_id}|${a.payment_id}`));
+      for (const a of ledger.allocations) {
+        const key = `${a.receipt_id}|${a.payment_id}`;
+        if (!allocSeen.has(key)) merged.allocations.push(a);
+      }
+    }
+    const total = (ledger as { total?: number }).total;
+    const hasMore =
+      (ledger as { hasMore?: boolean }).hasMore ??
+      (typeof total === "number" ? merged.items.length < total : ledger.items.length === 100);
+    if (!hasMore || ledger.items.length === 0) return merged;
+  }
+  throw invalidResponse();
+}
+
+async function apiTabReceiptsPage(offset: number): Promise<ApiTabReceiptLedger> {
+  const value = await apiJson<unknown>(`/admin/tab-receipts?limit=100&offset=${offset}`);
   if (
     !isRecord(value) ||
     !Array.isArray(value["items"]) ||

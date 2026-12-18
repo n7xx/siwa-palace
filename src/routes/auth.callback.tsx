@@ -35,6 +35,10 @@ function CallbackPage() {
   const [failed, setFailed] = useState(!!error);
   useEffect(() => {
     if (error) return;
+    if (user && !loading && !user.emailVerified) {
+      setFailed(true);
+      return;
+    }
     if (user && !loading && !role.loading) {
       const target = postSignInPath(next ?? sessionStorage.getItem(AUTH_RETURN_KEY), role.isStaff);
       sessionStorage.removeItem(AUTH_RETURN_KEY);

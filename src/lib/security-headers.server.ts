@@ -80,6 +80,7 @@ export function applySecurityHeaders(
 }
 
 const PRIVATE_PATH_PREFIXES = [
+  "/api",
   "/admin",
   "/account",
   "/auth",
@@ -212,6 +213,7 @@ export function crawlerResponse(
       : [
           "User-agent: *",
           "Allow: /",
+          "Disallow: /api",
           "Disallow: /admin",
           "Disallow: /account",
           "Disallow: /auth",
@@ -285,4 +287,33 @@ export function crawlerResponse(
   }
 
   return null;
+}
+
+const KNOWN_ROOM_IDS = new Set([
+  "preference-single",
+  "preference-double",
+  "preference-triple",
+  "listing-double",
+  "listing-triple",
+  "listing-deluxe-double",
+  "listing-deluxe-triple",
+]);
+const UUID_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Soft-404 guard: /rooms/<id> renders a "room not found" page with HTTP
+ * 200 for unknown ids, which search engines index as thin duplicates.
+ * Known preference/listing ids and database UUIDs pass; anything else is
+ * a real 404 at the server boundary (src/server.ts).
+ */
+export function isSoft404Path(request: Request): boolean {
+  try {
+    const { pathname } = new URL(request.url);
+    const match = /^\/rooms\/([^/]+)\/?$/.exec(pathname);
+    if (!match) return false;
+    const id = decodeURIComponent(match[1] ?? "");
+    return !KNOWN_ROOM_IDS.has(id) && !UUID_PATH.test(id);
+  } catch {
+    return false;
+  }
 }

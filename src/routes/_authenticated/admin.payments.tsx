@@ -17,6 +17,7 @@ import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { paymentBaseMinor } from "@/lib/booking/payment-currency";
 import { TabLedgerPanel } from "@/components/admin/TabLedgerPanel";
 import { tabLedgerCopy } from "@/lib/tab-ledger-copy";
+import { toCsv } from "@/lib/csv";
 export const Route = createFileRoute("/_authenticated/admin/payments")({
   head: () => ({
     meta: [
@@ -59,7 +60,7 @@ function PaymentsPage() {
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const download = () => {
-    const content = [
+    const content = toCsv([
       [
         "reference",
         "kind",
@@ -84,9 +85,7 @@ function PaymentsPage() {
         p.note ?? "",
         p.createdAt,
       ]),
-    ]
-      .map((row) => row.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(","))
-      .join("\n");
+    ]);
     const url = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;

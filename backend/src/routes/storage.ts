@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { consumeRateLimit, deny, requireAdmin } from "../identity.js";
+import { clientIp, consumeRateLimit, deny, requireAdmin } from "../identity.js";
 import {
   MAX_SIGNED_URL_TTL_SECONDS,
   MAX_VIDEO_BYTES,
@@ -10,6 +10,7 @@ import {
   sanitizeFilename,
 } from "../storage.js";
 import type { RouteContext } from "./context.js";
+import { parsePagination } from "../pagination.js";
 
 const signSchema = z
   .object({
@@ -71,9 +72,7 @@ export function registerStorageRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.get("/api/admin/storage/objects", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const query = req.query as { limit?: string; offset?: string };
-    const limit = Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 100);
-    const offset = Math.max(Number(query.offset ?? 0) || 0, 0);
+    const { limit, offset } = parsePagination(req.query as { limit?: string; offset?: string }, 50);
     const rows = await ctx.storage.listObjects(limit, offset);
     return { objects: rows.map(publicStorageObject), limit, offset };
   });
@@ -123,7 +122,7 @@ export function registerStorageRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (!UUID.test(id) || !ctx.storage.verifySignature(id.toLowerCase(), query.exp, query.sig)) {
       return deny(reply, 403, "invalid_or_expired_signature");
     }
-    const allowed = await consumeRateLimit(ctx.pool, `storage-download:${req.ip}`, 600, 60);
+    const allowed = await consumeRateLimit(ctx.pool, `storage-download:${clientIp(req)}`, 600, 60);
     if (!allowed) return deny(reply, 429, "rate_limited");
     try {
       const { row, stream, size } = await ctx.storage.openDownload(id.toLowerCase());

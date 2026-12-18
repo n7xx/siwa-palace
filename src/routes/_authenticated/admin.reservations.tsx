@@ -13,6 +13,7 @@ import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { canTransition, isDepositReservation, todayISO, TRANSITIONS } from "@/lib/booking/engine";
 import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
+import { toCsv } from "@/lib/csv";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   PAYMENT_METHODS,
@@ -160,9 +161,7 @@ function ReservationsPage() {
         r.createdAt,
       ]),
     ];
-    const csv = rows
-      .map((row) => row.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(","))
-      .join("\n");
+    const csv = toCsv(rows);
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;

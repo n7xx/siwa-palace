@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { consumeRateLimit, deny, requireStaff } from "../identity.js";
+import { clientIp, consumeRateLimit, deny, requireStaff } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
@@ -135,13 +135,13 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     if (!parsed.data.captchaToken) return deny(reply, 400, "captcha_required");
     const allowed = await consumeRateLimit(
       ctx.pool,
-      `contact:${req.ip}:${parsed.data.email}`,
+      `contact:${clientIp(req)}:${parsed.data.email}`,
       5,
       600,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
     const captchaOk = await ctx
-      .captchaVerifier(parsed.data.captchaToken, req.ip)
+      .captchaVerifier(parsed.data.captchaToken, clientIp(req))
       .catch(() => false);
     if (!captchaOk) return deny(reply, 403, "captcha_failed");
     const inserted = await ctx.pool.query<{ id: string }>(

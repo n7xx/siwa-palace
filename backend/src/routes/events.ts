@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { currentIdentity, deny } from "../identity.js";
+import { clientIp, currentIdentity, deny } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { EventHubFullError } from "../events.js";
 
@@ -20,7 +20,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
       String(req.headers["last-event-id"] ?? "") ||
       String((req.query as { lastEventId?: string }).lastEventId ?? "");
     try {
-      await ctx.events.subscribe(req, reply, "public", { lastEventId });
+      await ctx.events.subscribe(req, reply, "public", { lastEventId, clientKey: clientIp(req) });
     } catch (error) {
       if (error instanceof EventHubFullError) return deny(reply, 503, "event_stream_full");
       throw error;
@@ -45,6 +45,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
     try {
       await ctx.events.subscribe(req, reply, isAdmin ? "admin" : "staff", {
         lastEventId,
+        clientKey: clientIp(req),
         revalidate: async () => {
           const fresh = await currentIdentity(ctx.auth, ctx.pool, req);
           if (!fresh || fresh.userId !== identity.userId || !fresh.emailVerified) return false;

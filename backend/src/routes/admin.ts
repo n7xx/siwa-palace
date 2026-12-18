@@ -909,7 +909,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = queuePagination(req.query as { limit?: string; offset?: string });
-    const [receipts, allocations, eligible, summary] = await Promise.all([
+    const [receipts, allocations, eligible, summary, counted] = await Promise.all([
       ctx.pool.query(
         `SELECT id, received_on::text AS received_on,
                 gross_amount_minor::text AS gross_amount_minor,
@@ -918,7 +918,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
                 currency, external_reference, note, recorded_by,
                 voided_at, voided_by, void_reason, created_at
            FROM tab_receipts
-          ORDER BY received_on DESC, created_at DESC
+          ORDER BY received_on DESC, created_at DESC, id DESC
           LIMIT $1 OFFSET $2`,
         [limit, offset],
       ),
@@ -986,6 +986,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
                   AS unallocated_receipt_minor
            FROM verified, allocated, receipts`,
       ),
+      ctx.pool.query<{ total: number }>(`SELECT count(*)::int AS total FROM tab_receipts`),
     ]);
     const row = summary.rows[0];
     const verifiedMinor = Number(row?.verified_minor ?? 0);
@@ -1006,6 +1007,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       },
       limit,
       offset,
+      total: counted.rows[0]?.total ?? receipts.rows.length,
+      hasMore: offset + receipts.rows.length < (counted.rows[0]?.total ?? 0),
     };
   });
 

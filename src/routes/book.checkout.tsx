@@ -30,6 +30,11 @@ import {
   clearGuestDrafts,
 } from "@/lib/booking/guest-draft";
 import { PhoneInput } from "@/components/PhoneInput";
+import {
+  checkoutRequestId,
+  clearCheckoutRequestId,
+  stayFingerprint,
+} from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
 
 interface CheckoutSearch {
@@ -90,7 +95,7 @@ function CheckoutPage() {
   const { lang } = useI18n();
   const { data: raw, refresh, ready } = useBooking();
   const rc = useReservationCopy();
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId] = useState(() => checkoutRequestId(stayFingerprint(s)));
   const [honeypot, setHoneypot] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -327,6 +332,7 @@ function CheckoutPage() {
         return;
       }
       clearGuestDrafts();
+      clearCheckoutRequestId(stayFingerprint(s));
       rememberGuestLookup(result.value.reference, result.value.email);
       await refresh();
       navigate({ to: "/book/confirmation/$ref", params: { ref: result.value.reference } });

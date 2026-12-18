@@ -4,7 +4,11 @@ import { handleApiProxy, isApiProxyRequest } from "./lib/api/proxy.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { compressHtmlResponse } from "./lib/html-compression.server";
-import { applySecurityHeaders, crawlerResponse } from "./lib/security-headers.server";
+import {
+  applySecurityHeaders,
+  crawlerResponse,
+  isSoft404Path,
+} from "./lib/security-headers.server";
 import { stagingAccessResponse } from "./lib/staging-access.server";
 
 type ServerEntry = {
@@ -58,6 +62,15 @@ export default {
       // before routing so no original source tree can be reconstructed.
       if (new URL(request.url).pathname.toLowerCase().endsWith(".map")) {
         return applySecurityHeaders(new Response("Not found", { status: 404 }), request);
+      }
+      if (isSoft404Path(request)) {
+        return applySecurityHeaders(
+          new Response(renderErrorPage(404), {
+            status: 404,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+          request,
+        );
       }
       const stagingAccess = stagingAccessResponse(request);
       if (stagingAccess) return applySecurityHeaders(stagingAccess, request);

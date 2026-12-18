@@ -9,6 +9,7 @@ import { formatMinor } from "@/lib/booking/copy";
 import { apiCreateTabReceipt, apiTabReceipts, apiVoidTabReceipt } from "@/lib/api/contracts";
 import { useStaffRole } from "@/lib/backend/roles";
 import { tabLedgerCopy, type TabLedgerCopyKey } from "@/lib/tab-ledger-copy";
+import { toCsv } from "@/lib/csv";
 
 function moneyToMinor(value: string): number {
   const normalized = value.trim().replace(",", ".");
@@ -149,9 +150,7 @@ export function TabLedgerPanel() {
         row.note,
       ]),
     ];
-    const csv = rows
-      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
-      .join("\n");
+    const csv = toCsv(rows);
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const anchor = document.createElement("a");
     anchor.href = url;

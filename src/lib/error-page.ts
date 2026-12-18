@@ -1,4 +1,5 @@
-export function renderErrorPage(status: 500 | 502 | 503 | 504 = 502): string {
+export function renderErrorPage(status: 404 | 500 | 502 | 503 | 504 = 502): string {
+  const notFound = status === 404;
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -11,7 +12,7 @@ body:before{content:"";position:fixed;inset:0;opacity:.18;background:repeating-l
 .yaz{width:80px;height:80px;margin:auto;display:grid;place-items:center;border:1px solid #d99a5b99;border-radius:50%;background:#531e0e;color:#f2b879;font-size:48px}
 .code{letter-spacing:.35em;color:#f2b879;font-weight:700}.en{direction:ltr;color:#f7e3c8}h1{font-size:clamp(30px,6vw,48px);line-height:1.25;margin:14px 0}p{line-height:1.8;color:#f7e3c8}.rule{color:#d99a5b;letter-spacing:.4em;margin:26px}.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}a{padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:700}.primary{background:#e8a15c;color:#2b140d}.secondary{border:1px solid #d99a5b99;color:#fff7e8}a:focus-visible{outline:3px solid #f2b879;outline-offset:4px}
 </style></head><body><main class="card"><div class="yaz" aria-hidden="true">ⵣ</div><p class="code">SIWA PALACE · ${status}</p>
-<h1>بوابة الواحة بتستريح لحظة</h1><p>حاول تاني بعد شوية، أو ارجع للرئيسية وكمل رحلتك.</p>
-<p class="en">The oasis gate is resting for a moment. Please try again shortly.</p><div class="rule" aria-hidden="true">◆ ⵣ ◆</div>
-<div class="actions"><a class="primary" href="">حاول مرة تانية</a><a class="secondary" href="/">العودة للرئيسية</a></div></main></body></html>`;
+<h1>${notFound ? "الطريق ده تاه بين النخيل" : "بوابة الواحة بتستريح لحظة"}</h1><p>${notFound ? "الصفحة دي مش موجودة. ارجع للرئيسية أو شوف الغرف." : "حاول تاني بعد شوية، أو ارجع للرئيسية وكمل رحلتك."}</p>
+<p class="en">${notFound ? "This page does not exist." : "The oasis gate is resting for a moment. Please try again shortly."}</p><div class="rule" aria-hidden="true">◆ ⵣ ◆</div>
+<div class="actions">${notFound ? '<a class="primary" href="/rooms">شوف الغرف</a>' : '<a class="primary" href="">حاول مرة تانية</a>'}<a class="secondary" href="/">العودة للرئيسية</a></div></main></body></html>`;
 }

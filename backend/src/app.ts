@@ -12,7 +12,7 @@ import type { BackendConfig } from "./config.js";
 import { attachPoolErrorHandler, createDb, createPool, type Db } from "./db/index.js";
 import { randomUUID } from "node:crypto";
 import { EventHub } from "./events.js";
-import { deny } from "./identity.js";
+import { clientIp, deny } from "./identity.js";
 import {
   EmailOutboxDispatcher,
   EmailOutboxWorker,
@@ -236,9 +236,8 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     if (config.secureCookies) {
       reply.header("strict-transport-security", "max-age=31536000; includeSubDomains");
     }
-    if (config.appEnv === "staging") {
-      reply.header("x-robots-tag", "noindex, nofollow, noarchive");
-    }
+    // API responses are never indexable, in any environment.
+    reply.header("x-robots-tag", "noindex, nofollow, noarchive");
     if (!MUTATING.has(req.method)) return;
     const pathname = new URL(req.url, config.appOrigin).pathname;
     if (pathname.startsWith("/api/auth/callback/")) return;
@@ -355,10 +354,11 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
         "x-forwarded-proto",
         "x-real-ip",
         "forwarded",
+        "x-siwa-client-ip",
       ]) {
         headers.delete(name);
       }
-      headers.set("x-forwarded-for", req.ip);
+      headers.set("x-forwarded-for", clientIp(req));
       const url = new URL(req.url, config.appOrigin);
       let body: string | undefined;
       if (req.method === "GET" || req.body == null) {

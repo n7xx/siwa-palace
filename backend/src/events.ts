@@ -34,6 +34,7 @@ const MAX_REPLAY = 500;
 
 interface Client {
   audience: EventAudience;
+  clientKey: string;
   lastId: bigint;
   write: (chunk: string) => boolean;
   close: () => void;
@@ -45,6 +46,8 @@ export interface EventHubOptions {
   heartbeatMs?: number;
   /** Hard cap on simultaneous SSE clients (public stream is anonymous). */
   maxClients?: number;
+  /** Hard cap per client IP, so one address cannot exhaust the pool. */
+  maxClientsPerIp?: number;
 }
 
 export class EventHubFullError extends Error {
@@ -61,6 +64,7 @@ export class EventHub {
   private closed = false;
   readonly heartbeatMs: number;
   readonly maxClients: number;
+  readonly maxClientsPerIp: number;
 
   constructor(
     private readonly pool: Pool,
@@ -68,6 +72,7 @@ export class EventHub {
   ) {
     this.heartbeatMs = options.heartbeatMs ?? 15_000;
     this.maxClients = options.maxClients ?? 1_000;
+    this.maxClientsPerIp = options.maxClientsPerIp ?? 20;
   }
 
   get clientCount(): number {
@@ -140,8 +145,15 @@ export class EventHub {
         const events = await this.fetchAfter(client.audience, client.lastId);
         for (const event of events) {
           if (!this.clients.has(client)) return;
+          // Backpressure: only advance the cursor after a successful
+          // write. A full socket buffer closes the stream; the client
+          // reconnects and replays from the un-advanced Last-Event-ID
+          // instead of silently losing this event.
+          if (!client.write(this.format(event))) {
+            client.close();
+            return;
+          }
           client.lastId = BigInt(event.id);
-          if (!client.write(this.format(event))) return;
         }
         if (events.length === MAX_REPLAY) client.queued = true;
       } while (client.queued && this.clients.has(client));
@@ -164,12 +176,17 @@ export class EventHub {
     options: {
       lastEventId?: string;
       revalidate?: () => Promise<boolean>;
+      clientKey?: string;
     } = {},
   ): Promise<void> {
     // Anonymous public subscribers must not be able to exhaust sockets or
     // heartbeat timers; excess subscribers get a clean 503 from the route
     // and can fall back to polling.
     if (this.clients.size >= this.maxClients) throw new EventHubFullError();
+    const clientKey = options.clientKey ?? "unknown";
+    let perIp = 0;
+    for (const existing of this.clients) if (existing.clientKey === clientKey) perIp++;
+    if (perIp >= this.maxClientsPerIp) throw new EventHubFullError();
     await this.ensureListener();
 
     let lastId: bigint;
@@ -198,6 +215,7 @@ export class EventHub {
     let heartbeat: NodeJS.Timeout | null = null;
     const client: Client = {
       audience,
+      clientKey,
       lastId,
       replaying: false,
       queued: false,
@@ -224,7 +242,10 @@ export class EventHub {
           client.close();
           return;
         }
-        client.write(`: heartbeat ${new Date().toISOString()}\n\n`);
+        if (!client.write(`: heartbeat ${new Date().toISOString()}\n\n`)) {
+          client.close();
+          return;
+        }
         // Poll as a safety net in case a NOTIFY was missed while the
         // listener reconnected; the cursor makes this idempotent.
         await this.pump(client);

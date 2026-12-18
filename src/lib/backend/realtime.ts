@@ -24,6 +24,190 @@ export function useLiveState(): LiveState {
   return useSyncExternalStore(subscribeLiveState, getLiveState, () => "connecting");
 }
 
+const STAFF_RESOURCES = [
+  "reservations",
+  "payments",
+  "audit_events",
+  "contact_messages",
+  "email_outbox",
+  "notification_settings",
+  "user_roles",
+  "invitations",
+  "storage_objects",
+] as const;
+
+/**
+ * Shared SSE connections, multiplexed by stream URL. Every hook used to
+ * open its own fetch stream (dashboard: 8+ simultaneous streams per tab);
+ * now all subscribers on /api/admin/events share one connection and all
+ * public subscribers share another. Dispatch is by resource name, with
+ * Last-Event-ID resume, jittered reconnect backoff, a heartbeat watchdog,
+ * and per-subscriber polling fallback while the stream is down.
+ */
+interface Subscriber {
+  wanted: Set<string>;
+  fire: () => void;
+}
+
+interface SharedStream {
+  url: string;
+  staff: boolean;
+  name: string;
+  subscribers: Set<Subscriber>;
+  controller: AbortController;
+  disposed: boolean;
+  lastEventId: string;
+  lastFrameAt: number;
+  watchdog: ReturnType<typeof setInterval>;
+  retry: () => void;
+}
+
+const streams = new Map<string, SharedStream>();
+
+function setStreamState(stream: SharedStream, next: LiveState) {
+  channelStates.set(stream.name, next);
+  recomputeLiveState();
+}
+
+function fireAll(stream: SharedStream) {
+  for (const sub of stream.subscribers) sub.fire();
+}
+
+async function waitForEngagement(): Promise<void> {
+  // Anonymous visitors get fresh server-rendered content, so the
+  // long-lived public stream waits for first engagement instead of
+  // opening on a timer (page-audit windows logged ERR_TIMED_OUT).
+  await new Promise<void>((resolve) => {
+    function done() {
+      window.removeEventListener("pointerdown", done);
+      window.removeEventListener("keydown", done);
+      window.removeEventListener("scroll", done);
+      resolve();
+    }
+    window.addEventListener("pointerdown", done, { once: true, passive: true });
+    window.addEventListener("keydown", done, { once: true });
+    window.addEventListener("scroll", done, { once: true, passive: true });
+  });
+}
+
+function ensureStream(url: string, staff: boolean): SharedStream {
+  const existing = streams.get(url);
+  if (existing) return existing;
+  const stream: SharedStream = {
+    url,
+    staff,
+    name: `sse-${url}`,
+    subscribers: new Set(),
+    controller: new AbortController(),
+    disposed: false,
+    lastEventId: "",
+    lastFrameAt: Date.now(),
+    watchdog: setInterval(() => {
+      if (channelStates.get(stream.name) === "live" && Date.now() - stream.lastFrameAt > 35_000) {
+        setStreamState(stream, "connecting");
+        stream.controller.abort();
+      }
+    }, 5_000),
+    retry: () => {
+      fireAll(stream);
+      if (channelStates.get(stream.name) !== "live") stream.controller.abort();
+    },
+  };
+  streams.set(url, stream);
+  retryHandlers.add(stream.retry);
+  if (staff) setStreamState(stream, "connecting");
+  void runStream(stream);
+  return stream;
+}
+
+function teardownStream(stream: SharedStream) {
+  stream.disposed = true;
+  stream.controller.abort();
+  clearInterval(stream.watchdog);
+  retryHandlers.delete(stream.retry);
+  channelStates.delete(stream.name);
+  recomputeLiveState();
+  if (streams.get(stream.url) === stream) streams.delete(stream.url);
+}
+
+async function runStream(stream: SharedStream): Promise<void> {
+  if (!stream.staff) {
+    await waitForEngagement();
+    if (stream.disposed) return;
+    setStreamState(stream, "connecting");
+  }
+  let attempt = 0;
+  while (!stream.disposed) {
+    try {
+      stream.controller = new AbortController();
+      const joinTimer = setTimeout(() => stream.controller.abort(), 8_000);
+      const response = await fetch(stream.url, {
+        credentials: "same-origin",
+        headers: {
+          accept: "text/event-stream",
+          ...(stream.lastEventId ? { "last-event-id": stream.lastEventId } : {}),
+        },
+        signal: stream.controller.signal,
+      });
+      clearTimeout(joinTimer);
+      if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
+      attempt = 0;
+      stream.lastFrameAt = Date.now();
+      setStreamState(stream, "live");
+      fireAll(stream);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        stream.lastFrameAt = Date.now();
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          boundary = buffer.indexOf("\n\n");
+          let eventName = "";
+          let data = "";
+          for (const line of frame.split("\n")) {
+            if (line.startsWith("id:")) stream.lastEventId = line.slice(3).trim();
+            else if (line.startsWith("event:")) eventName = line.slice(6).trim();
+            else if (line.startsWith("data:")) data += line.slice(5).trim();
+          }
+          if (eventName === "revoked") {
+            window.dispatchEvent(new Event("siwa:identity-revoked"));
+            teardownStream(stream);
+            return;
+          }
+          if (eventName === "resync") {
+            fireAll(stream);
+            continue;
+          }
+          if (!data) continue;
+          try {
+            const parsed = JSON.parse(data) as { resource?: unknown };
+            if (typeof parsed.resource === "string") {
+              for (const sub of stream.subscribers) {
+                if (sub.wanted.has(parsed.resource)) sub.fire();
+              }
+            }
+          } catch {
+            // Heartbeats and malformed frames never trigger refetch.
+          }
+        }
+      }
+      throw new Error("events stream ended");
+    } catch {
+      if (stream.disposed) return;
+      setStreamState(stream, attempt >= 3 ? "offline" : "connecting");
+      const delay = reconnectDelayMs(attempt);
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 /**
  * Calls `onChange` (debounced) whenever a matching backend resource changes.
  * The independent API rides the backend SSE streams
@@ -42,176 +226,39 @@ export function useTableChanges(
   useEffect(() => {
     if (!enabled || !key) return;
     if (independentApiEnabled()) {
-      // Independent backend SSE: staff tables ride the authenticated
-      // admin stream, everything else the public stream. Event data
-      // carries only { resource, action, subjectId }; a matching
-      // resource (or a resync) triggers the same debounced refetch
-      // the legacy channel did. Polling remains the fallback while
-      // the stream is down.
       const wanted = new Set(key.split(","));
       // Only staff-only resources select the authenticated stream.
       // physical_rooms, inventory_blocks and booking_settings are
       // public invalidations too: classifying them as staff sent
       // anonymous visitors into a permanent /api/admin/events 401
-      // retry loop (production PageSpeed, 2026-12-18). Staff booking
-      // still selects the admin stream via reservations/payments.
-      const staffStream = [
-        "reservations",
-        "payments",
-        "audit_events",
-        "contact_messages",
-        "email_outbox",
-        "notification_settings",
-        "user_roles",
-        "invitations",
-        "storage_objects",
-      ].some((table) => wanted.has(table));
+      // retry loop (production PageSpeed, 2026-12-18).
+      const staffStream = STAFF_RESOURCES.some((table) => wanted.has(table));
       const url = staffStream ? "/api/admin/events" : "/api/public/events";
-      const name = `sse-${key}-${Math.random().toString(36).slice(2)}`;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      let disposed = false;
-      let attempt = 0;
-      let lastEventId = "";
-      let controller = new AbortController();
-      const fire = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => cb.current(), debounceMs);
+      const subscriber: Subscriber = {
+        wanted,
+        fire: () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => cb.current(), debounceMs);
+        },
       };
+      const stream = ensureStream(url, staffStream);
+      stream.subscribers.add(subscriber);
       const wake = () => {
-        if (document.visibilityState === "visible") fire();
+        if (document.visibilityState === "visible") subscriber.fire();
       };
-      const setState = (next: LiveState) => {
-        channelStates.set(name, next);
-        recomputeLiveState();
-      };
-      if (staffStream) setState("connecting");
       const poll = setInterval(() => {
-        if (channelStates.get(name) !== "live") wake();
+        if (channelStates.get(stream.name) !== "live") wake();
       }, FALLBACK_REFRESH_MS);
-      let lastFrameAt = Date.now();
-      const watchdog = setInterval(() => {
-        if (channelStates.get(name) === "live" && Date.now() - lastFrameAt > 35_000) {
-          setState("connecting");
-          controller.abort();
-        }
-      }, 5_000);
-      const retry = () => {
-        fire();
-        if (channelStates.get(name) !== "live") controller.abort();
-      };
-      retryHandlers.add(retry);
       window.addEventListener("online", wake);
       document.addEventListener("visibilitychange", wake);
-      void (async () => {
-        if (!staffStream) {
-          // Anonymous visitors get fresh server-rendered content, so the
-          // long-lived public stream waits for first engagement instead
-          // of opening on a timer: an idle timer still opened it inside
-          // page-audit windows, where the long-lived fetch logged
-          // ERR_TIMED_OUT console errors (production PageSpeed stayed
-          // at Best Practices 96 after the 5s deferral). Polling above
-          // covers visitors who never interact; staff streams stay
-          // immediate.
-          await new Promise<void>((resolve) => {
-            function done() {
-              window.removeEventListener("pointerdown", done);
-              window.removeEventListener("keydown", done);
-              window.removeEventListener("scroll", done);
-              resolve();
-            }
-            window.addEventListener("pointerdown", done, {
-              once: true,
-              passive: true,
-            });
-            window.addEventListener("keydown", done, { once: true });
-            window.addEventListener("scroll", done, {
-              once: true,
-              passive: true,
-            });
-          });
-          if (disposed) return;
-          setState("connecting");
-        }
-        while (!disposed) {
-          try {
-            controller = new AbortController();
-            // A stream whose headers never arrive (proxy buffering,
-            // half-open socket) must fail fast and retry instead of
-            // sitting in Connecting until the 35s watchdog.
-            const joinTimer = setTimeout(() => controller.abort(), 8_000);
-            const response = await fetch(url, {
-              credentials: "same-origin",
-              headers: {
-                accept: "text/event-stream",
-                ...(lastEventId ? { "last-event-id": lastEventId } : {}),
-              },
-              signal: controller.signal,
-            });
-            clearTimeout(joinTimer);
-            if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
-            attempt = 0;
-            setState("live");
-            fire();
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-            for (;;) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              lastFrameAt = Date.now();
-              buffer += decoder.decode(value, { stream: true });
-              let boundary = buffer.indexOf("\n\n");
-              while (boundary >= 0) {
-                const frame = buffer.slice(0, boundary);
-                buffer = buffer.slice(boundary + 2);
-                boundary = buffer.indexOf("\n\n");
-                let eventName = "";
-                let data = "";
-                for (const line of frame.split("\n")) {
-                  if (line.startsWith("id:")) lastEventId = line.slice(3).trim();
-                  else if (line.startsWith("event:")) eventName = line.slice(6).trim();
-                  else if (line.startsWith("data:")) data += line.slice(5).trim();
-                }
-                if (eventName === "revoked") {
-                  disposed = true;
-                  window.dispatchEvent(new Event("siwa:identity-revoked"));
-                  controller.abort();
-                  return;
-                }
-                if (eventName === "resync") {
-                  fire();
-                  continue;
-                }
-                if (!data) continue;
-                try {
-                  const parsed = JSON.parse(data) as { resource?: unknown };
-                  if (typeof parsed.resource === "string" && wanted.has(parsed.resource)) fire();
-                } catch {
-                  // Heartbeats and malformed frames never trigger refetch.
-                }
-              }
-            }
-            throw new Error("events stream ended");
-          } catch {
-            if (disposed) return;
-            setState(attempt >= 3 ? "offline" : "connecting");
-            const delay = reconnectDelayMs(attempt);
-            attempt += 1;
-            await new Promise((resolve) => setTimeout(resolve, delay));
-          }
-        }
-      })();
       return () => {
-        disposed = true;
-        controller.abort();
         clearTimeout(timer);
         clearInterval(poll);
-        clearInterval(watchdog);
-        retryHandlers.delete(retry);
         window.removeEventListener("online", wake);
         document.removeEventListener("visibilitychange", wake);
-        channelStates.delete(name);
-        recomputeLiveState();
+        stream.subscribers.delete(subscriber);
+        if (stream.subscribers.size === 0) teardownStream(stream);
       };
     }
     // Independent-API only: with the cutover flag off there is no legacy

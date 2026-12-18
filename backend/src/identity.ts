@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Pool, PoolClient } from "pg";
+import { isIP } from "node:net";
 import { ABSOLUTE_SESSION_CAP_SECONDS, type Auth } from "./auth.js";
 
 export type Role = "admin" | "staff";
@@ -12,6 +13,24 @@ export interface Identity {
   emailVerified: boolean;
   roles: Role[];
   sessionId: string;
+}
+
+/**
+ * Real client IP for rate limits. The backend is reachable only from the
+ * web tier on the private app network; the web proxy strips every
+ * client-supplied forwarding header and sets x-siwa-client-ip itself from
+ * the last Traefik hop (src/lib/api/proxy.server.ts). The header is honored
+ * only when TRUST_CLIENT_IP_HEADER=true (set in compose, where that
+ * topology holds); otherwise the socket peer is used, so a directly
+ * exposed backend cannot be spoofed through headers.
+ */
+export function clientIp(req: FastifyRequest): string {
+  if (process.env.TRUST_CLIENT_IP_HEADER === "true") {
+    const raw = req.headers["x-siwa-client-ip"];
+    const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+    if (value && isIP(value)) return value;
+  }
+  return req.ip;
 }
 
 export const hashToken = (value: string): string =>

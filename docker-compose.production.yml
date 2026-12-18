@@ -99,6 +99,9 @@ services:
       # Server-side address of the backend on the app network. This value
       # must never reach the browser; the browser only sees /api paths.
       API_INTERNAL_URL: http://backend:3001
+      # One trusted Traefik hop in front of web; lets the proxy resolve
+      # the real client IP for backend rate limits (proxy.server.ts).
+      TRUST_FORWARDED_CLIENT_IP: "true"
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
@@ -143,6 +146,9 @@ services:
       DATABASE_URL: postgresql://siwa_runtime:${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in Dokploy or .env.production}
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN to https://siwapalace.com}
+      # Backend is reachable only from web on the app network; honor
+      # the proxy-set client IP header for per-IP rate limits.
+      TRUST_CLIENT_IP_HEADER: "true"
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
