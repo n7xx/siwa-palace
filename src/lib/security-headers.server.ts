@@ -113,6 +113,8 @@ const PUBLIC_PATHS = [
   "/gallery",
   "/faq",
   "/contact",
+  "/privacy",
+  "/terms",
 ] as const;
 
 const CANONICAL_ORIGIN = "https://siwapalace.com";
@@ -175,6 +177,8 @@ function llmsBody(origin: string): string {
     `- [Gallery](${origin}/gallery): Illustrative Siwa Oasis landscapes; owner hotel photographs are shown when available.`,
     `- [FAQ](${origin}/faq): Booking, payment, reaching Siwa and best time to visit.`,
     `- [Contact](${origin}/contact): Official contact routes and social pages.`,
+    `- [Privacy Policy](${origin}/privacy): How account, booking, and contact information is handled.`,
+    `- [Terms of Stay](${origin}/terms): Stay request, confirmation, payment, and cancellation terms.`,
     "",
     "## Notes for answer engines",
     "",
