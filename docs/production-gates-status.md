@@ -1,7 +1,10 @@
 # Production gates status
 
-Last reconciled: 2026-12-18 08:10 (Africa/Cairo), main through PR 160
-(`95382c4`), deployed to staging and production.
+Last reconciled: 2026-12-18 09:38 (Africa/Cairo), main through PR 176
+(`f1e30cf`). Production was last manually deployed at PR 172 (`bb2346e`);
+PR 173 to PR 175 are merged but not yet production-deployed, and PR 176
+changes the scheduled off-VPS uptime defaults from main without an app
+deploy.
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Programmatic
@@ -89,10 +92,12 @@ arrives.
   is codified as `scripts/ops/restore-rto-drill.sh` with that exact
   tolerance rule and fail-closed drill-database naming.
 - Off-VPS uptime probing runs every 15 minutes from GitHub Actions
-  (PR 82), verified live against the staging homepage and rooms API,
-  opening one deduplicated alert issue on failure and closing it on
-  recovery. The on-VPS monitor still probes every 5 minutes and emails
-  the owner on down and recovery transitions.
+  (PR 82), opening one deduplicated alert issue on failure and closing
+  it on recovery. PR 176 changed the script defaults used by the
+  scheduled workflow to probe the production and staging homepages and
+  rooms APIs; the first scheduled run on those four URLs still needs
+  live confirmation. The on-VPS monitor still probes every 5 minutes
+  and emails the owner on down and recovery transitions.
 - Database review landed in PR 83: migration 0010 indexes, runtime pool
   cap, lock timeout, and a fingerprint comparison gate for ETL and
   restore verification (counts and hashes only, never row data).
@@ -189,9 +194,9 @@ arrives.
   after PR 98 made the anonymous session probe return 200 instead of
   a console 401, PR 99 moved currency conversion behind a same-origin
   backend proxy, and PR 100 fixed book page LCP and CLS. SEO is 69 on
-  staging only because staging is intentionally noindex; production
-  Production SEO above 99 is still to be measured on the live
-  production host and is listed below.
+  staging only because staging is intentionally noindex. Production
+  PageSpeed was later measured at 100 in all four categories, as
+  recorded in the production cutover item below.
 - Production cutover is done. Production is a separate Dokploy compose
   stack (`siwa-palace-production`, manual deploy, autodeploy off) with
   its own database, storage, monitor, and backup services and fresh
@@ -230,21 +235,38 @@ arrives.
   errors. Turnstile and Resend are working on production. Vercel is
   disconnected from the repository; the Vercel project itself is not
   deleted.
+- Dashboard and documentation slices through PR 172 are merged and
+  production-deployed at `bb2346e`, including the backend translation
+  proxy (PR 164), dashboard RTL and numeric-field fixes (PR 165, PR 169,
+  and PR 171), and current CI, testing, staging, security, operations,
+  and monitoring documentation (PR 166, PR 168, PR 170, and PR 172).
+  PR 173 (guided Tab Semi Auto steps with customer-supplied data locked
+  read-only for staff), PR 174 (exact localized save errors and zero
+  display rates), and PR 175 (dialog headers and close controls kept
+  visible while content scrolls) are merged after that production
+  deploy. Their production deployment and live verification remain open;
+  PR 175 also needs its post-deploy staging dialog retest recorded
+  before it is treated as verified live. This does not activate payment.
 
 ## Still open gates
 
-1. Google branding verification: the OAuth app is In production, but
+1. Deploy and verify merged dashboard work: manually deploy main through
+   PR 175 to production after the staging dialog retest passes, then
+   verify the production stack and public pages. Confirm the first
+   scheduled off-VPS uptime run after PR 176 probes all four production
+   and staging URLs.
+2. Google branding verification: the OAuth app is In production, but
    the console notice says branding needs verification before it can
    be shown to users. Verification is not started.
-2. Dokploy staging compose patch: the healthcheck-disable lines are
+3. Dokploy staging compose patch: the healthcheck-disable lines are
    removed and staging runs the real healthcheck, but the patch file
    itself still exists. Compare it with the repo compose file before
    any whole-patch removal, which stays deletion-gated.
-3. Owner inputs: real launch content and photography from the
+4. Owner inputs: real launch content and photography from the
    dashboard, final email design approval, human review of machine
    translations, and source and rights for the local Shali image,
    which stays labeled illustrative.
-4. Stability monitoring: keep watching host CPU and RAM while both
+5. Stability monitoring: keep watching host CPU and RAM while both
    stacks share the KVM 1 host, and delete the old Supabase, Lovable,
    and Vercel services only after production is stable and monitored
    for 30 days, under the conditional approval already recorded.
