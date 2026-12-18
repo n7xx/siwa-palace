@@ -13,6 +13,7 @@ import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import {
   canTransition,
+  isDepositAwaitingReservation,
   isDepositPaidReservation,
   isDepositReservation,
   todayISO,
@@ -130,11 +131,26 @@ function ReservationsPage() {
     () => new Set(depositPaidReservations.map((r) => r.id)),
     [depositPaidReservations],
   );
+  const depositAwaitingReservations = useMemo(
+    () =>
+      data.reservations.filter((r) =>
+        isDepositAwaitingReservation(r, reservationFinance(data, r).net),
+      ),
+    [data],
+  );
+  const depositAwaitingIds = useMemo(
+    () => new Set(depositAwaitingReservations.map((r) => r.id)),
+    [depositAwaitingReservations],
+  );
   const list = useMemo(
     () =>
       data.reservations
         .filter((r) =>
-          status === "deposits" ? depositPaidIds.has(r.id) : !status || r.status === status,
+          status === "deposits"
+            ? depositPaidIds.has(r.id)
+            : status === "awaiting-deposit"
+              ? depositAwaitingIds.has(r.id)
+              : !status || r.status === status,
         )
         .filter((r) => {
           const needle = q.trim().toLowerCase();
@@ -146,7 +162,7 @@ function ReservationsPage() {
           );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [data.reservations, depositPaidIds, q, status],
+    [data.reservations, depositPaidIds, depositAwaitingIds, q, status],
   );
 
   const exportCsv = () => {
@@ -210,9 +226,29 @@ function ReservationsPage() {
     (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).net),
     0,
   );
+  const awaitingDepositCount = depositAwaitingReservations.length;
+  const awaitingDepositStillDue = depositAwaitingReservations.reduce(
+    (sum, r) => sum + Math.max(0, r.price.depositMinor - reservationFinance(data, r).net),
+    0,
+  );
+  const awaitingDepositBalanceTotal = depositAwaitingReservations.reduce(
+    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).net),
+    0,
+  );
   const tabs = [
     { value: "", label: bc("adm.res.all"), count: data.reservations.length },
-    { value: "deposits", label: bc("adm.res.deposits"), count: depositCount },
+    {
+      value: "awaiting-deposit",
+      label: bc("adm.res.awaitingDeposit"),
+      count: awaitingDepositCount,
+      tone: "attention" as const,
+    },
+    {
+      value: "deposits",
+      label: bc("adm.res.deposits"),
+      count: depositCount,
+      tone: "success" as const,
+    },
     ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({
       value: st,
       label: bc(`bk.status.${st}`),
@@ -295,6 +331,22 @@ function ReservationsPage() {
             />
           </label>
         </div>
+        {status === "awaiting-deposit" && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm sm:px-4">
+            <span className="font-semibold text-amber-700 dark:text-amber-300">
+              {bc("adm.res.awaitingDeposit")}:{" "}
+              <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
+            </span>
+            <span>
+              {bc("adm.res.depositStillDue")}:{" "}
+              <bdi className="font-medium tabular-nums">{price(awaitingDepositStillDue)}</bdi>
+            </span>
+            <span>
+              {bc("bk.review.balance")}:{" "}
+              <bdi className="font-medium tabular-nums">{price(awaitingDepositBalanceTotal)}</bdi>
+            </span>
+          </div>
+        )}
         {status === "deposits" && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-3 py-2.5 text-sm sm:px-4">
             <span className="font-semibold">
@@ -328,7 +380,11 @@ function ReservationsPage() {
             <EmptyState
               icon={Search}
               title={
-                status === "deposits" && !q.trim() ? bc("adm.res.noDepositPaid") : dc("noMatch")
+                !q.trim() && status === "deposits"
+                  ? bc("adm.res.noDepositPaid")
+                  : !q.trim() && status === "awaiting-deposit"
+                    ? bc("adm.res.noAwaitingDeposit")
+                    : dc("noMatch")
               }
             />
           )

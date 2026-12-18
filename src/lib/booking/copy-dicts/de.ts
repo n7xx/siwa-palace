@@ -137,6 +137,9 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Anzahlung bezahlt",
   "adm.res.depositPending": "Anzahlung ausstehend",
   "adm.res.noDepositPaid": "Noch keine bezahlte Anzahlung",
+  "adm.res.awaitingDeposit": "Anzahlung ausstehend",
+  "adm.res.noAwaitingDeposit": "Niemand wartet auf eine Anzahlung",
+  "adm.res.depositStillDue": "Noch fällige Anzahlung",
   "bk.rate.roomDeposit": "Zimmeranzahlung",
   "adm.rates.roomDepositHint":
     "Legen Sie einen Anzahlungsprozentsatz für jedes Zimmer fest. Er wird auf der Website angezeigt und beim Checkout verwendet.",

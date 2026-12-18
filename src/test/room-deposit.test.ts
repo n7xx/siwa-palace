@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveDepositPercent,
+  isDepositAwaitingReservation,
   isDepositPaidReservation,
   isDepositReservation,
   quote,
@@ -114,5 +115,44 @@ describe("room-level deposit percentage", () => {
     expect(isDepositPaidReservation({ ...base, status: "cancelled" }, 4000)).toBe(false);
     expect(isDepositPaidReservation({ ...base, status: "expired" }, 4000)).toBe(false);
     expect(isDepositPaidReservation({ ...base, status: "awaiting_payment" }, 4000)).toBe(true);
+  });
+  it("puts guests who have not covered the deposit in the awaiting-deposit tab", () => {
+    const base = {
+      status: "awaiting_payment" as const,
+      price: {
+        currency: "USD" as const,
+        nightly: [],
+        subtotalMinor: 10000,
+        taxPercent: 0,
+        taxMinor: 0,
+        feesMinor: 0,
+        totalMinor: 10000,
+        depositMinor: 4000,
+        balanceMinor: 6000,
+      },
+      ratePlanSnapshot: {
+        name: {} as never,
+        cancellation: "flexible" as const,
+        payment: "deposit" as const,
+        depositPercent: 40,
+      },
+    };
+    // Paid nothing or only part of the deposit: still awaiting.
+    expect(isDepositAwaitingReservation(base, 0)).toBe(true);
+    expect(isDepositAwaitingReservation(base, 3999)).toBe(true);
+    expect(isDepositAwaitingReservation({ ...base, status: "pending" }, 0)).toBe(true);
+    expect(isDepositAwaitingReservation({ ...base, status: "payment_failed" }, 1000)).toBe(true);
+    // Covered the deposit: moves to deposit-paid, never both tabs.
+    expect(isDepositAwaitingReservation(base, 4000)).toBe(false);
+    expect(isDepositAwaitingReservation(base, 10000)).toBe(false);
+    // Dead bookings and full prepayment are not awaiting a deposit.
+    expect(isDepositAwaitingReservation({ ...base, status: "cancelled" }, 0)).toBe(false);
+    expect(isDepositAwaitingReservation({ ...base, status: "expired" }, 0)).toBe(false);
+    expect(
+      isDepositAwaitingReservation(
+        { ...base, ratePlanSnapshot: { ...base.ratePlanSnapshot, payment: "full_prepay" } },
+        0,
+      ),
+    ).toBe(false);
   });
 });

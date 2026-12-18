@@ -134,6 +134,9 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Депозит оплачен",
   "adm.res.depositPending": "Депозит ожидает оплаты",
   "adm.res.noDepositPaid": "Оплаченных депозитов пока нет",
+  "adm.res.awaitingDeposit": "Ожидают депозит",
+  "adm.res.noAwaitingDeposit": "Никто не ожидает депозит",
+  "adm.res.depositStillDue": "Депозит к оплате",
   "bk.rate.roomDeposit": "Депозит за номер",
   "adm.rates.roomDepositHint":
     "Укажите один процент депозита для каждого номера. Он отображается на сайте и используется при бронировании.",
