@@ -810,11 +810,13 @@ export async function enqueueReservationEmails(
         }
       : {}),
   };
-  await client.query(
-    `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
-     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
-    [facts.id, kind, dedupeKey, facts.guestEmail, JSON.stringify(payload)],
-  );
+  if (facts.guestEmail) {
+    await client.query(
+      `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
+      [facts.id, kind, dedupeKey, facts.guestEmail, JSON.stringify(payload)],
+    );
+  }
   if (options.staffAlert) {
     const settings = await client.query<{ staff_alert_email: string }>(
       `SELECT staff_alert_email FROM notification_settings WHERE id = true`,
@@ -856,7 +858,7 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
       adults: number;
       children: number;
       guest_name: string;
-      guest_email: string;
+      guest_email: string | null;
       guest_language: string;
       price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
       rate_plan_snapshot: unknown;
@@ -910,7 +912,7 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
         id: row.id,
         reference: row.reference,
         guestName: row.guest_name,
-        guestEmail: row.guest_email,
+        guestEmail: row.guest_email ?? "",
         roomName: category.rows[0]?.name ?? {},
         checkIn: row.check_in,
         checkOut: row.check_out,
@@ -1204,11 +1206,32 @@ export async function releaseHold(
 
 // --- Reservation creation --------------------------------------------------------
 
+export type ReservationSourceChannel =
+  | "website"
+  | "phone"
+  | "walk_in"
+  | "email"
+  | "messenger"
+  | "whatsapp"
+  | "booking_com"
+  | "expedia"
+  | "other";
+
+export interface InitialReservationPayment {
+  amountMinor: number;
+  method: "cash" | "card_terminal" | "bank_transfer" | "other";
+  note: string;
+}
+
 export interface CreateReservationInput extends StayInput {
   clientRequestId: string;
   guest: GuestInput;
   language?: string;
   source: "website" | "staff";
+  sourceChannel?: ReservationSourceChannel;
+  externalReference?: string | null;
+  commissionMinor?: number;
+  initialPayment?: InitialReservationPayment | null;
   status: "pending" | "confirmed";
   roomId: string | null;
   notes: string;
@@ -1231,6 +1254,11 @@ export interface ReservationResult {
   roomIds: string[];
   roomLabels: string[];
   paymentChoice: PaymentChoice | null;
+  sourceChannel: ReservationSourceChannel;
+  externalReference: string | null;
+  commissionMinor: number;
+  paidMinor: number;
+  balanceMinor: number;
   created: boolean;
 }
 
@@ -1238,6 +1266,10 @@ const reservationFingerprint = (input: CreateReservationInput): string =>
   requestFingerprint({
     kind: "reservation",
     source: input.source,
+    sourceChannel: input.sourceChannel ?? (input.source === "website" ? "website" : "other"),
+    externalReference: input.externalReference?.trim() || null,
+    commissionMinor: input.commissionMinor ?? 0,
+    initialPayment: input.initialPayment ?? null,
     status: input.status,
     categoryId: input.categoryId,
     ratePlanId: input.ratePlanId,
@@ -1256,12 +1288,15 @@ const reservationFingerprint = (input: CreateReservationInput): string =>
 interface ExistingReservation {
   id: string;
   reference: string;
-  guest_email: string;
+  guest_email: string | null;
   status: string;
   price: PriceBreakdown;
   category_id: string;
   room_id: string | null;
   rate_plan_snapshot: { paymentChoice?: PaymentChoice | null } | null;
+  source_channel: ReservationSourceChannel;
+  external_reference: string | null;
+  commission_minor: string | number;
   request_fingerprint: string | null;
 }
 
@@ -1274,10 +1309,19 @@ async function replayResult(
     fail(409, "idempotency_conflict");
   }
   const rooms = await assignedRoomsForReservation(db, row.id);
+  const paid = await db.query<{ net: string }>(
+    `SELECT COALESCE(sum(CASE
+              WHEN kind = 'payment' AND status = 'succeeded' THEN base_amount_minor
+              WHEN kind = 'refund' AND status IN ('refund_pending','refund_completed')
+                THEN -base_amount_minor ELSE 0 END), 0)::text AS net
+       FROM payments WHERE reservation_id = $1`,
+    [row.id],
+  );
+  const paidMinor = Number(paid.rows[0]?.net ?? 0);
   return {
     id: row.id,
     reference: row.reference,
-    email: row.guest_email,
+    email: row.guest_email ?? "",
     status: row.status,
     price: row.price,
     categoryId: row.category_id,
@@ -1285,6 +1329,11 @@ async function replayResult(
     roomIds: rooms.map((room) => room.id),
     roomLabels: rooms.map((room) => room.label),
     paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? null,
+    sourceChannel: row.source_channel,
+    externalReference: row.external_reference,
+    commissionMinor: Number(row.commission_minor ?? 0),
+    paidMinor,
+    balanceMinor: Math.max(0, row.price.totalMinor - paidMinor),
     created: false,
   };
 }
@@ -1296,7 +1345,8 @@ export async function findReservationReplay(
 ): Promise<ReservationResult | null> {
   const existing = await pool.query<ExistingReservation>(
     `SELECT id, reference, guest_email, status, price, category_id, room_id,
-              rate_plan_snapshot, request_fingerprint
+              rate_plan_snapshot, source_channel, external_reference,
+              commission_minor, request_fingerprint
        FROM reservations WHERE client_request_id = $1`,
     [input.clientRequestId],
   );
@@ -1373,6 +1423,24 @@ export async function createReservation(
     fail(400, "invalid_request");
   }
   if (input.roomId && input.rooms !== 1) fail(400, "invalid_rooms");
+  const sourceChannel = input.sourceChannel ?? (input.source === "website" ? "website" : "other");
+  const externalReference = input.externalReference?.trim() || null;
+  const commissionMinor = input.commissionMinor ?? 0;
+  if (input.source === "website" && sourceChannel !== "website") fail(400, "invalid_request");
+  if (input.source === "staff" && sourceChannel === "website") fail(400, "invalid_request");
+  if (["booking_com", "expedia"].includes(sourceChannel) && !externalReference) {
+    fail(400, "external_reference_required");
+  }
+  if (!Number.isSafeInteger(commissionMinor) || commissionMinor < 0) {
+    fail(400, "invalid_commission");
+  }
+  if (
+    input.initialPayment &&
+    (!Number.isSafeInteger(input.initialPayment.amountMinor) ||
+      input.initialPayment.amountMinor <= 0)
+  ) {
+    fail(400, "invalid_initial_payment");
+  }
   const fingerprint = reservationFingerprint(input);
   const client = await pool.connect();
   try {
@@ -1382,7 +1450,8 @@ export async function createReservation(
     ]);
     const existing = await client.query<ExistingReservation>(
       `SELECT id, reference, guest_email, status, price, category_id, room_id,
-              rate_plan_snapshot, request_fingerprint
+              rate_plan_snapshot, source_channel, external_reference,
+              commission_minor, request_fingerprint
          FROM reservations WHERE client_request_id = $1 FOR UPDATE`,
       [input.clientRequestId],
     );
@@ -1394,6 +1463,20 @@ export async function createReservation(
     if (input.source === "staff") {
       if (!input.actorId) fail(403, "staff_required");
       await assertStaffActor(client, input.actorId as string);
+    }
+    if (externalReference) {
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `reservation-external:${sourceChannel}:${externalReference.toLowerCase()}`,
+      ]);
+      const duplicate = await client.query(
+        `SELECT id FROM reservations
+          WHERE source_channel = $1
+            AND lower(trim(external_reference)) = lower(trim($2))
+            AND status IN ('pending', 'awaiting_payment', 'confirmed')
+          LIMIT 1`,
+        [sourceChannel, externalReference],
+      );
+      if (duplicate.rows[0]) fail(409, "external_reference_duplicate");
     }
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
       `reservation-category:${input.categoryId}`,
@@ -1443,6 +1526,37 @@ export async function createReservation(
       roomName = quoted.category.name;
     }
 
+    if (commissionMinor > price.totalMinor) fail(400, "invalid_commission");
+    if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
+      fail(400, "payment_amount_exceeds_total");
+    }
+    if (input.source === "staff" && input.paymentChoice === "deposit") {
+      const configuredDeposit = price.depositMinor;
+      const depositMinor =
+        configuredDeposit > 0 && configuredDeposit < price.totalMinor
+          ? configuredDeposit
+          : input.initialPayment
+            ? Math.min(input.initialPayment.amountMinor, price.totalMinor)
+            : 0;
+      if (depositMinor <= 0 || depositMinor >= price.totalMinor) {
+        fail(400, "deposit_not_configured");
+      }
+      price = {
+        ...price,
+        depositMinor,
+        balanceMinor: price.totalMinor - depositMinor,
+      };
+      snapshot = {
+        ...snapshot,
+        payment: "deposit",
+        paymentChoice: "deposit",
+        depositPercent: Math.round((depositMinor / price.totalMinor) * 10000) / 100,
+      };
+    } else if (input.source === "staff" && input.paymentChoice === "full") {
+      price = { ...price, depositMinor: price.totalMinor, balanceMinor: 0 };
+      snapshot = { ...snapshot, payment: "full_prepay", paymentChoice: "full" };
+    }
+
     const available = await availableRoomsForStay(
       client,
       input.categoryId,
@@ -1486,9 +1600,11 @@ export async function createReservation(
               nights, rooms, adults, children, guest_name, guest_email, guest_phone,
               guest_country, guest_arrival_time, guest_requests, guest_user_id,
               status, price, rate_plan_snapshot, notes, assigned_to, source,
+              source_channel, external_reference, commission_minor,
               client_request_id, request_fingerprint)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                   $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+                   $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
+                   $27, $28)
            RETURNING id, reference`,
           [
             reference,
@@ -1502,7 +1618,7 @@ export async function createReservation(
             input.adults,
             input.children,
             input.guest.name,
-            input.guest.email,
+            input.guest.email || null,
             input.guest.phone,
             input.guest.country,
             input.guest.arrivalTime,
@@ -1514,6 +1630,9 @@ export async function createReservation(
             input.notes,
             input.source === "staff" ? input.actorId : null,
             input.source,
+            sourceChannel,
+            externalReference,
+            commissionMinor,
             input.clientRequestId,
             fingerprint,
           ],
@@ -1525,12 +1644,19 @@ export async function createReservation(
         await client.query("RELEASE SAVEPOINT reservation_insert");
         const pgError = error as { code?: string; constraint?: string };
         if (pgError.code === "23P01") fail(409, "room_unavailable");
+        if (
+          pgError.code === "23505" &&
+          pgError.constraint === "reservations_active_external_reference_uidx"
+        ) {
+          fail(409, "external_reference_duplicate");
+        }
         if (pgError.code !== "23505") throw error;
         // Unique violation: either the reference collided (retry) or a
         // concurrent duplicate won the client_request_id (replay/conflict).
         const winner = await client.query<ExistingReservation>(
           `SELECT id, reference, guest_email, status, price, category_id, room_id,
-                    rate_plan_snapshot, request_fingerprint
+                    rate_plan_snapshot, source_channel, external_reference,
+                    commission_minor, request_fingerprint
              FROM reservations WHERE client_request_id = $1`,
           [input.clientRequestId],
         );
@@ -1550,6 +1676,41 @@ export async function createReservation(
       );
     }
 
+    let paidMinor = 0;
+    if (input.initialPayment) {
+      const payment = await client.query<{ id: string }>(
+        `INSERT INTO payments
+           (reservation_id, kind, amount_minor, currency, status, method,
+            base_amount_minor, exchange_rate, note, external_reference, recorded_by)
+         VALUES ($1, 'payment', $2, 'USD', 'succeeded', $3, $2, 1, $4, $5, $6)
+         RETURNING id`,
+        [
+          reservation.id,
+          input.initialPayment.amountMinor,
+          input.initialPayment.method,
+          input.initialPayment.note ||
+            `Offline ${sourceChannel} payment for ${reservation.reference}`,
+          `OFFLINE:${input.clientRequestId}`,
+          input.actorId,
+        ],
+      );
+      paidMinor = input.initialPayment.amountMinor;
+      await audit(
+        client,
+        input.actorId,
+        "payment.offline_recorded",
+        payment.rows[0]?.id ?? reservation.id,
+        {
+          reservationId: reservation.id,
+          sourceChannel,
+          externalReference,
+          amountMinor: paidMinor,
+          method: input.initialPayment.method,
+          balanceMinor: price.totalMinor - paidMinor,
+        },
+      );
+    }
+
     if (input.holdId) {
       await client.query(
         `UPDATE inventory_holds
@@ -1565,6 +1726,11 @@ export async function createReservation(
     await audit(client, input.actorId ?? input.guestUserId, "reservation.created", reservation.id, {
       reference: reservation.reference,
       source: input.source,
+      sourceChannel,
+      externalReference,
+      commissionMinor,
+      initialPaidMinor: paidMinor,
+      balanceMinor: price.totalMinor - paidMinor,
       status: input.status,
       holdId: input.holdId,
       categoryId: input.categoryId,
@@ -1589,7 +1755,7 @@ export async function createReservation(
         status: input.status,
         totalMinor: price.totalMinor,
         currency: price.currency,
-        source: input.source,
+        source: sourceChannel,
         language: input.language ?? "en",
         price,
         ratePlanSnapshot: snapshot,
@@ -1608,6 +1774,11 @@ export async function createReservation(
       roomIds: exactRooms.map((room) => room.id),
       roomLabels: exactRooms.map((room) => room.label),
       paymentChoice: input.paymentChoice ?? null,
+      sourceChannel,
+      externalReference,
+      commissionMinor,
+      paidMinor,
+      balanceMinor: Math.max(0, price.totalMinor - paidMinor),
       created: true,
     };
   } catch (error) {
@@ -1642,7 +1813,7 @@ async function lockAndValidateHold(
     rooms: number;
     adults: number;
     children: number;
-    guest_email: string;
+    guest_email: string | null;
     status: string;
     token_hash: string;
     expires_at: Date;
@@ -1860,7 +2031,7 @@ interface StaffReservationRow {
   adults: number;
   children: number;
   guest_name: string;
-  guest_email: string;
+  guest_email: string | null;
   guest_phone: string;
   guest_country: string;
   guest_arrival_time: string;
@@ -2114,7 +2285,7 @@ export async function rescheduleReservation(
       id: row.id,
       reference: row.reference,
       guestName: row.guest_name,
-      guestEmail: row.guest_email,
+      guestEmail: row.guest_email ?? "",
       roomName: quoted.category.name,
       checkIn: input.checkIn,
       checkOut: input.checkOut,
@@ -2210,7 +2381,7 @@ export async function updateReservationGuestDetails(
     }
     const guest: GuestInput = {
       name: current.guest_name,
-      email: current.guest_email,
+      email: current.guest_email ?? "",
       phone: current.guest_phone,
       country: current.guest_country,
       arrivalTime: current.guest_arrival_time,

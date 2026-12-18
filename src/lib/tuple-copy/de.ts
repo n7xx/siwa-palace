@@ -952,6 +952,30 @@ export const guestData = {
 
 export const opsData = {
   newBooking: "Neue Buchung",
+  offlineBookingHint:
+    "Messenger-, WhatsApp-, Walk-in- und OTA-Buchungen nutzen dieselben Zimmer und Konten wie die Website. Beim Speichern wird das genaue Zimmer für diese Nächte blockiert.",
+  src_website: "Website",
+  src_messenger: "Messenger",
+  src_whatsapp: "WhatsApp",
+  src_booking_com: "Booking.com",
+  src_expedia: "Expedia",
+  externalReference: "Externe Buchungsreferenz",
+  externalReferenceHint:
+    "Für Booking.com und Expedia erforderlich. Dieselbe aktive Referenz kann nicht zweimal eingegeben werden.",
+  commission: "Kanalprovision (USD, optional)",
+  contactHint: "E-Mail ist offline optional. Telefon, E-Mail oder externe Referenz angeben.",
+  paymentState: "Jetzt erhaltenes Geld",
+  payUnpaid: "Noch nichts",
+  payDeposit: "Anzahlung bezahlt",
+  payFull: "Vollständig bezahlt",
+  payCustom: "Eigener Betrag",
+  amountReceived: "Erhaltener Betrag (USD)",
+  paymentMethod: "Zahlungsart",
+  balanceAfter: "Restbetrag nach dem Speichern",
+  paidAfter: "Bezahlt nach dem Speichern",
+  availabilityRooms: "Genaue Zimmer für alle Nächte noch frei",
+  soldOutHint:
+    "Kein genaues Zimmer ist für den gesamten Aufenthalt frei. Andere Daten oder Zimmertyp wählen.",
   source: "Quelle",
   src_phone: "Telefon",
   src_walk_in: "Walk-in",

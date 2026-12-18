@@ -104,6 +104,17 @@ export interface PriceBreakdown {
   balanceMinor: number;
 }
 
+export type ReservationSourceChannel =
+  | "website"
+  | "phone"
+  | "walk_in"
+  | "email"
+  | "messenger"
+  | "whatsapp"
+  | "booking_com"
+  | "expedia"
+  | "other";
+
 export interface Reservation {
   id: string;
   reference: string;
@@ -148,6 +159,9 @@ export interface Reservation {
   tabPaymentLinkEmailDeliveryFailedAt?: string | null;
   tabPaymentLinkAccountSeenAt?: string | null;
   source?: "website" | "staff";
+  sourceChannel?: ReservationSourceChannel;
+  externalReference?: string | null;
+  commissionMinor?: number;
 }
 
 export type PaymentStatus =

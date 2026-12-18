@@ -10,7 +10,7 @@ import {
   toPrice,
 } from "./data-helpers";
 import { guestView, type GuestBookingView } from "@/lib/booking/guest-view";
-import type { Reservation, ReservationStatus } from "@/lib/booking/types";
+import type { Reservation, ReservationSourceChannel, ReservationStatus } from "@/lib/booking/types";
 
 /**
  * Reservation-row mappers used only by account, lookup and staff
@@ -99,6 +99,26 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
         ? row["tab_payment_link_account_seen_at"]
         : null,
     source: row["source"] === "staff" ? "staff" : "website",
+    sourceChannel: (
+      [
+        "website",
+        "phone",
+        "walk_in",
+        "email",
+        "messenger",
+        "whatsapp",
+        "booking_com",
+        "expedia",
+        "other",
+      ] as const
+    ).includes(row["source_channel"] as ReservationSourceChannel)
+      ? (row["source_channel"] as ReservationSourceChannel)
+      : row["source"] === "staff"
+        ? "other"
+        : "website",
+    externalReference:
+      typeof row["external_reference"] === "string" ? row["external_reference"] : null,
+    commissionMinor: num(row, "commission_minor"),
   };
 }
 

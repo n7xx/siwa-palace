@@ -163,7 +163,10 @@ function ReservationsPage() {
             !needle ||
             r.reference.toLowerCase().includes(needle) ||
             r.guest.name.toLowerCase().includes(needle) ||
-            r.guest.email.includes(needle)
+            r.guest.email.includes(needle) ||
+            r.guest.phone.toLowerCase().includes(needle) ||
+            (r.externalReference ?? "").toLowerCase().includes(needle) ||
+            (r.sourceChannel ?? "").includes(needle)
           );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -177,6 +180,10 @@ function ReservationsPage() {
         "status",
         "guest",
         "email",
+        "phone",
+        "source_channel",
+        "external_reference",
+        "commission_usd_minor",
         "check_in",
         "check_out",
         "nights",
@@ -189,6 +196,10 @@ function ReservationsPage() {
         r.status,
         r.guest.name,
         r.guest.email,
+        r.guest.phone,
+        r.sourceChannel ?? (r.source === "staff" ? "other" : "website"),
+        r.externalReference ?? "",
+        String(r.commissionMinor ?? 0),
         r.checkIn,
         r.checkOut,
         String(r.nights),
@@ -432,7 +443,19 @@ function ReservationsPage() {
                               {r.reference}
                             </bdi>
                             <span aria-hidden>·</span>
-                            <span>{r.source === "staff" ? dc("byStaff") : dc("website")}</span>
+                            <span>
+                              {o(
+                                `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
+                              )}
+                            </span>
+                            {r.externalReference && (
+                              <>
+                                <span aria-hidden>·</span>
+                                <bdi dir="ltr" className="font-mono tabular-nums">
+                                  {r.externalReference}
+                                </bdi>
+                              </>
+                            )}
                           </span>
                         </span>
                       </button>
@@ -941,6 +964,32 @@ function ReservationDetail({
             <span className="text-xs text-muted-foreground">({bc("bk.exactRoom.note")})</span>
           </dd>
         </div>
+        <div>
+          <dt className="text-muted-foreground">{o("source")}</dt>
+          <dd>
+            {o(`src_${res.sourceChannel ?? (res.source === "staff" ? "other" : "website")}`)}
+            {res.externalReference ? (
+              <>
+                {" · "}
+                <bdi dir="ltr" className="font-mono tabular-nums">
+                  {res.externalReference}
+                </bdi>
+              </>
+            ) : null}
+          </dd>
+        </div>
+        {(res.commissionMinor ?? 0) > 0 && (
+          <div>
+            <dt className="text-muted-foreground">{o("commission")}</dt>
+            <dd>
+              <bdi className="tabular-nums">{price(res.commissionMinor ?? 0)}</bdi>
+              {" · "}
+              <bdi className="tabular-nums">
+                {price(Math.max(0, res.price.totalMinor - (res.commissionMinor ?? 0)))}
+              </bdi>
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
           <dd>

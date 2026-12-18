@@ -869,8 +869,9 @@ const collectDepositBalanceSchema = z
  * Payments are financial records: create/read/status-update only, never
  * delete. Reads are staff-visible (front desk needs balances); general
  * recording and status changes stay admin-only. The one staff write is
- * collecting an already-covered deposit balance through its dedicated
- * route below, capped server-side at the remaining amount.
+ * collecting money still owed on an operational reservation (the deposit
+ * itself or the remaining balance) through its dedicated route below,
+ * capped server-side at the remaining amount and fully audited.
  *
  * Ledger invariants enforced here, all inside one transaction that locks
  * the reservation row (then the original payment) so concurrent records
@@ -987,23 +988,13 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
         return deny(reply, 409, "reservation_not_payable");
       }
       const totalMinor = reservationTotalMinor(row.price);
-      const depositMinor = Number(
-        (row.price as { depositMinor?: unknown } | null)?.depositMinor ?? 0,
-      );
-      const paymentKind = (row.rate_plan_snapshot as { payment?: unknown } | null)?.payment;
-      if (
-        totalMinor === null ||
-        paymentKind !== "deposit" ||
-        !Number.isSafeInteger(depositMinor) ||
-        depositMinor <= 0 ||
-        depositMinor >= totalMinor
-      ) {
+      if (totalMinor === null || totalMinor <= 0) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "deposit_balance_not_available");
       }
       const totals = await ledgerTotals(client, id);
       const remainingMinor = totalMinor - totals.netBase - totals.pendingBase;
-      if (totals.netBase < depositMinor || remainingMinor <= 0) {
+      if (remainingMinor <= 0) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "deposit_balance_not_available");
       }

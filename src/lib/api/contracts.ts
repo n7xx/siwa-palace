@@ -345,6 +345,11 @@ export interface ApiCreatedReservation {
   roomIds: string[];
   roomLabels: string[];
   paymentChoice: "deposit" | "full" | null;
+  sourceChannel: string;
+  externalReference: string | null;
+  commissionMinor: number;
+  paidMinor: number;
+  balanceMinor: number;
   replay: boolean;
 }
 
@@ -368,6 +373,12 @@ function parseCreatedReservation(value: unknown): ApiCreatedReservation {
       value["paymentChoice"] === "deposit" || value["paymentChoice"] === "full"
         ? value["paymentChoice"]
         : null,
+    sourceChannel: typeof value["sourceChannel"] === "string" ? value["sourceChannel"] : "website",
+    externalReference:
+      typeof value["externalReference"] === "string" ? value["externalReference"] : null,
+    commissionMinor: typeof value["commissionMinor"] === "number" ? value["commissionMinor"] : 0,
+    paidMinor: typeof value["paidMinor"] === "number" ? value["paidMinor"] : 0,
+    balanceMinor: typeof value["balanceMinor"] === "number" ? value["balanceMinor"] : 0,
     replay: value["replay"] === true,
   };
 }
@@ -401,14 +412,28 @@ export async function apiCreateReservation(input: {
   );
 }
 
-/** Staff-created booking (phone, walk-in, email); same server pricing. */
+export type ApiSourceChannel =
+  "phone" | "walk_in" | "email" | "messenger" | "whatsapp" | "booking_com" | "expedia" | "other";
+
+/**
+ * Staff-created offline booking (Messenger, WhatsApp, walk-in, OTA).
+ * Same server pricing, exact-room inventory and payment ledger as the
+ * website; the initial payment, when present, is recorded atomically.
+ */
 export async function apiCreateStaffReservation(input: {
   clientRequestId: string;
   stay: ApiStayInput;
   guest: ApiGuestInput;
   roomId?: string;
   status: "pending" | "confirmed";
-  sourceChannel: "phone" | "walk_in" | "email" | "other";
+  sourceChannel: ApiSourceChannel;
+  externalReference?: string;
+  commissionMinor?: number;
+  initialPayment?: {
+    amountMinor: number;
+    method: "cash" | "card_terminal" | "bank_transfer" | "other";
+    note: string;
+  } | null;
   notes: string;
 }): Promise<ApiCreatedReservation> {
   return parseCreatedReservation(
@@ -420,6 +445,9 @@ export async function apiCreateStaffReservation(input: {
         ...(input.roomId ? { roomId: input.roomId } : {}),
         status: input.status,
         sourceChannel: input.sourceChannel,
+        externalReference: input.externalReference ?? "",
+        commissionMinor: input.commissionMinor ?? 0,
+        initialPayment: input.initialPayment ?? null,
         notes: input.notes,
       },
     }),

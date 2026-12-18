@@ -771,7 +771,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         adults: number;
         children: number;
         guest_name: string;
-        guest_email: string;
+        guest_email: string | null;
         price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
         rate_plan_snapshot: unknown;
         guest_language: string;
@@ -873,7 +873,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           id,
           reference: row.reference,
           guestName: row.guest_name,
-          guestEmail: row.guest_email,
+          guestEmail: row.guest_email ?? "",
           roomName: category.rows[0]?.name ?? {},
           checkIn: row.check_in,
           checkOut: row.check_out,
@@ -926,7 +926,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         adults: number;
         children: number;
         guest_name: string;
-        guest_email: string;
+        guest_email: string | null;
         guest_language: string;
         guest_user_id: string | null;
         account_email: string | null;
@@ -1159,7 +1159,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         adults: number;
         children: number;
         guest_name: string;
-        guest_email: string;
+        guest_email: string | null;
         guest_language: string;
         price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
         rate_plan_snapshot: unknown;
@@ -1275,7 +1275,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         id,
         reference: row.reference,
         guestName: row.guest_name,
-        guestEmail: row.guest_email,
+        guestEmail: row.guest_email ?? "",
         roomName: category.rows[0]?.name ?? {},
         checkIn: row.check_in,
         checkOut: row.check_out,

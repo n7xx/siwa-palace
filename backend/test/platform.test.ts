@@ -553,7 +553,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
   assert.equal(r.json.item.assigned_to, staffId);
 });
 
-test("deposits: staff collect only the remaining balance until paid in full", async () => {
+test("deposits: staff collect the deposit and remaining balance until paid in full", async () => {
   await built.pool.query(
     `INSERT INTO reservations (id, reference, category_id, rate_plan_id, room_id,
        check_in, check_out, nights, rooms, adults, guest_name, guest_email,
@@ -566,32 +566,12 @@ test("deposits: staff collect only the remaining balance until paid in full", as
   );
   let r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
     cookie: staffCookie,
-    body: { amountMinor: 7500, method: "cash", idempotencyKey: "collect-before-deposit" },
+    body: { amountMinor: 2500, method: "cash", idempotencyKey: "collect-deposit" },
   });
-  assert.equal(r.status, 409, "staff cannot collect before the deposit is covered");
-  assert.equal(r.json.error, "deposit_balance_not_available");
-
-  r = await req("POST", "/api/admin/payments", {
-    cookie: adminCookie,
-    body: {
-      reservationId: "res-deposit-balance",
-      kind: "payment",
-      amountMinor: 2500,
-      currency: "USD",
-      baseAmountMinor: 2500,
-      exchangeRate: 1,
-      method: "online_gateway",
-      externalReference: "TAB:SYNTHETIC-DEPOSIT",
-    },
-  });
-  assert.equal(r.status, 400, "TAB prefix stays reserved for Tab verification");
-  await built.pool.query(
-    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status, method,
-       base_amount_minor, exchange_rate, external_reference, recorded_by)
-     VALUES ('res-deposit-balance', 'payment', 2500, 'USD', 'succeeded', 'online_gateway',
-       2500, 1, 'TAB:SYNTHETIC-DEPOSIT', $1)`,
-    [adminId],
-  );
+  assert.equal(r.status, 201, r.body);
+  assert.equal(r.json.remainingMinor, 7500);
+  assert.equal(r.json.paidInFull, false);
+  assert.equal(r.json.item.recorded_by, staffId);
 
   r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
     cookie: guestCookie,

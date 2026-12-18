@@ -15,9 +15,23 @@ import { mapReservationError } from "@/lib/booking/reservation-rules";
 import { CountryPicker } from "@/components/CountryPicker";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
-const SOURCES = ["phone", "walk_in", "email", "other"] as const;
+const SOURCES = [
+  "whatsapp",
+  "messenger",
+  "walk_in",
+  "booking_com",
+  "expedia",
+  "phone",
+  "email",
+  "other",
+] as const;
+const PAYMENT_METHODS = ["cash", "card_terminal", "bank_transfer", "other"] as const;
 
-/** Staff booking for phone, walk-in or email guests. Priced and availability-checked again on the server. */
+/**
+ * Easy offline booking for Messenger, WhatsApp, walk-in and OTA guests.
+ * It writes the same exact-room reservation and payment ledger as the
+ * website; pricing and availability are checked again on the server.
+ */
 export function ManualBookingModal({
   onClose,
   onCreated,
@@ -43,7 +57,12 @@ export function ManualBookingModal({
     adults: 2,
     children: 0,
     status: "confirmed" as "pending" | "confirmed",
-    source: "phone" as (typeof SOURCES)[number],
+    source: "whatsapp" as (typeof SOURCES)[number],
+    externalReference: "",
+    commission: "",
+    paymentState: "unpaid" as "unpaid" | "deposit" | "full" | "custom",
+    amountReceived: "",
+    paymentMethod: "cash" as (typeof PAYMENT_METHODS)[number],
     notes: "",
     name: "",
     email: "",
@@ -102,6 +121,20 @@ export function ManualBookingModal({
         })
       : null;
 
+  const totalMinor = q?.ok ? q.price.totalMinor : 0;
+  const depositMinor = q?.ok ? q.price.depositMinor : 0;
+  const customAmountMinor = Math.round(Number(f.amountReceived) * 100);
+  const paidMinor =
+    f.paymentState === "deposit"
+      ? depositMinor
+      : f.paymentState === "full"
+        ? totalMinor
+        : f.paymentState === "custom" && Number.isSafeInteger(customAmountMinor)
+          ? customAmountMinor
+          : 0;
+  const commissionMinor = Math.round(Number(f.commission || 0) * 100);
+  const otaSource = f.source === "booking_com" || f.source === "expedia";
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -111,7 +144,9 @@ export function ManualBookingModal({
     }
     const invalidGuest = {
       ...(!f.name.trim() ? { name: true } : {}),
-      ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? { email: true } : {}),
+      ...(f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())
+        ? { email: true }
+        : {}),
     };
     if (Object.keys(invalidGuest).length > 0) {
       const first = invalidGuest.name ? "guestName" : "guestEmail";
@@ -122,6 +157,27 @@ export function ManualBookingModal({
           lang,
         ).message,
       );
+      return;
+    }
+    if (!f.email.trim() && !f.phone.trim() && !f.externalReference.trim()) {
+      setError(o("contactHint"));
+      return;
+    }
+    if (otaSource && !f.externalReference.trim()) {
+      setError(o("externalReferenceHint"));
+      document.getElementById("manual-booking-external-reference")?.focus();
+      return;
+    }
+    if (
+      !Number.isSafeInteger(commissionMinor) ||
+      commissionMinor < 0 ||
+      (q?.ok && commissionMinor > totalMinor) ||
+      paidMinor < 0 ||
+      (q?.ok && paidMinor > totalMinor) ||
+      (f.paymentState === "custom" && paidMinor <= 0) ||
+      (f.paymentState === "deposit" && (depositMinor <= 0 || depositMinor >= totalMinor))
+    ) {
+      setError(rc("invalid_dates"));
       return;
     }
     if (q && !q.ok) {
@@ -159,6 +215,13 @@ export function ManualBookingModal({
         rooms: f.roomId ? 1 : f.rooms,
         adults: f.adults,
         children: f.children,
+        ...(paidMinor > 0 && paidMinor < totalMinor
+          ? { paymentChoice: "deposit" as const }
+          : f.paymentState === "full" || (totalMinor > 0 && paidMinor === totalMinor)
+            ? { paymentChoice: "full" as const }
+            : depositMinor > 0 && depositMinor < totalMinor
+              ? { paymentChoice: "deposit" as const }
+              : {}),
       };
       const r = independentApiEnabled()
         ? await apiCreateStaffReservation({
@@ -168,6 +231,10 @@ export function ManualBookingModal({
             ...(f.roomId ? { roomId: f.roomId } : {}),
             status: f.status,
             sourceChannel: f.source,
+            externalReference: f.externalReference.trim(),
+            commissionMinor,
+            initialPayment:
+              paidMinor > 0 ? { amountMinor: paidMinor, method: f.paymentMethod, note: "" } : null,
             notes: f.notes,
           }).then(
             (value) => ({ ok: true as const, value }),
@@ -237,6 +304,40 @@ export function ManualBookingModal({
   return (
     <Modal title={o("newBooking")} onClose={onClose}>
       <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-3 sm:grid-cols-2">
+        <p className="rounded-xl border border-border bg-muted/40 p-3 text-sm sm:col-span-2">
+          {o("offlineBookingHint")}
+        </p>
+        <label className="text-sm">
+          {o("source")}
+          <select
+            value={f.source}
+            onChange={(e) => set("source", e.target.value as typeof f.source)}
+            className={inputCls + " mt-1"}
+          >
+            {SOURCES.map((source) => (
+              <option key={source} value={source}>
+                {o(`src_${source}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          {o("externalReference")}
+          <input
+            id="manual-booking-external-reference"
+            autoComplete="off"
+            maxLength={120}
+            required={otaSource}
+            value={f.externalReference}
+            onChange={(e) => set("externalReference", e.target.value)}
+            className={inputCls + " mt-1"}
+          />
+          {otaSource && (
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {o("externalReferenceHint")}
+            </span>
+          )}
+        </label>
         <label className="text-sm">
           {o("roomType")}
           <select
@@ -310,6 +411,15 @@ export function ManualBookingModal({
             ))}
           </select>
         </label>
+        {f.checkIn && f.checkOut && f.checkOut > f.checkIn && (
+          <p
+            className={`text-sm sm:col-span-2 ${freeRooms.length >= f.rooms ? "text-muted-foreground" : "font-medium text-destructive"}`}
+            role={freeRooms.length >= f.rooms ? undefined : "alert"}
+          >
+            {o("availabilityRooms")}: {freeRooms.length}
+            {freeRooms.length < f.rooms ? ` · ${o("soldOutHint")}` : ""}
+          </p>
+        )}
         <div className="grid grid-cols-3 gap-2 sm:col-span-2">
           {num("rooms", 1, 10)}
           {num("adults", 1, 30)}
@@ -335,7 +445,6 @@ export function ManualBookingModal({
             id="manual-booking-email"
             type="email"
             autoComplete="off"
-            required
             maxLength={254}
             value={f.email}
             onChange={(e) => set("email", e.target.value)}
@@ -356,6 +465,7 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
+        <p className="text-xs text-muted-foreground sm:col-span-2">{o("contactHint")}</p>
         <div className="text-sm">
           <label htmlFor="manual-booking-country" className="mb-1 block">
             {o("guestCountry")}
@@ -377,20 +487,6 @@ export function ManualBookingModal({
           />
         </label>
         <label className="text-sm">
-          {o("source")}
-          <select
-            value={f.source}
-            onChange={(e) => set("source", e.target.value as typeof f.source)}
-            className={inputCls + " mt-1"}
-          >
-            {SOURCES.map((s) => (
-              <option key={s} value={s}>
-                {o(`src_${s}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
           {o("initialStatus")}
           <select
             value={f.status}
@@ -400,6 +496,66 @@ export function ManualBookingModal({
             <option value="confirmed">{o("kind_confirmed")}</option>
             <option value="pending">{o("kind_request_received")}</option>
           </select>
+        </label>
+        <label className="text-sm">
+          {o("paymentState")}
+          <select
+            value={f.paymentState}
+            onChange={(e) => set("paymentState", e.target.value as typeof f.paymentState)}
+            className={inputCls + " mt-1"}
+          >
+            <option value="unpaid">{o("payUnpaid")}</option>
+            <option value="deposit" disabled={depositMinor <= 0 || depositMinor >= totalMinor}>
+              {o("payDeposit")}
+              {depositMinor > 0 && depositMinor < totalMinor ? ` · ${price(depositMinor)}` : ""}
+            </option>
+            <option value="full">
+              {o("payFull")}
+              {totalMinor > 0 ? ` · ${price(totalMinor)}` : ""}
+            </option>
+            <option value="custom">{o("payCustom")}</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          {o("paymentMethod")}
+          <select
+            value={f.paymentMethod}
+            disabled={f.paymentState === "unpaid"}
+            onChange={(e) => set("paymentMethod", e.target.value as typeof f.paymentMethod)}
+            className={inputCls + " mt-1"}
+          >
+            {PAYMENT_METHODS.map((method) => (
+              <option key={method} value={method}>
+                {dc(method)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {f.paymentState === "custom" && (
+          <label className="text-sm">
+            {o("amountReceived")}
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              value={f.amountReceived}
+              onChange={(e) => set("amountReceived", e.target.value)}
+              className={inputCls + " mt-1"}
+            />
+          </label>
+        )}
+        <label className="text-sm">
+          {o("commission")}
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={f.commission}
+            onChange={(e) => set("commission", e.target.value)}
+            className={inputCls + " mt-1"}
+          />
         </label>
         <label className="text-sm sm:col-span-2">
           {o("guestRequests")}
@@ -423,9 +579,17 @@ export function ManualBookingModal({
           />
         </label>
         {q?.ok && (
-          <p className="text-sm sm:col-span-2">
-            {o("total")}: <strong>{price(q.price.totalMinor)}</strong>
-          </p>
+          <div className="grid gap-1 rounded-xl border border-border bg-muted/40 p-3 text-sm sm:col-span-2 sm:grid-cols-3">
+            <span>
+              {o("total")}: <strong>{price(totalMinor)}</strong>
+            </span>
+            <span>
+              {o("paidAfter")}: <strong>{price(Math.min(paidMinor, totalMinor))}</strong>
+            </span>
+            <span>
+              {o("balanceAfter")}: <strong>{price(Math.max(0, totalMinor - paidMinor))}</strong>
+            </span>
+          </div>
         )}
         {error && (
           <p
@@ -440,7 +604,7 @@ export function ManualBookingModal({
           <Button
             type="submit"
             variant="ghost"
-            disabled={busy || !f.checkIn || !f.checkOut}
+            disabled={busy || !f.checkIn || !f.checkOut || freeRooms.length < f.rooms}
             className={btnPrimary}
           >
             {o("create")}
