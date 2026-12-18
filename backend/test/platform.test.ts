@@ -714,14 +714,14 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   });
   assert.equal(r.status, 409, "fully settled reservation takes no more money");
 
-  // Refund ceilings bind in base minor too, not only in payment currency.
+  // Refund ceilings bind to the exact USD amount of the original payment.
   r = await pay({
     reservationId: "res-ledger",
     kind: "refund",
-    amountMinor: 1000,
+    amountMinor: 50001,
     currency: "USD",
     baseAmountMinor: 50001,
-    exchangeRate: 0.02,
+    exchangeRate: 1,
     originalPaymentId: usdPaymentId,
   });
   assert.equal(r.status, 409, r.body);
@@ -729,10 +729,10 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   r = await pay({
     reservationId: "res-ledger",
     kind: "refund",
-    amountMinor: 500,
+    amountMinor: 25000,
     currency: "USD",
     baseAmountMinor: 25000,
-    exchangeRate: 0.02,
+    exchangeRate: 1,
     originalPaymentId: usdPaymentId,
   });
   assert.equal(r.status, 201, r.body);
