@@ -475,7 +475,7 @@ export const dashboardData = {
   deleteUser: "Delete user",
   passwordConfirm: "Confirm with your password",
   cancel: "Cancel",
-  deleteUserWarning:
+  deleteUserWarning: "Permanently delete this account? This cannot be undone.",
   deleteUserTypeEmail: "Type the email address to confirm",
   userDeleted: "User deleted.",
   pendingInvites: "Invitations en attente",
