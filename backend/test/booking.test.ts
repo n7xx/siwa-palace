@@ -1096,6 +1096,119 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
   assert.equal(r.status, 400);
 });
 
+
+test("website vs offline same-second race sells the last exact room once", async () => {
+  const staffCookie = await signupVerified("race-staff@siwa.test");
+  const staffRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'race-staff@siwa.test'`,
+  );
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')
+     ON CONFLICT DO NOTHING`,
+    [staffRow.rows[0].id],
+  );
+
+  const raceStay = {
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(350),
+    checkOut: day(352),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+  };
+  const websiteAttempts = Array.from({ length: 30 }, (_, i) =>
+    req("POST", "/api/public/reservations", {
+      body: {
+        ...raceStay,
+        clientRequestId: randomUUID(),
+        guest: guest(`mixed-race-web-${i}@siwa.test`),
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    }),
+  );
+  const offlineAttempts = Array.from({ length: 30 }, (_, i) =>
+    req("POST", "/api/admin/reservations", {
+      body: {
+        ...raceStay,
+        clientRequestId: randomUUID(),
+        guest: {
+          name: `Offline Race ${i}`,
+          email: "",
+          phone: "+201000000000",
+          country: "EG",
+          arrivalTime: "",
+          requests: "",
+        },
+        roomId: "room-r1",
+        status: "confirmed",
+        sourceChannel: i % 2 ? "whatsapp" : "messenger",
+        externalReference: "",
+        commissionMinor: 0,
+        initialPayment: null,
+        notes: "Synthetic mixed-channel race",
+      },
+      cookie: staffCookie,
+    }),
+  );
+  const results = await Promise.all([...websiteAttempts, ...offlineAttempts]);
+  assert.equal(
+    results.filter((r) => r.status === 201).length,
+    1,
+    JSON.stringify(results.map((r) => [r.status, r.json?.error])),
+  );
+  assert.equal(results.filter((r) => r.status === 409).length, 59);
+  assert.ok(
+    results
+      .filter((r) => r.status === 409)
+      .every((r) => ["sold_out", "room_unavailable"].includes(r.json.error)),
+  );
+  const winners = await built.pool.query(
+    `SELECT r.id, r.source_channel
+       FROM reservations r
+       JOIN reservation_room_assignments a ON a.reservation_id = r.id
+      WHERE a.room_id = 'room-r1'
+        AND r.status IN ('pending', 'awaiting_payment', 'confirmed')
+        AND r.check_in < $2::date AND $1::date < r.check_out`,
+    [day(350), day(352)],
+  );
+  assert.equal(winners.rows.length, 1);
+
+  // The database guard is the last line of defense even for writes that do
+  // not enter through createReservation/createHold: a cancelled clone cannot
+  // be reactivated into the same exact room/nights.
+  const clone = await built.pool.query<{ id: string }>(
+    `INSERT INTO reservations
+       (reference, category_id, room_id, rate_plan_id, check_in, check_out,
+        nights, rooms, adults, children, guest_name, guest_email, guest_phone,
+        guest_country, guest_arrival_time, guest_requests, guest_user_id,
+        status, price, rate_plan_snapshot, notes, assigned_to, source,
+        source_channel, external_reference, commission_minor,
+        client_request_id, request_fingerprint)
+     SELECT 'SP-RACE22', category_id, NULL, rate_plan_id, check_in, check_out,
+            nights, rooms, adults, children, guest_name, guest_email, guest_phone,
+            guest_country, guest_arrival_time, guest_requests, NULL,
+            'cancelled', price, rate_plan_snapshot, '', NULL, 'staff',
+            'other', NULL, 0, $2, NULL
+       FROM reservations WHERE id = $1
+     RETURNING id`,
+    [winners.rows[0].id, randomUUID()],
+  );
+  await built.pool.query(
+    `INSERT INTO reservation_room_assignments (reservation_id, room_id)
+     VALUES ($1, 'room-r1')`,
+    [clone.rows[0]?.id],
+  );
+  await assert.rejects(
+    built.pool.query(`UPDATE reservations SET status = 'confirmed' WHERE id = $1`, [
+      clone.rows[0]?.id,
+    ]),
+    (error: { code?: string }) => error.code === "23P01",
+  );
+  await built.pool.query(`DELETE FROM reservations WHERE id = $1`, [clone.rows[0]?.id]);
+});
+
 test("expired holds free inventory and cannot convert", async () => {
   const body = {
     ...stay(100, 2, { rooms: 2 }),
