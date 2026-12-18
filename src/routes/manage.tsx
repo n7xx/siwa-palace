@@ -221,6 +221,7 @@ function ManagePage() {
                   id="m-email"
                   type="email"
                   autoComplete="email"
+                  maxLength={254}
                   required
                   value={email}
                   onChange={(e) => {
