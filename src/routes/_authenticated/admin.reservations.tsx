@@ -230,10 +230,14 @@ function ReservationsPage() {
           <label className="relative block">
             <span className="sr-only">{bc("adm.res.search")}</span>
             <Search
+              aria-hidden
               size={16}
               className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
+              type="search"
+              autoComplete="off"
+              enterKeyHint="search"
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}

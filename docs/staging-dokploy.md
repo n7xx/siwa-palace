@@ -170,7 +170,12 @@ stores — GitHub Actions secret for uptime/load/Lighthouse, Dokploy
 variable passed solely to `monitor`, and the synthetic check's env.
 Health/load/synthetic send it only to `staging.siwapalace.com`;
 Lighthouse masks it and redacts it from report artifacts. Without it,
-checks against private staging fail with 401 by design.
+checks against private staging fail with 401 by design. The web image
+`HEALTHCHECK` is the one exception: it accepts the gate's 401 as
+liveness only when `APP_ENV=staging` and a valid
+`STAGING_ACCESS_PASSWORD_SHA256` are set, so Docker does not mark the
+healthy gated web container unhealthy. Do not disable the web
+healthcheck in Dokploy to work around the gate.
 
 Rollback is clearing the hash variable and
 redeploying.

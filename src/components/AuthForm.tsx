@@ -194,15 +194,14 @@ export function AuthForm({
       {!sent && mode !== "forgot" && (
         <div
           className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1"
-          role="tablist"
+          role="group"
           aria-label={ac("account")}
         >
           {(["signin", "signup"] as const).map((value) => (
             <Button
               key={value}
               type="button"
-              role="tab"
-              aria-selected={mode === value}
+              aria-pressed={mode === value}
               variant="ghost"
               disabled={busy}
               onClick={() => changeMode(value)}

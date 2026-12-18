@@ -94,6 +94,7 @@ export function PhoneInput({
         >
           <Command shouldFilter={false}>
             <CommandInput
+              enterKeyHint="search"
               aria-label={ac("searchCountry")}
               placeholder={ac("searchCountry")}
               value={search}

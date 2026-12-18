@@ -178,7 +178,7 @@ export function LocalizedField({
         </label>
         <div
           className="flex flex-wrap items-center gap-1"
-          role="tablist"
+          role="group"
           aria-label={languageName(edit)}
         >
           {LANGUAGES.map((l) => (
@@ -186,8 +186,7 @@ export function LocalizedField({
               variant="ghost"
               type="button"
               key={l.code}
-              role="tab"
-              aria-selected={edit === l.code}
+              aria-pressed={edit === l.code}
               onClick={() => setEdit(l.code)}
               className={`h-auto rounded-sm px-1.5 py-0.5 text-[11px] uppercase ${edit === l.code ? "bg-primary text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
               title={languageName(l.code)}

@@ -94,14 +94,13 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
       )}
       <div
         className="mt-6 flex flex-wrap gap-2 border-b border-border pb-4"
-        role="tablist"
+        role="group"
         aria-label={ac("bookings")}
       >
         {tabs.map((tab) => (
           <Button
             key={tab.key}
-            role="tab"
-            aria-selected={filter === tab.key}
+            aria-pressed={filter === tab.key}
             variant={filter === tab.key ? "secondary" : "ghost"}
             onClick={() => setFilter(tab.key)}
             className="h-auto min-h-11 whitespace-normal px-3 text-xs"
@@ -117,6 +116,9 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
         <div className="relative mt-5">
           <Search aria-hidden className="absolute start-3.5 top-3.5 size-4 text-muted-foreground" />
           <input
+            type="search"
+            autoComplete="off"
+            enterKeyHint="search"
             aria-label={ac("searchBookings")}
             placeholder={ac("searchBookings")}
             value={search}

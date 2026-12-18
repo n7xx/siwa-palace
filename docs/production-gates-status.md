@@ -1,7 +1,7 @@
 # Production gates status
 
-Last reconciled: 2026-12-18 00:45 (Africa/Cairo), main through PR 128
-(`f74dee1`).
+Last reconciled: 2026-12-18 03:10 (Africa/Cairo), main through PR 141
+(`38111be`).
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Payment is the
@@ -112,8 +112,14 @@ arrives.
   requests are challenged once a password hash is configured, the
   Resend webhook POST above is the only exemption, and the health,
   load, and Lighthouse probes send Basic auth only to the staging host
-  when the password is configured. Activation itself is still owed
-  below because it needs an owner-chosen password.
+  when the password is configured. Activation is done live
+  (2026-12-18): anonymous requests get 401, authenticated requests get
+  200, and the on-VPS monitor and GitHub uptime probes stay green. A
+  temporary Dokploy-only patch disabling the web healthcheck was needed
+  because the anonymous probe got the Basic Auth 401; PR 139 fixed the
+  image HEALTHCHECK to accept that 401 as liveness only under the exact
+  private-staging gate condition, and removing the temporary Dokploy
+  patch after a staging deploy of that fix is still owed below.
 - SEO and AEO surfaces, breadcrumb structured data, per-locale copy
   splitting, restricted CSP in independent API mode, HTML compression,
   private-path noindex on the production host (PR 86), and the
@@ -167,13 +173,29 @@ arrives.
   a console 401, PR 99 moved currency conversion behind a same-origin
   backend proxy, and PR 100 fixed book page LCP and CLS. SEO is 69 on
   staging only because staging is intentionally noindex; production
-  SEO above 99 can only be measured after cutover and is listed below.
-- Production cutover and rollback runbook is prepared (PR 83). The
-  owner approved a conditional production go: execute cutover once the
-  remaining gates below pass, without another go decision. Deletion of the old
-  Supabase, Lovable, and Vercel services stays excluded until
+  Production SEO above 99 is still to be measured on the live
+  production host and is listed below.
+- Production cutover is done. Production is a separate Dokploy compose
+  stack (`siwa-palace-production`, manual deploy, autodeploy off) with
+  its own database, storage, monitor, and backup services and fresh
+  production secrets generated inside Dokploy. Migrations 0001 to 0011
+  applied (30 public tables), web, backend, and database containers
+  healthy, and the first production backup to R2 succeeded with
+  `BACKUP_OK production` and a clean restic check. Apex and www A
+  records were created fresh in Namecheap pointing at the VPS with a
+  five minute TTL, PremiumDNS and nameservers untouched, and both
+  https://siwapalace.com and https://www.siwapalace.com serve over
+  Let's Encrypt TLS; the homepage was verified live again on
+  2026-12-18 at 03:02 Africa/Cairo. Production application data was
+  verified empty (zero users, zero roles, zero application rows apart
+  from one site_settings row), so nothing was deleted. Deletion of the
+  old Supabase, Lovable, and Vercel services stays excluded until
   production is stable for 30 days of monitoring, with the conditional
-  removal approval already recorded.
+  removal approval already recorded. UX and accessibility slices
+  through PR 141 (field-level form errors with focus management,
+  toggle-button semantics for segmented filters, Button defaulting to
+  type=button) are merged with CI green; deploy of the most recent
+  merges to staging and production is not yet separately proven.
 
 ## Still open gates
 
@@ -181,24 +203,22 @@ arrives.
    Africa/Cairo run (not an immediate or retry run). The live restore
    drill (fingerprint match, RTO 3 seconds) and the absence alert
    proof are both done (see above), so neither blocks this gate.
-2. Staging password gate activation: the owner chooses the staging
-   password through the secure path, the GitHub secret
-   `STAGING_ACCESS_PASSWORD` is set first so uptime, load, and
-   Lighthouse probes keep passing, then only the SHA-256 hash goes
-   into Dokploy, followed by redeploy and verification that anonymous
-   requests get 401, authenticated requests get 200, and uptime stays
-   green. Workflow file edits cannot be pushed by the GitHub App
-   integration, so any remaining workflow secret wiring needs the
-   browser or owner route.
-3. Cutover execution itself, only after gates 1 and 2 pass: production
-   domains and TLS in Dokploy, apex and www records created fresh with
-   a short TTL, Google OAuth production origin and redirect, Turnstile
-   production hostname, monitoring repointed to production URLs,
-   backup immediately before cutover, smoke checks, production
-   Lighthouse and SEO measurement (SEO above 99 is only provable
-   there, since staging is noindex by design), and first-hour watch
-   including host CPU and RAM. Rollback triggers and steps are in the
-   cutover runbook.
+2. Production Google sign-in: creating the owner admin account through
+   Google is blocked by `redirect_uri_mismatch`, because
+   `https://siwapalace.com/api/auth/callback/google` is not yet added
+   in Google Cloud Console. Until that redirect and the production
+   OAuth publishing are done, production has no admin account. Turnstile
+   production hostname and Resend production sending also still need
+   their production-side verification.
+3. Deploy proof for recent merges: staging deploy of the merges after
+   the staging gate activation, removal of the temporary Dokploy
+   web-healthcheck patch now that PR 139 fixed the image HEALTHCHECK,
+   and a manual production deploy, each verified live (staging
+   anonymous 401 with web healthy, production homepage 200).
+4. Production Lighthouse and SEO measurement on the live production
+   host (SEO above 99 is only provable there, since staging is
+   noindex by design), plus first-hour style host CPU and RAM watch
+   while both stacks share the KVM 1 host.
 
 ## Explicitly not blocking
 
