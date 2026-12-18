@@ -766,6 +766,47 @@ export const opsData = {
     "Le personnel peut préparer et envoyer le lien Tab. Un administrateur enregistre le paiement vérifié.",
   tabIncomplete: "Complétez la référence Tab, les montants et chaque vérification.",
   tabVerified: "Paiement Tab vérifié",
+  tabStep1Title: "Préparer la réservation",
+  tabStep1Body:
+    "Passez la réservation en attente de paiement avant d’envoyer un lien. Le délai commence et la chambre est gardée jusque-là. Le voyageur n’est pas encore confirmé.",
+  tabStep1Done:
+    "Le délai court. Gardez la réservation en attente de paiement jusqu’à ce que Tab indique Paid.",
+  tabStartDeadline: "Passer en attente de paiement et lancer le délai",
+  tabStep2Title: "Créer et envoyer le lien Tab",
+  tabStep2Body:
+    "Dans Tab, créez un lien Advance Booking et collez chaque valeur dans le champ correspondant. Utilisez la même politique d’annulation, expirez le lien au plus tard à la date limite ci-dessous, puis envoyez le lien au voyageur.",
+  tabCurrencyWarning:
+    "Attention devise : le montant dû ici est en EGP. Si le champ Tab est en USD, convertissez d’abord au taux approuvé. Ne collez jamais le nombre EGP dans un champ USD.",
+  tabCopyAll: "Copier tous les détails Tab",
+  tabStep3Title: "Attendre, puis vérifier dans Tab",
+  tabStep3Body:
+    "Faites ceci seulement après que le voyageur dit avoir payé. Ouvrez le paiement dans Tab et cochez chaque point d’après Tab lui-même. Capture, retour du navigateur ou message du voyageur ne prouvent rien, et n’enregistrez pas encore l’arrivée.",
+  tabChecksDone: "vérifications terminées",
+  tabStep4Title: "Enregistrer ici le paiement vérifié",
+  tabStep4Body:
+    "Copiez la référence et le montant débité exactement comme Tab les affiche. Un administrateur enregistre ensuite le paiement dans Siwa Palace.",
+  tabWhatHappensTitle: "Ce qui se passe après l’envoi",
+  tabWhatHappensBody:
+    "Siwa Palace enregistre le paiement et l’audit, met les e-mails de paiement et de confirmation en file, et confirme seulement quand le dû est couvert. Un paiement partiel reste en attente. La même référence Tab ne peut pas être enregistrée deux fois.",
+  tabVerifyReady: "Tout est complet. Vous pouvez enregistrer le paiement vérifié.",
+  tabVerifyBlockedTitle: "Avant d’activer le bouton, complétez :",
+  tabNeedDeadline: "passer la réservation en attente de paiement pour fixer le délai",
+  tabNeedReference: "saisir la référence Tab",
+  tabNeedAmount: "saisir le montant exact débité dans Tab",
+  tabNeedEgpEquivalent: "saisir l’équivalent EGP du paiement USD",
+  tabNeedChecks: "terminer chaque vérification ci-dessus",
+  tabNeedBusy: "attendre la fin de l’enregistrement en cours",
+  tabReferenceHint: "Référence exacte du paiement Tab, sans espaces ajoutés.",
+  tabAmountHint: "Montant exact débité par Tab, dans la devise choisie.",
+  tabCurrencyHint: "Devise débitée par Tab.",
+  tabEgpHint: "Valeur EGP couverte sur la réservation. Requise pour USD.",
+  tabCurrentStep: "Étape actuelle",
+  tabCompletedStep: "Étape terminée",
+  tabUpcomingStep: "Étape suivante",
+  customerDataReadOnly:
+    "Chambre, dates, voyageurs, coordonnées et demandes fournis par le client sont en lecture seule pour le personnel. Vous pouvez les voir et les copier ; demandez toute correction à un administrateur.",
+  customerDataAdminException:
+    "Exception administrateur : toute modification des données client est auditée avec anciennes et nouvelles valeurs lorsque c’est sûr.",
   tabFailed:
     "Le paiement Tab n’a pas été enregistré. Vérifiez la référence, le montant, la date limite et le statut de la réservation.",
 };

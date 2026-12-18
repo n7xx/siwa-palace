@@ -1040,13 +1040,20 @@ test("creation rate limit per IP is enforced", async () => {
   assert.equal(r.json.error, "rate_limited");
 });
 
-test("staff reschedule preview/apply, guest-detail edits, audit and integrity", async () => {
+test("staff preview only; admin reschedule/guest/room edits audited as exceptions", async () => {
   const staffCookie = await signupVerified("reschedule-staff@siwa.test");
   const staffRow = await built.pool.query(
     `SELECT id FROM "user" WHERE email = 'reschedule-staff@siwa.test'`,
   );
   await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')`, [
     staffRow.rows[0].id,
+  ]);
+  const adminCookie = await signupVerified("reschedule-admin@siwa.test");
+  const adminRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'reschedule-admin@siwa.test'`,
+  );
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin')`, [
+    adminRow.rows[0].id,
   ]);
   const plainCookie = await signupVerified("reschedule-plain@siwa.test");
 
@@ -1105,10 +1112,38 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   );
   assert.equal(counted.rows[0].n, 0, "preview writes no audit");
 
-  // Apply (confirm omitted) commits dates, nights, price, audit, outbox.
+  // Customer-supplied data is read-only for staff: applying dates, editing
+  // guest/contact/requests, and changing the assigned room all refuse.
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(210), checkOut: day(213) },
     cookie: staffCookie,
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "customer_data_admin_only");
+  r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
+    body: { requests: "Staff must not edit this" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "customer_data_admin_only");
+  r = await req("PATCH", `/api/admin/reservations/${id}`, {
+    body: { roomId: null },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "customer_data_admin_only");
+  row = await built.pool.query(
+    `SELECT check_in::text AS check_in, room_id, guest_requests FROM reservations WHERE id = $1`,
+    [id],
+  );
+  assert.equal(row.rows[0].check_in, day(200), "staff apply did not move dates");
+  assert.equal(row.rows[0].room_id, "room-b1", "staff room edit did not unassign");
+  assert.notEqual(row.rows[0].guest_requests, "Staff must not edit this");
+
+  // Apply (confirm omitted) commits dates, nights, price, audit, outbox.
+  r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
+    body: { checkIn: day(210), checkOut: day(213) },
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.applied, true);
@@ -1129,9 +1164,12 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
     [id],
   );
   assert.equal(auditRows.rows.length, 1);
-  assert.equal(auditRows.rows[0].actor_id, staffRow.rows[0].id);
+  assert.equal(auditRows.rows[0].actor_id, adminRow.rows[0].id);
   assert.equal(auditRows.rows[0].detail.old.checkIn, day(200));
   assert.equal(auditRows.rows[0].detail.new.totalMinor, 343000);
+  assert.equal(auditRows.rows[0].detail.adminException, true);
+  assert.equal(auditRows.rows[0].detail.actorRole, "admin");
+  assert.deepEqual(auditRows.rows[0].detail.customerDataFields, ["checkIn", "checkOut"]);
   const outbox = await built.pool.query(
     `SELECT to_email, payload FROM email_outbox WHERE reservation_id = $1 AND kind = 'dates_changed'`,
     [id],
@@ -1144,7 +1182,7 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   // Same dates again: idempotent no-op, no second audit/outbox.
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(210), checkOut: day(213) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200);
   assert.equal(r.json.replay, true);
@@ -1166,18 +1204,18 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
       sourceChannel: "phone",
       notes: "",
     },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(blocker.status, 201, JSON.stringify(blocker.json));
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(220), checkOut: day(222), confirm: false },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200);
   assert.equal(r.json.available, false, "preview reports sold out");
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(220), checkOut: day(222) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "sold_out");
@@ -1193,12 +1231,12 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
       sourceChannel: "phone",
       notes: "",
     },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(roomBlocker.status, 201, JSON.stringify(roomBlocker.json));
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(231), checkOut: day(233) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "room_unavailable");
@@ -1211,30 +1249,30 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   // Validation and state guards.
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(240), checkOut: day(240) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "invalid_dates");
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(-1), checkOut: day(2) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "invalid_dates");
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(240), checkOut: day(241) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "stay_length", "plan min nights still enforced");
   r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
     body: { checkIn: day(240), checkOut: day(242), price: 1 },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 400, "client price rejected by strict schema");
   r = await req("PATCH", "/api/admin/reservations/no-such-id/reschedule", {
     body: { checkIn: day(240), checkOut: day(242) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 404);
 
@@ -1247,23 +1285,23 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
       sourceChannel: "phone",
       notes: "",
     },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(cancelled.status, 201);
   r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/status`, {
     body: { status: "cancelled" },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200);
   r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/reschedule`, {
     body: { checkIn: day(245), checkOut: day(247) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "not_reschedulable");
   r = await req("PATCH", `/api/admin/reservations/${cancelled.json.id}/guest-details`, {
     body: { name: "Too Late" },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "reservation_not_editable", "terminal record is historical");
@@ -1275,7 +1313,7 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   );
   r = await req("PATCH", `/api/admin/reservations/${blocker.json.id}/reschedule`, {
     body: { checkIn: day(250), checkOut: day(252) },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "not_reschedulable");
@@ -1285,7 +1323,7 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   // without duplicating guest PII values.
   r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
     body: { name: "Corrected Guest", email: "Corrected@Siwa.Test" },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.guest.name, "Corrected Guest");
@@ -1306,6 +1344,9 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   assert.equal(guestAudit.rows.length, 1);
   assert.deepEqual(guestAudit.rows[0].detail.fields, ["name", "email"]);
   assert.equal(guestAudit.rows[0].detail.emailChanged, true);
+  assert.equal(guestAudit.rows[0].detail.adminException, true);
+  assert.equal(guestAudit.rows[0].detail.actorRole, "admin");
+  assert.deepEqual(guestAudit.rows[0].detail.customerDataFields, ["name", "email"]);
   assert.ok(!JSON.stringify(guestAudit.rows[0].detail).includes("corrected@siwa.test"));
 
   // Lookup follows the corrected email only.
@@ -1323,7 +1364,7 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   // No-op patch replays without a second audit row; bad patches refuse.
   r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
     body: { name: "Corrected Guest" },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 200);
   assert.equal(r.json.replay, true);
@@ -1336,22 +1377,47 @@ test("staff reschedule preview/apply, guest-detail edits, audit and integrity", 
   for (const body of [{}, { guestUserId: "x" }, { email: "not-an-email" }, { status: "x" }]) {
     r = await req("PATCH", `/api/admin/reservations/${id}/guest-details`, {
       body,
-      cookie: staffCookie,
+      cookie: adminCookie,
     });
     assert.equal(r.status, 400, JSON.stringify(body));
   }
   r = await req("PATCH", "/api/admin/reservations/no-such-id/guest-details", {
     body: { name: "Ghost" },
-    cookie: staffCookie,
+    cookie: adminCookie,
   });
   assert.equal(r.status, 404);
+
+  // Admin room assignment is an explicit audited exception.
+  r = await req("PATCH", `/api/admin/reservations/${id}`, {
+    body: { roomId: null },
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  r = await req("PATCH", `/api/admin/reservations/${id}`, {
+    body: { roomId: "room-b1" },
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const roomAudit = await built.pool.query(
+    `SELECT actor_id, detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.room_assignment_updated'
+      ORDER BY id`,
+    [id],
+  );
+  assert.equal(roomAudit.rows.length, 2);
+  assert.equal(roomAudit.rows[0].actor_id, adminRow.rows[0].id);
+  assert.equal(roomAudit.rows[0].detail.adminException, true);
+  assert.deepEqual(roomAudit.rows[0].detail.old, { roomId: "room-b1" });
+  assert.deepEqual(roomAudit.rows[0].detail.new, { roomId: null });
+  assert.deepEqual(roomAudit.rows[1].detail.old, { roomId: null });
+  assert.deepEqual(roomAudit.rows[1].detail.new, { roomId: "room-b1" });
 
   // Repricing honors the booking's own rate plan even after deactivation.
   await built.pool.query(`UPDATE rate_plans SET active = false WHERE id = 'plan-flex'`);
   try {
     r = await req("PATCH", `/api/admin/reservations/${id}/reschedule`, {
       body: { checkIn: day(250), checkOut: day(252) },
-      cookie: staffCookie,
+      cookie: adminCookie,
     });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.equal(r.json.applied, true);

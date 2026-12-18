@@ -717,9 +717,9 @@ export interface ApiRescheduleResult {
 }
 
 /**
- * Staff reschedule. confirm=false previews the server-repriced stay and
- * availability without writing; confirm=true (default) applies it under
- * the backend category lock and returns old/new prices.
+ * Reschedule. Staff may use confirm=false to preview the server-repriced
+ * stay and availability without writing. Applying dates edits
+ * customer-supplied data and is admin-only in the backend.
  */
 export async function apiRescheduleAdminReservation(
   id: string,
@@ -755,7 +755,7 @@ export interface ApiGuestDetailsResult {
   guest: ApiGuestInput;
 }
 
-/** Staff correction of guest contact details (partial; omitted = kept). */
+/** Admin-only correction of guest contact details (partial; omitted = kept). */
 export async function apiUpdateAdminReservationGuest(
   id: string,
   guest: Partial<ApiGuestInput>,
@@ -916,7 +916,11 @@ export async function apiPatchPaymentStatus(id: string, status: string): Promise
   });
 }
 
-/** Staff reservation patch: notes, assignee and room assignment only. */
+/**
+ * Reservation patch: staff may edit internal notes/assignee only. Room
+ * assignment is customer-stay data and the backend accepts it from admins
+ * only, with explicit audit detail.
+ */
 export async function apiPatchAdminReservation(
   id: string,
   body: { notes?: string; assignedTo?: string | null; roomId?: string | null },
