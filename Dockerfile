@@ -55,7 +55,7 @@ EXPOSE 3000
 # Liveness: GET / must answer 200, except on gated private staging
 # (APP_ENV=staging with a valid STAGING_ACCESS_PASSWORD_SHA256, the same
 # condition src/lib/staging-access.server.ts uses) where this anonymous
-# probe correctly receives the Basic Auth 401 challenge. Accepting that
+# probe correctly receives the private access form with status 401. Accepting that
 # 401 only under the gate keeps Docker from marking a healthy gated web
 # container unhealthy; production still requires 200.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

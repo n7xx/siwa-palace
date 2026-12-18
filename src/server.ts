@@ -72,7 +72,7 @@ export default {
           request,
         );
       }
-      const stagingAccess = stagingAccessResponse(request);
+      const stagingAccess = await stagingAccessResponse(request);
       if (stagingAccess) return applySecurityHeaders(stagingAccess, request);
       const crawler = crawlerResponse(request);
       if (crawler) return crawler;
