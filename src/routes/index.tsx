@@ -76,10 +76,17 @@ function HomePage() {
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
-  const impressions = data.gallery
+  const ownerImpressions = data.gallery
     .filter((photo) => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder)
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
+  const editorialImpressions = [
+    DEST.dakrourDay,
+    DEST.zeitoun,
+    DEST.reflection,
+    DEST.spring,
+    DEST.dusk,
+  ];
 
   return (
     <PageShell overlay footerBookingCta={false}>
@@ -448,29 +455,73 @@ function HomePage() {
             </Button>
           </div>
           <div className="impressions-grid mt-10 grid gap-3">
-            {impressions.map((img, i) => (
-              <Link
-                key={img.id}
-                to="/gallery"
-                className="impression-image group relative overflow-hidden rounded-lg"
-                aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
-              >
-                <img
-                  src={img.url}
-                  alt={importedText(img.caption, lang)}
-                  loading="lazy"
-                  decoding="async"
-                  fetchPriority="low"
-                  className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
-                />
-                <span className="absolute bottom-3 end-3 grid size-9 place-items-center rounded-full bg-ink/60 text-ink-foreground">
-                  <Camera size={17} aria-hidden />
-                </span>
-              </Link>
-            ))}
+            {ownerImpressions.length > 0
+              ? ownerImpressions.map((img) => (
+                  <Link
+                    key={img.id}
+                    to="/gallery"
+                    className="impression-image group relative overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                    aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={importedText(img.caption, lang)}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
+                      className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-4 pb-4 pt-12 text-ink-foreground">
+                      <span className="text-sm font-medium leading-snug">
+                        {importedText(img.caption, lang)}
+                      </span>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/60">
+                        <Camera size={17} aria-hidden />
+                      </span>
+                    </span>
+                  </Link>
+                ))
+              : editorialImpressions.map((img, i) => (
+                  <Link
+                    key={img.id}
+                    to="/gallery"
+                    className="impression-image group relative overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                    aria-label={`${c(img.caption)} — ${c("gal.illustrative")}`}
+                  >
+                    <img
+                      src={img.src}
+                      srcSet={img.srcSet}
+                      sizes={
+                        i === 0
+                          ? "(max-width: 767px) calc(100vw - 2.5rem), 42vw"
+                          : "(max-width: 767px) 50vw, 30vw"
+                      }
+                      alt={c(img.caption)}
+                      width={img.w}
+                      height={img.h}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
+                      className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-4 pb-4 pt-12 text-ink-foreground">
+                      <span className="block text-sm font-medium leading-snug">
+                        {c(img.caption)}
+                      </span>
+                      <span className="mt-1 block text-[10px] leading-snug opacity-80">
+                        {img.credit}
+                      </span>
+                    </span>
+                    {i === 0 && (
+                      <span className="absolute start-3 top-3 rounded-full bg-ink/75 px-3 py-1.5 text-[11px] font-medium text-ink-foreground backdrop-blur">
+                        {c("gal.illustrative")}
+                      </span>
+                    )}
+                  </Link>
+                ))}
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            {impressions.length > 0 ? l("photos") : c("gal.awaiting")}
+            {ownerImpressions.length > 0 ? l("photos") : c("gal.awaiting")}
           </p>
         </div>
       </section>

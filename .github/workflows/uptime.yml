@@ -3,7 +3,7 @@ name: Uptime (off-VPS)
 # Off-VPS supplement to the on-host monitor service. The compose monitor
 # shares the VPS, so it cannot alert when the whole host is lost; this
 # scheduled probe runs on GitHub-hosted runners instead and reuses the
-# same health check (staging URLs, TLS expiry). Optional
+# same health check (production and staging URLs, TLS expiry). Optional
 # STAGING_ACCESS_PASSWORD secret adds Basic auth for private staging.
 # GitHub cron is best-effort and can be delayed or dropped under load,
 # so this complements, and does not replace, the 5-minute on-host probe.
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   probe:
-    name: probe staging
+    name: probe production and staging
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Probe staging (three attempts)
+      - name: Probe production and staging (three attempts)
         id: probe
         env:
           STAGING_ACCESS_PASSWORD: ${{ secrets.STAGING_ACCESS_PASSWORD }}
@@ -58,13 +58,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="[uptime] Staging unreachable from off-VPS probe"
-          body="The off-VPS probe failed three attempts against the public staging URLs (homepage and public rooms API, including TLS expiry) at $(date -u +%FT%TZ).
+          title="[uptime] Production or staging unreachable from off-VPS probe"
+          body="The off-VPS probe failed three attempts against the production and staging URLs (homepages and public rooms APIs, including TLS expiry). Read the run log for which URL failed. at $(date -u +%FT%TZ).
 
           Run: $RUN_URL
 
           This issue is closed automatically by the next successful probe. The on-host monitor cannot see whole-host loss, so treat this as a possible VPS or DNS outage until proven otherwise."
-          existing="$(gh issue list --state open --search 'in:title "Staging unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
+          existing="$(gh issue list --state open --search 'in:title "unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "Still failing at $(date -u +%FT%TZ). Run: $RUN_URL"
           else
@@ -77,13 +77,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          existing="$(gh issue list --state open --search 'in:title "Staging unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
+          existing="$(gh issue list --state open --search 'in:title "unreachable from off-VPS probe"' --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue close "$existing" --comment "Recovered: off-VPS probe passed at $(date -u +%FT%TZ). Run: $RUN_URL"
           fi
 
-      - name: Fail the run while staging is unreachable
+      - name: Fail the run while production or staging is unreachable
         if: steps.probe.outputs.healthy == 'false'
         run: |
-          echo "Staging unreachable from the off-VPS probe; see the alert issue."
+          echo "Production or staging unreachable from the off-VPS probe; see the alert issue."
           exit 1

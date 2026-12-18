@@ -326,6 +326,10 @@ export const siteData = {
   "img.spring": "Manantial natural entre palmeras",
   "img.shali": "Torres y callejas de barro de Shali",
   "img.dusk": "La ciudad del oasis al anochecer",
+  "img.zeitoun": "Agua salada turquesa en el lago Zeitoun",
+  "img.reflection": "Nubes reflejadas en un tranquilo lago salado de Siwa",
+  "img.dakrourDay": "Gebel Dakrour sobre los lagos a la luz del día",
+  "img.dakrourDusk": "Gebel Dakrour y los lagos en la hora dorada",
   "about.title": "Sobre Siwa Palace",
   "about.lead":
     "Siwa Palace Ecolodges Houses es un alojamiento en el oasis de Siwa, en el Desierto Occidental de Egipto.",
