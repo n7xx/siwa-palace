@@ -177,14 +177,9 @@ describe("accessible names for form fields", () => {
     // only fail() and the success path set the error text directly.
     expect(rooms.match(/fail\(/g)).toHaveLength(2);
     expect(rooms.match(/setError\(/g)).toHaveLength(2);
-    const reservations = readFileSync(
-      "src/routes/_authenticated/admin.reservations.tsx",
-      "utf8",
-    );
+    const reservations = readFileSync("src/routes/_authenticated/admin.reservations.tsx", "utf8");
     expect(reservations).toContain('id="reschedule-error"');
-    expect(reservations).toContain(
-      'document.getElementById("reschedule-error")?.focus()',
-    );
+    expect(reservations).toContain('document.getElementById("reschedule-error")?.focus()');
     // Sold-out preview and server failure both route through
     // failReschedule().
     expect(reservations.match(/failReschedule\(rc\(/g)).toHaveLength(2);
