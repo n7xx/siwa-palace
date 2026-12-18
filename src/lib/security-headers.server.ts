@@ -65,6 +65,10 @@ export function applySecurityHeaders(
   env: Record<string, string | undefined> = process.env,
 ): Response {
   const headers = new Headers(response.headers);
+  // Never advertise implementation details or source-map locations.
+  for (const name of ["server", "x-powered-by", "x-source-map", "sourcemap", "source-map"]) {
+    headers.delete(name);
+  }
   for (const [name, value] of securityHeaders(request, env)) {
     headers.set(name, value);
   }

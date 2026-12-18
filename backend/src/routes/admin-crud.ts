@@ -57,6 +57,7 @@ const roomCategorySchema = z
     beds: shortText(200).default(""),
     amenities: z.array(shortText(120)).max(100).default([]),
     photos: z.array(mediaRef).max(100).default([]),
+    depositPercent: z.number().min(0).max(100).default(0),
     active: z.boolean().default(true),
     sortOrder: z.number().int().min(-10000).max(10000).default(0),
   })
@@ -191,6 +192,7 @@ const RESOURCES: Resource[] = [
       beds: "beds",
       amenities: "amenities",
       photos: "photos",
+      depositPercent: "deposit_percent",
       active: "active",
       sortOrder: "sort_order",
     },

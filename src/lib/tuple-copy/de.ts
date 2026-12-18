@@ -66,6 +66,11 @@ export const interfaceData = {
   "Go home": "Zur Startseite",
   "This page didn’t load": "Diese Seite konnte nicht geladen werden",
   "Try again": "Erneut versuchen",
+  "Lost among palms": "Dieser Weg hat sich zwischen den Palmen verirrt",
+  "Oasis gate resting": "Das Tor zur Oase ruht einen Moment",
+  "Server resting note":
+    "Bitte versuchen Sie es gleich erneut oder kehren Sie zur Startseite zurück.",
+  "Explore rooms": "Zimmer ansehen",
   "Missing translation": "Übersetzung nicht verfügbar",
   "Wi-Fi": "WLAN",
   Fan: "Ventilator",

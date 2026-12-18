@@ -20,6 +20,7 @@ export interface Room {
   capacity: number; // max guests
   inventory: number; // number of physical rooms of this record
   baseRateEGP: number; // per night, base currency EGP
+  depositPercent?: number; // room-level deposit percentage, 0-100
   amenities: string[];
   images: RoomImage[];
   active: boolean;

@@ -91,7 +91,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
   app.get("/api/public/rooms", async () => {
     const categories = await ctx.pool.query(
       `SELECT c.id, c.name, c.description, c.max_occupancy, c.beds,
-              c.amenities, c.photos, c.sort_order,
+              c.amenities, c.photos, c.deposit_percent::text AS deposit_percent, c.sort_order,
               count(r.id) FILTER (
                 WHERE r.active = true AND r.status = 'in_service'
               )::integer AS inventory
