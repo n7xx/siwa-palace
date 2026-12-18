@@ -49,7 +49,9 @@ describe("sidebar notification badges", () => {
     const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
     const bell = readFileSync("src/components/admin/AdminNotifications.tsx", "utf8");
     expect(admin).toContain("ADMIN_NOTIFICATION_COUNTS_EVENT");
-    expect(admin).toContain("<NavBadge count={notificationCounts[n.to] ?? 0} collapsed={collapsed} />");
+    expect(admin).toContain(
+      "<NavBadge count={notificationCounts[n.to] ?? 0} collapsed={collapsed} />",
+    );
     expect(admin).toContain("<NavBadge count={notificationCounts[n.to] ?? 0} />");
     expect(bell).toContain("unreadNotificationCountsByRoute(items)");
     expect(bell).toContain("markNotificationsReadForRoute(rows, pathname)");

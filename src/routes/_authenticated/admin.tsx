@@ -99,7 +99,9 @@ function useSidebarNotificationCounts(): Record<string, number> {
   const [counts, setCounts] = useState<Record<string, number>>(() => {
     try {
       if (typeof window === "undefined") return {};
-      const value = JSON.parse(localStorage.getItem(ADMIN_NOTIFICATION_ITEMS_KEY) ?? "[]") as unknown;
+      const value = JSON.parse(
+        localStorage.getItem(ADMIN_NOTIFICATION_ITEMS_KEY) ?? "[]",
+      ) as unknown;
       return Array.isArray(value)
         ? unreadNotificationCountsByRoute(value as AdminNotification[])
         : {};
