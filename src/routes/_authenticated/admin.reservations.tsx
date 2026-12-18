@@ -23,6 +23,11 @@ import {
   type ReservationStatus,
 } from "@/lib/booking/types";
 import { reservationFinance } from "@/lib/booking/finance";
+import {
+  tabCurrentStep,
+  tabVerifyBlockers,
+  type TabVerifyBlocker,
+} from "@/lib/booking/tab-semi-auto-ux";
 import { createRefundRecords } from "@/lib/booking/payment-currency";
 import { useStore } from "@/lib/store-context";
 import { CURRENCIES } from "@/lib/currency";
@@ -488,15 +493,57 @@ function ReservationDetail({
   const tabRemainingMinor = Math.max(0, tabDueMinor - financial.net);
   const tabDescription =
     `Siwa Palace ${res.reference} ${cat ? pick(cat.name, "en") || cat.id : ""} ${res.checkIn} to ${res.checkOut}`.trim();
-  const tabFields: Array<[string, string]> = [
-    [o("tabCustomerName"), res.guest.name],
-    [o("tabCustomerEmail"), res.guest.email],
-    [o("tabArrivalDate"), res.checkIn],
-    [o("tabEndDate"), res.checkOut],
-    [o("tabDescription"), tabDescription],
-    [o("tabAmountDue"), (tabRemainingMinor / 100).toFixed(2)],
-    [o("tabSiwaReference"), res.reference],
-    [o("tabPaymentDeadline"), res.paymentDueAt ?? o("tabDeadlineUnset")],
+  const tabFields: Array<{ label: string; value: string; display: string }> = [
+    { label: o("tabCustomerName"), value: res.guest.name, display: res.guest.name },
+    { label: o("tabCustomerEmail"), value: res.guest.email, display: res.guest.email },
+    {
+      label: o("tabArrivalDate"),
+      value: res.checkIn,
+      display: formatDate(res.checkIn, lang),
+    },
+    { label: o("tabEndDate"), value: res.checkOut, display: formatDate(res.checkOut, lang) },
+    { label: o("tabDescription"), value: tabDescription, display: tabDescription },
+    {
+      label: o("tabAmountDue"),
+      value: (tabRemainingMinor / 100).toFixed(2),
+      display: price(tabRemainingMinor),
+    },
+    { label: o("tabSiwaReference"), value: res.reference, display: res.reference },
+    {
+      label: o("tabPaymentDeadline"),
+      value: res.paymentDueAt ? res.paymentDueAt.slice(0, 10) : o("tabDeadlineUnset"),
+      display: res.paymentDueAt ? formatDateTime(lang, res.paymentDueAt) : o("tabDeadlineUnset"),
+    },
+  ];
+  const tabBlockers = tabVerifyBlockers({
+    status: res.status,
+    paymentDueAt: res.paymentDueAt ?? null,
+    reference: tabReference,
+    amount: tabAmount,
+    currency: tabCurrency,
+    egpEquivalent: tabBaseAmount,
+    checks: tabChecks,
+    busy,
+  });
+  const tabBlockerCopy: Record<TabVerifyBlocker, string> = {
+    deadline: o("tabNeedDeadline"),
+    reference: o("tabNeedReference"),
+    amount: o("tabNeedAmount"),
+    egpEquivalent: o("tabNeedEgpEquivalent"),
+    checks: o("tabNeedChecks"),
+    busy: o("tabNeedBusy"),
+  };
+  const currentTabStep = tabCurrentStep({
+    status: res.status,
+    checks: tabChecks,
+    verificationStarted:
+      tabChecks.some(Boolean) || Boolean(tabReference.trim() || tabAmount || tabBaseAmount),
+  });
+  const tabStepTitles = [
+    o("tabStep1Title"),
+    o("tabStep2Title"),
+    o("tabStep3Title"),
+    o("tabStep4Title"),
   ];
   const copyTabField = async (label: string, value: string) => {
     try {
@@ -511,6 +558,12 @@ function ReservationDetail({
       area.remove();
       show(`${label} ${o("tabCopied")}`);
     }
+  };
+  const copyAllTabFields = async () => {
+    await copyTabField(
+      o("tabTitle"),
+      tabFields.map((field) => `${field.label}: ${field.value}`).join("\n"),
+    );
   };
   const verifyTabPayment = async (e: FormEvent) => {
     e.preventDefault();
@@ -533,6 +586,16 @@ function ReservationDetail({
         "invalid_tab_payment",
         "tabReference",
       ).fieldErrors["tabReference"]!;
+    }
+    if (tabBlockers.some((blocker) => blocker !== "busy")) {
+      setFieldErrors((prev) => ({ ...prev, ...tabLocal }));
+      setTabError(
+        tabBlockers
+          .filter((blocker) => blocker !== "busy")
+          .map((blocker) => tabBlockerCopy[blocker])
+          .join(" "),
+      );
+      return;
     }
     if (Object.keys(tabLocal).length) {
       setFieldErrors((prev) => ({ ...prev, ...tabLocal }));
@@ -689,6 +752,19 @@ function ReservationDetail({
             <bdi dir="ltr" className="tabular-nums">
               {res.guest.phone}
             </bdi>
+            <Button
+              type="button"
+              variant="ghost"
+              className={btnOutline + " min-h-8 px-2 py-1 text-xs"}
+              onClick={() =>
+                void copyTabField(
+                  o("tabCustomerEmail"),
+                  `${res.guest.name}\n${res.guest.email}\n${res.guest.phone}`,
+                )
+              }
+            >
+              <Copy size={13} /> {o("tabCopy")}
+            </Button>
           </dd>
         </div>
         <div>
@@ -741,11 +817,24 @@ function ReservationDetail({
         {res.guest.requests && (
           <div className="sm:col-span-2">
             <dt className="text-muted-foreground">{bc("bk.details.requests")}</dt>
-            <dd className="whitespace-pre-wrap">{res.guest.requests}</dd>
+            <dd className="flex flex-wrap items-start gap-2">
+              <span className="min-w-0 flex-1 whitespace-pre-wrap">{res.guest.requests}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                className={btnOutline + " min-h-8 px-2 py-1 text-xs"}
+                onClick={() => void copyTabField(bc("bk.details.requests"), res.guest.requests)}
+              >
+                <Copy size={13} /> {o("tabCopy")}
+              </Button>
+            </dd>
           </div>
         )}
       </dl>
       <p className="mt-2 text-xs text-muted-foreground">{cc("base")}</p>
+      <p className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6 text-muted-foreground">
+        {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
+      </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -768,20 +857,21 @@ function ReservationDetail({
       </div>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        {!res.roomId ? (
-          <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>
-            {bc("adm.res.assign")}
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))}
-            className={btnOutline}
-          >
-            {bc("adm.res.unassign")}
-          </Button>
-        )}
+        {role.isAdmin &&
+          (!res.roomId ? (
+            <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>
+              {bc("adm.res.assign")}
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))}
+              className={btnOutline}
+            >
+              {bc("adm.res.unassign")}
+            </Button>
+          ))}
         <label className="text-sm">
           {dc("assignee")}
           <select
@@ -805,7 +895,7 @@ function ReservationDetail({
         </label>
       </div>
 
-      {canReschedule && (
+      {canReschedule && role.isAdmin && (
         <div className="mt-4 rounded-md border border-border p-3">
           <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
             {o("changeDates")}
@@ -886,147 +976,322 @@ function ReservationDetail({
       )}
 
       {["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
-        <section className="mt-4 rounded-md border border-border p-3" aria-label={o("tabTitle")}>
-          <h3 className="text-sm font-semibold">{o("tabTitle")}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{o("tabHint")}</p>
-          <p className="mt-2 text-sm">
-            {o("tabDueNow")}:{" "}
-            <strong>
-              <bdi className="tabular-nums">{price(tabRemainingMinor)}</bdi>
-            </strong>{" "}
-            <span aria-hidden>·</span>{" "}
-            {res.paymentDueAt ? (
-              <>
-                {o("tabDeadline")}{" "}
-                <bdi className="tabular-nums">{formatDateTime(lang, res.paymentDueAt)}</bdi>
-              </>
-            ) : (
-              o("tabSetDeadline")
-            )}
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {tabFields.map(([label, value]) => (
-              <div
-                key={label}
-                className="flex items-center justify-between gap-2 rounded border p-2"
-              >
-                <span className="min-w-0 text-xs">
-                  <span className="block text-muted-foreground">{label}</span>
-                  <span className="block truncate font-medium">{value}</span>
-                </span>
+        <section
+          className="mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
+          aria-label={o("tabTitle")}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                {o("tabHint")}
+              </p>
+            </div>
+            <dl className="grid min-w-52 grid-cols-2 gap-2 text-sm">
+              <div className="rounded-md border bg-background p-2">
+                <dt className="text-xs text-muted-foreground">{o("tabDueNow")}</dt>
+                <dd className="mt-0.5 font-semibold">
+                  <bdi className="tabular-nums">{price(tabRemainingMinor)}</bdi>
+                </dd>
+              </div>
+              <div className="rounded-md border bg-background p-2">
+                <dt className="text-xs text-muted-foreground">{o("tabDeadline")}</dt>
+                <dd className="mt-0.5 font-semibold">
+                  {res.paymentDueAt ? (
+                    <bdi className="tabular-nums">{formatDateTime(lang, res.paymentDueAt)}</bdi>
+                  ) : (
+                    o("tabDeadlineUnset")
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {tabStepTitles.map((title, index) => {
+              const step = index + 1;
+              const state =
+                step < currentTabStep
+                  ? o("tabCompletedStep")
+                  : step === currentTabStep
+                    ? o("tabCurrentStep")
+                    : o("tabUpcomingStep");
+              return (
+                <li
+                  key={title}
+                  aria-current={step === currentTabStep ? "step" : undefined}
+                  className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
+                    step === currentTabStep
+                      ? "border-primary bg-primary/10 font-semibold"
+                      : step < currentTabStep
+                        ? "bg-background text-muted-foreground"
+                        : "bg-background/60 text-muted-foreground"
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
+                  >
+                    {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block leading-5">{title}</span>
+                    <span className="block text-xs font-normal">{state}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-3 grid gap-3">
+            <section className="rounded-md border bg-background p-3">
+              <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                {res.status === "awaiting_payment" && res.paymentDueAt
+                  ? o("tabStep1Done")
+                  : o("tabStep1Body")}
+              </p>
+              {res.status !== "awaiting_payment" && (
                 <Button
                   type="button"
                   variant="ghost"
-                  className={btnOutline}
-                  onClick={() => void copyTabField(label, value)}
-                  aria-label={`${o("tabCopy")} ${label}`}
+                  disabled={busy || !canTransition(res.status, "awaiting_payment")}
+                  onClick={() => setStatus("awaiting_payment")}
+                  className={btnPrimary + " mt-2 min-h-11"}
                 >
-                  <Copy size={14} />
+                  {o("tabStartDeadline")}
+                </Button>
+              )}
+            </section>
+
+            <section className="rounded-md border bg-background p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
+                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+                    {o("tabStep2Body")}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={btnOutline + " min-h-11 shrink-0"}
+                  onClick={() => void copyAllTabFields()}
+                >
+                  <Copy size={15} /> {o("tabCopyAll")}
                 </Button>
               </div>
-            ))}
-          </div>
-          <div className="mt-3 grid gap-1 text-sm">
-            {[
-              o("tabCheckPaid"),
-              o("tabCheckGuestDates"),
-              o("tabCheckAmount"),
-              o("tabCheckDescription"),
-            ].map((label, index) => (
-              <label key={label} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={tabChecks[index]}
-                  onChange={(e) =>
-                    setTabChecks((checks) =>
-                      checks.map((checked, i) => (i === index ? e.target.checked : checked)),
-                    )
-                  }
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          {role.isAdmin ? (
-            <form
-              onSubmit={(e) => void verifyTabPayment(e)}
-              className="mt-3 grid gap-2 sm:grid-cols-4 sm:items-end"
-            >
-              <label className="text-sm">
-                {o("tabReference")}
-                <input
-                  required
-                  maxLength={128}
-                  value={tabReference}
-                  onChange={(e) => setTabReference(e.target.value)}
-                  className={inputCls + " mt-1"}
-                  aria-invalid={fieldErrors["tabReference"] ? true : undefined}
-                  aria-describedby={fieldErrors["tabReference"] ? "tab-reference-error" : undefined}
-                />
-                <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
-              </label>
-              <label className="text-sm">
-                {o("tabAmount")}
-                <input
-                  required
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={tabAmount}
-                  onChange={(e) => setTabAmount(e.target.value)}
-                  className={inputCls + " mt-1"}
-                  aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
-                  aria-describedby={fieldErrors["amountMinor"] ? "tab-amount-error" : undefined}
-                />
-                <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
-              </label>
-              <label className="text-sm">
-                {o("tabCurrency")}
-                <select
-                  value={tabCurrency}
-                  onChange={(e) => setTabCurrency(e.target.value as "EGP" | "USD")}
-                  className={inputCls + " mt-1"}
+              <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm font-medium leading-6 text-destructive">
+                {o("tabCurrencyWarning")}
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {tabFields.map((field) => (
+                  <div
+                    key={field.label}
+                    className="flex items-start justify-between gap-2 rounded-md border p-2.5"
+                  >
+                    <span className="min-w-0 text-sm">
+                      <span className="block text-xs text-muted-foreground">{field.label}</span>
+                      <span className="mt-0.5 block break-words font-medium leading-5">
+                        <bdi>{field.display}</bdi>
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={btnOutline + " min-h-10 shrink-0"}
+                      onClick={() => void copyTabField(field.label, field.value)}
+                      aria-label={`${o("tabCopy")} ${field.label}`}
+                    >
+                      <Copy size={14} /> {o("tabCopy")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-md border bg-background p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold">3. {o("tabStep3Title")}</h4>
+                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+                    {o("tabStep3Body")}
+                  </p>
+                </div>
+                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
+                  {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
+                  {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
+                </span>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {[
+                  o("tabCheckPaid"),
+                  o("tabCheckGuestDates"),
+                  o("tabCheckAmount"),
+                  o("tabCheckDescription"),
+                ].map((label, index) => (
+                  <label
+                    key={label}
+                    className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
+                      tabChecks[index] ? "border-primary bg-primary/10" : ""
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0"
+                      checked={tabChecks[index]}
+                      onChange={(e) =>
+                        setTabChecks((checks) =>
+                          checks.map((checked, i) => (i === index ? e.target.checked : checked)),
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-md border bg-background p-3">
+              <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabStep4Body")}</p>
+              <div className="mt-2 rounded-md bg-muted/50 p-3">
+                <h5 className="text-sm font-semibold">{o("tabWhatHappensTitle")}</h5>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {o("tabWhatHappensBody")}
+                </p>
+              </div>
+              {role.isAdmin ? (
+                <form
+                  onSubmit={(e) => void verifyTabPayment(e)}
+                  className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 >
-                  <option value="USD">USD</option>
-                  <option value="EGP">EGP</option>
-                </select>
-              </label>
-              <label className="text-sm">
-                {o("tabEgpEquivalent")}
-                <input
-                  required={tabCurrency === "USD"}
-                  disabled={tabCurrency === "EGP"}
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={tabCurrency === "EGP" ? tabAmount : tabBaseAmount}
-                  onChange={(e) => setTabBaseAmount(e.target.value)}
-                  placeholder={(tabRemainingMinor / 100).toFixed(2)}
-                  className={inputCls + " mt-1"}
-                  aria-invalid={fieldErrors["baseAmountMinor"] ? true : undefined}
-                  aria-describedby={fieldErrors["baseAmountMinor"] ? "tab-base-error" : undefined}
-                />
-                <FieldError id="tab-base-error" message={fieldErrors["baseAmountMinor"]} />
-              </label>
-              <Button
-                type="submit"
-                variant="ghost"
-                disabled={busy || !tabChecks.every(Boolean)}
-                className={btnPrimary + " sm:col-span-4"}
-              >
-                {o("tabVerify")}
-              </Button>
-              {tabError && (
-                <p role="alert" className="text-sm text-destructive sm:col-span-4">
-                  {tabError}
+                  <label className="text-sm">
+                    {o("tabReference")}
+                    <input
+                      required
+                      maxLength={128}
+                      dir="ltr"
+                      autoComplete="off"
+                      value={tabReference}
+                      onChange={(e) => setTabReference(e.target.value)}
+                      className={inputCls + " mt-1 text-left"}
+                      aria-invalid={fieldErrors["tabReference"] ? true : undefined}
+                      aria-describedby={
+                        fieldErrors["tabReference"] ? "tab-reference-error" : undefined
+                      }
+                    />
+                    <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {o("tabReferenceHint")}
+                    </span>
+                  </label>
+                  <label className="text-sm">
+                    {o("tabAmount")}
+                    <input
+                      required
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      inputMode="decimal"
+                      dir="ltr"
+                      placeholder="0.00"
+                      value={tabAmount}
+                      onChange={(e) => setTabAmount(e.target.value)}
+                      className={inputCls + " mt-1 text-left tabular-nums"}
+                      aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                      aria-describedby={fieldErrors["amountMinor"] ? "tab-amount-error" : undefined}
+                    />
+                    <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {o("tabAmountHint")}
+                    </span>
+                  </label>
+                  <label className="text-sm">
+                    {o("tabCurrency")}
+                    <select
+                      value={tabCurrency}
+                      onChange={(e) => setTabCurrency(e.target.value as "EGP" | "USD")}
+                      className={inputCls + " mt-1"}
+                    >
+                      <option value="USD">USD</option>
+                      <option value="EGP">EGP</option>
+                    </select>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {o("tabCurrencyHint")}
+                    </span>
+                  </label>
+                  <label className="text-sm">
+                    {o("tabEgpEquivalent")}
+                    <input
+                      required={tabCurrency === "USD"}
+                      disabled={tabCurrency === "EGP"}
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      inputMode="decimal"
+                      dir="ltr"
+                      placeholder="0.00"
+                      value={tabCurrency === "EGP" ? tabAmount : tabBaseAmount}
+                      onChange={(e) => setTabBaseAmount(e.target.value)}
+                      className={inputCls + " mt-1 text-left tabular-nums"}
+                      aria-invalid={fieldErrors["baseAmountMinor"] ? true : undefined}
+                      aria-describedby={
+                        fieldErrors["baseAmountMinor"] ? "tab-base-error" : undefined
+                      }
+                    />
+                    <FieldError id="tab-base-error" message={fieldErrors["baseAmountMinor"]} />
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {o("tabEgpHint")}
+                    </span>
+                  </label>
+                  <div
+                    id="tab-verify-reasons"
+                    className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
+                      tabBlockers.length
+                        ? "border-destructive/40 bg-destructive/10"
+                        : "border-primary/40 bg-primary/10"
+                    }`}
+                    aria-live="polite"
+                  >
+                    {tabBlockers.length ? (
+                      <>
+                        <p className="font-semibold">{o("tabVerifyBlockedTitle")}</p>
+                        <ul className="mt-1 list-disc space-y-0.5 ps-5">
+                          {tabBlockers.map((blocker) => (
+                            <li key={blocker}>{tabBlockerCopy[blocker]}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="font-semibold">{o("tabVerifyReady")}</p>
+                    )}
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    disabled={tabBlockers.length > 0}
+                    aria-describedby="tab-verify-reasons"
+                    className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
+                  >
+                    {o("tabVerify")}
+                  </Button>
+                  {tabError && (
+                    <p
+                      role="alert"
+                      className="text-sm text-destructive sm:col-span-2 xl:col-span-4"
+                    >
+                      {tabError}
+                    </p>
+                  )}
+                </form>
+              ) : (
+                <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
+                  {o("tabStaffNote")}
                 </p>
               )}
-            </form>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">{o("tabStaffNote")}</p>
-          )}
+            </section>
+          </div>
         </section>
       )}
 

@@ -18,7 +18,8 @@ import { todayUtc } from "../booking.js";
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
  * settings, payments) plus dashboard reads. Authorization follows the house
- * rule: staff manage reservations, inventory blocks, and messages; catalog
+ * rule: staff manage reservation operations, inventory blocks, and messages,
+ * but customer-supplied reservation data is read-only for staff; catalog
  * rows (room categories, physical rooms, rate plans) and payments are
  * staff-readable so the staff dashboard can render inventory and balances,
  * but every write to them stays admin-only, as does everything else. Every
@@ -1288,6 +1289,12 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     if (!parsed.success || !Object.keys(parsed.data).length) {
       return deny(reply, 400, "invalid_body");
     }
+    // Room assignment is part of the customer stay. Staff may view/copy it
+    // and may still edit internal notes/assignee, but only an admin may
+    // assign or unassign a room.
+    if (parsed.data.roomId !== undefined && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "customer_data_admin_only");
+    }
     try {
       const sets: string[] = [];
       const params: unknown[] = [id];
@@ -1313,15 +1320,40 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         sets.push(`room_id = $${params.length}`);
       }
       const updated = await writeWithAudit(ctx, async (client) => {
+        const before =
+          parsed.data.roomId !== undefined
+            ? await client.query<{ room_id: string | null }>(
+                `SELECT room_id FROM reservations WHERE id = $1 FOR UPDATE`,
+                [id],
+              )
+            : null;
         const result = await client.query(
           `UPDATE reservations SET ${sets.join(", ")}, updated_at = now()
             WHERE id = $1 RETURNING *`,
           params,
         );
         if (result.rowCount) {
-          await audit(client, identity.userId, "reservation.updated", id, {
-            fields: Object.keys(parsed.data),
-          });
+          const roomChanged =
+            parsed.data.roomId !== undefined &&
+            (before?.rows[0]?.room_id ?? null) !== parsed.data.roomId;
+          await audit(
+            client,
+            identity.userId,
+            roomChanged ? "reservation.room_assignment_updated" : "reservation.updated",
+            id,
+            {
+              fields: Object.keys(parsed.data),
+              ...(roomChanged
+                ? {
+                    adminException: true,
+                    actorRole: "admin",
+                    customerDataFields: ["roomId"],
+                    old: { roomId: before?.rows[0]?.room_id ?? null },
+                    new: { roomId: parsed.data.roomId },
+                  }
+                : {}),
+            },
+          );
         }
         return result;
       });

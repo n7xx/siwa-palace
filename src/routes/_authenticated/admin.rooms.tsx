@@ -522,11 +522,14 @@ function AdminRooms() {
               value={editing.description}
               onChange={(v) => setEditing({ ...editing, description: v })}
             />
-            <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card/40 p-3 min-[480px]:grid-cols-2 sm:p-4 lg:grid-cols-4">
-              <label className="block min-w-0 text-sm font-medium">
-                {t("admin.category")}
+            <div
+              data-testid="edit-room-numeric-fields"
+              className="grid grid-cols-1 items-stretch gap-3 rounded-2xl border border-border bg-card/40 p-3 min-[480px]:grid-cols-2 sm:gap-4 sm:p-4 lg:grid-cols-4"
+            >
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                <span className="flex min-h-10 items-end leading-snug">{t("admin.category")}</span>
                 <select
-                  className={`${inputCls} mt-1.5`}
+                  className={`${inputCls} mt-auto h-11`}
                   value={editing.category}
                   onChange={(e) =>
                     setEditing({ ...editing, category: e.target.value as RoomCategory })
@@ -537,12 +540,14 @@ function AdminRooms() {
                   <option value="triple">{t("rooms.triple")}</option>
                 </select>
               </label>
-              <label className="block min-w-0 text-sm font-medium">
-                {t("admin.capacity")}
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                <span className="flex min-h-10 items-end leading-snug">{t("admin.capacity")}</span>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  dir="ltr"
                   min={1}
-                  className={`${inputCls} mt-1.5`}
+                  className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.capacity}
                   onChange={(e) => setEditing({ ...editing, capacity: Number(e.target.value) })}
                   aria-invalid={fieldErrors["capacity"] ? true : undefined}
@@ -550,12 +555,14 @@ function AdminRooms() {
                 />
                 <FieldError id="room-capacity-error" message={fieldErrors["capacity"]} />
               </label>
-              <label className="block min-w-0 text-sm font-medium">
-                {t("admin.inventory")}
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                <span className="flex min-h-10 items-end leading-snug">{t("admin.inventory")}</span>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  dir="ltr"
                   min={0}
-                  className={`${inputCls} mt-1.5`}
+                  className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.inventory}
                   onChange={(e) => setEditing({ ...editing, inventory: Number(e.target.value) })}
                   aria-invalid={fieldErrors["inventory"] ? true : undefined}
@@ -563,14 +570,15 @@ function AdminRooms() {
                 />
                 <FieldError id="room-inventory-error" message={fieldErrors["inventory"]} />
               </label>
-              <label className="block min-w-0 text-sm font-medium">
-                {t("admin.baseRate")} (EGP)
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                <span className="flex min-h-10 items-end leading-snug">{t("admin.baseRate")}</span>
                 <input
                   type="number"
                   min={0}
                   step="0.01"
                   inputMode="decimal"
-                  className={`${inputCls} mt-1.5`}
+                  dir="ltr"
+                  className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.baseRateEGP}
                   onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
                   aria-invalid={fieldErrors["baseRateEGP"] ? true : undefined}

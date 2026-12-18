@@ -137,6 +137,47 @@ export const opsData = {
   tabStaffNote: "Staff can prepare and send the Tab link. An admin records the verified payment.",
   tabIncomplete: "Complete the Tab reference, amounts, and every verification check.",
   tabVerified: "Tab payment verified",
+  tabStep1Title: "Prepare the reservation",
+  tabStep1Body:
+    "Move the reservation to Awaiting payment before sending a link. This starts the payment deadline and holds the room until then. The guest is not confirmed yet.",
+  tabStep1Done:
+    "Deadline is running. Keep the reservation in Awaiting payment until Tab shows Paid.",
+  tabStartDeadline: "Move to Awaiting payment and start deadline",
+  tabStep2Title: "Create and send the Tab link",
+  tabStep2Body:
+    "In Tab, create an Advance Booking Link and paste each value into the matching field. Use the same cancellation policy as this reservation, set link expiry no later than the deadline below, then send the generated link to the guest.",
+  tabCurrencyWarning:
+    "Currency warning: the amount due here is in EGP. If the Tab amount field is USD, convert it with the approved rate first. Never paste the EGP number into a USD field.",
+  tabCopyAll: "Copy all Tab details",
+  tabStep3Title: "Wait, then verify inside Tab",
+  tabStep3Body:
+    "Do this only after the guest says they paid. Open the payment in Tab and tick each check from what Tab itself shows. A screenshot, browser return, or guest message is not proof, and do not check the guest in yet.",
+  tabChecksDone: "checks complete",
+  tabStep4Title: "Record the verified payment here",
+  tabStep4Body:
+    "Copy the reference and charged amount exactly as Tab shows them. An admin then records the payment in Siwa Palace.",
+  tabWhatHappensTitle: "What happens after you submit",
+  tabWhatHappensBody:
+    "Siwa Palace records the payment and audit history, queues the payment and confirmation emails, and confirms the reservation only when the amount due is covered. A partial payment stays in Awaiting payment. The same Tab reference cannot be recorded twice.",
+  tabVerifyReady: "Everything needed is complete. You can record the verified payment now.",
+  tabVerifyBlockedTitle: "Before the button can work, complete:",
+  tabNeedDeadline: "move the reservation to Awaiting payment so the deadline is set",
+  tabNeedReference: "enter the Tab reference",
+  tabNeedAmount: "enter the exact amount charged in Tab",
+  tabNeedEgpEquivalent: "enter the EGP equivalent for the USD payment",
+  tabNeedChecks: "complete every verification check above",
+  tabNeedBusy: "wait for the current save to finish",
+  tabReferenceHint: "Exact reference from the paid Tab record, without adding spaces.",
+  tabAmountHint: "Exact amount Tab charged, in the selected currency.",
+  tabCurrencyHint: "Currency Tab charged the guest in.",
+  tabEgpHint: "EGP value this payment covers on the reservation. Required for USD.",
+  tabCurrentStep: "Current step",
+  tabCompletedStep: "Completed step",
+  tabUpcomingStep: "Upcoming step",
+  customerDataReadOnly:
+    "Customer-supplied room, dates, guests, contact details, and requests are read-only for staff. You can view and copy them; ask an admin for any correction.",
+  customerDataAdminException:
+    "Admin exception: changing customer-supplied data is recorded in the audit history with the old and new values where safe.",
   tabFailed:
     "Tab payment was not recorded. Check the reference, amount, deadline, and reservation status.",
 };

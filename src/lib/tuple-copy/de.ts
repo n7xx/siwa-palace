@@ -1019,6 +1019,47 @@ export const opsData = {
     "Mitarbeiter können den Tab-Link vorbereiten und senden. Ein Admin trägt die geprüfte Zahlung ein.",
   tabIncomplete: "Vervollständigen Sie Tab-Referenz, Beträge und jede Prüfung.",
   tabVerified: "Tab-Zahlung geprüft",
+  tabStep1Title: "Reservierung vorbereiten",
+  tabStep1Body:
+    "Setzen Sie die Reservierung vor dem Linkversand auf Zahlung ausstehend. Dadurch startet die Frist und das Zimmer bleibt bis dahin gehalten. Der Gast ist noch nicht bestätigt.",
+  tabStep1Done:
+    "Die Frist läuft. Lassen Sie die Reservierung auf Zahlung ausstehend, bis Tab Paid zeigt.",
+  tabStartDeadline: "Auf Zahlung ausstehend setzen und Frist starten",
+  tabStep2Title: "Tab-Link erstellen und senden",
+  tabStep2Body:
+    "Erstellen Sie in Tab einen Advance-Booking-Link und fügen Sie jeden Wert in das passende Feld ein. Gleiche Stornobedingungen verwenden, Link spätestens zur Frist unten ablaufen lassen und dann an den Gast senden.",
+  tabCurrencyWarning:
+    "Währungswarnung: Der fällige Betrag hier ist EGP. Ist das Tab-Feld USD, zuerst mit dem genehmigten Kurs umrechnen. Niemals die EGP-Zahl in ein USD-Feld einfügen.",
+  tabCopyAll: "Alle Tab-Angaben kopieren",
+  tabStep3Title: "Warten und in Tab prüfen",
+  tabStep3Body:
+    "Erst tun, wenn der Gast Zahlung meldet. Zahlung in Tab öffnen und jeden Punkt anhand von Tab abhaken. Screenshot, Browser-Rückkehr oder Gästemeldung sind kein Nachweis; noch nicht einchecken.",
+  tabChecksDone: "Prüfungen abgeschlossen",
+  tabStep4Title: "Geprüfte Zahlung hier eintragen",
+  tabStep4Body:
+    "Referenz und belasteten Betrag genau wie in Tab kopieren. Ein Admin trägt die Zahlung dann in Siwa Palace ein.",
+  tabWhatHappensTitle: "Was nach dem Absenden passiert",
+  tabWhatHappensBody:
+    "Siwa Palace speichert Zahlung und Audit, stellt Zahlungs- und Bestätigungs-E-Mails in die Warteschlange und bestätigt nur bei gedecktem Fälligkeitsbetrag. Teilzahlung bleibt ausstehend. Dieselbe Tab-Referenz kann nicht zweimal eingetragen werden.",
+  tabVerifyReady: "Alles ist vollständig. Die geprüfte Zahlung kann jetzt eingetragen werden.",
+  tabVerifyBlockedTitle: "Vor Aktivierung des Buttons abschließen:",
+  tabNeedDeadline: "Reservierung auf Zahlung ausstehend setzen, damit die Frist steht",
+  tabNeedReference: "Tab-Referenz eingeben",
+  tabNeedAmount: "genauen in Tab belasteten Betrag eingeben",
+  tabNeedEgpEquivalent: "EGP-Gegenwert der USD-Zahlung eingeben",
+  tabNeedChecks: "jede Prüfung oben abschließen",
+  tabNeedBusy: "aktuelles Speichern abwarten",
+  tabReferenceHint: "Genaue Referenz aus dem bezahlten Tab-Datensatz, ohne Zusatzleerzeichen.",
+  tabAmountHint: "Genauer von Tab belasteter Betrag in gewählter Währung.",
+  tabCurrencyHint: "Währung, in der Tab belastet hat.",
+  tabEgpHint: "EGP-Wert, den diese Zahlung auf der Reservierung deckt. Für USD erforderlich.",
+  tabCurrentStep: "Aktueller Schritt",
+  tabCompletedStep: "Abgeschlossener Schritt",
+  tabUpcomingStep: "Nächster Schritt",
+  customerDataReadOnly:
+    "Vom Kunden angegebene Zimmer-, Datums-, Gäste-, Kontakt- und Wunschdaten sind für Mitarbeiter schreibgeschützt. Ansehen und Kopieren ist möglich; Korrekturen nur durch einen Admin.",
+  customerDataAdminException:
+    "Admin-Ausnahme: Änderungen an Kundendaten werden mit alten und neuen Werten auditiert, soweit sicher.",
   tabFailed:
     "Die Tab-Zahlung wurde nicht eingetragen. Prüfen Sie Referenz, Betrag, Frist und Reservierungsstatus.",
 };

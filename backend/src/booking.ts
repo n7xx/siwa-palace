@@ -1162,6 +1162,25 @@ async function assertStaffActor(client: PoolClient, actorId: string): Promise<vo
 }
 
 /**
+ * Customer-supplied reservation data is read-only for staff. Only an admin
+ * may make an explicit correction, rechecked inside the write transaction
+ * so a role revocation cannot slip between the route guard and commit.
+ */
+async function assertAdminActor(client: PoolClient, actorId: string): Promise<void> {
+  const actor = await client.query(
+    `SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'admin' FOR SHARE`,
+    [actorId],
+  );
+  const verified = await client.query<{ email_verified: boolean }>(
+    `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
+    [actorId],
+  );
+  if (!actor.rowCount || !verified.rows[0]?.email_verified) {
+    fail(403, "customer_data_admin_only");
+  }
+}
+
+/**
  * Create a reservation in one transaction: idempotency check, category
  * serialization, hold consumption, server pricing, locked availability,
  * insert, audit, and email outbox intents commit or roll back together.
@@ -1583,7 +1602,7 @@ export async function guestCancelReservation(
   }
 }
 
-// --- Staff reschedule and guest-detail edits -----------------------------------
+// --- Admin-only customer-data corrections ------------------------------------
 
 const RESCHEDULABLE_STATUSES = ["pending", "awaiting_payment", "confirmed"] as const;
 const TERMINAL_STATUSES = ["cancelled", "expired", "refunded"] as const;
@@ -1662,11 +1681,12 @@ async function roomFreeForReschedule(
 }
 
 /**
- * Staff reschedule, ported from the legacy reschedule_reservation RPC plus
- * its preview step. Preview (confirm=false) reprices and reports
- * availability without writing. Apply runs in one transaction under the
- * category advisory lock (documented lock order: category, then the
- * reservation row): staff role rechecked, status must be blocking and the
+ * Reschedule, ported from the legacy reschedule_reservation RPC plus
+ * its preview step. Staff may preview (confirm=false) because that only
+ * reprices and reports availability without writing. Applying new dates is
+ * an admin-only correction to customer-supplied data and runs in one
+ * transaction under the category advisory lock (documented lock order:
+ * category, then the reservation row): admin role rechecked, status must be blocking and the
  * stay not yet started, repriced with the booking's own rate plan even if
  * deactivated (snapshot terms stay frozen), availability and any assigned
  * room rechecked excluding the reservation itself, then dates/nights/price,
@@ -1745,7 +1765,7 @@ export async function rescheduleReservation(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await assertStaffActor(client, input.actorId);
+    await assertAdminActor(client, input.actorId);
     const probe = await client.query<{ category_id: string }>(
       `SELECT category_id FROM reservations WHERE id = $1`,
       [input.reservationId],
@@ -1829,6 +1849,9 @@ export async function rescheduleReservation(
       throw error;
     }
     await audit(client, input.actorId, "reservation.rescheduled", row.id, {
+      adminException: true,
+      actorRole: "admin",
+      customerDataFields: ["checkIn", "checkOut"],
       old: {
         checkIn: row.check_in,
         checkOut: row.check_out,
@@ -1907,7 +1930,8 @@ const GUEST_DETAIL_COLUMNS: Record<keyof GuestInput, string> = {
 };
 
 /**
- * Staff correction of guest contact details. Terminal reservations are
+ * Admin-only correction of guest contact details. Staff may view and copy
+ * customer-supplied data, but may not edit it. Terminal reservations are
  * historical records and refuse edits. Ownership (guest_user_id) never
  * moves with an email change: account linkage comes from the booking
  * session only, never from matching an email. The audit trail records
@@ -1921,7 +1945,7 @@ export async function updateReservationGuestDetails(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await assertStaffActor(client, input.actorId);
+    await assertAdminActor(client, input.actorId);
     const locked = await client.query<StaffReservationRow>(
       `SELECT ${STAFF_RESERVATION_COLUMNS} FROM reservations WHERE id = $1 FOR UPDATE`,
       [input.reservationId],
@@ -1960,6 +1984,9 @@ export async function updateReservationGuestDetails(
       [current.id, ...changed.map((field) => guest[field])],
     );
     await audit(client, input.actorId, "reservation.guest_details_updated", current.id, {
+      adminException: true,
+      actorRole: "admin",
+      customerDataFields: changed,
       fields: changed,
       emailChanged: changed.includes("email"),
     });

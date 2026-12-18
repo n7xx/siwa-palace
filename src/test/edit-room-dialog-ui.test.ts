@@ -18,8 +18,17 @@ describe("edit room dialog UI", () => {
     expect(rooms).not.toContain('`${t("common.edit")} ${editing.id}`');
   });
 
+  it("aligns category and numeric fields despite wrapped labels", () => {
+    expect(rooms).toContain('data-testid="edit-room-numeric-fields"');
+    expect(rooms).toContain("items-stretch");
+    expect(rooms.match(/min-h-10 items-end/g)).toHaveLength(4);
+    expect(rooms.match(/mt-auto h-11/g)).toHaveLength(4);
+    expect(rooms.match(/dir="ltr"/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(rooms).not.toContain('{t("admin.baseRate")} (EGP)');
+  });
+
   it("uses responsive sections and a sticky action footer", () => {
-    expect(rooms).toContain("grid-cols-1 gap-4");
+    expect(rooms).toContain("grid-cols-1 items-stretch gap-3");
     expect(rooms).toContain("min-[480px]:grid-cols-2");
     expect(rooms).toContain("lg:grid-cols-4");
     expect(rooms).toContain("sticky -bottom-4");
