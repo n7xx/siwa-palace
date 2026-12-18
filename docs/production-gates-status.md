@@ -1,7 +1,7 @@
 # Production gates status
 
-Last reconciled: 2026-12-18 03:10 (Africa/Cairo), main through PR 141
-(`38111be`).
+Last reconciled: 2026-12-18 05:15 (Africa/Cairo), main through PR 149
+(`747682d`).
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Payment is the
@@ -196,26 +196,33 @@ arrives.
   five minute TTL, PremiumDNS and nameservers untouched, and both
   https://siwapalace.com and https://www.siwapalace.com serve over
   Let's Encrypt TLS; the homepage was verified live again on
-  2026-12-18 at 03:02 Africa/Cairo. Production application data was
-  verified empty (zero users, zero roles, zero application rows apart
+  2026-12-18 at 04:48 Africa/Cairo. Production application data was
+  verified empty at cutover (zero users, zero roles, zero application rows apart
   from one site_settings row), so nothing was deleted. Deletion of the
   old Supabase, Lovable, and Vercel services stays excluded until
   production is stable for 30 days of monitoring, with the conditional
-  removal approval already recorded. UX and accessibility slices
-  through PR 141 (field-level form errors with focus management,
-  toggle-button semantics for segmented filters, Button defaulting to
-  type=button) are merged with CI green; deploy of the most recent
-  merges to staging and production is not yet separately proven.
+  removal approval already recorded. UX, dashboard, and accessibility
+  slices through PR 149 are merged with CI green, including the
+  admin delete-user feature (PR 144, merged only; no user was deleted
+  and its production deploy is not yet proven), decimal input steps
+  (PR 145), admin contact input semantics (PR 147), checkout field
+  limits matching the server caps (PR 148), and manual booking guest
+  country, arrival time, and requests inputs (PR 149); deploy of the
+  most recent merges to staging and production is not yet separately
+  proven. The production Google redirect is fixed and the owner admin
+  account exists; production has two admins and no visible customers.
+  Turnstile and Resend are working on production. Vercel is
+  disconnected from the repository; the Vercel project itself is not
+  deleted.
 
 ## Still open gates
 
-1. Production Google sign-in: creating the owner admin account through
-   Google is blocked by `redirect_uri_mismatch`, because
-   `https://siwapalace.com/api/auth/callback/google` is not yet added
-   in Google Cloud Console. Until that redirect and the production
-   OAuth publishing are done, production has no admin account. Turnstile
-   production hostname and Resend production sending also still need
-   their production-side verification.
+1. Production Google sign-in for the public: the redirect is fixed
+   and the owner admin account was created through Google, but the
+   Google OAuth app is still in Testing audience with the owner as
+   the only test user, so public Google sign-in is not open yet.
+   Publishing needs the app branding, homepage, and privacy policy
+   completed in Google Cloud Console.
 2. Deploy proof for recent merges: staging deploy of the merges after
    the staging gate activation, removal of the temporary Dokploy
    web-healthcheck patch now that PR 139 fixed the image HEALTHCHECK,
