@@ -162,7 +162,6 @@ const TERMS_EN: LegalCopy = {
       heading: "Payment",
       body: [
         "All prices and payments are in USD only. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends a Tab Advance Booking payment link for your reservation and may set a deadline; pay on Tab before that deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
-
       ],
     },
     {
@@ -218,7 +217,6 @@ const TERMS_AR: LegalCopy = {
       heading: "الدفع",
       body: [
         "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق رابط دفع Tab Advance Booking خاصا بحجزك وقد يحدد مهلة، فادفع على Tab قبل تلك المهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
-
       ],
     },
     {
