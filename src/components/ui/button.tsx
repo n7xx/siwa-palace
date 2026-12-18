@@ -39,10 +39,21 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    // A bare <button> defaults to type="submit" in HTML, so any Button
+    // rendered inside a form (directly or through a nested component
+    // such as a calendar or carousel) would submit that form on click.
+    // Every real submit in the app already passes type="submit"
+    // explicitly, so defaulting to "button" only removes the trap.
+    // asChild renders a link, which must not receive a type attribute.
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <Comp
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        {...(asChild ? {} : { type: type ?? "button" })}
+        {...props}
+      />
     );
   },
 );
