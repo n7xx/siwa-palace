@@ -35,6 +35,8 @@ import { useTheme } from "@/lib/theme";
 import { LanguageSwitcher, CurrencySwitcher } from "@/components/SiteChrome";
 import { skipToMainLabel } from "@/lib/skip-label";
 import { Button } from "@/components/ui/button";
+import { SignOutConfirmDialog } from "@/components/SignOutConfirmDialog";
+import { useCopy } from "@/lib/site-copy";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
@@ -87,7 +89,21 @@ function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
 function AdminLayout() {
   const role = useStaffRole();
   const dc = useDashboardCopy();
+  const c = useCopy();
   const { signOut } = useGuestAuth();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const doSignOut = async () => {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      await signOut();
+    } catch {
+      setSignOutError(c("auth.signOutError"));
+      setSigningOut(false);
+    }
+  };
   if (role.loading)
     return (
       <div
@@ -108,12 +124,19 @@ function AdminLayout() {
             <Button asChild variant="outline">
               <Link to="/">{dc("workspace")}</Link>
             </Button>
-            <Button variant="ghost" onClick={() => void signOut()}>
+            <Button variant="ghost" onClick={() => setConfirmSignOut(true)}>
               <LogOut />
               {dc("signOut")}
             </Button>
           </div>
         </div>
+        <SignOutConfirmDialog
+          open={confirmSignOut}
+          busy={signingOut}
+          error={signOutError}
+          onCancel={() => setConfirmSignOut(false)}
+          onConfirm={() => void doSignOut()}
+        />
       </div>
     );
   return <AdminShell isAdmin={role.isAdmin} />;
@@ -130,6 +153,20 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   const o = useOpsCopy();
   const { dark, toggle } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
+  const c = useCopy();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const doSignOut = async () => {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      await signOut();
+    } catch {
+      setSignOutError(c("auth.signOutError"));
+      setSigningOut(false);
+    }
+  };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const label = (key: string) =>
     key.startsWith("ops.")
@@ -254,11 +291,18 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
             size="sm"
             title={dc("signOut")}
             className={`w-full text-muted-foreground ${collapsed ? "justify-center px-0" : "justify-start"}`}
-            onClick={() => void signOut()}
+            onClick={() => setConfirmSignOut(true)}
           >
             <LogOut />
             {!collapsed && dc("signOut")}
           </Button>
+          <SignOutConfirmDialog
+            open={confirmSignOut}
+            busy={signingOut}
+            error={signOutError}
+            onCancel={() => setConfirmSignOut(false)}
+            onConfirm={() => void doSignOut()}
+          />
         </div>
       </aside>
       <div className="min-w-0 flex-1">
