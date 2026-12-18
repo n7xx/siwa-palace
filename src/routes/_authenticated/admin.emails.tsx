@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { useOpsCopy, type OpsKey } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   apiFlushEmailOutbox,
   apiGetSettings,
@@ -247,7 +248,7 @@ function EmailsPage() {
           setBusy(true);
           try {
             await apiSendEmailPreview(previewTo.trim());
-            show(lang === "ar" ? "تم إرسال معاينة الإيميل" : "Email preview sent");
+            show(o("emailPreviewSent"));
             await after();
           } catch {
             show(o("failedSave"));
@@ -257,17 +258,11 @@ function EmailsPage() {
           }
         }}
       >
-        <h2 className="text-base font-semibold">
-          {lang === "ar" ? "معاينة تصميم الإيميل" : "Email design preview"}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {lang === "ar"
-            ? "ابعت نموذج تأكيد حجز بالهوية الجديدة لأي إيميل تختاره. البيانات تجريبية ومكتوب عليها Preview."
-            : "Send a branded confirmed-stay sample to an email you choose. Sample data only, clearly marked Preview."}
-        </p>
+        <h2 className="text-base font-semibold">{o("emailPreviewTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{o("emailPreviewHint")}</p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-64 flex-1 text-sm">
-            {lang === "ar" ? "إيميل المعاينة" : "Preview email"}
+            {o("emailPreviewAddress")}
             <input
               type="email"
               required
@@ -284,7 +279,7 @@ function EmailsPage() {
             disabled={busy || !previewTo.trim()}
             className={btnPrimary}
           >
-            {lang === "ar" ? "ابعت المعاينة" : "Send preview"}
+            {o("emailPreviewSend")}
           </Button>
         </div>
       </form>
@@ -338,7 +333,7 @@ function EmailsPage() {
                     {kindLabel(r.kind)}
                     <span className="block font-mono text-xs text-muted-foreground">
                       {(r.payload as { reference?: string })?.reference ?? ""} ·{" "}
-                      {new Date(r.created_at).toLocaleString(lang)}
+                      {formatDateTime(lang, r.created_at)}
                     </span>
                   </td>
                   <td className="px-3 py-2 break-all">{r.to_email}</td>
@@ -348,7 +343,7 @@ function EmailsPage() {
                       <span className="block text-xs text-muted-foreground">{r.last_error}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">{r.attempts}</td>
+                  <td className="px-3 py-2">{formatNumber(lang, r.attempts)}</td>
                   <td className="px-3 py-2 text-end">
                     {(r.status === "failed" || r.status === "skipped") && (
                       <Button

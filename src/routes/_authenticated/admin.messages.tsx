@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/locales";
 import {
   apiDeleteContactMessage,
   apiListAllContactMessages,
@@ -146,7 +147,7 @@ function MessagesPage() {
                 </span>
               </span>
               <span className="text-xs text-muted-foreground">
-                {new Date(m.created_at).toLocaleString(lang)} · {o(`msg_${m.status as Status}`)}
+                {formatDateTime(lang, m.created_at)} · {o(`msg_${m.status as Status}`)}
               </span>
             </button>
             {open === m.id && (

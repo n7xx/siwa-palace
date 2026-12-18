@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
-import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
+import { formatNumber, isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
-import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
+import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { translateWithGoogle } from "@/lib/google-translate";
 import {
@@ -263,7 +263,7 @@ export function LocalizedField({
             className={`min-h-7 rounded-sm border border-input px-1.5 text-[11px] ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
           >
             <option value="">
-              {d("moreLanguages")} ({extras.length})
+              {d("moreLanguages")} ({formatNumber(lang, extras.length)})
             </option>
             {extras.map((l) => (
               <option key={l.code} value={l.code}>
@@ -303,7 +303,7 @@ export function LocalizedField({
       )}
       {missing.length > 0 && status?.kind !== "busy" && (
         <p className="mt-1 text-[11px] text-destructive">
-          {d("stillEmpty")} {missing.length} {d("languagesCount")}:{" "}
+          {d("stillEmpty")} {dashboardCount(lang, missing.length, "languagesCount")}:{" "}
           {missing.slice(0, 6).map(languageName).join(", ")}
           {missing.length > 6 ? "…" : ""}
         </p>

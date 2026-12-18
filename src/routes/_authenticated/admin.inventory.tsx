@@ -14,7 +14,8 @@ import {
   Users,
 } from "lucide-react";
 import { Badge, EmptyState, PageHeader, Panel, StatCard } from "@/components/admin/DashboardUI";
-import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
+import { formatNumber } from "@/lib/locales";
 import { formatDate } from "@/lib/currency";
 import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
@@ -234,7 +235,8 @@ function InventoryPage() {
                       <p className="truncate font-semibold">{importedText(c.name, lang) || c.id}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
-                        {units.filter(isSellableRoom).length}/{units.length} {dc("units")}
+                        {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
+                        {dashboardCount(lang, units.length, "units")}
                       </p>
                     </div>
                     <div className="flex shrink-0 gap-1">
