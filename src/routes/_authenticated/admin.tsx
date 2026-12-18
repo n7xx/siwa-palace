@@ -1,6 +1,6 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -41,6 +41,13 @@ import { useCopy } from "@/lib/site-copy";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
+import {
+  ADMIN_NOTIFICATION_COUNTS_EVENT,
+  ADMIN_NOTIFICATION_ITEMS_KEY,
+  unreadNotificationCountsByRoute,
+  type AdminNotification,
+} from "@/lib/admin-notifications";
+import { notificationCopy } from "@/lib/admin-notification-copy";
 import { useQueryClient } from "@tanstack/react-query";
 import brandLogo from "@/assets/siwa-logo-128.webp";
 import adminCss from "@/admin.css?url";
@@ -88,6 +95,45 @@ const NAV = [
 function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
   return isAdmin || !page || ("staff" in page && page.staff);
 }
+function useSidebarNotificationCounts(): Record<string, number> {
+  const [counts, setCounts] = useState<Record<string, number>>(() => {
+    try {
+      if (typeof window === "undefined") return {};
+      const value = JSON.parse(
+        localStorage.getItem(ADMIN_NOTIFICATION_ITEMS_KEY) ?? "[]",
+      ) as unknown;
+      return Array.isArray(value)
+        ? unreadNotificationCountsByRoute(value as AdminNotification[])
+        : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    const onCounts = (event: Event) => {
+      const detail = (event as CustomEvent<Record<string, number>>).detail;
+      if (detail && typeof detail === "object") setCounts(detail);
+    };
+    window.addEventListener(ADMIN_NOTIFICATION_COUNTS_EVENT, onCounts);
+    return () => window.removeEventListener(ADMIN_NOTIFICATION_COUNTS_EVENT, onCounts);
+  }, []);
+  return counts;
+}
+
+function NavBadge({ count, collapsed = false }: { count: number; collapsed?: boolean }) {
+  if (!count) return null;
+  return (
+    <span
+      aria-hidden
+      className={`grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground ${
+        collapsed ? "absolute -end-1 -top-1" : "ms-auto"
+      }`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 function AdminLayout() {
   const role = useStaffRole();
   const dc = useDashboardCopy();
@@ -170,6 +216,9 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
     }
   };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const rawNotificationCounts = useSidebarNotificationCounts();
+  // The tab being viewed is already clear, even before the bell state syncs.
+  const notificationCounts = { ...rawNotificationCounts, [pathname]: 0 };
   const label = (key: string) =>
     key.startsWith("ops.")
       ? o(key.slice(4) as "messages")
@@ -257,10 +306,16 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
                       to={n.to}
                       activeOptions={{ exact: true }}
                       title={label(n.key)}
+                      aria-label={
+                        notificationCounts[n.to]
+                          ? `${label(n.key)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
+                          : label(n.key)
+                      }
                       className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed ? "justify-center" : ""}`}
                     >
                       <n.icon size={18} className="shrink-0" />
                       {!collapsed && <span className="truncate">{label(n.key)}</span>}
+                      <NavBadge count={notificationCounts[n.to] ?? 0} collapsed={collapsed} />
                     </Link>
                   ))}
               </div>
@@ -356,10 +411,16 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
               key={n.to}
               to={n.to}
               activeOptions={{ exact: true }}
-              className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
+              aria-label={
+                notificationCounts[n.to]
+                  ? `${label(n.key)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
+                  : label(n.key)
+              }
+              className="relative flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
             >
               <n.icon size={16} />
               {label(n.key)}
+              <NavBadge count={notificationCounts[n.to] ?? 0} />
             </Link>
           ))}
         </nav>

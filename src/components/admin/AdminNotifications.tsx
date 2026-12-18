@@ -7,12 +7,16 @@ import { useI18n } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/locales";
 import { independentApiEnabled } from "@/lib/api/config";
 import {
+  ADMIN_NOTIFICATION_COUNTS_EVENT,
+  ADMIN_NOTIFICATION_ITEMS_KEY,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  markNotificationsReadForRoute,
   mergeNotifications,
   notificationRoute,
   notificationTone,
   parseNotificationPreferences,
   shouldNotify,
+  unreadNotificationCountsByRoute,
   type AdminNotification,
   type NotificationCategory,
   type NotificationPreferences,
@@ -21,7 +25,7 @@ import { notificationCopy, type NotificationCopyKey } from "@/lib/admin-notifica
 import { createTabBadge, type TabBadgeController } from "@/lib/tab-badge";
 
 const PREF_KEY = "siwa-admin-notification-preferences";
-const ITEMS_KEY = "siwa-admin-notifications";
+const ITEMS_KEY = ADMIN_NOTIFICATION_ITEMS_KEY;
 const CATEGORIES: NotificationCategory[] = ["bookings", "money", "messages", "website"];
 
 function loadPreferences(): NotificationPreferences {
@@ -62,7 +66,16 @@ export function AdminNotifications() {
   }, [preferences]);
   useEffect(() => {
     setOpen(false);
+    // Opening a dashboard tab clears its sidebar badge (and only its own).
+    setItems((rows) => markNotificationsReadForRoute(rows, pathname));
   }, [pathname]);
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent(ADMIN_NOTIFICATION_COUNTS_EVENT, {
+        detail: unreadNotificationCountsByRoute(items),
+      }),
+    );
+  }, [items]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
