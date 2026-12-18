@@ -256,6 +256,24 @@ export function isDepositReservation(
  * completed refunds) reach the frozen deposit amount. Choosing deposit, or
  * paying only part of it, is not enough for the deposit-paid tab.
  */
+/**
+ * People still waiting to pay the deposit: a partial-deposit booking that
+ * is still operational (including a failed payment attempt they can retry)
+ * whose settled net receipts have not covered the frozen deposit yet.
+ * This is the exact complement of the deposit-paid tab for live bookings.
+ */
+export function isDepositAwaitingReservation(
+  reservation: Pick<Reservation, "price" | "ratePlanSnapshot" | "status">,
+  netPaidMinor: number,
+): boolean {
+  return (
+    isDepositReservation(reservation) &&
+    [...BLOCKING_STATUSES, "payment_failed" as const].includes(reservation.status) &&
+    Number.isSafeInteger(netPaidMinor) &&
+    netPaidMinor < reservation.price.depositMinor
+  );
+}
+
 export function isDepositPaidReservation(
   reservation: Pick<Reservation, "price" | "ratePlanSnapshot" | "status">,
   netPaidMinor: number,

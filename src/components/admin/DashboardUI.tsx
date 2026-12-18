@@ -223,7 +223,7 @@ export function Segmented<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: string; count?: number }[];
+  options: { value: T; label: string; count?: number; tone?: "attention" | "success" }[];
   label: string;
 }) {
   const { lang } = useI18n();
@@ -239,12 +239,36 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex min-h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors ${value === o.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+          className={`flex min-h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors ${
+            o.tone === "attention"
+              ? value === o.value
+                ? "bg-amber-500 font-semibold text-white shadow-sm dark:bg-amber-400 dark:text-amber-950"
+                : "bg-amber-500/15 font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/60 hover:bg-amber-500/25 dark:text-amber-300"
+              : o.tone === "success"
+                ? value === o.value
+                  ? "bg-emerald-600 font-semibold text-white shadow-sm dark:bg-emerald-500 dark:text-emerald-950"
+                  : "bg-emerald-500/15 font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/50 hover:bg-emerald-500/25 dark:text-emerald-300"
+                : value === o.value
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+          }`}
         >
           {o.label}
           {o.count !== undefined && (
             <span
-              className={`rounded-full px-1.5 text-[11px] tabular-nums ${value === o.value ? "bg-primary-foreground/20" : "bg-secondary"}`}
+              className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+                o.tone === "attention"
+                  ? value === o.value
+                    ? "bg-white/25 dark:bg-amber-950/20"
+                    : "bg-amber-500 text-white dark:text-amber-950"
+                  : o.tone === "success"
+                    ? value === o.value
+                      ? "bg-white/25 dark:bg-emerald-950/20"
+                      : "bg-emerald-600 text-white dark:text-emerald-950"
+                    : value === o.value
+                      ? "bg-primary-foreground/20"
+                      : "bg-secondary"
+              }`}
             >
               <bdi>{formatNumber(lang, o.count)}</bdi>
             </span>

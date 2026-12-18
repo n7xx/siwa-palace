@@ -140,6 +140,9 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Acompte payé",
   "adm.res.depositPending": "Acompte en attente",
   "adm.res.noDepositPaid": "Aucun acompte payé pour le moment",
+  "adm.res.awaitingDeposit": "Acompte en attente",
+  "adm.res.noAwaitingDeposit": "Personne en attente d’acompte",
+  "adm.res.depositStillDue": "Acompte restant dû",
   "bk.rate.roomDeposit": "Acompte de la chambre",
   "adm.rates.roomDepositHint":
     "Définissez un pourcentage d’acompte pour chaque chambre. Il s’affiche sur le site et est utilisé lors de la réservation.",
