@@ -77,6 +77,7 @@ import {
   apiVerifyTabPayment,
 } from "@/lib/api/contracts";
 import { clientSaveError, localizedSaveError, showSaveErrorToast } from "@/lib/save-errors";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({
@@ -693,9 +694,14 @@ function ReservationDetail({
     try {
       await apiSendTabPaymentLink(res.id, tabPaymentLink.trim(), resend);
       await refresh();
-      show(o("tabLinkSent"));
+      toast.success(o("tabLinkSent"), {
+        description: res.reference,
+        duration: 10_000,
+        closeButton: true,
+      });
     } catch {
       setTabError(o("tabLinkError"));
+      toast.error(o("tabLinkError"), { duration: 10_000, closeButton: true });
     } finally {
       busyRef.current = false;
       setBusy(false);

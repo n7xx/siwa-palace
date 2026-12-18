@@ -288,9 +288,24 @@ export function AdminNotifications() {
                 if (!notification) continue;
                 const duplicate = isDuplicateNotification(itemsRef.current, notification);
                 setItems((current) => mergeNotifications(current, [notification]));
-                if (duplicate) continue;
+                const isTabDelivery = notification.resource === "tab_payment_link_delivery";
+                if (duplicate && !isTabDelivery) continue;
                 const title = titleFor(notification);
-                toast(title, { description: copy(notification.category) });
+                if (isTabDelivery && notification.action === "failed") {
+                  toast.error(title, {
+                    description: copy("tabPaymentLink"),
+                    duration: 10_000,
+                    closeButton: true,
+                  });
+                } else if (isTabDelivery) {
+                  toast.success(title, {
+                    description: copy("tabPaymentLink"),
+                    duration: 10_000,
+                    closeButton: true,
+                  });
+                } else {
+                  toast(title, { description: copy(notification.category) });
+                }
                 void playSound(notification.category);
                 if (
                   preferencesRef.current.browser &&
