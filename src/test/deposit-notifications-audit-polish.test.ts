@@ -18,7 +18,8 @@ describe("deposit subtitle, notifications panel and audit filters", () => {
     const panel = read("../components/admin/AdminNotifications.tsx");
     expect(panel).toContain('event.key === "Escape"');
     expect(panel).toContain('document.addEventListener("pointerdown"');
-    expect(panel).toContain("rootRef.current.contains");
+    expect(panel).toContain("rootRef.current?.contains(target)");
+    expect(panel).toContain("panelRef.current?.contains(target)");
     expect(panel).toContain("useRouterState");
     expect(panel).toContain("}, [pathname]);");
   });
