@@ -499,6 +499,8 @@ function CategoryModal({
           <label className="text-sm">
             {bc("adm.inv.beds")}
             <input
+              autoComplete="off"
+              maxLength={200}
               className={inputCls}
               value={c.beds}
               onChange={(e) => setC({ ...c, beds: e.target.value })}
@@ -559,6 +561,8 @@ function RoomModal({
         <label className="block text-sm">
           {bc("adm.inv.label")}
           <input
+            autoComplete="off"
+            maxLength={120}
             className={inputCls}
             value={r.label}
             onChange={(e) => setR({ ...r, label: e.target.value })}
@@ -674,6 +678,8 @@ function BlockModal({
         <label className="block text-sm">
           {bc("adm.inv.reason")}
           <input
+            autoComplete="off"
+            maxLength={300}
             className={inputCls}
             value={b.reason}
             onChange={(e) => setB({ ...b, reason: e.target.value })}
