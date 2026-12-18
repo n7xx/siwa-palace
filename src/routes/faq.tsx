@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { ArrowUpRight, MessageCircle, Compass, CreditCard, Hotel } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
-import { PropertyFactsBar, PropertyPolicies } from "@/components/BookingProperty";
 import { FaqGroup } from "@/components/FaqGroup";
 import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 
@@ -27,7 +26,7 @@ export const Route = createFileRoute("/faq")({
       {
         name: "description",
         content:
-          "Answers about requesting a stay at Siwa Palace, payment, reaching Siwa Oasis and the best time to visit.",
+          "Answers about booking, payment, managing a reservation and current rooms and prices at Siwa Palace.",
       },
       ...pageSocialMetadata(
         "Frequently asked questions — Siwa Palace",
@@ -49,8 +48,8 @@ export const Route = createFileRoute("/faq")({
           [
             ["faq.q1", "faq.a1"],
             ["faq.q2", "faq.a2"],
-            ["faq.q3", "prac.arriveBody"],
-            ["faq.q4", "prac.seasonBody"],
+            ["faq.q3", "faq.a3"],
+            ["faq.q4", "faq.a4"],
             ["faq.q5", "faq.a5"],
           ] as [CopyKey, CopyKey][]
         ).map(([question, answer]) => ({
@@ -67,8 +66,8 @@ export const Route = createFileRoute("/faq")({
 const QA: [CopyKey, CopyKey][] = [
   ["faq.q1", "faq.a1"],
   ["faq.q2", "faq.a2"],
-  ["faq.q3", "prac.arriveBody"],
-  ["faq.q4", "prac.seasonBody"],
+  ["faq.q3", "faq.a3"],
+  ["faq.q4", "faq.a4"],
   ["faq.q5", "faq.a5"],
 ];
 
@@ -76,7 +75,7 @@ function FaqPage() {
   const c = useCopy();
   const { lang } = useI18n();
   const { data } = useStore();
-  const owner = data.faqs.filter((f) => f.status === "published");
+  const owner = data.faqs.filter((f) => f.status === "published" && !f.id.startsWith("listing-"));
   const photo = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const topics = [
     {
@@ -87,7 +86,7 @@ function FaqPage() {
     },
     {
       id: "faq-journey",
-      title: c("home.practicalTitle"),
+      title: c("contact.title"),
       icon: Compass,
       entries: QA.slice(2).map(([q, a]) => ({ id: q, question: c(q), answer: c(a) })),
     },
@@ -105,7 +104,6 @@ function FaqPage() {
   return (
     <PageShell>
       <PageIntro eyebrow={c("nav.faq")} title={c("faq.title")} />
-      <PropertyFactsBar />
       <section className="mx-auto grid max-w-7xl gap-12 px-5 py-14 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
         <aside className="min-w-0 lg:col-span-4">
           <div className="lg:sticky lg:top-36">
@@ -149,7 +147,6 @@ function FaqPage() {
           <FaqHelp />
         </div>
       </section>
-      <PropertyPolicies />
     </PageShell>
   );
 }

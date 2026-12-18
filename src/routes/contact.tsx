@@ -1,4 +1,3 @@
-import { PropertyFactsBar } from "@/components/BookingProperty";
 import {
   brandImageMetadata,
   breadcrumbJsonLd,
@@ -14,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { useInterfaceCopy } from "@/lib/interface-copy";
-import { useListingCopy, listingRecord } from "@/lib/booking-listing-copy";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -25,7 +23,7 @@ export const Route = createFileRoute("/contact")({
       {
         name: "description",
         content:
-          "Reach Siwa Palace Ecolodges Houses in Siwa Oasis through its official pages or prepare a stay request.",
+          "Contact Siwa Palace Ecolodges Houses in Siwa Oasis through the website form or linked social pages.",
       },
       ...pageSocialMetadata(
         "Contact Siwa Palace",
@@ -41,7 +39,6 @@ export const Route = createFileRoute("/contact")({
 function ContactPage() {
   const ui = useInterfaceCopy();
   const c = useCopy();
-  const l = useListingCopy();
   const ct = useStore().data.settings.contact;
   const hasDirect = !!(ct.phone || ct.email);
   return (
@@ -51,7 +48,6 @@ function ContactPage() {
         lead={c("contact.lead")}
         image={{ src: DEST.palms.src, srcSet: DEST.palms.srcSet, alt: c("img.palms") }}
       />
-      <PropertyFactsBar />
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
         {c("gal.illustrative")}
       </p>
@@ -61,14 +57,13 @@ function ContactPage() {
             <MapPin className="text-copper" aria-hidden />
             <h2 className="mt-4 font-display text-3xl">{c("contact.location")}</h2>
             <p className="mt-3 leading-relaxed text-muted-foreground">
-              {l("name")}
+              Siwa Palace
               <br />
-              {ct.address === listingRecord("address").en
-                ? l("address")
-                : ct.address || c("contact.locationBody")}
+              {ct.address && ct.address !== "Marsa Matrouh–Siwa Road, 51714 Siwa, Egypt"
+                ? ct.address
+                : c("contact.locationBody")}
             </p>
-            <p className="mt-3 text-sm text-muted-foreground">{l("distance")}</p>
-            {ct.mapUrl && (
+            {ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557") && (
               <Button asChild variant="link" className="mt-3 px-0">
                 <a href={ct.mapUrl} target="_blank" rel="noreferrer">
                   {c("contact.map")} <ArrowUpRight aria-hidden />

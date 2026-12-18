@@ -241,7 +241,7 @@ describe("SEO and AEO metadata", () => {
     const llms = await crawlerResponse(new Request("https://www.siwapalace.com/llms.txt"), {
       APP_ENV: "production",
     })?.text();
-    expect(llms).toContain("no payment is taken on the website");
+    expect(llms).toContain("card details are not entered on the website");
     expect(llms).toContain("https://siwapalace.com/destination");
   });
 });

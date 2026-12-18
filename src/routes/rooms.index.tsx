@@ -35,7 +35,7 @@ export const Route = createFileRoute("/rooms/")({
       {
         name: "description",
         content:
-          "Stay at Siwa Palace Ecolodges Houses in Siwa Oasis. Request your dates and the lodge confirms rooms, rates and availability.",
+          "See accommodation currently published by Siwa Palace Ecolodges Houses in Siwa Oasis.",
       },
       ...pageSocialMetadata(
         "Accommodation — Siwa Palace",

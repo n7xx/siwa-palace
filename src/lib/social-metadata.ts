@@ -112,7 +112,7 @@ export function lodgingJsonLd() {
         url: `${origin}/`,
         mainEntityOfPage: { "@id": `${origin}/#website` },
         description:
-          "An eco-lodge in Siwa Oasis, Egypt, with double and triple rooms, an outdoor pool and a hot spring bath. Stay requests are confirmed directly by the lodge.",
+          "Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt. Current rooms, prices and availability are shown on the booking pages.",
         address: {
           "@type": "PostalAddress",
           addressLocality: "Siwa Oasis",
@@ -120,10 +120,6 @@ export function lodgingJsonLd() {
           addressCountry: "EG",
         },
         sameAs: ["https://www.instagram.com/siwa_palace/", "https://www.facebook.com/siwapalace/"],
-        amenityFeature: [
-          { "@type": "LocationFeatureSpecification", name: "Outdoor pool" },
-          { "@type": "LocationFeatureSpecification", name: "Hot spring bath" },
-        ],
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
@@ -135,7 +131,7 @@ export function lodgingJsonLd() {
               "http://schema.org/MobileWebPlatform",
             ],
           },
-          result: { "@type": "LodgingReservation", name: "Stay request" },
+          result: { "@type": "LodgingReservation", name: "Reservation" },
         },
       },
     ],

@@ -4,12 +4,12 @@ export const reservationData = {
   sending: "Sending…",
   loading: "Loading availability…",
   requestNote:
-    "Your request is saved by the hotel and confirmed by our team. No payment is taken online.",
+    "Your reservation is saved with a reference and status. Card details are not entered on this website.",
   received: "Reservation request received",
   receivedNote:
     "The hotel team will review availability and confirm by email or phone. Keep your reference to view or cancel this request. We will reply to you within less than 30 minutes.",
   paymentNote:
-    "Your reservation is awaiting payment and is not confirmed yet. Our team will email a secure Tab payment link to your registered email address and add it to My Reservations. Please pay before the deadline shown. After we verify the payment in Tab, we will confirm your reservation. If the link does not arrive, contact the hotel. We will reply to you within less than 30 minutes.",
+    "If this reservation is Awaiting payment, it is not confirmed yet. Use only the payment instructions or Tab link sent by the hotel for this reference, pay before any deadline shown, and keep the receipt. The hotel updates the status after verifying the payment. If you have not received payment instructions, contact the hotel. We will reply to you within less than 30 minutes.",
   dueNow: "Requested before arrival",
   lookupPrompt: "Enter the email used for this booking to view it.",
   cancelled: "Your booking has been cancelled.",

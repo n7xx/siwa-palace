@@ -157,7 +157,7 @@ export const siteData = {
   "gal.awaiting": "Unterkunftsfotos stehen noch aus. Die Sammlung zeigt die Oase, nicht das Hotel.",
   "contact.formTitle": "Beginnen wir ein Gespräch",
   "contact.formNote":
-    "Senden Sie Ihre Nachricht an das Hotelteam. Wir antworten per E-Mail, meist innerhalb von ein bis zwei Tagen.",
+    "Senden Sie Ihre Nachricht an das Hotelteam. Sie wird für das Team gespeichert, und eine Antwort geht an die angegebene E-Mail-Adresse.",
   "contact.subject": "Betreff",
   "contact.message": "Ihre Nachricht",
   "contact.prepare": "Nachricht senden",
@@ -198,7 +198,8 @@ export const siteData = {
   "search.rooms": "Zimmer",
   "search.submit": "Prüfen & anfragen",
   "search.invalid": "Die Abreise muss nach der Anreise liegen.",
-  "search.note": "Verfügbarkeit und Preise bestätigt die Lodge direkt.",
+  "search.note":
+    "Zimmer, Preise und Verfügbarkeit stammen aus dem Buchungssystem des Hotels. Eine Reservierung ist nur bestätigt, wenn ihr Status Bestätigt lautet.",
   "home.introEyebrow": "Willkommen",
   "home.introTitle": "Eine Lodge in einer Oase wie keine andere",
   "home.introBody":
@@ -212,7 +213,7 @@ export const siteData = {
   "home.stayEyebrow": "Unterkunft",
   "home.stayTitle": "Bei uns wohnen",
   "home.stayBody":
-    "Nennen Sie Ihre Daten und die Gruppengröße. Die Lodge antwortet persönlich mit passenden Zimmern, aktuellen Preisen und Verfügbarkeit.",
+    "Wählen Sie Daten und Gäste, um aktuell buchbare Zimmer und Preise zu sehen, senden Sie dann eine Reservierung und verfolgen Sie ihren Status.",
   "home.stayCta": "Unterkunft ansehen",
   "home.storyEyebrow": "Aus dem Land gebaut",
   "home.storyTitle": "Die Kunst des Kershef",
@@ -259,12 +260,14 @@ export const siteData = {
     "Sonnenschutz, bequeme Schuhe, Badesachen für Quellen und Salzseen sowie Bargeld — Kartenzahlung ist begrenzt.",
   "stay.title": "Unterkunft",
   "stay.lead":
-    "Jeder Aufenthalt wird persönlich arrangiert. Nennen Sie Daten und Wünsche — die Lodge antwortet mit passenden Zimmern, Preisen und Verfügbarkeit.",
+    "Zimmer, Preise und Verfügbarkeit unten sind die aktuell im Buchungssystem veröffentlichten Optionen. Ihre Reservierungsdetails zeigen die geltenden Bedingungen.",
   "stay.roomsTitle": "Unsere Zimmer",
   "stay.howTitle": "So funktioniert die Buchung",
   "stay.how1": "Wählen Sie Daten, Gästezahl und Zimmerwunsch.",
-  "stay.how2": "Wir erstellen eine klare Zusammenfassung zum Senden an die Lodge.",
-  "stay.how3": "Die Lodge bestätigt direkt. Bis dahin wird nichts gebucht oder berechnet.",
+  "stay.how2":
+    "Prüfen Sie Zimmer, Preis, Storno- und Zahlungsbedingungen und geben Sie dann Ihre Daten ein.",
+  "stay.how3":
+    "Senden Sie die Reservierung und verfolgen Sie den Status. Ausstehend oder Zahlung ausstehend ist keine Bestätigung; Bestätigt bedeutet, dass der Aufenthalt bestätigt ist.",
   "stay.sleeps": "Für",
   "stay.from": "Ab",
   "stay.perNight": "pro Nacht",
@@ -336,8 +339,8 @@ export const siteData = {
     "Unser Name, die Palmen und das Haus in unserem Logo und unser Zuhause gehören zu Siwa — zu seinen Palmgärten, seiner Lehmbautradition und seiner langen Geschichte der Gastfreundschaft für Reisende, die die Wüste durchquerten.",
   "contact.title": "Kontakt",
   "contact.lead":
-    "Am schnellsten erreichen Sie Siwa Palace über die offiziellen Seiten oder mit einer Aufenthaltsanfrage.",
-  "contact.official": "Offizielle Seiten",
+    "Nutzen Sie das Formular oder die unten verlinkten Social-Media-Seiten. Für eine bestehende Reservierung nutzen Sie Buchung verwalten mit Referenz und E-Mail.",
+  "contact.official": "Social-Media-Seiten",
   "contact.direct": "Direkter Kontakt",
   "contact.phone": "Telefon",
   "contact.email": "E-Mail",
@@ -346,17 +349,21 @@ export const siteData = {
   "contact.location": "Lage",
   "contact.locationBody": "Oase Siwa, Gouvernement Matruh, Ägypten",
   "faq.title": "Häufige Fragen",
-  "faq.q1": "Kann ich hier sofort buchen?",
+  "faq.q1": "Wie funktioniert die Buchung auf dieser Website?",
   "faq.a1":
-    "Nein. Die Website hilft beim Vorbereiten einer Anfrage; die Lodge bestätigt Verfügbarkeit und Preise direkt.",
-  "faq.q2": "Zahle ich online?",
+    "Wählen Sie Daten und Gäste, ein verfügbares Zimmer und einen Tarif und senden Sie Ihre Daten. Das System speichert die Reservierung und zeigt Referenz und Status. Ausstehend oder Zahlung ausstehend ist keine Bestätigung; Bestätigt bedeutet, dass der Aufenthalt bestätigt ist.",
+  "faq.q2": "Wie bezahle ich?",
   "faq.a2":
-    "Auf dieser Website wird nichts bezahlt. Zahlungsbedingungen vereinbaren Sie bei der Bestätigung mit der Lodge.",
-  "faq.q3": "Wie komme ich nach Siwa?",
-  "faq.q4": "Wann ist die beste Reisezeit?",
+    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel Anweisungen oder einen Link; nutzen Sie nur einen Link vom Hotel und bewahren Sie Ihre Referenz auf. Der Status wird nach Prüfung der Zahlung durch das Hotel aktualisiert.",
+  "faq.q3": "Wie sehe oder storniere ich meine Reservierung?",
+  "faq.a3":
+    "Öffnen Sie Buchung verwalten und geben Sie Referenz und die bei der Buchung verwendete E-Mail ein. Dort sehen Sie Status und Details. Stornierung ist nur möglich, wenn diese Seite sie für Ihre Reservierung und zu den gezeigten Bedingungen anbietet.",
+  "faq.q4": "Wo sehe ich aktuelle Zimmer, Preise und Bedingungen?",
+  "faq.a4":
+    "Die Buchungsseiten zeigen die aktuell vom Hotel veröffentlichten Zimmer, Preise und Bedingungen. Ist kein Zimmer offen oder passend, kontaktieren Sie das Hotel. Nicht gezeigte Ausstattung oder Bedingungen werden hier nicht versprochen; fragen Sie vor der Buchung, wenn es wichtig ist.",
   "faq.q5": "Zeigen die Oasenbilder die Lodge?",
   "faq.a5":
-    "Mit „Oase Siwa“ markierte Bilder illustrieren das Reiseziel und zeigen nicht Siwa Palace. Bilder der Lodge sind entsprechend gekennzeichnet.",
+    "Mit Siwa-Oase markierte Bilder illustrieren das Reiseziel und zeigen nicht Siwa Palace. Eigentümerfotos werden gezeigt, wenn sie hochgeladen und als Objektfotos gekennzeichnet sind.",
   "faq.more": "Mehr von der Lodge",
   "footer.tagline": "Ecolodges in der Oase Siwa, Ägypten.",
   "footer.imagery": "Mit „Oase Siwa“ markierte Bilder illustrieren das Ziel, nicht die Unterkunft.",
@@ -364,6 +371,8 @@ export const siteData = {
   "footer.follow": "Folgen",
   "footer.owner": "Eigentümerbereich",
   "footer.rights": "Alle Rechte vorbehalten.",
+  "footer.privacy": "Datenschutzerklärung",
+  "footer.terms": "Aufenthaltsbedingungen",
   "footer.developedBy": "Mit Liebe und Leidenschaft gestaltet von",
   "common.language": "Sprache",
   "common.currency": "Währung",
@@ -1108,12 +1117,12 @@ export const reservationData = {
   sending: "Wird gesendet…",
   loading: "Verfügbarkeit wird geladen…",
   requestNote:
-    "Ihre Anfrage wird vom Hotel gespeichert und von unserem Team bestätigt. Keine Online-Zahlung.",
+    "Ihre Reservierung wird mit Referenz und Status gespeichert. Kartendaten werden auf dieser Website nicht eingegeben.",
   received: "Reservierungsanfrage erhalten",
   receivedNote:
     "Das Team prüft die Verfügbarkeit und bestätigt per E-Mail oder Telefon. Bewahren Sie Ihre Referenz auf. Wir antworten Ihnen in weniger als 30 Minuten.",
   paymentNote:
-    "Ihre Reservierung wartet auf die Zahlung und ist noch nicht bestätigt. Unser Team sendet einen sicheren Tab-Zahlungslink an Ihre registrierte E-Mail-Adresse und fügt ihn unter Meine Reservierungen hinzu. Bitte zahlen Sie vor der angegebenen Frist. Nach Prüfung der Zahlung in Tab bestätigen wir Ihre Reservierung. Falls der Link nicht ankommt, kontaktieren Sie das Hotel. Wir antworten Ihnen in weniger als 30 Minuten.",
+    "Lautet der Status Zahlung ausstehend, ist die Reservierung noch nicht bestätigt. Nutzen Sie nur Anweisungen oder Link, die das Hotel für diese Referenz sendet, zahlen Sie vor einer angegebenen Frist und bewahren Sie den Beleg auf. Das Hotel aktualisiert den Status nach Prüfung. Ohne Anweisungen kontaktieren Sie das Hotel. Wir antworten in weniger als 30 Minuten.",
   dueNow: "Vor Anreise fällig",
   lookupPrompt: "Geben Sie die E-Mail der Buchung ein, um sie anzuzeigen.",
   cancelled: "Ihre Buchung wurde storniert.",
