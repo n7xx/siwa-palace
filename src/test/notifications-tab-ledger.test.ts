@@ -2,10 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
+  groupNotifications,
+  isDuplicateNotification,
   mergeNotifications,
   notificationCategory,
   notificationTone,
   shouldNotify,
+  unreadNotificationCount,
 } from "@/lib/admin-notifications";
 import { notificationCopy } from "@/lib/admin-notification-copy";
 import { tabLedgerCopy } from "@/lib/tab-ledger-copy";
@@ -57,6 +60,41 @@ describe("admin notifications", () => {
       now,
     )!;
     expect(mergeNotifications([item], [item])).toHaveLength(1);
+  });
+
+  it("collapses duplicate bursts and groups stored generic history", () => {
+    const first = shouldNotify(
+      event("reservations", "10", "2026-12-18T09:59:00Z"),
+      DEFAULT_NOTIFICATION_PREFERENCES,
+      new Set(),
+      now,
+    )!;
+    const duplicate = { ...first, id: "11", at: "2026-12-18T09:59:30Z" };
+    const older = { ...first, id: "9", at: "2026-12-18T08:00:00Z", read: true };
+    expect(isDuplicateNotification([first], duplicate)).toBe(true);
+    const merged = mergeNotifications([first], [duplicate]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.count).toBe(2);
+    expect(unreadNotificationCount(merged)).toBe(2);
+    const groups = groupNotifications([older, first, duplicate]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.count).toBe(3);
+    expect(groups[0]!.unreadCount).toBe(2);
+    expect(groups[0]!.latest.id).toBe("11");
+  });
+  it("keeps the panel inside the viewport with clear responsive actions", () => {
+    const bell = readFileSync("src/components/admin/AdminNotifications.tsx", "utf8");
+    expect(bell).toContain("fixed inset-x-2");
+    expect(bell).toContain("max-h-[calc(100dvh-5rem)]");
+    expect(bell).toContain("sm:w-[26rem]");
+    expect(bell).toContain("groupNotifications(items)");
+    expect(bell).toContain('copy("markAllRead")');
+    expect(bell).toContain('copy("clear")');
+    expect(bell).toContain('copy("dismiss")');
+    expect(bell).toContain("settingsOpen");
+    expect(bell).toContain('timeZone: "Africa/Cairo"');
+    expect(bell).not.toContain("absolute end-0 top-12");
+    expect(bell).not.toContain("max-h-72");
   });
   it("uses distinct sound patterns and localized copy", () => {
     expect(notificationTone("money")).not.toEqual(notificationTone("bookings"));

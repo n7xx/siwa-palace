@@ -23,7 +23,26 @@ export type NotificationCopyKey =
   | "websiteUpdated"
   | "open"
   | "settings"
-  | "unread";
+  | "unread"
+  | "close"
+  | "dismiss"
+  | "today"
+  | "yesterday"
+  | "updates"
+  | "reservations"
+  | "payments"
+  | "tabReceipts"
+  | "contactMessages"
+  | "emailOutbox"
+  | "rooms"
+  | "rates"
+  | "inventory"
+  | "gallery"
+  | "content"
+  | "users"
+  | "storage"
+  | "holds"
+  | "system";
 
 const en: Record<NotificationCopyKey, string> = {
   title: "Notifications",
@@ -49,6 +68,25 @@ const en: Record<NotificationCopyKey, string> = {
   open: "Open",
   settings: "Notification settings",
   unread: "unread notifications",
+  close: "Close notifications",
+  dismiss: "Dismiss notification",
+  today: "Today",
+  yesterday: "Yesterday",
+  updates: "updates",
+  reservations: "Reservations",
+  payments: "Payments",
+  tabReceipts: "Tab receipts",
+  contactMessages: "Contact messages",
+  emailOutbox: "Email delivery",
+  rooms: "Rooms",
+  rates: "Rates and policies",
+  inventory: "Inventory",
+  gallery: "Gallery",
+  content: "Website content",
+  users: "Team and users",
+  storage: "Media files",
+  holds: "Booking holds",
+  system: "System",
 };
 
 const ar: Record<NotificationCopyKey, string> = {
@@ -75,6 +113,25 @@ const ar: Record<NotificationCopyKey, string> = {
   open: "فتح",
   settings: "إعدادات الإشعارات",
   unread: "إشعارات غير مقروءة",
+  close: "إغلاق الإشعارات",
+  dismiss: "إخفاء الإشعار",
+  today: "النهارده",
+  yesterday: "امبارح",
+  updates: "تحديثات",
+  reservations: "الحجوزات",
+  payments: "المدفوعات",
+  tabReceipts: "إيصالات Tab",
+  contactMessages: "رسائل التواصل",
+  emailOutbox: "تسليم الإيميلات",
+  rooms: "الغرف",
+  rates: "الأسعار والسياسات",
+  inventory: "المخزون والتوفر",
+  gallery: "الجاليري",
+  content: "محتوى الويبسايت",
+  users: "الفريق والمستخدمين",
+  storage: "ملفات الميديا",
+  holds: "حجوزات مؤقتة",
+  system: "النظام",
 };
 
 const fr = {
@@ -102,6 +159,11 @@ const fr = {
   open: "Ouvrir",
   settings: "Paramètres de notification",
   unread: "notifications non lues",
+  close: "Fermer les notifications",
+  dismiss: "Masquer la notification",
+  today: "Aujourd’hui",
+  yesterday: "Hier",
+  updates: "mises à jour",
 };
 const de = {
   ...en,
@@ -128,6 +190,11 @@ const de = {
   open: "Öffnen",
   settings: "Benachrichtigungseinstellungen",
   unread: "ungelesene Benachrichtigungen",
+  close: "Benachrichtigungen schließen",
+  dismiss: "Benachrichtigung ausblenden",
+  today: "Heute",
+  yesterday: "Gestern",
+  updates: "Aktualisierungen",
 };
 const it = {
   ...en,
@@ -154,6 +221,11 @@ const it = {
   open: "Apri",
   settings: "Impostazioni notifiche",
   unread: "notifiche non lette",
+  close: "Chiudi notifiche",
+  dismiss: "Nascondi notifica",
+  today: "Oggi",
+  yesterday: "Ieri",
+  updates: "aggiornamenti",
 };
 const es = {
   ...en,
@@ -180,6 +252,11 @@ const es = {
   open: "Abrir",
   settings: "Ajustes de notificaciones",
   unread: "notificaciones no leídas",
+  close: "Cerrar notificaciones",
+  dismiss: "Ocultar notificación",
+  today: "Hoy",
+  yesterday: "Ayer",
+  updates: "actualizaciones",
 };
 const ru = {
   ...en,
@@ -206,6 +283,11 @@ const ru = {
   open: "Открыть",
   settings: "Настройки уведомлений",
   unread: "непрочитанных уведомлений",
+  close: "Закрыть уведомления",
+  dismiss: "Скрыть уведомление",
+  today: "Сегодня",
+  yesterday: "Вчера",
+  updates: "обновлений",
 };
 
 const COPY: Record<Lang, Record<NotificationCopyKey, string>> = { en, ar, fr, de, it, es, ru };
