@@ -125,6 +125,7 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     beds: str(row, "beds"),
     amenities: strArray(row, "amenities"),
     photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+    depositPercent: num(row, "deposit_percent"),
     active: true,
   };
 }

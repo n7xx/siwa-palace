@@ -15,12 +15,7 @@ import { Button } from "@/components/ui/button";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { BedDouble, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { useStore } from "@/lib/store-context";
-import {
-  ListedRoomCard,
-  PropertyFacilities,
-  PropertyFactsBar,
-  PropertyPolicies,
-} from "@/components/BookingProperty";
+import { ListedRoomCard } from "@/components/BookingProperty";
 import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { useI18n } from "@/lib/i18n";
@@ -73,7 +68,6 @@ function StayPage() {
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
-      <PropertyFactsBar />
 
       {rooms.length === 0 && (
         <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
@@ -170,8 +164,6 @@ function StayPage() {
         </section>
       )}
 
-      <PropertyFacilities />
-      <PropertyPolicies />
       {samples.length > 0 && (
         <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
           <h2 className="font-display text-3xl">{l("sampleRooms")}</h2>

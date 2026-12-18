@@ -34,6 +34,7 @@ export const DEFAULT_MAINTENANCE_CONFIG: MaintenanceConfig = {
   enabled: false,
   intervalMs: 21_600_000,
   domainEventRetentionDays: 30,
+  auditRetentionDays: 2555,
   domainEventBatchSize: 1000,
   domainEventMaxBatchesPerTick: 10,
   storageSweepEnabled: true,
@@ -48,6 +49,7 @@ export interface MaintenanceTickSummary {
   /** True when a tick was already in flight in this process. */
   skippedOverlap: boolean;
   domainEventsPruned: number;
+  auditEventsPruned: number;
   paymentDeadlinesExpired: number;
   domainEventBatches: number;
   /** True when the batch cap was hit with a full final batch. */
@@ -72,6 +74,7 @@ export interface MaintenanceStatus {
   running: boolean;
   intervalMs: number;
   domainEventRetentionDays: number;
+  auditRetentionDays: number;
   domainEventBatchSize: number;
   domainEventMaxBatchesPerTick: number;
   storageSweepEnabled: boolean;
@@ -120,6 +123,7 @@ export class MaintenanceWorker {
       running: this.running,
       intervalMs: this.config.intervalMs,
       domainEventRetentionDays: this.config.domainEventRetentionDays,
+      auditRetentionDays: this.config.auditRetentionDays,
       domainEventBatchSize: this.config.domainEventBatchSize,
       domainEventMaxBatchesPerTick: this.config.domainEventMaxBatchesPerTick,
       storageSweepEnabled: this.config.storageSweepEnabled,
@@ -169,6 +173,7 @@ export class MaintenanceWorker {
       skippedLocked: false,
       skippedOverlap: false,
       domainEventsPruned: 0,
+      auditEventsPruned: 0,
       paymentDeadlinesExpired: 0,
       domainEventBatches: 0,
       domainEventPruneTruncated: false,
@@ -216,6 +221,7 @@ export class MaintenanceWorker {
       summary.ran = true;
       await this.expirePaymentDeadlines(summary);
       await this.pruneDomainEvents(summary);
+      await this.pruneAuditEvents(summary);
       await this.runStorageSweep(summary);
       await this.writeAudit(summary);
       return summary;
@@ -263,6 +269,21 @@ export class MaintenanceWorker {
     }
   }
 
+  private async pruneAuditEvents(summary: MaintenanceTickSummary): Promise<void> {
+    try {
+      for (let batch = 0; batch < this.config.domainEventMaxBatchesPerTick; batch += 1) {
+        const result = await this.pool.query<{ pruned: number }>(
+          `SELECT prune_audit_events($1,$2) AS pruned`,
+          [this.config.auditRetentionDays, this.config.domainEventBatchSize],
+        );
+        const pruned = Number(result.rows[0]?.pruned ?? 0);
+        summary.auditEventsPruned += pruned;
+        if (pruned < this.config.domainEventBatchSize) return;
+      }
+    } catch (error) {
+      summary.errors.push({ section: "prune", code: errorCode(error) });
+    }
+  }
   private async runStorageSweep(summary: MaintenanceTickSummary): Promise<void> {
     if (!this.config.storageSweepEnabled) return;
     // Dry-run unless the pre-existing deletion master switch is on;
@@ -292,6 +313,8 @@ export class MaintenanceWorker {
     try {
       await audit(this.pool, MAINTENANCE_ACTOR, "maintenance.tick_completed", null, {
         domainEventsPruned: summary.domainEventsPruned,
+        auditEventsPruned: summary.auditEventsPruned,
+        auditRetentionDays: this.config.auditRetentionDays,
         paymentDeadlinesExpired: summary.paymentDeadlinesExpired,
         domainEventBatches: summary.domainEventBatches,
         domainEventPruneTruncated: summary.domainEventPruneTruncated,

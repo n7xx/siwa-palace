@@ -56,6 +56,7 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
         snapshot["payment"] === "deposit" || snapshot["payment"] === "full_prepay"
           ? snapshot["payment"]
           : "pay_at_property",
+      depositPercent: num(snapshot, "depositPercent"),
     },
     createdAt: str(row, "created_at"),
     updatedAt: str(row, "updated_at"),
@@ -113,6 +114,7 @@ export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string)
           snapshot["payment"] === "deposit" || snapshot["payment"] === "full_prepay"
             ? snapshot["payment"]
             : ("pay_at_property" as const),
+        depositPercent: num(snapshot, "depositPercent"),
       };
     })(),
     createdAt: row.created_at,

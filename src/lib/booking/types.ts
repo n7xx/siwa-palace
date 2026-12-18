@@ -11,6 +11,8 @@ export interface RoomCategory {
   beds: string;
   amenities: string[];
   photos: string[];
+  /** Room-level deposit percentage (0-100); authoritative for deposit rate plans. */
+  depositPercent?: number;
   active: boolean;
   sample?: boolean;
 }
@@ -119,7 +121,12 @@ export interface Reservation {
   status: ReservationStatus;
   /** Frozen at creation: later rate edits never change existing reservations. */
   price: PriceBreakdown;
-  ratePlanSnapshot: { name: L7; cancellation: CancellationKind; payment: PaymentKind };
+  ratePlanSnapshot: {
+    name: L7;
+    cancellation: CancellationKind;
+    payment: PaymentKind;
+    depositPercent?: number;
+  };
   createdAt: string;
   updatedAt: string;
   /** Internal staff notes — never shown to guests. */

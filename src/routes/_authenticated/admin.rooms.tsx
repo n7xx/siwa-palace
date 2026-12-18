@@ -54,6 +54,7 @@ function newRoom(): Room {
     capacity: 2,
     inventory: 1,
     baseRateUSD: 0,
+    depositPercent: 0,
     amenities: [],
     images: [],
     active: true,
@@ -141,6 +142,13 @@ function AdminRooms() {
     }
     if (!Number.isFinite(editing.baseRateUSD) || editing.baseRateUSD < 0) {
       local["baseRateUSD"] = fieldError("baseRateUSD");
+    }
+    if (
+      !Number.isFinite(editing.depositPercent ?? 0) ||
+      (editing.depositPercent ?? 0) < 0 ||
+      (editing.depositPercent ?? 0) > 100
+    ) {
+      local["depositPercent"] = fieldError("depositPercent");
     }
     if (Object.keys(local).length) {
       setFieldErrors(local);
@@ -316,6 +324,10 @@ function AdminRooms() {
                     </dd>
                   </div>
                   <div className="rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{t("admin.depositPercent")}</dt>
+                    <dd className="mt-0.5 font-medium tabular-nums">{r.depositPercent ?? 0}%</dd>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 px-3 py-2">
                     <dt className="text-xs text-muted-foreground">{t("admin.capacity")}</dt>
                     <dd className="mt-0.5 font-medium tabular-nums">{r.capacity}</dd>
                   </div>
@@ -430,6 +442,11 @@ function AdminRooms() {
                     <td className="px-3 py-3 text-center tabular-nums">{r.inventory}</td>
                     <td dir="ltr" className="px-3 py-3 text-start tabular-nums">
                       {price(r.baseRateUSD * 100)}
+                      {(r.depositPercent ?? 0) > 0 && (
+                        <span className="mt-1 block text-xs font-medium text-copper">
+                          {t("booking.deposit")}: {r.depositPercent}%
+                        </span>
+                      )}
                     </td>
                     {hasRange && (
                       <td className="px-3 py-3 text-center tabular-nums">
@@ -524,7 +541,7 @@ function AdminRooms() {
             />
             <div
               data-testid="edit-room-numeric-fields"
-              className="grid grid-cols-1 items-stretch gap-3 rounded-2xl border border-border bg-card/40 p-3 min-[480px]:grid-cols-2 sm:gap-4 sm:p-4 lg:grid-cols-4"
+              className="grid grid-cols-1 items-stretch gap-3 rounded-2xl border border-border bg-card/40 p-3 min-[480px]:grid-cols-2 sm:gap-4 sm:p-4 lg:grid-cols-5"
             >
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
                 <span className="flex min-h-10 items-end leading-snug">{t("admin.category")}</span>
@@ -585,6 +602,29 @@ function AdminRooms() {
                   aria-describedby={fieldErrors["baseRateUSD"] ? "room-rate-error" : undefined}
                 />
                 <FieldError id="room-rate-error" message={fieldErrors["baseRateUSD"]} />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                <span className="flex min-h-10 items-end leading-snug">
+                  {t("admin.depositPercent")}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  inputMode="decimal"
+                  dir="ltr"
+                  className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
+                  value={editing.depositPercent ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, depositPercent: Number(e.target.value) })
+                  }
+                  aria-invalid={fieldErrors["depositPercent"] ? true : undefined}
+                  aria-describedby={
+                    fieldErrors["depositPercent"] ? "room-deposit-error" : undefined
+                  }
+                />
+                <FieldError id="room-deposit-error" message={fieldErrors["depositPercent"]} />
               </label>
             </div>
             <label className="block rounded-xl border border-border bg-card/40 p-3 text-sm font-medium sm:p-4">

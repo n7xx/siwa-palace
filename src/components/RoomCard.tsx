@@ -6,6 +6,7 @@ import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { formatMoney } from "@/lib/currency";
 import { useCopy } from "@/lib/site-copy";
+import { useBc } from "@/lib/booking/copy";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +14,7 @@ export function RoomCard({ room }: { room: Room }) {
   const ui = useInterfaceCopy();
   const { lang } = useI18n();
   const c = useCopy();
+  const bc = useBc();
   const { data } = useStore();
   const img = room.images.find((i) => i.url && !i.isPlaceholder);
   const reference = roomReferencePhotos(room.category)[0];
@@ -76,6 +78,11 @@ export function RoomCard({ room }: { room: Room }) {
             </p>
           ) : (
             <p className="mb-4 text-sm text-muted-foreground">{c("search.note")}</p>
+          )}
+          {(room.depositPercent ?? 0) > 0 && (
+            <p className="mb-4 inline-flex rounded-full bg-copper/10 px-3 py-1.5 text-sm font-medium text-copper">
+              {bc("bk.rate.roomDeposit")}: {room.depositPercent}%
+            </p>
           )}
           <Button asChild variant="hospitality" className="h-12 w-full">
             <Link to="/book" search={{ roomId: room.id }}>

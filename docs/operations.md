@@ -169,3 +169,9 @@ tool.
   a documented NO-GO; the manual Tab Semi Auto staff flow is deployed
   but not activated, and the official inquiry draft to Tab is unsent,
   awaiting the owner. Apple sign-in stays stopped by owner decision.
+
+## Source exposure and edge 502 page
+
+Production browser bundles are minified, source maps are disabled, direct `.map` probes return a generic 404, and implementation/source-map response headers are stripped. Browser-delivered HTML, CSS, and JavaScript cannot be made invisible in DevTools; therefore no secret, credential, private endpoint, or authorization decision may live in client code. Security depends on server-side authorization and keeping secrets server-side, not on hiding downloaded code.
+
+`public/502.html` is the self-contained Siwan/Amazigh error page. The app serves the same design for SSR failures. If the whole web container is unavailable, Traefik/Dokploy must be configured at the edge to use this static page for 502/503/504; application code cannot respond while its container is down.

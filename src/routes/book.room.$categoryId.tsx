@@ -5,7 +5,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { categoryAvailability, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
+import {
+  categoryAvailability,
+  effectiveDepositPercent,
+  nightsBetween,
+  pruneHolds,
+  quote,
+} from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
@@ -144,7 +150,7 @@ function RatePage() {
                             ? bc("bk.rate.payAtProperty")
                             : plan.payment === "full_prepay"
                               ? bc("bk.rate.fullPrepay")
-                              : `${plan.depositPercent}% ${bc("bk.rate.deposit")}`}
+                              : `${effectiveDepositPercent(cat, plan)}% ${bc("bk.rate.deposit")}`}
                         </span>
                       </div>
                     </div>
@@ -154,9 +160,14 @@ function RatePage() {
                         {price(plan.nightlyRateMinor)} {bc("bk.results.perNight")}
                       </p>
                       {p.depositMinor > 0 && (
-                        <p className="mt-1 text-xs text-copper">
-                          {bc("bk.review.deposit")}: {price(p.depositMinor)}
-                        </p>
+                        <>
+                          <p className="mt-1 text-sm font-medium text-copper">
+                            {bc("bk.review.deposit")}: {price(p.depositMinor)}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {bc("bk.review.balance")}: {price(p.balanceMinor)}
+                          </p>
+                        </>
                       )}
                     </div>
                   </div>

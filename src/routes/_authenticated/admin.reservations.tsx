@@ -11,7 +11,13 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { assignRoom, canTransition, todayISO, TRANSITIONS } from "@/lib/booking/engine";
+import {
+  assignRoom,
+  canTransition,
+  isDepositReservation,
+  todayISO,
+  TRANSITIONS,
+} from "@/lib/booking/engine";
 import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
@@ -117,7 +123,9 @@ function ReservationsPage() {
   const list = useMemo(
     () =>
       data.reservations
-        .filter((r) => !status || r.status === status)
+        .filter((r) =>
+          status === "deposits" ? isDepositReservation(r) : !status || r.status === status,
+        )
         .filter((r) => {
           const needle = q.trim().toLowerCase();
           return (
@@ -185,8 +193,10 @@ function ReservationsPage() {
   const bookedValue = data.reservations
     .filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status))
     .reduce((sum, r) => sum + r.price.totalMinor, 0);
+  const depositCount = data.reservations.filter(isDepositReservation).length;
   const tabs = [
     { value: "", label: bc("adm.res.all"), count: data.reservations.length },
+    { value: "deposits", label: bc("adm.res.deposits"), count: depositCount },
     ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({
       value: st,
       label: bc(`bk.status.${st}`),
@@ -366,6 +376,26 @@ function ReservationsPage() {
                       <bdi className="whitespace-nowrap tabular-nums">
                         {price(r.price.totalMinor)}
                       </bdi>
+                      {isDepositReservation(r) &&
+                        (() => {
+                          const paid = reservationFinance(data, r).net;
+                          const depositPaid = paid >= r.price.depositMinor;
+                          return (
+                            <span className="mt-1 block text-xs font-medium text-copper">
+                              {bc("bk.review.deposit")}
+                              {r.ratePlanSnapshot.depositPercent
+                                ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
+                                : ""}
+                              : {price(r.price.depositMinor)}
+                              <span className="block text-muted-foreground">
+                                {bc(depositPaid ? "adm.res.depositPaid" : "adm.res.depositPending")}
+                                {" · "}
+                                {bc("bk.review.balance")}:{" "}
+                                {price(Math.max(0, r.price.totalMinor - paid))}
+                              </span>
+                            </span>
+                          );
+                        })()}
                     </td>
                   </tr>
                 ))}

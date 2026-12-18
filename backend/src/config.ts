@@ -74,6 +74,7 @@ export interface MaintenanceConfig {
   intervalMs: number;
   /** Days a domain_events row is kept for SSE replay before pruning. */
   domainEventRetentionDays: number;
+  auditRetentionDays: number;
   /** Maximum domain_events rows deleted per prune batch. */
   domainEventBatchSize: number;
   /** Maximum prune batches per tick, so one tick's work stays bounded. */
@@ -347,6 +348,7 @@ function maintenanceConfig(env: NodeJS.ProcessEnv): MaintenanceConfig {
       7,
       3650,
     ),
+    auditRetentionDays: boundedInteger(env, "MAINTENANCE_AUDIT_RETENTION_DAYS", 2555, 365, 3650),
     domainEventBatchSize: boundedInteger(
       env,
       "MAINTENANCE_DOMAIN_EVENT_BATCH_SIZE",

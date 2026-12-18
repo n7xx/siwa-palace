@@ -99,6 +99,7 @@ export const mapApiCategory = (row: Row): RoomCategory => ({
   beds: str(row, "beds"),
   amenities: strArray(row, "amenities"),
   photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+  depositPercent: num(row, "deposit_percent"),
   active: row["active"] !== false,
 });
 
@@ -237,6 +238,7 @@ const categoryBody = (c: RoomCategory, sortOrder: number): Row => ({
   amenities: c.amenities,
   // Category photos must be https or storage:// refs (backend mediaRef).
   photos: c.photos.filter((url) => url.startsWith("https://") || url.startsWith("storage://")),
+  depositPercent: c.depositPercent ?? 0,
   active: c.active,
   sortOrder,
 });

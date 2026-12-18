@@ -17,6 +17,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       capacity: c.maxOccupancy,
       inventory: booking.rooms.filter((r) => r.categoryId === c.id && r.active).length,
       baseRateUSD: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
+      depositPercent: c.depositPercent ?? 0,
       amenities: c.amenities,
       images: c.photos.map((url, i) => {
         const media = classifyPersistedMedia(url, false);
@@ -83,6 +84,7 @@ export function applySiteChanges(
         beds: current?.beds ?? "",
         amenities: room.amenities,
         photos: room.images.filter((i) => i.url).map((i) => i.url),
+        depositPercent: room.depositPercent ?? current?.depositPercent ?? 0,
         active: room.active,
         sample: room.sample ?? false,
       };

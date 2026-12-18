@@ -1,4 +1,4 @@
--- 0014: USD-only operational money.
+-- 0016: USD-only operational money.
 --
 -- Prices, reservations, holds and payments were stored in EGP minor units
 -- (payments could also be recorded in USD/EUR/GBP with a frozen EGP base).

@@ -8,6 +8,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
+import { useBc } from "@/lib/booking/copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ function RoomDetail() {
   const l = useListingCopy();
   const { roomId } = Route.useParams();
   const c = useCopy();
+  const bc = useBc();
   const { lang } = useI18n();
   const { data } = useStore();
   const room = data.rooms.find((r) => r.id === roomId && r.active);
@@ -241,6 +243,11 @@ function RoomDetail() {
                   <span className="text-muted-foreground"> {c("stay.perNight")}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{c("stay.rateNote")}</p>
+                {(room.depositPercent ?? 0) > 0 && (
+                  <p className="mt-3 inline-flex rounded-full bg-copper/10 px-3 py-1.5 text-sm font-medium text-copper">
+                    {bc("bk.rate.roomDeposit")}: {room.depositPercent}%
+                  </p>
+                )}
               </div>
             )}
             <RoomAvailabilityCalendar categoryId={room.id} />
