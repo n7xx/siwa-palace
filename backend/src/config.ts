@@ -111,6 +111,8 @@ export interface BackendConfig {
   google?: SocialProviderConfig;
   apple?: SocialProviderConfig;
   bootstrapTokenSha256?: string;
+  /** Staging-only dashboard login hash; never set in production. */
+  stagingAccessPasswordSha256?: string;
   /** Private filesystem root for storage binaries (never web-served directly). */
   storageRoot?: string;
   /** Optional dedicated HMAC key for signed storage URLs (32+ chars). */
@@ -433,6 +435,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   if (bootstrapTokenSha256 && !/^[0-9a-f]{64}$/.test(bootstrapTokenSha256)) {
     throw new Error("BOOTSTRAP_TOKEN_SHA256 must be a SHA-256 hex digest");
   }
+  const stagingAccessPasswordSha256 =
+    env.STAGING_ACCESS_PASSWORD_SHA256?.trim().toLowerCase() || undefined;
+  if (stagingAccessPasswordSha256 && !/^[0-9a-f]{64}$/.test(stagingAccessPasswordSha256)) {
+    throw new Error("STAGING_ACCESS_PASSWORD_SHA256 must be a SHA-256 hex digest");
+  }
+  if (stagingAccessPasswordSha256 && appEnv !== "staging") {
+    throw new Error("STAGING_ACCESS_PASSWORD_SHA256 is only allowed when APP_ENV=staging");
+  }
   // DB role separation: the API process must connect as the DML-only
   // siwa_runtime role in production, never as migrator/backup/superuser.
   if (nodeEnv === "production") {
@@ -491,6 +501,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
     ...(google ? { google } : {}),
     ...(apple ? { apple } : {}),
     ...(bootstrapTokenSha256 ? { bootstrapTokenSha256 } : {}),
+    ...(stagingAccessPasswordSha256 ? { stagingAccessPasswordSha256 } : {}),
     storageRoot: env.STORAGE_ROOT?.trim() || "storage-data",
     ...(storageSigningSecret ? { storageSigningSecret } : {}),
     storageOrphanMinAgeHours: boundedInteger(env, "STORAGE_ORPHAN_MIN_AGE_HOURS", 24, 1, 8760),

@@ -53,6 +53,12 @@ export function AuthForm({
     Partial<Record<"name" | "email" | "password", boolean | undefined>>
   >({});
   const [sent, setSent] = useState<"confirm" | "reset" | null>(null);
+  const [stagingUsername, setStagingUsername] = useState("");
+  const [stagingPassword, setStagingPassword] = useState("");
+  // Build-time gate: production bundles must not ship this staging login.
+  const showStagingDashboardLogin =
+    import.meta.env.VITE_APP_ENV === "staging" ||
+    import.meta.env.VITE_SITE_URL === "https://staging.siwapalace.com";
   const changeMode = (value: typeof mode) => {
     setMode(value);
     setError("");
@@ -156,6 +162,29 @@ export function AuthForm({
       return;
     } catch {
       setError(ac("error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stagingDashboardLogin = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || offline) return;
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/auth/staging-dashboard/sign-in", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username: stagingUsername.trim(), password: stagingPassword }),
+      });
+      if (!response.ok) throw new Error("staging_dashboard_login_failed");
+      setStagingPassword("");
+      await refreshIdentity();
+      sessionStorage.removeItem(AUTH_RETURN_KEY);
+      await navigate({ href: postSignInPath(next, true), replace: true });
+    } catch {
+      setError(ac("wrong"));
     } finally {
       setBusy(false);
     }
@@ -275,6 +304,52 @@ export function AuthForm({
                 {ac("or")}
                 <span className="h-px flex-1 bg-border" />
               </div>
+              {showStagingDashboardLogin && mode === "signin" && (
+                <form
+                  onSubmit={stagingDashboardLogin}
+                  className="mt-5 space-y-3 rounded-xl border border-copper/30 bg-muted/30 p-4"
+                  noValidate
+                >
+                  <p className="text-sm font-semibold">Staging Dashboard</p>
+                  <div>
+                    <label htmlFor="staging-dashboard-username" className="text-xs font-medium">
+                      Username
+                    </label>
+                    <input
+                      id="staging-dashboard-username"
+                      autoComplete="username"
+                      maxLength={64}
+                      value={stagingUsername}
+                      onChange={(e) => setStagingUsername(e.target.value)}
+                      className={`${inputClass} mt-1.5 ps-3`}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="staging-dashboard-password" className="text-xs font-medium">
+                      Password
+                    </label>
+                    <input
+                      id="staging-dashboard-password"
+                      type="password"
+                      autoComplete="current-password"
+                      maxLength={256}
+                      value={stagingPassword}
+                      onChange={(e) => setStagingPassword(e.target.value)}
+                      className={`${inputClass} mt-1.5 ps-3`}
+                      required
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={busy || offline}
+                    variant="outline"
+                    className="h-auto min-h-12 w-full whitespace-normal"
+                  >
+                    {busy ? ac("busy") : "Sign in to Staging Dashboard"}
+                  </Button>
+                </form>
+              )}
             </>
           )}
           <form onSubmit={submit} className="mt-5 space-y-4" noValidate>

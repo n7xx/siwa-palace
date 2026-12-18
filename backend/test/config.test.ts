@@ -259,3 +259,26 @@ test("config: staging and production origins are pinned separately", () => {
     /APP_ORIGIN must be https:\/\/siwapalace\.com when APP_ENV=production/,
   );
 });
+
+test("config: staging dashboard hash is staging-only", () => {
+  const hash = "a".repeat(64);
+  const staging = loadConfig({
+    ...base,
+    APP_ENV: "staging",
+    APP_ORIGIN: "https://staging.siwapalace.com",
+    STAGING_ACCESS_PASSWORD_SHA256: hash,
+  });
+  assert.equal(staging.stagingAccessPasswordSha256, hash);
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        APP_ENV: "production",
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://siwa_runtime:secret@db.example.com/siwa",
+        APP_ORIGIN: "https://siwapalace.com",
+        STAGING_ACCESS_PASSWORD_SHA256: hash,
+      }),
+    /only allowed when APP_ENV=staging/,
+  );
+});

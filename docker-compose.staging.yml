@@ -158,6 +158,8 @@ services:
       APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
       APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET:-}
       BOOTSTRAP_TOKEN_SHA256: ${BOOTSTRAP_TOKEN_SHA256:-}
+      # Same hash as web staging gate; enables staging-only dashboard username login.
+      STAGING_ACCESS_PASSWORD_SHA256: ${STAGING_ACCESS_PASSWORD_SHA256:-}
       # Private storage volume (see volumes below); never web-served.
       STORAGE_ROOT: /var/lib/siwa/storage
       STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
