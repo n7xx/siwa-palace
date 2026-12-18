@@ -14,7 +14,7 @@ import { useBooking } from "@/lib/booking/db";
 import {
   canTransition,
   isDepositAwaitingReservation,
-  isDepositPaidReservation,
+  isDepositBalanceReservation,
   isDepositReservation,
   todayISO,
   TRANSITIONS,
@@ -127,7 +127,9 @@ function ReservationsPage() {
 
   const depositPaidReservations = useMemo(
     () =>
-      data.reservations.filter((r) => isDepositPaidReservation(r, reservationFinance(data, r).net)),
+      data.reservations.filter((r) =>
+        isDepositBalanceReservation(r, reservationFinance(data, r).net),
+      ),
     [data],
   );
   const depositPaidIds = useMemo(

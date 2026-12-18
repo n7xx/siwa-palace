@@ -37,6 +37,7 @@ export function LocalizedPageMetadata() {
       "/admin/inventory": "adm.inv.title",
       "/admin/rates": "adm.rates.title",
       "/admin/reservations": "adm.res.title",
+      "/admin/deposits": "adm.dep.title",
       "/admin/payments": "adm.pay.title",
       "/admin/devtools": "adm.dev.title",
     };

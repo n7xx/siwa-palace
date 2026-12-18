@@ -990,6 +990,32 @@ export async function apiCreatePayment(
   return parseItem(await apiJson<unknown>("/admin/payments", { json: body }));
 }
 
+export async function apiCollectDepositBalance(
+  reservationId: string,
+  body: {
+    amountMinor: number;
+    method: "cash" | "card_terminal" | "bank_transfer" | "other";
+    note?: string;
+    idempotencyKey: string;
+  },
+): Promise<{ remainingMinor: number; paidInFull: boolean }> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(reservationId)}/collect-balance`,
+    { json: body },
+  );
+  if (
+    !isRecord(value) ||
+    typeof value["remainingMinor"] !== "number" ||
+    typeof value["paidInFull"] !== "boolean"
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    remainingMinor: value["remainingMinor"],
+    paidInFull: value["paidInFull"],
+  };
+}
+
 export async function apiSendTabPaymentLink(
   reservationId: string,
   url: string,

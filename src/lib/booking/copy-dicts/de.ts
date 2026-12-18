@@ -140,6 +140,21 @@ export const dict: Record<string, string> = {
   "adm.res.awaitingDeposit": "Anzahlung ausstehend",
   "adm.res.noAwaitingDeposit": "Niemand wartet auf eine Anzahlung",
   "adm.res.depositStillDue": "Noch fällige Anzahlung",
+  "adm.dep.title": "Anzahlungen",
+  "adm.dep.description":
+    "Gäste, die ihre Anzahlung bezahlt haben und noch einen Restbetrag offen haben.",
+  "adm.dep.empty": "Keine offenen Anzahlungsbeträge",
+  "adm.dep.emptyHint":
+    "Sobald ein Gast die Anzahlung deckt, bleibt der Restbetrag hier, bis er eingezogen wird.",
+  "adm.dep.guests": "Gäste mit Restbetrag",
+  "adm.dep.collected": "Anzahlung bezahlt",
+  "adm.dep.remaining": "Offener Restbetrag",
+  "adm.dep.collect": "Restbetrag einziehen",
+  "adm.dep.collecting": "Wird eingezogen…",
+  "adm.dep.paidInFull": "Vollständig bezahlt",
+  "adm.dep.balanceCollected": "Restbetrag eingezogen. Dieser Gast hat vollständig bezahlt.",
+  "adm.dep.partialCollected": "Zahlung eingezogen. Ein Restbetrag bleibt offen.",
+  "adm.dep.search": "Referenz, Gast oder E-Mail suchen",
   "bk.rate.roomDeposit": "Zimmeranzahlung",
   "adm.rates.roomDepositHint":
     "Legen Sie einen Anzahlungsprozentsatz für jedes Zimmer fest. Er wird auf der Website angezeigt und beim Checkout verwendet.",

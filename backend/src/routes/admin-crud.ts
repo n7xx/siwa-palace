@@ -856,10 +856,21 @@ const paymentPatchSchema = z
   })
   .strict();
 
+const collectDepositBalanceSchema = z
+  .object({
+    amountMinor: z.number().int().positive().max(1_000_000_000_000),
+    method: z.enum(["cash", "card_terminal", "bank_transfer", "other"]).default("cash"),
+    note: shortText(500).default(""),
+    idempotencyKey: z.string().trim().min(8).max(128),
+  })
+  .strict();
+
 /**
  * Payments are financial records: create/read/status-update only, never
- * delete. Reads are staff-visible (front desk needs balances); recording
- * and status changes stay admin-only.
+ * delete. Reads are staff-visible (front desk needs balances); general
+ * recording and status changes stay admin-only. The one staff write is
+ * collecting an already-covered deposit balance through its dedicated
+ * route below, capped server-side at the remaining amount.
  *
  * Ledger invariants enforced here, all inside one transaction that locks
  * the reservation row (then the original payment) so concurrent records
@@ -909,6 +920,136 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     const rows = await ctx.pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
     if (!rows.rows[0]) return deny(reply, 404, "not_found");
     return { item: rows.rows[0] };
+  });
+
+  app.post("/api/admin/reservations/:id/collect-balance", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = collectDepositBalanceSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
+    const data = parsed.data;
+    const externalReference = `BALANCE:${data.idempotencyKey}`;
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `payment-external:${externalReference}`,
+      ]);
+      const prior = await client.query(
+        `SELECT * FROM payments WHERE external_reference = $1 FOR UPDATE`,
+        [externalReference],
+      );
+      const existing = prior.rows[0] as Record<string, unknown> | undefined;
+      if (existing) {
+        const same =
+          existing.reservation_id === id &&
+          existing.kind === "payment" &&
+          Number(existing.amount_minor) === data.amountMinor &&
+          existing.method === data.method &&
+          existing.status === "succeeded";
+        if (!same) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "external_reference_conflict");
+        }
+        const replayReservation = await client.query<{ price: unknown }>(
+          `SELECT price FROM reservations WHERE id = $1`,
+          [id],
+        );
+        const replayTotal = reservationTotalMinor(replayReservation.rows[0]?.price);
+        const replayTotals = await ledgerTotals(client, id);
+        const remainingMinor =
+          replayTotal === null
+            ? 0
+            : Math.max(0, replayTotal - replayTotals.netBase - replayTotals.pendingBase);
+        await client.query("COMMIT");
+        return reply.code(200).send({
+          item: existing,
+          replay: true,
+          remainingMinor,
+          paidInFull: remainingMinor === 0,
+        });
+      }
+      const reservation = await client.query<{
+        status: string;
+        price: unknown;
+        rate_plan_snapshot: unknown;
+      }>(`SELECT status, price, rate_plan_snapshot FROM reservations WHERE id = $1 FOR UPDATE`, [
+        id,
+      ]);
+      const row = reservation.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "reservation_not_found");
+      }
+      if (!(PAYABLE_RESERVATION_STATUSES as readonly string[]).includes(row.status)) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "reservation_not_payable");
+      }
+      const totalMinor = reservationTotalMinor(row.price);
+      const depositMinor = Number(
+        (row.price as { depositMinor?: unknown } | null)?.depositMinor ?? 0,
+      );
+      const paymentKind = (row.rate_plan_snapshot as { payment?: unknown } | null)?.payment;
+      if (
+        totalMinor === null ||
+        paymentKind !== "deposit" ||
+        !Number.isSafeInteger(depositMinor) ||
+        depositMinor <= 0 ||
+        depositMinor >= totalMinor
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "deposit_balance_not_available");
+      }
+      const totals = await ledgerTotals(client, id);
+      const remainingMinor = totalMinor - totals.netBase - totals.pendingBase;
+      if (totals.netBase < depositMinor || remainingMinor <= 0) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "deposit_balance_not_available");
+      }
+      if (data.amountMinor > remainingMinor) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "payment_amount_exceeds_total");
+      }
+      const inserted = await client.query(
+        `INSERT INTO payments
+           (reservation_id, kind, amount_minor, currency, status, method,
+            base_amount_minor, exchange_rate, original_payment_id, note,
+            external_reference, recorded_by)
+         VALUES ($1,'payment',$2,'USD','succeeded',$3,$2,1,NULL,$4,$5,$6)
+         RETURNING *`,
+        [id, data.amountMinor, data.method, data.note, externalReference, identity.userId],
+      );
+      const remainingAfterMinor = remainingMinor - data.amountMinor;
+      await audit(client, identity.userId, "payment.balance_collected", inserted.rows[0].id, {
+        reservationId: id,
+        amountMinor: data.amountMinor,
+        currency: "USD",
+        remainingMinor: remainingAfterMinor,
+        paidInFull: remainingAfterMinor === 0,
+      });
+      await client.query("COMMIT");
+      return reply.code(201).send({
+        item: inserted.rows[0],
+        remainingMinor: remainingAfterMinor,
+        paidInFull: remainingAfterMinor === 0,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      const mapped = pgErrorStatus(error);
+      if (mapped) {
+        return deny(
+          reply,
+          mapped.status,
+          (error as { code?: string }).code === "23505"
+            ? "external_reference_conflict"
+            : mapped.code,
+        );
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   app.post("/api/admin/payments", async (req, reply) => {
