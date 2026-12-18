@@ -90,7 +90,7 @@ function AdminRooms() {
     requestAnimationFrame(() => document.getElementById("room-error")?.focus());
   };
 
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
     if (!editing.name.en.trim()) {
       fail(`${t("admin.roomName")} (EN): ${t("common.required")}`);
@@ -100,12 +100,16 @@ function AdminRooms() {
       fail(t("error.generic"));
       return;
     }
-    update((d) => ({
+    const ok = await update((d) => ({
       ...d,
       rooms: isNew
         ? [...d.rooms, editing]
         : d.rooms.map((r) => (r.id === editing.id ? editing : r)),
     }));
+    if (!ok) {
+      fail(t("error.generic"));
+      return;
+    }
     toast.show(t("admin.settingsSaved"));
     setEditing(null);
     setError("");

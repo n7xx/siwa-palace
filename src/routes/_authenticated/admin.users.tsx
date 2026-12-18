@@ -107,8 +107,14 @@ function UsersPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
   const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
     setBusy(true);
-    const { error } = await fn();
-    setBusy(false);
+    let error: unknown;
+    try {
+      ({ error } = await fn());
+    } catch (e) {
+      error = e;
+    } finally {
+      setBusy(false);
+    }
     if (error) {
       toast.error(
         saveErrorMessage(

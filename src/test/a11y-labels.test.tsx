@@ -200,7 +200,7 @@ describe("accessible names for form fields", () => {
     expect(rooms).toContain('document.getElementById("room-error")?.focus()');
     // Missing EN name and invalid numbers both route through fail();
     // only fail() and the success path set the error text directly.
-    expect(rooms.match(/fail\(/g)).toHaveLength(2);
+    expect(rooms.match(/fail\(/g)).toHaveLength(3);
     expect(rooms.match(/setError\(/g)).toHaveLength(2);
     const reservations = readFileSync("src/routes/_authenticated/admin.reservations.tsx", "utf8");
     expect(reservations).toContain('id="reschedule-error"');

@@ -497,14 +497,15 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         const column = resource.columns[field] as string;
         merged[field] = sent[field] !== undefined ? sent[field] : existing.rows[0][column];
       }
-      if (
-        resource.path === "gallery-items" &&
-        sent.url === undefined &&
-        sent.storageObjectId === undefined
-      ) {
-        // Keep exactly-one-of satisfied from the stored row.
-        if (existing.rows[0].storage_object_id) delete merged.url;
+      if (resource.path === "gallery-items") {
+        // Dashboard patches always carry url; stored rows may instead
+        // carry storage_object_id. Keep exactly one media source.
+        if (sent.storageObjectId !== undefined) delete merged.url;
+        else if (sent.url !== undefined) delete merged.storageObjectId;
+        else if (existing.rows[0].storage_object_id) delete merged.url;
         else delete merged.storageObjectId;
+        if (merged.storageObjectId === null) delete merged.storageObjectId;
+        if (merged.url === null) delete merged.url;
       }
       const parsed = resource.createSchema.safeParse(merged);
       if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
