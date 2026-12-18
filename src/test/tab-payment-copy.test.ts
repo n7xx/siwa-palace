@@ -13,6 +13,17 @@ describe("Tab Semi Auto payment copy", () => {
     expect(reservationData.paymentNote).toContain("My Reservations");
     expect(reservationData.paymentNote).toContain("verify the payment in Tab");
     expect(reservationData.paymentNote).not.toContain(oldCopy);
+    expect(reservationData.paymentNote).toContain("within less than 30 minutes");
+    expect(reservationData.receivedNote).toContain("within less than 30 minutes");
+  });
+
+  it("promises a reply within less than 30 minutes in the hand-written languages", () => {
+    for (const code of ["ar", "fr", "de", "it", "es", "ru"]) {
+      const tuple = readFileSync(`src/lib/tuple-copy/${code}.ts`, "utf8");
+      const notes = tuple.match(/\n  (?:receivedNote|paymentNote):[\s\S]*?",/g) ?? [];
+      expect(notes, code).toHaveLength(2);
+      for (const note of notes) expect(note, code).toContain("30");
+    }
   });
 
   it("has a Tab payment translation and no old copy in every extra language", () => {
@@ -23,6 +34,8 @@ describe("Tab Semi Auto payment copy", () => {
       >;
       expect(dict[oldCopy], code).toBeUndefined();
       expect(dict[reservationData.paymentNote], code).toContain("Tab");
+      expect(dict[reservationData.paymentNote], code).toContain("30");
+      expect(dict[reservationData.receivedNote], code).toContain("30");
     }
   });
 });

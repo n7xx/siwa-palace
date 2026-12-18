@@ -84,6 +84,7 @@ const EXACT_ROUTES = new Set([
   "POST /api/invitations/accept",
   "POST /api/admin/invitations",
   "GET /api/admin/invitations",
+  "POST /api/admin/translate",
   "POST /api/admin/roles/revoke",
   "GET /api/admin/reservations",
   "POST /api/admin/reservations",
