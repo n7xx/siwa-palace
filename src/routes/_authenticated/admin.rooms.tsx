@@ -155,6 +155,9 @@ function AdminRooms() {
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <input
+          type="search"
+          autoComplete="off"
+          enterKeyHint="search"
           className={`${inputCls} max-w-xs`}
           placeholder={ui("Search…")}
           value={q}
