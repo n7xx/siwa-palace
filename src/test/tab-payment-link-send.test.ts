@@ -42,3 +42,20 @@ describe("Tab payment link delivery notifications", () => {
     );
   });
 });
+
+describe("Tab payment link staff popup", () => {
+  it("shows a clear success popup above the reservation dialog", () => {
+    const admin = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(admin).toContain('toast.success(o("tabLinkSent")');
+    expect(admin).toContain("duration: 10_000");
+    expect(admin).toContain("closeButton: true");
+    expect(read("src/components/ui/sonner.tsx")).toContain("zIndex: 100");
+  });
+
+  it("does not suppress delivered or account-seen popups as duplicates", () => {
+    const notifications = read("src/components/admin/AdminNotifications.tsx");
+    expect(notifications).toContain("if (duplicate && !isTabDelivery) continue");
+    expect(notifications).toContain("toast.success(title");
+    expect(notifications).toContain("toast.error(title");
+  });
+});
