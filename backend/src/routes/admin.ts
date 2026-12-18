@@ -40,6 +40,39 @@ const roleRevokeSchema = z.object({
   role: z.enum(["staff", "admin"]),
 });
 
+const tabPaymentLinkSchema = z
+  .object({
+    url: z.string().trim().min(12).max(2048),
+    resend: z.boolean().default(false),
+  })
+  .strict();
+
+const TAB_PAYMENT_HOSTS = new Set(
+  (
+    process.env.TAB_PAYMENT_LINK_HOSTS ??
+    "tab.travel,account.tab.travel,book.tab.travel,checkout.tab.travel"
+  )
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+export function validTabPaymentUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    if (
+      ![...TAB_PAYMENT_HOSTS].some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 const tabPaymentSchema = z
   .object({
     tabReference: z.string().trim().min(1).max(128),
@@ -509,8 +542,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const filterParams = query.status ? [query.status] : [];
     const [rows, counted] = await Promise.all([
       ctx.pool.query(
-        `SELECT * FROM reservations ${where}
-          ORDER BY check_in DESC, created_at DESC, id DESC
+        `SELECT r.*, link.url AS tab_payment_link_url,
+                link.attached_at AS tab_payment_link_attached_at,
+                link.last_sent_at AS tab_payment_link_sent_at,
+                link.send_count AS tab_payment_link_send_count
+           FROM reservations r
+           LEFT JOIN reservation_payment_links link ON link.reservation_id = r.id
+          ${where.replace("status", "r.status")}
+          ORDER BY r.check_in DESC, r.created_at DESC, r.id DESC
           LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
         [...filterParams, limit, offset],
       ),
@@ -674,6 +713,199 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       }
       await client.query("COMMIT");
       return { ok: true, status: next, paymentDueAt: updated.rows[0]?.payment_due_at ?? null };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/admin/reservations/:id/tab-payment-link/send", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = tabPaymentLinkSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_tab_payment_link");
+    const url = validTabPaymentUrl(parsed.data.url);
+    if (!url) return deny(reply, 400, "tab_payment_link_domain_not_allowed");
+    const idempotencyKey = String(req.headers["idempotency-key"] ?? "").trim();
+    if (!idempotencyKey || idempotencyKey.length > 128) {
+      return deny(reply, 400, "idempotency_key_required");
+    }
+    const allowed = await consumeRateLimit(ctx.pool, `tab-link-send:${identity.userId}`, 60, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`tab-link:${id}`]);
+      const current = await client.query<{
+        id: string;
+        reference: string;
+        category_id: string;
+        check_in: string;
+        check_out: string;
+        nights: number;
+        rooms: number;
+        adults: number;
+        children: number;
+        guest_name: string;
+        guest_email: string;
+        guest_language: string;
+        guest_user_id: string | null;
+        account_email: string | null;
+        account_verified: boolean | null;
+        category_name: unknown;
+        price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
+        rate_plan_snapshot: unknown;
+        status: string;
+        payment_due_at: Date | null;
+        deadline_passed: boolean;
+      }>(
+        `SELECT r.id, r.reference, r.category_id, r.check_in::text AS check_in,
+                r.check_out::text AS check_out, r.nights, r.rooms, r.adults,
+                r.children, r.guest_name, r.guest_email, r.guest_language,
+                r.guest_user_id, u.email AS account_email,
+                u.email_verified AS account_verified, c.name AS category_name,
+                r.price, r.rate_plan_snapshot, r.status, r.payment_due_at,
+                (r.payment_due_at IS NOT NULL AND r.payment_due_at < now()) AS deadline_passed
+           FROM reservations r
+           LEFT JOIN room_categories c ON c.id = r.category_id
+           LEFT JOIN "user" u ON u.id = r.guest_user_id
+          WHERE r.id = $1 FOR UPDATE OF r`,
+        [id],
+      );
+      const row = current.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "reservation_not_found");
+      }
+      if (!row.guest_user_id || !row.account_email || !row.account_verified) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "registered_customer_required");
+      }
+      if (
+        !["pending", "awaiting_payment", "payment_failed"].includes(row.status) ||
+        row.deadline_passed
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "reservation_not_payable");
+      }
+      const existing = await client.query<{
+        id: string;
+        url: string;
+        last_email_outbox_id: string | null;
+        last_idempotency_key: string | null;
+        last_sent_at: Date | null;
+        send_count: number;
+      }>(`SELECT * FROM reservation_payment_links WHERE reservation_id = $1 FOR UPDATE`, [id]);
+      const prior = existing.rows[0];
+      if (prior?.last_idempotency_key === idempotencyKey) {
+        if (prior.url !== url) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "idempotency_conflict");
+        }
+        await client.query("COMMIT");
+        return {
+          ok: true,
+          replay: true,
+          paymentLink: prior,
+          emailOutboxId: prior.last_email_outbox_id,
+          accountNotification: "already_sent",
+        };
+      }
+      if (prior && prior.url === url && !parsed.data.resend) {
+        await client.query("COMMIT");
+        return {
+          ok: true,
+          replay: true,
+          paymentLink: prior,
+          emailOutboxId: prior.last_email_outbox_id,
+          accountNotification: "already_sent",
+        };
+      }
+      const dueAt = row.payment_due_at ?? new Date(Date.now() + 24 * 3600 * 1000);
+      await client.query(
+        `UPDATE reservations
+            SET status = 'awaiting_payment',
+                payment_due_at = COALESCE(payment_due_at, $2),
+                updated_at = now()
+          WHERE id = $1`,
+        [id, dueAt],
+      );
+      const payload = {
+        reference: row.reference,
+        guest_name: row.guest_name,
+        guest_email: row.account_email,
+        room_name: row.category_name ?? {},
+        check_in: row.check_in,
+        check_out: row.check_out,
+        nights: row.nights,
+        adults: row.adults,
+        children: row.children,
+        rooms: row.rooms,
+        status: "awaiting_payment",
+        locale: row.guest_language ?? "en",
+        total_minor: row.price?.totalMinor ?? null,
+        deposit_minor: row.price?.depositMinor ?? null,
+        currency: "USD",
+        price: row.price,
+        rate_plan_snapshot: row.rate_plan_snapshot,
+        payment_link_url: url,
+        payment_due_at: new Date(dueAt).toISOString(),
+      };
+      const dedupeKey = `${id}:tab_payment_link:${idempotencyKey}`;
+      const email = await client.query<{ id: string }>(
+        `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
+         VALUES ($1, 'tab_payment_link', $2, $3, $4)
+         ON CONFLICT (dedupe_key) DO UPDATE SET dedupe_key = EXCLUDED.dedupe_key
+         RETURNING id`,
+        [id, dedupeKey, row.account_email, JSON.stringify(payload)],
+      );
+      const emailId = email.rows[0]?.id;
+      const saved = await client.query(
+        `INSERT INTO reservation_payment_links
+           (reservation_id, url, attached_by, attached_at, last_sent_by,
+            last_sent_at, send_count, last_email_outbox_id, last_idempotency_key)
+         VALUES ($1, $2, $3, now(), $3, now(), 1, $4, $5)
+         ON CONFLICT (reservation_id) DO UPDATE SET
+           url = EXCLUDED.url,
+           attached_by = EXCLUDED.attached_by,
+           attached_at = now(),
+           last_sent_by = EXCLUDED.last_sent_by,
+           last_sent_at = now(),
+           send_count = reservation_payment_links.send_count + 1,
+           last_email_outbox_id = EXCLUDED.last_email_outbox_id,
+           last_idempotency_key = EXCLUDED.last_idempotency_key,
+           updated_at = now()
+         RETURNING *`,
+        [id, url, identity.userId, emailId, idempotencyKey],
+      );
+      // Same transaction as the email outbox row and account-visible link:
+      // commit publishes all three together, rollback publishes none.
+      await client.query(
+        `INSERT INTO domain_events
+           (audience, resource, action, subject_id, recipient_user_id)
+         VALUES ('customer', 'tab_payment_link', 'sent', $1, $2)`,
+        [id, row.guest_user_id],
+      );
+      await client.query(`SELECT pg_notify('siwa_domain_events', $1)`, [id]);
+      await audit(
+        client,
+        identity.userId,
+        parsed.data.resend ? "payment.tab_link_resent" : "payment.tab_link_sent",
+        id,
+        { reference: row.reference, emailOutboxId: emailId, recipient: row.account_email },
+      );
+      await client.query("COMMIT");
+      return reply.code(201).send({
+        ok: true,
+        replay: false,
+        paymentLink: saved.rows[0],
+        emailOutboxId: emailId,
+        emailStatus: "queued",
+        accountNotification: "sent",
+      });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;

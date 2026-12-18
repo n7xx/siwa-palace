@@ -1087,6 +1087,15 @@ export const opsData = {
   tabStep2Title: "Créer et envoyer le lien Tab",
   tabStep2Body:
     "Dans Tab, créez un lien Advance Booking et collez chaque valeur dans le champ correspondant. Utilisez la même politique d’annulation, expirez le lien au plus tard à la date limite ci-dessous, puis envoyez le lien au voyageur.",
+  tabLinkLabel: "Lien de paiement Tab du client",
+  tabLinkHint:
+    "Collez ici le lien officiel Advance Booking de Tab. Un clic l’envoie au même moment à l’e-mail du compte et au compte avec notification.",
+  tabLinkSend: "Envoyer le lien par e-mail et au compte",
+  tabLinkResend: "Renvoyer",
+  tabLinkSent: "Lien envoyé par e-mail et au compte",
+  tabLinkError:
+    "Le lien n’a pas été envoyé. Vérifiez le lien officiel Tab, le compte vérifié et la date limite.",
+  tabLinkLastSent: "Dernier envoi",
   tabCurrencyWarning:
     "USD uniquement : saisissez dans Tab le montant dû en USD. Ne le convertissez pas dans une autre devise.",
   tabCopyAll: "Copier tous les détails Tab",

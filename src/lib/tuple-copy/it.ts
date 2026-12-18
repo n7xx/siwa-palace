@@ -1078,6 +1078,15 @@ export const opsData = {
   tabStep2Title: "Crea e invia il link Tab",
   tabStep2Body:
     "In Tab crea un link Advance Booking e incolla ogni valore nel campo corrispondente. Usa la stessa politica di cancellazione, fai scadere il link entro la scadenza sotto, poi invialo all’ospite.",
+  tabLinkLabel: "Link di pagamento Tab del cliente",
+  tabLinkHint:
+    "Incolla qui il link ufficiale Advance Booking di Tab. Un clic lo invia nello stesso momento all’email dell’account e all’account con notifica.",
+  tabLinkSend: "Invia link a email e account",
+  tabLinkResend: "Invia di nuovo",
+  tabLinkSent: "Link inviato a email e account",
+  tabLinkError:
+    "Il link non è stato inviato. Controlla link ufficiale Tab, account verificato e scadenza.",
+  tabLinkLastSent: "Ultimo invio",
   tabCurrencyWarning:
     "Solo USD: inserisci in Tab l’importo dovuto in USD. Non convertirlo in un’altra valuta.",
   tabCopyAll: "Copia tutti i dati Tab",

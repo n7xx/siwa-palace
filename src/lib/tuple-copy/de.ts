@@ -1087,6 +1087,15 @@ export const opsData = {
   tabStep2Title: "Tab-Link erstellen und senden",
   tabStep2Body:
     "Erstellen Sie in Tab einen Advance-Booking-Link und fügen Sie jeden Wert in das passende Feld ein. Gleiche Stornobedingungen verwenden, Link spätestens zur Frist unten ablaufen lassen und dann an den Gast senden.",
+  tabLinkLabel: "Tab-Zahlungslink für den Gast",
+  tabLinkHint:
+    "Fügen Sie hier den offiziellen Tab Advance-Booking-Link ein. Ein Klick sendet ihn gleichzeitig an die Konto-E-Mail und ins Konto mit Benachrichtigung.",
+  tabLinkSend: "Zahlungslink an E-Mail und Konto senden",
+  tabLinkResend: "Erneut senden",
+  tabLinkSent: "Zahlungslink an E-Mail und Konto gesendet",
+  tabLinkError:
+    "Der Link wurde nicht gesendet. Prüfen Sie den offiziellen Tab-Link, das verifizierte Konto und die Frist.",
+  tabLinkLastSent: "Zuletzt gesendet",
   tabCurrencyWarning:
     "Nur USD: Geben Sie den fälligen Betrag in Tab in USD ein. Nicht in eine andere Währung umrechnen.",
   tabCopyAll: "Alle Tab-Angaben kopieren",

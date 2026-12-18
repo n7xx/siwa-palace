@@ -241,6 +241,10 @@ async function apiMyReservationsPage(
           }
         : null,
       created_at: optionalString(row, "created_at"),
+      payment_due_at: optionalString(row, "payment_due_at") || null,
+      payment_link_url: optionalString(row, "payment_link_url") || null,
+      payment_link_issued_at: optionalString(row, "payment_link_issued_at") || null,
+      payment_link_sent_at: optionalString(row, "payment_link_sent_at") || null,
     };
   });
   const total = Number(value["total"]) || items.length;
@@ -934,6 +938,19 @@ export async function apiCreatePayment(
   body: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   return parseItem(await apiJson<unknown>("/admin/payments", { json: body }));
+}
+
+export async function apiSendTabPaymentLink(
+  reservationId: string,
+  url: string,
+  resend = false,
+): Promise<Record<string, unknown>> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(reservationId)}/tab-payment-link/send`,
+    { json: { url, resend }, headers: { "idempotency-key": crypto.randomUUID() } },
+  );
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+  return value;
 }
 
 export async function apiVerifyTabPayment(

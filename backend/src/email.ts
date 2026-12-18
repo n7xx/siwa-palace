@@ -183,6 +183,7 @@ const SUBJECTS: Record<string, string> = {
   staff_new_booking: "New booking request",
   staff_new_message: "New contact message",
   payment_received: "Payment received",
+  tab_payment_link: "Complete your reservation payment",
 };
 
 /** notification_settings flag per kind; staff alerts follow the master switch. */
@@ -320,6 +321,21 @@ const GUEST_COPY: Record<
     status: "Dates updated",
     next: ["Review the new dates and total below.", "Contact us if anything looks incorrect."],
   },
+  tab_payment_link: {
+    eyebrow: "Payment requested",
+    title: "Complete your reservation payment",
+    intro:
+      "Your Tab payment link is ready and also appears in your Siwa Palace account. Payment is completed securely on Tab. Your reservation is not confirmed until Siwa Palace verifies the payment inside Tab.",
+    arabic:
+      "رابط دفع Tab جاهز وظهر أيضا في حسابك على Siwa Palace. الدفع يتم بأمان داخل Tab، ولن يتأكد الحجز إلا بعد تحقق Siwa Palace من الدفع داخل Tab.",
+    arabicTitle: "أكمل دفع الحجز",
+    status: "Awaiting payment · not confirmed yet",
+    next: [
+      "Open the secure Tab payment link before the deadline.",
+      "Keep the Tab receipt after paying.",
+      "Siwa Palace verifies the payment inside Tab, then confirms your reservation.",
+    ],
+  },
   payment_received: {
     eyebrow: "Payment received",
     title: "Thank you, payment received",
@@ -442,6 +458,16 @@ export function renderOutboxEmail(
     add("Guests", String((adults ?? 0) + (children ?? 0)));
   }
   add("Status", copy?.status || status);
+  add("Payment deadline", textField(payload, "payment_due_at"));
+  add(
+    "Due now",
+    formatMoney(
+      numberField(payload, "due_now_minor") ??
+        numberField(payload, "deposit_minor") ??
+        numberField(price, "depositMinor"),
+      currency,
+    ),
+  );
   const nightlyMinor =
     numberField(payload, "nightly_rate_minor") ??
     (Array.isArray(price["nightly"]) && price["nightly"].length
@@ -520,10 +546,12 @@ export function renderOutboxEmail(
     details,
     cta: isStaffBooking
       ? { label: "Review reservation", url: `${siteUrl}/admin/reservations` }
-      : {
-          label: tr("Manage your booking"),
-          url: `${siteUrl}/manage${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`,
-        },
+      : kind === "tab_payment_link" && textField(payload, "payment_link_url")
+        ? { label: "Complete payment on Tab", url: textField(payload, "payment_link_url") }
+        : {
+            label: tr("Manage your booking"),
+            url: `${siteUrl}/manage${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`,
+          },
     note: isStaffBooking
       ? "Open the owner workspace to confirm, reject or message the guest."
       : "To view or cancel, open the link and enter your booking reference and this email address.",

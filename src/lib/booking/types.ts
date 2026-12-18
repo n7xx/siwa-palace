@@ -142,6 +142,8 @@ export interface Reservation {
   /** Staff member responsible for this booking. */
   assignedTo?: string | null;
   paymentDueAt?: string | null;
+  tabPaymentLinkUrl?: string | null;
+  tabPaymentLinkSentAt?: string | null;
   source?: "website" | "staff";
 }
 

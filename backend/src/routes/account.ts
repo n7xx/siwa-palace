@@ -106,7 +106,12 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const rows = await ctx.pool.query(
       `SELECT r.id, r.reference, r.category_id, r.check_in, r.check_out,
               r.nights, r.rooms, r.adults, r.children, r.status, r.price,
-              r.rate_plan_snapshot, r.created_at,
+              r.rate_plan_snapshot, r.created_at, r.payment_due_at,
+              CASE WHEN r.status IN ('pending', 'awaiting_payment', 'payment_failed')
+                        AND (r.payment_due_at IS NULL OR r.payment_due_at >= now())
+                   THEN link.url ELSE NULL END AS payment_link_url,
+              link.attached_at AS payment_link_issued_at,
+              link.last_sent_at AS payment_link_sent_at,
               jsonb_build_object(
                 'collectedMinor', pay.collected,
                 'refundedMinor', pay.refunded,
@@ -118,6 +123,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
                        ELSE 0 END
               ) AS payment
          FROM reservations r
+         LEFT JOIN reservation_payment_links link ON link.reservation_id = r.id
          LEFT JOIN LATERAL (
            SELECT COALESCE(sum(base_amount_minor) FILTER
                     (WHERE kind = 'payment' AND status = 'succeeded'), 0)::bigint AS collected,

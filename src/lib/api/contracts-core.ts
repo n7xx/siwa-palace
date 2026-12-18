@@ -129,6 +129,10 @@ export interface ApiMyReservation {
     outstandingMinor: number;
   } | null;
   created_at: string;
+  payment_due_at?: string | null;
+  payment_link_url?: string | null;
+  payment_link_issued_at?: string | null;
+  payment_link_sent_at?: string | null;
 }
 
 /** Guest-safe reservation view rows from lookup/cancel (raw DB columns). */

@@ -146,6 +146,15 @@ export const opsData = {
   tabStep2Title: "Create and send the Tab link",
   tabStep2Body:
     "In Tab, create an Advance Booking Link and paste each value into the matching field. Use the same cancellation policy as this reservation, set link expiry no later than the deadline below, then send the generated link to the guest.",
+  tabLinkLabel: "Customer Tab payment link",
+  tabLinkHint:
+    "Paste the official Tab Advance Booking link here. One click sends it at the same moment to the customer account email and account, with a notification.",
+  tabLinkSend: "Send payment link to email and account",
+  tabLinkResend: "Resend",
+  tabLinkSent: "Payment link sent to email and account",
+  tabLinkError:
+    "The payment link was not sent. Check that it is an official Tab link, the customer has a verified account, and the deadline is still open.",
+  tabLinkLastSent: "Last sent",
   tabCurrencyWarning:
     "USD only: enter the amount due in USD in Tab. Do not convert it to another currency.",
   tabCopyAll: "Copy all Tab details",

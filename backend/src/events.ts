@@ -13,7 +13,7 @@ import type { Pool, PoolClient } from "pg";
  * closes a live stream instead of only blocking the next request.
  */
 
-export type EventAudience = "public" | "staff" | "admin";
+export type EventAudience = "public" | "staff" | "admin" | "customer";
 
 export interface DomainEvent {
   id: string;
@@ -28,12 +28,14 @@ const AUDIENCES: Record<EventAudience, EventAudience[]> = {
   public: ["public"],
   staff: ["public", "staff"],
   admin: ["public", "staff", "admin"],
+  customer: ["customer"],
 };
 
 const MAX_REPLAY = 500;
 
 interface Client {
   audience: EventAudience;
+  recipientUserId?: string | undefined;
   clientKey: string;
   lastId: bigint;
   write: (chunk: string) => boolean;
@@ -111,13 +113,19 @@ export class EventHub {
     }
   }
 
-  private async fetchAfter(audience: EventAudience, lastId: bigint): Promise<DomainEvent[]> {
+  private async fetchAfter(client: Client): Promise<DomainEvent[]> {
     const result = await this.pool.query<DomainEvent>(
       `SELECT id::text AS id, audience, resource, action, subject_id, created_at
          FROM domain_events
         WHERE id > $1 AND audience = ANY($2::text[])
-        ORDER BY id ASC LIMIT $3`,
-      [lastId.toString(), AUDIENCES[audience], MAX_REPLAY],
+          AND ($3::text IS NULL OR recipient_user_id = $3)
+        ORDER BY id ASC LIMIT $4`,
+      [
+        client.lastId.toString(),
+        AUDIENCES[client.audience],
+        client.audience === "customer" ? (client.recipientUserId ?? "") : null,
+        MAX_REPLAY,
+      ],
     );
     return result.rows;
   }
@@ -142,7 +150,7 @@ export class EventHub {
     try {
       do {
         client.queued = false;
-        const events = await this.fetchAfter(client.audience, client.lastId);
+        const events = await this.fetchAfter(client);
         for (const event of events) {
           if (!this.clients.has(client)) return;
           // Backpressure: only advance the cursor after a successful
@@ -177,6 +185,7 @@ export class EventHub {
       lastEventId?: string;
       revalidate?: () => Promise<boolean>;
       clientKey?: string;
+      recipientUserId?: string | undefined;
     } = {},
   ): Promise<void> {
     // Anonymous public subscribers must not be able to exhaust sockets or
@@ -194,8 +203,10 @@ export class EventHub {
     if (requested && /^\d+$/.test(requested)) {
       lastId = BigInt(requested);
       const oldest = await this.pool.query<{ id: string | null }>(
-        `SELECT min(id)::text AS id FROM domain_events WHERE audience = ANY($1::text[])`,
-        [AUDIENCES[audience]],
+        `SELECT min(id)::text AS id FROM domain_events
+          WHERE audience = ANY($1::text[])
+            AND ($2::text IS NULL OR recipient_user_id = $2)`,
+        [AUDIENCES[audience], audience === "customer" ? (options.recipientUserId ?? "") : null],
       );
       const oldestId = oldest.rows[0]?.id ? BigInt(oldest.rows[0].id) : null;
       reply.hijack();
@@ -215,6 +226,7 @@ export class EventHub {
     let heartbeat: NodeJS.Timeout | null = null;
     const client: Client = {
       audience,
+      recipientUserId: options.recipientUserId,
       clientKey,
       lastId,
       replaying: false,

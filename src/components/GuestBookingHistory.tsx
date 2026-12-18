@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ArrowUpRight, Search, BedDouble } from "lucide-react";
+import { CalendarDays, ArrowUpRight, Search, BedDouble, BellRing } from "lucide-react";
+import { toast } from "sonner";
+import { useTableChanges } from "@/lib/backend/realtime";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
@@ -58,7 +60,42 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
       });
     },
   });
-  const views = mine.data ?? [];
+  const views = useMemo(() => mine.data ?? [], [mine.data]);
+  const notifiedLinks = useRef(new Set<string>());
+  useTableChanges(["tab_payment_link"], () => {
+    void mine.refetch();
+  });
+  useEffect(() => {
+    for (const view of views) {
+      const reservation = view.reservation;
+      const key = `${reservation.id}:${reservation.tabPaymentLinkSentAt ?? ""}`;
+      if (
+        reservation.tabPaymentLinkUrl &&
+        reservation.tabPaymentLinkSentAt &&
+        ["pending", "awaiting_payment", "payment_failed"].includes(reservation.status) &&
+        !notifiedLinks.current.has(key)
+      ) {
+        notifiedLinks.current.add(key);
+        const title = document.documentElement.lang.startsWith("ar")
+          ? "وصل لينك دفع Tab"
+          : "Your Tab payment link arrived";
+        toast(title, {
+          description: document.documentElement.lang.startsWith("ar")
+            ? `افتح حجز ${reservation.reference} وادفع قبل المهلة.`
+            : `Open booking ${reservation.reference} and pay before the deadline.`,
+        });
+        const originalTitle = document.title.replace(/^\(1\) 🔔 /, "");
+        document.title = `(1) 🔔 ${title} · ${originalTitle}`;
+        const clearBadge = () => {
+          if (document.visibilityState === "visible") {
+            document.title = originalTitle;
+            document.removeEventListener("visibilitychange", clearBadge);
+          }
+        };
+        document.addEventListener("visibilitychange", clearBadge);
+      }
+    }
+  }, [views]);
   const ac = useGuestCopy();
   const bc = useBc();
   const { lang } = useI18n();
@@ -200,6 +237,40 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
                           </p>
                         )}
                       </div>
+                      {reservation.tabPaymentLinkUrl &&
+                        ["pending", "awaiting_payment", "payment_failed"].includes(
+                          reservation.status,
+                        ) && (
+                          <div
+                            role="alert"
+                            className="mb-4 rounded-lg border-2 border-primary/50 bg-primary/5 p-4"
+                          >
+                            <p className="flex items-center gap-2 font-semibold">
+                              <BellRing aria-hidden className="size-5 text-primary" />
+                              {lang === "ar"
+                                ? "وصل لينك دفع Tab"
+                                : "Your Tab payment link is ready"}
+                            </p>
+                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                              {lang === "ar"
+                                ? "ادفع بأمان داخل Tab. الحجز مش هيتأكد إلا بعد ما Siwa Palace يتحقق من الدفع داخل Tab."
+                                : "Pay securely inside Tab. Your reservation is not confirmed until Siwa Palace verifies the payment inside Tab."}
+                              {reservation.paymentDueAt
+                                ? ` ${lang === "ar" ? "المهلة" : "Deadline"}: ${new Date(reservation.paymentDueAt).toLocaleString(lang)}.`
+                                : ""}
+                            </p>
+                            <Button asChild className="mt-3 h-auto min-h-12 whitespace-normal">
+                              <a
+                                href={reservation.tabPaymentLinkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {lang === "ar" ? "ادفع دلوقتي على Tab" : "Complete payment on Tab"}
+                                <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+                              </a>
+                            </Button>
+                          </div>
+                        )}
                       <Button
                         asChild
                         variant="outline"
