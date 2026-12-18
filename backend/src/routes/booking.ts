@@ -446,18 +446,22 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  // Staff reschedule: confirm=false previews the repriced stay and its
-  // availability; confirm=true (default) applies under the category lock.
-  // Price, status, category, and room assignment are never client-supplied.
+  // Staff may preview a reschedule (read-only repricing/availability).
+  // Applying dates edits customer-supplied data, so confirm=true is an
+  // admin-only exception. Price, status, category, and room assignment are
+  // never client-supplied.
   app.patch("/api/admin/reservations/:id/reschedule", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = rescheduleSchema.safeParse(req.body);
     if (!parsed.success)
       return denyValidation(reply, 400, "invalid_reschedule_request", parsed.error);
+    if (parsed.data.confirm && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "customer_data_admin_only");
+    }
     const allowed = await consumeRateLimit(
       ctx.pool,
-      `staff-reschedule:${identity.userId}`,
+      `reservation-reschedule:${identity.userId}`,
       60,
       600,
     );
@@ -476,16 +480,20 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  // Staff guest-detail correction: contact fields only, audited, and
+  // Guest details are customer-supplied and read-only for staff. Only an
+  // admin may correct them; the correction is explicitly audited and
   // account ownership never follows an email change.
   app.patch("/api/admin/reservations/:id/guest-details", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    if (!identity.roles.includes("admin")) {
+      return deny(reply, 403, "customer_data_admin_only");
+    }
     const parsed = guestDetailsSchema.safeParse(req.body);
     if (!parsed.success) return denyValidation(reply, 400, "invalid_guest_details", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
-      `staff-guest-edit:${identity.userId}`,
+      `admin-guest-edit:${identity.userId}`,
       60,
       600,
     );

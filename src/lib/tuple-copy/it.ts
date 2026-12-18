@@ -761,6 +761,46 @@ export const opsData = {
     "Lo staff può preparare e inviare il link Tab. Un amministratore registra il pagamento verificato.",
   tabIncomplete: "Completa riferimento Tab, importi e ogni verifica.",
   tabVerified: "Pagamento Tab verificato",
+  tabStep1Title: "Prepara la prenotazione",
+  tabStep1Body:
+    "Passa la prenotazione ad attesa di pagamento prima di inviare un link. La scadenza parte e la camera resta bloccata fino ad allora. L’ospite non è ancora confermato.",
+  tabStep1Done: "La scadenza è attiva. Mantieni attesa di pagamento finché Tab mostra Paid.",
+  tabStartDeadline: "Passa ad attesa di pagamento e avvia la scadenza",
+  tabStep2Title: "Crea e invia il link Tab",
+  tabStep2Body:
+    "In Tab crea un link Advance Booking e incolla ogni valore nel campo corrispondente. Usa la stessa politica di cancellazione, fai scadere il link entro la scadenza sotto, poi invialo all’ospite.",
+  tabCurrencyWarning:
+    "Attenzione valuta: il dovuto qui è in EGP. Se il campo Tab è USD, converti prima al tasso approvato. Non incollare mai il numero EGP in un campo USD.",
+  tabCopyAll: "Copia tutti i dati Tab",
+  tabStep3Title: "Attendi, poi verifica in Tab",
+  tabStep3Body:
+    "Fallo solo dopo che l’ospite dice di aver pagato. Apri il pagamento in Tab e spunta ogni punto da ciò che mostra Tab. Screenshot, ritorno browser o messaggio ospite non sono prova; non fare ancora check-in.",
+  tabChecksDone: "verifiche completate",
+  tabStep4Title: "Registra qui il pagamento verificato",
+  tabStep4Body:
+    "Copia riferimento e importo addebitato esattamente come li mostra Tab. Un amministratore registra poi il pagamento in Siwa Palace.",
+  tabWhatHappensTitle: "Cosa succede dopo l’invio",
+  tabWhatHappensBody:
+    "Siwa Palace registra pagamento e audit, accoda e-mail di pagamento e conferma, e conferma solo quando il dovuto è coperto. Un pagamento parziale resta in attesa. Lo stesso riferimento Tab non può essere registrato due volte.",
+  tabVerifyReady: "Tutto è completo. Puoi registrare il pagamento verificato.",
+  tabVerifyBlockedTitle: "Prima che il pulsante funzioni, completa:",
+  tabNeedDeadline: "passa la prenotazione ad attesa di pagamento per fissare la scadenza",
+  tabNeedReference: "inserisci il riferimento Tab",
+  tabNeedAmount: "inserisci l’importo esatto addebitato in Tab",
+  tabNeedEgpEquivalent: "inserisci l’equivalente EGP del pagamento USD",
+  tabNeedChecks: "completa ogni verifica sopra",
+  tabNeedBusy: "attendi la fine del salvataggio in corso",
+  tabReferenceHint: "Riferimento esatto del record Tab pagato, senza spazi aggiunti.",
+  tabAmountHint: "Importo esatto addebitato da Tab, nella valuta scelta.",
+  tabCurrencyHint: "Valuta addebitata da Tab.",
+  tabEgpHint: "Valore EGP coperto sulla prenotazione. Richiesto per USD.",
+  tabCurrentStep: "Passaggio attuale",
+  tabCompletedStep: "Passaggio completato",
+  tabUpcomingStep: "Passaggio successivo",
+  customerDataReadOnly:
+    "Camera, date, ospiti, contatti e richieste forniti dal cliente sono di sola lettura per lo staff. Puoi vederli e copiarli; chiedi ogni correzione a un amministratore.",
+  customerDataAdminException:
+    "Eccezione amministratore: le modifiche ai dati cliente sono registrate in audit con valori vecchi e nuovi quando sicuro.",
   tabFailed:
     "Il pagamento Tab non è stato registrato. Controlla riferimento, importo, scadenza e stato della prenotazione.",
 };

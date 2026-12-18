@@ -762,6 +762,46 @@ export const opsData = {
     "El personal puede preparar y enviar el enlace Tab. Un administrador registra el pago verificado.",
   tabIncomplete: "Completa la referencia Tab, los importes y cada verificación.",
   tabVerified: "Pago Tab verificado",
+  tabStep1Title: "Preparar la reserva",
+  tabStep1Body:
+    "Pasa la reserva a esperando pago antes de enviar un enlace. El plazo empieza y la habitación queda retenida hasta entonces. El huésped aún no está confirmado.",
+  tabStep1Done: "El plazo está activo. Mantén esperando pago hasta que Tab muestre Paid.",
+  tabStartDeadline: "Pasar a esperando pago e iniciar el plazo",
+  tabStep2Title: "Crear y enviar el enlace Tab",
+  tabStep2Body:
+    "En Tab crea un enlace Advance Booking y pega cada valor en el campo correspondiente. Usa la misma política de cancelación, caduca el enlace no después del plazo siguiente y envíalo al huésped.",
+  tabCurrencyWarning:
+    "Aviso de moneda: el importe debido aquí está en EGP. Si el campo de Tab es USD, convierte primero con la tasa aprobada. Nunca pegues el número EGP en un campo USD.",
+  tabCopyAll: "Copiar todos los datos Tab",
+  tabStep3Title: "Esperar y verificar en Tab",
+  tabStep3Body:
+    "Hazlo solo cuando el huésped diga que pagó. Abre el pago en Tab y marca cada punto según lo que muestra Tab. Captura, regreso del navegador o mensaje del huésped no son prueba; aún no registres la llegada.",
+  tabChecksDone: "verificaciones completadas",
+  tabStep4Title: "Registrar aquí el pago verificado",
+  tabStep4Body:
+    "Copia la referencia y el importe cobrado exactamente como los muestra Tab. Un administrador registra luego el pago en Siwa Palace.",
+  tabWhatHappensTitle: "Qué pasa después de enviar",
+  tabWhatHappensBody:
+    "Siwa Palace registra el pago y la auditoría, pone en cola los correos de pago y confirmación, y confirma solo cuando el debido está cubierto. Un pago parcial sigue esperando pago. La misma referencia Tab no puede registrarse dos veces.",
+  tabVerifyReady: "Todo está completo. Ya puedes registrar el pago verificado.",
+  tabVerifyBlockedTitle: "Antes de activar el botón, completa:",
+  tabNeedDeadline: "pasar la reserva a esperando pago para fijar el plazo",
+  tabNeedReference: "escribir la referencia Tab",
+  tabNeedAmount: "escribir el importe exacto cobrado en Tab",
+  tabNeedEgpEquivalent: "escribir el equivalente EGP del pago USD",
+  tabNeedChecks: "completar cada verificación anterior",
+  tabNeedBusy: "esperar a que termine el guardado actual",
+  tabReferenceHint: "Referencia exacta del registro Tab pagado, sin espacios añadidos.",
+  tabAmountHint: "Importe exacto cobrado por Tab, en la moneda elegida.",
+  tabCurrencyHint: "Moneda cobrada por Tab.",
+  tabEgpHint: "Valor EGP que cubre este pago en la reserva. Obligatorio para USD.",
+  tabCurrentStep: "Paso actual",
+  tabCompletedStep: "Paso completado",
+  tabUpcomingStep: "Paso siguiente",
+  customerDataReadOnly:
+    "Habitación, fechas, huéspedes, contacto y solicitudes del cliente son de solo lectura para el personal. Puedes verlos y copiarlos; pide cualquier corrección a un administrador.",
+  customerDataAdminException:
+    "Excepción de administrador: cambiar datos del cliente queda en auditoría con valores antiguos y nuevos cuando es seguro.",
   tabFailed:
     "El pago Tab no se registró. Revisa la referencia, el importe, la fecha límite y el estado de la reserva.",
 };
