@@ -9,7 +9,7 @@ export const reservationData = {
   receivedNote:
     "The hotel team will review availability and confirm by email or phone. Keep your reference to view or cancel this request.",
   paymentNote:
-    "Online payment is not available yet. Any amount due is paid at the property or as arranged with the hotel.",
+    "Your reservation is awaiting payment and is not confirmed yet. Our team will email a secure Tab payment link to your registered email address and add it to My Reservations. Please pay before the deadline shown. After we verify the payment in Tab, we will confirm your reservation. If the link does not arrive, contact the hotel.",
   dueNow: "Requested before arrival",
   lookupPrompt: "Enter the email used for this booking to view it.",
   cancelled: "Your booking has been cancelled.",

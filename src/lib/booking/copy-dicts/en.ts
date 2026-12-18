@@ -79,7 +79,7 @@ export const dict: Record<string, string> = {
   "bk.conf.reference": "Reservation reference",
   "bk.conf.status": "Status",
   "bk.conf.devNote":
-    "Online payment is not available yet. Any amount due is paid at the property or as arranged with the hotel.",
+    "Your reservation is awaiting payment and is not confirmed yet. Our team will email a secure Tab payment link to your registered email address and add it to My Reservations. Please pay before the deadline shown. After we verify the payment in Tab, we will confirm your reservation. If the link does not arrive, contact the hotel.",
   "bk.conf.print": "Print confirmation",
   "bk.conf.manage": "Manage this booking",
   "bk.conf.home": "Back to home",
