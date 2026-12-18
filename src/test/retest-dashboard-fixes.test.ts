@@ -35,11 +35,11 @@ describe("retest dashboard fixes", () => {
     expect(s).toContain(
       'const payable = ["pending", "awaiting_payment", "payment_failed", "confirmed"]',
     );
-    expect(s).toContain('show(dc("paymentNotPayable"))');
+    expect(s).toContain('new Error("reservation_not_payable")');
     expect(s).toContain("{payable && (");
-    const db = read("src/lib/booking/db.ts");
-    expect(db).toContain("reservation_not_payable");
-    expect(db).toContain("cancelled, expired or refunded");
+    const saveErrors = read("src/lib/save-errors.ts");
+    expect(saveErrors).toContain("reservation_not_payable");
+    expect(saveErrors).toContain("saveErrorReservationNotPayable");
     expect(s).toContain('dc("paymentNotPayable")');
     expect(s).toContain("financial.refundAvailable > 0");
   });

@@ -16,6 +16,7 @@ import { makeId } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import {
+  FieldError,
   Modal,
   LocalizedField,
   emptyL,
@@ -25,6 +26,8 @@ import {
   useToast,
   Toast,
 } from "@/components/admin/AdminUI";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({
@@ -60,35 +63,78 @@ function RatesPage() {
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const { msg, show } = useToast();
+  const dc = useDashboardCopy();
+  const [settingsErrors, setSettingsErrors] = useState<Record<string, string>>({});
 
   const o = useOpsCopy();
-  const savePlan = async (p: RatePlan) => {
-    if (busyRef.current) return;
+  const savePlan = async (p: RatePlan, modal = false): Promise<SaveResult | null> => {
+    if (busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
-    const r = await update((d) => ({
-      ...d,
-      ratePlans: d.ratePlans.some((x) => x.id === p.id)
-        ? d.ratePlans.map((x) => (x.id === p.id ? p : x))
-        : [...d.ratePlans, p],
-    }));
-    busyRef.current = false;
-    setBusy(false);
-    show(r.ok ? o("saved") : o("failedSave"));
-    if (r.ok) setEdit(null);
+    try {
+      const r = await update((d) => ({
+        ...d,
+        ratePlans: d.ratePlans.some((x) => x.id === p.id)
+          ? d.ratePlans.map((x) => (x.id === p.id ? p : x))
+          : [...d.ratePlans, p],
+      }));
+      if (r.ok) {
+        show(o("saved"));
+        setEdit(null);
+      } else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
+        showSaveErrorToast(r.error, lang, { context: "rate-plan" });
+      }
+      return r;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const saveSettings = async () => {
-    if (s.taxPercent < 0 || s.taxPercent > 100 || s.serviceFeeMinor < 0 || s.holdMinutes < 1)
-      return;
     if (busyRef.current) return;
+    const local: Record<string, string> = {};
+    const fieldError = (path: string) =>
+      clientSaveError(lang, "invalid_body", path, "booking-settings").fieldErrors[path]!;
+    if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100) {
+      local["taxPercent"] = fieldError("taxPercent");
+    }
+    if (!Number.isFinite(s.serviceFeeMinor) || s.serviceFeeMinor < 0) {
+      local["serviceFeeMinor"] = fieldError("serviceFeeMinor");
+    }
+    if (!Number.isInteger(s.holdMinutes) || s.holdMinutes < 1 || s.holdMinutes > 1440) {
+      local["holdMinutes"] = fieldError("holdMinutes");
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
+      local["checkInTime"] = fieldError("checkInTime");
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkOutTime)) {
+      local["checkOutTime"] = fieldError("checkOutTime");
+    }
+    if (s.contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.contactEmail.trim())) {
+      local["contactEmail"] = fieldError("contactEmail");
+    }
+    if (Object.keys(local).length) {
+      setSettingsErrors(local);
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
-    const r = await update((d) => ({ ...d, settings: { ...s } }));
-    busyRef.current = false;
-    setBusy(false);
-    if (r.ok) markClean();
-    show(r.ok ? bc("adm.rates.saved") : o("failedSave"));
+    setSettingsErrors({});
+    try {
+      const r = await update((d) => ({ ...d, settings: { ...s } }));
+      if (r.ok) {
+        markClean();
+        show(bc("adm.rates.saved"));
+      } else if (Object.keys(r.error.fieldErrors).length) {
+        setSettingsErrors(r.error.fieldErrors);
+      } else {
+        showSaveErrorToast(r.error, lang, { context: "booking-settings" });
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   return (
@@ -131,8 +177,8 @@ function RatesPage() {
                 <div className="flex gap-2">
                   <Button
                     variant="ghost"
-                    aria-label={bc("adm.rates.name")}
-                    title={bc("adm.rates.name")}
+                    aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
+                    title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
                     className={btnOutline}
                     onClick={() => setEdit(p)}
                   >
@@ -140,8 +186,9 @@ function RatesPage() {
                   </Button>
                   <Button
                     variant="ghost"
-                    title={bc("adm.pay.status")}
-                    aria-label={bc("adm.pay.status")}
+                    title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                    aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                    aria-pressed={p.active}
                     className={btnOutline}
                     disabled={busy}
                     onClick={() => void savePlan({ ...p, active: !p.active })}
@@ -230,7 +277,10 @@ function RatesPage() {
               className={inputCls + " text-left tabular-nums"}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
+              aria-invalid={settingsErrors["taxPercent"] ? true : undefined}
+              aria-describedby={settingsErrors["taxPercent"] ? "rates-tax-error" : undefined}
             />
+            <FieldError id="rates-tax-error" message={settingsErrors["taxPercent"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.fee")}
@@ -245,7 +295,10 @@ function RatesPage() {
               onChange={(e) =>
                 setS({ ...s, serviceFeeMinor: Math.round(Number(e.target.value) * 100) })
               }
+              aria-invalid={settingsErrors["serviceFeeMinor"] ? true : undefined}
+              aria-describedby={settingsErrors["serviceFeeMinor"] ? "rates-fee-error" : undefined}
             />
+            <FieldError id="rates-fee-error" message={settingsErrors["serviceFeeMinor"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {ui("Check-in")}
@@ -255,7 +308,10 @@ function RatesPage() {
               className={inputCls + " text-left tabular-nums"}
               value={s.checkInTime}
               onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
+              aria-invalid={settingsErrors["checkInTime"] ? true : undefined}
+              aria-describedby={settingsErrors["checkInTime"] ? "rates-checkin-error" : undefined}
             />
+            <FieldError id="rates-checkin-error" message={settingsErrors["checkInTime"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {ui("Check-out")}
@@ -265,7 +321,10 @@ function RatesPage() {
               className={inputCls + " text-left tabular-nums"}
               value={s.checkOutTime}
               onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
+              aria-invalid={settingsErrors["checkOutTime"] ? true : undefined}
+              aria-describedby={settingsErrors["checkOutTime"] ? "rates-checkout-error" : undefined}
             />
+            <FieldError id="rates-checkout-error" message={settingsErrors["checkOutTime"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.hold")}
@@ -277,7 +336,10 @@ function RatesPage() {
               className={inputCls + " text-left tabular-nums"}
               value={s.holdMinutes}
               onChange={(e) => setS({ ...s, holdMinutes: Number(e.target.value) })}
+              aria-invalid={settingsErrors["holdMinutes"] ? true : undefined}
+              aria-describedby={settingsErrors["holdMinutes"] ? "rates-hold-error" : undefined}
             />
+            <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {ui("Phone")}
@@ -290,7 +352,10 @@ function RatesPage() {
               className={inputCls + " text-left tabular-nums"}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
+              aria-invalid={settingsErrors["contactPhone"] ? true : undefined}
+              aria-describedby={settingsErrors["contactPhone"] ? "rates-phone-error" : undefined}
             />
+            <FieldError id="rates-phone-error" message={settingsErrors["contactPhone"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {ui("Email")}
@@ -302,7 +367,10 @@ function RatesPage() {
               className={inputCls + " text-left"}
               value={s.contactEmail}
               onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
+              aria-invalid={settingsErrors["contactEmail"] ? true : undefined}
+              aria-describedby={settingsErrors["contactEmail"] ? "rates-email-error" : undefined}
             />
+            <FieldError id="rates-email-error" message={settingsErrors["contactEmail"]} />
           </label>
         </div>
         <Button
@@ -316,7 +384,7 @@ function RatesPage() {
       </section>
 
       {edit && (
-        <PlanModal plan={edit} onSave={(p) => void savePlan(p)} onClose={() => setEdit(null)} />
+        <PlanModal plan={edit} onSave={(p) => savePlan(p, true)} onClose={() => setEdit(null)} />
       )}
       <Toast message={msg} />
     </div>
@@ -329,7 +397,7 @@ function PlanModal({
   onClose,
 }: {
   plan: RatePlan;
-  onSave: (p: RatePlan) => void;
+  onSave: (p: RatePlan) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
   const ui = useInterfaceCopy();
@@ -364,19 +432,51 @@ function PlanModal({
   );
   const nightsOk =
     Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max <= 60 && min <= max;
-  const valid =
-    p.name.en.trim() &&
-    Number.isFinite(base) &&
-    base > 0 &&
-    nightsOk &&
-    seasonsOk &&
-    (p.payment !== "deposit" || (p.depositPercent >= 1 && p.depositPercent <= 100));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const nameErrorPath = Object.keys(errors).find((key) => key.startsWith("name"));
+  const submit = async () => {
+    if (saving) return;
+    const local: Record<string, string> = {};
+    const fieldError = (path: string, code = "invalid_body") =>
+      clientSaveError(lang, code, path, "rate-plan").fieldErrors[path]!;
+    if (!p.name.en.trim()) local["name.en"] = fieldError("name.en");
+    if (!p.categoryId) local["categoryId"] = fieldError("categoryId");
+    if (!Number.isFinite(base) || base <= 0) {
+      local["nightlyRateMinor"] = fieldError("nightlyRateMinor", "rate_required");
+    }
+    if (!nightsOk) local["maxNights"] = fieldError("maxNights", "rate_plans_nights_order");
+    if (p.payment === "deposit" && (p.depositPercent < 1 || p.depositPercent > 100)) {
+      local["depositPercent"] = fieldError("depositPercent", "deposit_required");
+    }
+    if (!seasonsOk) local["seasonalRates"] = fieldError("seasonalRates", "invalid_seasons");
+    if (Object.keys(local).length) {
+      setErrors(local);
+      return;
+    }
+    setSaving(true);
+    setErrors({});
+    try {
+      const result = await onSave({
+        ...p,
+        minNights: min,
+        maxNights: max,
+        nightlyRateMinor: Math.round(base * 100),
+        seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)),
+      });
+      if (result && !result.ok) setErrors(result.error.fieldErrors);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Modal title={bc("adm.rates.add")} onClose={onClose}>
       <div className="space-y-4">
         <LocalizedField
           label={bc("adm.rates.name")}
           value={p.name}
+          error={nameErrorPath ? errors[nameErrorPath] : undefined}
+          errorLang={nameErrorPath?.split(".")[1] as never}
           onChange={(v) => setP({ ...p, name: v })}
         />
         <label className="block text-sm">
@@ -384,6 +484,8 @@ function PlanModal({
           <select
             className={inputCls}
             value={p.categoryId}
+            aria-invalid={errors["categoryId"] ? true : undefined}
+            aria-describedby={errors["categoryId"] ? "plan-category-error" : undefined}
             onChange={(e) => setP({ ...p, categoryId: e.target.value })}
           >
             {data.categories.map((c) => (
@@ -392,6 +494,7 @@ function PlanModal({
               </option>
             ))}
           </select>
+          <FieldError id="plan-category-error" message={errors["categoryId"]} />
         </label>
         <label className="block text-sm">
           {bc("adm.rates.nightly")}
@@ -405,9 +508,11 @@ function PlanModal({
             className={inputCls + " text-left tabular-nums"}
             value={egp}
             onChange={(e) => setEgp(e.target.value)}
+            aria-invalid={errors["nightlyRateMinor"] ? true : undefined}
+            aria-describedby={errors["nightlyRateMinor"] ? "plan-nightly-error" : undefined}
           />
+          <FieldError id="plan-nightly-error" message={errors["nightlyRateMinor"]} />
         </label>
-        {!(base > 0) && <p className="text-xs text-muted-foreground">{o("priceRequired")}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm">
             {o("minNights")}
@@ -419,7 +524,10 @@ function PlanModal({
               className={inputCls + " text-left tabular-nums"}
               value={min}
               onChange={(e) => setP({ ...p, minNights: Number(e.target.value) })}
+              aria-invalid={errors["minNights"] ? true : undefined}
+              aria-describedby={errors["minNights"] ? "plan-min-error" : undefined}
             />
+            <FieldError id="plan-min-error" message={errors["minNights"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {o("maxNights")}
@@ -431,7 +539,10 @@ function PlanModal({
               className={inputCls + " text-left tabular-nums"}
               value={max}
               onChange={(e) => setP({ ...p, maxNights: Number(e.target.value) })}
+              aria-invalid={errors["maxNights"] ? true : undefined}
+              aria-describedby={errors["maxNights"] ? "plan-max-error" : undefined}
             />
+            <FieldError id="plan-max-error" message={errors["maxNights"]} />
           </label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -474,7 +585,10 @@ function PlanModal({
               className={inputCls + " text-left tabular-nums"}
               value={p.depositPercent}
               onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
+              aria-invalid={errors["depositPercent"] ? true : undefined}
+              aria-describedby={errors["depositPercent"] ? "plan-deposit-error" : undefined}
             />
+            <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
           </label>
         )}
         <fieldset className="rounded-md border border-border p-3">
@@ -537,11 +651,7 @@ function PlanModal({
               </Button>
             </div>
           ))}
-          {!seasonsOk && (
-            <p role="alert" className="mt-2 text-xs text-destructive">
-              {o("seasonInvalid")}
-            </p>
-          )}
+          <FieldError id="plan-seasons-error" message={errors["seasonalRates"]} />
           <Button
             variant="ghost"
             className={btnOutline + " mt-3"}
@@ -554,16 +664,8 @@ function PlanModal({
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={!valid}
-          onClick={() =>
-            onSave({
-              ...p,
-              minNights: min,
-              maxNights: max,
-              nightlyRateMinor: Math.round(base * 100),
-              seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)),
-            })
-          }
+          disabled={saving}
+          onClick={() => void submit()}
         >
           {ui("Save")}
         </Button>

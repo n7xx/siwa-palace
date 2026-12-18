@@ -31,6 +31,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import type { InventoryBlock, PhysicalRoom, RoomCategory } from "@/lib/booking/types";
 import {
   ConfirmDialog,
+  FieldError,
   Modal,
   LocalizedField,
   emptyL,
@@ -44,6 +45,12 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
+import {
+  clientSaveError,
+  showSaveErrorToast,
+  type SaveErrorInfo,
+  type SaveResult,
+} from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/inventory")({
   head: () => ({
@@ -84,52 +91,117 @@ function InventoryPage() {
 
   const o = useOpsCopy();
   const dc = useDashboardCopy();
-  const done = (ok: boolean) => show(ok ? o("saved") : o("failedSave"));
-  const guarded = async (fn: () => Promise<void>) => {
-    if (busyRef.current) return;
+  const guarded = async (fn: () => Promise<SaveResult>): Promise<SaveResult | null> => {
+    if (busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
     try {
-      await fn();
+      return await fn();
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   };
-  const saveCat = (c: RoomCategory) =>
-    guarded(async () => {
-      const r = await update((d) => ({
-        ...d,
-        categories: d.categories.some((x) => x.id === c.id)
-          ? d.categories.map((x) => (x.id === c.id ? c : x))
-          : [...d.categories, c],
-      }));
-      done(r.ok);
-      if (r.ok) setEditCat(null);
-    });
-  const saveRoom = (room: PhysicalRoom) =>
-    guarded(async () => {
-      const r = await update((d) => ({
-        ...d,
-        rooms: d.rooms.some((x) => x.id === room.id)
-          ? d.rooms.map((x) => (x.id === room.id ? room : x))
-          : [...d.rooms, room],
-      }));
-      done(r.ok);
-      if (r.ok) setEditRoom(null);
-    });
-  const saveBlock = (b: InventoryBlock) =>
-    guarded(async () => {
-      const r = await update((d) => ({ ...d, blocks: [...d.blocks, b] }));
-      done(r.ok);
-      if (r.ok) setEditBlock(null);
-    });
-  const deleteBlock = (b: InventoryBlock) =>
-    guarded(async () => {
-      const r = await update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }));
-      done(r.ok);
-      setPendingDeleteBlock(null);
-    });
+  const finish = (r: SaveResult | null, context: string, modal = false) => {
+    if (!r) return r;
+    if (r.ok) show(o("saved"));
+    // Modal saves render the refusal under its field; only a refusal
+    // with no known field also gets the one exact toast.
+    else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
+      showSaveErrorToast(r.error, lang, { context });
+    }
+    return r;
+  };
+  const duplicateCategory = (c: RoomCategory): SaveResult | null => {
+    for (const [locale, value] of Object.entries(c.name)) {
+      const normalized = value.trim().toLowerCase();
+      if (!normalized) continue;
+      const clash = data.categories.some(
+        (x) =>
+          x.id !== c.id &&
+          (x.name as Record<string, string>)[locale]?.trim().toLowerCase() === normalized,
+      );
+      if (clash) {
+        const error = clientSaveError(
+          lang,
+          "duplicate_category_name",
+          `name.${locale}`,
+          "inventory-category",
+        );
+        return { ok: false, reason: error.code, error };
+      }
+    }
+    return null;
+  };
+  const saveCat = async (c: RoomCategory, modal = false) => {
+    const r = finish(
+      await guarded(async () => {
+        const duplicate = duplicateCategory(c);
+        if (duplicate) return duplicate;
+        return update((d) => ({
+          ...d,
+          categories: d.categories.some((x) => x.id === c.id)
+            ? d.categories.map((x) => (x.id === c.id ? c : x))
+            : [...d.categories, c],
+        }));
+      }),
+      "inventory-category",
+      modal,
+    );
+    if (r?.ok) setEditCat(null);
+    return r;
+  };
+  const saveRoom = async (room: PhysicalRoom, modal = false) => {
+    const r = finish(
+      await guarded(async () => {
+        const label = room.label.trim().toLowerCase();
+        if (
+          label &&
+          data.rooms.some((x) => x.id !== room.id && x.label.trim().toLowerCase() === label)
+        ) {
+          const error = clientSaveError(lang, "duplicate_room_label", "label", "inventory-room");
+          return { ok: false, reason: error.code, error };
+        }
+        return update((d) => ({
+          ...d,
+          rooms: d.rooms.some((x) => x.id === room.id)
+            ? d.rooms.map((x) => (x.id === room.id ? room : x))
+            : [...d.rooms, room],
+        }));
+      }),
+      "inventory-room",
+      modal,
+    );
+    if (r?.ok) setEditRoom(null);
+    return r;
+  };
+  const saveBlock = async (b: InventoryBlock, modal = false) => {
+    const r = finish(
+      await guarded(async () => {
+        if (data.blocks.some((x) => x.roomId === b.roomId && x.start < b.end && b.start < x.end)) {
+          const error = clientSaveError(
+            lang,
+            "inventory_block_overlap",
+            "startDate",
+            "inventory-block",
+          );
+          return { ok: false, reason: error.code, error };
+        }
+        return update((d) => ({ ...d, blocks: [...d.blocks, b] }));
+      }),
+      "inventory-block",
+      modal,
+    );
+    if (r?.ok) setEditBlock(null);
+    return r;
+  };
+  const deleteBlock = async (b: InventoryBlock) => {
+    const r = finish(
+      await guarded(() => update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }))),
+      "inventory-block-delete",
+    );
+    if (r?.ok) setPendingDeleteBlock(null);
+  };
 
   const today = todayISO();
   const inService = data.rooms.filter(isSellableRoom).length;
@@ -243,8 +315,8 @@ function InventoryPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={bc("adm.inv.category")}
-                        title={bc("adm.inv.category")}
+                        aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
+                        title={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
                         onClick={() => setEditCat(c)}
                       >
                         <Pencil size={16} />
@@ -252,8 +324,9 @@ function InventoryPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        title={bc("adm.pay.status")}
-                        aria-label={bc("adm.pay.status")}
+                        title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
+                        aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
+                        aria-pressed={c.active}
                         disabled={busy}
                         onClick={() => void saveCat({ ...c, active: !c.active })}
                       >
@@ -359,8 +432,8 @@ function InventoryPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={bc("adm.inv.label")}
-                          title={bc("adm.inv.label")}
+                          aria-label={`${dc("editRoom")}: ${r.label}`}
+                          title={`${dc("editRoom")}: ${r.label}`}
                           onClick={() => setEditRoom(r)}
                         >
                           <Pencil size={16} />
@@ -368,8 +441,9 @@ function InventoryPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          title={bc("adm.pay.status")}
-                          aria-label={bc("adm.pay.status")}
+                          title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                          aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                          aria-pressed={r.active}
                           disabled={busy}
                           onClick={() => void saveRoom({ ...r, active: !r.active })}
                         >
@@ -441,7 +515,7 @@ function InventoryPage() {
                     variant="ghost"
                     size="icon"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={bc("adm.inv.blocks")}
+                    aria-label={`${dc("deleteBlock")}: ${data.rooms.find((x) => x.id === b.roomId)?.label ?? b.roomId} ${fmt(b.start)} - ${fmt(b.end)}`}
                     disabled={busy}
                     onClick={() => setPendingDeleteBlock(b)}
                   >
@@ -457,21 +531,21 @@ function InventoryPage() {
       {editCat && (
         <CategoryModal
           cat={editCat}
-          onSave={(c) => void saveCat(c)}
+          onSave={(c) => saveCat(c, true)}
           onClose={() => setEditCat(null)}
         />
       )}
       {editRoom && (
         <RoomModal
           room={editRoom}
-          onSave={(r) => void saveRoom(r)}
+          onSave={(r) => saveRoom(r, true)}
           onClose={() => setEditRoom(null)}
         />
       )}
       {editBlock && (
         <BlockModal
           block={editBlock}
-          onSave={(b) => void saveBlock(b)}
+          onSave={(b) => saveBlock(b, true)}
           onClose={() => setEditBlock(null)}
         />
       )}
@@ -488,30 +562,77 @@ function InventoryPage() {
   );
 }
 
+function firstLocalizedError(
+  errors: Record<string, string>,
+  root: string,
+): { message?: string | undefined; lang?: string | undefined } {
+  const path = Object.keys(errors).find((key) => key === root || key.startsWith(`${root}.`));
+  if (!path) return {};
+  return { message: errors[path], lang: path.split(".")[1] };
+}
+
 function CategoryModal({
   cat,
   onSave,
   onClose,
 }: {
   cat: RoomCategory;
-  onSave: (c: RoomCategory) => void;
+  onSave: (c: RoomCategory) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
   const ui = useInterfaceCopy();
   const bc = useBc();
   const o = useOpsCopy();
+  const { lang } = useI18n();
   const [c, setC] = useState(cat);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const nameError = firstLocalizedError(errors, "name");
+  const descriptionError = firstLocalizedError(errors, "description");
+  const submit = async () => {
+    if (saving) return;
+    const local: Record<string, string> = {};
+    if (!c.name.en.trim()) {
+      local["name.en"] = clientSaveError(lang, "invalid_body", "name.en").fieldErrors["name.en"]!;
+    }
+    if (!Number.isInteger(c.maxOccupancy) || c.maxOccupancy < 1 || c.maxOccupancy > 20) {
+      local["maxOccupancy"] = clientSaveError(lang, "invalid_body", "maxOccupancy").fieldErrors[
+        "maxOccupancy"
+      ]!;
+    }
+    if (Object.keys(local).length) {
+      setErrors(local);
+      return;
+    }
+    setSaving(true);
+    setErrors({});
+    try {
+      const result = await onSave(c);
+      if (result && !result.ok) setErrors(result.error.fieldErrors);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
       <div className="space-y-4">
         <LocalizedField
           label={bc("adm.inv.category")}
           value={c.name}
-          onChange={(v) => setC({ ...c, name: v })}
+          error={nameError.message}
+          errorLang={nameError.lang as never}
+          onChange={(v) => {
+            setC({ ...c, name: v });
+            setErrors((prev) =>
+              Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith("name"))),
+            );
+          }}
         />
         <LocalizedField
           label="Description"
           value={c.description}
+          error={descriptionError.message}
+          errorLang={descriptionError.lang as never}
           onChange={(v) => setC({ ...c, description: v })}
           multiline
         />
@@ -521,11 +642,14 @@ function CategoryModal({
             <input
               type="number"
               min={1}
-              max={10}
+              max={20}
               className={inputCls}
               value={c.maxOccupancy}
+              aria-invalid={errors["maxOccupancy"] ? true : undefined}
+              aria-describedby={errors["maxOccupancy"] ? "category-occupancy-error" : undefined}
               onChange={(e) => setC({ ...c, maxOccupancy: Number(e.target.value) })}
             />
+            <FieldError id="category-occupancy-error" message={errors["maxOccupancy"]} />
           </label>
           <label className="text-sm">
             {bc("adm.inv.beds")}
@@ -534,8 +658,11 @@ function CategoryModal({
               maxLength={200}
               className={inputCls}
               value={c.beds}
+              aria-invalid={errors["beds"] ? true : undefined}
+              aria-describedby={errors["beds"] ? "category-beds-error" : undefined}
               onChange={(e) => setC({ ...c, beds: e.target.value })}
             />
+            <FieldError id="category-beds-error" message={errors["beds"]} />
           </label>
         </div>
         <label className="block text-sm">
@@ -543,6 +670,8 @@ function CategoryModal({
           <input
             className={inputCls}
             value={c.amenities.map(ui).join(", ")}
+            aria-invalid={errors["amenities"] ? true : undefined}
+            aria-describedby={errors["amenities"] ? "category-amenities-error" : undefined}
             onChange={(e) =>
               setC({
                 ...c,
@@ -553,17 +682,13 @@ function CategoryModal({
               })
             }
           />
+          <FieldError id="category-amenities-error" message={errors["amenities"]} />
         </label>
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={
-            !c.name.en.trim() ||
-            !Number.isInteger(c.maxOccupancy) ||
-            c.maxOccupancy < 1 ||
-            c.maxOccupancy > 10
-          }
-          onClick={() => onSave(c)}
+          disabled={saving}
+          onClick={() => void submit()}
         >
           {o("save")}
         </Button>
@@ -578,7 +703,7 @@ function RoomModal({
   onClose,
 }: {
   room: PhysicalRoom;
-  onSave: (r: PhysicalRoom) => void;
+  onSave: (r: PhysicalRoom) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
   const bc = useBc();
@@ -586,24 +711,64 @@ function RoomModal({
   const { data } = useBooking();
   const o = useOpsCopy();
   const [r, setR] = useState(room);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    if (saving) return;
+    if (!r.label.trim()) {
+      setErrors({
+        label: clientSaveError(lang, "invalid_body", "label").fieldErrors["label"]!,
+      });
+      document.getElementById("inventory-room-label")?.focus();
+      return;
+    }
+    if (!r.categoryId) {
+      setErrors({
+        categoryId: clientSaveError(lang, "invalid_body", "categoryId").fieldErrors["categoryId"]!,
+      });
+      return;
+    }
+    setSaving(true);
+    setErrors({});
+    try {
+      const result = await onSave({ ...r, label: r.label.trim() });
+      if (result && !result.ok) {
+        setErrors(result.error.fieldErrors);
+        if (result.error.fieldErrors["label"]) {
+          document.getElementById("inventory-room-label")?.focus();
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Modal title={bc("adm.inv.addRoom")} onClose={onClose}>
       <div className="space-y-4">
         <label className="block text-sm">
           {bc("adm.inv.label")}
           <input
+            id="inventory-room-label"
             autoComplete="off"
             maxLength={120}
             className={inputCls}
             value={r.label}
-            onChange={(e) => setR({ ...r, label: e.target.value })}
+            aria-invalid={errors["label"] ? true : undefined}
+            aria-describedby={errors["label"] ? "inventory-room-label-error" : undefined}
+            onChange={(e) => {
+              setR({ ...r, label: e.target.value });
+              setErrors((prev) => ({ ...prev, label: "" }));
+            }}
           />
+          <FieldError id="inventory-room-label-error" message={errors["label"]} />
         </label>
         <label className="block text-sm">
           {bc("adm.inv.category")}
           <select
             className={inputCls}
             value={r.categoryId}
+            aria-invalid={errors["categoryId"] ? true : undefined}
+            aria-describedby={errors["categoryId"] ? "inventory-room-category-error" : undefined}
             onChange={(e) => setR({ ...r, categoryId: e.target.value })}
           >
             {data.categories.map((c) => (
@@ -612,12 +777,15 @@ function RoomModal({
               </option>
             ))}
           </select>
+          <FieldError id="inventory-room-category-error" message={errors["categoryId"]} />
         </label>
         <label className="block text-sm">
           {o("roomStatus")}
           <select
             className={inputCls}
             value={r.status ?? "in_service"}
+            aria-invalid={errors["status"] ? true : undefined}
+            aria-describedby={errors["status"] ? "inventory-room-status-error" : undefined}
             onChange={(e) =>
               setR({ ...r, status: e.target.value as NonNullable<PhysicalRoom["status"]> })
             }
@@ -628,6 +796,7 @@ function RoomModal({
               </option>
             ))}
           </select>
+          <FieldError id="inventory-room-status-error" message={errors["status"]} />
           {(r.status ?? "in_service") !== "in_service" && (
             <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>
           )}
@@ -638,14 +807,17 @@ function RoomModal({
             className={inputCls}
             maxLength={500}
             value={r.notes ?? ""}
+            aria-invalid={errors["notes"] ? true : undefined}
+            aria-describedby={errors["notes"] ? "inventory-room-notes-error" : undefined}
             onChange={(e) => setR({ ...r, notes: e.target.value })}
           />
+          <FieldError id="inventory-room-notes-error" message={errors["notes"]} />
         </label>
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={!r.label.trim()}
-          onClick={() => onSave(r)}
+          disabled={saving}
+          onClick={() => void submit()}
         >
           {o("save")}
         </Button>
@@ -660,15 +832,41 @@ function BlockModal({
   onClose,
 }: {
   block: InventoryBlock;
-  onSave: (b: InventoryBlock) => void;
+  onSave: (b: InventoryBlock) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
-  const ui = useInterfaceCopy();
   const bc = useBc();
+  const { lang } = useI18n();
   const { data } = useBooking();
   const [b, setB] = useState(block);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
-  const valid = b.start && b.end > b.start && b.reason.trim();
+  const submit = async () => {
+    if (saving) return;
+    const local: Record<string, string> = {};
+    if (!b.roomId) {
+      local["roomId"] = clientSaveError(lang, "invalid_body", "roomId").fieldErrors["roomId"]!;
+    }
+    if (!b.start || !b.end || b.end <= b.start) {
+      local["endDate"] = clientSaveError(lang, "invalid_body", "endDate").fieldErrors["endDate"]!;
+    }
+    if (!b.reason.trim()) {
+      local["reason"] = clientSaveError(lang, "invalid_body", "reason").fieldErrors["reason"]!;
+    }
+    if (Object.keys(local).length) {
+      setErrors(local);
+      return;
+    }
+    setSaving(true);
+    setErrors({});
+    try {
+      const result = await onSave(b);
+      if (result && !result.ok) setErrors(result.error.fieldErrors);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Modal title={bc("adm.inv.addBlock")} onClose={onClose}>
       <div className="space-y-4">
@@ -677,6 +875,8 @@ function BlockModal({
           <select
             className={inputCls}
             value={b.roomId}
+            aria-invalid={errors["roomId"] ? true : undefined}
+            aria-describedby={errors["roomId"] ? "block-room-error" : undefined}
             onChange={(e) => setB({ ...b, roomId: e.target.value })}
           >
             {data.rooms.map((r) => (
@@ -685,6 +885,7 @@ function BlockModal({
               </option>
             ))}
           </select>
+          <FieldError id="block-room-error" message={errors["roomId"]} />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
@@ -693,8 +894,11 @@ function BlockModal({
               type="date"
               className={inputCls}
               value={b.start}
+              aria-invalid={errors["startDate"] ? true : undefined}
+              aria-describedby={errors["startDate"] ? "block-start-error" : undefined}
               onChange={(e) => setB({ ...b, start: e.target.value })}
             />
+            <FieldError id="block-start-error" message={errors["startDate"]} />
           </label>
           <label className="text-sm">
             {bc("adm.inv.to")}
@@ -702,8 +906,11 @@ function BlockModal({
               type="date"
               className={inputCls}
               value={b.end}
+              aria-invalid={errors["endDate"] ? true : undefined}
+              aria-describedby={errors["endDate"] ? "block-end-error" : undefined}
               onChange={(e) => setB({ ...b, end: e.target.value })}
             />
+            <FieldError id="block-end-error" message={errors["endDate"]} />
           </label>
         </div>
         <label className="block text-sm">
@@ -713,10 +920,18 @@ function BlockModal({
             maxLength={300}
             className={inputCls}
             value={b.reason}
+            aria-invalid={errors["reason"] ? true : undefined}
+            aria-describedby={errors["reason"] ? "block-reason-error" : undefined}
             onChange={(e) => setB({ ...b, reason: e.target.value })}
           />
+          <FieldError id="block-reason-error" message={errors["reason"]} />
         </label>
-        <Button variant="ghost" className={btnPrimary} disabled={!valid} onClick={() => onSave(b)}>
+        <Button
+          variant="ghost"
+          className={btnPrimary}
+          disabled={saving}
+          onClick={() => void submit()}
+        >
           {o("save")}
         </Button>
       </div>

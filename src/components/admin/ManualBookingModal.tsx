@@ -13,6 +13,7 @@ import { apiCreateStaffReservation } from "@/lib/api/contracts";
 import { ApiError } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
 import { CountryPicker } from "@/components/CountryPicker";
+import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = ["phone", "walk_in", "email", "other"] as const;
 
@@ -113,7 +114,14 @@ export function ManualBookingModal({
       ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? { email: true } : {}),
     };
     if (Object.keys(invalidGuest).length > 0) {
-      failFields(invalidGuest, rc("invalid"));
+      const first = invalidGuest.name ? "guestName" : "guestEmail";
+      failFields(
+        invalidGuest,
+        saveErrorInfo(
+          { code: "invalid_guest_details", fields: [{ path: first, code: "invalid" }] },
+          lang,
+        ).message,
+      );
       return;
     }
     if (q && !q.ok) {
@@ -169,17 +177,43 @@ export function ManualBookingModal({
                 error instanceof ApiError && (error.status === 401 || error.status === 403)
                   ? ("forbidden" as const)
                   : mapReservationError(error instanceof ApiError ? (error.code ?? "") : ""),
+              raw: error,
             }),
           )
-        : { ok: false as const, error: "server" as const };
+        : {
+            ok: false as const,
+            error: "server" as const,
+            raw: new Error("independent_api_disabled"),
+          };
       if (!r.ok) {
-        setError(r.error === "forbidden" ? dc("accessDenied") : rc(r.error));
+        const info = saveErrorInfo(r.raw, lang, { context: "manual-booking" });
+        const mapped = r.error === "forbidden" ? dc("accessDenied") : rc(r.error);
+        // Reservation copy explains sold-out/stay rules; structured
+        // field/permission/network refusals use the exact save error.
+        setError(
+          info.fields.length ||
+            info.status === 401 ||
+            info.status === 403 ||
+            info.code === "network_error" ||
+            info.code === "independent_api_disabled"
+            ? info.message
+            : mapped,
+        );
+        if (info.fields.length) {
+          const invalid: typeof fieldErrors = {};
+          for (const field of info.fields) {
+            if (field.path === "checkIn" || field.path === "checkOut") invalid[field.path] = true;
+            if (field.path === "guestName" || field.path === "name") invalid.name = true;
+            if (field.path === "guestEmail" || field.path === "email") invalid.email = true;
+          }
+          setFieldErrors(invalid);
+        }
         return;
       }
       await refresh();
       onCreated(r.value.id);
-    } catch {
-      setError(rc("server"));
+    } catch (error) {
+      setError(localizedSaveError(error, lang, { context: "manual-booking" }));
     } finally {
       setBusy(false);
     }

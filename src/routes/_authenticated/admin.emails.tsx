@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   AdminDataGate,
+  FieldError,
   inputCls,
   btnOutline,
   btnPrimary,
@@ -24,6 +25,7 @@ import {
   apiRetryEmailOutbox,
   apiSendEmailPreview,
 } from "@/lib/api/contracts";
+import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/emails")({
   head: () => ({
@@ -120,10 +122,28 @@ function EmailsPage() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [previewTo, setPreviewTo] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form || busyRef.current) return;
+    const local: Record<string, string> = {};
+    const emailOk = (value: string) =>
+      !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+    if (!emailOk(form.reply_to)) {
+      local["replyTo"] = clientSaveError(lang, "invalid_body", "replyTo").fieldErrors["replyTo"]!;
+    }
+    if (!emailOk(form.staff_alert_email)) {
+      local["staffAlertEmail"] = clientSaveError(
+        lang,
+        "invalid_body",
+        "staffAlertEmail",
+      ).fieldErrors["staffAlertEmail"]!;
+    }
+    if (Object.keys(local).length) {
+      setErrors(local);
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     try {
@@ -139,10 +159,12 @@ function EmailsPage() {
         staffAlertEmail: form.staff_alert_email.trim(),
       });
       markClean();
+      setErrors({});
       show(o("saved"));
       await qc.invalidateQueries({ queryKey: ["notification-settings"] });
-    } catch {
-      show(o("failedSave"));
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, { context: "email-settings" });
+      if (Object.keys(info.fieldErrors).length) setErrors(info.fieldErrors);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -208,7 +230,10 @@ function EmailsPage() {
                 maxLength={80}
                 value={form.sender_name}
                 onChange={(e) => setForm({ ...form, sender_name: e.target.value })}
+                aria-invalid={errors["senderName"] ? true : undefined}
+                aria-describedby={errors["senderName"] ? "email-sender-error" : undefined}
               />
+              <FieldError id="email-sender-error" message={errors["senderName"]} />
             </label>
             <label className="text-sm">
               {o("replyTo")}
@@ -219,7 +244,10 @@ function EmailsPage() {
                 maxLength={254}
                 value={form.reply_to}
                 onChange={(e) => setForm({ ...form, reply_to: e.target.value })}
+                aria-invalid={errors["replyTo"] ? true : undefined}
+                aria-describedby={errors["replyTo"] ? "email-reply-error" : undefined}
               />
+              <FieldError id="email-reply-error" message={errors["replyTo"]} />
             </label>
             <label className="text-sm">
               {o("staffAlert")}
@@ -230,7 +258,10 @@ function EmailsPage() {
                 maxLength={254}
                 value={form.staff_alert_email}
                 onChange={(e) => setForm({ ...form, staff_alert_email: e.target.value })}
+                aria-invalid={errors["staffAlertEmail"] ? true : undefined}
+                aria-describedby={errors["staffAlertEmail"] ? "email-staff-error" : undefined}
               />
+              <FieldError id="email-staff-error" message={errors["staffAlertEmail"]} />
             </label>
           </div>
           <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary + " mt-4"}>
@@ -244,14 +275,29 @@ function EmailsPage() {
         onSubmit={async (e) => {
           e.preventDefault();
           if (busyRef.current) return;
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(previewTo.trim())) {
+            setErrors({
+              previewEmail: clientSaveError(lang, "invalid_email_preview_request", "email")
+                .fieldErrors["email"]!,
+            });
+            return;
+          }
           busyRef.current = true;
           setBusy(true);
           try {
             await apiSendEmailPreview(previewTo.trim());
+            setErrors((prev) => ({ ...prev, previewEmail: "" }));
             show(o("emailPreviewSent"));
             await after();
-          } catch {
-            show(o("failedSave"));
+          } catch (error) {
+            const info = showSaveErrorToast(error, lang, {
+              context: "email-preview",
+              fieldPath: "email",
+            });
+            setErrors((prev) => ({
+              ...prev,
+              previewEmail: info.fieldErrors["email"] ?? info.message,
+            }));
           } finally {
             busyRef.current = false;
             setBusy(false);
@@ -271,7 +317,10 @@ function EmailsPage() {
               value={previewTo}
               onChange={(e) => setPreviewTo(e.target.value)}
               placeholder="you@example.com"
+              aria-invalid={errors["previewEmail"] ? true : undefined}
+              aria-describedby={errors["previewEmail"] ? "email-preview-error" : undefined}
             />
+            <FieldError id="email-preview-error" message={errors["previewEmail"]} />
           </label>
           <Button
             type="submit"
@@ -296,8 +345,8 @@ function EmailsPage() {
             setBusy(true);
             try {
               await apiFlushEmailOutbox();
-            } catch {
-              show(o("failedSave"));
+            } catch (error) {
+              showSaveErrorToast(error, lang, { context: "email-flush" });
             }
             busyRef.current = false;
             setBusy(false);
@@ -356,8 +405,8 @@ function EmailsPage() {
                           setBusy(true);
                           try {
                             await apiRetryEmailOutbox(r.id);
-                          } catch {
-                            show(o("failedSave"));
+                          } catch (error) {
+                            showSaveErrorToast(error, lang, { context: "email-retry" });
                           } finally {
                             busyRef.current = false;
                             setBusy(false);

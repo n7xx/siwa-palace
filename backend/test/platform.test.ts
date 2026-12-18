@@ -239,12 +239,29 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   });
   assert.equal(r.status, 400);
 
+  // Duplicate category names blame the exact language field.
+  r = await req("POST", "/api/admin/room-categories", {
+    cookie: adminCookie,
+    body: { name: { en: "Other", ar: "جناح" } },
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "duplicate_category_name");
+  assert.deepEqual(r.json.fields, [{ path: "name.ar", code: "duplicate" }]);
+
   r = await req("POST", "/api/admin/physical-rooms", {
     cookie: adminCookie,
     body: { categoryId, label: "101" },
   });
   assert.equal(r.status, 201, r.body);
   roomId = r.json.item.id;
+
+  r = await req("POST", "/api/admin/physical-rooms", {
+    cookie: adminCookie,
+    body: { categoryId, label: " 101 " },
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "duplicate_room_label");
+  assert.deepEqual(r.json.fields, [{ path: "label", code: "duplicate" }]);
 
   // FK conflict: category with rooms cannot be deleted.
   r = await req("DELETE", `/api/admin/room-categories/${categoryId}`, { cookie: adminCookie });
@@ -371,6 +388,31 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
     body: { contactMapUrl: "http://insecure.example" },
   });
   assert.equal(r.status, 400);
+  // Zero display rate means unconfigured and must not block other settings.
+  r = await req("PATCH", "/api/admin/site-settings", {
+    cookie: adminCookie,
+    body: {
+      displayRates: { EGP: 1, USD: 0, EUR: 0, GBP: 0 },
+      depositPercent: 25,
+    },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.display_rates.USD, 0);
+  assert.equal(Number(r.json.item.deposit_percent), 25);
+  r = await req("PATCH", "/api/admin/site-settings", {
+    cookie: adminCookie,
+    body: { displayRates: { EGP: 1, USD: -1 } },
+  });
+  assert.equal(r.status, 400, r.body);
+  assert.ok(
+    r.json.fields.some((field: { path: string }) => field.path === "displayRates.USD"),
+    r.body,
+  );
+  r = await req("PATCH", "/api/admin/site-settings", {
+    cookie: adminCookie,
+    body: { displayRates: { EGP: 0, USD: 0 } },
+  });
+  assert.equal(r.status, 400, r.body);
   r = await req("PATCH", "/api/admin/notification-settings", {
     cookie: adminCookie,
     body: { staffAlertEmail: "desk@platform.test" },

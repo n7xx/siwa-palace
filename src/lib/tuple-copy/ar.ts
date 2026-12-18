@@ -548,6 +548,229 @@ export const dashboardData = {
   languagesCountTwo: "لغتين",
   languagesCountFew: "لغات",
   languagesCountMany: "لغة",
+  saveErrorField: "{field}: {cause}",
+  saveErrorUnknown:
+    "الخادم رفض الحفظ (HTTP {status}، الكود {code}) من غير ما يحدد حقل. ما اتحفظش حاجة. حدّث الصفحة واتأكد من تسجيل الدخول والصلاحيات وبعدين حاول تاني. لو اتكرر، ابعت الكود ده.",
+  saveErrorNetwork:
+    "الحفظ ما وصلش للخادم لأن الاتصال فشل أو الوقت خلص. ما اتحفظش حاجة. اتأكد من الاتصال واضغط حفظ تاني.",
+  saveErrorDuplicateCategory:
+    "اسم نوع الغرفة ده مستخدم بالفعل في نوع غرفة تاني بنفس اللغة. غيّر الاسم ده أو عدّل نوع الغرفة الموجود.",
+  saveErrorDuplicateRoom: "اسم أو رقم الغرفة ده مستخدم بالفعل في غرفة تانية. اكتب اسم غرفة مختلف.",
+  saveErrorDuplicate: "القيمة دي مستخدمة بالفعل في سجل تاني. اكتب قيمة مختلفة.",
+  saveErrorRequired: "الحقل ده فاضي. اكتب قيمة قبل الحفظ.",
+  saveErrorInvalid: "القيمة دي بصيغة أو نوع غلط. صححها قبل الحفظ.",
+  saveErrorTooSmall: "القيمة دي أقل من الحد الأدنى المسموح. زوّدها قبل الحفظ.",
+  saveErrorTooBig: "القيمة دي أكبر من الحد الأقصى المسموح. قلّلها قبل الحفظ.",
+  saveErrorTooLong: "النص ده طويل زيادة. قصّره قبل الحفظ.",
+  saveErrorUnrecognized: "الخادم ما بيقبلش الحقل ده. حدّث الصفحة واكتب التعديل من جديد.",
+  saveErrorAdminRequired:
+    "حسابك ما عندوش صلاحية Admin المطلوبة للتعديل ده. اطلب من أدمن يعمله أو يديك صلاحية Admin.",
+  saveErrorStaffRequired:
+    "حسابك ما عندوش صلاحية Staff أو Admin للتعديل ده. اطلب من أدمن يديك صلاحية.",
+  saveErrorEmailUnverified:
+    "بريدك الإلكتروني مش موثق، فالخادم رفض التعديل. وثّق البريد وسجّل دخول تاني وبعدين حاول.",
+  saveErrorUnauthenticated: "جلسة تسجيل الدخول انتهت. سجّل دخول تاني وبعدين كرر التعديل.",
+  saveErrorNotFound: "السجل ده ما بقاش موجود على الخادم. حدّث الصفحة واختار سجل موجود.",
+  saveErrorReference:
+    "السجل ده لسه مربوط بحجوزات أو غرف أو مدفوعات أو بيانات تانية. شيل الروابط دي أو عطّله بدل حذفه.",
+  saveErrorConstraint:
+    "التعديل ده بيكسر قاعدة بيانات زي التواريخ أو المبالغ أو السجلات المرتبطة. راجع القيم والسجلات المرتبطة وبعدين حاول تاني.",
+  saveErrorInventoryOverlap:
+    "تواريخ الإغلاق دي بتتداخل مع إغلاق موجود لنفس الغرفة. غيّر التواريخ أو احذف الإغلاق الموجود الأول.",
+  saveErrorInvalidSeasons:
+    "في سعر موسمي بتواريخ غلط أو متداخلة أو سعره صفر. خلي كل موسم يبدأ قبل ما ينتهي، من غير تداخل، وبسعر أكبر من صفر.",
+  saveErrorRateRequired:
+    "خطة السعر النشطة لازم يكون سعر الليلة فيها أكبر من صفر. اكتب سعر أو اقفل الخطة.",
+  saveErrorDepositRequired:
+    "خطة العربون لازم يكون فيها نسبة عربون أكبر من صفر. اكتب النسبة أو اختار نوع دفع تاني.",
+  saveErrorNightsOrder: "أقصى عدد ليالي أقل من أقل عدد ليالي. خلي الأقصى مساوي للأقل أو أكبر منه.",
+  saveErrorPermission: "حسابك مش مسموح له يعمل التعديل ده. اطلب من أدمن يراجع صلاحيتك.",
+  saveErrorRateLimited:
+    "حصلت محاولات حفظ كتير في وقت قصير. استنى كام دقيقة وبعدين اضغط حفظ مرة واحدة.",
+  saveErrorPayloadTooLarge: "البيانات أو الملف المرسل كبير زيادة. قلّل الحجم وحاول تاني.",
+  saveErrorUnsupportedMedia: "نوع الملف ده مش مدعوم. اختار ملف صورة أو فيديو مدعوم.",
+  saveErrorOrigin: "الطلب جه من صفحة غير موثوقة، فالخادم رفضه. حدّث صفحة الداشبورد دي وحاول تاني.",
+  saveErrorEmailInvalid: "اكتب بريد إلكتروني كامل، أو سيب الحقل الاختياري ده فاضي.",
+  saveErrorUrlInvalid: "اكتب رابط HTTPS كامل، أو سيب الحقل الاختياري ده فاضي.",
+  saveErrorPercentRange: "اكتب نسبة من 0 إلى 100.",
+  saveErrorRateZero:
+    "الصفر معناه إن سعر الصرف للعرض ده مش مهيأ. اكتب سعر أكبر من صفر، أو سيبه صفر واحفظ باقي الإعدادات.",
+  saveErrorRateInvalid: "اكتب سعر صرف للعرض صفر أو أكبر. الصفر يسيب العملة دي غير مهيأة.",
+  saveErrorTimeInvalid: "اكتب وقت صحيح.",
+  saveErrorHoldRange: "اكتب مدة حجز مؤقت من 1 إلى 1440 دقيقة.",
+  saveErrorMoneyNegative: "اكتب مبلغ صفر أو أكبر.",
+  saveErrorCategoryNameRequired:
+    "اكتب اسم نوع الغرفة بالإنجليزية قبل الحفظ. باقي اللغات ممكن تترجم منه.",
+  saveErrorOccupancyRange: "اكتب أقصى سعة من 1 إلى 20 ضيف.",
+  saveErrorRoomLabelRequired: "اكتب اسم أو رقم الغرفة الفعلية قبل الحفظ.",
+  saveErrorBlockDates: "اختار تاريخ بداية وتاريخ نهاية بعد تاريخ البداية.",
+  saveErrorBlockReason: "اكتب سبب إغلاق التواريخ دي.",
+  saveErrorPlanNameRequired: "اكتب اسم خطة السعر بالإنجليزية قبل الحفظ.",
+  saveErrorGalleryUrlRequired: "ضيف رابط صورة أو فيديو، أو ارفع ملف، قبل الحفظ.",
+  saveErrorInviteEmail: "اكتب بريد موظف صحيح قبل إرسال الدعوة.",
+  saveErrorDeleteConfirmEmail:
+    "اكتب البريد الإلكتروني بالضبط زي ما هو ظاهر للمستخدم ده قبل حذف الحساب.",
+  saveErrorReauth: "تأكيد كلمة المرور ناقص أو غلط. اكتب كلمة مرورك الحالية وحاول تاني.",
+  saveErrorLastAdmin:
+    "ده آخر حساب Admin، فمش ممكن إزالته أو حذفه. ادي صلاحية Admin لحساب تاني الأول.",
+  saveErrorCannotDeleteSelf: "مش ممكن تحذف حسابك اللي مسجل دخولك بيه. اطلب من أدمن تاني يعمل ده.",
+  saveErrorInvitation:
+    "الدعوة دي منتهية أو مستخدمة أو ما بقتش قابلة للإلغاء. حدّث القائمة واعمل دعوة جديدة لو محتاج.",
+  saveErrorMessageStatus: "حالة الرسالة دي مش مقبولة. حدّث الرسائل واختار جديد أو مقروء أو مؤرشف.",
+  saveErrorEmailProvider: "مزود البريد مش مهيأ، فإجراء البريد ده مش ممكن يشتغل. هيّئ Resend الأول.",
+  saveErrorEmailPreview: "بريد المعاينة أو القالب غير صحيح. راجع العنوان وحاول تاني.",
+  saveErrorOutboxNotFound: "سجل البريد ده ما بقاش موجود. حدّث سجل البريد.",
+  saveErrorPaymentConversion:
+    "مبلغ الدفع والمبلغ الأساسي وسعر الصرف مش متفقين. صحح المبلغ أو السعر قبل الحفظ.",
+  saveErrorPaymentExceeds: "الدفعة دي أكبر من المبلغ اللي لسه مستحق. قلّلها للرصيد المتبقي.",
+  saveErrorRefundExceeds:
+    "الاسترداد ده أكبر من الدفعة المسددة المتاحة للاسترداد. قلّل مبلغ الاسترداد.",
+  saveErrorRefundSource:
+    "الاسترداد مش مربوط بدفعة مسددة بنفس العملة. اختار الدفعة الأصلية المسددة.",
+  saveErrorPaymentImmutable:
+    "المدفوعات المسجلة ما ينفعش تتعدل. ضيف دفعة تصحيحية أو استرداد بدل كده.",
+  saveErrorPaymentTransition:
+    "تغيير حالة الدفع ده مش مسموح من حالته الحالية. حدّث واختار حالة تالية مسموحة.",
+  saveErrorReservationTransition:
+    "تغيير حالة الحجز ده مش مسموح من حالته الحالية. حدّث واختار حالة تالية مسموحة.",
+  saveErrorReservationNotPayable:
+    "الحجز ده ملغي أو منتهي أو مسترد أو مستني استرداد، فمش ممكن تسجيل دفعة جديدة. سجّل استرداد بدل كده لو في فلوس لازم ترجع.",
+  saveErrorRoomMismatch: "الغرفة المختارة تابعة لنوع غرفة مختلف. اختار غرفة من نوع غرفة الحجز ده.",
+  saveErrorDoubleRoom:
+    "الغرفة المختارة محجوزة بالفعل في التواريخ دي. اختار غرفة تانية أو غيّر التواريخ.",
+  saveErrorAssignee: "المسؤول المختار مش موظف. اختار مستخدم Staff أو Admin.",
+  saveErrorTabReference:
+    "مرجع دفع Tab ده اتسجل قبل كده بتفاصيل مختلفة. راجع المرجع والمبلغ في Tab قبل المحاولة تاني.",
+  saveErrorTabDeadline:
+    "موعد الدفع النهائي عدى، فدفعة Tab دي مش ممكن تأكد الحجز. راجعها يدويًا قبل أي إجراء.",
+  saveErrorReservationPrice:
+    "إجمالي الحجز غير صحيح أو صفر. صحح سعر الغرفة وسعر الحجز قبل تسجيل الدفع.",
+  saveErrorPaymentRequired: "الدفع مطلوب قبل تأكيد الحجز ده. سجّل الدفع المطلوب واتحقق منه الأول.",
+  saveErrorRefundLedger: "لازم سجل استرداد مكتمل قبل استخدام الحالة دي. سجّل الاسترداد الأول.",
+  saveErrorStorageObject: "الملف المرفوع المختار ما بقاش موجود. ارفعه تاني قبل الحفظ.",
+  saveErrorMediaSize: "الملف ده أكبر من 10 MB. اختار ملف أصغر.",
+  saveErrorMediaType: "نوع الملف ده مش مدعوم. اختار JPG أو PNG أو WebP أو AVIF أو MP4 أو WebM.",
+  saveFieldName: "الاسم",
+  saveFieldDescription: "الوصف",
+  saveFieldMaxOccupancy: "أقصى سعة",
+  saveFieldBeds: "الأسرّة",
+  saveFieldAmenities: "وسائل الراحة",
+  saveFieldPhotos: "الصور",
+  saveFieldActive: "نشط",
+  saveFieldSortOrder: "ترتيب العرض",
+  saveFieldLabel: "اسم الغرفة",
+  saveFieldCategory: "نوع الغرفة",
+  saveFieldStatus: "الحالة",
+  saveFieldNotes: "الملاحظات",
+  saveFieldRoom: "الغرفة",
+  saveFieldStartDate: "تاريخ البداية",
+  saveFieldEndDate: "تاريخ النهاية",
+  saveFieldReason: "السبب",
+  saveFieldNightlyRate: "سعر الليلة",
+  saveFieldCancellation: "سياسة الإلغاء",
+  saveFieldPayment: "نوع الدفع",
+  saveFieldDepositPercent: "نسبة العربون",
+  saveFieldMinNights: "أقل عدد ليالي",
+  saveFieldMaxNights: "أقصى عدد ليالي",
+  saveFieldSeasonalRates: "الأسعار الموسمية",
+  saveFieldTaxPercent: "نسبة الضريبة",
+  saveFieldServiceFee: "رسوم الخدمة",
+  saveFieldHoldMinutes: "مدة الحجز المؤقت بالدقائق",
+  saveFieldContactEmail: "بريد التواصل",
+  saveFieldContactPhone: "هاتف التواصل",
+  saveFieldCheckInTime: "وقت تسجيل الوصول",
+  saveFieldCheckOutTime: "وقت تسجيل المغادرة",
+  saveFieldDisplayRates: "أسعار الصرف للعرض",
+  saveFieldChildrenEnabled: "الأطفال مسموحون",
+  saveFieldContactAddress: "عنوان التواصل",
+  saveFieldMapUrl: "رابط الخريطة",
+  saveFieldSenderName: "اسم المرسل",
+  saveFieldReplyTo: "بريد الرد",
+  saveFieldStaffAlertEmail: "بريد تنبيه الموظفين",
+  saveFieldEmail: "البريد الإلكتروني",
+  saveFieldRole: "الدور",
+  saveFieldPassword: "كلمة المرور",
+  saveFieldAmount: "المبلغ",
+  saveFieldBaseAmount: "المبلغ الأساسي",
+  saveFieldExchangeRate: "سعر الصرف",
+  saveFieldCurrency: "العملة",
+  saveFieldMethod: "طريقة الدفع",
+  saveFieldTabReference: "مرجع Tab",
+  saveFieldTitle: "العنوان",
+  saveFieldBody: "النص",
+  saveFieldQuestion: "السؤال",
+  saveFieldAnswer: "الإجابة",
+  saveFieldMedia: "الصورة أو الفيديو",
+  saveFieldCaption: "التعليق",
+  saveFieldAlt: "النص البديل",
+  saveFieldVisible: "ظاهر",
+  saveFieldKey: "المفتاح",
+  saveFieldGuestName: "اسم الضيف",
+  saveFieldGuestEmail: "بريد الضيف",
+  saveFieldGuestPhone: "هاتف الضيف",
+  saveFieldCountry: "الدولة",
+  saveFieldArrivalTime: "وقت الوصول",
+  saveFieldRequests: "الطلبات الخاصة",
+  saveFieldAssignee: "المسؤول",
+  saveFieldReservation: "الحجز",
+  saveFieldPaymentRecord: "الدفع",
+  saveFieldRefund: "الاسترداد",
+  saveFieldFile: "الملف",
+  saveErrorGatewayOnly:
+    "مدفوعات بوابة الدفع الإلكترونية لا يسجلها إلا مزود الدفع. سجل دفعا نقديا أو بجهاز بطاقة أو تحويلا بنكيا بدلا من ذلك.",
+  saveErrorApiDisabled:
+    "واجهة الداشبورد المستقلة غير مفعلة في هذه النسخة، فلم يتم الاتصال بالسيرفر. فعّل الواجهة المستقلة قبل الحفظ.",
+  saveErrorGalleryUrlInvalid:
+    "أدخل رابط صورة أو فيديو يبدأ بـ HTTPS، أو ارفع ملفا. الروابط النسبية والمؤقتة لا يمكن حفظها.",
+  saveErrorReservationPatchUnsupported:
+    "هذا الحقل في الحجز لا يمكن تغييره من مسار حفظ الداشبورد. حدّث الحجز واستخدم عناصر الحالة أو الغرفة أو المسؤول أو الملاحظات أو بيانات الضيف أو تغيير التواريخ.",
+  saveErrorMediaBackend: "خلفية رفع الوسائط غير مهيأة. هيئ التخزين قبل رفع هذا الملف.",
+  saveErrorInvalidId: "معرّف السجل المختار غير صالح. حدّث الصفحة واختر السجل مرة أخرى.",
+  saveErrorInvalidFilter: "قيمة الفلتر المختارة غير صالحة. حدّث الصفحة واختر فلترا من القائمة.",
+  saveErrorPaymentHasRefunds:
+    "هذا الدفع له استردادات بالفعل، فلا يمكن تغيير حالته. سجل استردادا تصحيحيا بدلا من ذلك.",
+  saveErrorRefundNotCompleted:
+    "الاسترداد لم يكتمل بعد، فلا يمكن استخدام هذه الحالة. أكمل الاسترداد أولا.",
+  saveErrorExternalReferenceReserved:
+    "مرجع الدفع الخارجي هذا محجوز لدفع Tab موثّق. استخدم نموذج توثيق Tab أو مرجعا مختلفا.",
+  saveErrorInvalidPaymentStatus: "حالة الدفع هذه غير مقبولة. حدّث المدفوعات واختر حالة من القائمة.",
+  saveErrorInvalidRoleRevoke:
+    "لا يمكن إلغاء هذا الدور من هذا الحساب. حدّث قائمة المستخدمين وتحقق من أدوار الحساب.",
+  saveErrorInvalidGuestDetails:
+    "إحدى قيم بيانات الضيف غير صالحة. تحقق من اسم الضيف والبريد والهاتف والدولة ووقت الوصول والطلبات.",
+  saveErrorInvalidReschedule:
+    "تواريخ الإقامة الجديدة غير صالحة. اختر تاريخ مغادرة بعد الوصول وعاين السعر مرة أخرى.",
+  saveErrorInvalidTabPayment:
+    "إحدى قيم توثيق Tab غير صالحة. تحقق من المرجع والمبلغ والمبلغ الأساسي والعملة وكل مربعات التأكيد.",
+  saveErrorInvalidFlush:
+    "رُفض طلب إرسال قائمة الإيميلات. حدّث سجل الإيميلات وحاول الإرسال الآن مرة واحدة.",
+  saveErrorServerInsert:
+    "لم يستطع السيرفر إنشاء هذا السجل. حدّث الصفحة للتحقق مما إذا كان قد أنشئ قبل المحاولة مرة أخرى.",
+  saveErrorCaptcha: "فشل فحص الأمان أو انتهت صلاحيته. أكمل فحص الأمان مرة أخرى ثم احفظ.",
+  saveFieldCapacity: "السعة",
+  saveFieldInventory: "المخزون",
+  saveFieldBaseRate: "السعر الأساسي",
+  saveFieldType: "النوع",
+  saveFieldCheckIn: "تسجيل الوصول",
+  saveFieldCheckOut: "تسجيل المغادرة",
+  saveFieldAdults: "البالغون",
+  saveFieldChildren: "الأطفال",
+  saveFieldRooms: "الغرف",
+  saveFieldAssigneeId: "المسؤول",
+  saveFieldOriginalPayment: "الدفع الأصلي",
+  saveFieldExternalReference: "المرجع الخارجي",
+  saveFieldId: "السجل",
+  saveFieldFilter: "الفلتر",
+  editCategory: "تعديل نوع الغرفة",
+  editRoom: "تعديل الغرفة",
+  editRatePlan: "تعديل خطة السعر",
+  activate: "تفعيل",
+  deactivate: "إيقاف",
+  deleteBlock: "حذف تواريخ الإغلاق",
+  showItem: "إظهار العنصر",
+  hideItem: "إخفاء العنصر",
+  saveErrorBaseRate:
+    "سعر عرض الجنيه يجب أن يكون أكبر من صفر لأن العملات الأخرى تحسب منه. أدخل 1 أو سعرا موجبا آخر.",
 };
 
 export const guestData = {

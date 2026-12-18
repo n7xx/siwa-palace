@@ -7,7 +7,15 @@ import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { CURRENCIES } from "@/lib/currency";
 import type { Settings } from "@/lib/types";
-import { LocalizedField, Toast, useToast, inputCls, btnPrimary } from "@/components/admin/AdminUI";
+import {
+  FieldError,
+  LocalizedField,
+  Toast,
+  useToast,
+  inputCls,
+  btnPrimary,
+} from "@/components/admin/AdminUI";
+import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -33,32 +41,78 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 });
 
 function AdminSettings() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, update } = useStore();
   const toast = useToast();
   // Dirty-aware sync: realtime refetches refresh untouched fields only.
   const [s, setS, , markClean] = useSyncedForm<Settings>(data.settings);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const fieldError = (path: string) =>
+    clientSaveError(lang, "invalid_body", path, "settings").fieldErrors[path]!;
   const save = () => {
-    if (
-      !Number.isFinite(s.taxPercent) ||
-      s.taxPercent < 0 ||
-      s.taxPercent > 100 ||
-      s.depositPercent < 0 ||
-      s.depositPercent > 100 ||
-      Object.values(s.demoRates).some((v) => !Number.isFinite(v) || v <= 0)
-    )
-      return;
     if (savingRef.current) return;
+    const local: Record<string, string> = {};
+    // Zero display rate means that currency is not configured yet; it
+    // must not block saving every other setting. Negative or NaN is
+    // a field error on that currency only. EGP is the base and must
+    // stay positive.
+    for (const [currency, value] of Object.entries(s.demoRates)) {
+      const path = `displayRates.${currency}`;
+      if (!Number.isFinite(value) || value < 0 || (currency === "EGP" && value <= 0)) {
+        local[path] = fieldError(path);
+      }
+    }
+    if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100) {
+      local["taxPercent"] = fieldError("taxPercent");
+    }
+    if (!Number.isFinite(s.depositPercent) || s.depositPercent < 0 || s.depositPercent > 100) {
+      local["depositPercent"] = fieldError("depositPercent");
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
+      local["checkInTime"] = fieldError("checkInTime");
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkOutTime)) {
+      local["checkOutTime"] = fieldError("checkOutTime");
+    }
+    if (s.contact.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.contact.email.trim())) {
+      local["contactEmail"] = fieldError("contactEmail");
+    }
+    if (s.contact.mapUrl.trim() && !s.contact.mapUrl.trim().startsWith("https://")) {
+      local["contactMapUrl"] = fieldError("contactMapUrl");
+    }
+    if (Object.keys(local).length) {
+      setErrors(local);
+      const first = Object.keys(local)[0]!;
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`[data-save-field="${first}"]`)?.focus(),
+      );
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
+    setErrors({});
     void update((d) => ({ ...d, settings: s }))
-      .then((ok) => {
-        if (ok) {
+      .then((result) => {
+        if (result.ok) {
           markClean();
           toast.show(t("admin.settingsSaved"));
+          return;
+        }
+        const fieldErrors = { ...result.error.fieldErrors };
+        // Backend paths use contactEmail/contactMapUrl; keep them as
+        // rendered below. A refusal with fields stays on the fields;
+        // anything else gets the one exact toast.
+        if (Object.keys(fieldErrors).length) {
+          setErrors(fieldErrors);
+          const first = Object.keys(fieldErrors)[0]!;
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>(`[data-save-field="${first}"]`)?.focus(),
+          );
+        } else {
+          showSaveErrorToast(result.error, lang, { context: "settings" });
         }
       })
       .finally(() => {
@@ -97,12 +151,19 @@ function AdminSettings() {
                 inputMode="decimal"
                 min={0}
                 dir="ltr"
+                data-save-field={`displayRates.${c}`}
+                aria-invalid={errors[`displayRates.${c}`] ? true : undefined}
+                aria-describedby={
+                  errors[`displayRates.${c}`] ? `settings-rate-${c}-error` : undefined
+                }
                 className={inputCls + " text-left tabular-nums"}
                 value={s.demoRates[c]}
-                onChange={(e) =>
-                  setS({ ...s, demoRates: { ...s.demoRates, [c]: num(e.target.value) } })
-                }
+                onChange={(e) => {
+                  setS({ ...s, demoRates: { ...s.demoRates, [c]: num(e.target.value) } });
+                  setErrors((prev) => ({ ...prev, [`displayRates.${c}`]: "" }));
+                }}
               />
+              <FieldError id={`settings-rate-${c}-error`} message={errors[`displayRates.${c}`]} />
             </label>
           ))}
         </div>
@@ -119,10 +180,14 @@ function AdminSettings() {
               step="0.01"
               inputMode="decimal"
               dir="ltr"
+              data-save-field="taxPercent"
+              aria-invalid={errors["taxPercent"] ? true : undefined}
+              aria-describedby={errors["taxPercent"] ? "settings-tax-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
             />
+            <FieldError id="settings-tax-error" message={errors["taxPercent"]} />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.depositPercent")}
@@ -133,30 +198,42 @@ function AdminSettings() {
               step="0.01"
               inputMode="decimal"
               dir="ltr"
+              data-save-field="depositPercent"
+              aria-invalid={errors["depositPercent"] ? true : undefined}
+              aria-describedby={errors["depositPercent"] ? "settings-deposit-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.depositPercent}
               onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
             />
+            <FieldError id="settings-deposit-error" message={errors["depositPercent"]} />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkInTime")}
             <input
               type="time"
               dir="ltr"
+              data-save-field="checkInTime"
+              aria-invalid={errors["checkInTime"] ? true : undefined}
+              aria-describedby={errors["checkInTime"] ? "settings-checkin-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.checkInTime}
               onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
             />
+            <FieldError id="settings-checkin-error" message={errors["checkInTime"]} />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkOutTime")}
             <input
               type="time"
               dir="ltr"
+              data-save-field="checkOutTime"
+              aria-invalid={errors["checkOutTime"] ? true : undefined}
+              aria-describedby={errors["checkOutTime"] ? "settings-checkout-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.checkOutTime}
               onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
             />
+            <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
@@ -193,10 +270,14 @@ function AdminSettings() {
               autoComplete="off"
               maxLength={254}
               dir="ltr"
+              data-save-field="contactEmail"
+              aria-invalid={errors["contactEmail"] ? true : undefined}
+              aria-describedby={errors["contactEmail"] ? "settings-email-error" : undefined}
               className={inputCls + " text-left"}
               value={s.contact.email}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}
             />
+            <FieldError id="settings-email-error" message={errors["contactEmail"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
             {t("contact.address")}
@@ -217,10 +298,14 @@ function AdminSettings() {
               spellCheck={false}
               maxLength={2048}
               dir="ltr"
+              data-save-field="contactMapUrl"
+              aria-invalid={errors["contactMapUrl"] ? true : undefined}
+              aria-describedby={errors["contactMapUrl"] ? "settings-map-error" : undefined}
               className={inputCls + " text-left"}
               value={s.contact.mapUrl}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}
             />
+            <FieldError id="settings-map-error" message={errors["contactMapUrl"]} />
           </label>
         </div>
       </section>
@@ -229,6 +314,14 @@ function AdminSettings() {
         <LocalizedField
           label={t("admin.cancellationPolicy")}
           multiline
+          error={
+            errors[Object.keys(errors).find((key) => key.startsWith("cancellationPolicy")) ?? ""]
+          }
+          errorLang={
+            Object.keys(errors)
+              .find((key) => key.startsWith("cancellationPolicy."))
+              ?.split(".")[1] as never
+          }
           value={s.cancellationPolicy}
           onChange={(v) => setS({ ...s, cancellationPolicy: v })}
         />

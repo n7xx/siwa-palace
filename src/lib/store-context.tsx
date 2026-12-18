@@ -1,9 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { stableContext } from "@/lib/stable-context";
 import type { StoreData } from "./types";
-import { useBooking, saveErrorMessage } from "./booking/db";
+import { useBooking } from "./booking/db";
 import { applySiteChanges, connectedSiteData } from "./dashboard-data";
-import { backendErrorKey, defaultSiteSettings } from "@/lib/site-defaults";
+import { defaultSiteSettings } from "@/lib/site-defaults";
+import { useI18n } from "@/lib/i18n";
+import type { SaveResult } from "@/lib/save-errors";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -13,7 +15,7 @@ const SITE_TABLES = ["site_content", "faqs", "gallery_items", "site_settings"] a
 
 interface StoreCtx {
   data: StoreData;
-  update: (fn: (d: StoreData) => StoreData) => Promise<boolean>;
+  update: (fn: (d: StoreData) => StoreData) => Promise<SaveResult>;
   ready: boolean;
   /** True once a read has succeeded; false + error means nothing to show yet. */
   loaded: boolean;
@@ -34,6 +36,7 @@ const empty: StoreData = {
 
 /** Website content from the owner's database; dashboard edits persist there and appear publicly at once. */
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { lang } = useI18n();
   const { data: booking, update: updateBooking } = useBooking();
   const role = useStaffRole();
   const [data, setData] = useState<StoreData>(empty);
@@ -92,7 +95,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const result = await updateBooking(() => updatedBooking);
           if (!result.ok) {
             await refresh();
-            return false;
+            return result;
           }
         }
         if (!independentApiEnabled()) {
@@ -101,16 +104,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { persistApiSiteDiff } = await import("@/lib/api/admin-data");
         await persistApiSiteDiff(previous, next);
         await refresh();
-        return true;
+        return { ok: true as const };
       } catch (e) {
         console.error("Website save refused", e);
-        const { toast } = await import("sonner");
-        toast.error(saveErrorMessage(backendErrorKey(e)));
+        // No toast here either: the caller shows the one exact
+        // explanation, under its field when the field is known.
+        const { saveErrorInfo } = await import("@/lib/save-errors");
+        const error = saveErrorInfo(e, lang, { context: "website" });
         await refresh();
-        return false;
+        return { ok: false, reason: error.code, error };
       }
     },
-    [booking, updateBooking, refresh],
+    [booking, updateBooking, refresh, lang],
   );
 
   return (
@@ -124,7 +129,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 const FALLBACK: StoreCtx = {
   data: empty,
-  update: async () => false,
+  update: async () => {
+    const { saveErrorInfo } = await import("@/lib/save-errors");
+    const error = saveErrorInfo(new Error("independent_api_disabled"), "en", {
+      context: "website",
+    });
+    return { ok: false, reason: error.code, error };
+  },
   ready: false,
   loaded: false,
   error: null,

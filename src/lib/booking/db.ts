@@ -10,12 +10,15 @@ import {
 import { stableContext } from "@/lib/stable-context";
 import type { BookingData } from "./types";
 import { emptyBookingData } from "./seed";
-import { backendErrorKey } from "@/lib/site-defaults";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
 import { fetchApiBookingData } from "@/lib/api/public-data";
+import { useI18n } from "@/lib/i18n";
+import type { SaveResult } from "@/lib/save-errors";
+
+export type { SaveResult } from "@/lib/save-errors";
 
 const STAFF_TABLES = [
   "reservations",
@@ -35,8 +38,6 @@ const PUBLIC_TABLES = [
   "booking_settings",
 ] as const;
 
-export type SaveResult = { ok: true } | { ok: false; reason: string };
-
 interface BookingCtx {
   data: BookingData;
   /** True once the first backend read finished. */
@@ -53,6 +54,7 @@ interface BookingCtx {
 const Ctx = stableContext<BookingCtx | null>("Booking", null);
 
 export function BookingProvider({ children }: { children: ReactNode }) {
+  const { lang } = useI18n();
   const { user } = useGuestAuth();
   const role = useStaffRole();
   const staff = role.isStaff;
@@ -114,7 +116,13 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       const before = latest.current;
       const next = fn(before);
       if (next === before) return { ok: true };
-      if (!staff) return { ok: false, reason: "row-level security" };
+      if (!staff) {
+        const { saveErrorInfo } = await import("@/lib/save-errors");
+        const error = saveErrorInfo(new Error("row-level security"), lang, {
+          context: "booking",
+        });
+        return { ok: false, reason: error.code, error };
+      }
       setData(next);
       try {
         if (!independentApiEnabled()) {
@@ -129,15 +137,17 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         await refresh();
         return { ok: true };
       } catch (e) {
-        const reason = backendErrorKey(e);
         console.error("Booking save refused", e);
-        const { toast } = await import("sonner");
-        toast.error(saveErrorMessage(reason));
+        // No toast here: the caller owns the one visible explanation
+        // (field error in its modal, or one exact toast), so the same
+        // refusal is never announced twice.
+        const { saveErrorInfo } = await import("@/lib/save-errors");
+        const error = saveErrorInfo(e, lang, { context: "booking" });
         await refresh();
-        return { ok: false, reason };
+        return { ok: false, reason: error.code, error };
       }
     },
-    [staff, refresh],
+    [staff, refresh, lang],
   );
 
   return createElement(
@@ -145,25 +155,6 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     { value: { data, ready, error, loaded, update, refresh } },
     children,
   );
-}
-
-export function saveErrorMessage(reason: string): string {
-  const map: Record<string, string> = {
-    invalid_status_transition: "That status change is not allowed.",
-    refund_exceeds_payment: "A refund cannot exceed the original payment.",
-    invalid_refund_source: "Refunds must reference a settled payment in the same currency.",
-    payment_immutable: "Recorded payments cannot be edited.",
-    reservation_not_payable:
-      "Payments cannot be recorded for a cancelled, expired or refunded reservation.",
-    gateway_only: "Online payments can only be recorded by the payment provider.",
-    room_category_mismatch: "That room belongs to a different room type.",
-    reservations_no_double_room: "That room is already booked for these dates.",
-    assignee_not_staff: "Bookings can only be assigned to staff members.",
-    last_admin: "At least one admin must remain.",
-    "violates foreign key": "This item is still used by bookings or rooms. Deactivate it instead.",
-    "row-level security": "Your account is not allowed to make this change.",
-  };
-  return map[reason] ?? "The change could not be saved. Please try again.";
 }
 
 export function useBooking(): BookingCtx {
@@ -174,7 +165,13 @@ export function useBooking(): BookingCtx {
     ready: false,
     error: null,
     loaded: false,
-    update: async () => ({ ok: false, reason: "unknown" }),
+    update: async () => {
+      const { saveErrorInfo } = await import("@/lib/save-errors");
+      const error = saveErrorInfo(new Error("independent_api_disabled"), "en", {
+        context: "booking",
+      });
+      return { ok: false, reason: error.code, error };
+    },
     refresh: async () => {},
   };
 }

@@ -558,6 +558,266 @@ export const dashboardData = {
   languagesCountTwo: "Sprachen",
   languagesCountFew: "Sprachen",
   languagesCountMany: "Sprachen",
+  saveErrorField: "{field}: {cause}",
+  saveErrorUnknown:
+    "Der Server hat dieses Speichern abgelehnt (HTTP {status}, Code {code}), ohne ein Feld zu nennen. Nichts wurde gespeichert. Laden Sie die Seite neu, prüfen Sie Anmeldung und Rechte und versuchen Sie es erneut. Melden Sie diesen Code, wenn es wieder geschieht.",
+  saveErrorNetwork:
+    "Das Speichern hat den Server nicht erreicht, weil die Verbindung fehlgeschlagen ist oder zu lange gedauert hat. Nichts wurde gespeichert. Prüfen Sie die Verbindung und drücken Sie erneut Speichern.",
+  saveErrorDuplicateCategory:
+    "Dieser Zimmertypname wird bereits von einem anderen Zimmertyp in dieser Sprache verwendet. Ändern Sie den Namen oder bearbeiten Sie den vorhandenen Zimmertyp.",
+  saveErrorDuplicateRoom:
+    "Diese Zimmerbezeichnung wird bereits von einem anderen physischen Zimmer verwendet. Geben Sie eine andere Bezeichnung ein.",
+  saveErrorDuplicate:
+    "dieser Wert wird bereits von einem anderen Datensatz verwendet. Geben Sie einen anderen Wert ein.",
+  saveErrorRequired: "dieses Feld ist leer. Geben Sie vor dem Speichern einen Wert ein.",
+  saveErrorInvalid:
+    "dieser Wert hat ein falsches Format oder einen falschen Typ. Korrigieren Sie ihn vor dem Speichern.",
+  saveErrorTooSmall:
+    "dieser Wert liegt unter dem erlaubten Minimum. Erhöhen Sie ihn vor dem Speichern.",
+  saveErrorTooBig:
+    "dieser Wert liegt über dem erlaubten Maximum. Verringern Sie ihn vor dem Speichern.",
+  saveErrorTooLong: "dieser Text ist zu lang. Kürzen Sie ihn vor dem Speichern.",
+  saveErrorUnrecognized:
+    "der Server akzeptiert dieses Feld nicht. Laden Sie die Seite neu und geben Sie die Änderung erneut ein.",
+  saveErrorAdminRequired:
+    "Ihr Konto hat nicht die erforderliche Admin-Rolle. Bitten Sie einen Admin, die Änderung vorzunehmen oder Ihnen Admin zu geben.",
+  saveErrorStaffRequired:
+    "Ihr Konto hat keinen Staff- oder Admin-Zugriff für diese Änderung. Bitten Sie einen Admin um Zugriff.",
+  saveErrorEmailUnverified:
+    "Ihre E-Mail ist nicht bestätigt, daher hat der Server abgelehnt. Bestätigen Sie sie, melden Sie sich erneut an und versuchen Sie es wieder.",
+  saveErrorUnauthenticated:
+    "Ihre Anmeldesitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie die Änderung.",
+  saveErrorNotFound:
+    "dieser Datensatz existiert auf dem Server nicht mehr. Laden Sie die Seite neu und wählen Sie einen vorhandenen Datensatz.",
+  saveErrorReference:
+    "dieser Datensatz ist noch mit Buchungen, Zimmern, Zahlungen oder anderen Daten verknüpft. Entfernen Sie die Verknüpfungen oder deaktivieren Sie ihn statt zu löschen.",
+  saveErrorConstraint:
+    "diese Änderung verletzt eine Datenregel, etwa Daten, Beträge oder Verknüpfungen. Prüfen Sie Werte und verknüpfte Datensätze und versuchen Sie es erneut.",
+  saveErrorInventoryOverlap:
+    "diese geschlossenen Daten überschneiden eine vorhandene Sperre für dasselbe Zimmer. Ändern Sie die Daten oder löschen Sie zuerst die vorhandene Sperre.",
+  saveErrorInvalidSeasons:
+    "ein Saisonpreis hat ungültige oder überlappende Daten oder einen Preis von null. Jede Saison muss vor ihrem Ende beginnen, darf sich nicht überschneiden und muss über null kosten.",
+  saveErrorRateRequired:
+    "ein aktiver Tarifplan braucht einen Preis pro Nacht über null. Geben Sie einen Preis ein oder schalten Sie den Plan aus.",
+  saveErrorDepositRequired:
+    "ein Tarifplan mit Anzahlung braucht einen Anzahlungsprozentsatz über null. Geben Sie den Prozentsatz ein oder wählen Sie eine andere Zahlungsart.",
+  saveErrorNightsOrder:
+    "die maximale Nächtezahl ist kleiner als die minimale. Machen Sie das Maximum gleich oder größer als das Minimum.",
+  saveErrorPermission:
+    "Ihr Konto darf diese Änderung nicht vornehmen. Bitten Sie einen Admin, Ihre Rolle zu prüfen.",
+  saveErrorRateLimited:
+    "zu viele Speicherungsversuche in kurzer Zeit. Warten Sie einige Minuten und drücken Sie dann einmal Speichern.",
+  saveErrorPayloadTooLarge:
+    "die gesendeten Daten oder die Datei sind zu groß. Verringern Sie die Größe und versuchen Sie es erneut.",
+  saveErrorUnsupportedMedia:
+    "dieser Dateityp wird nicht unterstützt. Wählen Sie eine unterstützte Bild- oder Videodatei.",
+  saveErrorOrigin:
+    "die Anfrage kam von einer nicht vertrauenswürdigen Seite, daher hat der Server sie abgelehnt. Laden Sie dieses Dashboard neu und versuchen Sie es erneut.",
+  saveErrorEmailInvalid:
+    "geben Sie eine vollständige E-Mail-Adresse ein oder lassen Sie dieses optionale Feld leer.",
+  saveErrorUrlInvalid:
+    "geben Sie eine vollständige HTTPS-URL ein oder lassen Sie dieses optionale Feld leer.",
+  saveErrorPercentRange: "geben Sie einen Prozentsatz von 0 bis 100 ein.",
+  saveErrorRateZero:
+    "null bedeutet, dass dieser Anzeigekurs nicht eingerichtet ist. Geben Sie einen Kurs über null ein oder lassen Sie null und speichern Sie die anderen Einstellungen.",
+  saveErrorRateInvalid:
+    "geben Sie einen Anzeigekurs von null oder mehr ein. Null lässt diese Währung nicht eingerichtet.",
+  saveErrorTimeInvalid: "geben Sie eine gültige Uhrzeit ein.",
+  saveErrorHoldRange: "geben Sie eine Haltezeit von 1 bis 1440 Minuten ein.",
+  saveErrorMoneyNegative: "geben Sie einen Betrag von null oder mehr ein.",
+  saveErrorCategoryNameRequired:
+    "geben Sie den Zimmertypnamen auf Englisch ein, bevor Sie speichern. Andere Sprachen können daraus übersetzt werden.",
+  saveErrorOccupancyRange: "geben Sie eine maximale Belegung von 1 bis 20 Gästen ein.",
+  saveErrorRoomLabelRequired:
+    "geben Sie die Bezeichnung des physischen Zimmers ein, bevor Sie speichern.",
+  saveErrorBlockDates: "wählen Sie ein Startdatum und ein Enddatum nach dem Start.",
+  saveErrorBlockReason: "geben Sie den Grund für die Schließung dieser Daten ein.",
+  saveErrorPlanNameRequired: "geben Sie den Tarifplannamen auf Englisch ein, bevor Sie speichern.",
+  saveErrorGalleryUrlRequired:
+    "fügen Sie eine Bild- oder Video-URL hinzu oder laden Sie eine Datei hoch, bevor Sie speichern.",
+  saveErrorInviteEmail:
+    "geben Sie eine gültige Mitarbeiter-E-Mail ein, bevor Sie die Einladung senden.",
+  saveErrorDeleteConfirmEmail:
+    "geben Sie genau die für diesen Benutzer angezeigte E-Mail ein, bevor Sie das Konto löschen.",
+  saveErrorReauth:
+    "die Passwortbestätigung fehlt oder ist falsch. Geben Sie Ihr aktuelles Passwort ein und versuchen Sie es erneut.",
+  saveErrorLastAdmin:
+    "dies ist das letzte Admin-Konto und kann nicht entfernt oder gelöscht werden. Geben Sie zuerst einem anderen Konto Admin.",
+  saveErrorCannotDeleteSelf:
+    "Sie können Ihr eigenes angemeldetes Konto nicht löschen. Bitten Sie einen anderen Admin darum.",
+  saveErrorInvitation:
+    "diese Einladung ist abgelaufen, bereits verwendet oder nicht mehr widerrufbar. Laden Sie die Liste neu und erstellen Sie bei Bedarf eine neue.",
+  saveErrorMessageStatus:
+    "dieser Nachrichtenstatus wird nicht akzeptiert. Laden Sie die Nachrichten neu und wählen Sie Neu, Gelesen oder Archiviert.",
+  saveErrorEmailProvider:
+    "der E-Mail-Anbieter ist nicht eingerichtet, daher kann diese E-Mail-Aktion nicht laufen. Richten Sie zuerst Resend ein.",
+  saveErrorEmailPreview:
+    "die Vorschau-E-Mail oder Vorlage ist ungültig. Prüfen Sie die Adresse und versuchen Sie es erneut.",
+  saveErrorOutboxNotFound:
+    "diese E-Mail-Protokollzeile existiert nicht mehr. Laden Sie das E-Mail-Protokoll neu.",
+  saveErrorPaymentConversion:
+    "Zahlungsbetrag, Basisbetrag und Wechselkurs stimmen nicht überein. Korrigieren Sie Betrag oder Kurs vor dem Speichern.",
+  saveErrorPaymentExceeds:
+    "diese Zahlung ist größer als der noch fällige Betrag. Verringern Sie sie auf den Restbetrag.",
+  saveErrorRefundExceeds:
+    "diese Rückerstattung ist größer als die verfügbare beglichene Zahlung. Verringern Sie den Rückerstattungsbetrag.",
+  saveErrorRefundSource:
+    "die Rückerstattung verweist nicht auf eine beglichene Zahlung in derselben Währung. Wählen Sie die ursprüngliche beglichene Zahlung.",
+  saveErrorPaymentImmutable:
+    "aufgezeichnete Zahlungen können nicht bearbeitet werden. Fügen Sie stattdessen eine Korrekturzahlung oder Rückerstattung hinzu.",
+  saveErrorPaymentTransition:
+    "diese Änderung des Zahlungsstatus ist aus dem aktuellen Status nicht erlaubt. Laden Sie neu und wählen Sie einen erlaubten nächsten Status.",
+  saveErrorReservationTransition:
+    "diese Änderung des Reservierungsstatus ist aus dem aktuellen Status nicht erlaubt. Laden Sie neu und wählen Sie einen erlaubten nächsten Status.",
+  saveErrorReservationNotPayable:
+    "diese Reservierung ist storniert, abgelaufen, erstattet oder wartet auf Erstattung, daher kann keine neue Zahlung aufgezeichnet werden. Zeichnen Sie stattdessen eine Rückerstattung auf, wenn Geld zurückzuzahlen ist.",
+  saveErrorRoomMismatch:
+    "das gewählte Zimmer gehört zu einem anderen Zimmertyp. Wählen Sie ein Zimmer aus dem Zimmertyp dieser Reservierung.",
+  saveErrorDoubleRoom:
+    "das gewählte Zimmer ist für diese Daten bereits gebucht. Wählen Sie ein anderes Zimmer oder ändern Sie die Daten.",
+  saveErrorAssignee:
+    "die gewählte verantwortliche Person ist kein Mitarbeiter. Wählen Sie einen Staff- oder Admin-Benutzer.",
+  saveErrorTabReference:
+    "diese Tab-Zahlungsreferenz wurde bereits mit anderen Details aufgezeichnet. Prüfen Sie Referenz und Betrag in Tab, bevor Sie es erneut versuchen.",
+  saveErrorTabDeadline:
+    "die Zahlungsfrist ist abgelaufen, daher kann diese Tab-Zahlung die Reservierung nicht bestätigen. Prüfen Sie sie manuell vor weiteren Schritten.",
+  saveErrorReservationPrice:
+    "die Reservierungssumme ist ungültig oder null. Korrigieren Sie Zimmertarif und Reservierungspreis vor der Zahlung.",
+  saveErrorPaymentRequired:
+    "vor der Bestätigung dieser Reservierung ist Zahlung erforderlich. Zeichnen Sie zuerst die erforderliche Zahlung auf und prüfen Sie sie.",
+  saveErrorRefundLedger:
+    "vor Verwendung dieses Status ist eine abgeschlossene Rückerstattung erforderlich. Zeichnen Sie zuerst die Rückerstattung auf.",
+  saveErrorStorageObject:
+    "die gewählte hochgeladene Datei existiert nicht mehr. Laden Sie sie vor dem Speichern erneut hoch.",
+  saveErrorMediaSize: "diese Datei ist größer als 10 MB. Wählen Sie eine kleinere Datei.",
+  saveErrorMediaType:
+    "dieser Dateityp wird nicht unterstützt. Wählen Sie JPG, PNG, WebP, AVIF, MP4 oder WebM.",
+  saveFieldName: "Name",
+  saveFieldDescription: "Beschreibung",
+  saveFieldMaxOccupancy: "Maximale Belegung",
+  saveFieldBeds: "Betten",
+  saveFieldAmenities: "Ausstattung",
+  saveFieldPhotos: "Fotos",
+  saveFieldActive: "Aktiv",
+  saveFieldSortOrder: "Sortierreihenfolge",
+  saveFieldLabel: "Zimmerbezeichnung",
+  saveFieldCategory: "Zimmertyp",
+  saveFieldStatus: "Status",
+  saveFieldNotes: "Notizen",
+  saveFieldRoom: "Zimmer",
+  saveFieldStartDate: "Startdatum",
+  saveFieldEndDate: "Enddatum",
+  saveFieldReason: "Grund",
+  saveFieldNightlyRate: "Preis pro Nacht",
+  saveFieldCancellation: "Stornierungsbedingungen",
+  saveFieldPayment: "Zahlungsart",
+  saveFieldDepositPercent: "Anzahlungsprozentsatz",
+  saveFieldMinNights: "Mindestnächte",
+  saveFieldMaxNights: "Höchstnächte",
+  saveFieldSeasonalRates: "Saisonpreise",
+  saveFieldTaxPercent: "Steuerprozentsatz",
+  saveFieldServiceFee: "Servicegebühr",
+  saveFieldHoldMinutes: "Halteminuten",
+  saveFieldContactEmail: "Kontakt-E-Mail",
+  saveFieldContactPhone: "Kontakttelefon",
+  saveFieldCheckInTime: "Check-in-Zeit",
+  saveFieldCheckOutTime: "Check-out-Zeit",
+  saveFieldDisplayRates: "Anzeigekurse",
+  saveFieldChildrenEnabled: "Kinder erlaubt",
+  saveFieldContactAddress: "Kontaktadresse",
+  saveFieldMapUrl: "Karten-URL",
+  saveFieldSenderName: "Absendername",
+  saveFieldReplyTo: "Antwort-E-Mail",
+  saveFieldStaffAlertEmail: "Personal-Warn-E-Mail",
+  saveFieldEmail: "E-Mail",
+  saveFieldRole: "Rolle",
+  saveFieldPassword: "Passwort",
+  saveFieldAmount: "Betrag",
+  saveFieldBaseAmount: "Basisbetrag",
+  saveFieldExchangeRate: "Wechselkurs",
+  saveFieldCurrency: "Währung",
+  saveFieldMethod: "Methode",
+  saveFieldTabReference: "Tab-Referenz",
+  saveFieldTitle: "Titel",
+  saveFieldBody: "Text",
+  saveFieldQuestion: "Frage",
+  saveFieldAnswer: "Antwort",
+  saveFieldMedia: "Bild oder Video",
+  saveFieldCaption: "Bildunterschrift",
+  saveFieldAlt: "Alternativtext",
+  saveFieldVisible: "Sichtbar",
+  saveFieldKey: "Schlüssel",
+  saveFieldGuestName: "Gastname",
+  saveFieldGuestEmail: "Gast-E-Mail",
+  saveFieldGuestPhone: "Gasttelefon",
+  saveFieldCountry: "Land",
+  saveFieldArrivalTime: "Ankunftszeit",
+  saveFieldRequests: "Sonderwünsche",
+  saveFieldAssignee: "Verantwortliche Person",
+  saveFieldReservation: "Reservierung",
+  saveFieldPaymentRecord: "Zahlung",
+  saveFieldRefund: "Rückerstattung",
+  saveFieldFile: "Datei",
+  saveErrorGatewayOnly:
+    "Online-Gateway-Zahlungen kann nur der Zahlungsanbieter erfassen. Erfassen Sie stattdessen Bar-, Terminal- oder Überweisungszahlung.",
+  saveErrorApiDisabled:
+    "die unabhängige Dashboard-API ist in diesem Build deaktiviert, der Server wurde nicht kontaktiert. Aktivieren Sie sie vor dem Speichern.",
+  saveErrorGalleryUrlInvalid:
+    "geben Sie eine HTTPS-Bild- oder Video-URL ein oder laden Sie eine Datei hoch. Relative und Platzhalter-URLs können nicht gespeichert werden.",
+  saveErrorReservationPatchUnsupported:
+    "dieses Reservierungsfeld kann über den Dashboard-Speicherweg nicht geändert werden. Aktualisieren Sie die Reservierung und nutzen Sie Status, Zimmer, Zuständigkeit, Notizen, Gastdaten oder Datumsänderung.",
+  saveErrorMediaBackend:
+    "das Medien-Upload-Backend ist nicht konfiguriert. Konfigurieren Sie den Speicher vor dem Hochladen.",
+  saveErrorInvalidId:
+    "die gewählte Datensatz-ID ist ungültig. Aktualisieren Sie die Seite und wählen Sie den Datensatz erneut.",
+  saveErrorInvalidFilter:
+    "der gewählte Filterwert ist ungültig. Aktualisieren Sie die Seite und wählen Sie einen gelisteten Filter.",
+  saveErrorPaymentHasRefunds:
+    "diese Zahlung hat bereits Rückerstattungen, ihr Status kann nicht geändert werden. Erfassen Sie eine korrigierende Rückerstattung.",
+  saveErrorRefundNotCompleted:
+    "die Rückerstattung ist noch nicht abgeschlossen, dieser Status ist nicht möglich. Schließen Sie sie zuerst ab.",
+  saveErrorExternalReferenceReserved:
+    "diese externe Referenz ist für eine geprüfte Tab-Zahlung reserviert. Nutzen Sie das Tab-Formular oder eine andere Referenz.",
+  saveErrorInvalidPaymentStatus:
+    "dieser Zahlungsstatus wird nicht akzeptiert. Aktualisieren Sie Zahlungen und wählen Sie einen gelisteten Status.",
+  saveErrorInvalidRoleRevoke:
+    "diese Rolle kann diesem Konto nicht entzogen werden. Aktualisieren Sie Benutzer und prüfen Sie Rollen.",
+  saveErrorInvalidGuestDetails:
+    "ein Gastdatenwert ist ungültig. Prüfen Sie Name, E-Mail, Telefon, Land, Ankunftszeit und Wünsche.",
+  saveErrorInvalidReschedule:
+    "die neuen Aufenthaltsdaten sind ungültig. Wählen Sie Abreise nach Anreise und prüfen Sie den Preis erneut.",
+  saveErrorInvalidTabPayment:
+    "ein Tab-Prüfwert ist ungültig. Prüfen Sie Referenz, Betrag, Basisbetrag, Währung und alle Bestätigungen.",
+  saveErrorInvalidFlush:
+    "die E-Mail-Warteschlange wurde abgelehnt. Aktualisieren Sie das Protokoll und versuchen Sie Jetzt senden einmal.",
+  saveErrorServerInsert:
+    "der Server konnte diesen Datensatz nicht erstellen. Aktualisieren Sie die Seite und prüfen Sie, ob er existiert, bevor Sie es erneut versuchen.",
+  saveErrorCaptcha:
+    "die Sicherheitsprüfung ist fehlgeschlagen oder abgelaufen. Wiederholen Sie sie und speichern Sie dann.",
+  saveFieldCapacity: "Kapazität",
+  saveFieldInventory: "Bestand",
+  saveFieldBaseRate: "Basispreis",
+  saveFieldType: "Typ",
+  saveFieldCheckIn: "Check-in",
+  saveFieldCheckOut: "Check-out",
+  saveFieldAdults: "Erwachsene",
+  saveFieldChildren: "Kinder",
+  saveFieldRooms: "Zimmer",
+  saveFieldAssigneeId: "Verantwortliche Person",
+  saveFieldOriginalPayment: "Ursprungszahlung",
+  saveFieldExternalReference: "Externe Referenz",
+  saveFieldId: "Datensatz",
+  saveFieldFilter: "Filter",
+  editCategory: "Zimmertyp bearbeiten",
+  editRoom: "Zimmer bearbeiten",
+  editRatePlan: "Preisplan bearbeiten",
+  activate: "Aktivieren",
+  deactivate: "Deaktivieren",
+  deleteBlock: "Geschlossene Daten löschen",
+  showItem: "Element anzeigen",
+  hideItem: "Element ausblenden",
+  saveErrorBaseRate:
+    "der EGP-Anzeigekurs muss über null liegen, weil andere Währungen daraus berechnet werden. Geben Sie 1 oder einen anderen positiven Kurs ein.",
 };
 
 export const guestData = {
