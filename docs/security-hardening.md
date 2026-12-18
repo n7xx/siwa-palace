@@ -1,7 +1,8 @@
 # Backend security hardening (OWASP pass)
 
-Scope: `backend/` only, reviewed 2026-12-16. Payment is intentionally out
-of scope and untouched; Apple sign-in was skipped by owner instruction.
+Scope: `backend/` only, reviewed 2026-12-16 and reconciled 2026-12-18
+after production cutover. Payment activation is out of scope here;
+Apple sign-in was skipped by owner instruction and stays stopped.
 
 ## Already in place (verified in code and tests)
 
@@ -62,8 +63,11 @@ of scope and untouched; Apple sign-in was skipped by owner instruction.
 - `/readyz` exposes PostgreSQL major version, migration count, and pool
   stats. It is not proxied to the browser (private container network);
   keep it that way in any future topology.
-- Dependency audit and secret scan run in the prepared CI workflow,
-  which is not yet in the repo (workflow-permission blocker, docs/ci.md).
-  Until it lands, run `bun audit` and a secret scan manually per release.
-- Google/Apple real-provider verification, Turnstile live keys, and
-  Resend domain verification remain staging gates.
+- Dependency audit and secret scanning are not CI gates today. The
+  installed workflow (`.github/workflows/ci.yml`, see `docs/ci.md`) runs
+  the required `verify` and `backend` jobs only, so run `bun audit` and a
+  secret scan manually per release until those gates are added.
+- Google sign-in, Cloudflare Turnstile, and Resend sending from the
+  verified domain are verified live on staging and production. Apple
+  remains stopped by owner decision, not an open gate to work around.
+
