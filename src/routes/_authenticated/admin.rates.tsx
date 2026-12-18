@@ -241,6 +241,7 @@ function RatesPage() {
               type="tel"
               inputMode="tel"
               autoComplete="off"
+              maxLength={40}
               className={inputCls}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
