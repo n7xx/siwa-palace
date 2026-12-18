@@ -157,7 +157,7 @@ export const siteData = {
   "gal.awaiting": "Fotos del alojamiento pendientes. La colección ilustra el oasis, no el hotel.",
   "contact.formTitle": "Empecemos una conversación",
   "contact.formNote":
-    "Envía tu mensaje al equipo del hotel. Respondemos por correo, normalmente en uno o dos días.",
+    "Envía tu mensaje al equipo del hotel. Queda guardado para el equipo y cualquier respuesta irá al correo indicado.",
   "contact.subject": "Asunto",
   "contact.message": "Tu mensaje",
   "contact.prepare": "Enviar mensaje",
@@ -198,7 +198,8 @@ export const siteData = {
   "search.rooms": "Habitaciones",
   "search.submit": "Consultar y solicitar",
   "search.invalid": "La salida debe ser posterior a la llegada.",
-  "search.note": "La disponibilidad y las tarifas las confirma directamente el alojamiento.",
+  "search.note":
+    "Las habitaciones, precios y disponibilidad mostrados proceden del sistema de reservas del hotel. Una reserva solo está confirmada si su estado dice Confirmada.",
   "home.introEyebrow": "Bienvenidos",
   "home.introTitle": "Un alojamiento en un oasis sin igual",
   "home.introBody":
@@ -212,7 +213,7 @@ export const siteData = {
   "home.stayEyebrow": "Alojamiento",
   "home.stayTitle": "Alójate con nosotros",
   "home.stayBody":
-    "Indícanos tus fechas y número de huéspedes. El alojamiento responde personalmente con las habitaciones adecuadas, tarifas y disponibilidad.",
+    "Elige fechas y huéspedes para ver habitaciones y precios actualmente reservables, envía una reserva y sigue su estado.",
   "home.stayCta": "Ver alojamiento",
   "home.storyEyebrow": "Construido con la tierra",
   "home.storyTitle": "El arte del kershef",
@@ -261,12 +262,13 @@ export const siteData = {
     "Protección solar, calzado cómodo, bañador para manantiales y lagos salados y efectivo: el pago con tarjeta es limitado.",
   "stay.title": "Alojamiento",
   "stay.lead":
-    "Cada estancia se organiza de forma personal. Comparte fechas y preferencias y el alojamiento responderá con habitaciones, tarifas y disponibilidad.",
+    "Las habitaciones, precios y disponibilidad siguientes son las opciones publicadas actualmente en el sistema de reservas. Los detalles de tu reserva muestran las condiciones aplicables.",
   "stay.roomsTitle": "Nuestras habitaciones",
   "stay.howTitle": "Cómo reservar",
   "stay.how1": "Elige fechas, huéspedes y preferencias de habitación.",
-  "stay.how2": "Preparamos un resumen claro para enviar al alojamiento.",
-  "stay.how3": "El alojamiento confirma directamente. Nada se reserva ni se cobra antes.",
+  "stay.how2": "Revisa habitación, precio, cancelación y pago, y luego introduce tus datos.",
+  "stay.how3":
+    "Envía la reserva y sigue su estado. Pendiente o Esperando pago no es confirmación; Confirmada significa estancia confirmada.",
   "stay.sleeps": "Capacidad",
   "stay.from": "Desde",
   "stay.perNight": "por noche",
@@ -337,8 +339,8 @@ export const siteData = {
     "Nuestro nombre, las palmeras y la casa de nuestro logotipo y nuestro hogar pertenecen a Siwa: a sus huertos, a su tradición de construir con barro y a su larga historia de acoger a quienes cruzaban el desierto.",
   "contact.title": "Contacto",
   "contact.lead":
-    "La forma más rápida de contactar con Siwa Palace son sus páginas oficiales o una solicitud de estancia.",
-  "contact.official": "Páginas oficiales",
+    "Usa el formulario o las páginas sociales enlazadas abajo. Para una reserva existente usa Gestionar tu reserva con referencia y correo.",
+  "contact.official": "Páginas sociales",
   "contact.direct": "Contacto directo",
   "contact.phone": "Teléfono",
   "contact.email": "Correo",
@@ -347,17 +349,21 @@ export const siteData = {
   "contact.location": "Ubicación",
   "contact.locationBody": "Oasis de Siwa, gobernación de Matruh, Egipto",
   "faq.title": "Preguntas frecuentes",
-  "faq.q1": "¿Puedo reservar al instante en esta web?",
+  "faq.q1": "¿Cómo funciona la reserva en esta web?",
   "faq.a1":
-    "No. La web te ayuda a preparar una solicitud; el alojamiento confirma directamente disponibilidad y tarifas.",
-  "faq.q2": "¿Se paga en línea?",
+    "Elige fechas y huéspedes, una habitación y tarifa disponibles, y envía tus datos. El sistema guarda la reserva y muestra referencia y estado. Pendiente o Esperando pago no es confirmación; Confirmada significa estancia confirmada.",
+  "faq.q2": "¿Cómo pago?",
   "faq.a2":
-    "No se cobra nada en esta web. Las condiciones de pago se acuerdan con el alojamiento al confirmar.",
-  "faq.q3": "¿Cómo llego a Siwa?",
-  "faq.q4": "¿Cuál es la mejor época?",
+    "No introduces datos de tarjeta en esta web. La tarifa elegida indica pago en el alojamiento, depósito o pago anticipado total. Si se requiere pago anticipado, el hotel envía instrucciones o un enlace; usa solo un enlace recibido del hotel y guarda tu referencia. El estado se actualiza tras verificar el hotel el pago. Todos los precios y pagos son solo en USD.",
+  "faq.q3": "¿Cómo veo o cancelo mi reserva?",
+  "faq.a3":
+    "Abre Gestionar tu reserva e introduce la referencia y el correo usados. Allí verás estado y detalles. La cancelación solo está disponible si esa página la ofrece para tu reserva y según las condiciones mostradas.",
+  "faq.q4": "¿Dónde veo habitaciones, precios y condiciones actuales?",
+  "faq.a4":
+    "Las páginas de reserva muestran habitaciones, precios y condiciones publicados actualmente por el hotel. Si no hay habitación abierta o adecuada, contacta con el hotel. Un servicio o condición no mostrados no se prometen aquí; pregunta antes de reservar si es importante.",
   "faq.q5": "¿Las imágenes del oasis son del alojamiento?",
   "faq.a5":
-    "Las imágenes «Oasis de Siwa» ilustran el destino y no muestran Siwa Palace. Las del alojamiento se indican como tales.",
+    "Las imágenes Oasis de Siwa ilustran el destino y no muestran Siwa Palace. Las fotos del propietario se muestran cuando se suben y se indican como fotos del alojamiento.",
   "faq.more": "Más del alojamiento",
   "footer.tagline": "Ecolodges en el oasis de Siwa, Egipto.",
   "footer.imagery": "Las imágenes «Oasis de Siwa» ilustran el destino, no el alojamiento.",
@@ -365,7 +371,14 @@ export const siteData = {
   "footer.follow": "Síguenos",
   "footer.owner": "Área del propietario",
   "footer.rights": "Todos los derechos reservados.",
+  "footer.privacy": "Política de privacidad",
+  "footer.terms": "Condiciones de estancia",
   "footer.developedBy": "Creado con amor y pasión por",
+  "auth.signOutConfirmTitle": "¿Cerrar sesión?",
+  "auth.signOutConfirmBody": "¿Seguro que quieres cerrar sesión?",
+  "auth.signOutConfirmAction": "Sí, cerrar sesión",
+  "auth.signOutStay": "Seguir conectado",
+  "auth.signOutError": "No se pudo cerrar sesión. Inténtalo de nuevo.",
   "common.language": "Idioma",
   "common.currency": "Moneda",
   "nf.title": "Página no encontrada",
@@ -1093,12 +1106,12 @@ export const reservationData = {
   sending: "Enviando…",
   loading: "Cargando disponibilidad…",
   requestNote:
-    "Tu solicitud queda registrada en el hotel y nuestro equipo la confirma. No se cobra en línea.",
+    "Tu reserva se guarda con referencia y estado. No se introducen datos de tarjeta en esta web.",
   received: "Solicitud de reserva recibida",
   receivedNote:
     "El equipo revisará la disponibilidad y confirmará por correo o teléfono. Guarda tu referencia. Le responderemos en menos de 30 minutos.",
   paymentNote:
-    "Tu reserva está pendiente de pago y aún no está confirmada. Nuestro equipo enviará un enlace seguro de pago de Tab a tu correo registrado y lo añadirá a Mis reservas. Paga antes de la fecha límite indicada. Tras verificar el pago en Tab, confirmaremos tu reserva. Si no recibes el enlace, contacta con el hotel. Le responderemos en menos de 30 minutos.",
+    "Si la reserva está Esperando pago, aún no está confirmada. Usa solo las instrucciones o enlace enviados por el hotel para esta referencia, paga antes de cualquier fecha límite y guarda el recibo. El hotel actualiza el estado tras verificar el pago. Sin instrucciones, contacta con el hotel. Responderemos en menos de 30 minutos.",
   dueNow: "Solicitado antes de llegar",
   lookupPrompt: "Introduce el correo de la reserva para verla.",
   cancelled: "Tu reserva ha sido cancelada.",

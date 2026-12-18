@@ -8,10 +8,10 @@ const oldCopy =
 
 describe("Tab Semi Auto payment copy", () => {
   it("explains the exact next steps in English", () => {
-    expect(reservationData.paymentNote).toContain("awaiting payment");
-    expect(reservationData.paymentNote).toContain("secure Tab payment link");
-    expect(reservationData.paymentNote).toContain("My Reservations");
-    expect(reservationData.paymentNote).toContain("verify the payment in Tab");
+    expect(reservationData.paymentNote).toContain("Awaiting payment");
+    expect(reservationData.paymentNote).toContain("Tab link sent by the hotel");
+    expect(reservationData.paymentNote).not.toContain("My Reservations");
+    expect(reservationData.paymentNote).toContain("verifying the payment");
     expect(reservationData.paymentNote).not.toContain(oldCopy);
     expect(reservationData.paymentNote).toContain("within less than 30 minutes");
     expect(reservationData.receivedNote).toContain("within less than 30 minutes");

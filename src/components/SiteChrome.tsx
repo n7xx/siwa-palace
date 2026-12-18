@@ -511,12 +511,12 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             </li>
             <li>
               <Link to="/privacy" className={footerLink}>
-                {lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy"}
+                {c("footer.privacy")}
               </Link>
             </li>
             <li>
               <Link to="/terms" className={footerLink}>
-                {lang === "ar" ? "شروط الإقامة" : "Terms of Stay"}
+                {c("footer.terms")}
               </Link>
             </li>
           </ul>
@@ -527,9 +527,9 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             <li className="flex items-start gap-3 pt-3 text-sm leading-relaxed text-footer-muted">
               <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-footer-accent" />
               <span>
-                {ct.address === listingRecord("address").en
-                  ? l("address")
-                  : ct.address || c("contact.locationBody")}
+                {ct.address && ct.address !== listingRecord("address").en
+                  ? ct.address
+                  : c("contact.locationBody")}
               </span>
             </li>
             {ct.phone && (

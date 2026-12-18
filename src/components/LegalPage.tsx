@@ -32,7 +32,8 @@ const PRIVACY_EN: LegalCopy = {
       body: [
         "Account details: your name and email address, and a securely hashed password if you register with email. Passwords are never stored in plain text.",
         "Google sign-in: if you choose it, Google shares your basic profile (name, email address, and profile picture if you have one) so we can create or sign in to your account. We do not receive your Google password.",
-        "Stay requests and bookings: guest name, contact details, dates, number of guests, room choice, and any special requests you write.",
+        "Reservations: guest name, email, phone, country or arrival details if you provide them, dates, guests, room and rate choice, price and terms shown at booking, status, and any special requests you write.",
+        "Payment records: USD amount, status, payment deadline and an external payment reference if the hotel verifies an advance payment. Card details are not entered or stored on this website.",
         "Messages: the name, email address, and text you send through the contact form.",
         "Technical and security data: IP address, browser information, and security logs, including the result of the Cloudflare Turnstile check that protects our forms from automated abuse.",
       ],
@@ -40,7 +41,7 @@ const PRIVACY_EN: LegalCopy = {
     {
       heading: "How we use it",
       body: [
-        "To create and secure your account, manage your stay request or booking, and confirm your stay directly with you.",
+        "To create and secure your account, save and manage your reservation, show its status, verify advance payment when required, and communicate with you about the stay.",
         "To send transactional email about your account and booking, such as confirmation and account messages, in the language you selected.",
         "To protect the website and our guests from fraud, abuse, and unauthorized access.",
         "We do not sell your personal information, and this website does not use advertising trackers.",
@@ -49,13 +50,13 @@ const PRIVACY_EN: LegalCopy = {
     {
       heading: "Cookies and local storage",
       body: [
-        "We use a session cookie to keep you signed in. Your language and theme preferences are stored locally in your browser. These are needed for the site to work as you set it; clearing your browser storage removes the preferences.",
+        "We use a session cookie to keep you signed in. Language and theme preferences, and limited booking lookup or draft details, may be stored locally in your browser so the site works as you set it. Clearing browser storage removes these local items.",
       ],
     },
     {
       heading: "Service providers",
       body: [
-        "A small number of providers process data only to run this website: Google for optional sign-in, Cloudflare Turnstile for form protection, Resend for sending our email, and our hosting provider for the server and encrypted backups. Each provider handles data under its own privacy terms.",
+        "Providers process data only to run the service you use: Google for optional sign-in, Cloudflare Turnstile for form protection when enabled, Resend for email, Tab when the hotel sends you a Tab payment link, and our hosting and backup providers for the server and encrypted backups. If you open a payment link, the payment provider receives the details needed for that payment under its own privacy terms.",
       ],
     },
     {
@@ -93,7 +94,8 @@ const PRIVACY_AR: LegalCopy = {
       body: [
         "بيانات الحساب: الاسم والبريد الإلكتروني، وكلمة مرور محفوظة بصورة مشفرة آمنة إذا سجلت بالبريد. لا تحفظ كلمات المرور أبدا كنص واضح.",
         "تسجيل الدخول بجوجل: إذا اخترته، تشارك جوجل بيانات ملفك الأساسية (الاسم والبريد الإلكتروني والصورة إن وجدت) حتى ننشئ حسابك أو نسجل دخولك. لا تصلنا كلمة مرور جوجل الخاصة بك.",
-        "طلبات الإقامة والحجوزات: اسم الضيف وبيانات التواصل والتواريخ وعدد الضيوف واختيار الغرفة وأي طلبات خاصة تكتبها.",
+        "الحجوزات: اسم الضيف والبريد والهاتف وبيانات الدولة أو الوصول إذا أدخلتها، والتواريخ والضيوف واختيار الغرفة والسعر، والسعر والشروط المعروضة وقت الحجز، والحالة، وأي طلبات خاصة تكتبها.",
+        "سجلات الدفع: المبلغ بالدولار الأمريكي والحالة ومهلة الدفع ومرجع دفع خارجي إذا تحقق الفندق من دفع مقدم. لا تدخل بيانات البطاقة أو تحفظ على هذا الموقع.",
         "الرسائل: الاسم والبريد الإلكتروني ونص الرسالة التي ترسلها من نموذج التواصل.",
         "البيانات التقنية والأمنية: عنوان IP ومعلومات المتصفح وسجلات الأمان، ومنها نتيجة فحص Cloudflare Turnstile الذي يحمي نماذجنا من الإساءة الآلية.",
       ],
@@ -101,7 +103,7 @@ const PRIVACY_AR: LegalCopy = {
     {
       heading: "كيف نستخدمها",
       body: [
-        "لإنشاء حسابك وتأمينه، وإدارة طلب إقامتك أو حجزك، وتأكيد إقامتك معك مباشرة.",
+        "لإنشاء حسابك وتأمينه، وحفظ حجزك وإدارته وعرض حالته، والتحقق من الدفع المقدم عند الحاجة، والتواصل معك بشأن الإقامة.",
         "لإرسال رسائل البريد الخاصة بحسابك وحجزك، مثل رسائل التأكيد والحساب، باللغة التي اخترتها.",
         "لحماية الموقع وضيوفنا من الاحتيال والإساءة والدخول غير المصرح به.",
         "لا نبيع معلوماتك الشخصية، ولا يستخدم هذا الموقع أدوات تتبع إعلانية.",
@@ -110,13 +112,13 @@ const PRIVACY_AR: LegalCopy = {
     {
       heading: "ملفات تعريف الارتباط والتخزين المحلي",
       body: [
-        "نستخدم ملف جلسة لإبقائك مسجل الدخول. وتحفظ تفضيلات اللغة والعملة والمظهر محليا في متصفحك. هذه ضرورية لعمل الموقع كما ضبطته، ومسح تخزين المتصفح يزيل التفضيلات.",
+        "نستخدم ملف جلسة لإبقائك مسجل الدخول. وقد تحفظ تفضيلات اللغة والمظهر وبيانات محدودة للبحث عن حجز أو مسودة حجز محليا في متصفحك حتى يعمل الموقع كما ضبطته. ومسح تخزين المتصفح يزيل هذه العناصر المحلية.",
       ],
     },
     {
       heading: "مقدمو الخدمة",
       body: [
-        "عدد صغير من المقدمين يعالج البيانات فقط لتشغيل هذا الموقع: جوجل لتسجيل الدخول الاختياري، وCloudflare Turnstile لحماية النماذج، وResend لإرسال بريدنا، ومقدم الاستضافة للخادم والنسخ الاحتياطية المشفرة. كل مقدم يتعامل مع البيانات وفق شروط الخصوصية الخاصة به.",
+        "يعالج مقدمو الخدمة البيانات فقط لتشغيل الخدمة التي تستخدمها: جوجل لتسجيل الدخول الاختياري، وCloudflare Turnstile لحماية النماذج عند تفعيله، وResend للبريد، وTab عندما يرسل لك الفندق رابط دفع Tab، ومقدمو الاستضافة والنسخ الاحتياطي للخادم والنسخ المشفرة. وإذا فتحت رابط دفع، يتلقى مقدم الدفع البيانات اللازمة لذلك الدفع وفق شروط الخصوصية الخاصة به.",
       ],
     },
     {
@@ -144,26 +146,26 @@ const PRIVACY_AR: LegalCopy = {
 const TERMS_EN: LegalCopy = {
   eyebrow: "Siwa Palace",
   title: "Terms of Stay",
-  lead: "The terms that apply when you use siwapalace.com and request a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
+  lead: "The terms that apply when you use siwapalace.com and make a reservation at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
   updated: "Last updated: 18 December 2026",
   sections: [
     {
-      heading: "Stay requests and confirmation",
+      heading: "Reservations and confirmation",
       body: [
-        "Submitting a request on this website asks the lodge to confirm availability and rates for your dates. A stay is confirmed only when the lodge confirms it directly to you. Until then, no room is held as a confirmed booking.",
-        "Room descriptions, photographs, and prices shown on the website are presented in good faith and may be updated. The details in your direct confirmation from the lodge are the ones that apply to your stay.",
+        "When you submit a reservation, the website saves it with a reference and status. Pending or Awaiting payment is not a confirmed stay, even if the dates are temporarily held in the booking system. A stay is confirmed only when the reservation status says Confirmed or the hotel confirms it directly to you.",
+        "All prices and payments are in USD only. Rooms, prices and terms shown during booking are the options currently published in the hotel booking system and may change for new reservations. The room, dates, price and cancellation and payment terms saved with your reservation are the details that apply to that reservation.",
       ],
     },
     {
       heading: "Payment",
       body: [
-        "Any deposit or payment arrangement is agreed and confirmed directly with the lodge. Never send payment to an account or link that did not come from the lodge through its official contact routes on this website.",
+        "All prices and payments are in USD only. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends payment instructions or a payment link and may set a deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
       ],
     },
     {
       heading: "Changes and cancellation",
       body: [
-        "To change or cancel a confirmed stay, contact the lodge as early as possible through the official contact routes. The change and cancellation conditions that apply are those stated in your confirmation from the lodge.",
+        "You can review a reservation in Manage your booking with its reference and booking email. Cancellation is available there only when the page offers it for that reservation. The cancellation and refund conditions saved with your rate apply; a refund, if due, is processed by the hotel or payment provider and is not completed merely by cancelling on the website. Contact the hotel for changes that the website does not offer.",
       ],
     },
     {
@@ -199,26 +201,26 @@ const TERMS_EN: LegalCopy = {
 const TERMS_AR: LegalCopy = {
   eyebrow: "Siwa Palace",
   title: "شروط الإقامة",
-  lead: "الشروط التي تسري عند استخدام siwapalace.com وطلب إقامة في Siwa Palace Ecolodges Houses بواحة سيوة في مصر.",
+  lead: "الشروط التي تسري عند استخدام siwapalace.com وإجراء حجز في Siwa Palace Ecolodges Houses بواحة سيوة في مصر.",
   updated: "آخر تحديث: 18 ديسمبر 2026",
   sections: [
     {
-      heading: "طلبات الإقامة والتأكيد",
+      heading: "الحجوزات والتأكيد",
       body: [
-        "إرسال طلب من هذا الموقع يعني أن تطلب من الفندق تأكيد التوفر والأسعار لتواريخك. لا تؤكد الإقامة إلا عندما يؤكدها الفندق لك مباشرة. وقبل ذلك لا تحجز غرفة كحجز مؤكد.",
-        "أوصاف الغرف والصور والأسعار المعروضة في الموقع تقدم بحسن نية وقد تحدث. والتفاصيل الواردة في تأكيدك المباشر من الفندق هي التي تسري على إقامتك.",
+        "عند إرسال حجز، يحفظه الموقع برقم مرجعي وحالة. حالة «قيد الانتظار» أو «بانتظار الدفع» ليست إقامة مؤكدة، حتى لو حجزت التواريخ مؤقتا في نظام الحجز. لا تؤكد الإقامة إلا عندما تظهر حالة الحجز «مؤكد» أو يؤكدها الفندق لك مباشرة.",
+        "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. الغرف والأسعار والشروط المعروضة أثناء الحجز هي الخيارات المنشورة حاليا في نظام حجز الفندق وقد تتغير للحجوزات الجديدة. والغرفة والتواريخ والسعر وشروط الإلغاء والدفع المحفوظة مع حجزك هي التفاصيل التي تسري على ذلك الحجز.",
       ],
     },
     {
       heading: "الدفع",
       body: [
-        "أي عربون أو ترتيب دفع يتفق عليه ويؤكد مباشرة مع الفندق. لا ترسل أبدا دفعا إلى حساب أو رابط لم يصلك من الفندق عبر طرق التواصل الرسمية في هذا الموقع.",
+        "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق تعليمات أو رابط دفع وقد يحدد مهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
       ],
     },
     {
       heading: "التغيير والإلغاء",
       body: [
-        "لتغيير إقامة مؤكدة أو إلغائها، تواصل مع الفندق في أقرب وقت عبر طرق التواصل الرسمية. وشروط التغيير والإلغاء التي تسري هي المذكورة في تأكيدك من الفندق.",
+        "يمكنك مراجعة الحجز في «إدارة حجزك» برقمه المرجعي وبريد الحجز. ولا يتوفر الإلغاء هناك إلا عندما تعرضه الصفحة لذلك الحجز. وتسري شروط الإلغاء والاسترداد المحفوظة مع سعرك؛ وأي استرداد مستحق يعالجه الفندق أو مقدم الدفع ولا يكتمل بمجرد الإلغاء على الموقع. تواصل مع الفندق للتغييرات التي لا يعرضها الموقع.",
       ],
     },
     {

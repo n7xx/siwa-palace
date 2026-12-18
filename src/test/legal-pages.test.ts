@@ -24,7 +24,7 @@ describe("public legal pages exist and stay linked", () => {
     expect(page).toContain("Google sign-in");
     expect(page).toContain("Cloudflare Turnstile");
     expect(page).toContain("Resend");
-    expect(page).toContain("confirmed only when the lodge confirms it directly");
+    expect(page).toContain("Pending or Awaiting payment is not a confirmed stay");
     expect(page).toContain("سياسة الخصوصية");
     expect(page).toContain("شروط الإقامة");
   });
