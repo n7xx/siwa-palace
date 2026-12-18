@@ -21,7 +21,7 @@ manifest tamper detection, dry runs). The shell tools need `pg_dump`,
 `postgres:18-alpine` image or on a host with those tools; the compose
 `backup` profile already provides that image on the data network.
 
-## Backup procedure (staging today, production later)
+## Backup procedure (staging and production)
 
 1. Run `backup.sh` with `BACKUP_DATABASE_URL` for the `siwa_backup`
    role, `BACKUP_DIR` on a volume with room, and `STORAGE_DIR` pointing
@@ -30,19 +30,16 @@ manifest tamper detection, dry runs). The shell tools need `pg_dump`,
    backup.
 2. Run `verify-backup.sh` on the result. A backup that has not been
    verified is a hope, not a backup.
-3. Copy the verified directory off the VPS. **Owner gate:** the external
-   destination (object storage, another host, owner machine) and its
-   cost. Until that is decided, backups on the same VPS only protect
-   against application mistakes, not host loss.
-4. Encryption: set `BACKUP_AGE_RECIPIENT` (preferred) before any backup
-   leaves the host. **Owner gate:** who holds the private key and where.
-   The private key never lives on the VPS or in Git.
-
-Suggested schedule once the external destination exists: daily backup,
-14 daily + 8 weekly retention, prune only with `BACKUP_PRUNE=1` after
-the off-host copy is confirmed. Proposed targets, **owner gate** to
-confirm: RPO 24 h (daily backup) or better with more frequent dumps,
-RTO measured by the drill below rather than assumed.
+3. The live path copies off the VPS automatically: the daily encrypted
+   restic backup to Cloudflare R2 (`scripts/ops/backup-restic.sh`) runs
+   at 03:15 Africa/Cairo for both staging and production, with
+   owner-approved retention of 30 daily and 12 weekly snapshots, RPO
+   24 hours, and an RTO target of 4 hours. The first fully scheduled
+   03:15 run and the backup-absence alert are proven live
+   (2026-12-18); see `docs/production-gates-status.md`.
+4. Encryption keys and credentials live only in Dokploy environment
+   configuration, never in Git. A manual backup that leaves the host
+   must be encrypted first (`BACKUP_AGE_RECIPIENT` preferred).
 
 ## Restore drill (monthly, and before any cutover)
 
@@ -69,13 +66,15 @@ restores with `--no-owner --no-privileges` on purpose.
 ## Monitoring
 
 - The compose `monitor` service runs `health-check.mjs --watch` every
-  5 minutes (`HEALTH_INTERVAL_MS=300000`) in its own image, probing the
-  public staging URLs. Compose passes `ALERT_EMAIL_TO` (defaulting to
+  5 minutes (`HEALTH_INTERVAL_MS=300000`) in its own image, probing
+  its own stack's public URLs (staging and production each run one).
+  Compose passes `ALERT_EMAIL_TO` (defaulting to
   the owner), `ALERT_STATE_FILE` on the `monitor-state` volume, and the
   existing `RESEND_API_KEY`/`EMAIL_FROM`, so alerts email the owner via
   Resend only on the down transition, once an hour while still down,
-  and on recovery. Because the monitor shares the VPS, an additional
-  off-VPS probe is still needed to alert on whole-host loss.
+  and on recovery. Because the monitor shares the VPS, the GitHub
+  Actions off-VPS probe (`docs/external-monitoring.md`) covers
+  whole-host loss for production and staging.
 - Synthetic admin verification: `synthetic-admin-check.mjs` with an
   operator-provided `ADMIN_SESSION_COOKIE` proves the admin email
   outbox log answers on staging, printing only status and row count,
@@ -124,10 +123,10 @@ messages are dropped during parsing. The signed webhook route is
 `POST /api/webhooks/resend` (proxied by the web tier, Svix headers
 forwarded only to this route): it verifies the Svix signature over the
 raw body with a 5-minute replay window, acks and ignores unknown event
-types, and fails closed with 503 until the owner creates the Resend
-endpoint pointing at `https://<host>/api/webhooks/resend` and sets
-`RESEND_WEBHOOK_SECRET` to its `whsec_` signing secret. Until then no
-bounce is recorded live.
+types, and fails closed with 503 when `RESEND_WEBHOOK_SECRET` is not
+set. The Resend endpoint and signing secret are configured live and a
+real bounce is recorded through the signed route, so this gate is
+done; see `docs/production-gates-status.md`.
 
 Stepped evidence from 2026-12-17 (external client, staging on main
 `01634c7`, paths `/`, `/book`, `/api/public/rooms`, `/api/public/site`):
@@ -140,26 +139,32 @@ client network/proxy latency from server time, and host CPU/RAM was
 not observed during the run. It proves zero 5xx under bounded read
 load; it does not prove or disprove KVM 1 production sizing. The
 next stepped run must watch host metrics and use a client path with
-a known latency floor. The KVM 1
-(1 vCPU, 4 GB) is not proven for production until a stepped run like
-this passes at the expected launch traffic with headroom; booking
-write concurrency (last-room race) is covered by backend tests and the
-U15A staging checks, not by this read-only tool.
+a known latency floor. That trusted run is now done: the manual
+GitHub Actions load workflow ran stepped at concurrency 1, 10, and 25
+with zero errors (concurrency 25 p95 605 ms) and the KVM 1 verdict is
+stay for launch, with host CPU and RAM watched while both stacks
+share the host. Booking write concurrency (last-room race) is covered
+by backend tests and the U15A staging checks, not by this read-only
+tool.
 
 ## Still open
 
-- Trusted load evidence at expected launch traffic with host CPU/RAM
-  observed; the stepped staging run above is not KVM 1 sizing proof.
-- Live Resend webhook proof: create the provider endpoint and set
-  `RESEND_WEBHOOK_SECRET` in Dokploy, then record a real bounce or
-  complaint against its `email_outbox` row. The signed route and audit
-  core are merged; provider configuration is the remaining owner step.
-- Live invitation, verification, retry, and bounce evidence in Admin
-  Emails. Auth and invitation direct sends now write token-free
-  `email_outbox` audit rows, but staging delivery proof is separate.
-- Lighthouse measurement above 99 in every category; image and bundle
-  guards are in place, but no current Chrome measurement proves it.
-- Production cutover execution and first-hour watch after the gates in
-  `docs/cutover-runbook.md` pass. Backup scheduling, restore proof,
-  on-host monitoring, and off-VPS uptime probing are already live on
-  staging and must be repointed or rechecked for production hostnames.
+- Google OAuth branding verification: the app is In production, but
+  the console notice says branding needs verification before it can
+  be shown to users. Verification is not started.
+- Dokploy staging compose patch: the healthcheck-disable lines are
+  removed and staging runs the real healthcheck, but the patch file
+  itself still exists. Compare it with the repo compose file before
+  any whole-patch removal, which stays deletion-gated.
+- Owner inputs: real launch content and photography from the
+  dashboard, final email design approval, human review of machine
+  translations, and source and rights for the local Shali image,
+  which stays labeled illustrative.
+- Stability monitoring while both stacks share the KVM 1 host, and
+  deleting the old Supabase, Lovable, and Vercel services only after
+  production is stable and monitored for 30 days, under the
+  conditional approval already recorded.
+- Payment activation is not started. Programmatic Tab integration is
+  a documented NO-GO; the manual Tab Semi Auto staff flow is deployed
+  but not activated, and the official inquiry draft to Tab is unsent,
+  awaiting the owner. Apple sign-in stays stopped by owner decision.

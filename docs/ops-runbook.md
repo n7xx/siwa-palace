@@ -1,8 +1,8 @@
 # Backend ops runbook
 
-What exists, how to operate it, and which decisions are still the owner's.
-Nothing here invents an external backup destination, monitoring vendor,
-or schedule: those are owner gates listed at the end.
+What exists, how to operate it, and which decisions are still the
+owner's. Reconciled 2026-12-18 after production cutover; the single
+status list for remaining gates is `docs/production-gates-status.md`.
 
 ## Health and readiness
 
@@ -55,9 +55,11 @@ whose files are gone.
   recreate, so default host+paths grouping would retain every snapshot,
   and `--prune` is what actually reclaims forgotten data. The monitor
   alerts when the backup success heartbeat is older than 26 hours.
-  Live proof still owed: the first fully scheduled 03:15 run and the
-  absence alert. The restore drill is done live (2026-12-17,
-  fingerprint match, RTO 3 s against the 4 h target).
+  Live proof is done: the first fully scheduled 03:15 Africa/Cairo
+  run succeeded for production and staging on 2026-12-18, the
+  backup-absence alert fired and recovered live, and the restore
+  drill passed live (2026-12-17, fingerprint match, RTO 3 s against
+  the 4 h target).
 
 ## Restore
 
@@ -109,25 +111,36 @@ whose files are gone.
   allowlist; see `docs/operations.md`). A regression smoke, not a
   capacity proof.
 
-## Monitoring (minimum viable, vendor-free)
+## Monitoring
 
-Until an owner-chosen monitoring stack exists: container healthchecks,
-readyz polling from the host, log tailing for 5xx and pool errors, and
-the admin ops status endpoint. Suggested thresholds are under Health
-above. Do not expose `/readyz` or metrics publicly to satisfy a tool.
+Live layers: container healthchecks, the compose `monitor` service
+probing each stack every 5 minutes with Resend down/recovery email,
+the GitHub Actions off-VPS probe every 15 minutes covering production
+and staging (`docs/external-monitoring.md`), and the admin ops status
+endpoint. Suggested thresholds are under Health above. Do not expose
+`/readyz` or metrics publicly to satisfy a tool.
 
 ## Production cutover
 
-The ordered, gated procedure (TTL 300 preparation, write freeze,
-source fingerprint, ETL checksum gate, smoke list, DNS switch, first
-hour watch, rollback triggers and point of no return) is
-`docs/cutover-runbook.md`. It is an owner-executed procedure; nothing
-in it runs automatically.
+Done on 2026-12-18: production is a separate Dokploy stack with
+manual deploy (autodeploy off), its own database, storage, monitor,
+and backup, serving https://siwapalace.com and www over HTTPS with
+PremiumDNS untouched. `docs/cutover-runbook.md` stays as the
+historical procedure and rollback reference; nothing in it runs
+automatically.
 
 ## Owner gates still open
 
-Backup destination/encryption/custody/retention, RPO/RTO targets,
-monitoring vendor and alert routing, enabling the maintenance
-scheduler (and separately its storage deletion), trusted-proxy/client-IP design, staging origin and
-DNS, VPS sizing proof under load, Google/Apple/Turnstile/Resend live
-verification. Payment is last by owner decision and not implemented.
+Google OAuth branding verification (not started), Dokploy staging
+patch whole-file removal (deletion-gated, compare with the repo
+compose file first), real launch content and photography, final
+email design approval, human translation review, Shali image rights,
+enabling the maintenance scheduler (and separately its storage
+deletion), trusted-proxy/client-IP design, payment activation
+(manual Tab Semi Auto deployed, not activated; programmatic Tab is a
+documented NO-GO and the inquiry draft is unsent), and deleting the
+old Supabase, Lovable, and Vercel services after 30 days of stable
+monitored production. Apple sign-in stays stopped by owner decision.
+Backup destination, retention, RPO/RTO, monitoring, VPS sizing,
+Google sign-in, Turnstile, and Resend are verified live and are no
+longer gates.
