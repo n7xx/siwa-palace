@@ -80,10 +80,14 @@ export function baseOf(lang: SiteLang): Lang {
  * result. Missing or blank copy in any language falls back to the English
  * source text, so dashboard and interface labels are never blank.
  */
-export function localize(lang: SiteLang, lookup: (base: Lang) => string): string {
-  if (isExtraLang(lang)) return tx(lang, lookup("en"));
+export function localize(lang: SiteLang, lookup: (base: Lang) => string, fallback = true): string {
+  if (isExtraLang(lang)) {
+    const english = lookup("en");
+    if (!fallback) return dicts[lang]?.[english]?.trim() ? dicts[lang][english] : "";
+    return tx(lang, english);
+  }
   const text = lookup(lang);
-  return text?.trim() ? text : lookup("en");
+  return text?.trim() || !fallback ? text : lookup("en");
 }
 
 const INTL: Record<Lang, string> = {

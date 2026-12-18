@@ -8,6 +8,10 @@ export const interfaceText = englishInterfaceData;
 export function interfaceCopy(lang: SiteLang, key: string): string {
   // Missing copy falls back to the English interface text (then the key
   // itself, which is English source text) instead of a blank label.
+  const known = hasInterfaceKey(key);
+  if (!known) {
+    return localize(lang, (base) => tupleText(base, "interfaceData", "Missing translation") ?? "");
+  }
   return (
     localize(lang, (base) => tupleText(base, "interfaceData", key) ?? "") ||
     englishInterfaceData[key as keyof typeof englishInterfaceData] ||

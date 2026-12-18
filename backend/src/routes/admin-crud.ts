@@ -462,9 +462,7 @@ function normalizeExisting(field: string, value: unknown): unknown {
       season !== null && typeof season === "object"
         ? {
             ...(season as Record<string, unknown>),
-            nightlyRateMinor: Number(
-              (season as Record<string, unknown>).nightlyRateMinor,
-            ),
+            nightlyRateMinor: Number((season as Record<string, unknown>).nightlyRateMinor),
           }
         : season,
     );
@@ -1016,8 +1014,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
         );
         if (
           Number(refunded.rows[0]?.amount ?? 0) + data.amountMinor > Number(row.amount_minor) ||
-          Number(refunded.rows[0]?.base ?? 0) + data.baseAmountMinor >
-            Number(row.base_amount_minor)
+          Number(refunded.rows[0]?.base ?? 0) + data.baseAmountMinor > Number(row.base_amount_minor)
         ) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "refund_exceeds_payment");
@@ -1139,9 +1136,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
           // This row is currently failed (not counted) when moving to
           // pending, or pending (counted in pendingBase) when settling.
           const reserved =
-            totals.netBase +
-            totals.pendingBase -
-            (row.status === "pending" ? baseAmountMinor : 0);
+            totals.netBase + totals.pendingBase - (row.status === "pending" ? baseAmountMinor : 0);
           if (reserved + baseAmountMinor > totalMinor) {
             await client.query("ROLLBACK");
             return deny(reply, 409, "payment_amount_exceeds_total");

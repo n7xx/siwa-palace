@@ -524,19 +524,22 @@ test("payments: recording, refund ceiling, no delete", async () => {
 });
 
 test("payment ledger invariants, status gates, uuid/boolean filters, partial patch", async () => {
-  const insertReservation = async (
-    id: string,
-    status: string,
-    price: string,
-    snapshot: string,
-  ) => {
+  const insertReservation = async (id: string, status: string, price: string, snapshot: string) => {
     await built.pool.query(
       `INSERT INTO reservations (id, reference, category_id, rate_plan_id,
          check_in, check_out, nights, rooms, adults, guest_name, guest_email,
          status, price, rate_plan_snapshot)
        VALUES ($1, $2, $3, $4, '2027-05-01', '2027-05-03', 2, 1, 2,
          'Guest', 'guest@platform.test', $5, $6, $7)`,
-      [id, `SP-${id.replace("res-", "").toUpperCase().padEnd(6, "0").slice(0, 6)}`, categoryId, planId, status, price, snapshot],
+      [
+        id,
+        `SP-${id.replace("res-", "").toUpperCase().padEnd(6, "0").slice(0, 6)}`,
+        categoryId,
+        planId,
+        status,
+        price,
+        snapshot,
+      ],
     );
   };
   const pay = (body: Record<string, unknown>) =>

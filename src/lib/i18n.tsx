@@ -147,7 +147,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const t = (key: string): string => localize(lang, (b) => DICTS[b]?.[key] ?? "") || en[key] || key;
+  const t = (key: string): string =>
+    localize(lang, (b) => DICTS[b]?.[key] ?? "") ||
+    en[key] ||
+    localize(lang, (b) => DICTS[b]?.["admin.missingTranslation"] ?? "") ||
+    "Missing translation";
 
   return (
     <Ctx.Provider value={{ lang, setLang, currency, setCurrency, t, dir }}>{children}</Ctx.Provider>

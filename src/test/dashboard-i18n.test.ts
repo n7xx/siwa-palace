@@ -56,7 +56,7 @@ describe("dashboard i18n fallback", () => {
   it("base languages fall back to English when copy is blank or missing", () => {
     expect(localize("ar", (base) => (base === "en" ? "Save" : ""))).toBe("Save");
     expect(localize("ar", (base) => (base === "en" ? "Save" : "حفظ"))).toBe("حفظ");
-    expect(interfaceCopy("ar", "No such interface key")).toBe("No such interface key");
+    expect(interfaceCopy("ar", "No such interface key")).toBe("الترجمة مش متاحة");
   });
 
   it("every dashboard and ops key renders non-empty in all 43 site languages", () => {

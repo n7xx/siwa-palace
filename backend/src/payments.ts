@@ -49,16 +49,12 @@ export function isConsistentConversion(value: PaymentAmounts): boolean {
   }
   if (currency === "EGP") return exchangeRate === 1 && baseAmountMinor === amountMinor;
   return (
-    Math.abs(amountMinor / exchangeRate - baseAmountMinor) <=
-    Math.max(2, baseAmountMinor * 0.01)
+    Math.abs(amountMinor / exchangeRate - baseAmountMinor) <= Math.max(2, baseAmountMinor * 0.01)
   );
 }
 
 /** A refund reverses its original at the original frozen rate (1% drift). */
-export function refundRateMatchesOriginal(
-  refundRate: number,
-  originalRate: number,
-): boolean {
+export function refundRateMatchesOriginal(refundRate: number, originalRate: number): boolean {
   if (!Number.isFinite(refundRate) || !Number.isFinite(originalRate) || originalRate <= 0) {
     return false;
   }
