@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { makeId } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
@@ -123,7 +123,7 @@ function RatesPage() {
           return (
             <li key={p.id} className="rounded-md border border-border bg-card p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{pick(p.name, lang) || p.id}</p>
+                <p className="font-medium">{pickAdminName(p.name, lang)}</p>
                 <div className="flex gap-2">
                   <Button
                     variant="ghost"
@@ -147,7 +147,7 @@ function RatesPage() {
                 </div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {c ? pick(c.name, lang) : p.categoryId} · {price(p.nightlyRateMinor)} /{" "}
+                {c ? pickAdminName(c.name, lang) : "—"} · {price(p.nightlyRateMinor)} /{" "}
                 {bc("bk.results.perNight")} ·{" "}
                 {bc(p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable")} ·{" "}
                 {bc(
@@ -343,7 +343,7 @@ function PlanModal({
           >
             {data.categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {pick(c.name, lang) || c.id}
+                {pickAdminName(c.name, lang)}
               </option>
             ))}
           </select>

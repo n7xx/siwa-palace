@@ -23,7 +23,7 @@ import {
   Clock,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
 import {
@@ -36,7 +36,7 @@ import {
 import { financeSummary } from "@/lib/booking/finance";
 import { bookingCount, useBc } from "@/lib/booking/copy";
 import { formatDateTime, formatNumber } from "@/lib/locales";
-import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
+import { activityLabel, dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
@@ -127,7 +127,7 @@ function AdminOverview() {
     .slice(0, 6);
   const catName = (id: string) => {
     const c = bk.categories.find((x) => x.id === id);
-    return c ? pick(c.name, lang) || c.id : id;
+    return c ? pickAdminName(c.name, lang, dc("roomTypes")) : dc("roomTypes");
   };
   const guestHint = (list: Reservation[]) =>
     list
@@ -247,8 +247,12 @@ function AdminOverview() {
                     tickFormatter={dayLabel}
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    interval="preserveStartEnd"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                    interval={0}
+                    angle={-35}
+                    textAnchor="end"
+                    height={52}
+                    tickMargin={8}
                   />
                   <YAxis
                     allowDecimals={false}
@@ -521,7 +525,7 @@ function AdminOverview() {
                       <p className="truncate">
                         {a.action.startsWith("status_")
                           ? bc(`bk.status.${a.action.slice(7)}`)
-                          : a.action.replaceAll("_", " ")}
+                          : activityLabel(dc, a.action)}
                         {/^SP-/.test(a.detail) ? ` · ${a.detail}` : ""}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">

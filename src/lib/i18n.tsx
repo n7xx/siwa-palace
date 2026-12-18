@@ -178,6 +178,26 @@ export function pick(rec: Partial<Record<Lang, string>>, lang: SiteLang): string
   return (rec as Partial<Record<SiteLang, string>>)[lang]?.trim() || "";
 }
 
+/**
+ * Admin labels must never expose a database id when the owner has not
+ * translated a room/rate name yet: use the active language, then English,
+ * then any entered language, then the caller's generic label.
+ */
+export function pickAdminName(
+  rec: Partial<Record<Lang, string>>,
+  lang: SiteLang,
+  fallback = "",
+): string {
+  return (
+    pick(rec, lang) ||
+    rec.en?.trim() ||
+    Object.values(rec)
+      .find((v) => v?.trim())
+      ?.trim() ||
+    fallback
+  );
+}
+
 /** List languages missing a non-empty value for a localized record. */
 export function missingLangs(rec: Partial<Record<Lang, string>>): Lang[] {
   return LANGUAGES.map((l) => l.code).filter((c) => !rec[c]?.trim());

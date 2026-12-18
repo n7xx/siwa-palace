@@ -72,7 +72,7 @@ export function useTableChanges(
       let disposed = false;
       let attempt = 0;
       let lastEventId = "";
-      const controller = new AbortController();
+      let controller = new AbortController();
       const fire = () => {
         clearTimeout(timer);
         timer = setTimeout(() => cb.current(), debounceMs);
@@ -84,7 +84,7 @@ export function useTableChanges(
         channelStates.set(name, next);
         recomputeLiveState();
       };
-      setState("connecting");
+      if (staffStream) setState("connecting");
       const poll = setInterval(() => {
         if (channelStates.get(name) !== "live") wake();
       }, FALLBACK_REFRESH_MS);
@@ -95,7 +95,11 @@ export function useTableChanges(
           controller.abort();
         }
       }, 5_000);
-      retryHandlers.add(fire);
+      const retry = () => {
+        fire();
+        if (channelStates.get(name) !== "live") controller.abort();
+      };
+      retryHandlers.add(retry);
       window.addEventListener("online", wake);
       document.addEventListener("visibilitychange", wake);
       void (async () => {
@@ -126,9 +130,11 @@ export function useTableChanges(
             });
           });
           if (disposed) return;
+          setState("connecting");
         }
         while (!disposed) {
           try {
+            controller = new AbortController();
             const response = await fetch(url, {
               credentials: "same-origin",
               headers: {
@@ -195,7 +201,7 @@ export function useTableChanges(
         clearTimeout(timer);
         clearInterval(poll);
         clearInterval(watchdog);
-        retryHandlers.delete(fire);
+        retryHandlers.delete(retry);
         window.removeEventListener("online", wake);
         document.removeEventListener("visibilitychange", wake);
         channelStates.delete(name);

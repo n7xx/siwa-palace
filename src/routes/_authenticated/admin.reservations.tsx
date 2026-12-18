@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import type { Currency } from "@/lib/types";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { assignRoom, canTransition, todayISO, TRANSITIONS } from "@/lib/booking/engine";
 import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
@@ -27,7 +27,7 @@ import { createRefundRecords } from "@/lib/booking/payment-currency";
 import { useStore } from "@/lib/store-context";
 import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
-import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { activityLabel, useDashboardCopy } from "@/lib/dashboard-copy";
 import {
   ConfirmDialog,
   Modal,
@@ -191,7 +191,7 @@ function ReservationsPage() {
   ];
   const catName = (id: string) => {
     const c = data.categories.find((x) => x.id === id);
-    return c ? pick(c.name, lang) || c.id : id;
+    return c ? pickAdminName(c.name, lang, dc("roomTypes")) : dc("roomTypes");
   };
 
   return (
@@ -550,8 +550,12 @@ function ReservationDetail({
     if (free) void save((r) => ({ ...r, roomId: free }), free);
   };
 
+  const payable = ["pending", "awaiting_payment", "payment_failed", "confirmed"].includes(
+    res.status,
+  );
   const recordPayment = async (e: FormEvent) => {
     e.preventDefault();
+    if (!payable) return;
     const amountMinor = Math.round(Number(amount) * 100);
     if (
       !Number.isSafeInteger(amountMinor) ||
@@ -622,7 +626,8 @@ function ReservationDetail({
         <div>
           <dt className="text-muted-foreground">{bc("bk.review.room")}</dt>
           <dd>
-            {cat ? pick(cat.name, lang) : "—"} × {formatNumber(lang, res.rooms)} ·{" "}
+            {cat ? pickAdminName(cat.name, lang, dc("roomTypes")) : "—"} ×{" "}
+            {formatNumber(lang, res.rooms)} ·{" "}
             {bookingCount(lang, res.adults + res.children, "bk.search.guests")}
           </dd>
         </div>
@@ -969,6 +974,7 @@ function ReservationDetail({
               step="0.01"
               inputMode="decimal"
               required
+              disabled={!payable}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
@@ -979,6 +985,7 @@ function ReservationDetail({
             {cc("choose")}
             <select
               value={paymentCurrency}
+              disabled={!payable}
               onChange={(e) => setPaymentCurrency(e.target.value as Currency)}
               className={inputCls + " mt-1"}
             >
@@ -993,6 +1000,7 @@ function ReservationDetail({
             {dc("method")}
             <select
               value={method}
+              disabled={!payable}
               onChange={(e) => setMethod(e.target.value as PaymentMethod)}
               className={inputCls + " mt-1"}
             >
@@ -1007,6 +1015,7 @@ function ReservationDetail({
             {dc("note")}
             <input
               value={note}
+              disabled={!payable}
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
               className={inputCls + " mt-1"}
@@ -1017,8 +1026,18 @@ function ReservationDetail({
               1 EGP = {rate || "—"} {paymentCurrency}
             </p>
           )}
+          {!payable && (
+            <p role="note" className="text-sm text-muted-foreground sm:col-span-4">
+              {dc("paymentNotPayable")}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2 sm:col-span-4">
-            <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary}>
+            <Button
+              type="submit"
+              variant="ghost"
+              disabled={busy || !payable}
+              className={btnPrimary}
+            >
               {dc("recordPayment")}
             </Button>
             {financial.refundAvailable > 0 && financial.pendingRefund === 0 && (
@@ -1047,7 +1066,7 @@ function ReservationDetail({
             <span>
               {h.action.startsWith("status_")
                 ? bc(`bk.status.${h.action.slice(7)}`)
-                : h.action.replaceAll("_", " ")}{" "}
+                : activityLabel(dc, h.action)}{" "}
               · {h.actor ? staffName(h.actor) : dc("guest")}
               {h.action === "rescheduled" && h.data ? ` · ${describeReschedule(h.data, lang)}` : ""}
             </span>

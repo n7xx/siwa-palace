@@ -44,3 +44,62 @@ export function dashboardCount(
     other: dashboardCopyFor(lang, key),
   });
 }
+
+const ACTIVITY_KEYS: Record<string, DashboardKey> = {
+  "reservation.created": "activityReservationCreated",
+  "reservation.updated": "activityReservationUpdated",
+  "reservation.status_changed": "activityReservationStatusChanged",
+  "reservation.rescheduled": "activityReservationRescheduled",
+  "reservation.guest_details_updated": "activityGuestDetailsUpdated",
+  "reservation.payment_deadline_set": "activityPaymentDeadlineSet",
+  "reservation.payment_deadline_expired": "activityPaymentDeadlineExpired",
+  guest_cancel: "activityGuestCancelled",
+  "hold.created": "activityHoldCreated",
+  "hold.released": "activityHoldReleased",
+  "hold.expired": "activityHoldExpired",
+  "hold.converted": "activityHoldConverted",
+  "payment.payment_recorded": "activityPaymentRecorded",
+  "payment.refund_recorded": "activityRefundRecorded",
+  "payment.updated": "activityPaymentUpdated",
+  "payment.tab_verified": "activityTabPaymentVerified",
+  "payment.tab_manual_review": "activityTabManualReview",
+  "email_preview.sent": "activityEmailPreviewSent",
+  "email_preview.failed": "activityEmailPreviewFailed",
+  "email_outbox.retried": "activityEmailRetried",
+  "email_outbox.flushed": "activityEmailQueueFlushed",
+  "contact_message.status_changed": "activityMessageStatusChanged",
+  "contact_message.deleted": "activityMessageDeleted",
+  "invitation.created": "activityInvitationCreated",
+  "invitation.accepted": "activityInvitationAccepted",
+  "invitation.revoked": "activityInvitationRevoked",
+  "invitation.expired": "activityInvitationExpired",
+  "invitation.rejected": "activityInvitationRejected",
+  "role.revoked": "activityRoleRevoked",
+  "admin.delete_user": "activityUserDeleted",
+  "admin.revoke_user_sessions": "activityUserSessionsRevoked",
+  "security.revoke_all_sessions": "activityAllSessionsRevoked",
+  "bootstrap.claimed": "activityAdminClaimed",
+  "bootstrap.rejected": "activityAdminClaimRejected",
+  "reauth.failed": "activityReauthFailed",
+  "storage.uploaded": "activityFileUploaded",
+  "storage.deleted": "activityFileDeleted",
+  "storage.sweep_completed": "activityStorageCleanup",
+  "maintenance.tick_completed": "activityMaintenanceCompleted",
+};
+
+/** Human, localized audit label; never show a raw dotted/underscored code. */
+export function activityLabel(dc: (key: DashboardKey) => string, action: string): string {
+  const key = ACTIVITY_KEYS[action];
+  if (key) return dc(key);
+  const crud = action.match(/^(.+)\.(created|updated|deleted)$/);
+  if (crud) {
+    return dc(
+      crud[2] === "created"
+        ? "activityRecordCreated"
+        : crud[2] === "updated"
+          ? "activityRecordUpdated"
+          : "activityRecordDeleted",
+    );
+  }
+  return dc("activityRecordUpdated");
+}

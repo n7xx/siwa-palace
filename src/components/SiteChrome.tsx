@@ -86,15 +86,20 @@ export function LanguageSwitcher() {
   const { lang } = useI18n();
   const c = useCopy();
   const [requested, setRequested] = useState(false);
-  const [extraFlag, setExtraFlag] = useState<string | undefined>(undefined);
+  const [extraFlag, setExtraFlag] = useState<{ code: string; src: string | undefined } | undefined>(
+    undefined,
+  );
   const current =
     ALL_LANGUAGES.find((l) => l.code === lang) ?? ALL_LANGUAGES.find((l) => l.code === "en");
-  const currentFlag = current ? (flagUrl(current.flag) ?? extraFlag) : undefined;
+  const currentFlag = current
+    ? (flagUrl(current.flag) ?? (extraFlag?.code === current.flag ? extraFlag.src : undefined))
+    : undefined;
   useEffect(() => {
     if (!current || flagUrl(current.flag)) return;
     let live = true;
-    void loadFlagUrl(current.flag).then((url) => {
-      if (live) setExtraFlag(url);
+    const code = current.flag;
+    void loadFlagUrl(code).then((url) => {
+      if (live) setExtraFlag({ code, src: url });
     });
     return () => {
       live = false;
