@@ -330,6 +330,69 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     return { ok: true, revoked: deleted.rowCount };
   });
 
+  // Permanently delete a user account. Admin-only and reauth-gated like role
+  // revocation. Sessions/accounts/roles/profile cascade; reservations keep
+  // their guest snapshot with guest_user_id set to NULL by FK.
+  app.delete("/api/admin/users/:id", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (id === identity.userId) return deny(reply, 409, "cannot_delete_self");
+    const grant = String(req.headers["x-reauth-grant"] ?? "");
+    if (
+      !(await consumeReauthGrant(
+        ctx.pool,
+        identity.userId,
+        grant,
+        "admin",
+        PRIVILEGED_REAUTH_TTL_SECONDS,
+      ))
+    )
+      return deny(reply, 403, "admin_reauth_required");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const target = await client.query(
+        'SELECT id, email, name FROM "user" WHERE id = $1 FOR UPDATE',
+        [id],
+      );
+      if (!target.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "user_not_found");
+      }
+      const roles = await client.query(
+        "SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role FOR UPDATE",
+        [id],
+      );
+      const roleList = roles.rows.map((r) => r.role as string);
+      if (roleList.includes("admin")) {
+        const admins = await client.query(
+          "SELECT user_id FROM user_roles WHERE role = $1 FOR UPDATE",
+          ["admin"],
+        );
+        if ((admins.rowCount ?? 0) <= 1) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "last_admin");
+        }
+      }
+      const email = target.rows[0].email as string;
+      await client.query("DELETE FROM verification WHERE identifier = $1", [email]);
+      await client.query("DELETE FROM invitations WHERE lower(email) = lower($1) AND status = $2", [
+        email,
+        "pending",
+      ]);
+      await client.query('DELETE FROM "user" WHERE id = $1', [id]);
+      await audit(client, identity.userId, "admin.delete_user", id, { email, roles: roleList });
+      await client.query("COMMIT");
+      return { ok: true, deleted: id };
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  });
+
   app.get("/api/admin/reservations", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

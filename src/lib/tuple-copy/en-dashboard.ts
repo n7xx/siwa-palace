@@ -102,6 +102,13 @@ export const dashboardData = {
   staff: "Staff",
   guest: "Guest",
   revoke: "Remove role",
+  deleteUser: "Delete user",
+  passwordConfirm: "Confirm with your password",
+  cancel: "Cancel",
+  deleteUserWarning:
+    "Permanently delete this account? Sessions, roles and profile are removed. Reservations are kept without the account link. This cannot be undone.",
+  deleteUserTypeEmail: "Type the email address to confirm",
+  userDeleted: "User deleted.",
   pendingInvites: "Pending invitations",
   accessDenied: "This area is for Siwa Palace staff.",
   accessHint: "Ask an admin to invite your email address, then sign in again.",

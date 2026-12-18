@@ -813,6 +813,44 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
   assert.equal(r.status, 403);
 
+  // Admin delete user: reauth-gated, no self-delete, cascades + audit.
+  await built.pool.query(
+    'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
+    ["delete-me", "Delete Me", "delete-me@siwa.test"],
+  );
+  await built.pool.query("INSERT INTO user_roles (user_id, role) VALUES ($1,$2)", [
+    "delete-me",
+    "staff",
+  ]);
+  let del = await req("DELETE", "/api/admin/users/delete-me", { cookie: adminCookie });
+  assert.equal(del.status, 403);
+  del = await req("DELETE", "/api/admin/users/delete-me", {
+    cookie: staffCookie,
+    headers: { "x-reauth-grant": "x" },
+  });
+  assert.equal(del.status, 403);
+  const grantRes = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: { password: PW },
+  });
+  const { grant: delGrant } = grantRes.json;
+  del = await req("DELETE", `/api/admin/users/${adminId}`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": delGrant },
+  });
+  assert.equal(del.status, 409);
+  del = await req("DELETE", "/api/admin/users/delete-me", {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": delGrant },
+  });
+  assert.equal(del.status, 200);
+  const gone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-me"]);
+  assert.equal(gone.rowCount, 0);
+  const goneRoles = await built.pool.query("SELECT user_id FROM user_roles WHERE user_id = $1", [
+    "delete-me",
+  ]);
+  assert.equal(goneRoles.rowCount, 0);
+
   // Audit trail exists for privileged actions.
   const auditRows = await built.pool.query(
     `SELECT action FROM audit_events WHERE action IN

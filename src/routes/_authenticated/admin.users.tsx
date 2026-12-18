@@ -16,6 +16,7 @@ import {
   apiListInvitations,
   apiListUsers,
   apiReauth,
+  apiDeleteUser,
   apiRevokeInvitation,
   apiRevokeRole,
 } from "@/lib/api/contracts";
@@ -59,6 +60,10 @@ function UsersPage() {
     email: string;
   } | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<{ userId: string; role: Role } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ userId: string; email: string } | null>(
+    null,
+  );
+  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
   const gc = useGuestCopy();
 
@@ -135,7 +140,7 @@ function UsersPage() {
       await refresh();
       return true;
     } catch {
-      toast.error(saveErrorMessage("unknown"));
+      toast.error(dc("deleteUser"));
       return false;
     } finally {
       setBusy(false);
@@ -145,10 +150,30 @@ function UsersPage() {
     e.preventDefault();
     const parsed = inviteSchema.safeParse({ email, role: newRole });
     if (!parsed.success) {
-      toast.error(saveErrorMessage("unknown"));
+      toast.error(dc("deleteUser"));
       return;
     }
     if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
+  };
+
+  const confirmDelete = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingDelete || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase())
+      return;
+    setBusy(true);
+    try {
+      const grant = await apiReauth(reauthPassword, "admin");
+      await apiDeleteUser(pendingDelete.userId, grant);
+      setPendingDelete(null);
+      setDeleteConfirm("");
+      setReauthPassword("");
+      toast.success(dc("userDeleted"));
+      await refresh();
+    } catch {
+      toast.error(dc("deleteUser"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const data = q.data;
@@ -253,6 +278,57 @@ function UsersPage() {
           </Button>
         </form>
       )}
+      {pendingDelete && (
+        <form
+          onSubmit={confirmDelete}
+          className="mt-6 grid gap-3 rounded-lg border border-destructive/50 bg-card p-5"
+        >
+          <p className="text-sm font-medium">
+            {dc("deleteUser")}: {pendingDelete.email}
+          </p>
+          <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
+          <label className="text-sm">
+            {dc("deleteUserTypeEmail")}
+            <input
+              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              required
+            />
+          </label>
+          <label className="text-sm">
+            {dc("passwordConfirm")}
+            <input
+              type="password"
+              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+              value={reauthPassword}
+              onChange={(e) => setReauthPassword(e.target.value)}
+              required
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={
+                busy || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()
+              }
+            >
+              {dc("deleteUser")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPendingDelete(null);
+                setDeleteConfirm("");
+              }}
+            >
+              {dc("cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
       {pending.length > 0 && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
@@ -313,6 +389,22 @@ function UsersPage() {
                         </span>
                       ))}
                     </td>
+                    <td className="px-4 py-3">
+                      {p.id !== role.userId && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="text-destructive"
+                          onClick={() => {
+                            setPendingDelete({ userId: p.id, email: p.email });
+                            setDeleteConfirm("");
+                          }}
+                        >
+                          {dc("deleteUser")}
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -349,6 +441,18 @@ function UsersPage() {
                         onClick={() => void createInvitation(p.email, "staff")}
                       >
                         {dc("staff")}
+                      </Button>{" "}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive"
+                        onClick={() => {
+                          setPendingDelete({ userId: p.id, email: p.email });
+                          setDeleteConfirm("");
+                        }}
+                      >
+                        {dc("deleteUser")}
                       </Button>
                     </td>
                   </tr>
