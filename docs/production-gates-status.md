@@ -1,10 +1,10 @@
 # Production gates status
 
-Last reconciled: 2026-12-18 09:38 (Africa/Cairo), main through PR 176
-(`f1e30cf`). Production was last manually deployed at PR 172 (`bb2346e`);
-PR 173 to PR 175 are merged but not yet production-deployed, and PR 176
-changes the scheduled off-VPS uptime defaults from main without an app
-deploy.
+Last reconciled: 2026-12-18 14:29 (Africa/Cairo), main through PR 191
+(`bd68e41`). Production was manually deployed at PR 191 after the
+migration-order fix; migrate exited 0 before backend started, web,
+backend, and database were healthy, `/api/public/rooms` returned JSON,
+and the admin workspace loaded without the hotel-data error.
 This file is the single status list for the remaining production gates.
 Older still-open lists in other operations documents may lag behind it.
 Apple sign-in is deliberately skipped by owner decision. Programmatic
@@ -16,10 +16,9 @@ and will be entered later from the website dashboard; licensed temporary
 images are approved and labeled illustrative until owner photography
 arrives. Owner decision on 2026-12-18: website prices and payments are
 USD only, with other currencies available only in the staff dashboard
-converter. Migration 0017 re-denominates legacy EGP operational rows and
-removes display-rate settings; it is not production-deployed by this note,
-and the actual configured conversion rate must be checked before the
-production deploy because existing prices change denomination.
+converter. Migration 0017 re-denominated legacy EGP operational rows and
+removed display-rate settings; it is production-deployed with PR 191.
+Owner room prices still need review in USD from the dashboard.
 
 ## Verified done
 
@@ -255,23 +254,30 @@ production deploy because existing prices change denomination.
 
 ## Still open gates
 
-1. Deploy and verify merged dashboard work: manually deploy main through
-   PR 175 to production after the staging dialog retest passes, then
-   verify the production stack and public pages. Confirm the first
-   scheduled off-VPS uptime run after PR 176 probes all four production
-   and staging URLs.
-2. Google branding verification: the OAuth app is In production, but
-   the console notice says branding needs verification before it can
-   be shown to users. Verification is not started.
-3. Dokploy staging compose patch: the healthcheck-disable lines are
-   removed and staging runs the real healthcheck, but the patch file
-   itself still exists. Compare it with the repo compose file before
-   any whole-patch removal, which stays deletion-gated.
-4. Owner inputs: real launch content and photography from the
-   dashboard, final email design approval, human review of machine
-   translations, and source and rights for the local Shali image,
-   which stays labeled illustrative.
-5. Stability monitoring: keep watching host CPU and RAM while both
+1. Google branding verification: the OAuth app is In production and
+   homepage, privacy, and terms are live, but branding verification is
+   not started in Google Cloud Console. This needs the signed-in owner
+   browser session.
+2. Turnstile and Resend production separation: both work on production,
+   but production reused provider secrets from staging. Add the
+   production hostname or a separate Turnstile widget, create a
+   production Resend webhook with its own secret, and prove accept,
+   reject, and bounce paths live. This needs Cloudflare, Resend, and
+   Dokploy browser access; never paste secret values into chat or docs.
+3. Edge 502 page: `public/502.html` exists, but Traefik/Dokploy still
+   needs edge configuration for 502/503/504 when the whole web
+   container is down. Verify without stopping production.
+4. Repository privacy readiness: `n7xx/siwa-palace` is still public.
+   Before switching it private, prove Dokploy staging autodeploy and
+   production manual deploy can fetch the private repository, and prove
+   GitHub Actions and branch protection still pass.
+5. Dokploy staging compose patch: compare it with the repo compose
+   file before any whole-patch removal, which stays deletion-gated.
+6. Owner inputs: real launch content, room prices in USD, deposit
+   percentages, photography, final email design approval, human review
+   of machine translations, and source and rights for the local Shali
+   image, which stays labeled illustrative.
+7. Stability monitoring: keep watching host CPU and RAM while both
    stacks share the KVM 1 host, and delete the old Supabase, Lovable,
    and Vercel services only after production is stable and monitored
    for 30 days, under the conditional approval already recorded.
