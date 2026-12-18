@@ -185,9 +185,11 @@ describe("accessible names for form fields", () => {
     const account = readFileSync("src/routes/_authenticated/account.tsx", "utf8");
     expect(account).toContain('id="account-error"');
     expect(account).toContain('document.getElementById("account-error")?.focus()');
-    // Profile invalid, profile save failure, and sign-out failure all
-    // route through fail(); only fail() itself sets the error text.
-    expect(account.match(/fail\(ac\(/g)).toHaveLength(3);
+    // Profile invalid and profile save failure route through fail();
+    // only fail() itself sets the error text. Sign-out failure is shown
+    // inside the confirmation dialog's own alert instead.
+    expect(account.match(/fail\(ac\(/g)).toHaveLength(2);
+    expect(account).toContain('setSignOutError(c("auth.signOutError"))');
     expect(account.match(/setError\(text\);/g)).toHaveLength(1);
     const invite = readFileSync("src/routes/auth.invite.tsx", "utf8");
     expect(invite).toContain('id="invite-failure"');
