@@ -326,6 +326,8 @@ function AdminRooms() {
                 <input
                   type="number"
                   min={0}
+                  step="0.01"
+                  inputMode="decimal"
                   className={inputCls}
                   value={editing.baseRateEGP}
                   onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
