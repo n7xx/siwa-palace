@@ -52,6 +52,51 @@ describe("footer destinations use current factual content", () => {
     expect(headers).toContain("do not call a reservation confirmed");
   });
 
+  it("FAQ names Tab Advance Booking in every hand-written language", () => {
+    for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"]) {
+      const copy = source(`src/lib/tuple-copy/${lang}.ts`);
+      const answer = copy.match(/"faq\.a2":\s*\n\s*"([^"]*)"/)?.[1] ?? "";
+      expect(answer).toContain("Tab Advance Booking");
+      expect(answer).toContain("Tab");
+    }
+    const legal = source("src/components/LegalPage.tsx");
+    expect(legal).toContain("Tab Advance Booking payment link");
+    expect(legal).toContain("phone number if you provide one, subject");
+    expect(legal).toContain("رقم الهاتف إذا أدخلته والموضوع");
+  });
+
+  it("public pages do not publish unverified address, distance, facilities, or house rules", () => {
+    for (const page of [
+      "src/routes/index.tsx",
+      "src/routes/about.tsx",
+      "src/routes/rooms.index.tsx",
+      "src/routes/gallery.tsx",
+      "src/routes/faq.tsx",
+      "src/routes/contact.tsx",
+    ]) {
+      const text = source(page);
+      expect(text).not.toContain("PropertyFacilities");
+      expect(text).not.toContain("PropertyPolicies");
+      expect(text).not.toContain("PropertyFactsBar");
+      expect(text).not.toContain('l("distance")');
+      expect(text).not.toContain('l("address")');
+    }
+    const property = source("src/components/BookingProperty.tsx");
+    expect(property).not.toContain("PropertyFacilities");
+    expect(property).not.toContain("PropertyPolicies");
+    expect(property).not.toContain("PropertyFactsBar");
+    expect(property).not.toContain('l("distance")');
+    expect(property).not.toContain('l("address")');
+    expect(property).toContain('c("contact.locationBody")');
+    const home = source("src/routes/index.tsx");
+    expect(home).not.toMatch(/outdoor pool|hot spring/i);
+    const metadata = source("src/components/LocalizedPageMetadata.tsx");
+    expect(metadata).not.toContain('listingCopyFor(lang, "description")');
+    const about = source("src/routes/about.tsx");
+    expect(about).toContain('!b.key.startsWith("about.listing")');
+    expect(about).toContain('!b.id.startsWith("listing-")');
+  });
+
   it("extra locales translate the legal footer links", () => {
     const files = readdirSync(join(process.cwd(), "src/lib/locales")).filter((f) =>
       f.endsWith(".json"),

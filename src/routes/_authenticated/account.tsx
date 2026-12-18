@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { PageShell } from "@/components/SiteChrome";
+import { SignOutConfirmDialog } from "@/components/SignOutConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { guestProfileOptions, updateGuestProfile } from "@/lib/guest-profile.functions";
 import { useGuestAuth } from "@/lib/auth-context";
@@ -91,6 +92,8 @@ function AccountPage() {
     country: data.country,
   });
   const [busy, setBusy] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   // Failures render in one alert below the form, far from the button
@@ -123,11 +126,11 @@ function AccountPage() {
   const exit = async () => {
     setBusy(true);
     setError("");
+    setSignOutError("");
     try {
       await signOut();
     } catch {
-      fail(ac("error"));
-    } finally {
+      setSignOutError(c("auth.signOutError"));
       setBusy(false);
     }
   };
@@ -338,12 +341,19 @@ function AccountPage() {
             type="button"
             variant="outline"
             disabled={busy}
-            onClick={exit}
+            onClick={() => setConfirmSignOut(true)}
             className="h-auto min-h-12 w-full whitespace-normal border-destructive/30 px-6 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive sm:w-auto"
           >
             <LogOut aria-hidden className="rtl:-scale-x-100" />
             {ac("signOut")}
           </Button>
+          <SignOutConfirmDialog
+            open={confirmSignOut}
+            busy={busy}
+            error={signOutError}
+            onCancel={() => setConfirmSignOut(false)}
+            onConfirm={() => void exit()}
+          />
         </div>
       </div>
     </PageShell>

@@ -354,7 +354,7 @@ export const siteData = {
     "Wählen Sie Daten und Gäste, ein verfügbares Zimmer und einen Tarif und senden Sie Ihre Daten. Das System speichert die Reservierung und zeigt Referenz und Status. Ausstehend oder Zahlung ausstehend ist keine Bestätigung; Bestätigt bedeutet, dass der Aufenthalt bestätigt ist.",
   "faq.q2": "Wie bezahle ich?",
   "faq.a2":
-    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel Anweisungen oder einen Link; nutzen Sie nur einen Link vom Hotel und bewahren Sie Ihre Referenz auf. Der Status wird nach Prüfung der Zahlung durch das Hotel aktualisiert.",
+    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel einen Tab Advance Booking Zahlungslink für Ihre Reservierung; zahlen Sie auf Tab vor der angezeigten Frist, nutzen Sie nur einen Link vom Hotel und bewahren Sie Referenz und Beleg auf. Die Reservierung wird erst nach Prüfung der Zahlung in Tab durch das Hotel bestätigt.",
   "faq.q3": "Wie sehe oder storniere ich meine Reservierung?",
   "faq.a3":
     "Öffnen Sie Buchung verwalten und geben Sie Referenz und die bei der Buchung verwendete E-Mail ein. Dort sehen Sie Status und Details. Stornierung ist nur möglich, wenn diese Seite sie für Ihre Reservierung und zu den gezeigten Bedingungen anbietet.",
@@ -374,6 +374,11 @@ export const siteData = {
   "footer.privacy": "Datenschutzerklärung",
   "footer.terms": "Aufenthaltsbedingungen",
   "footer.developedBy": "Mit Liebe und Leidenschaft gestaltet von",
+  "auth.signOutConfirmTitle": "Abmelden?",
+  "auth.signOutConfirmBody": "Sind Sie sicher, dass Sie sich abmelden möchten?",
+  "auth.signOutConfirmAction": "Ja, abmelden",
+  "auth.signOutStay": "Angemeldet bleiben",
+  "auth.signOutError": "Abmeldung fehlgeschlagen. Bitte erneut versuchen.",
   "common.language": "Sprache",
   "common.currency": "Währung",
   "nf.title": "Seite nicht gefunden",

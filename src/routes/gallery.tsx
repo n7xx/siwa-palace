@@ -18,7 +18,6 @@ import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lu
 import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
-import { PropertyFactsBar } from "@/components/BookingProperty";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
@@ -200,7 +199,6 @@ function GalleryPage() {
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
-      <PropertyFactsBar />
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
