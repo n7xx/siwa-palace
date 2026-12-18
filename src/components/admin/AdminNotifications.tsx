@@ -192,6 +192,11 @@ export function AdminNotifications() {
 
   const titleFor = useCallback(
     (item: AdminNotification) => {
+      if (item.resource === "tab_payment_link_delivery") {
+        if (item.action === "delivered") return copy("tabLinkEmailDelivered");
+        if (item.action === "seen") return copy("tabLinkAccountSeen");
+        if (item.action === "failed") return copy("tabLinkEmailFailed");
+      }
       if (item.category === "bookings")
         return copy(item.action === "created" ? "newBooking" : "bookingUpdated");
       if (item.category === "money")
@@ -339,6 +344,8 @@ export function AdminNotifications() {
         return copy("contactMessages");
       case "email_outbox":
         return copy("emailOutbox");
+      case "tab_payment_link_delivery":
+        return copy("tabPaymentLink");
       case "room_categories":
       case "physical_rooms":
         return copy("rooms");

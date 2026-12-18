@@ -545,7 +545,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         `SELECT r.*, link.url AS tab_payment_link_url,
                 link.attached_at AS tab_payment_link_attached_at,
                 link.last_sent_at AS tab_payment_link_sent_at,
-                link.send_count AS tab_payment_link_send_count
+                link.send_count AS tab_payment_link_send_count,
+                link.email_delivered_at AS tab_payment_link_email_delivered_at,
+                link.email_delivery_failed_at AS tab_payment_link_email_delivery_failed_at,
+                link.account_seen_at AS tab_payment_link_account_seen_at
            FROM reservations r
            LEFT JOIN reservation_payment_links link ON link.reservation_id = r.id
           ${where.replace("status", "r.status")}
@@ -877,6 +880,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
            send_count = reservation_payment_links.send_count + 1,
            last_email_outbox_id = EXCLUDED.last_email_outbox_id,
            last_idempotency_key = EXCLUDED.last_idempotency_key,
+           email_delivered_at = NULL,
+           email_delivery_failed_at = NULL,
+           account_seen_at = NULL,
            updated_at = now()
          RETURNING *`,
         [id, url, identity.userId, emailId, idempotencyKey],

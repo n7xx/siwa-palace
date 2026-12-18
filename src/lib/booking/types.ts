@@ -144,6 +144,9 @@ export interface Reservation {
   paymentDueAt?: string | null;
   tabPaymentLinkUrl?: string | null;
   tabPaymentLinkSentAt?: string | null;
+  tabPaymentLinkEmailDeliveredAt?: string | null;
+  tabPaymentLinkEmailDeliveryFailedAt?: string | null;
+  tabPaymentLinkAccountSeenAt?: string | null;
   source?: "website" | "staff";
 }
 

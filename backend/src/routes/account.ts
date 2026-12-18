@@ -146,6 +146,76 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   });
 
   /**
+   * The verified owner confirms the account UI actually rendered the current
+   * Tab link. First sighting per send publishes one staff realtime event;
+   * repeats are idempotent and never notify staff again.
+   */
+  app.post("/api/me/reservations/:id/tab-payment-link/seen", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const allowed = await consumeRateLimit(ctx.pool, `tab-link-seen:${identity.userId}`, 60, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<{
+        reference: string;
+        account_seen_at: Date | null;
+        last_sent_at: Date | null;
+      }>(
+        `SELECT r.reference, link.account_seen_at, link.last_sent_at
+           FROM reservations r
+           JOIN reservation_payment_links link ON link.reservation_id = r.id
+          WHERE r.id = $1 AND r.guest_user_id = $2
+          FOR UPDATE OF link`,
+        [id, identity.userId],
+      );
+      const row = found.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "tab_payment_link_not_found");
+      }
+      if (row.account_seen_at) {
+        await client.query("COMMIT");
+        return { ok: true, seen: true, replay: true, accountSeenAt: row.account_seen_at };
+      }
+      const updated = await client.query<{ account_seen_at: Date }>(
+        `UPDATE reservation_payment_links
+            SET account_seen_at = now(), updated_at = now()
+          WHERE reservation_id = $1 AND account_seen_at IS NULL
+          RETURNING account_seen_at`,
+        [id],
+      );
+      const seenAt = updated.rows[0]?.account_seen_at;
+      if (seenAt) {
+        const staffEvent = await client.query<{ id: string }>(
+          `INSERT INTO domain_events (audience, resource, action, subject_id)
+           VALUES ('staff', 'tab_payment_link_delivery', 'seen', $1)
+           RETURNING id::text AS id`,
+          [id],
+        );
+        await client.query(`SELECT pg_notify('siwa_domain_events', $1)`, [staffEvent.rows[0]?.id]);
+        await audit(client, identity.userId, "payment.tab_link_account_seen", id, {
+          reference: row.reference,
+        });
+      }
+      await client.query("COMMIT");
+      return {
+        ok: true,
+        seen: true,
+        replay: !seenAt,
+        accountSeenAt: seenAt ?? row.account_seen_at,
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  /**
    * Password reauthentication issuing a hashed single-use grant (U03/U04).
    * Admin/link grants live 2 minutes, sensitive grants 5 minutes.
    */

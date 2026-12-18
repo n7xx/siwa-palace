@@ -23,3 +23,22 @@ describe("Tab payment link send flow", () => {
     expect(read("src/lib/api/proxy.server.ts")).toContain("tab-payment-link\\/send");
   });
 });
+
+describe("Tab payment link delivery notifications", () => {
+  it("notifies staff when email is delivered and customer sees account link", () => {
+    const notifications = read("src/components/admin/AdminNotifications.tsx");
+    expect(notifications).toContain('item.resource === "tab_payment_link_delivery"');
+    expect(notifications).toContain('copy("tabLinkEmailDelivered")');
+    expect(notifications).toContain('copy("tabLinkAccountSeen")');
+    const copy = read("src/lib/admin-notification-copy.ts");
+    expect(copy).toContain("وصل لينك Tab لإيميل العميل");
+    expect(copy).toContain("العميل شاف لينك Tab في حسابه");
+    const history = read("src/components/GuestBookingHistory.tsx");
+    expect(history).toContain("apiMarkTabPaymentLinkSeen");
+    expect(history).toContain('document.visibilityState !== "visible"');
+    expect(read("src/lib/api/proxy.server.ts")).toContain("tab-payment-link");
+    expect(read("src/lib/admin-notifications.ts")).toContain(
+      'tab_payment_link_delivery: "/admin/reservations"',
+    );
+  });
+});

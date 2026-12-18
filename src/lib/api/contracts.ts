@@ -953,6 +953,14 @@ export async function apiSendTabPaymentLink(
   return value;
 }
 
+export async function apiMarkTabPaymentLinkSeen(reservationId: string): Promise<void> {
+  const value = await apiJson<unknown>(
+    `/me/reservations/${encodeURIComponent(reservationId)}/tab-payment-link/seen`,
+    { json: {} },
+  );
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+}
+
 export async function apiVerifyTabPayment(
   reservationId: string,
   body: {

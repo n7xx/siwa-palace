@@ -50,3 +50,22 @@ test("send transaction writes link, email outbox and customer event together", (
   assert.match(route, /recipient_user_id/);
   assert.match(route, /await client\.query\("COMMIT"\)/);
 });
+
+test("delivery proof publishes staff events for email delivered and account seen", () => {
+  const email = readFileSync(new URL("../src/email.ts", import.meta.url), "utf8");
+  assert.match(email, /row\.kind === "tab_payment_link"/);
+  assert.match(email, /last_email_outbox_id = \$2/);
+  assert.match(email, /'staff', 'tab_payment_link_delivery', \$1, \$2/);
+  const account = readFileSync(new URL("../src/routes/account.ts", import.meta.url), "utf8");
+  assert.match(account, /\/api\/me\/reservations\/:id\/tab-payment-link\/seen/);
+  assert.match(account, /r\.guest_user_id = \$2/);
+  assert.match(account, /'staff', 'tab_payment_link_delivery', 'seen', \$1/);
+  assert.match(account, /account_seen_at IS NULL/);
+  const migration = readFileSync(
+    new URL("../migrations/0020_tab_payment_link_delivery.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(migration, /email_delivered_at/);
+  assert.match(migration, /account_seen_at/);
+  assert.match(migration, /'delivered', 'seen', 'failed'/);
+});

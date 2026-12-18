@@ -1236,12 +1236,46 @@ function ReservationDetail({
                   )}
                 </div>
                 {res.tabPaymentLinkSentAt && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {o("tabLinkLastSent")}:{" "}
-                    <bdi className="tabular-nums">
-                      {formatDateTime(lang, res.tabPaymentLinkSentAt)}
-                    </bdi>
-                  </p>
+                  <div className="mt-3 space-y-1 text-sm" role="status">
+                    <p className="text-xs text-muted-foreground">
+                      {o("tabLinkLastSent")}:{" "}
+                      <bdi className="tabular-nums">
+                        {formatDateTime(lang, res.tabPaymentLinkSentAt)}
+                      </bdi>
+                    </p>
+                    <p
+                      className={
+                        res.tabPaymentLinkEmailDeliveredAt
+                          ? "font-medium text-emerald-700 dark:text-emerald-300"
+                          : res.tabPaymentLinkEmailDeliveryFailedAt
+                            ? "font-medium text-destructive"
+                            : "text-muted-foreground"
+                      }
+                    >
+                      {res.tabPaymentLinkEmailDeliveredAt
+                        ? `${lang === "ar" ? "وصل لإيميل العميل" : "Delivered to customer email"} · ${formatDateTime(lang, res.tabPaymentLinkEmailDeliveredAt)}`
+                        : res.tabPaymentLinkEmailDeliveryFailedAt
+                          ? lang === "ar"
+                            ? "إيميل العميل ما استلمش اللينك"
+                            : "Customer email delivery failed"
+                          : lang === "ar"
+                            ? "مستني تأكيد وصول الإيميل"
+                            : "Waiting for email delivery confirmation"}
+                    </p>
+                    <p
+                      className={
+                        res.tabPaymentLinkAccountSeenAt
+                          ? "font-medium text-emerald-700 dark:text-emerald-300"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {res.tabPaymentLinkAccountSeenAt
+                        ? `${lang === "ar" ? "العميل شافه في حسابه" : "Customer saw it in their account"} · ${formatDateTime(lang, res.tabPaymentLinkAccountSeenAt)}`
+                        : lang === "ar"
+                          ? "العميل لسه ما شافهوش في حسابه"
+                          : "Customer has not seen it in their account yet"}
+                    </p>
+                  </div>
                 )}
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">

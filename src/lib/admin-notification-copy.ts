@@ -34,6 +34,10 @@ export type NotificationCopyKey =
   | "tabReceipts"
   | "contactMessages"
   | "emailOutbox"
+  | "tabPaymentLink"
+  | "tabLinkEmailDelivered"
+  | "tabLinkAccountSeen"
+  | "tabLinkEmailFailed"
   | "rooms"
   | "rates"
   | "inventory"
@@ -78,6 +82,10 @@ const en: Record<NotificationCopyKey, string> = {
   tabReceipts: "Tab receipts",
   contactMessages: "Contact messages",
   emailOutbox: "Email delivery",
+  tabPaymentLink: "Tab payment link",
+  tabLinkEmailDelivered: "Tab link delivered to customer email",
+  tabLinkAccountSeen: "Customer saw the Tab link in their account",
+  tabLinkEmailFailed: "Tab link email could not be delivered",
   rooms: "Rooms",
   rates: "Rates and policies",
   inventory: "Inventory",
@@ -123,6 +131,10 @@ const ar: Record<NotificationCopyKey, string> = {
   tabReceipts: "إيصالات Tab",
   contactMessages: "رسائل التواصل",
   emailOutbox: "تسليم الإيميلات",
+  tabPaymentLink: "رابط دفع Tab",
+  tabLinkEmailDelivered: "وصل لينك Tab لإيميل العميل",
+  tabLinkAccountSeen: "العميل شاف لينك Tab في حسابه",
+  tabLinkEmailFailed: "إيميل لينك Tab ما وصلش للعميل",
   rooms: "الغرف",
   rates: "الأسعار والسياسات",
   inventory: "المخزون والتوفر",
