@@ -357,7 +357,7 @@ export const siteData = {
     "Choisissez les dates et voyageurs, une chambre et un tarif disponibles, puis envoyez vos coordonnées. Le système enregistre la réservation et affiche une référence et un statut. En attente ou En attente de paiement ne vaut pas confirmation ; Confirmée signifie que le séjour est confirmé.",
   "faq.q2": "Comment payer ?",
   "faq.a2":
-    "Vous ne saisissez aucune carte sur ce site. Le tarif choisi indique paiement sur place, acompte ou prépaiement total. Si un paiement anticipé est requis, l’hôtel envoie les instructions ou le lien ; utilisez seulement un lien reçu de l’hôtel et gardez votre référence. Le statut est mis à jour après vérification du paiement par l’hôtel.",
+    "Vous ne saisissez aucune carte sur ce site. Le tarif choisi indique paiement sur place, acompte ou prépaiement total. Si un paiement anticipé est requis, l’hôtel envoie un lien de paiement Tab Advance Booking pour votre réservation ; payez sur Tab avant l’échéance affichée, utilisez seulement un lien reçu de l’hôtel et gardez votre référence et votre reçu. La réservation n’est confirmée qu’après vérification du paiement dans Tab par l’hôtel.",
   "faq.q3": "Comment voir ou annuler ma réservation ?",
   "faq.a3":
     "Ouvrez Gérer votre réservation et saisissez la référence et l’e-mail utilisés. Vous y verrez le statut et les détails. L’annulation n’est possible que si cette page la propose pour votre réservation, selon les conditions affichées.",
@@ -378,6 +378,11 @@ export const siteData = {
   "footer.privacy": "Politique de confidentialité",
   "footer.terms": "Conditions de séjour",
   "footer.developedBy": "Conçu avec amour et passion par",
+  "auth.signOutConfirmTitle": "Se déconnecter ?",
+  "auth.signOutConfirmBody": "Êtes-vous sûr de vouloir vous déconnecter ?",
+  "auth.signOutConfirmAction": "Oui, me déconnecter",
+  "auth.signOutStay": "Rester connecté",
+  "auth.signOutError": "La déconnexion a échoué. Veuillez réessayer.",
   "common.language": "Langue",
   "common.currency": "Devise",
   "nf.title": "Page introuvable",

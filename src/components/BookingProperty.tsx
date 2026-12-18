@@ -4,23 +4,12 @@ import {
   ArrowUpRight,
   Camera,
   MapPin,
-  Waves,
-  Utensils,
-  Car,
   Leaf,
-  Clock,
-  PawPrint,
   Bath,
   CigaretteOff,
   Ruler,
   BedDouble,
   Expand,
-  LogIn,
-  LogOut,
-  CalendarDays,
-  Users,
-  CircleCheck,
-  PartyPopper,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
@@ -32,7 +21,7 @@ import {
   useListingCopy,
   type ListingCopyKey,
 } from "@/lib/booking-listing-copy";
-import { listedRoom, listingPhoto, listingFacilities } from "@/lib/booking-listing";
+import { listedRoom, listingPhoto } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
@@ -42,8 +31,6 @@ import { DEST } from "@/lib/editorial-media";
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
   { key: "rooms", hash: "property-rooms" },
-  { key: "facilities", hash: "property-facilities" },
-  { key: "policies", hash: "property-policies" },
 ];
 
 function PropertySectionNav() {
@@ -107,9 +94,6 @@ export function PropertyOverview() {
     .filter((photo) => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder)
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
-  const overview = data.content.find(
-    (block) => block.key === "home.listing" && block.status === "published",
-  );
   return (
     <>
       <PropertySectionNav />
@@ -121,9 +105,10 @@ export function PropertyOverview() {
               <h2 className="mt-3 font-display text-4xl sm:text-5xl">{l("name")}</h2>
               <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
                 <MapPin className="mt-0.5 shrink-0 text-copper" size={17} aria-hidden />
-                {data.settings.contact.address === listingRecord("address").en
-                  ? l("address")
-                  : data.settings.contact.address}
+                {data.settings.contact.address &&
+                data.settings.contact.address !== listingRecord("address").en
+                  ? data.settings.contact.address
+                  : c("contact.locationBody")}
               </p>
             </div>
           </div>
@@ -198,16 +183,14 @@ export function PropertyOverview() {
             <div className="flex min-w-0 flex-col lg:col-span-4">
               <div className="flex items-center gap-3">
                 <MapPin className="shrink-0 text-copper" size={24} strokeWidth={1.4} aria-hidden />
-                <h3 className="font-display text-3xl">{l("location")}</h3>
+                <h3 className="font-display text-3xl">{c("contact.location")}</h3>
               </div>
-              {overview && (
-                <p className="mt-5 text-base leading-relaxed text-muted-foreground">
-                  {importedText(overview.body, lang)}
-                </p>
-              )}
+              <p className="mt-5 text-base leading-relaxed text-muted-foreground">
+                {c("stay.lead")}
+              </p>
               <p className="mt-5 flex items-start gap-2 border-t border-border pt-5 text-sm">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                {l("distance")}
+                {c("contact.locationBody")}
               </p>
               <Button
                 asChild
@@ -361,186 +344,5 @@ export function ListedRoomCard({ room }: { room: Room }) {
         </div>
       </div>
     </article>
-  );
-}
-
-function FacilityIcon({ name }: { name: ListingCopyKey }) {
-  const Icon = ["pool", "hotTub", "spring"].includes(name)
-    ? Waves
-    : ["restaurant", "bar", "breakfast"].includes(name)
-      ? Utensils
-      : ["parking", "transfer"].includes(name)
-        ? Car
-        : name === "pets"
-          ? PawPrint
-          : name === "reception"
-            ? Clock
-            : Leaf;
-  return <Icon size={21} strokeWidth={1.5} className="shrink-0 text-primary" aria-hidden />;
-}
-
-export function PropertyFacilities() {
-  const l = useListingCopy();
-  const { data } = useStore();
-  const { lang } = useI18n();
-  const photo = data.gallery
-    .filter(
-      (p) => p.visible && !p.sample && p.url && !p.isPlaceholder && p.category === "experience",
-    )
-    .sort((a, b) => a.order - b.order)[0];
-  return (
-    <section
-      id="property-facilities"
-      className="property-section facilities-section border-y border-border bg-secondary/25"
-    >
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-24">
-        <div className="lg:col-span-4">
-          <p className="section-eyebrow">{l("name")}</p>
-          <h2 className="mt-4 font-display text-4xl sm:text-5xl">{l("facilities")}</h2>
-          {photo && (
-            <figure className="mt-8">
-              <Link to="/gallery" className="group block overflow-hidden rounded-lg">
-                <img
-                  src={photo.url}
-                  alt={importedText(photo.caption, lang)}
-                  loading="lazy"
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
-                />
-              </Link>
-              <figcaption className="mt-3 text-xs text-muted-foreground">
-                {importedText(photo.caption, lang)}
-              </figcaption>
-            </figure>
-          )}
-        </div>
-        <ul className="grid content-start gap-x-8 sm:grid-cols-2 lg:col-span-8 lg:pt-1">
-          {listingFacilities.map((key) => (
-            <li
-              key={key}
-              className="flex min-h-20 items-center gap-4 border-b border-border py-4 text-sm"
-            >
-              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-background">
-                <FacilityIcon name={key} />
-              </span>
-              <span className="font-medium">{l(key)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-export function PropertyPolicies() {
-  const l = useListingCopy();
-  const c = useCopy();
-  const rows: { key: ListingCopyKey; body?: ListingCopyKey; icon: typeof Clock }[] = [
-    { key: "cancellation", body: "cancellationBody", icon: CalendarDays },
-    { key: "children", body: "childrenBody", icon: Users },
-    { key: "pets", icon: PawPrint },
-    { key: "age", icon: CircleCheck },
-    { key: "parties", icon: PartyPopper },
-  ];
-  return (
-    <section id="property-policies" className="property-section border-b border-border">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-24">
-        <div className="lg:col-span-4">
-          <p className="section-eyebrow">{l("name")}</p>
-          <h2 className="mt-4 font-display text-4xl sm:text-5xl">{l("policies")}</h2>
-          <Button asChild variant="link" className="mt-5 px-0">
-            <Link to="/faq">
-              {c("nav.faq")}
-              <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
-            </Link>
-          </Button>
-        </div>
-        <div className="lg:col-span-8">
-          <div className="grid gap-6 border-y border-border py-6 sm:grid-cols-2">
-            {(
-              [
-                { key: "checkIn", body: "checkInWindow", icon: LogIn },
-                { key: "checkOut", body: "checkOutWindow", icon: LogOut },
-              ] as const
-            ).map((row) => (
-              <div key={row.key} className="flex items-start gap-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary/50 text-primary">
-                  <row.icon size={20} aria-hidden />
-                </span>
-                <div>
-                  <p className="text-sm text-muted-foreground">{l(row.key)}</p>
-                  <p className="mt-1 text-2xl font-medium">
-                    <bdi>{l(row.body)}</bdi>
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div>
-            {rows.map((row) => (
-              <div
-                key={row.key}
-                className="grid gap-3 border-b border-border py-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]"
-              >
-                <p className="flex items-start gap-3 text-sm font-medium">
-                  <row.icon
-                    size={19}
-                    strokeWidth={1.5}
-                    className="mt-0.5 shrink-0 text-primary"
-                    aria-hidden
-                  />
-                  {l(row.key)}
-                </p>
-                <p
-                  className={`text-sm leading-relaxed text-muted-foreground ${row.body ? "" : "hidden"}`}
-                >
-                  {row.body ? l(row.body) : null}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function PropertyFactsBar({ className = "" }: { className?: string }) {
-  const l = useListingCopy();
-  const { data } = useStore();
-  const address =
-    data.settings.contact.address && data.settings.contact.address !== listingRecord("address").en
-      ? data.settings.contact.address
-      : l("address");
-  const facts: { icon: typeof Clock; label: string; value: string }[] = [
-    { icon: PawPrint, label: l("petsQuestion"), value: l("pets") },
-    { icon: Clock, label: l("checkIn"), value: l("checkInWindow") },
-    { icon: Clock, label: l("checkOut"), value: l("checkOutWindow") },
-    { icon: MapPin, label: l("location"), value: l("distance") },
-  ];
-  return (
-    <section
-      aria-label={l("overview")}
-      className={`border-y border-border bg-secondary/20 ${className}`}
-    >
-      <div className="mx-auto max-w-7xl px-5 py-6 lg:px-8 lg:py-8">
-        <div className="property-facts grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-          {facts.map((f) => (
-            <div key={f.label} className="flex min-w-0 items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background/70 text-copper">
-                <f.icon size={20} strokeWidth={1.5} aria-hidden />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs leading-relaxed text-muted-foreground">{f.label}</p>
-                <p className="mt-1 text-base font-medium leading-snug">{f.value}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-6 flex items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-          <MapPin size={14} className="mt-0.5 shrink-0 text-copper" aria-hidden />
-          {address}
-        </p>
-      </div>
-    </section>
   );
 }

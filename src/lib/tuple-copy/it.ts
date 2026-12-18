@@ -354,7 +354,7 @@ export const siteData = {
     "Scegli date e ospiti, una camera e tariffa disponibili, poi invia i dati. Il sistema salva la prenotazione e mostra riferimento e stato. In attesa o In attesa di pagamento non è una conferma; Confermata significa soggiorno confermato.",
   "faq.q2": "Come pago?",
   "faq.a2":
-    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia istruzioni o link; usa solo un link ricevuto dall’hotel e conserva il riferimento. Lo stato si aggiorna dopo la verifica del pagamento da parte dell’hotel.",
+    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia un link di pagamento Tab Advance Booking per la tua prenotazione; paga su Tab entro la scadenza mostrata, usa solo un link ricevuto dall’hotel e conserva riferimento e ricevuta. La prenotazione è confermata solo dopo la verifica del pagamento in Tab da parte dell’hotel.",
   "faq.q3": "Come vedo o cancello la prenotazione?",
   "faq.a3":
     "Apri Gestisci la prenotazione e inserisci riferimento ed email usati. Lì vedi stato e dettagli. La cancellazione è disponibile solo se quella pagina la offre per la tua prenotazione e alle condizioni mostrate.",
@@ -374,6 +374,11 @@ export const siteData = {
   "footer.privacy": "Informativa sulla privacy",
   "footer.terms": "Condizioni di soggiorno",
   "footer.developedBy": "Creato con amore e passione da",
+  "auth.signOutConfirmTitle": "Uscire?",
+  "auth.signOutConfirmBody": "Sei sicuro di voler uscire?",
+  "auth.signOutConfirmAction": "Sì, esci",
+  "auth.signOutStay": "Resta connesso",
+  "auth.signOutError": "Uscita non riuscita. Riprova.",
   "common.language": "Lingua",
   "common.currency": "Valuta",
   "nf.title": "Pagina non trovata",

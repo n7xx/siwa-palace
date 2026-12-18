@@ -33,8 +33,8 @@ const PRIVACY_EN: LegalCopy = {
         "Account details: your name and email address, and a securely hashed password if you register with email. Passwords are never stored in plain text.",
         "Google sign-in: if you choose it, Google shares your basic profile (name, email address, and profile picture if you have one) so we can create or sign in to your account. We do not receive your Google password.",
         "Reservations: guest name, email, phone, country or arrival details if you provide them, dates, guests, room and rate choice, price and terms shown at booking, status, and any special requests you write.",
-        "Payment records: amount, currency, status, payment deadline and an external payment reference if the hotel verifies an advance payment. Card details are not entered or stored on this website.",
-        "Messages: the name, email address, and text you send through the contact form.",
+        "Payment records: amount, currency, status, payment deadline and the Tab payment reference if the hotel verifies an advance payment in Tab. Card details are not entered or stored on this website.",
+        "Messages: the name, email address, phone number if you provide one, subject, and text you send through the contact form.",
         "Technical and security data: IP address, browser information, and security logs, including the result of the Cloudflare Turnstile check that protects our forms from automated abuse.",
       ],
     },
@@ -96,7 +96,7 @@ const PRIVACY_AR: LegalCopy = {
         "تسجيل الدخول بجوجل: إذا اخترته، تشارك جوجل بيانات ملفك الأساسية (الاسم والبريد الإلكتروني والصورة إن وجدت) حتى ننشئ حسابك أو نسجل دخولك. لا تصلنا كلمة مرور جوجل الخاصة بك.",
         "الحجوزات: اسم الضيف والبريد والهاتف وبيانات الدولة أو الوصول إذا أدخلتها، والتواريخ والضيوف واختيار الغرفة والسعر، والسعر والشروط المعروضة وقت الحجز، والحالة، وأي طلبات خاصة تكتبها.",
         "سجلات الدفع: المبلغ والعملة والحالة ومهلة الدفع ومرجع دفع خارجي إذا تحقق الفندق من دفع مقدم. لا تدخل بيانات البطاقة أو تحفظ على هذا الموقع.",
-        "الرسائل: الاسم والبريد الإلكتروني ونص الرسالة التي ترسلها من نموذج التواصل.",
+        "الرسائل: الاسم والبريد الإلكتروني ورقم الهاتف إذا أدخلته والموضوع ونص الرسالة التي ترسلها من نموذج التواصل.",
         "البيانات التقنية والأمنية: عنوان IP ومعلومات المتصفح وسجلات الأمان، ومنها نتيجة فحص Cloudflare Turnstile الذي يحمي نماذجنا من الإساءة الآلية.",
       ],
     },
@@ -159,7 +159,7 @@ const TERMS_EN: LegalCopy = {
     {
       heading: "Payment",
       body: [
-        "The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends payment instructions or a payment link and may set a deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
+        "The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends a Tab Advance Booking payment link for your reservation and may set a deadline; pay on Tab before that deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
       ],
     },
     {
@@ -214,7 +214,7 @@ const TERMS_AR: LegalCopy = {
     {
       heading: "الدفع",
       body: [
-        "يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق تعليمات أو رابط دفع وقد يحدد مهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
+        "يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق رابط دفع Tab Advance Booking خاصا بحجزك وقد يحدد مهلة، فادفع على Tab قبل تلك المهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
       ],
     },
     {

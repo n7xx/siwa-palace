@@ -356,7 +356,7 @@ export const siteData = {
     "Choose dates and guests, select an available room and rate, then submit your details. The system saves the reservation and shows a reference and status. Pending or Awaiting payment is not a confirmed stay; Confirmed means the stay is confirmed.",
   "faq.q2": "How do I pay?",
   "faq.a2":
-    "You do not enter card details on this website. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. If advance payment is required, the hotel sends the payment instructions or link; only use a link received from the hotel, and keep your reservation reference. The status is updated after the hotel verifies the payment.",
+    "You do not enter card details on this website. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. If advance payment is required, the hotel sends a Tab Advance Booking payment link for your reservation; pay on Tab before the deadline shown, only use a link received from the hotel, and keep your reservation reference and receipt. The reservation is confirmed only after the hotel verifies the payment in Tab.",
   "faq.q3": "How can I view or cancel my reservation?",
   "faq.a3":
     "Open Manage your booking and enter the reservation reference and the email used for the booking. You can review the status and details there. Cancellation is available only when that page offers it for your reservation and under the terms shown.",
@@ -377,6 +377,11 @@ export const siteData = {
   "footer.privacy": "Privacy Policy",
   "footer.terms": "Terms of Stay",
   "footer.developedBy": "Crafted with love and passion by",
+  "auth.signOutConfirmTitle": "Sign out?",
+  "auth.signOutConfirmBody": "Are you sure you want to sign out?",
+  "auth.signOutConfirmAction": "Yes, sign out",
+  "auth.signOutStay": "Stay signed in",
+  "auth.signOutError": "Sign out failed. Please try again.",
   "common.language": "Language",
   "common.currency": "Currency",
   "nf.title": "Page not found",
