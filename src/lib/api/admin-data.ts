@@ -159,6 +159,8 @@ export const mapApiPayment = (row: Row): PaymentRecord => ({
   method: (typeof row["method"] === "string" ? row["method"] : "cash") as PaymentRecord["method"],
   note: str(row, "note"),
   recordedBy: typeof row["recorded_by"] === "string" ? row["recorded_by"] : null,
+  externalReference:
+    typeof row["external_reference"] === "string" ? row["external_reference"] : null,
 });
 
 const mapApiAudit = (row: Row): AuditEvent => ({
@@ -409,6 +411,7 @@ export async function persistApiBookingDiff(
       exchangeRate: p.exchangeRate ?? 1,
       ...(p.originalPaymentId ? { originalPaymentId: remapped(p.originalPaymentId) } : {}),
       note: p.note ?? "",
+      ...(p.externalReference ? { externalReference: p.externalReference } : {}),
     });
     const serverId = str(created, "id");
     if (serverId && serverId !== p.id) remap.set(p.id, serverId);

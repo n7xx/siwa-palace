@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { MaintenanceConfig } from "./config.js";
 import { audit } from "./identity.js";
+import { expireAwaitingPaymentReservations } from "./booking.js";
 import type { StorageService, StorageSweepResult } from "./storage.js";
 
 /**
@@ -47,6 +48,7 @@ export interface MaintenanceTickSummary {
   /** True when a tick was already in flight in this process. */
   skippedOverlap: boolean;
   domainEventsPruned: number;
+  paymentDeadlinesExpired: number;
   domainEventBatches: number;
   /** True when the batch cap was hit with a full final batch. */
   domainEventPruneTruncated: boolean;
@@ -60,7 +62,7 @@ export interface MaintenanceTickSummary {
   storageDeletedUnreferencedObjects: number;
   storageSweepErrors: number;
   /** Section failures as machine codes only, never messages or PII. */
-  errors: { section: "prune" | "sweep" | "audit" | "lock"; code: string }[];
+  errors: { section: "prune" | "sweep" | "audit" | "lock" | "payment_expiry"; code: string }[];
   startedAt: string;
   finishedAt: string;
 }
@@ -167,6 +169,7 @@ export class MaintenanceWorker {
       skippedLocked: false,
       skippedOverlap: false,
       domainEventsPruned: 0,
+      paymentDeadlinesExpired: 0,
       domainEventBatches: 0,
       domainEventPruneTruncated: false,
       storageSweepRan: false,
@@ -211,6 +214,7 @@ export class MaintenanceWorker {
         return summary;
       }
       summary.ran = true;
+      await this.expirePaymentDeadlines(summary);
       await this.pruneDomainEvents(summary);
       await this.runStorageSweep(summary);
       await this.writeAudit(summary);
@@ -230,6 +234,14 @@ export class MaintenanceWorker {
         }
         client.release();
       }
+    }
+  }
+
+  private async expirePaymentDeadlines(summary: MaintenanceTickSummary): Promise<void> {
+    try {
+      summary.paymentDeadlinesExpired = await expireAwaitingPaymentReservations(this.pool, 100);
+    } catch (error) {
+      summary.errors.push({ section: "payment_expiry", code: errorCode(error) });
     }
   }
 
@@ -280,6 +292,7 @@ export class MaintenanceWorker {
     try {
       await audit(this.pool, MAINTENANCE_ACTOR, "maintenance.tick_completed", null, {
         domainEventsPruned: summary.domainEventsPruned,
+        paymentDeadlinesExpired: summary.paymentDeadlinesExpired,
         domainEventBatches: summary.domainEventBatches,
         domainEventPruneTruncated: summary.domainEventPruneTruncated,
         domainEventRetentionDays: this.config.domainEventRetentionDays,

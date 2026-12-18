@@ -126,6 +126,7 @@ export interface Reservation {
   notes: string;
   /** Staff member responsible for this booking. */
   assignedTo?: string | null;
+  paymentDueAt?: string | null;
   source?: "website" | "staff";
 }
 
@@ -151,6 +152,7 @@ export interface PaymentRecord {
   method: PaymentMethod;
   note?: string;
   recordedBy?: string | null;
+  externalReference?: string | null;
 }
 
 export interface Hold {

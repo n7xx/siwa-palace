@@ -220,6 +220,7 @@ export const reservations = pgTable("reservations", {
   guestRequests: text("guest_requests").notNull().default(""),
   guestLanguage: text("guest_language").notNull().default("en"),
   guestUserId: text("guest_user_id").references(() => user.id, { onDelete: "set null" }),
+  paymentDueAt: timestamp("payment_due_at", { withTimezone: true }),
   status: text("status").notNull().default("pending"),
   price: jsonb("price").notNull(),
   ratePlanSnapshot: jsonb("rate_plan_snapshot").notNull(),

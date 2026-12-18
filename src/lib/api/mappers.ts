@@ -61,6 +61,7 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
     updatedAt: str(row, "updated_at"),
     notes: str(row, "notes"),
     assignedTo: typeof row["assigned_to"] === "string" ? row["assigned_to"] : null,
+    paymentDueAt: typeof row["payment_due_at"] === "string" ? row["payment_due_at"] : null,
     source: row["source"] === "staff" ? "staff" : "website",
   };
 }

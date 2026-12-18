@@ -32,6 +32,17 @@ const roleRevokeSchema = z.object({
   role: z.enum(["staff", "admin"]),
 });
 
+const tabPaymentSchema = z
+  .object({
+    tabReference: z.string().trim().min(1).max(128),
+    amountMinor: z.number().int().positive().max(100_000_000),
+    currency: z.enum(["EGP", "USD"]),
+    baseAmountMinor: z.number().int().positive().max(1_000_000_000),
+    exchangeRate: z.number().positive().max(1_000_000),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
 /**
  * Offset pagination for staff queues. Backward compatible: no query keeps
  * the historical first page of 50 and the same response keys; limit is
@@ -428,8 +439,15 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
-    const body = req.body as { status?: unknown } | null;
+    const body = req.body as { status?: unknown; paymentDueHours?: unknown } | null;
     const next = typeof body?.status === "string" ? body.status : "";
+    const paymentDueHours = body?.paymentDueHours === undefined ? 24 : Number(body.paymentDueHours);
+    if (
+      next === "awaiting_payment" &&
+      (!Number.isInteger(paymentDueHours) || paymentDueHours < 1 || paymentDueHours > 168)
+    ) {
+      return deny(reply, 400, "invalid_payment_due_hours");
+    }
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
@@ -445,12 +463,16 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         children: number;
         guest_name: string;
         guest_email: string;
-        price: { totalMinor?: unknown; currency?: string };
+        price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
+        rate_plan_snapshot: unknown;
+        guest_language: string;
+        payment_due_at: Date | null;
         source: string;
       }>(
         `SELECT status, reference, category_id, check_in::text AS check_in,
                 check_out::text AS check_out, nights, rooms, adults, children,
-                guest_name, guest_email, price, source
+                guest_name, guest_email, guest_language, price,
+                rate_plan_snapshot, payment_due_at, source
            FROM reservations WHERE id = $1 FOR UPDATE`,
         [id],
       );
@@ -462,17 +484,39 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       const from = row.status;
       // Same-status is an idempotent no-op, as in the old transition guard.
       if (from === next) {
+        let paymentDueAt = row.payment_due_at;
+        if (next === "awaiting_payment" && body?.paymentDueHours !== undefined) {
+          const refreshed = await client.query<{ payment_due_at: Date }>(
+            `UPDATE reservations
+                SET payment_due_at = now() + ($2 || ' hours')::interval,
+                    updated_at = now()
+              WHERE id = $1 RETURNING payment_due_at`,
+            [id, String(paymentDueHours)],
+          );
+          paymentDueAt = refreshed.rows[0]?.payment_due_at ?? paymentDueAt;
+          await audit(client, identity.userId, "reservation.payment_deadline_set", id, {
+            paymentDueHours,
+          });
+        }
         await client.query("COMMIT");
-        return { ok: true, status: next, replay: true };
+        return { ok: true, status: next, replay: true, paymentDueAt };
       }
       if (!(RESERVATION_TRANSITIONS[from] ?? []).includes(next)) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "invalid_status_transition");
       }
-      await client.query(`UPDATE reservations SET status = $2, updated_at = now() WHERE id = $1`, [
-        id,
-        next,
-      ]);
+      const updated = await client.query<{ payment_due_at: Date | null }>(
+        `UPDATE reservations
+            SET status = $2,
+                payment_due_at = CASE
+                  WHEN $2 = 'awaiting_payment'
+                    THEN now() + ($3 || ' hours')::interval
+                  WHEN $2 IN ('confirmed','cancelled','expired') THEN NULL
+                  ELSE payment_due_at END,
+                updated_at = now()
+          WHERE id = $1 RETURNING payment_due_at`,
+        [id, next, String(paymentDueHours)],
+      );
       await audit(client, identity.userId, "reservation.status_changed", id, { from, to: next });
       // Guest notification intents, mirroring the old email trigger: a
       // pending request turned down by staff is a rejection, any other
@@ -507,9 +551,238 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         });
       }
       await client.query("COMMIT");
-      return { ok: true, status: next };
+      return { ok: true, status: next, paymentDueAt: updated.rows[0]?.payment_due_at ?? null };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/admin/reservations/:id/tab-payment-verified", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = tabPaymentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_tab_payment");
+    const data = parsed.data;
+    if (
+      (data.currency === "EGP" &&
+        (data.baseAmountMinor !== data.amountMinor || data.exchangeRate !== 1)) ||
+      (data.currency === "USD" &&
+        Math.abs(data.amountMinor / data.exchangeRate - data.baseAmountMinor) >
+          Math.max(2, data.baseAmountMinor * 0.01))
+    ) {
+      return deny(reply, 400, "invalid_payment_conversion");
+    }
+    const externalReference = `TAB:${data.tabReference}`;
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `tab-payment:${externalReference}`,
+      ]);
+      const existing = await client.query<{
+        id: string;
+        reservation_id: string;
+        amount_minor: string;
+        currency: string;
+        base_amount_minor: string;
+        status: string;
+      }>(
+        `SELECT id, reservation_id, amount_minor::text, currency,
+                base_amount_minor::text, status
+           FROM payments WHERE external_reference = $1 FOR UPDATE`,
+        [externalReference],
+      );
+      const prior = existing.rows[0];
+      if (prior) {
+        const same =
+          prior.reservation_id === id &&
+          Number(prior.amount_minor) === data.amountMinor &&
+          prior.currency === data.currency &&
+          Number(prior.base_amount_minor) === data.baseAmountMinor &&
+          prior.status === "succeeded";
+        if (!same) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "tab_reference_conflict");
+        }
+        const current = await client.query<{ status: string }>(
+          `SELECT status FROM reservations WHERE id = $1`,
+          [id],
+        );
+        await client.query("COMMIT");
+        return {
+          ok: true,
+          replay: true,
+          paymentId: prior.id,
+          status: current.rows[0]?.status ?? "confirmed",
+          externalReference,
+        };
+      }
+      const current = await client.query<{
+        status: string;
+        reference: string;
+        category_id: string;
+        check_in: string;
+        check_out: string;
+        nights: number;
+        rooms: number;
+        adults: number;
+        children: number;
+        guest_name: string;
+        guest_email: string;
+        guest_language: string;
+        price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
+        rate_plan_snapshot: unknown;
+        payment_due_at: Date | null;
+        payment_deadline_passed: boolean;
+        source: string;
+      }>(
+        `SELECT status, reference, category_id, check_in::text AS check_in,
+                check_out::text AS check_out, nights, rooms, adults, children,
+                guest_name, guest_email, guest_language, price,
+                rate_plan_snapshot, payment_due_at,
+                (payment_due_at IS NOT NULL AND payment_due_at < now())
+                  AS payment_deadline_passed,
+                source
+           FROM reservations WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = current.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "reservation_not_found");
+      }
+      if (!["pending", "awaiting_payment", "payment_failed"].includes(row.status)) {
+        await audit(client, identity.userId, "payment.tab_manual_review", id, {
+          reason: "reservation_not_payable",
+          status: row.status,
+          externalReference,
+        });
+        await client.query("COMMIT");
+        return deny(reply, 409, "reservation_not_payable");
+      }
+      if (row.payment_deadline_passed) {
+        await audit(client, identity.userId, "payment.tab_manual_review", id, {
+          reason: "payment_deadline_passed",
+          externalReference,
+        });
+        await client.query("COMMIT");
+        return deny(reply, 409, "payment_deadline_passed");
+      }
+      const totalMinor = Number(row.price?.totalMinor ?? 0);
+      const depositMinor = Number(row.price?.depositMinor ?? 0);
+      const dueMinor = depositMinor > 0 ? depositMinor : totalMinor;
+      if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0 || dueMinor <= 0) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "reservation_price_invalid");
+      }
+      const settled = await client.query<{ net: string }>(
+        `SELECT COALESCE(sum(CASE
+                  WHEN kind = 'payment' AND status = 'succeeded' THEN base_amount_minor
+                  WHEN kind = 'refund' AND status IN ('refund_pending','refund_completed')
+                    THEN -base_amount_minor ELSE 0 END), 0)::text AS net
+           FROM payments WHERE reservation_id = $1`,
+        [id],
+      );
+      const settledBefore = Number(settled.rows[0]?.net ?? 0);
+      if (settledBefore + data.baseAmountMinor > totalMinor) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "payment_amount_exceeds_total");
+      }
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO payments
+           (reservation_id, kind, amount_minor, currency, status, method,
+            base_amount_minor, exchange_rate, note, external_reference, recorded_by)
+         VALUES ($1,'payment',$2,$3,'succeeded','other',$4,$5,$6,$7,$8)
+         RETURNING id`,
+        [
+          id,
+          data.amountMinor,
+          data.currency,
+          data.baseAmountMinor,
+          data.exchangeRate,
+          data.note || `Tab Advance Booking verified for ${row.reference}`,
+          externalReference,
+          identity.userId,
+        ],
+      );
+      const paymentId = inserted.rows[0]?.id;
+      if (!paymentId) throw new Error("tab_payment_insert_failed");
+      const settledAfter = settledBefore + data.baseAmountMinor;
+      const confirmed = settledAfter >= dueMinor;
+      const nextStatus = confirmed ? "confirmed" : "awaiting_payment";
+      await client.query(
+        `UPDATE reservations
+            SET status = $2,
+                payment_due_at = CASE WHEN $2 = 'confirmed' THEN NULL
+                  ELSE COALESCE(payment_due_at, now() + interval '24 hours') END,
+                updated_at = now()
+          WHERE id = $1`,
+        [id, nextStatus],
+      );
+      await audit(client, identity.userId, "payment.tab_verified", id, {
+        paymentId,
+        externalReference,
+        amountMinor: data.amountMinor,
+        currency: data.currency,
+        baseAmountMinor: data.baseAmountMinor,
+        dueMinor,
+        settledBaseMinor: settledAfter,
+        confirmed,
+      });
+      if (row.status !== nextStatus) {
+        await audit(client, identity.userId, "reservation.status_changed", id, {
+          from: row.status,
+          to: nextStatus,
+          reason: "tab_payment_verified",
+        });
+      }
+      const category = await client.query<{ name: unknown }>(
+        `SELECT name FROM room_categories WHERE id = $1`,
+        [row.category_id],
+      );
+      const facts = {
+        id,
+        reference: row.reference,
+        guestName: row.guest_name,
+        guestEmail: row.guest_email,
+        roomName: category.rows[0]?.name ?? {},
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        nights: row.nights,
+        adults: row.adults,
+        children: row.children,
+        rooms: row.rooms,
+        status: nextStatus,
+        totalMinor: row.price?.totalMinor ?? null,
+        currency: row.price?.currency ?? "EGP",
+        source: row.source,
+        language: row.guest_language,
+        price: row.price,
+        ratePlanSnapshot: row.rate_plan_snapshot,
+        paymentId,
+        paidMinor: data.amountMinor,
+        paidCurrency: data.currency,
+      };
+      await enqueueReservationEmails(client, "payment_received", facts);
+      if (confirmed) await enqueueReservationEmails(client, "confirmed", facts);
+      await client.query("COMMIT");
+      return reply.code(201).send({
+        ok: true,
+        replay: false,
+        paymentId,
+        status: nextStatus,
+        externalReference,
+        dueMinor,
+        settledBaseMinor: settledAfter,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      const code = (error as { code?: unknown })?.code;
+      if (code === "23505") return deny(reply, 409, "tab_reference_conflict");
       throw error;
     } finally {
       client.release();

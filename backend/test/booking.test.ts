@@ -7,7 +7,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
-import { addDays, categoryAvailability, todayUtc } from "../src/booking.js";
+import {
+  addDays,
+  categoryAvailability,
+  expireAwaitingPaymentReservations,
+  todayUtc,
+} from "../src/booking.js";
 import { runMigrations } from "../src/db/index.js";
 import { consumeRateLimit } from "../src/identity.js";
 
@@ -720,10 +725,12 @@ test("concurrent creations cannot oversell the last room", async () => {
       },
       ip: nextIp(),
     });
-  const [a, b] = await Promise.all([make("race-a@siwa.test"), make("race-b@siwa.test")]);
-  assert.deepEqual([a.status, b.status].sort(), [201, 409]);
-  const loser = a.status === 409 ? a : b;
-  assert.equal(loser.json.error, "sold_out");
+  const results = await Promise.all(
+    Array.from({ length: 10 }, (_, i) => make(`race-${i}@siwa.test`)),
+  );
+  assert.equal(results.filter((r) => r.status === 201).length, 1);
+  assert.equal(results.filter((r) => r.status === 409).length, 9);
+  assert.ok(results.filter((r) => r.status === 409).every((r) => r.json.error === "sold_out"));
   const count = await built.pool.query(
     `SELECT count(*)::int AS n FROM reservations
       WHERE category_id = 'cat-race' AND status IN ('pending', 'awaiting_payment', 'confirmed')`,
@@ -1497,4 +1504,178 @@ test("concurrent rate-limit consumption admits exactly the limit", async () => {
   );
   assert.equal(shared.filter(Boolean).length, 10);
   assert.equal(shared.filter((ok) => !ok).length, 40);
+});
+
+test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", async () => {
+  const adminCookie = await signupVerified("tab-admin@siwa.test");
+  const adminRow = await built.pool.query(`SELECT id FROM "user" WHERE email = $1`, [
+    "tab-admin@siwa.test",
+  ]);
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'admin')`, [
+    adminRow.rows[0].id,
+  ]);
+  const staffCookie = await signupVerified("tab-staff@siwa.test");
+  const staffRow = await built.pool.query(`SELECT id FROM "user" WHERE email = $1`, [
+    "tab-staff@siwa.test",
+  ]);
+  await built.pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')`, [
+    staffRow.rows[0].id,
+  ]);
+
+  const create = async (offset: number, email: string) => {
+    const r = await req("POST", "/api/public/reservations", {
+      body: {
+        ...stay(offset, 2, { categoryId: "cat-race", ratePlanId: "plan-race" }),
+        clientRequestId: randomUUID(),
+        guest: guest(email),
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    const row = await built.pool.query(`SELECT id, price FROM reservations WHERE reference = $1`, [
+      r.json.reference,
+    ]);
+    return { id: row.rows[0].id as string, price: row.rows[0].price };
+  };
+
+  const first = await create(150, "tab-first@siwa.test");
+  let r = await req("PATCH", `/api/admin/reservations/${first.id}/status`, {
+    cookie: staffCookie,
+    body: { status: "awaiting_payment", paymentDueHours: 24 },
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.ok(r.json.paymentDueAt);
+
+  const due = (first.price.depositMinor || first.price.totalMinor) as number;
+  const tabBody = {
+    tabReference: "TAB-SYNTHETIC-1",
+    amountMinor: due,
+    currency: "EGP",
+    baseAmountMinor: due,
+    exchangeRate: 1,
+  };
+  r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
+    cookie: staffCookie,
+    body: tabBody,
+  });
+  assert.equal(r.status, 403, "staff cannot record verified Tab payment");
+
+  r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: tabBody,
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed");
+
+  const duplicate = await Promise.all(
+    Array.from({ length: 10 }, () =>
+      req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
+        cookie: adminCookie,
+        body: tabBody,
+      }),
+    ),
+  );
+  assert.ok(duplicate.every((x) => x.status === 200 && x.json.replay === true));
+  let rows = await built.pool.query(
+    `SELECT count(*)::int AS n FROM payments WHERE external_reference = 'TAB:TAB-SYNTHETIC-1'`,
+  );
+  assert.equal(rows.rows[0].n, 1, "duplicate Tab reference recorded once");
+  rows = await built.pool.query(
+    `SELECT kind, count(*)::int AS n FROM email_outbox
+      WHERE reservation_id = $1 AND kind IN ('confirmed','payment_received')
+      GROUP BY kind ORDER BY kind`,
+    [first.id],
+  );
+  assert.deepEqual(rows.rows, [
+    { kind: "confirmed", n: 1 },
+    { kind: "payment_received", n: 1 },
+  ]);
+  rows = await built.pool.query(
+    `SELECT count(*)::int AS n FROM audit_events
+      WHERE subject_id = $1 AND action = 'payment.tab_verified'`,
+    [first.id],
+  );
+  assert.equal(rows.rows[0].n, 1);
+
+  // Same reference with a different amount or reservation conflicts.
+  r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: { ...tabBody, amountMinor: due + 1, baseAmountMinor: due + 1 },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "tab_reference_conflict");
+
+  // Wrong conversion and over-total amounts do not confirm.
+  const second = await create(160, "tab-second@siwa.test");
+  await req("PATCH", `/api/admin/reservations/${second.id}/status`, {
+    cookie: staffCookie,
+    body: { status: "awaiting_payment" },
+  });
+  r = await req("POST", `/api/admin/reservations/${second.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-WRONG-FX",
+      amountMinor: 1000,
+      currency: "USD",
+      baseAmountMinor: second.price.totalMinor,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_payment_conversion");
+  r = await req("POST", `/api/admin/reservations/${second.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-OVER",
+      amountMinor: second.price.totalMinor + 1,
+      currency: "EGP",
+      baseAmountMinor: second.price.totalMinor + 1,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_amount_exceeds_total");
+
+  // Deadline expiry frees the reservation; late payment needs manual review.
+  await built.pool.query(
+    `UPDATE reservations SET payment_due_at = now() - interval '1 minute' WHERE id = $1`,
+    [second.id],
+  );
+  r = await req("POST", `/api/admin/reservations/${second.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-LATE",
+      amountMinor: second.price.totalMinor,
+      currency: "EGP",
+      baseAmountMinor: second.price.totalMinor,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_deadline_passed");
+  assert.equal(await expireAwaitingPaymentReservations(built.pool, 10), 1);
+  rows = await built.pool.query(`SELECT status, payment_due_at FROM reservations WHERE id = $1`, [
+    second.id,
+  ]);
+  assert.equal(rows.rows[0].status, "expired");
+  assert.equal(rows.rows[0].payment_due_at, null);
+  r = await req("POST", `/api/admin/reservations/${second.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-LATE-2",
+      amountMinor: second.price.totalMinor,
+      currency: "EGP",
+      baseAmountMinor: second.price.totalMinor,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "reservation_not_payable");
+  rows = await built.pool.query(
+    `SELECT count(*)::int AS n FROM audit_events
+      WHERE subject_id = $1 AND action = 'payment.tab_manual_review'`,
+    [second.id],
+  );
+  assert.equal(rows.rows[0].n, 2);
 });
