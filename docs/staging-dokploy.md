@@ -1,9 +1,12 @@
 # Staging on Dokploy (Docker Compose)
 
 This describes the staging stack defined by `docker-compose.staging.yml`,
-the root `Dockerfile`, and `.env.staging.example`. It is configuration
-only: nothing here deploys anything or changes DNS. Deploying to the VPS
-and pointing a domain at it are separate, explicitly approved steps.
+the root `Dockerfile`, and `.env.staging.example`. The stack is live on
+the Hostinger VPS through Dokploy at `staging.siwapalace.com`, behind
+HTTP Basic Auth, and autodeploys from `main`. Production runs the same
+topology from `docker-compose.production.yml` at `siwapalace.com` with
+manual deploys only. This file changes nothing by itself; DNS and
+deletions stay owner-gated.
 
 ## Topology
 
@@ -39,9 +42,8 @@ Services:
   (see the contract below), listening on port `3001` inside the stack.
 - `db`: `postgres:18-alpine` with a named volume
   (`siwa-palace-staging-db-data`) and a `pg_isready` healthcheck. The
-  backend waits for the database to be healthy; the web tier does not
-  wait for the backend to be healthy, because it must keep serving the
-  current app even if the backend is down.
+  backend waits for the database to be healthy. Staging and production
+  databases are separate; staging data is disposable.
 
 ## Configuration
 
@@ -87,7 +89,7 @@ Rules:
 
 ## Same-origin API boundary (frontend)
 
-`src/lib/api` is the browser-side boundary for the future backend:
+`src/lib/api` is the browser-side boundary for the independent backend:
 
 - Calls use relative paths under `VITE_API_BASE_PATH` (default `/api`).
   Configuration that is not a same-origin absolute path (full URL,
@@ -97,9 +99,9 @@ Rules:
 - `apiFetch`/`apiJson` fix `credentials: "same-origin"`, send and parse
   JSON, apply a bounded timeout, and surface the backend error envelope
   as `ApiError`. No token is stored in web storage.
-- Nothing calls this layer yet. Current flows still use Supabase, and
-  they must not be rerouted until the backend is verified and each
-  surface is switched in a reviewed change.
+- Every live flow uses this layer. The legacy Supabase code path has
+  been removed from the repository (see `docs/supabase-legacy-removal.md`);
+  flag-off deployments fail closed instead of falling back.
 
 Routing is implemented as a server-side proxy in the web tier
 (`src/lib/api/proxy.server.ts`, wired in `src/server.ts`): allowlisted
@@ -135,18 +137,16 @@ the local override as the staging definition.
 
 ## Known limits
 
-- This stack has not been run against Dokploy or the VPS from the change
-  that introduced it; image tags (`oven/bun:1.4.4-alpine`,
-  `node:24.22.1-alpine`, `postgres:18-alpine`) and the Traefik domain
-  wiring still need a real staging bring-up to verify.
-- Backup/restore scripts and the ops runbook now exist
-  (`scripts/ops/`, `docs/operations.md`, `docs/ops-runbook.md`),
-  but no destination, schedule, encryption, or rehearsal has happened yet.
-  Database backup and restore must be rehearsed before any real data
-  lands in this PostgreSQL; staging data is disposable. Resource limits
-  and log rotation are still undefined here.
-- Whether the current VPS size fits web + backend + PostgreSQL 18 under
-  load is unproven. Measure during staging; do not assume.
+- Verified live since 2026-12-16: Dokploy bring-up, Traefik domain
+  wiring with Let's Encrypt, Basic Auth gate (401 without credentials,
+  200 with), autodeploy from `main`, and monitoring with down/recovery
+  alerts. Production cutover completed 2026-12-18 with PremiumDNS kept.
+- Encrypted backups run on a schedule (03:15 Africa/Cairo) to Cloudflare
+  R2 for staging and production, and a restore drill has succeeded
+  (see `docs/operations.md` and `docs/ops-runbook.md`).
+- Load checks at concurrency 1, 10, and 25 finished with zero errors on
+  the KVM 1 host, judged sufficient for launch. That is launch-scale
+  evidence only, not a capacity guarantee under real traffic spikes.
 - TLS, domain, and DNS are Dokploy/owner steps outside this file. The
   Dokploy admin interface itself must stay off the public internet except
   through its intended access path; this stack does not change that.
@@ -207,3 +207,4 @@ Rules:
   `invalid_signature`, not 503 `webhook_not_configured` and not a Basic
   Auth challenge (the staging gate exempts exactly this POST; Svix
   signature verification is its protection).
+
