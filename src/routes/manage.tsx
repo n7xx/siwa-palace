@@ -311,7 +311,7 @@ function ManagePage() {
                       <span>
                         {dc(p.kind)} · {dc(paymentStatusKey(p.status))}
                       </span>
-                      <span>{formatMinor(p.amountMinor, lang, p.currency)}</span>
+                      <span>{formatMinor(p.amountMinor, lang, "USD")}</span>
                     </li>
                   ))}
                 </ul>

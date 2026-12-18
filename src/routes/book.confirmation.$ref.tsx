@@ -212,7 +212,7 @@ function ConfirmationPage() {
                       {dc(p.kind)} · {dc(paymentStatusKey(p.status))}
                     </span>
                     <span className="font-medium tabular-nums">
-                      {formatMinor(p.amountMinor, lang, p.currency)}
+                      {formatMinor(p.amountMinor, lang, "USD")}
                     </span>
                   </li>
                 ))}

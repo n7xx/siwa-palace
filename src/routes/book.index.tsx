@@ -302,7 +302,7 @@ function BookPage() {
         const pb = b.cheapest.ok ? b.cheapest.price.totalMinor : 0;
         return sort === "priceAsc" ? pa - pb : pb - pa;
       });
-  }, [searched, valid, data, f, catFilter, maxPrice, sort, nights, currency, convert]);
+  }, [searched, valid, data, f, catFilter, maxPrice, sort, nights, convert]);
 
   const field =
     "w-auto rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";

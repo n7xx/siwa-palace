@@ -388,29 +388,17 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
     body: { contactMapUrl: "http://insecure.example" },
   });
   assert.equal(r.status, 400);
-  // Zero display rate means unconfigured and must not block other settings.
+  // Display rates were removed: operational money is USD only.
   r = await req("PATCH", "/api/admin/site-settings", {
     cookie: adminCookie,
-    body: {
-      displayRates: { EGP: 1, USD: 0, EUR: 0, GBP: 0 },
-      depositPercent: 25,
-    },
+    body: { depositPercent: 25 },
   });
   assert.equal(r.status, 200, r.body);
-  assert.equal(r.json.item.display_rates.USD, 0);
+  assert.equal("display_rates" in r.json.item, false);
   assert.equal(Number(r.json.item.deposit_percent), 25);
   r = await req("PATCH", "/api/admin/site-settings", {
     cookie: adminCookie,
-    body: { displayRates: { EGP: 1, USD: -1 } },
-  });
-  assert.equal(r.status, 400, r.body);
-  assert.ok(
-    r.json.fields.some((field: { path: string }) => field.path === "displayRates.USD"),
-    r.body,
-  );
-  r = await req("PATCH", "/api/admin/site-settings", {
-    cookie: adminCookie,
-    body: { displayRates: { EGP: 0, USD: 0 } },
+    body: { displayRates: { USD: 1 } },
   });
   assert.equal(r.status, 400, r.body);
   r = await req("PATCH", "/api/admin/notification-settings", {
@@ -476,7 +464,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
       reservationId: "res-pay",
       kind: "payment",
       amountMinor: 200000,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: 200000,
       exchangeRate: 1,
     },
@@ -488,7 +476,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
       reservationId: "res-pay",
       kind: "payment",
       amountMinor: 200000,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: 200000,
       exchangeRate: 1,
     },
@@ -503,7 +491,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
       reservationId: "res-pay",
       kind: "refund",
       amountMinor: 200001,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: 200001,
       exchangeRate: 1,
       originalPaymentId: paymentId,
@@ -518,7 +506,7 @@ test("payments: recording, refund ceiling, no delete", async () => {
       reservationId: "res-pay",
       kind: "refund",
       amountMinor: 50000,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: 50000,
       exchangeRate: 1,
       originalPaymentId: paymentId,
@@ -605,7 +593,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 200001,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 200001,
     exchangeRate: 1,
   });
@@ -615,7 +603,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 200000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 100000,
     exchangeRate: 1,
   });
@@ -631,14 +619,23 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "invalid_payment_conversion");
-  // Consistent USD deposit settles the due amount; confirmation opens.
   r = await pay({
     reservationId: "res-ledger",
     kind: "payment",
-    amountMinor: 1000,
+    amountMinor: 50000,
+    currency: "EGP",
+    baseAmountMinor: 50000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 400, r.body);
+  // Exact USD deposit settles the due amount; confirmation opens.
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 50000,
     currency: "USD",
     baseAmountMinor: 50000,
-    exchangeRate: 0.02,
+    exchangeRate: 1,
   });
   assert.equal(r.status, 201, r.body);
   const usdPaymentId = r.json.item.id;
@@ -653,7 +650,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 10000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 10000,
     exchangeRate: 1,
     externalReference: "CASH-LEDGER-1",
@@ -678,7 +675,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 150000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 150000,
     exchangeRate: 1,
     status: "pending",
@@ -689,7 +686,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 140000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 140000,
     exchangeRate: 1,
     status: "pending",
@@ -711,20 +708,20 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-ledger",
     kind: "payment",
     amountMinor: 1,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 1,
     exchangeRate: 1,
   });
   assert.equal(r.status, 409, "fully settled reservation takes no more money");
 
-  // Refund ceilings bind in base minor too, not only in payment currency.
+  // Refund ceilings bind to the exact USD amount of the original payment.
   r = await pay({
     reservationId: "res-ledger",
     kind: "refund",
-    amountMinor: 1000,
+    amountMinor: 50001,
     currency: "USD",
     baseAmountMinor: 50001,
-    exchangeRate: 0.02,
+    exchangeRate: 1,
     originalPaymentId: usdPaymentId,
   });
   assert.equal(r.status, 409, r.body);
@@ -732,10 +729,10 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   r = await pay({
     reservationId: "res-ledger",
     kind: "refund",
-    amountMinor: 500,
+    amountMinor: 25000,
     currency: "USD",
     baseAmountMinor: 25000,
-    exchangeRate: 0.02,
+    exchangeRate: 1,
     originalPaymentId: usdPaymentId,
   });
   assert.equal(r.status, 201, r.body);
@@ -759,7 +756,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-cancelled",
     kind: "payment",
     amountMinor: 50000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 50000,
     exchangeRate: 1,
   });
@@ -768,14 +765,14 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   const seeded = await built.pool.query<{ id: string }>(
     `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
                            base_amount_minor, exchange_rate)
-     VALUES ('res-cancelled', 'payment', 50000, 'EGP', 'succeeded', 50000, 1)
+     VALUES ('res-cancelled', 'payment', 50000, 'USD', 'succeeded', 50000, 1)
      RETURNING id`,
   );
   r = await pay({
     reservationId: "res-cancelled",
     kind: "refund",
     amountMinor: 50000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 50000,
     exchangeRate: 1,
     originalPaymentId: seeded.rows[0]?.id,
@@ -791,7 +788,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-expired",
     kind: "payment",
     amountMinor: 1000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 1000,
     exchangeRate: 1,
   });
@@ -815,7 +812,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-refund",
     kind: "payment",
     amountMinor: 100000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 100000,
     exchangeRate: 1,
   });
@@ -836,7 +833,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     reservationId: "res-refund",
     kind: "refund",
     amountMinor: 40000,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: 40000,
     exchangeRate: 1,
     status: "refund_pending",

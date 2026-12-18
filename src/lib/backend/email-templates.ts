@@ -42,11 +42,11 @@ const esc = (v: unknown) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
-const money = (minor: number | null | undefined, currency = "EGP") =>
+const money = (minor: number | null | undefined, currency = "USD") =>
   typeof minor === "number"
     ? new Intl.NumberFormat("en-GB", {
         style: "currency",
-        currency,
+        currency: "USD",
         minimumFractionDigits: 2,
       }).format(minor / 100)
     : "—";

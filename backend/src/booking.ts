@@ -81,7 +81,7 @@ export interface NightlyRate {
 }
 
 export interface PriceBreakdown {
-  currency: "EGP";
+  currency: "USD";
   nightly: NightlyRate[];
   subtotalMinor: number;
   taxPercent: number;
@@ -276,7 +276,7 @@ export function quotePrice(
     fail(409, "rate_unavailable");
   }
   return {
-    currency: "EGP",
+    currency: "USD",
     nightly,
     subtotalMinor,
     taxPercent,
@@ -802,7 +802,7 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
         rooms: row.rooms,
         status: "expired",
         totalMinor: row.price?.totalMinor ?? null,
-        currency: row.price?.currency ?? "EGP",
+        currency: "USD",
         source: row.source,
         language: row.guest_language,
         price: row.price,
@@ -1598,7 +1598,7 @@ export async function guestCancelReservation(
       rooms: Number(next.rooms),
       status: "cancelled",
       totalMinor: price?.totalMinor ?? null,
-      currency: price?.currency ?? "EGP",
+      currency: "USD",
       source: String(next.source),
       price: next.price,
       ratePlanSnapshot: next.rate_plan_snapshot,

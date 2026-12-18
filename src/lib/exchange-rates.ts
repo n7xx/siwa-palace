@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { Currency } from "./types";
-import { CURRENCIES } from "./currency";
 // Same-origin backend proxy: the CSP pins connect-src to this origin, so
 // the browser never calls the rate provider directly.
-export const EXCHANGE_RATE_URL = "/api/public/exchange-rates";
+export const EXCHANGE_RATE_URL = "/api/admin/exchange-rates";
 export const EXCHANGE_RATE_CACHE = "siwa.exchange-rates.v1";
 const positive = z.number().finite().positive();
 const ratesSchema = z.object({ EGP: z.literal(1), USD: positive, EUR: positive, GBP: positive });
@@ -48,19 +47,6 @@ export function convertCurrency(
   const result = (amount / rates[from]) * rates[to];
   if (!Number.isFinite(result)) throw new Error("Conversion overflow");
   return result;
-}
-export function estimateMinor(
-  amountMinor: number,
-  currency: string,
-  snapshot: ExchangeSnapshot,
-): number {
-  const supported = CURRENCIES.find((c) => c === currency);
-  if (!supported) throw new Error("Unsupported currency");
-  return (
-    Math.round(
-      convertCurrency(Math.abs(amountMinor) / 100, supported, "EGP", snapshot.rates) * 100,
-    ) * Math.sign(amountMinor)
-  );
 }
 export function ratesExpired(snapshot: ExchangeSnapshot, now = Date.now()): boolean {
   return now >= snapshot.nextUpdateAt || now - snapshot.updatedAt > 48 * 60 * 60 * 1000;

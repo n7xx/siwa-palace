@@ -80,7 +80,7 @@ test("pricing: subtotal, tax, fees, deposit, balance in minor units", () => {
   assert.equal(price.totalMinor, 600000 + 84000 + 2000);
   assert.equal(price.depositMinor, Math.round(price.totalMinor * 0.25));
   assert.equal(price.balanceMinor, price.totalMinor - price.depositMinor);
-  assert.equal(price.currency, "EGP");
+  assert.equal(price.currency, "USD");
 });
 
 test("pricing: seasonal rate replaces base rate per night [start, end)", () => {

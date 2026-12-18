@@ -65,7 +65,7 @@ function RoomDetail() {
   const { roomId } = Route.useParams();
   const c = useCopy();
   const bc = useBc();
-  const { lang, currency } = useI18n();
+  const { lang } = useI18n();
   const { data } = useStore();
   const room = data.rooms.find((r) => r.id === roomId && r.active);
   const preference = roomPreferenceCategory(roomId);
@@ -233,12 +233,12 @@ function RoomDetail() {
                 </ul>
               </>
             )}
-            {room.baseRateEGP > 0 && (
+            {room.baseRateUSD > 0 && (
               <div className="mt-10">
                 <p>
                   <span className="text-muted-foreground">{c("stay.from")} </span>
                   <span className="font-display text-3xl">
-                    {formatMoney(room.baseRateEGP, currency, data.settings.demoRates, lang)}
+                    {formatMoney(room.baseRateUSD, lang)}
                   </span>
                   <span className="text-muted-foreground"> {c("stay.perNight")}</span>
                 </p>

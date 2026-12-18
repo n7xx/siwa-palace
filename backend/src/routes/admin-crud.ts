@@ -698,13 +698,6 @@ const bookingSettingsSchema = z
 
 const siteSettingsSchema = z
   .object({
-    displayRates: z
-      .record(z.string().max(8), z.number().nonnegative())
-      .refine(
-        (rates) => rates.EGP === undefined || rates.EGP > 0,
-        "EGP display rate must be positive",
-      )
-      .optional(),
     depositPercent: z.number().min(0).max(100).optional(),
     childrenEnabled: z.boolean().optional(),
     maxOccupancyPerRoom: z.number().int().min(1).max(20).optional(),
@@ -758,7 +751,6 @@ const SETTINGS: Array<{
     table: "site_settings",
     schema: siteSettingsSchema,
     columns: {
-      displayRates: "display_rates",
       depositPercent: "deposit_percent",
       childrenEnabled: "children_enabled",
       maxOccupancyPerRoom: "max_occupancy_per_room",
@@ -836,7 +828,7 @@ const paymentCreateSchema = z
     reservationId: idText,
     kind: z.enum(["payment", "refund"]),
     amountMinor: z.number().int().positive().max(1_000_000_000_000),
-    currency: z.enum(["EGP", "USD", "EUR", "GBP"]),
+    currency: z.literal("USD"),
     status: z
       .enum(["succeeded", "pending", "failed", "refund_pending", "refund_completed"])
       .optional(),
@@ -872,8 +864,7 @@ const paymentPatchSchema = z
  * Ledger invariants enforced here, all inside one transaction that locks
  * the reservation row (then the original payment) so concurrent records
  * cannot race past a ceiling, with the audit row in the same transaction:
- * - conversion: baseAmountMinor must agree with amountMinor/exchangeRate
- *   (EGP exact), so the EGP ledger cannot be inflated by a copied amount;
+ * - USD only: baseAmountMinor == amountMinor and exchangeRate == 1;
  * - new money (payment kind) only on a payable reservation status, never
  *   on cancelled/expired/refunded/refund_pending, and settled + pending
  *   base never exceeds the reservation total;

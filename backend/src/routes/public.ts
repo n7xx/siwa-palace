@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { consumeRateLimit, deny } from "../identity.js";
+import { consumeRateLimit, deny, requireStaff } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
@@ -33,14 +33,15 @@ export const PUBLIC_RATE_PLAN_LIMIT = 500;
 const exchangeRateCache = new ExchangeRateCache();
 
 export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): void {
-  // Same-origin proxy for indicative EGP rates: the browser CSP forbids
-  // calling the provider directly. Payload shape matches the provider so
-  // the frontend parser is unchanged; stale cache is served on outage.
-  app.get("/api/public/exchange-rates", async (_req, reply) => {
+  // Dashboard converter only. Same-origin proxy because CSP forbids the
+  // browser calling the provider directly; staff auth keeps it off the website.
+  app.get("/api/admin/exchange-rates", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
     try {
       const { payload, stale } = await exchangeRateCache.get();
       return reply
-        .header("Cache-Control", "public, max-age=3600")
+        .header("Cache-Control", "private, max-age=3600")
         .header("X-Exchange-Rates-Stale", stale ? "1" : "0")
         .send(payload);
     } catch {
@@ -67,7 +68,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
         [PUBLIC_GALLERY_LIMIT],
       ),
       ctx.pool.query(
-        `SELECT display_rates, deposit_percent, children_enabled,
+        `SELECT deposit_percent, children_enabled,
                 max_occupancy_per_room, contact_address, contact_map_url,
                 cancellation_policy
            FROM site_settings WHERE id = true`,

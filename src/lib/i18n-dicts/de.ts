@@ -10,8 +10,6 @@ export const dict: Record<string, string> = {
   "common.language": "Sprache",
   "common.currency": "Währung",
   "common.demoBadge": "Demo-Daten",
-  "common.demoRatesNote":
-    "Umgerechnete Preise nutzen die Anzeigekurse des Hotels — keine Live-Kurse.",
   "common.checkIn": "Anreise",
   "common.checkOut": "Abreise",
   "common.adults": "Erwachsene",
@@ -145,7 +143,7 @@ export const dict: Record<string, string> = {
   "admin.category": "Kategorie",
   "admin.capacity": "Kapazität",
   "admin.inventory": "Bestand (Einheiten)",
-  "admin.baseRate": "Basispreis (EGP / Nacht)",
+  "admin.baseRate": "Basispreis (USD / Nacht)",
   "admin.active": "Aktiv",
   "admin.deleteBlocked":
     "Dieses Zimmer hat Buchungshistorie. Deaktivieren Sie es oder löschen Sie zuerst seine Buchungen.",
@@ -162,7 +160,6 @@ export const dict: Record<string, string> = {
   "admin.newBlock": "Neuer Inhaltsblock",
   "admin.newGalleryItem": "Neues Galerie-Element",
   "admin.settingsSaved": "Einstellungen gespeichert.",
-  "admin.demoRates": "Anzeigekurse (pro 1 EGP)",
   "admin.taxPercent": "Steuer / Gebühr % (0 = nicht konfiguriert)",
   "admin.depositPercent": "Anzahlung % (0 = nicht konfiguriert)",
   "admin.contactDetails": "Kontaktdaten",

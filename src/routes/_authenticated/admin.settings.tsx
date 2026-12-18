@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
-import { CURRENCIES } from "@/lib/currency";
 import type { Settings } from "@/lib/types";
 import {
   FieldError,
@@ -24,12 +23,12 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
       { title: "Settings — Siwa Palace owner workspace" },
       {
         name: "description",
-        content: "Manage Siwa Palace hotel settings, contact details and display currencies.",
+        content: "Manage Siwa Palace hotel settings, contact details and USD pricing.",
       },
       { property: "og:title", content: "Settings — Siwa Palace owner workspace" },
       {
         property: "og:description",
-        content: "Manage Siwa Palace hotel settings, contact details and display currencies.",
+        content: "Manage Siwa Palace hotel settings, contact details and USD pricing.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -55,16 +54,6 @@ function AdminSettings() {
   const save = () => {
     if (savingRef.current) return;
     const local: Record<string, string> = {};
-    // Zero display rate means that currency is not configured yet; it
-    // must not block saving every other setting. Negative or NaN is
-    // a field error on that currency only. EGP is the base and must
-    // stay positive.
-    for (const [currency, value] of Object.entries(s.demoRates)) {
-      const path = `displayRates.${currency}`;
-      if (!Number.isFinite(value) || value < 0 || (currency === "EGP" && value <= 0)) {
-        local[path] = fieldError(path);
-      }
-    }
     if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100) {
       local["taxPercent"] = fieldError("taxPercent");
     }
@@ -135,39 +124,6 @@ function AdminSettings() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
-
-      <section className="admin-card p-4 sm:p-5">
-        <h2 className="font-semibold">{t("admin.demoRates")}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">{t("common.demoRatesNote")}</p>
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {CURRENCIES.map((c) => (
-            <label key={c} className="block space-y-1.5 text-sm">
-              <span dir="ltr" className="font-medium tracking-wide">
-                {c}
-              </span>
-              <input
-                type="number"
-                step="0.0001"
-                inputMode="decimal"
-                min={0}
-                dir="ltr"
-                data-save-field={`displayRates.${c}`}
-                aria-invalid={errors[`displayRates.${c}`] ? true : undefined}
-                aria-describedby={
-                  errors[`displayRates.${c}`] ? `settings-rate-${c}-error` : undefined
-                }
-                className={inputCls + " text-left tabular-nums"}
-                value={s.demoRates[c]}
-                onChange={(e) => {
-                  setS({ ...s, demoRates: { ...s.demoRates, [c]: num(e.target.value) } });
-                  setErrors((prev) => ({ ...prev, [`displayRates.${c}`]: "" }));
-                }}
-              />
-              <FieldError id={`settings-rate-${c}-error`} message={errors[`displayRates.${c}`]} />
-            </label>
-          ))}
-        </div>
-      </section>
 
       <section className="admin-card p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2">

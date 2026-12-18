@@ -237,11 +237,11 @@ const formatMoney = (minor: number | null, currency: string): string => {
   try {
     return new Intl.NumberFormat("en-GB", {
       style: "currency",
-      currency: currency || "EGP",
+      currency: "USD",
       minimumFractionDigits: 2,
     }).format(minor / 100);
   } catch {
-    return `${(minor / 100).toFixed(2)} ${currency || "EGP"}`;
+    return `${(minor / 100).toFixed(2)} USD`;
   }
 };
 
@@ -372,7 +372,7 @@ export function renderOutboxEmail(
   const adults = numberField(payload, "adults");
   const children = numberField(payload, "children");
   const rooms = numberField(payload, "rooms");
-  const currency = textField(payload, "currency") || "EGP";
+  const currency = "USD";
   const total = formatMoney(numberField(payload, "total_minor"), currency);
   const details: EmailDetail[] = [];
   const add = (label: string, value: string) => {

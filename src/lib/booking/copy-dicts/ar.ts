@@ -151,13 +151,13 @@ export const dict: Record<string, string> = {
   "adm.rates.title": "الأسعار والسياسات",
   "adm.rates.add": "إضافة خطة سعر",
   "adm.rates.name": "اسم خطة السعر",
-  "adm.rates.nightly": "السعر الليلي (جنيه مصري)",
+  "adm.rates.nightly": "السعر الليلي (دولار أمريكي)",
   "adm.rates.cancellation": "الإلغاء",
   "adm.rates.payment": "الدفع",
   "adm.rates.depositPct": "نسبة العربون %",
   "adm.rates.settings": "إعدادات الحجز",
   "adm.rates.tax": "الضريبة %",
-  "adm.rates.fee": "رسوم الخدمة (جنيه مصري)",
+  "adm.rates.fee": "رسوم الخدمة (دولار أمريكي)",
   "adm.rates.hold": "مدة الحجز المؤقت (دقائق)",
   "adm.rates.saved": "تم حفظ الإعدادات.",
   "adm.pay.title": "المدفوعات",
@@ -187,8 +187,7 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "الأرصدة المستحقة",
   "adm.dash.cancellations": "الإلغاءات",
   "adm.dash.byStatus": "الحجوزات حسب الحالة",
-  "common.money.devNote":
-    "الأسعار المحوّلة بتستخدم أسعار العرض اللي حددها الفندق — مش أسعار صرف لحظية.",
+  "common.money.devNote": "كل الأسعار والمدفوعات بالدولار الأمريكي فقط.",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -209,10 +208,10 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "عملة الدفع",
-  accounts: "الحسابات حسب العملة",
-  base: "المعادل بالجنيه المصري · بسعر التحويل وقت الدفع",
-  rate: "سعر التحويل التجريبي",
+  choose: "USD",
+  accounts: "حساب الدولار الأمريكي",
+  base: "الدولار الأمريكي فقط",
+  rate: "محول العملات",
   receipt: "إيصالات الدفع",
   invalid: "تعذر حفظ الدفع. حاول مرة أخرى.",
 };

@@ -121,7 +121,7 @@ describe("guest emails", () => {
         children: 0,
         rooms: 1,
         total_minor: 540000,
-        currency: "EGP",
+        currency: "USD",
       },
       hotel,
     );

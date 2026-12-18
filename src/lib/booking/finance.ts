@@ -1,7 +1,6 @@
 import type { BookingData, Reservation } from "./types";
 import { BLOCKING_STATUSES } from "./engine";
 import { paymentBaseMinor } from "./payment-currency";
-import { CURRENCIES } from "../currency";
 
 /** Only settled movements count as money; balances are calculated per booking. */
 export function reservationFinance(data: BookingData, reservation: Reservation) {
@@ -30,22 +29,19 @@ export function reservationFinance(data: BookingData, reservation: Reservation) 
   };
 }
 
-/** Original currency accounts, never sums different currencies together. */
+/** USD-only payment account. */
 export function financeByCurrency(data: BookingData) {
-  const currencies = [...new Set([...CURRENCIES, ...data.payments.map((p) => p.currency)])];
-  return currencies.map((currency) => {
-    const rows = data.payments.filter((p) => p.currency === currency);
-    const collected = rows
-      .filter((p) => p.kind === "payment" && p.status === "succeeded")
-      .reduce((s, p) => s + p.amountMinor, 0);
-    const refunded = rows
-      .filter((p) => p.kind === "refund" && p.status === "refund_completed")
-      .reduce((s, p) => s + p.amountMinor, 0);
-    const pendingRefund = rows
-      .filter((p) => p.kind === "refund" && p.status === "refund_pending")
-      .reduce((s, p) => s + p.amountMinor, 0);
-    return { currency, collected, refunded, pendingRefund, net: collected - refunded };
-  });
+  const rows = data.payments.filter((p) => p.currency === "USD");
+  const collected = rows
+    .filter((p) => p.kind === "payment" && p.status === "succeeded")
+    .reduce((s, p) => s + p.amountMinor, 0);
+  const refunded = rows
+    .filter((p) => p.kind === "refund" && p.status === "refund_completed")
+    .reduce((s, p) => s + p.amountMinor, 0);
+  const pendingRefund = rows
+    .filter((p) => p.kind === "refund" && p.status === "refund_pending")
+    .reduce((s, p) => s + p.amountMinor, 0);
+  return [{ currency: "USD", collected, refunded, pendingRefund, net: collected - refunded }];
 }
 
 export function financeSummary(data: BookingData) {

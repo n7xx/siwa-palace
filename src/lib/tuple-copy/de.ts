@@ -276,8 +276,7 @@ export const siteData = {
   "stay.sleeps": "Für",
   "stay.from": "Ab",
   "stay.perNight": "pro Nacht",
-  "stay.rateNote":
-    "Umrechnungen sind Richtwerte mit vom Eigentümer gesetzten Kursen, keine Live-Kurse.",
+  "stay.rateNote": "Alle Preise und Zahlungen nur in USD.",
   "stay.request": "Dieses Zimmer anfragen",
   "stay.details": "Zimmer ansehen",
   "stay.amenities": "Im Zimmer",
@@ -359,7 +358,7 @@ export const siteData = {
     "Wählen Sie Daten und Gäste, ein verfügbares Zimmer und einen Tarif und senden Sie Ihre Daten. Das System speichert die Reservierung und zeigt Referenz und Status. Ausstehend oder Zahlung ausstehend ist keine Bestätigung; Bestätigt bedeutet, dass der Aufenthalt bestätigt ist.",
   "faq.q2": "Wie bezahle ich?",
   "faq.a2":
-    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel einen Tab Advance Booking Zahlungslink für Ihre Reservierung; zahlen Sie auf Tab vor der angezeigten Frist, nutzen Sie nur einen Link vom Hotel und bewahren Sie Referenz und Beleg auf. Die Reservierung wird erst nach Prüfung der Zahlung in Tab durch das Hotel bestätigt.",
+    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel einen Tab Advance Booking Zahlungslink für Ihre Reservierung; zahlen Sie auf Tab vor der angezeigten Frist, nutzen Sie nur einen Link vom Hotel und bewahren Sie Referenz und Beleg auf. Die Reservierung wird erst nach Prüfung der Zahlung in Tab durch das Hotel bestätigt. Alle Preise und Zahlungen nur in USD.",
   "faq.q3": "Wie sehe oder storniere ich meine Reservierung?",
   "faq.a3":
     "Öffnen Sie Buchung verwalten und geben Sie Referenz und die bei der Buchung verwendete E-Mail ein. Dort sehen Sie Status und Details. Stornierung ist nur möglich, wenn diese Seite sie für Ihre Reservierung und zu den gezeigten Bedingungen anbietet.",
@@ -682,10 +681,8 @@ export const dashboardData = {
   saveErrorUrlInvalid:
     "geben Sie eine vollständige HTTPS-URL ein oder lassen Sie dieses optionale Feld leer.",
   saveErrorPercentRange: "geben Sie einen Prozentsatz von 0 bis 100 ein.",
-  saveErrorRateZero:
-    "null bedeutet, dass dieser Anzeigekurs nicht eingerichtet ist. Geben Sie einen Kurs über null ein oder lassen Sie null und speichern Sie die anderen Einstellungen.",
-  saveErrorRateInvalid:
-    "geben Sie einen Anzeigekurs von null oder mehr ein. Null lässt diese Währung nicht eingerichtet.",
+  saveErrorRateZero: "Preise und Zahlungen nur in USD.",
+  saveErrorRateInvalid: "Preise und Zahlungen nur in USD.",
   saveErrorTimeInvalid: "geben Sie eine gültige Uhrzeit ein.",
   saveErrorHoldRange: "geben Sie eine Haltezeit von 1 bis 1440 Minuten ein.",
   saveErrorMoneyNegative: "geben Sie einen Betrag von null oder mehr ein.",
@@ -720,13 +717,13 @@ export const dashboardData = {
   saveErrorOutboxNotFound:
     "diese E-Mail-Protokollzeile existiert nicht mehr. Laden Sie das E-Mail-Protokoll neu.",
   saveErrorPaymentConversion:
-    "Zahlungsbetrag, Basisbetrag und Wechselkurs stimmen nicht überein. Korrigieren Sie Betrag oder Kurs vor dem Speichern.",
+    "Der USD-Zahlungsbetrag ist ungültig. Korrigieren Sie ihn vor dem Speichern.",
   saveErrorPaymentExceeds:
     "diese Zahlung ist größer als der noch fällige Betrag. Verringern Sie sie auf den Restbetrag.",
   saveErrorRefundExceeds:
     "diese Rückerstattung ist größer als die verfügbare beglichene Zahlung. Verringern Sie den Rückerstattungsbetrag.",
   saveErrorRefundSource:
-    "die Rückerstattung verweist nicht auf eine beglichene Zahlung in derselben Währung. Wählen Sie die ursprüngliche beglichene Zahlung.",
+    "die Rückerstattung verweist nicht auf eine beglichene USD-Zahlung. Wählen Sie die ursprüngliche beglichene Zahlung.",
   saveErrorPaymentImmutable:
     "aufgezeichnete Zahlungen können nicht bearbeitet werden. Fügen Sie stattdessen eine Korrekturzahlung oder Rückerstattung hinzu.",
   saveErrorPaymentTransition:
@@ -786,7 +783,6 @@ export const dashboardData = {
   saveFieldContactPhone: "Kontakttelefon",
   saveFieldCheckInTime: "Check-in-Zeit",
   saveFieldCheckOutTime: "Check-out-Zeit",
-  saveFieldDisplayRates: "Anzeigekurse",
   saveFieldChildrenEnabled: "Kinder erlaubt",
   saveFieldContactAddress: "Kontaktadresse",
   saveFieldMapUrl: "Karten-URL",
@@ -851,7 +847,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "die neuen Aufenthaltsdaten sind ungültig. Wählen Sie Abreise nach Anreise und prüfen Sie den Preis erneut.",
   saveErrorInvalidTabPayment:
-    "ein Tab-Prüfwert ist ungültig. Prüfen Sie Referenz, Betrag, Basisbetrag, Währung und alle Bestätigungen.",
+    "ein Tab-Prüfwert ist ungültig. Prüfen Sie Referenz, USD-Betrag und alle Bestätigungen.",
   saveErrorInvalidFlush:
     "die E-Mail-Warteschlange wurde abgelehnt. Aktualisieren Sie das Protokoll und versuchen Sie Jetzt senden einmal.",
   saveErrorServerInsert:
@@ -880,8 +876,7 @@ export const dashboardData = {
   deleteBlock: "Geschlossene Daten löschen",
   showItem: "Element anzeigen",
   hideItem: "Element ausblenden",
-  saveErrorBaseRate:
-    "der EGP-Anzeigekurs muss über null liegen, weil andere Währungen daraus berechnet werden. Geben Sie 1 oder einen anderen positiven Kurs ein.",
+  saveErrorBaseRate: "Preise und Zahlungen nur in USD.",
 };
 
 export const guestData = {
@@ -1035,7 +1030,7 @@ export const opsData = {
   addSeason: "Saison hinzufügen",
   from: "Von",
   until: "Bis",
-  pricePerNight: "Preis pro Nacht (EGP)",
+  pricePerNight: "Preis pro Nacht (USD)",
   seasonInvalid: "Saisons prüfen: Ende nach Start, Preis über null, keine Überschneidung.",
   priceRequired: "Bitte Preis pro Nacht über null eingeben.",
   configured: "Verbunden",
@@ -1064,7 +1059,7 @@ export const opsData = {
   tabArrivalDate: "Anreisedatum",
   tabEndDate: "Enddatum",
   tabDescription: "Beschreibung",
-  tabAmountDue: "Fälliger Betrag (EGP)",
+  tabAmountDue: "Fälliger Betrag (USD)",
   tabSiwaReference: "Siwa-Referenz",
   tabPaymentDeadline: "Zahlungsfrist",
   tabDeadlineUnset: "Wird durch Setzen auf Zahlung ausstehend festgelegt",
@@ -1072,12 +1067,12 @@ export const opsData = {
   tabCopy: "Kopieren",
   tabCheckPaid: "Tab-Dashboard zeigt Paid, nicht eingecheckt",
   tabCheckGuestDates: "Gast und Daten stimmen mit dieser Reservierung überein",
-  tabCheckAmount: "Betrag und Währung stimmen mit dem gesendeten Link überein",
+  tabCheckAmount: "USD-Betrag stimmt mit dem gesendeten Link überein",
   tabCheckDescription: "Beschreibung enthält die Siwa-Referenz",
   tabReference: "Tab-Referenz",
   tabAmount: "Tab-Betrag",
-  tabCurrency: "Währung",
-  tabEgpEquivalent: "Gegenwert in EGP",
+  tabCurrency: "Währung (nur USD)",
+  tabEgpEquivalent: "USD-Betrag",
   tabVerify: "Tab-Zahlung prüfen und bestätigen, wenn der fällige Betrag gedeckt ist",
   tabStaffNote:
     "Mitarbeiter können den Tab-Link vorbereiten und senden. Ein Admin trägt die geprüfte Zahlung ein.",
@@ -1093,7 +1088,7 @@ export const opsData = {
   tabStep2Body:
     "Erstellen Sie in Tab einen Advance-Booking-Link und fügen Sie jeden Wert in das passende Feld ein. Gleiche Stornobedingungen verwenden, Link spätestens zur Frist unten ablaufen lassen und dann an den Gast senden.",
   tabCurrencyWarning:
-    "Währungswarnung: Der fällige Betrag hier ist EGP. Ist das Tab-Feld USD, zuerst mit dem genehmigten Kurs umrechnen. Niemals die EGP-Zahl in ein USD-Feld einfügen.",
+    "Nur USD: Geben Sie den fälligen Betrag in Tab in USD ein. Nicht in eine andere Währung umrechnen.",
   tabCopyAll: "Alle Tab-Angaben kopieren",
   tabStep3Title: "Warten und in Tab prüfen",
   tabStep3Body:
@@ -1110,13 +1105,13 @@ export const opsData = {
   tabNeedDeadline: "Reservierung auf Zahlung ausstehend setzen, damit die Frist steht",
   tabNeedReference: "Tab-Referenz eingeben",
   tabNeedAmount: "genauen in Tab belasteten Betrag eingeben",
-  tabNeedEgpEquivalent: "EGP-Gegenwert der USD-Zahlung eingeben",
+  tabNeedEgpEquivalent: "USD-Betrag eingeben",
   tabNeedChecks: "jede Prüfung oben abschließen",
   tabNeedBusy: "aktuelles Speichern abwarten",
   tabReferenceHint: "Genaue Referenz aus dem bezahlten Tab-Datensatz, ohne Zusatzleerzeichen.",
-  tabAmountHint: "Genauer von Tab belasteter Betrag in gewählter Währung.",
-  tabCurrencyHint: "Währung, in der Tab belastet hat.",
-  tabEgpHint: "EGP-Wert, den diese Zahlung auf der Reservierung deckt. Für USD erforderlich.",
+  tabAmountHint: "Genauer von Tab belasteter USD-Betrag.",
+  tabCurrencyHint: "Zahlungen nur in USD.",
+  tabEgpHint: "USD-Wert, den diese Zahlung auf der Reservierung deckt.",
   tabCurrentStep: "Aktueller Schritt",
   tabCompletedStep: "Abgeschlossener Schritt",
   tabUpcomingStep: "Nächster Schritt",

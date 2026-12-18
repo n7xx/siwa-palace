@@ -33,8 +33,9 @@ const PRIVACY_EN: LegalCopy = {
         "Account details: your name and email address, and a securely hashed password if you register with email. Passwords are never stored in plain text.",
         "Google sign-in: if you choose it, Google shares your basic profile (name, email address, and profile picture if you have one) so we can create or sign in to your account. We do not receive your Google password.",
         "Reservations: guest name, email, phone, country or arrival details if you provide them, dates, guests, room and rate choice, price and terms shown at booking, status, and any special requests you write.",
-        "Payment records: amount, currency, status, payment deadline and the Tab payment reference if the hotel verifies an advance payment in Tab. Card details are not entered or stored on this website.",
+        "Payment records: USD amount, status, payment deadline and the Tab payment reference if the hotel verifies an advance payment in Tab. Card details are not entered or stored on this website.",
         "Messages: the name, email address, phone number if you provide one, subject, and text you send through the contact form.",
+
         "Technical and security data: IP address, browser information, and security logs, including the result of the Cloudflare Turnstile check that protects our forms from automated abuse.",
       ],
     },
@@ -50,7 +51,7 @@ const PRIVACY_EN: LegalCopy = {
     {
       heading: "Cookies and local storage",
       body: [
-        "We use a session cookie to keep you signed in. Language, currency and theme preferences, and limited booking lookup or draft details, may be stored locally in your browser so the site works as you set it. Clearing browser storage removes these local items.",
+        "We use a session cookie to keep you signed in. Language and theme preferences, and limited booking lookup or draft details, may be stored locally in your browser so the site works as you set it. Clearing browser storage removes these local items.",
       ],
     },
     {
@@ -95,8 +96,9 @@ const PRIVACY_AR: LegalCopy = {
         "بيانات الحساب: الاسم والبريد الإلكتروني، وكلمة مرور محفوظة بصورة مشفرة آمنة إذا سجلت بالبريد. لا تحفظ كلمات المرور أبدا كنص واضح.",
         "تسجيل الدخول بجوجل: إذا اخترته، تشارك جوجل بيانات ملفك الأساسية (الاسم والبريد الإلكتروني والصورة إن وجدت) حتى ننشئ حسابك أو نسجل دخولك. لا تصلنا كلمة مرور جوجل الخاصة بك.",
         "الحجوزات: اسم الضيف والبريد والهاتف وبيانات الدولة أو الوصول إذا أدخلتها، والتواريخ والضيوف واختيار الغرفة والسعر، والسعر والشروط المعروضة وقت الحجز، والحالة، وأي طلبات خاصة تكتبها.",
-        "سجلات الدفع: المبلغ والعملة والحالة ومهلة الدفع ومرجع دفع خارجي إذا تحقق الفندق من دفع مقدم. لا تدخل بيانات البطاقة أو تحفظ على هذا الموقع.",
+        "سجلات الدفع: المبلغ بالدولار الأمريكي والحالة ومهلة الدفع ومرجع دفع خارجي إذا تحقق الفندق من دفع مقدم. لا تدخل بيانات البطاقة أو تحفظ على هذا الموقع.",
         "الرسائل: الاسم والبريد الإلكتروني ورقم الهاتف إذا أدخلته والموضوع ونص الرسالة التي ترسلها من نموذج التواصل.",
+
         "البيانات التقنية والأمنية: عنوان IP ومعلومات المتصفح وسجلات الأمان، ومنها نتيجة فحص Cloudflare Turnstile الذي يحمي نماذجنا من الإساءة الآلية.",
       ],
     },
@@ -112,7 +114,7 @@ const PRIVACY_AR: LegalCopy = {
     {
       heading: "ملفات تعريف الارتباط والتخزين المحلي",
       body: [
-        "نستخدم ملف جلسة لإبقائك مسجل الدخول. وقد تحفظ تفضيلات اللغة والعملة والمظهر وبيانات محدودة للبحث عن حجز أو مسودة حجز محليا في متصفحك حتى يعمل الموقع كما ضبطته. ومسح تخزين المتصفح يزيل هذه العناصر المحلية.",
+        "نستخدم ملف جلسة لإبقائك مسجل الدخول. وقد تحفظ تفضيلات اللغة والمظهر وبيانات محدودة للبحث عن حجز أو مسودة حجز محليا في متصفحك حتى يعمل الموقع كما ضبطته. ومسح تخزين المتصفح يزيل هذه العناصر المحلية.",
       ],
     },
     {
@@ -153,13 +155,13 @@ const TERMS_EN: LegalCopy = {
       heading: "Reservations and confirmation",
       body: [
         "When you submit a reservation, the website saves it with a reference and status. Pending or Awaiting payment is not a confirmed stay, even if the dates are temporarily held in the booking system. A stay is confirmed only when the reservation status says Confirmed or the hotel confirms it directly to you.",
-        "Rooms, prices and terms shown during booking are the options currently published in the hotel booking system and may change for new reservations. The room, dates, price and cancellation and payment terms saved with your reservation are the details that apply to that reservation.",
+        "All prices and payments are in USD only. Rooms, prices and terms shown during booking are the options currently published in the hotel booking system and may change for new reservations. The room, dates, price and cancellation and payment terms saved with your reservation are the details that apply to that reservation.",
       ],
     },
     {
       heading: "Payment",
       body: [
-        "The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends a Tab Advance Booking payment link for your reservation and may set a deadline; pay on Tab before that deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
+        "All prices and payments are in USD only. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. Card details are not entered on this website. If advance payment is required, the hotel sends a Tab Advance Booking payment link for your reservation and may set a deadline; pay on Tab before that deadline; an unpaid Awaiting payment reservation may expire after that deadline. Only use a payment link received from the hotel for your reservation reference, and keep the payment receipt. The hotel updates the reservation after verifying the payment.",
       ],
     },
     {
@@ -208,13 +210,13 @@ const TERMS_AR: LegalCopy = {
       heading: "الحجوزات والتأكيد",
       body: [
         "عند إرسال حجز، يحفظه الموقع برقم مرجعي وحالة. حالة «قيد الانتظار» أو «بانتظار الدفع» ليست إقامة مؤكدة، حتى لو حجزت التواريخ مؤقتا في نظام الحجز. لا تؤكد الإقامة إلا عندما تظهر حالة الحجز «مؤكد» أو يؤكدها الفندق لك مباشرة.",
-        "الغرف والأسعار والشروط المعروضة أثناء الحجز هي الخيارات المنشورة حاليا في نظام حجز الفندق وقد تتغير للحجوزات الجديدة. والغرفة والتواريخ والسعر وشروط الإلغاء والدفع المحفوظة مع حجزك هي التفاصيل التي تسري على ذلك الحجز.",
+        "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. الغرف والأسعار والشروط المعروضة أثناء الحجز هي الخيارات المنشورة حاليا في نظام حجز الفندق وقد تتغير للحجوزات الجديدة. والغرفة والتواريخ والسعر وشروط الإلغاء والدفع المحفوظة مع حجزك هي التفاصيل التي تسري على ذلك الحجز.",
       ],
     },
     {
       heading: "الدفع",
       body: [
-        "يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق رابط دفع Tab Advance Booking خاصا بحجزك وقد يحدد مهلة، فادفع على Tab قبل تلك المهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
+        "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. يوضح السعر الذي تختاره ما إذا كان الدفع عند الوصول أو عربونا أو دفعا كاملا مقدما. لا تدخل بيانات البطاقة على هذا الموقع. وإذا كان الدفع المقدم مطلوبا، يرسل الفندق رابط دفع Tab Advance Booking خاصا بحجزك وقد يحدد مهلة، فادفع على Tab قبل تلك المهلة؛ وقد ينتهي حجز «بانتظار الدفع» غير المدفوع بعد تلك المهلة. استخدم فقط رابط دفع وصلك من الفندق لرقم مرجع حجزك واحتفظ بإيصال الدفع. ويحدث الفندق الحجز بعد التحقق من الدفع.",
       ],
     },
     {

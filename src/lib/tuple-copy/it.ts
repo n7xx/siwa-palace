@@ -275,8 +275,7 @@ export const siteData = {
   "stay.sleeps": "Ospiti",
   "stay.from": "Da",
   "stay.perNight": "a notte",
-  "stay.rateNote":
-    "Importi convertiti indicativi, tassi fissati dal proprietario, non in tempo reale.",
+  "stay.rateNote": "Tutti i prezzi e pagamenti sono solo in USD.",
   "stay.request": "Richiedi questa camera",
   "stay.details": "Vedi camera",
   "stay.amenities": "In camera",
@@ -358,7 +357,7 @@ export const siteData = {
     "Scegli date e ospiti, una camera e tariffa disponibili, poi invia i dati. Il sistema salva la prenotazione e mostra riferimento e stato. In attesa o In attesa di pagamento non è una conferma; Confermata significa soggiorno confermato.",
   "faq.q2": "Come pago?",
   "faq.a2":
-    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia un link di pagamento Tab Advance Booking per la tua prenotazione; paga su Tab entro la scadenza mostrata, usa solo un link ricevuto dall’hotel e conserva riferimento e ricevuta. La prenotazione è confermata solo dopo la verifica del pagamento in Tab da parte dell’hotel.",
+    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia un link di pagamento Tab Advance Booking per la tua prenotazione; paga su Tab entro la scadenza mostrata, usa solo un link ricevuto dall’hotel e conserva riferimento e ricevuta. La prenotazione è confermata solo dopo la verifica del pagamento in Tab da parte dell’hotel. Tutti i prezzi e pagamenti sono solo in USD.",
   "faq.q3": "Come vedo o cancello la prenotazione?",
   "faq.a3":
     "Apri Gestisci la prenotazione e inserisci riferimento ed email usati. Lì vedi stato e dettagli. La cancellazione è disponibile solo se quella pagina la offre per la tua prenotazione e alle condizioni mostrate.",
@@ -675,10 +674,8 @@ export const dashboardData = {
   saveErrorUrlInvalid:
     "inserisci un URL HTTPS completo, oppure lascia vuoto questo campo facoltativo.",
   saveErrorPercentRange: "inserisci una percentuale da 0 a 100.",
-  saveErrorRateZero:
-    "zero significa che questo tasso di visualizzazione non è configurato. Inserisci un tasso sopra zero, oppure lascia zero e salva le altre impostazioni.",
-  saveErrorRateInvalid:
-    "inserisci un tasso di visualizzazione pari o superiore a zero. Zero lascia questa valuta non configurata.",
+  saveErrorRateZero: "Prezzi e pagamenti sono solo in USD.",
+  saveErrorRateInvalid: "Prezzi e pagamenti sono solo in USD.",
   saveErrorTimeInvalid: "inserisci un orario valido.",
   saveErrorHoldRange: "inserisci un tempo di blocco da 1 a 1440 minuti.",
   saveErrorMoneyNegative: "inserisci un importo pari o superiore a zero.",
@@ -710,13 +707,13 @@ export const dashboardData = {
     "l’indirizzo o il modello di anteprima non è valido. Controlla l’indirizzo e riprova.",
   saveErrorOutboxNotFound: "questa riga del registro e-mail non esiste più. Aggiorna il registro.",
   saveErrorPaymentConversion:
-    "importo del pagamento, importo base e tasso di cambio non concordano. Correggi importo o tasso prima di salvare.",
+    "L’importo del pagamento USD non è valido. Correggilo prima di salvare.",
   saveErrorPaymentExceeds:
     "questo pagamento supera l’importo ancora dovuto. Riducilo al saldo rimanente.",
   saveErrorRefundExceeds:
     "questo rimborso supera il pagamento regolato disponibile. Riduci l’importo del rimborso.",
   saveErrorRefundSource:
-    "il rimborso non fa riferimento a un pagamento regolato nella stessa valuta. Scegli il pagamento regolato originale.",
+    "il rimborso non fa riferimento a un pagamento USD regolato. Scegli il pagamento regolato originale.",
   saveErrorPaymentImmutable:
     "i pagamenti registrati non possono essere modificati. Aggiungi invece un pagamento correttivo o un rimborso.",
   saveErrorPaymentTransition:
@@ -776,7 +773,6 @@ export const dashboardData = {
   saveFieldContactPhone: "Telefono di contatto",
   saveFieldCheckInTime: "Ora di check-in",
   saveFieldCheckOutTime: "Ora di check-out",
-  saveFieldDisplayRates: "Tassi di visualizzazione",
   saveFieldChildrenEnabled: "Bambini consentiti",
   saveFieldContactAddress: "Indirizzo di contatto",
   saveFieldMapUrl: "URL mappa",
@@ -841,7 +837,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "le nuove date non sono valide. Scegli partenza dopo arrivo e rivedi il prezzo.",
   saveErrorInvalidTabPayment:
-    "un valore di verifica Tab non è valido. Controlla riferimento, importo, importo base, valuta e tutte le caselle.",
+    "un valore di verifica Tab non è valido. Controlla riferimento, importo USD e tutte le caselle.",
   saveErrorInvalidFlush:
     "la richiesta di invio coda e-mail è stata rifiutata. Aggiorna il registro e prova Invia ora una volta.",
   saveErrorServerInsert:
@@ -869,8 +865,7 @@ export const dashboardData = {
   deleteBlock: "Elimina date chiuse",
   showItem: "Mostra elemento",
   hideItem: "Nascondi elemento",
-  saveErrorBaseRate:
-    "il tasso EGP deve essere sopra zero perché le altre valute sono calcolate da esso. Inserisci 1 o un altro tasso positivo.",
+  saveErrorBaseRate: "Prezzi e pagamenti sono solo in USD.",
 };
 
 export const guestData = {
@@ -1025,7 +1020,7 @@ export const opsData = {
   addSeason: "Aggiungi stagione",
   from: "Dal",
   until: "Al",
-  pricePerNight: "Prezzo a notte (EGP)",
+  pricePerNight: "Prezzo a notte (USD)",
   seasonInvalid:
     "Controlla le stagioni: fine dopo inizio, prezzo positivo, nessuna sovrapposizione.",
   priceRequired: "Inserisci un prezzo a notte positivo.",
@@ -1056,7 +1051,7 @@ export const opsData = {
   tabArrivalDate: "Data di arrivo",
   tabEndDate: "Data di fine",
   tabDescription: "Descrizione",
-  tabAmountDue: "Importo dovuto (EGP)",
+  tabAmountDue: "Importo dovuto (USD)",
   tabSiwaReference: "Riferimento Siwa",
   tabPaymentDeadline: "Scadenza pagamento",
   tabDeadlineUnset: "Impostata passando ad attesa di pagamento",
@@ -1064,12 +1059,12 @@ export const opsData = {
   tabCopy: "Copia",
   tabCheckPaid: "La dashboard Tab mostra Paid, non il check-in",
   tabCheckGuestDates: "Ospite e date corrispondono a questa prenotazione",
-  tabCheckAmount: "Importo e valuta corrispondono al link inviato",
+  tabCheckAmount: "L’importo USD corrisponde al link inviato",
   tabCheckDescription: "La descrizione contiene il riferimento Siwa",
   tabReference: "Riferimento Tab",
   tabAmount: "Importo Tab",
-  tabCurrency: "Valuta",
-  tabEgpEquivalent: "Equivalente in EGP",
+  tabCurrency: "Valuta (solo USD)",
+  tabEgpEquivalent: "Importo USD",
   tabVerify: "Verifica il pagamento Tab e conferma se il dovuto è coperto",
   tabStaffNote:
     "Lo staff può preparare e inviare il link Tab. Un amministratore registra il pagamento verificato.",
@@ -1084,7 +1079,7 @@ export const opsData = {
   tabStep2Body:
     "In Tab crea un link Advance Booking e incolla ogni valore nel campo corrispondente. Usa la stessa politica di cancellazione, fai scadere il link entro la scadenza sotto, poi invialo all’ospite.",
   tabCurrencyWarning:
-    "Attenzione valuta: il dovuto qui è in EGP. Se il campo Tab è USD, converti prima al tasso approvato. Non incollare mai il numero EGP in un campo USD.",
+    "Solo USD: inserisci in Tab l’importo dovuto in USD. Non convertirlo in un’altra valuta.",
   tabCopyAll: "Copia tutti i dati Tab",
   tabStep3Title: "Attendi, poi verifica in Tab",
   tabStep3Body:
@@ -1101,13 +1096,13 @@ export const opsData = {
   tabNeedDeadline: "passa la prenotazione ad attesa di pagamento per fissare la scadenza",
   tabNeedReference: "inserisci il riferimento Tab",
   tabNeedAmount: "inserisci l’importo esatto addebitato in Tab",
-  tabNeedEgpEquivalent: "inserisci l’equivalente EGP del pagamento USD",
+  tabNeedEgpEquivalent: "inserisci l’importo USD",
   tabNeedChecks: "completa ogni verifica sopra",
   tabNeedBusy: "attendi la fine del salvataggio in corso",
   tabReferenceHint: "Riferimento esatto del record Tab pagato, senza spazi aggiunti.",
-  tabAmountHint: "Importo esatto addebitato da Tab, nella valuta scelta.",
-  tabCurrencyHint: "Valuta addebitata da Tab.",
-  tabEgpHint: "Valore EGP coperto sulla prenotazione. Richiesto per USD.",
+  tabAmountHint: "Importo USD esatto addebitato da Tab.",
+  tabCurrencyHint: "I pagamenti sono solo in USD.",
+  tabEgpHint: "Valore USD coperto sulla prenotazione.",
   tabCurrentStep: "Passaggio attuale",
   tabCompletedStep: "Passaggio completato",
   tabUpcomingStep: "Passaggio successivo",

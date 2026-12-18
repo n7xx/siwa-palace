@@ -44,7 +44,7 @@ describe("room-level deposit percentage", () => {
   it("identifies only partial-deposit reservations for the deposits tab", () => {
     const base = {
       price: {
-        currency: "USD",
+        currency: "USD" as const,
         nightly: [],
         subtotalMinor: 10000,
         taxPercent: 0,

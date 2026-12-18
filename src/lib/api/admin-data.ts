@@ -26,7 +26,7 @@ import type {
   RatePlan,
   RoomCategory,
 } from "@/lib/booking/types";
-import type { Currency, GalleryItem, Settings, StoreData } from "@/lib/types";
+import type { GalleryItem, Settings, StoreData } from "@/lib/types";
 import {
   classifyPersistedMedia,
   normalizeLegacyMediaUrl,
@@ -147,12 +147,12 @@ export const mapApiPayment = (row: Row): PaymentRecord => ({
   reservationId: str(row, "reservation_id"),
   kind: row["kind"] === "refund" ? "refund" : "payment",
   amountMinor: num(row, "amount_minor"),
-  currency: str(row, "currency") || "EGP",
+  currency: "USD",
   status: (typeof row["status"] === "string"
     ? row["status"]
     : "succeeded") as PaymentRecord["status"],
   baseAmountMinor: num(row, "base_amount_minor"),
-  exchangeRate: num(row, "exchange_rate") || 1,
+  exchangeRate: 1,
   ...(typeof row["original_payment_id"] === "string" && row["original_payment_id"]
     ? { originalPaymentId: row["original_payment_id"] }
     : {}),
@@ -215,7 +215,7 @@ export async function fetchApiStaffBookingData(
     audit: audit.map(mapApiAudit),
     settings: settings
       ? {
-          baseCurrency: "EGP",
+          baseCurrency: "USD",
           taxPercent: num(settings, "tax_percent"),
           serviceFeeMinor: num(settings, "service_fee_minor"),
           holdMinutes: num(settings, "hold_minutes") || base.settings.holdMinutes,
@@ -406,11 +406,11 @@ export async function persistApiBookingDiff(
       reservationId: p.reservationId,
       kind: p.kind,
       amountMinor: p.amountMinor,
-      currency: p.currency,
+      currency: "USD",
       status: p.status,
       method: p.method,
       baseAmountMinor: p.baseAmountMinor ?? p.amountMinor,
-      exchangeRate: p.exchangeRate ?? 1,
+      exchangeRate: 1,
       ...(p.originalPaymentId ? { originalPaymentId: remapped(p.originalPaymentId) } : {}),
       note: p.note ?? "",
       ...(p.externalReference ? { externalReference: p.externalReference } : {}),
@@ -479,13 +479,6 @@ export async function fetchApiAdminSiteData(publicData: StoreData): Promise<Stor
   ]);
   const settings: Settings = { ...publicData.settings };
   if (siteSettings) {
-    const rates = isRecord(siteSettings["display_rates"]) ? siteSettings["display_rates"] : {};
-    settings.demoRates = {
-      ...settings.demoRates,
-      ...(Object.fromEntries(Object.entries(rates).map(([k, v]) => [k, Number(v) || 0])) as Partial<
-        Record<Currency, number>
-      >),
-    };
     settings.depositPercent = num(siteSettings, "deposit_percent");
     settings.childrenEnabled = siteSettings["children_enabled"] !== false;
     settings.maxOccupancyPerRoom = num(siteSettings, "max_occupancy_per_room") || 3;
@@ -602,7 +595,6 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
   for (const g of gallery.removed) await apiDeleteResource("gallery-items", g.id);
 
   const siteKeys: (keyof Settings)[] = [
-    "demoRates",
     "depositPercent",
     "childrenEnabled",
     "maxOccupancyPerRoom",
@@ -614,7 +606,6 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
     before.settings.contact.mapUrl !== after.settings.contact.mapUrl
   ) {
     await apiPatchSettings("site-settings", {
-      displayRates: after.settings.demoRates,
       depositPercent: after.settings.depositPercent,
       childrenEnabled: after.settings.childrenEnabled,
       maxOccupancyPerRoom: after.settings.maxOccupancyPerRoom,

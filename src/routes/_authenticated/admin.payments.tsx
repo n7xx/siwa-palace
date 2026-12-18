@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
 import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
-import { CURRENCIES } from "@/lib/currency";
 import { paymentBaseMinor } from "@/lib/booking/payment-currency";
 import { TabLedgerPanel } from "@/components/admin/TabLedgerPanel";
 import { tabLedgerCopy } from "@/lib/tab-ledger-copy";
@@ -37,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/admin/payments")({
   component: PaymentsPage,
 });
 function PaymentsPage() {
-  const { price, currency } = usePriceDisplay(true);
+  const { price, currency } = usePriceDisplay();
   const bc = useBc();
   const dc = useDashboardCopy();
   const { lang } = useI18n();
@@ -48,9 +47,8 @@ function PaymentsPage() {
   const [status, setStatus] = useState("");
   const finance = financeSummary(data);
   const cc = useCurrencyCopy();
-  const [currencyFilter, setCurrencyFilter] = useState("");
   const rows = [...data.payments]
-    .filter((p) => !currencyFilter || p.currency === currencyFilter)
+    .filter((p) => p.currency === "USD")
     .filter((p) => !kind || p.kind === kind)
     .filter((p) => !status || p.status === status)
     .filter((p) => {
@@ -68,8 +66,7 @@ function PaymentsPage() {
         "status",
         "amount_minor",
         "currency",
-        "base_egp_minor",
-        "exchange_rate",
+        "base_usd_minor",
         "original_payment_id",
         "method",
         "note",
@@ -82,7 +79,6 @@ function PaymentsPage() {
         p.amountMinor,
         p.currency,
         paymentBaseMinor(p),
-        p.exchangeRate ?? (p.currency === "EGP" ? 1 : ""),
         p.originalPaymentId ?? "",
         p.method,
         p.note ?? "",
@@ -182,19 +178,6 @@ function PaymentsPage() {
               </div>
               <select
                 className={inputCls + " w-auto"}
-                aria-label={cc("choose")}
-                value={currencyFilter}
-                onChange={(e) => setCurrencyFilter(e.target.value)}
-              >
-                <option value="">{bc("adm.res.all")}</option>
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={inputCls + " w-auto"}
                 aria-label={bc("adm.pay.kind")}
                 value={kind}
                 onChange={(e) => setKind(e.target.value)}
@@ -252,7 +235,7 @@ function PaymentsPage() {
                         <td>{formatDateTime(lang, p.createdAt, { dateStyle: "medium" })}</td>
                         <td className="text-end tabular-nums">
                           {p.kind === "refund" ? "−" : ""}
-                          {formatMinor(p.amountMinor, lang, p.currency)}
+                          {formatMinor(p.amountMinor, lang, "USD")}
                         </td>
                       </tr>
                     );

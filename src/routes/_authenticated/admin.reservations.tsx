@@ -9,7 +9,6 @@ import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
-import type { Currency } from "@/lib/types";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import {
@@ -35,8 +34,6 @@ import {
   type TabVerifyBlocker,
 } from "@/lib/booking/tab-semi-auto-ux";
 import { createRefundRecords } from "@/lib/booking/payment-currency";
-import { useStore } from "@/lib/store-context";
-import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { activityLabel, useDashboardCopy } from "@/lib/dashboard-copy";
 import {
@@ -111,7 +108,7 @@ const STATUSES: ReservationStatus[] = [
 
 function ReservationsPage() {
   const ui = useInterfaceCopy();
-  const { price } = usePriceDisplay(true);
+  const { price } = usePriceDisplay();
   const bc = useBc();
   const { lang } = useI18n();
   const { data, update } = useBooking();
@@ -153,7 +150,7 @@ function ReservationsPage() {
         "check_out",
         "nights",
         "rooms",
-        "total_egp_minor",
+        "total_usd_minor",
         "created_at",
       ],
       ...list.map((r) => [
@@ -433,16 +430,14 @@ function ReservationDetail({
   onClose: () => void;
   show: (m: string) => void;
 }) {
-  const { price } = usePriceDisplay(true);
+  const { price } = usePriceDisplay();
   const bc = useBc();
   const { lang } = useI18n();
   const { data, update } = useBooking();
-  const { data: site } = useStore();
   const cc = useCurrencyCopy();
   const role = useStaffRole();
   const dc = useDashboardCopy();
   const team = useTeam();
-  const [paymentCurrency, setPaymentCurrency] = useState<Currency>("EGP");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -461,8 +456,6 @@ function ReservationDetail({
   const [rsError, setRsError] = useState("");
   const [tabReference, setTabReference] = useState("");
   const [tabAmount, setTabAmount] = useState("");
-  const [tabBaseAmount, setTabBaseAmount] = useState("");
-  const [tabCurrency, setTabCurrency] = useState<"EGP" | "USD">("USD");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
   const [tabError, setTabError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -518,7 +511,6 @@ function ReservationDetail({
   const payments = data.payments.filter((p) => p.reservationId === res.id);
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
-  const rate = paymentCurrency === "EGP" ? 1 : site.settings.demoRates[paymentCurrency];
   const tabDueMinor = res.price.depositMinor > 0 ? res.price.depositMinor : res.price.totalMinor;
   const tabRemainingMinor = Math.max(0, tabDueMinor - financial.net);
   const tabDescription =
@@ -550,8 +542,6 @@ function ReservationDetail({
     paymentDueAt: res.paymentDueAt ?? null,
     reference: tabReference,
     amount: tabAmount,
-    currency: tabCurrency,
-    egpEquivalent: tabBaseAmount,
     checks: tabChecks,
     busy,
   });
@@ -559,15 +549,13 @@ function ReservationDetail({
     deadline: o("tabNeedDeadline"),
     reference: o("tabNeedReference"),
     amount: o("tabNeedAmount"),
-    egpEquivalent: o("tabNeedEgpEquivalent"),
     checks: o("tabNeedChecks"),
     busy: o("tabNeedBusy"),
   };
   const currentTabStep = tabCurrentStep({
     status: res.status,
     checks: tabChecks,
-    verificationStarted:
-      tabChecks.some(Boolean) || Boolean(tabReference.trim() || tabAmount || tabBaseAmount),
+    verificationStarted: tabChecks.some(Boolean) || Boolean(tabReference.trim() || tabAmount),
   });
   const tabStepTitles = [
     o("tabStep1Title"),
@@ -598,8 +586,7 @@ function ReservationDetail({
   const verifyTabPayment = async (e: FormEvent) => {
     e.preventDefault();
     const amountMinor = Math.round(Number(tabAmount) * 100);
-    const baseAmountMinor =
-      tabCurrency === "EGP" ? amountMinor : Math.round(Number(tabBaseAmount) * 100);
+    const baseAmountMinor = amountMinor;
     const tabLocal: Record<string, string> = {};
     const tabField = (path: string) =>
       clientSaveError(lang, "invalid_tab_payment", path, "tab-payment").fieldErrors[path]!;
@@ -640,9 +627,9 @@ function ReservationDetail({
       await apiVerifyTabPayment(res.id, {
         tabReference: tabReference.trim(),
         amountMinor,
-        currency: tabCurrency,
+        currency: "USD",
         baseAmountMinor,
-        exchangeRate: tabCurrency === "EGP" ? 1 : amountMinor / baseAmountMinor,
+        exchangeRate: 1,
         note: `Tab Advance Booking verified for ${res.reference}`,
       });
       await refresh();
@@ -709,13 +696,6 @@ function ReservationDetail({
         "amountMinor",
       ).fieldErrors["amountMinor"]!;
     }
-    if (!Number.isFinite(rate) || rate <= 0) {
-      paymentLocal["exchangeRate"] = clientSaveError(
-        lang,
-        "invalid_payment_conversion",
-        "exchangeRate",
-      ).fieldErrors["exchangeRate"]!;
-    }
     if (Object.keys(paymentLocal).length) {
       setFieldErrors((prev) => ({ ...prev, ...paymentLocal }));
       return;
@@ -725,9 +705,9 @@ function ReservationDetail({
       reservationId: res.id,
       kind: "payment",
       amountMinor,
-      currency: paymentCurrency,
-      baseAmountMinor: Math.max(1, Math.round(amountMinor / rate)),
-      exchangeRate: rate,
+      currency: "USD",
+      baseAmountMinor: amountMinor,
+      exchangeRate: 1,
       status: "succeeded",
       method,
       note: note.trim(),
@@ -742,7 +722,7 @@ function ReservationDetail({
     if (result.ok) {
       setAmount("");
       setNote("");
-      setFieldErrors((prev) => ({ ...prev, amountMinor: "", exchangeRate: "" }));
+      setFieldErrors((prev) => ({ ...prev, amountMinor: "" }));
       show(dc("saved"));
     } else if (Object.keys(result.error.fieldErrors).length) {
       setFieldErrors((prev) => ({ ...prev, ...result.error.fieldErrors }));
@@ -1237,44 +1217,6 @@ function ReservationDetail({
                       {o("tabAmountHint")}
                     </span>
                   </label>
-                  <label className="text-sm">
-                    {o("tabCurrency")}
-                    <select
-                      value={tabCurrency}
-                      onChange={(e) => setTabCurrency(e.target.value as "EGP" | "USD")}
-                      className={inputCls + " mt-1"}
-                    >
-                      <option value="USD">USD</option>
-                      <option value="EGP">EGP</option>
-                    </select>
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabCurrencyHint")}
-                    </span>
-                  </label>
-                  <label className="text-sm">
-                    {o("tabEgpEquivalent")}
-                    <input
-                      required={tabCurrency === "USD"}
-                      disabled={tabCurrency === "EGP"}
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      inputMode="decimal"
-                      dir="ltr"
-                      placeholder="0.00"
-                      value={tabCurrency === "EGP" ? tabAmount : tabBaseAmount}
-                      onChange={(e) => setTabBaseAmount(e.target.value)}
-                      className={inputCls + " mt-1 text-left tabular-nums"}
-                      aria-invalid={fieldErrors["baseAmountMinor"] ? true : undefined}
-                      aria-describedby={
-                        fieldErrors["baseAmountMinor"] ? "tab-base-error" : undefined
-                      }
-                    />
-                    <FieldError id="tab-base-error" message={fieldErrors["baseAmountMinor"]} />
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabEgpHint")}
-                    </span>
-                  </label>
                   <div
                     id="tab-verify-reasons"
                     className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
@@ -1364,7 +1306,7 @@ function ReservationDetail({
                 {p.externalReference ? ` · ${p.externalReference}` : ""}
                 {p.note ? ` · ${p.note}` : ""}
               </span>
-              <span>{formatMinor(p.amountMinor, lang, p.currency)}</span>
+              <span>{formatMinor(p.amountMinor, lang, "USD")}</span>
             </li>
           ))}
         </ul>
@@ -1377,7 +1319,7 @@ function ReservationDetail({
           {payable && (
             <>
               <label className="text-sm">
-                {dc("amount")}
+                {dc("amount")} (USD)
                 <input
                   type="number"
                   min="0.01"
@@ -1387,27 +1329,12 @@ function ReservationDetail({
                   disabled={!payable}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
+                  placeholder={(financial.outstanding / 100).toFixed(2)}
                   className={inputCls + " mt-1"}
                   aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
                   aria-describedby={fieldErrors["amountMinor"] ? "payment-amount-error" : undefined}
                 />
                 <FieldError id="payment-amount-error" message={fieldErrors["amountMinor"]} />
-              </label>
-              <label className="text-sm">
-                {cc("choose")}
-                <select
-                  value={paymentCurrency}
-                  disabled={!payable}
-                  onChange={(e) => setPaymentCurrency(e.target.value as Currency)}
-                  className={inputCls + " mt-1"}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
               </label>
               <label className="text-sm">
                 {dc("method")}
@@ -1432,16 +1359,8 @@ function ReservationDetail({
                   maxLength={500}
                   onChange={(e) => setNote(e.target.value)}
                   className={inputCls + " mt-1"}
-                  aria-invalid={fieldErrors["exchangeRate"] ? true : undefined}
-                  aria-describedby={fieldErrors["exchangeRate"] ? "payment-rate-error" : undefined}
                 />
-                <FieldError id="payment-rate-error" message={fieldErrors["exchangeRate"]} />
               </label>
-              {paymentCurrency !== "EGP" && (
-                <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">
-                  1 EGP = {rate || "—"} {paymentCurrency}
-                </p>
-              )}
             </>
           )}
           {!payable && (

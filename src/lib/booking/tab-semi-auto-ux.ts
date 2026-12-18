@@ -1,15 +1,12 @@
 import type { ReservationStatus } from "./types";
 
-export type TabVerifyBlocker =
-  "deadline" | "reference" | "amount" | "egpEquivalent" | "checks" | "busy";
+export type TabVerifyBlocker = "deadline" | "reference" | "amount" | "checks" | "busy";
 
 export interface TabVerifyInput {
   status: ReservationStatus;
   paymentDueAt: string | null;
   reference: string;
   amount: string;
-  currency: "EGP" | "USD";
-  egpEquivalent: string;
   checks: readonly boolean[];
   busy: boolean;
 }
@@ -29,9 +26,6 @@ export function tabVerifyBlockers(input: TabVerifyInput): TabVerifyBlocker[] {
   if (input.status !== "awaiting_payment" || !input.paymentDueAt) blockers.push("deadline");
   if (!input.reference.trim()) blockers.push("reference");
   if (!positiveMoney(input.amount)) blockers.push("amount");
-  if (input.currency === "USD" && !positiveMoney(input.egpEquivalent)) {
-    blockers.push("egpEquivalent");
-  }
   if (!input.checks.every(Boolean)) blockers.push("checks");
   if (input.busy) blockers.push("busy");
   return blockers;

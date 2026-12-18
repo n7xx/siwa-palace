@@ -154,13 +154,13 @@ export const dict: Record<string, string> = {
   "adm.rates.title": "Tariffe e politiche",
   "adm.rates.add": "Aggiungi tariffa",
   "adm.rates.name": "Nome tariffa",
-  "adm.rates.nightly": "Prezzo a notte (EGP)",
+  "adm.rates.nightly": "Prezzo a notte (USD)",
   "adm.rates.cancellation": "Cancellazione",
   "adm.rates.payment": "Pagamento",
   "adm.rates.depositPct": "Caparra %",
   "adm.rates.settings": "Impostazioni prenotazione",
   "adm.rates.tax": "Tassa %",
-  "adm.rates.fee": "Commissione servizio (EGP)",
+  "adm.rates.fee": "Commissione servizio (USD)",
   "adm.rates.hold": "Durata blocco (minuti)",
   "adm.rates.saved": "Impostazioni salvate.",
   "adm.pay.title": "Pagamenti",
@@ -189,8 +189,7 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "Saldi scoperti",
   "adm.dash.cancellations": "Cancellazioni",
   "adm.dash.byStatus": "Prenotazioni per stato",
-  "common.money.devNote":
-    "I prezzi convertiti usano i tassi di visualizzazione dell’hotel — non quotazioni in tempo reale.",
+  "common.money.devNote": "Tutti i prezzi e pagamenti sono solo in USD.",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -211,10 +210,10 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "Valuta di pagamento",
-  accounts: "Conti per valuta",
-  base: "Equivalente EGP · tassi fissati al pagamento",
-  rate: "Tasso di cambio demo",
+  choose: "USD",
+  accounts: "Conto USD",
+  base: "Solo USD",
+  rate: "Convertitore di valuta",
   receipt: "Ricevute di pagamento",
   invalid: "Pagamento non salvato. Riprova.",
 };

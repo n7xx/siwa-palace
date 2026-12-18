@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   convertCurrency,
-  estimateMinor,
   fetchExchangeRates,
   parseExchangeResponse,
   ratesExpired,
@@ -24,7 +23,6 @@ describe("Real indicative exchange rates", () => {
     expect(convertCurrency(1000, "GBP", "EGP", rates)).toBeCloseTo(70000);
     expect(convertCurrency(1000, "USD", "EUR", rates)).toBeCloseTo(55000 / 60);
     expect(convertCurrency(0, "USD", "EGP", rates)).toBe(0);
-    expect(estimateMinor(-100000, "USD", parseExchangeResponse(payload, now))).toBe(-5500000);
   });
   it("rejects invalid amounts, rates and provider responses", () => {
     expect(() => convertCurrency(-1, "USD", "EGP", rates)).toThrow();
@@ -57,6 +55,7 @@ describe("Real indicative exchange rates", () => {
       }),
     );
     expect((await fetchExchangeRates()).rates.USD).toBe(rates.USD);
+    expect(fetch).toHaveBeenCalledWith("/api/admin/exchange-rates", { signal: null });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
     await expect(fetchExchangeRates()).rejects.toThrow("unavailable");
   });

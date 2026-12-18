@@ -8,8 +8,6 @@ const base = {
   paymentDueAt: "2026-12-19T09:00:00.000Z",
   reference: "TAB-123",
   amount: "10.50",
-  currency: "USD" as const,
-  egpEquivalent: "570.00",
   checks: [true, true, true, true],
   busy: false,
 };
@@ -23,13 +21,11 @@ describe("Tab Semi Auto staff workflow", () => {
         paymentDueAt: null,
         reference: " ",
         amount: "",
-        egpEquivalent: "",
         checks: [true, false, false, false],
         busy: true,
       }),
-    ).toEqual(["deadline", "reference", "amount", "egpEquivalent", "checks", "busy"]);
+    ).toEqual(["deadline", "reference", "amount", "checks", "busy"]);
     expect(tabVerifyBlockers(base)).toEqual([]);
-    expect(tabVerifyBlockers({ ...base, currency: "EGP", egpEquivalent: "" })).toEqual([]);
   });
 
   it("moves focus through prepare, send, verify, and record steps", () => {
@@ -66,7 +62,7 @@ describe("Tab Semi Auto staff workflow", () => {
   it("has step explanations, currency warning, outcome, and blocker copy", () => {
     expect(opsData.tabStep1Body).toContain("not confirmed yet");
     expect(opsData.tabStep2Body).toContain("Advance Booking Link");
-    expect(opsData.tabCurrencyWarning).toContain("Never paste the EGP number into a USD field");
+    expect(opsData.tabCurrencyWarning).toContain("USD only");
     expect(opsData.tabStep3Body).toContain("not proof");
     expect(opsData.tabWhatHappensBody).toContain("cannot be recorded twice");
     expect(opsData.tabVerifyBlockedTitle).toContain("complete");

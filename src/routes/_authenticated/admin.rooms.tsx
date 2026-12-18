@@ -53,7 +53,7 @@ function newRoom(): Room {
     category: "double",
     capacity: 2,
     inventory: 1,
-    baseRateEGP: 0,
+    baseRateUSD: 0,
     depositPercent: 0,
     amenities: [],
     images: [],
@@ -140,8 +140,8 @@ function AdminRooms() {
     if (!Number.isInteger(editing.inventory) || editing.inventory < 0) {
       local["inventory"] = fieldError("inventory");
     }
-    if (!Number.isFinite(editing.baseRateEGP) || editing.baseRateEGP < 0) {
-      local["baseRateEGP"] = fieldError("baseRateEGP");
+    if (!Number.isFinite(editing.baseRateUSD) || editing.baseRateUSD < 0) {
+      local["baseRateUSD"] = fieldError("baseRateUSD");
     }
     if (
       !Number.isFinite(editing.depositPercent ?? 0) ||
@@ -320,7 +320,7 @@ function AdminRooms() {
                   <div className="rounded-lg bg-secondary/50 px-3 py-2">
                     <dt className="text-xs text-muted-foreground">{currency}</dt>
                     <dd dir="ltr" className="mt-0.5 text-start font-medium tabular-nums">
-                      {price(r.baseRateEGP * 100)}
+                      {price(r.baseRateUSD * 100)}
                     </dd>
                   </div>
                   <div className="rounded-lg bg-secondary/50 px-3 py-2">
@@ -441,7 +441,7 @@ function AdminRooms() {
                     <td className="px-3 py-3 text-center tabular-nums">{r.capacity}</td>
                     <td className="px-3 py-3 text-center tabular-nums">{r.inventory}</td>
                     <td dir="ltr" className="px-3 py-3 text-start tabular-nums">
-                      {price(r.baseRateEGP * 100)}
+                      {price(r.baseRateUSD * 100)}
                       {(r.depositPercent ?? 0) > 0 && (
                         <span className="mt-1 block text-xs font-medium text-copper">
                           {t("booking.deposit")}: {r.depositPercent}%
@@ -596,12 +596,12 @@ function AdminRooms() {
                   inputMode="decimal"
                   dir="ltr"
                   className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
-                  value={editing.baseRateEGP}
-                  onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
-                  aria-invalid={fieldErrors["baseRateEGP"] ? true : undefined}
-                  aria-describedby={fieldErrors["baseRateEGP"] ? "room-rate-error" : undefined}
+                  value={editing.baseRateUSD}
+                  onChange={(e) => setEditing({ ...editing, baseRateUSD: Number(e.target.value) })}
+                  aria-invalid={fieldErrors["baseRateUSD"] ? true : undefined}
+                  aria-describedby={fieldErrors["baseRateUSD"] ? "room-rate-error" : undefined}
                 />
-                <FieldError id="room-rate-error" message={fieldErrors["baseRateEGP"]} />
+                <FieldError id="room-rate-error" message={fieldErrors["baseRateUSD"]} />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
                 <span className="flex min-h-10 items-end leading-snug">

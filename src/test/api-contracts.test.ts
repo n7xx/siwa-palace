@@ -293,7 +293,6 @@ describe("public data mapping", () => {
           },
         ],
         settings: {
-          display_rates: { EGP: 1, USD: "0.02" },
           deposit_percent: "20",
           children_enabled: true,
           max_occupancy_per_room: 3,
@@ -312,7 +311,7 @@ describe("public data mapping", () => {
     expect(site.faqs[0]?.status).toBe("published");
     expect(site.gallery[0]?.isPlaceholder).toBe(true);
     expect(site.gallery[0]?.caption.en).not.toBe("Hotel photographs");
-    expect(site.settings.demoRates.USD).toBe(0.02);
+    expect(site.settings).not.toHaveProperty("demoRates");
     expect(site.settings.depositPercent).toBe(20);
     // Not in the contract: stays empty rather than invented.
     expect(site.settings.contact.email).toBe("");
@@ -343,7 +342,7 @@ describe("public data mapping", () => {
                   reservation_id: "res1",
                   kind: "payment",
                   amount_minor: 100000,
-                  currency: "EGP",
+                  currency: "USD" as const,
                   status: "succeeded",
                   base_amount_minor: 100000,
                   exchange_rate: 1,
@@ -446,7 +445,7 @@ describe("public data mapping", () => {
                           guest_requests: "",
                           guest_user_id: "u1",
                           status: "confirmed",
-                          price: { currency: "EGP", totalMinor: 300000 },
+                          price: { currency: "USD" as const, totalMinor: 300000 },
                           rate_plan_snapshot: {
                             name: { en: "Flexible" },
                             cancellation: "flexible",
@@ -487,7 +486,7 @@ describe("public data mapping", () => {
         adults: 2,
         children: 0,
         status: "confirmed",
-        price: { currency: "EGP", totalMinor: 300000 },
+        price: { currency: "USD" as const, totalMinor: 300000 },
         rate_plan_snapshot: {
           name: { en: "Flexible" },
           cancellation: "non_refundable",
@@ -575,7 +574,7 @@ describe("booking contracts", () => {
           guest_name: "Guest",
           guest_email: "g@example.com",
           status: "confirmed",
-          price: { currency: "EGP", totalMinor: 300000, depositMinor: 0 },
+          price: { currency: "USD" as const, totalMinor: 300000, depositMinor: 0 },
           rate_plan_snapshot: {
             name: { en: "Flexible" },
             cancellation: "flexible",
@@ -591,7 +590,7 @@ describe("booking contracts", () => {
             reservation_id: "res1",
             kind: "payment",
             amount_minor: "100000",
-            currency: "EGP",
+            currency: "USD" as const,
             status: "succeeded",
             method: "cash",
             base_amount_minor: "100000",
@@ -734,7 +733,7 @@ describe("admin diff persistence", () => {
       },
       status: "pending" as const,
       price: {
-        currency: "EGP",
+        currency: "USD" as const,
         nightly: [],
         subtotalMinor: 0,
         taxPercent: 0,
@@ -878,7 +877,7 @@ describe("reschedule and guest-edit diff persistence", () => {
       },
       status: "confirmed" as const,
       price: {
-        currency: "EGP",
+        currency: "USD" as const,
         nightly: [],
         subtotalMinor: 0,
         taxPercent: 0,

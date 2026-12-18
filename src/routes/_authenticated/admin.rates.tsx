@@ -478,21 +478,21 @@ function PlanModal({
   const { data } = useBooking();
   const o = useOpsCopy();
   const [p, setP] = useState(plan);
-  const [egp, setEgp] = useState(plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "");
-  const [seasons, setSeasons] = useState<{ start: string; end: string; egp: string }[]>(
+  const [usd, setUsd] = useState(plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "");
+  const [seasons, setSeasons] = useState<{ start: string; end: string; usd: string }[]>(
     (plan.seasonalRates ?? []).map((x) => ({
       start: x.start,
       end: x.end,
-      egp: String(x.nightlyRateMinor / 100),
+      usd: String(x.nightlyRateMinor / 100),
     })),
   );
-  const base = Number(egp);
+  const base = Number(usd);
   const min = p.minNights ?? 1,
     max = p.maxNights ?? 60;
   const parsedSeasons: SeasonalRate[] = seasons.map((x) => ({
     start: x.start,
     end: x.end,
-    nightlyRateMinor: Math.round(Number(x.egp) * 100),
+    nightlyRateMinor: Math.round(Number(x.usd) * 100),
   }));
   const seasonsOk = parsedSeasons.every(
     (x, i) =>
@@ -584,8 +584,8 @@ function PlanModal({
             required
             dir="ltr"
             className={inputCls + " text-left tabular-nums"}
-            value={egp}
-            onChange={(e) => setEgp(e.target.value)}
+            value={usd}
+            onChange={(e) => setUsd(e.target.value)}
             aria-invalid={errors["nightlyRateMinor"] ? true : undefined}
             aria-describedby={errors["nightlyRateMinor"] ? "plan-nightly-error" : undefined}
           />
@@ -720,9 +720,9 @@ function PlanModal({
                   inputMode="decimal"
                   dir="ltr"
                   className={inputCls + " text-left tabular-nums"}
-                  value={x.egp}
+                  value={x.usd}
                   onChange={(e) =>
-                    setSeasons(seasons.map((y, j) => (j === i ? { ...y, egp: e.target.value } : y)))
+                    setSeasons(seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)))
                   }
                 />
               </label>
@@ -741,7 +741,7 @@ function PlanModal({
             variant="ghost"
             className={btnOutline + " mt-3"}
             disabled={seasons.length >= 50}
-            onClick={() => setSeasons([...seasons, { start: "", end: "", egp: "" }])}
+            onClick={() => setSeasons([...seasons, { start: "", end: "", usd: "" }])}
           >
             {o("addSeason")}
           </Button>

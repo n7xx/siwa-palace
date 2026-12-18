@@ -44,7 +44,7 @@ const tabPaymentSchema = z
   .object({
     tabReference: z.string().trim().min(1).max(128),
     amountMinor: z.number().int().positive().max(100_000_000),
-    currency: z.enum(["EGP", "USD"]),
+    currency: z.literal("USD"),
     baseAmountMinor: z.number().int().positive().max(1_000_000_000),
     exchangeRate: z.number().positive().max(1_000_000),
     note: z.string().trim().max(500).optional(),
@@ -668,7 +668,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           rooms: row.rooms,
           status: next,
           totalMinor: row.price?.totalMinor ?? null,
-          currency: row.price?.currency ?? "EGP",
+          currency: "USD",
           source: row.source,
         });
       }
@@ -689,13 +689,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const parsed = tabPaymentSchema.safeParse(req.body ?? {});
     if (!parsed.success) return deny(reply, 400, "invalid_tab_payment");
     const data = parsed.data;
-    if (
-      (data.currency === "EGP" &&
-        (data.baseAmountMinor !== data.amountMinor || data.exchangeRate !== 1)) ||
-      (data.currency === "USD" &&
-        Math.abs(data.amountMinor / data.exchangeRate - data.baseAmountMinor) >
-          Math.max(2, data.baseAmountMinor * 0.01))
-    ) {
+    if (data.baseAmountMinor !== data.amountMinor || data.exchangeRate !== 1) {
       return deny(reply, 400, "invalid_payment_conversion");
     }
     const externalReference = `TAB:${data.tabReference}`;
@@ -880,7 +874,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         rooms: row.rooms,
         status: nextStatus,
         totalMinor: row.price?.totalMinor ?? null,
-        currency: row.price?.currency ?? "EGP",
+        currency: "USD",
         source: row.source,
         language: row.guest_language,
         price: row.price,

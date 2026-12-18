@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 
 export function RoomCard({ room }: { room: Room }) {
   const ui = useInterfaceCopy();
-  const { lang, currency } = useI18n();
+  const { lang } = useI18n();
   const c = useCopy();
   const bc = useBc();
   const { data } = useStore();
@@ -70,12 +70,10 @@ export function RoomCard({ room }: { room: Room }) {
           </div>
         )}
         <div className="mt-auto pt-6">
-          {room.baseRateEGP > 0 ? (
+          {room.baseRateUSD > 0 ? (
             <p className="mb-4 text-sm">
               {c("stay.from")}{" "}
-              <span className="font-display text-2xl">
-                {formatMoney(room.baseRateEGP, currency, data.settings.demoRates, lang)}
-              </span>{" "}
+              <span className="font-display text-2xl">{formatMoney(room.baseRateUSD, lang)}</span>{" "}
               {c("stay.perNight")}
             </p>
           ) : (
