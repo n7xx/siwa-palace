@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Download, Search } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { financeSummary } from "@/lib/booking/finance";
@@ -221,7 +222,7 @@ function PaymentsPage() {
                         {dc(paymentStatusKey(p.status))}
                       </span>
                     </td>
-                    <td>{new Date(p.createdAt).toLocaleDateString(lang)}</td>
+                    <td>{formatDateTime(lang, p.createdAt, { dateStyle: "medium" })}</td>
                     <td className="text-end tabular-nums">
                       {p.kind === "refund" ? "−" : ""}
                       {formatMinor(p.amountMinor, lang, p.currency)}

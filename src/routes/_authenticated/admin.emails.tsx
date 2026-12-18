@@ -1,11 +1,20 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { inputCls, btnOutline, btnPrimary, useToast, Toast } from "@/components/admin/AdminUI";
+import {
+  AdminDataGate,
+  inputCls,
+  btnOutline,
+  btnPrimary,
+  useToast,
+  Toast,
+} from "@/components/admin/AdminUI";
 import { useOpsCopy, type OpsKey } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   apiFlushEmailOutbox,
   apiGetSettings,
@@ -105,16 +114,17 @@ function EmailsPage() {
       }));
     },
   });
-  const [form, setForm] = useState<Settings | null>(null);
+  // Dirty-aware sync: notification-settings realtime refetches must not
+  // erase sender/reply-to edits in progress.
+  const [form, setForm, , markClean] = useSyncedForm<Settings | null>(settingsQ.data ?? null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [previewTo, setPreviewTo] = useState("");
-  useEffect(() => {
-    if (settingsQ.data) setForm(settingsQ.data);
-  }, [settingsQ.data]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form) return;
+    if (!form || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await apiPatchSettings("notification-settings", {
@@ -128,11 +138,13 @@ function EmailsPage() {
         replyTo: form.reply_to.trim(),
         staffAlertEmail: form.staff_alert_email.trim(),
       });
+      markClean();
       show(o("saved"));
       await qc.invalidateQueries({ queryKey: ["notification-settings"] });
     } catch {
       show(o("failedSave"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -159,6 +171,8 @@ function EmailsPage() {
         </p>
       )}
 
+      {settingsQ.isLoading && <AdminDataGate state="loading" />}
+      {settingsQ.isError && <AdminDataGate state="error" onRetry={() => settingsQ.refetch()} />}
       {form && (
         <form
           onSubmit={(e) => void save(e)}
@@ -229,29 +243,26 @@ function EmailsPage() {
         className="mt-6 rounded-md border border-border bg-card p-5"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busyRef.current) return;
+          busyRef.current = true;
           setBusy(true);
           try {
             await apiSendEmailPreview(previewTo.trim());
-            show(lang === "ar" ? "تم إرسال معاينة الإيميل" : "Email preview sent");
+            show(o("emailPreviewSent"));
             await after();
           } catch {
             show(o("failedSave"));
           } finally {
+            busyRef.current = false;
             setBusy(false);
           }
         }}
       >
-        <h2 className="text-base font-semibold">
-          {lang === "ar" ? "معاينة تصميم الإيميل" : "Email design preview"}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {lang === "ar"
-            ? "ابعت نموذج تأكيد حجز بالهوية الجديدة لأي إيميل تختاره. البيانات تجريبية ومكتوب عليها Preview."
-            : "Send a branded confirmed-stay sample to an email you choose. Sample data only, clearly marked Preview."}
-        </p>
+        <h2 className="text-base font-semibold">{o("emailPreviewTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{o("emailPreviewHint")}</p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-64 flex-1 text-sm">
-            {lang === "ar" ? "إيميل المعاينة" : "Preview email"}
+            {o("emailPreviewAddress")}
             <input
               type="email"
               required
@@ -268,7 +279,7 @@ function EmailsPage() {
             disabled={busy || !previewTo.trim()}
             className={btnPrimary}
           >
-            {lang === "ar" ? "ابعت المعاينة" : "Send preview"}
+            {o("emailPreviewSend")}
           </Button>
         </div>
       </form>
@@ -280,12 +291,15 @@ function EmailsPage() {
           className={btnOutline}
           disabled={busy}
           onClick={async () => {
+            if (busyRef.current) return;
+            busyRef.current = true;
             setBusy(true);
             try {
               await apiFlushEmailOutbox();
             } catch {
               show(o("failedSave"));
             }
+            busyRef.current = false;
             setBusy(false);
             await after();
           }}
@@ -293,11 +307,8 @@ function EmailsPage() {
           {o("sendNow")}
         </Button>
       </div>
-      {log.isError && (
-        <p role="alert" className="mt-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
-          {o("failedSave")}
-        </p>
-      )}
+      {log.isLoading && <AdminDataGate state="loading" />}
+      {log.isError && <AdminDataGate state="error" onRetry={() => log.refetch()} />}
       {log.isSuccess && log.data.length === 0 && (
         <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           {o("noEmails")}
@@ -322,7 +333,7 @@ function EmailsPage() {
                     {kindLabel(r.kind)}
                     <span className="block font-mono text-xs text-muted-foreground">
                       {(r.payload as { reference?: string })?.reference ?? ""} ·{" "}
-                      {new Date(r.created_at).toLocaleString(lang)}
+                      {formatDateTime(lang, r.created_at)}
                     </span>
                   </td>
                   <td className="px-3 py-2 break-all">{r.to_email}</td>
@@ -332,17 +343,24 @@ function EmailsPage() {
                       <span className="block text-xs text-muted-foreground">{r.last_error}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">{r.attempts}</td>
+                  <td className="px-3 py-2">{formatNumber(lang, r.attempts)}</td>
                   <td className="px-3 py-2 text-end">
                     {(r.status === "failed" || r.status === "skipped") && (
                       <Button
                         variant="ghost"
                         className={btnOutline}
+                        disabled={busy}
                         onClick={async () => {
+                          if (busyRef.current) return;
+                          busyRef.current = true;
+                          setBusy(true);
                           try {
                             await apiRetryEmailOutbox(r.id);
                           } catch {
                             show(o("failedSave"));
+                          } finally {
+                            busyRef.current = false;
+                            setBusy(false);
                           }
                           await after();
                         }}

@@ -2,6 +2,7 @@ import { bookingVisibilityIssues, closedUntil } from "@/lib/booking/engine";
 import { useBooking } from "@/lib/booking/db";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/locales";
 
 /** Tells the owner whether a room type appears on the public booking page, and what is missing if not. */
 export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
@@ -25,7 +26,7 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
   }
   const reopens = closedUntil(data, categoryId);
   if (reopens) {
-    const date = new Date(`${reopens}T00:00:00Z`).toLocaleDateString(lang, {
+    const date = formatDateTime(lang, `${reopens}T00:00:00Z`, {
       timeZone: "UTC",
       day: "numeric",
       month: "short",

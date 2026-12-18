@@ -14,15 +14,21 @@ export const COPY = englishSiteData;
 export type CopyKey = keyof typeof COPY;
 
 export function copyFor(lang: SiteLang, key: CopyKey): string {
-  return localize(lang, (base) => {
-    const text = tupleText(base, "siteData", key) || "";
-    return base === "ru"
-      ? text
-          .replaceAll("Siwa Palace Ecolodges Houses", "Экологичный отель Сива Палас")
-          .replaceAll("Siwa Palace", "Сива Палас")
-          .replaceAll("XIII", "13")
-      : text;
-  });
+  // Editorial copy never substitutes English for a missing translation;
+  // callers provide a localized generic fallback where one is required.
+  return localize(
+    lang,
+    (base) => {
+      const text = tupleText(base, "siteData", key) || "";
+      return base === "ru"
+        ? text
+            .replaceAll("Siwa Palace Ecolodges Houses", "Экологичный отель Сива Палас")
+            .replaceAll("Siwa Palace", "Сива Палас")
+            .replaceAll("XIII", "13")
+        : text;
+    },
+    false,
+  );
 }
 
 export function useCopy() {

@@ -58,10 +58,16 @@ export async function loadExtraLang(lang: ExtraLang): Promise<void> {
   dicts[lang] = load ? (await load()).default : {};
 }
 
-/** Translate English interface text into an extra language; never falls back to English. */
+/**
+ * Translate English interface text into an extra language. A missing or
+ * blank machine translation falls back to the English source text so the
+ * interface is never blank; owner-entered content still goes through
+ * pick() in i18n.tsx, which never substitutes another language.
+ */
 export function tx(lang: ExtraLang, english: string): string {
-  if (!english) return "";
-  return dicts[lang]?.[english] ?? "";
+  if (!english?.trim()) return english ?? "";
+  const translated = dicts[lang]?.[english];
+  return translated?.trim() ? translated : english;
 }
 
 /** Map a site language to the English source column used by the hand-written catalogs. */
@@ -69,9 +75,19 @@ export function baseOf(lang: SiteLang): Lang {
   return isExtraLang(lang) ? "en" : lang;
 }
 
-/** Wrap a base-language lookup so extra languages translate the English result. */
-export function localize(lang: SiteLang, lookup: (base: Lang) => string): string {
-  return isExtraLang(lang) ? tx(lang, lookup("en")) : lookup(lang);
+/**
+ * Wrap a base-language lookup so extra languages translate the English
+ * result. Missing or blank copy in any language falls back to the English
+ * source text, so dashboard and interface labels are never blank.
+ */
+export function localize(lang: SiteLang, lookup: (base: Lang) => string, fallback = true): string {
+  if (isExtraLang(lang)) {
+    const english = lookup("en");
+    if (!fallback) return dicts[lang]?.[english]?.trim() ? dicts[lang][english] : "";
+    return tx(lang, english);
+  }
+  const text = lookup(lang);
+  return text?.trim() || !fallback ? text : lookup("en");
 }
 
 const INTL: Record<Lang, string> = {
@@ -85,4 +101,43 @@ const INTL: Record<Lang, string> = {
 };
 export function intlLocale(lang: SiteLang): string {
   return isExtraLang(lang) ? EXTRA_LANGUAGES.find((l) => l.code === lang)!.intl : INTL[lang];
+}
+
+/** Locale-aware number for counts and amounts shown in the dashboard. */
+export function formatNumber(
+  lang: SiteLang,
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return new Intl.NumberFormat(intlLocale(lang), options).format(value);
+}
+
+/** Locale-aware date/time for dashboard timestamps and deadlines. */
+export function formatDateTime(
+  lang: SiteLang,
+  value: Date | string | number,
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), options).format(new Date(value));
+}
+
+export type PluralCategory = Intl.LDMLPluralRule;
+export type PluralForms = Partial<Record<PluralCategory, string>> & { other: string };
+
+/** CLDR plural category for a count in the active site language. */
+export function pluralCategory(lang: SiteLang, count: number): PluralCategory {
+  return new Intl.PluralRules(intlLocale(lang)).select(count);
+}
+
+/**
+ * Pick the plural form for a count (one/few/many/two/zero), falling back
+ * to the "other" form when a language does not distinguish that category.
+ */
+export function selectPlural(lang: SiteLang, count: number, forms: PluralForms): string {
+  return forms[pluralCategory(lang, count)]?.trim() || forms.other;
+}
+
+/** "3 nights" style count label: localized number plus plural form. */
+export function formatCount(lang: SiteLang, count: number, forms: PluralForms): string {
+  return `${formatNumber(lang, count)} ${selectPlural(lang, count, forms)}`;
 }

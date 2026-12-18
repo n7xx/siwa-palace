@@ -252,6 +252,13 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
 
   app.setNotFoundHandler((_req, reply) => deny(reply, 404, "not_found"));
   app.setErrorHandler((error, req, reply) => {
+    // Defense in depth: a malformed uuid/boolean reaching a PostgreSQL
+    // cast is a client error, never a 500. Routes validate first; this
+    // covers any path that still slips through.
+    if ((error as { code?: string }).code === "22P02") {
+      req.log.warn({ code: "22P02" }, "invalid input syntax");
+      return deny(reply, 400, "invalid_input");
+    }
     const status = (error as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
       // Client errors are expected traffic: warn without a stack, and

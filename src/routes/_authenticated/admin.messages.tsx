@@ -1,12 +1,20 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, btnOutline, btnDanger, useToast, Toast } from "@/components/admin/AdminUI";
+import {
+  AdminDataGate,
+  ConfirmDialog,
+  btnOutline,
+  btnDanger,
+  useToast,
+  Toast,
+} from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/locales";
 import {
   apiDeleteContactMessage,
   apiListAllContactMessages,
@@ -42,6 +50,8 @@ function MessagesPage() {
   const [filter, setFilter] = useState<Status | "">("new");
   const [open, setOpen] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const q = useQuery({
     queryKey: ["contact-messages"],
     // Contact messages are an independent-backend surface: the legacy
@@ -63,26 +73,33 @@ function MessagesPage() {
       ),
     [q.data],
   );
-  const setStatus = async (id: string, status: Status) => {
+  const guarded = async (fn: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
+      await fn();
+    } catch {
+      show(o("failedSave"));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+  const setStatus = (id: string, status: Status) =>
+    guarded(async () => {
       await apiSetContactMessageStatus(id, status);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
-    } catch {
-      show(o("failedSave"));
-    }
-  };
-  const remove = async (id: string) => {
-    setConfirmDelete(null);
-    try {
+    });
+  const remove = (id: string) =>
+    guarded(async () => {
       await apiDeleteContactMessage(id);
+      setConfirmDelete(null);
       setOpen(null);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
-    } catch {
-      show(o("failedSave"));
-    }
-  };
+    });
   const expand = (id: string, status: string) => {
     setOpen(open === id ? null : id);
     if (status === "new") void setStatus(id, "read");
@@ -105,11 +122,8 @@ function MessagesPage() {
           </Button>
         ))}
       </div>
-      {q.isError && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {o("failedSave")}
-        </p>
-      )}
+      {q.isLoading && <AdminDataGate state="loading" />}
+      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
       {q.isSuccess && list.length === 0 && (
         <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {o("noMessages")}
@@ -133,7 +147,7 @@ function MessagesPage() {
                 </span>
               </span>
               <span className="text-xs text-muted-foreground">
-                {new Date(m.created_at).toLocaleString(lang)} · {o(`msg_${m.status as Status}`)}
+                {formatDateTime(lang, m.created_at)} · {o(`msg_${m.status as Status}`)}
               </span>
             </button>
             {open === m.id && (
@@ -200,6 +214,7 @@ function MessagesPage() {
       {confirmDelete && (
         <ConfirmDialog
           message={o("confirmDelete")}
+          busy={busy}
           onConfirm={() => void remove(confirmDelete)}
           onCancel={() => setConfirmDelete(null)}
         />
