@@ -70,6 +70,7 @@ export const dict: Record<string, string> = {
   "bk.review.total": "Итого",
   "bk.review.deposit": "К оплате сейчас (депозит)",
   "bk.review.balance": "Остаток на месте",
+  "bk.review.dueNowFull": "К оплате сейчас (вся сумма)",
   "bk.review.terms": "Условия отмены и оплаты",
   "bk.review.confirm": "Создать бронирование",
   "bk.review.devNote": "Цены рассчитывает система отеля и фиксирует при отправке запроса.",

@@ -68,6 +68,7 @@ export const dict: Record<string, string> = {
   "bk.review.total": "الإجمالي",
   "bk.review.deposit": "المستحق الآن (العربون)",
   "bk.review.balance": "الرصيد في الموقع",
+  "bk.review.dueNowFull": "المستحق الآن (المبلغ كله)",
   "bk.review.terms": "شروط الإلغاء والدفع",
   "bk.review.confirm": "إنشاء الحجز",
   "bk.review.devNote": "الأسعار بيحسبها نظام حجز الفندق وبتتثبت لما تبعت الطلب.",
