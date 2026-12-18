@@ -16,11 +16,6 @@ import { ArrowUpRight, Leaf, Waves, Mountain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { useInterfaceCopy } from "@/lib/interface-copy";
-import {
-  PropertyFacilities,
-  PropertyPolicies,
-  PropertyFactsBar,
-} from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -47,7 +42,13 @@ function AboutPage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data } = useStore();
-  const blocks = data.content.filter((b) => b.key.startsWith("about.") && b.status === "published");
+  const blocks = data.content.filter(
+    (b) =>
+      b.key.startsWith("about.") &&
+      !b.key.startsWith("about.listing") &&
+      !b.id.startsWith("listing-") &&
+      b.status === "published",
+  );
   const story = resolveMedia(data, MEDIA_SLOTS.aboutStory);
 
   return (
@@ -55,14 +56,13 @@ function AboutPage() {
       <PageIntro
         eyebrow={l("name")}
         title={c("about.title")}
-        lead={l("distance")}
+        lead={c("about.lead")}
         image={{
           src: story?.url ?? DEST.shali.src,
           srcSet: story ? undefined : DEST.shali.srcSet,
           alt: story ? importedText(story.caption, lang) : c("img.shali"),
         }}
       />
-      <PropertyFactsBar />
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
         {story ? l("photos") : c("gal.illustrative")}
       </p>
@@ -95,8 +95,6 @@ function AboutPage() {
           ))}
         </div>
       </section>
-      <PropertyFacilities />
-      <PropertyPolicies />
       <section className="border-y border-border">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-3 lg:px-8">
           {(["1", "2", "3"] as const).map((n, i) => (

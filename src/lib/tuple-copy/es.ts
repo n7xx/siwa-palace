@@ -355,7 +355,7 @@ export const siteData = {
     "Elige fechas y huéspedes, una habitación y tarifa disponibles, y envía tus datos. El sistema guarda la reserva y muestra referencia y estado. Pendiente o Esperando pago no es confirmación; Confirmada significa estancia confirmada.",
   "faq.q2": "¿Cómo pago?",
   "faq.a2":
-    "No introduces datos de tarjeta en esta web. La tarifa elegida indica pago en el alojamiento, depósito o pago anticipado total. Si se requiere pago anticipado, el hotel envía instrucciones o un enlace; usa solo un enlace recibido del hotel y guarda tu referencia. El estado se actualiza tras verificar el hotel el pago.",
+    "No introduces datos de tarjeta en esta web. La tarifa elegida indica pago en el alojamiento, depósito o pago anticipado total. Si se requiere pago anticipado, el hotel envía un enlace de pago Tab Advance Booking para tu reserva; paga en Tab antes del plazo mostrado, usa solo un enlace recibido del hotel y guarda tu referencia y recibo. La reserva se confirma solo después de que el hotel verifique el pago en Tab.",
   "faq.q3": "¿Cómo veo o cancelo mi reserva?",
   "faq.a3":
     "Abre Gestionar tu reserva e introduce la referencia y el correo usados. Allí verás estado y detalles. La cancelación solo está disponible si esa página la ofrece para tu reserva y según las condiciones mostradas.",

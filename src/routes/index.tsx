@@ -27,12 +27,7 @@ import {
   Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  PropertyOverview,
-  PropertyFacilities,
-  PropertyPolicies,
-  ListedRoomCard,
-} from "@/components/BookingProperty";
+import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 
@@ -41,15 +36,15 @@ export const Route = createFileRoute("/")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/").meta,
-      { title: "Siwa Palace Lodge — Hotel, Rooms & Pool in Siwa Oasis" },
+      { title: "Siwa Palace Lodge — Hotel and Rooms in Siwa Oasis" },
       {
         name: "description",
         content:
-          "Explore Siwa Palace Lodge's double and triple rooms, outdoor pool, hot spring bath, facilities and stay policies in Siwa Oasis.",
+          "See the rooms, prices and availability currently published by Siwa Palace Lodge in Siwa Oasis, and follow your reservation status after booking.",
       },
       ...pageSocialMetadata(
         "Siwa Palace Lodge — Siwa Oasis",
-        "Rooms, outdoor pool, hot springs and useful stay information for Siwa Palace in Siwa Oasis.",
+        "Current rooms, prices, availability and reservation information for Siwa Palace in Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/").links,
@@ -133,16 +128,8 @@ function HomePage() {
           <div className="hero-bottom mt-10 flex flex-wrap items-center justify-between gap-5 border-t border-ink-foreground/25 pt-5">
             <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-sand">
               <span className="flex items-center gap-2">
-                <Waves size={18} strokeWidth={1.5} aria-hidden />
-                {l("pool")}
-              </span>
-              <span className="flex items-center gap-2">
-                <Sun size={18} strokeWidth={1.5} aria-hidden />
-                {l("spring")}
-              </span>
-              <span className="flex items-center gap-2">
-                <Leaf size={18} strokeWidth={1.5} aria-hidden />
-                {l("garden")}
+                <MapPin size={18} strokeWidth={1.5} aria-hidden />
+                {c("contact.locationBody")}
               </span>
             </div>
             <Button
@@ -357,8 +344,6 @@ function HomePage() {
         )}
       </section>
 
-      <PropertyFacilities />
-
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
         <img
@@ -525,8 +510,6 @@ function HomePage() {
           </p>
         </div>
       </section>
-
-      <PropertyPolicies />
 
       {/* Practical */}
       <section className="journey-section bg-secondary/25">
