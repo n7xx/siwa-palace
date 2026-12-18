@@ -158,7 +158,7 @@ export const siteData = {
     "Property photographs are awaiting owner uploads. The collection below illustrates Siwa Oasis, not the hotel.",
   "contact.formTitle": "Let’s start a conversation",
   "contact.formNote":
-    "Send your message to the hotel team. We reply by email, usually within one to two days.",
+    "Send your message to the hotel team. It is saved for the team, and any reply goes to the email address you provide.",
   "contact.subject": "Subject",
   "contact.message": "Your message",
   "contact.prepare": "Send message",
@@ -200,7 +200,8 @@ export const siteData = {
   "search.rooms": "Rooms",
   "search.submit": "Check & request",
   "search.invalid": "Departure must be after arrival.",
-  "search.note": "Availability and rates are confirmed directly by the lodge.",
+  "search.note":
+    "Rooms, prices and availability shown here come from the hotel booking system. A reservation is confirmed only when its status says Confirmed.",
   "home.introEyebrow": "Welcome",
   "home.introTitle": "An oasis lodge, in an oasis like no other",
   "home.introBody":
@@ -214,7 +215,7 @@ export const siteData = {
   "home.stayEyebrow": "Accommodation",
   "home.stayTitle": "Stay with us",
   "home.stayBody":
-    "Tell us your dates and party size. The lodge replies personally with the rooms that suit you, current rates and availability.",
+    "Choose your dates and guests to see the rooms and prices currently open for booking, then submit a reservation and follow its status.",
   "home.stayCta": "View accommodation",
   "home.storyEyebrow": "Built from the land",
   "home.storyTitle": "The craft of kershef",
@@ -263,13 +264,13 @@ export const siteData = {
     "Sun protection, comfortable shoes for sand and earthen paths, swimwear for springs and salt lakes, and some cash — card acceptance in the oasis is limited.",
   "stay.title": "Accommodation",
   "stay.lead":
-    "Every stay at Siwa Palace is arranged personally. Share your dates and preferences, and the lodge will reply with suitable rooms, current rates and availability.",
+    "Rooms, prices and availability below are the options currently published in the hotel booking system. Your reservation details show the terms that apply.",
   "stay.roomsTitle": "Our rooms",
   "stay.howTitle": "How booking works",
   "stay.how1": "Choose your dates, number of guests and any room preference.",
-  "stay.how2": "We prepare a clear request summary for you to send to the lodge.",
+  "stay.how2": "Review the room, price, cancellation and payment terms, then enter your details.",
   "stay.how3":
-    "The lodge confirms availability and rates directly. Nothing is booked or charged until then.",
+    "Submit the reservation and follow its status. Pending or Awaiting payment is not confirmed; Confirmed means the stay is confirmed.",
   "stay.sleeps": "Sleeps",
   "stay.from": "From",
   "stay.perNight": "per night",
@@ -340,8 +341,8 @@ export const siteData = {
     "Our name, our logo's palms and lodge-house, and our home all belong to Siwa — its palm gardens, its earthen building tradition and its long history of welcoming travellers who crossed the desert to reach it.",
   "contact.title": "Contact",
   "contact.lead":
-    "The quickest way to reach Siwa Palace is through its official pages, or by preparing a stay request.",
-  "contact.official": "Official pages",
+    "Use the form or the social pages linked below. For an existing reservation, use Manage your booking with your reference and email.",
+  "contact.official": "Social pages",
   "contact.direct": "Direct contact",
   "contact.phone": "Phone",
   "contact.email": "Email",
@@ -350,17 +351,21 @@ export const siteData = {
   "contact.location": "Location",
   "contact.locationBody": "Siwa Oasis, Matrouh Governorate, Egypt",
   "faq.title": "Frequently asked questions",
-  "faq.q1": "Can I book instantly on this website?",
+  "faq.q1": "How does booking on this website work?",
   "faq.a1":
-    "No. The website helps you prepare a stay request; the lodge confirms availability and rates directly with you.",
-  "faq.q2": "Do I pay online?",
+    "Choose dates and guests, select an available room and rate, then submit your details. The system saves the reservation and shows a reference and status. Pending or Awaiting payment is not a confirmed stay; Confirmed means the stay is confirmed.",
+  "faq.q2": "How do I pay?",
   "faq.a2":
-    "No payment is taken on this website. Payment terms are agreed with the lodge when your stay is confirmed.",
-  "faq.q3": "How do I get to Siwa?",
-  "faq.q4": "When is the best time to visit?",
+    "You do not enter card details on this website. The rate you choose shows whether payment is at the property, a deposit, or full prepayment. If advance payment is required, the hotel sends the payment instructions or link; only use a link received from the hotel, and keep your reservation reference. The status is updated after the hotel verifies the payment.",
+  "faq.q3": "How can I view or cancel my reservation?",
+  "faq.a3":
+    "Open Manage your booking and enter the reservation reference and the email used for the booking. You can review the status and details there. Cancellation is available only when that page offers it for your reservation and under the terms shown.",
+  "faq.q4": "Where can I see current rooms, prices and policies?",
+  "faq.a4":
+    "The booking pages show the rooms, prices and terms currently published by the hotel. If no room is open or matches your dates, contact the hotel. A facility or policy that is not shown is not promised here, so ask before booking if it matters to you.",
   "faq.q5": "Are the oasis photographs on this site of the lodge?",
   "faq.a5":
-    "Images labelled 'Siwa Oasis' are illustrative of the destination and do not depict Siwa Palace. Images of the lodge itself are labelled as such.",
+    "Images labelled Siwa Oasis are illustrative views of the destination and do not depict Siwa Palace. Owner photographs of the property are shown when they are uploaded and labelled as property photographs.",
   "faq.more": "More from the lodge",
   "footer.tagline": "Ecolodges Houses in Siwa Oasis, Egypt.",
   "footer.imagery":
@@ -369,6 +374,8 @@ export const siteData = {
   "footer.follow": "Follow",
   "footer.owner": "Owner sign-in",
   "footer.rights": "All rights reserved.",
+  "footer.privacy": "Privacy Policy",
+  "footer.terms": "Terms of Stay",
   "footer.developedBy": "Crafted with love and passion by",
   "common.language": "Language",
   "common.currency": "Currency",

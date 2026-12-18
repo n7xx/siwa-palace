@@ -158,7 +158,7 @@ export const siteData = {
     "Photos de l’établissement en attente. La collection illustre l’oasis, pas l’hôtel.",
   "contact.formTitle": "Commençons une conversation",
   "contact.formNote":
-    "Envoyez votre message à l’équipe de l’hôtel. Nous répondons par e-mail, généralement sous un à deux jours.",
+    "Envoyez votre message à l’équipe de l’hôtel. Il est enregistré pour l’équipe et toute réponse ira à l’adresse e-mail indiquée.",
   "contact.subject": "Objet",
   "contact.message": "Votre message",
   "contact.prepare": "Envoyer le message",
@@ -199,7 +199,8 @@ export const siteData = {
   "search.rooms": "Chambres",
   "search.submit": "Vérifier & demander",
   "search.invalid": "Le départ doit suivre l'arrivée.",
-  "search.note": "Disponibilités et tarifs sont confirmés directement par l'écolodge.",
+  "search.note":
+    "Les chambres, prix et disponibilités affichés viennent du système de réservation de l’hôtel. Une réservation est confirmée seulement si son statut indique Confirmée.",
   "home.introEyebrow": "Bienvenue",
   "home.introTitle": "Un écolodge dans une oasis sans pareille",
   "home.introBody":
@@ -213,7 +214,7 @@ export const siteData = {
   "home.stayEyebrow": "Hébergement",
   "home.stayTitle": "Séjourner chez nous",
   "home.stayBody":
-    "Indiquez vos dates et le nombre de voyageurs : l'écolodge vous répond personnellement avec les chambres adaptées, les tarifs et les disponibilités.",
+    "Choisissez vos dates et voyageurs pour voir les chambres et prix actuellement ouverts à la réservation, puis envoyez une réservation et suivez son statut.",
   "home.stayCta": "Voir l'hébergement",
   "home.storyEyebrow": "Bâti avec la terre",
   "home.storyTitle": "L'art du kershef",
@@ -262,12 +263,14 @@ export const siteData = {
     "Protection solaire, chaussures confortables, maillot pour sources et lacs salés, et des espèces — la carte est peu acceptée.",
   "stay.title": "Hébergement",
   "stay.lead":
-    "Chaque séjour à Siwa Palace est organisé personnellement. Indiquez vos dates et préférences : l'écolodge répondra avec les chambres adaptées, tarifs et disponibilités.",
+    "Les chambres, prix et disponibilités ci-dessous sont les options actuellement publiées dans le système de réservation. Les détails de votre réservation indiquent les conditions applicables.",
   "stay.roomsTitle": "Nos chambres",
   "stay.howTitle": "Comment réserver",
   "stay.how1": "Choisissez dates, voyageurs et préférences de chambre.",
-  "stay.how2": "Nous préparons un résumé clair à envoyer à l'écolodge.",
-  "stay.how3": "L'écolodge confirme directement. Rien n'est réservé ni facturé avant.",
+  "stay.how2":
+    "Vérifiez la chambre, le prix, les conditions d’annulation et de paiement, puis saisissez vos coordonnées.",
+  "stay.how3":
+    "Envoyez la réservation et suivez son statut. En attente ou En attente de paiement ne vaut pas confirmation ; Confirmée signifie que le séjour est confirmé.",
   "stay.sleeps": "Capacité",
   "stay.from": "À partir de",
   "stay.perNight": "par nuit",
@@ -339,8 +342,8 @@ export const siteData = {
     "Notre nom, les palmiers et la maison de notre logo, notre lieu même appartiennent à Siwa — ses jardins, sa tradition de construction en terre et sa longue histoire d'accueil des voyageurs venus à travers le désert.",
   "contact.title": "Contact",
   "contact.lead":
-    "Le plus simple pour joindre Siwa Palace : ses pages officielles, ou une demande de séjour.",
-  "contact.official": "Pages officielles",
+    "Utilisez le formulaire ou les pages sociales liées ci-dessous. Pour une réservation existante, utilisez Gérer votre réservation avec la référence et l’e-mail.",
+  "contact.official": "Pages sociales",
   "contact.direct": "Contact direct",
   "contact.phone": "Téléphone",
   "contact.email": "E-mail",
@@ -349,17 +352,21 @@ export const siteData = {
   "contact.location": "Situation",
   "contact.locationBody": "Oasis de Siwa, gouvernorat de Matrouh, Égypte",
   "faq.title": "Questions fréquentes",
-  "faq.q1": "Puis-je réserver instantanément sur ce site ?",
+  "faq.q1": "Comment fonctionne la réservation sur ce site ?",
   "faq.a1":
-    "Non. Le site vous aide à préparer une demande ; l'écolodge confirme directement disponibilités et tarifs.",
-  "faq.q2": "Le paiement se fait-il en ligne ?",
+    "Choisissez les dates et voyageurs, une chambre et un tarif disponibles, puis envoyez vos coordonnées. Le système enregistre la réservation et affiche une référence et un statut. En attente ou En attente de paiement ne vaut pas confirmation ; Confirmée signifie que le séjour est confirmé.",
+  "faq.q2": "Comment payer ?",
   "faq.a2":
-    "Aucun paiement n'est pris sur ce site. Les modalités sont convenues avec l'écolodge à la confirmation.",
-  "faq.q3": "Comment rejoindre Siwa ?",
-  "faq.q4": "Quelle est la meilleure saison ?",
+    "Vous ne saisissez aucune carte sur ce site. Le tarif choisi indique paiement sur place, acompte ou prépaiement total. Si un paiement anticipé est requis, l’hôtel envoie les instructions ou le lien ; utilisez seulement un lien reçu de l’hôtel et gardez votre référence. Le statut est mis à jour après vérification du paiement par l’hôtel.",
+  "faq.q3": "Comment voir ou annuler ma réservation ?",
+  "faq.a3":
+    "Ouvrez Gérer votre réservation et saisissez la référence et l’e-mail utilisés. Vous y verrez le statut et les détails. L’annulation n’est possible que si cette page la propose pour votre réservation, selon les conditions affichées.",
+  "faq.q4": "Où voir les chambres, prix et conditions actuels ?",
+  "faq.a4":
+    "Les pages de réservation montrent les chambres, prix et conditions actuellement publiés par l’hôtel. Si aucune chambre n’est ouverte ou ne correspond à vos dates, contactez l’hôtel. Un équipement ou une condition non affichés ne sont pas promis ici : demandez avant de réserver si c’est important.",
   "faq.q5": "Les photos de l'oasis montrent-elles l'écolodge ?",
   "faq.a5":
-    "Les images « Oasis de Siwa » illustrent la destination et ne montrent pas Siwa Palace. Les images de l'écolodge sont indiquées comme telles.",
+    "Les images « Oasis de Siwa » illustrent la destination et ne montrent pas Siwa Palace. Les photos du propriétaire sont affichées lorsqu’elles sont ajoutées et indiquées comme photos de l’établissement.",
   "faq.more": "Plus d'informations",
   "footer.tagline": "Écolodges dans l'oasis de Siwa, Égypte.",
   "footer.imagery":
@@ -368,6 +375,8 @@ export const siteData = {
   "footer.follow": "Suivre",
   "footer.owner": "Espace propriétaire",
   "footer.rights": "Tous droits réservés.",
+  "footer.privacy": "Politique de confidentialité",
+  "footer.terms": "Conditions de séjour",
   "footer.developedBy": "Conçu avec amour et passion par",
   "common.language": "Langue",
   "common.currency": "Devise",
@@ -1109,12 +1118,12 @@ export const reservationData = {
   sending: "Envoi…",
   loading: "Chargement des disponibilités…",
   requestNote:
-    "Votre demande est enregistrée par l’hôtel et confirmée par notre équipe. Aucun paiement en ligne.",
+    "Votre réservation est enregistrée avec une référence et un statut. Aucune carte n’est saisie sur ce site.",
   received: "Demande de réservation reçue",
   receivedNote:
     "L’équipe vérifiera la disponibilité et confirmera par e-mail ou téléphone. Conservez votre référence. Nous vous répondrons dans moins de 30 minutes.",
   paymentNote:
-    "Votre réservation est en attente de paiement et n’est pas encore confirmée. Notre équipe enverra un lien de paiement Tab sécurisé à votre adresse e-mail enregistrée et l’ajoutera à Mes réservations. Veuillez payer avant la date limite indiquée. Après vérification du paiement dans Tab, nous confirmerons votre réservation. Si vous ne recevez pas le lien, contactez l’hôtel. Nous vous répondrons dans moins de 30 minutes.",
+    "Si cette réservation est En attente de paiement, elle n’est pas encore confirmée. Utilisez seulement les instructions ou le lien envoyés par l’hôtel pour cette référence, payez avant toute date limite indiquée et gardez le reçu. L’hôtel met à jour le statut après vérification. Sans instructions, contactez l’hôtel. Nous vous répondrons dans moins de 30 minutes.",
   dueNow: "Demandé avant l’arrivée",
   lookupPrompt: "Saisissez l’e-mail de la réservation pour l’afficher.",
   cancelled: "Votre réservation a été annulée.",

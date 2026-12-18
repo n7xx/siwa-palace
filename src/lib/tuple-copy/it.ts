@@ -157,7 +157,7 @@ export const siteData = {
   "gal.awaiting": "Foto della struttura in attesa. La raccolta illustra l’oasi, non l’hotel.",
   "contact.formTitle": "Iniziamo una conversazione",
   "contact.formNote":
-    "Invia il tuo messaggio allo staff dell’hotel. Rispondiamo via email, di solito entro uno o due giorni.",
+    "Invia il messaggio allo staff dell’hotel. Viene salvato per lo staff e l’eventuale risposta va all’indirizzo email indicato.",
   "contact.subject": "Oggetto",
   "contact.message": "Il tuo messaggio",
   "contact.prepare": "Invia messaggio",
@@ -198,7 +198,8 @@ export const siteData = {
   "search.rooms": "Camere",
   "search.submit": "Verifica & richiedi",
   "search.invalid": "La partenza deve seguire l'arrivo.",
-  "search.note": "Disponibilità e tariffe sono confermate direttamente dal lodge.",
+  "search.note":
+    "Camere, prezzi e disponibilità mostrati provengono dal sistema di prenotazione dell’hotel. Una prenotazione è confermata solo se lo stato indica Confermata.",
   "home.introEyebrow": "Benvenuti",
   "home.introTitle": "Un lodge in un'oasi senza eguali",
   "home.introBody":
@@ -212,7 +213,7 @@ export const siteData = {
   "home.stayEyebrow": "Alloggio",
   "home.stayTitle": "Soggiorna con noi",
   "home.stayBody":
-    "Indicaci date e numero di ospiti: il lodge risponde personalmente con le camere adatte, tariffe e disponibilità.",
+    "Scegli date e ospiti per vedere camere e prezzi attualmente prenotabili, poi invia una prenotazione e seguine lo stato.",
   "home.stayCta": "Vedi l'alloggio",
   "home.storyEyebrow": "Costruito con la terra",
   "home.storyTitle": "L'arte del kershef",
@@ -259,12 +260,14 @@ export const siteData = {
     "Protezione solare, scarpe comode, costume per sorgenti e laghi salati e contanti: le carte sono poco accettate.",
   "stay.title": "Alloggio",
   "stay.lead":
-    "Ogni soggiorno è organizzato personalmente. Indica date e preferenze: il lodge risponderà con camere, tariffe e disponibilità.",
+    "Camere, prezzi e disponibilità qui sotto sono le opzioni attualmente pubblicate nel sistema di prenotazione. I dettagli della prenotazione indicano le condizioni applicabili.",
   "stay.roomsTitle": "Le nostre camere",
   "stay.howTitle": "Come prenotare",
   "stay.how1": "Scegli date, ospiti ed eventuali preferenze.",
-  "stay.how2": "Prepariamo un riepilogo chiaro da inviare al lodge.",
-  "stay.how3": "Il lodge conferma direttamente. Nulla è prenotato o addebitato prima.",
+  "stay.how2":
+    "Controlla camera, prezzo, condizioni di cancellazione e pagamento, poi inserisci i tuoi dati.",
+  "stay.how3":
+    "Invia la prenotazione e seguine lo stato. In attesa o In attesa di pagamento non è una conferma; Confermata significa soggiorno confermato.",
   "stay.sleeps": "Ospiti",
   "stay.from": "Da",
   "stay.perNight": "a notte",
@@ -336,8 +339,8 @@ export const siteData = {
     "Il nostro nome, le palme e la casa del logo e la nostra sede appartengono a Siwa — ai suoi giardini, alla tradizione dell'edilizia in terra e alla lunga storia di accoglienza dei viaggiatori giunti attraverso il deserto.",
   "contact.title": "Contatti",
   "contact.lead":
-    "Il modo più rapido per contattare Siwa Palace sono le pagine ufficiali o una richiesta di soggiorno.",
-  "contact.official": "Pagine ufficiali",
+    "Usa il modulo o le pagine social collegate sotto. Per una prenotazione esistente usa Gestisci la prenotazione con riferimento ed email.",
+  "contact.official": "Pagine social",
   "contact.direct": "Contatto diretto",
   "contact.phone": "Telefono",
   "contact.email": "Email",
@@ -346,17 +349,21 @@ export const siteData = {
   "contact.location": "Posizione",
   "contact.locationBody": "Oasi di Siwa, governatorato di Matruh, Egitto",
   "faq.title": "Domande frequenti",
-  "faq.q1": "Posso prenotare subito su questo sito?",
+  "faq.q1": "Come funziona la prenotazione su questo sito?",
   "faq.a1":
-    "No. Il sito aiuta a preparare una richiesta; il lodge conferma direttamente disponibilità e tariffe.",
-  "faq.q2": "Si paga online?",
+    "Scegli date e ospiti, una camera e tariffa disponibili, poi invia i dati. Il sistema salva la prenotazione e mostra riferimento e stato. In attesa o In attesa di pagamento non è una conferma; Confermata significa soggiorno confermato.",
+  "faq.q2": "Come pago?",
   "faq.a2":
-    "Nessun pagamento avviene sul sito. Le condizioni si concordano con il lodge alla conferma.",
-  "faq.q3": "Come si arriva a Siwa?",
-  "faq.q4": "Qual è il periodo migliore?",
+    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia istruzioni o link; usa solo un link ricevuto dall’hotel e conserva il riferimento. Lo stato si aggiorna dopo la verifica del pagamento da parte dell’hotel.",
+  "faq.q3": "Come vedo o cancello la prenotazione?",
+  "faq.a3":
+    "Apri Gestisci la prenotazione e inserisci riferimento ed email usati. Lì vedi stato e dettagli. La cancellazione è disponibile solo se quella pagina la offre per la tua prenotazione e alle condizioni mostrate.",
+  "faq.q4": "Dove vedo camere, prezzi e condizioni attuali?",
+  "faq.a4":
+    "Le pagine di prenotazione mostrano camere, prezzi e condizioni attualmente pubblicati dall’hotel. Se nessuna camera è aperta o adatta alle date, contatta l’hotel. Servizi o condizioni non mostrati non sono promessi qui: chiedi prima di prenotare se sono importanti.",
   "faq.q5": "Le immagini dell'oasi ritraggono il lodge?",
   "faq.a5":
-    "Le immagini «Oasi di Siwa» illustrano la destinazione e non ritraggono Siwa Palace. Quelle del lodge sono indicate come tali.",
+    "Le immagini Oasi di Siwa illustrano la destinazione e non ritraggono Siwa Palace. Le foto del proprietario compaiono quando vengono caricate e indicate come foto della struttura.",
   "faq.more": "Altro dal lodge",
   "footer.tagline": "Ecolodge nell'oasi di Siwa, Egitto.",
   "footer.imagery": "Le immagini «Oasi di Siwa» illustrano la destinazione, non la struttura.",
@@ -364,6 +371,8 @@ export const siteData = {
   "footer.follow": "Seguici",
   "footer.owner": "Area proprietario",
   "footer.rights": "Tutti i diritti riservati.",
+  "footer.privacy": "Informativa sulla privacy",
+  "footer.terms": "Condizioni di soggiorno",
   "footer.developedBy": "Creato con amore e passione da",
   "common.language": "Lingua",
   "common.currency": "Valuta",
@@ -1100,12 +1109,12 @@ export const reservationData = {
   sending: "Invio…",
   loading: "Caricamento disponibilità…",
   requestNote:
-    "La richiesta viene registrata dall’hotel e confermata dal nostro staff. Nessun pagamento online.",
+    "La prenotazione viene salvata con riferimento e stato. I dati carta non si inseriscono su questo sito.",
   received: "Richiesta di prenotazione ricevuta",
   receivedNote:
     "Lo staff verificherà la disponibilità e confermerà via email o telefono. Conserva il riferimento. Le risponderemo entro meno di 30 minuti.",
   paymentNote:
-    "La tua prenotazione è in attesa di pagamento e non è ancora confermata. Il nostro team invierà un link di pagamento Tab sicuro alla tua e-mail registrata e lo aggiungerà a Le mie prenotazioni. Paga entro la scadenza indicata. Dopo aver verificato il pagamento in Tab, confermeremo la prenotazione. Se il link non arriva, contatta l’hotel. Le risponderemo entro meno di 30 minuti.",
+    "Se la prenotazione è In attesa di pagamento, non è ancora confermata. Usa solo istruzioni o link inviati dall’hotel per questo riferimento, paga entro l’eventuale scadenza e conserva la ricevuta. L’hotel aggiorna lo stato dopo la verifica. Senza istruzioni, contatta l’hotel. Risponderemo entro meno di 30 minuti.",
   dueNow: "Richiesto prima dell’arrivo",
   lookupPrompt: "Inserisci l’email della prenotazione per vederla.",
   cancelled: "La prenotazione è stata annullata.",

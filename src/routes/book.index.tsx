@@ -49,11 +49,11 @@ export const Route = createFileRoute("/book/")({
       {
         name: "description",
         content:
-          "Request a stay at Siwa Palace in Siwa Oasis. The lodge confirms availability and rates directly with you.",
+          "See rooms, prices and availability currently published by Siwa Palace in Siwa Oasis and submit a reservation.",
       },
       ...pageSocialMetadata(
         "Book a stay — Siwa Palace",
-        "Prepare a stay request for Siwa Palace in Siwa Oasis.",
+        "Book a stay at Siwa Palace in Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/book").links,
