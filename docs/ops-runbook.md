@@ -115,8 +115,9 @@ whose files are gone.
 
 Live layers: container healthchecks, the compose `monitor` service
 probing each stack every 5 minutes with Resend down/recovery email,
-the GitHub Actions off-VPS probe every 15 minutes covering production
-and staging (`docs/external-monitoring.md`), and the admin ops status
+the GitHub Actions off-VPS probe every 15 minutes covering staging
+on the same host, with production URLs blocked on workflow
+permission (`docs/external-monitoring.md`), and the admin ops status
 endpoint. Suggested thresholds are under Health above. Do not expose
 `/readyz` or metrics publicly to satisfy a tool.
 
