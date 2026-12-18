@@ -27,7 +27,7 @@ describe("dashboard realtime audit guards", () => {
     expect(s).toContain("merged.storageObjectId === null");
   });
   it("migration emits email and audit events", () => {
-    const s = read("backend/migrations/0014_dashboard_realtime.sql");
+    const s = read("backend/migrations/0013_dashboard_realtime.sql");
     expect(s).toContain("email_outbox_domain_event");
     expect(s).toContain("audit_events_domain_event");
   });
