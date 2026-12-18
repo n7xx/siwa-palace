@@ -185,6 +185,8 @@ function AdminSettings() {
           <label className="text-sm">
             {t("contact.address")}
             <input
+              autoComplete="off"
+              maxLength={300}
               className={inputCls}
               value={s.contact.address}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, address: e.target.value } })}
