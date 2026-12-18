@@ -3,7 +3,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
 import { categoryAvailability } from "@/lib/booking/engine";
@@ -88,12 +88,15 @@ function AdminRooms() {
     }
   };
 
+  const roomName = (r: Room) =>
+    importedText(r.name, lang) || pickAdminName(r.name, lang, t(`rooms.${r.category}`));
+  const shortId = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
   const rooms = data.rooms.filter(
     (r) =>
       (cat === "all" || r.category === cat) &&
       (q === "" ||
-        r.id.includes(q.toLowerCase()) ||
-        importedText(r.name, lang).toLowerCase().includes(q.toLowerCase())),
+        r.id.toLowerCase().includes(q.toLowerCase()) ||
+        roomName(r).toLowerCase().includes(q.toLowerCase())),
   );
 
   // Save failures render in an alert above the dialog footer, away
@@ -212,39 +215,36 @@ function AdminRooms() {
         </label>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-md border border-border bg-card">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-secondary text-start text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 text-start">{ui("ID")}</th>
-              <th className="px-3 py-2 text-start">{t("admin.roomName")}</th>
-              <th className="px-3 py-2 text-start">{t("admin.category")}</th>
-              <th className="px-3 py-2 text-start">{t("admin.capacity")}</th>
-              <th className="px-3 py-2 text-start">{t("admin.inventory")}</th>
-              <th className="px-3 py-2 text-start">{currency}</th>
-              {hasRange && <th className="px-3 py-2 text-start">{t("rooms.available")}</th>}
-              <th className="px-3 py-2 text-start">{t("common.status")}</th>
-              <th className="px-3 py-2 text-end">{t("common.actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
+      {rooms.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+          {t("rooms.empty")}
+        </div>
+      ) : (
+        <>
+          {/* Cards below xl: the old 720px table squeezed the Arabic status
+              notes into one word per line and let the UUID eat the row. */}
+          <ul className="mt-6 grid gap-4 md:grid-cols-2 xl:hidden">
             {rooms.map((r) => (
-              <tr key={r.id} className="border-t border-border">
-                <td className="px-3 py-2 font-mono text-xs">{r.id}</td>
-                <td className="px-3 py-2">{importedText(r.name, lang)}</td>
-                <td className="px-3 py-2">{t(`rooms.${r.category}`)}</td>
-                <td className="px-3 py-2">{r.capacity}</td>
-                <td className="px-3 py-2">{r.inventory}</td>
-                <td className="px-3 py-2">{price(r.baseRateEGP * 100)}</td>
-                {hasRange && (
-                  <td className="px-3 py-2">
-                    {categoryAvailability(booking, r.id, availIn, availOut)} / {r.inventory}
-                  </td>
-                )}
-                <td className="px-3 py-2">
+              <li
+                key={r.id}
+                className={`rounded-xl border border-border bg-card p-4 shadow-sm ${r.active ? "" : "opacity-80"}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold leading-6">{roomName(r)}</p>
+                    <p
+                      dir="ltr"
+                      title={r.id}
+                      className="mt-0.5 text-start font-mono text-[11px] text-muted-foreground"
+                    >
+                      {shortId(r.id)}
+                    </p>
+                  </div>
                   <Button
                     variant="ghost"
-                    className={`rounded-full px-2 py-0.5 text-xs ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
+                    aria-pressed={r.active}
+                    aria-label={t("common.status")}
+                    className={`min-h-9 shrink-0 rounded-full px-3 py-1 text-xs font-medium ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
                     disabled={busy}
                     onClick={() =>
                       void guarded(() =>
@@ -259,12 +259,45 @@ function AdminRooms() {
                   >
                     {r.active ? t("admin.active") : "—"}
                   </Button>
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{t("admin.category")}</dt>
+                    <dd className="mt-0.5 font-medium">{t(`rooms.${r.category}`)}</dd>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{currency}</dt>
+                    <dd dir="ltr" className="mt-0.5 text-start font-medium tabular-nums">
+                      {price(r.baseRateEGP * 100)}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{t("admin.capacity")}</dt>
+                    <dd className="mt-0.5 font-medium tabular-nums">{r.capacity}</dd>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{t("admin.inventory")}</dt>
+                    <dd className="mt-0.5 font-medium tabular-nums">{r.inventory}</dd>
+                  </div>
+                  {hasRange && (
+                    <div className="col-span-2 rounded-lg bg-secondary/50 px-3 py-2">
+                      <dt className="text-xs text-muted-foreground">{t("rooms.available")}</dt>
+                      <dd className="mt-0.5 font-medium tabular-nums">
+                        {categoryAvailability(booking, r.id, availIn, availOut)} / {r.inventory}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+
+                <div className="mt-3 rounded-lg border border-border/70 bg-background/40 px-3 py-2">
                   <BookingVisibilityNote categoryId={r.id} />
-                </td>
-                <td className="space-x-2 px-3 py-2 text-end whitespace-nowrap">
+                </div>
+
+                <div className="mt-4 flex gap-2">
                   <Button
                     variant="ghost"
-                    className={btnOutline}
+                    className={`${btnOutline} flex-1`}
                     onClick={() => {
                       setEditing(structuredClone(r));
                       setIsNew(false);
@@ -272,22 +305,137 @@ function AdminRooms() {
                   >
                     {t("common.edit")}
                   </Button>
-                  <Button variant="ghost" className={btnDanger} onClick={() => tryDelete(r)}>
+                  <Button
+                    variant="ghost"
+                    className={`${btnDanger} flex-1`}
+                    onClick={() => tryDelete(r)}
+                  >
                     {t("common.delete")}
                   </Button>
-                </td>
-              </tr>
+                </div>
+              </li>
             ))}
-            {rooms.length === 0 && (
-              <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
-                  {t("rooms.empty")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+
+          <div className="mt-6 hidden overflow-x-auto rounded-xl border border-border bg-card xl:block">
+            <table className="w-full min-w-[1040px] table-fixed text-sm">
+              <colgroup>
+                <col className="w-[25%]" />
+                <col className="w-[12%]" />
+                <col className="w-[9%]" />
+                <col className="w-[11%]" />
+                <col className="w-[12%]" />
+                {hasRange && <col className="w-[11%]" />}
+                <col className="w-[24%]" />
+                <col className="w-[16%]" />
+              </colgroup>
+              <thead className="bg-secondary text-start text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 text-start">
+                    {t("admin.roomName")}
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-start">
+                    {t("admin.category")}
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    {t("admin.capacity")}
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    {t("admin.inventory")}
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-start">
+                    {currency}
+                  </th>
+                  {hasRange && (
+                    <th scope="col" className="px-3 py-3 text-center">
+                      {t("rooms.available")}
+                    </th>
+                  )}
+                  <th scope="col" className="px-3 py-3 text-start">
+                    {t("common.status")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-end">
+                    {t("common.actions")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rooms.map((r) => (
+                  <tr
+                    key={r.id}
+                    className={`border-t border-border align-top transition-colors hover:bg-secondary/30 ${r.active ? "" : "opacity-75"}`}
+                  >
+                    <td className="px-4 py-3">
+                      <p className="break-words font-medium leading-6">{roomName(r)}</p>
+                      <p
+                        dir="ltr"
+                        title={r.id}
+                        className="mt-0.5 text-start font-mono text-[11px] text-muted-foreground"
+                      >
+                        {shortId(r.id)}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
+                        {t(`rooms.${r.category}`)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-center tabular-nums">{r.capacity}</td>
+                    <td className="px-3 py-3 text-center tabular-nums">{r.inventory}</td>
+                    <td dir="ltr" className="px-3 py-3 text-start tabular-nums">
+                      {price(r.baseRateEGP * 100)}
+                    </td>
+                    {hasRange && (
+                      <td className="px-3 py-3 text-center tabular-nums">
+                        {categoryAvailability(booking, r.id, availIn, availOut)} / {r.inventory}
+                      </td>
+                    )}
+                    <td className="min-w-64 px-3 py-3">
+                      <Button
+                        variant="ghost"
+                        aria-pressed={r.active}
+                        aria-label={t("common.status")}
+                        className={`min-h-9 rounded-full px-3 py-1 text-xs font-medium ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void guarded(() =>
+                            update((d) => ({
+                              ...d,
+                              rooms: d.rooms.map((x) =>
+                                x.id === r.id ? { ...x, active: !x.active } : x,
+                              ),
+                            })),
+                          )
+                        }
+                      >
+                        {r.active ? t("admin.active") : "—"}
+                      </Button>
+                      <BookingVisibilityNote categoryId={r.id} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2 whitespace-nowrap">
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          onClick={() => {
+                            setEditing(structuredClone(r));
+                            setIsNew(false);
+                          }}
+                        >
+                          {t("common.edit")}
+                        </Button>
+                        <Button variant="ghost" className={btnDanger} onClick={() => tryDelete(r)}>
+                          {t("common.delete")}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {editing && (
         <Modal
