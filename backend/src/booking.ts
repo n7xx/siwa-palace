@@ -1517,9 +1517,7 @@ export async function createReservation(
       // hold as a competing booking while it is converted in this same
       // transaction. The setting is transaction-local and set only here,
       // after token/owner/category/date validation.
-      await client.query(`SELECT set_config('siwa.converting_hold_id', $1, true)`, [
-        input.holdId,
-      ]);
+      await client.query(`SELECT set_config('siwa.converting_hold_id', $1, true)`, [input.holdId]);
       price = hold.price;
       snapshot = hold.rate_plan_snapshot;
       // The category must still be sellable; the held price/terms are honored
