@@ -91,12 +91,11 @@ function MessagesPage() {
   return (
     <div className="max-w-4xl">
       <h1 className="font-display text-3xl font-semibold">{o("messages")}</h1>
-      <div className="mt-4 flex flex-wrap gap-2" role="tablist">
+      <div className="mt-4 flex flex-wrap gap-2" role="group">
         {(["new", "read", "archived", ""] as const).map((s) => (
           <Button
             key={s || "all"}
-            role="tab"
-            aria-selected={filter === s}
+            aria-pressed={filter === s}
             variant={filter === s ? "default" : "outline"}
             size="sm"
             onClick={() => setFilter(s)}
