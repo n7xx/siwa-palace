@@ -939,6 +939,17 @@ export interface ApiAdminUser {
   roles: ApiRole[];
 }
 
+/** Permanently delete a user account (admin + reauth grant). */
+export async function apiDeleteUser(
+  userId: string,
+  grant: string,
+): Promise<{ ok: true; deleted: string }> {
+  return apiJson(`/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    headers: { "x-reauth-grant": grant },
+  });
+}
+
 export async function apiListUsers(): Promise<ApiAdminUser[]> {
   const rows = await apiListAll("/admin/users");
   return rows.map((row) => ({

@@ -731,7 +731,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.json.messages.length, 1);
 
   // Reservation ownership and staff transitions.
-  const staffRow = await built.pool.query(`SELECT id FROM "user" WHERE email = 'staff@siwa.test'`);
+  const staffRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'staff@siwa.test'`,
+  );
   await built.pool.query(
     `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
        nights, rooms, adults, guest_name, guest_email, guest_user_id, price, rate_plan_snapshot)
@@ -812,6 +814,49 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   ]);
   r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
   assert.equal(r.status, 403);
+
+  // Admin delete user: reauth-gated, no self-delete, cascades + audit.
+  await built.pool.query(
+    'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
+    ["delete-me", "Delete Me", "delete-me@siwa.test"],
+  );
+  await built.pool.query("INSERT INTO user_roles (user_id, role) VALUES ($1,$2)", [
+    "delete-me",
+    "staff",
+  ]);
+  let del = await req("DELETE", "/api/admin/users/delete-me", { cookie: adminCookie });
+  expect(del.status).toBe(403);
+  del = await req("DELETE", "/api/admin/users/delete-me", {
+    cookie: staffCookie,
+    headers: { "x-reauth-grant": "x" },
+  });
+  expect(del.status).toBe(403);
+  const grantRes = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: { password: PW },
+  });
+  const { grant: delGrant } = await grantRes.json();
+  const meRes = await req("GET", "/api/admin/users", { cookie: adminCookie });
+  const meList = await meRes.json();
+  const adminId = (meList.users ?? meList).find(
+    (u: { email: string }) => u.email === "admin@siwa.test",
+  ).id;
+  del = await req("DELETE", `/api/admin/users/${adminId}`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": delGrant },
+  });
+  expect(del.status).toBe(409);
+  del = await req("DELETE", "/api/admin/users/delete-me", {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": delGrant },
+  });
+  expect(del.status).toBe(200);
+  const gone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-me"]);
+  expect(gone.rowCount).toBe(0);
+  const goneRoles = await built.pool.query("SELECT user_id FROM user_roles WHERE user_id = $1", [
+    "delete-me",
+  ]);
+  expect(goneRoles.rowCount).toBe(0);
 
   // Audit trail exists for privileged actions.
   const auditRows = await built.pool.query(
