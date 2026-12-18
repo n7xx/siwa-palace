@@ -13,14 +13,16 @@ const surfaces: Record<string, { off: number; tel?: number; url?: number }> = {
   "src/components/admin/ManualBookingModal.tsx": { off: 5, tel: 1 },
   // reply-to and staff alert addresses
   "src/routes/_authenticated/admin.emails.tsx": { off: 2 },
-  // gallery media URL
-  "src/routes/_authenticated/admin.gallery.tsx": { off: 1, url: 1 },
+  // gallery media URL and alt text
+  "src/routes/_authenticated/admin.gallery.tsx": { off: 2, url: 1 },
+  // category beds, physical room label, and inventory block reason
+  "src/routes/_authenticated/admin.inventory.tsx": { off: 3 },
   // published contact email and phone
   "src/routes/_authenticated/admin.rates.tsx": { off: 2, tel: 1 },
   // room image URL, plus the room search field
   "src/routes/_authenticated/admin.rooms.tsx": { off: 2, url: 1 },
-  // published contact phone, email, and map URL
-  "src/routes/_authenticated/admin.settings.tsx": { off: 3, tel: 1, url: 1 },
+  // published contact phone, email, address, and map URL
+  "src/routes/_authenticated/admin.settings.tsx": { off: 4, tel: 1, url: 1 },
 };
 
 describe("admin contact input semantics", () => {

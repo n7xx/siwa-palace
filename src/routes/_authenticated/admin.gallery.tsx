@@ -301,6 +301,8 @@ function AdminGallery() {
             <label className="block text-sm">
               {ui("Alt text")}
               <input
+                autoComplete="off"
+                maxLength={300}
                 className={inputCls}
                 value={editing.alt}
                 onChange={(e) => setEditing({ ...editing, alt: e.target.value })}
