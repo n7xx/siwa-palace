@@ -324,6 +324,10 @@ export const siteData = {
   "img.spring": "Naturquelle zwischen Palmen",
   "img.shali": "Lehmtürme und Gassen von Alt-Shali",
   "img.dusk": "Die Oasenstadt in der Dämmerung",
+  "img.zeitoun": "Türkises Salzwasser am Zeitoun-See",
+  "img.reflection": "Wolken spiegeln sich in einem stillen Salzsee von Siwa",
+  "img.dakrourDay": "Gebel Dakrour über den Seen bei Tageslicht",
+  "img.dakrourDusk": "Gebel Dakrour und die Seen in der goldenen Stunde",
   "about.title": "Über Siwa Palace",
   "about.lead":
     "Siwa Palace Ecolodges Houses ist eine Lodge in der Oase Siwa in Ägyptens Westlicher Wüste.",

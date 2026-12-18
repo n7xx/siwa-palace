@@ -37,6 +37,7 @@ import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
+import { DEST } from "@/lib/editorial-media";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -128,9 +129,47 @@ export function PropertyOverview() {
           </div>
           <div className="mt-9 grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="property-photo-grid relative grid grid-cols-2 gap-2 lg:col-span-8 sm:grid-cols-4">
-              {photos.length === 0 && (
-                <PlaceholderImage className="col-span-2 aspect-[4/3] rounded-lg sm:col-span-4" />
-              )}
+              {photos.length === 0 &&
+                [DEST.zeitoun, DEST.reflection, DEST.dakrourDusk, DEST.palms, DEST.dunes].map(
+                  (photo, i) => (
+                    <Link
+                      key={photo.id}
+                      to="/gallery"
+                      aria-label={`${c(photo.caption)} — ${c("gal.illustrative")}`}
+                      className={`group relative overflow-hidden rounded-lg bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${i === 0 ? "col-span-2 row-span-2" : ""}`}
+                    >
+                      <img
+                        src={photo.src}
+                        srcSet={photo.srcSet}
+                        sizes={
+                          i === 0
+                            ? "(max-width: 640px) calc(100vw - 2.5rem), (max-width: 1024px) 50vw, 42vw"
+                            : "(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 21vw"
+                        }
+                        alt={c(photo.caption)}
+                        width={photo.w}
+                        height={photo.h}
+                        loading="lazy"
+                        decoding="async"
+                        fetchPriority="low"
+                        className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-3 pb-3 pt-10 text-ink-foreground">
+                        <span className="block text-xs font-medium leading-snug">
+                          {c(photo.caption)}
+                        </span>
+                        <span className="mt-1 block text-[10px] leading-snug opacity-80">
+                          {photo.credit}
+                        </span>
+                      </span>
+                      {i === 0 && (
+                        <span className="absolute start-3 top-3 rounded-full bg-ink/75 px-3 py-1.5 text-[11px] font-medium text-ink-foreground backdrop-blur">
+                          {c("gal.illustrative")}
+                        </span>
+                      )}
+                    </Link>
+                  ),
+                )}
               {photos.map((photo, i) => (
                 <Link
                   key={photo.id}
