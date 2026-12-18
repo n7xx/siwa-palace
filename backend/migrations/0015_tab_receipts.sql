@@ -1,4 +1,4 @@
--- 0014: money actually received from Tab (payouts/settlements), kept
+-- 0015: money actually received from Tab (payouts/settlements), kept
 -- separate from guest payment records so a Tab payout is never counted as
 -- a second guest payment. Receipts are USD-only, matching the website
 -- payment currency. A receipt can be allocated to verified Tab guest

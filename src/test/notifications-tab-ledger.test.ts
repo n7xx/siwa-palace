@@ -78,7 +78,7 @@ describe("admin notifications", () => {
 
 describe("Tab receipts ledger", () => {
   it("keeps receipts separate, USD-only, auditable and live", () => {
-    const migration = readFileSync("backend/migrations/0014_tab_receipts.sql", "utf8");
+    const migration = readFileSync("backend/migrations/0015_tab_receipts.sql", "utf8");
     const routes = readFileSync("backend/src/routes/admin.ts", "utf8");
     expect(migration).toContain("CREATE TABLE tab_receipts");
     expect(migration).toContain("currency = 'USD'");

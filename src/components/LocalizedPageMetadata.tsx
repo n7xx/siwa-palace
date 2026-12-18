@@ -72,7 +72,7 @@ export function LocalizedPageMetadata() {
         : room
           ? listingCopyFor(lang, room.description)
           : path === "/"
-            ? listingCopyFor(lang, "description")
+            ? copyFor(lang, "stay.lead")
             : path === "/gallery"
               ? copyFor(lang, "gal.metaDescription")
               : copyFor(lang, path.startsWith("/admin") ? "footer.owner" : "hero.lead");
