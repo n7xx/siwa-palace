@@ -103,6 +103,8 @@ export const dashboardData = {
   guest: "Guest",
   revoke: "Remove role",
   deleteUser: "Delete user",
+  passwordConfirm: "Confirm with your password",
+  cancel: "Cancel",
   deleteUserWarning:
     "Permanently delete this account? Sessions, roles and profile are removed. Reservations are kept without the account link. This cannot be undone.",
   deleteUserTypeEmail: "Type the email address to confirm",

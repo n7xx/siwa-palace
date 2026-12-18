@@ -140,7 +140,7 @@ function UsersPage() {
       await refresh();
       return true;
     } catch {
-      toast.error(saveErrorMessage("unknown"));
+      toast.error(dc("deleteUser"));
       return false;
     } finally {
       setBusy(false);
@@ -150,7 +150,7 @@ function UsersPage() {
     e.preventDefault();
     const parsed = inviteSchema.safeParse({ email, role: newRole });
     if (!parsed.success) {
-      toast.error(saveErrorMessage("unknown"));
+      toast.error(dc("deleteUser"));
       return;
     }
     if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
@@ -162,7 +162,7 @@ function UsersPage() {
       return;
     setBusy(true);
     try {
-      const { grant } = await apiReauth(reauthPassword);
+      const grant = await apiReauth(reauthPassword);
       await apiDeleteUser(pendingDelete.userId, grant);
       setPendingDelete(null);
       setDeleteConfirm("");
@@ -170,7 +170,7 @@ function UsersPage() {
       toast.success(dc("userDeleted"));
       await refresh();
     } catch {
-      toast.error(saveErrorMessage("unknown"));
+      toast.error(dc("deleteUser"));
     } finally {
       setBusy(false);
     }
@@ -390,14 +390,14 @@ function UsersPage() {
                       ))}
                     </td>
                     <td className="px-4 py-3">
-                      {u.id !== role.userId && (
+                      {p.id !== role.userId && (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           className="text-destructive"
                           onClick={() => {
-                            setPendingDelete({ userId: u.id, email: u.email });
+                            setPendingDelete({ userId: p.id, email: p.email });
                             setDeleteConfirm("");
                           }}
                         >

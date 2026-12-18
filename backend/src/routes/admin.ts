@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { PRIVILEGED_PRIVILEGED_REAUTH_TTL_SECONDS } from "../auth.js";
+import { PRIVILEGED_REAUTH_TTL_SECONDS } from "../auth.js";
 import {
   audit,
   consumeRateLimit,
@@ -243,7 +243,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         identity.userId,
         grant,
         "admin",
-        PRIVILEGED_PRIVILEGED_REAUTH_TTL_SECONDS,
+        PRIVILEGED_REAUTH_TTL_SECONDS,
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
@@ -317,7 +317,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         identity.userId,
         grant,
         "admin",
-        PRIVILEGED_PRIVILEGED_REAUTH_TTL_SECONDS,
+        PRIVILEGED_REAUTH_TTL_SECONDS,
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
@@ -338,7 +338,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!identity) return;
     const { id } = req.params as { id: string };
     if (id === identity.userId) return deny(reply, 409, "cannot_delete_self");
-    const grant = req.headers["x-reauth-grant"];
+    const grant = String(req.headers["x-reauth-grant"] ?? "");
     if (
       !(await consumeReauthGrant(
         ctx.pool,
