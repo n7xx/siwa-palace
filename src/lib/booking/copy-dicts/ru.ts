@@ -130,9 +130,10 @@ export const dict: Record<string, string> = {
   "adm.res.total": "Итого",
   "adm.res.paid": "Оплачено",
   "adm.res.balance": "Остаток",
-  "adm.res.deposits": "Депозиты",
+  "adm.res.deposits": "Депозит оплачен",
   "adm.res.depositPaid": "Депозит оплачен",
   "adm.res.depositPending": "Депозит ожидает оплаты",
+  "adm.res.noDepositPaid": "Оплаченных депозитов пока нет",
   "bk.rate.roomDeposit": "Депозит за номер",
   "adm.rates.roomDepositHint":
     "Укажите один процент депозита для каждого номера. Он отображается на сайте и используется при бронировании.",
