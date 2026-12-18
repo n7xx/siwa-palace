@@ -831,8 +831,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(del.status, 403);
   const grantRes = await req("POST", "/api/reauth", {
     cookie: adminCookie,
-    body: { password: PW },
+    body: { password: PW, purpose: "admin" },
   });
+  assert.equal(grantRes.status, 200);
   const { grant: delGrant } = grantRes.json;
   del = await req("DELETE", `/api/admin/users/${adminId}`, {
     cookie: adminCookie,
