@@ -468,6 +468,23 @@ export const mapApiGallery = (row: Row): GalleryItem => {
 const contentStatus = (value: unknown): StoreData["content"][number]["status"] =>
   value === "needs_verification" || value === "approved" || value === "published" ? value : "draft";
 
+/**
+ * Admin model keeps storage:// for durable saves, while public pages in
+ * the same session need the signed display URL. Without this merge an
+ * admin viewing the website gets img src="storage://" and the owner's
+ * visible photo disappears only for them.
+ */
+export function mergeAdminGalleryDisplayUrls(
+  adminGallery: GalleryItem[],
+  publicGallery: GalleryItem[],
+): GalleryItem[] {
+  return adminGallery.map((item) => {
+    const publicItem = publicGallery.find((candidate) => candidate.id === item.id);
+    const displayUrl = publicItem?.displayUrl || publicItem?.url;
+    return displayUrl ? { ...item, displayUrl } : item;
+  });
+}
+
 /** Full site data for admins: drafts included, unlike the public projection. */
 export async function fetchApiAdminSiteData(publicData: StoreData): Promise<StoreData> {
   const [content, faqs, gallery, siteSettings, bookingSettings] = await Promise.all([
@@ -514,7 +531,7 @@ export async function fetchApiAdminSiteData(publicData: StoreData): Promise<Stor
       answer: l7(row["answer"]),
       status: contentStatus(row["status"]),
     })),
-    gallery: gallery.map(mapApiGallery),
+    gallery: mergeAdminGalleryDisplayUrls(gallery.map(mapApiGallery), publicData.gallery),
     settings,
   };
 }

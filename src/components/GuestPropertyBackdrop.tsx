@@ -1,5 +1,5 @@
 import { useStore } from "@/lib/store-context";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 
@@ -12,7 +12,7 @@ export function GuestPropertyBackdrop() {
     <>
       {photo && (
         <img
-          src={photo.url}
+          src={galleryDisplayUrl(photo)}
           alt={importedText(photo.caption, lang)}
           className="absolute inset-0 h-full w-full object-cover"
           fetchPriority="high"

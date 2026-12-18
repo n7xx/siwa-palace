@@ -60,6 +60,7 @@ function toGallery(row: Record<string, unknown>): GalleryItem {
   return {
     id,
     url: media.url,
+    displayUrl: media.url,
     type: row["type"] === "video" ? "video" : "image",
     category: str(row, "category"),
     caption: honestCaption,

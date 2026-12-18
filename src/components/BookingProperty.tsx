@@ -27,6 +27,7 @@ import { PlaceholderImage } from "./PlaceholderImage";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
 import { DEST } from "@/lib/editorial-media";
+import { galleryDisplayUrl } from "@/lib/media";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -91,7 +92,9 @@ export function PropertyOverview() {
   const { data } = useStore();
   const { lang } = useI18n();
   const photos = data.gallery
-    .filter((photo) => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder)
+    .filter(
+      (photo) => photo.visible && !photo.sample && galleryDisplayUrl(photo) && !photo.isPlaceholder,
+    )
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
   return (
@@ -163,7 +166,7 @@ export function PropertyOverview() {
                   className={`group relative overflow-hidden rounded-lg bg-secondary ${i === 0 ? "col-span-2 row-span-2" : ""}`}
                 >
                   <img
-                    src={photo.url}
+                    src={galleryDisplayUrl(photo)}
                     alt={importedText(photo.caption, lang)}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
