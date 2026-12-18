@@ -82,6 +82,10 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
     notes: str(row, "notes"),
     assignedTo: typeof row["assigned_to"] === "string" ? row["assigned_to"] : null,
     paymentDueAt: typeof row["payment_due_at"] === "string" ? row["payment_due_at"] : null,
+    tabPaymentLinkUrl:
+      typeof row["tab_payment_link_url"] === "string" ? row["tab_payment_link_url"] : null,
+    tabPaymentLinkSentAt:
+      typeof row["tab_payment_link_sent_at"] === "string" ? row["tab_payment_link_sent_at"] : null,
     source: row["source"] === "staff" ? "staff" : "website",
   };
 }
@@ -142,6 +146,9 @@ export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string)
     updatedAt: row.created_at,
     notes: "",
     assignedTo: null,
+    paymentDueAt: row.payment_due_at ?? null,
+    tabPaymentLinkUrl: row.payment_link_url ?? null,
+    tabPaymentLinkSentAt: row.payment_link_sent_at ?? null,
     source: "website",
   };
 }

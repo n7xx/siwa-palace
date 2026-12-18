@@ -73,6 +73,7 @@ import {
 import {
   apiListUsers,
   apiRescheduleAdminReservation,
+  apiSendTabPaymentLink,
   apiVerifyTabPayment,
 } from "@/lib/api/contracts";
 import { clientSaveError, localizedSaveError, showSaveErrorToast } from "@/lib/save-errors";
@@ -551,6 +552,7 @@ function ReservationDetail({
   const [newOut, setNewOut] = useState(res.checkOut);
   const [preview, setPreview] = useState<{ old: number; next: number } | null>(null);
   const [rsError, setRsError] = useState("");
+  const [tabPaymentLink, setTabPaymentLink] = useState(res.tabPaymentLinkUrl ?? "");
   const [tabReference, setTabReference] = useState("");
   const [tabAmount, setTabAmount] = useState("");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
@@ -679,6 +681,25 @@ function ReservationDetail({
       o("tabTitle"),
       tabFields.map((field) => `${field.label}: ${field.value}`).join("\n"),
     );
+  };
+  const sendTabPaymentLink = async (resend = false) => {
+    if (!tabPaymentLink.trim() || busyRef.current) {
+      if (!tabPaymentLink.trim()) setTabError(o("tabLinkError"));
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setTabError("");
+    try {
+      await apiSendTabPaymentLink(res.id, tabPaymentLink.trim(), resend);
+      await refresh();
+      show(o("tabLinkSent"));
+    } catch {
+      setTabError(o("tabLinkError"));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
   const verifyTabPayment = async (e: FormEvent) => {
     e.preventDefault();
@@ -1175,6 +1196,54 @@ function ReservationDetail({
               <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm font-medium leading-6 text-destructive">
                 {o("tabCurrencyWarning")}
               </p>
+              <div className="mt-4 rounded-lg border-2 border-primary/50 bg-primary/5 p-4">
+                <label className="block text-base font-semibold" htmlFor="tab-payment-link">
+                  {o("tabLinkLabel")}
+                </label>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabLinkHint")}</p>
+                <input
+                  id="tab-payment-link"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  dir="ltr"
+                  maxLength={2048}
+                  value={tabPaymentLink}
+                  onChange={(e) => setTabPaymentLink(e.target.value)}
+                  placeholder="https://book.tab.travel/..."
+                  className={inputCls + " mt-3 min-h-12 text-left text-base"}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy || !tabPaymentLink.trim()}
+                    className={btnPrimary + " min-h-12"}
+                    onClick={() => void sendTabPaymentLink(false)}
+                  >
+                    <BellRing size={16} /> {o("tabLinkSend")}
+                  </Button>
+                  {res.tabPaymentLinkUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={busy || !tabPaymentLink.trim()}
+                      className={btnOutline + " min-h-12"}
+                      onClick={() => void sendTabPaymentLink(true)}
+                    >
+                      {o("tabLinkResend")}
+                    </Button>
+                  )}
+                </div>
+                {res.tabPaymentLinkSentAt && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {o("tabLinkLastSent")}:{" "}
+                    <bdi className="tabular-nums">
+                      {formatDateTime(lang, res.tabPaymentLinkSentAt)}
+                    </bdi>
+                  </p>
+                )}
+              </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {tabFields.map((field) => (
                   <div

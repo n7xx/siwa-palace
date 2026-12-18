@@ -36,6 +36,8 @@ const STAFF_RESOURCES = [
   "storage_objects",
 ] as const;
 
+const CUSTOMER_RESOURCES = ["tab_payment_link"] as const;
+
 /**
  * Shared SSE connections, multiplexed by stream URL. Every hook used to
  * open its own fetch stream (dashboard: 8+ simultaneous streams per tab);
@@ -232,8 +234,13 @@ export function useTableChanges(
       // public invalidations too: classifying them as staff sent
       // anonymous visitors into a permanent /api/admin/events 401
       // retry loop (production PageSpeed, 2026-12-18).
-      const staffStream = STAFF_RESOURCES.some((table) => wanted.has(table));
-      const url = staffStream ? "/api/admin/events" : "/api/public/events";
+      const customerStream = CUSTOMER_RESOURCES.some((table) => wanted.has(table));
+      const staffStream = !customerStream && STAFF_RESOURCES.some((table) => wanted.has(table));
+      const url = customerStream
+        ? "/api/me/events"
+        : staffStream
+          ? "/api/admin/events"
+          : "/api/public/events";
       let timer: ReturnType<typeof setTimeout> | undefined;
       const subscriber: Subscriber = {
         wanted,
@@ -242,7 +249,7 @@ export function useTableChanges(
           timer = setTimeout(() => cb.current(), debounceMs);
         },
       };
-      const stream = ensureStream(url, staffStream);
+      const stream = ensureStream(url, staffStream || customerStream);
       stream.subscribers.add(subscriber);
       const wake = () => {
         if (document.visibilityState === "visible") subscriber.fire();

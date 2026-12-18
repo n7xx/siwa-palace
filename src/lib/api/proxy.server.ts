@@ -80,6 +80,7 @@ const EXACT_ROUTES = new Set([
   "GET /api/me",
   "PATCH /api/me/profile",
   "GET /api/me/reservations",
+  "GET /api/me/events",
   "POST /api/reauth",
   "POST /api/me/revoke-all-sessions",
   "POST /api/bootstrap/claim",
@@ -137,6 +138,10 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
     method: "POST",
     pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/tab-payment-verified$/,
   },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/tab-payment-link\/send$/,
+  },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/reschedule$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/guest-details$/ },
   { method: "POST", pattern: /^\/api\/admin\/ops\/email-outbox\/[A-Za-z0-9_-]+\/retry$/ },
@@ -161,7 +166,11 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
 ];
 
 /** SSE streams: long-lived, so no proxy timeout and Last-Event-ID crosses. */
-const EVENT_ROUTES = new Set(["GET /api/public/events", "GET /api/admin/events"]);
+const EVENT_ROUTES = new Set([
+  "GET /api/public/events",
+  "GET /api/admin/events",
+  "GET /api/me/events",
+]);
 /** Binary upload (admin storage): streamed, capped at the backend video limit. */
 const UPLOAD_ROUTE = "POST /api/admin/storage/objects";
 export const API_PROXY_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
