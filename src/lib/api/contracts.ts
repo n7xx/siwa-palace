@@ -1270,8 +1270,16 @@ export async function apiAuditLogs(
 ): Promise<ApiAuditLogs> {
   const v = await apiJson<unknown>(`/admin/audit-events?${auditQuery(filters, limit, offset)}`);
   if (!isRecord(v) || !Array.isArray(v["items"])) throw invalidResponse();
-  const strings = (x: unknown) =>
-    Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : [];
+  const strings = (x: unknown) => {
+    if (!Array.isArray(x)) return [];
+    const seen = new Map<string, string>();
+    for (const y of x) {
+      if (typeof y !== "string") continue;
+      const value = y.trim();
+      if (value && !seen.has(value.toLowerCase())) seen.set(value.toLowerCase(), value);
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  };
   const facets = isRecord(v["facets"]) ? v["facets"] : {};
   const retention = isRecord(v["retention"]) ? v["retention"] : {};
   return {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, BellRing, CheckCheck, Trash2, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,12 +51,32 @@ export function AdminNotifications() {
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const audioRef = useRef<AudioContext | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const lastSoundAt = useRef(0);
   const unread = items.filter((item) => !item.read).length;
 
   useEffect(() => {
     localStorage.setItem(PREF_KEY, JSON.stringify(preferences));
   }, [preferences]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
   useEffect(() => {
     localStorage.setItem(ITEMS_KEY, JSON.stringify(items.slice(0, 50)));
   }, [items]);
@@ -319,12 +339,13 @@ export function AdminNotifications() {
   );
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <Button
         variant="ghost"
         size="icon"
         aria-label={`${copy("title")}: ${unread} ${copy("unread")}`}
         aria-expanded={open}
+        aria-haspopup="true"
         onClick={() => {
           setOpen((value) => !value);
           void unlockSound();

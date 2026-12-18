@@ -136,6 +136,8 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Anzahlung bezahlt",
   "adm.res.depositPending": "Anzahlung ausstehend",
   "bk.rate.roomDeposit": "Zimmeranzahlung",
+  "adm.rates.roomDepositHint":
+    "Legen Sie einen Anzahlungsprozentsatz für jedes Zimmer fest. Er wird auf der Website angezeigt und beim Checkout verwendet.",
   "adm.inv.title": "Zimmer & Inventar",
   "adm.inv.categories": "Zimmerkategorien",
   "adm.inv.rooms": "Physische Zimmer",

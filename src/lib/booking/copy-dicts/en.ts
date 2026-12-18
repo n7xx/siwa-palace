@@ -137,6 +137,8 @@ export const dict: Record<string, string> = {
   "adm.res.depositPaid": "Deposit paid",
   "adm.res.depositPending": "Deposit pending",
   "bk.rate.roomDeposit": "Room deposit",
+  "adm.rates.roomDepositHint":
+    "Set one deposit percentage for each room. It is shown on the website and used in checkout.",
   "adm.inv.title": "Rooms & inventory",
   "adm.inv.categories": "Room categories",
   "adm.inv.rooms": "Physical rooms",
