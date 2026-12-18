@@ -85,7 +85,7 @@ export const dict: Record<string, string> = {
   "bk.conf.reference": "Referencia de reserva",
   "bk.conf.status": "Estado",
   "bk.conf.devNote":
-    "Tu reserva está pendiente de pago y aún no está confirmada. Nuestro equipo enviará un enlace seguro de pago de Tab a tu correo registrado y lo añadirá a Mis reservas. Paga antes de la fecha límite indicada. Tras verificar el pago en Tab, confirmaremos tu reserva. Si no recibes el enlace, contacta con el hotel.",
+    "Tu reserva está pendiente de pago y aún no está confirmada. Nuestro equipo enviará un enlace seguro de pago de Tab a tu correo registrado y lo añadirá a Mis reservas. Paga antes de la fecha límite indicada. Tras verificar el pago en Tab, confirmaremos tu reserva. Si no recibes el enlace, contacta con el hotel. Le responderemos en menos de 30 minutos.",
   "bk.conf.print": "Imprimir confirmación",
   "bk.conf.manage": "Gestionar reserva",
   "bk.conf.home": "Volver al inicio",
