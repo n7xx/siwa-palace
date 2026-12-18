@@ -27,6 +27,7 @@ import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import brandLogo from "@/assets/siwa-logo-128.webp";
+import developerLogo from "@/assets/4-creative-logo.png";
 import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
 import { ROOM_REFERENCE_CREDITS } from "@/lib/room-reference-media";
 import { useTheme } from "@/lib/theme";
@@ -607,10 +608,36 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           {[...new Set([...EDITORIAL_CREDITS, ...ROOM_REFERENCE_CREDITS])].join(" · ")}. Resized and
           converted to WebP.
         </p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-footer-border py-5 text-xs text-footer-muted">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>
             © {new Date().getFullYear()} {ui("Siwa Palace")}. {c("footer.rights")}
           </span>
+          <a
+            href="https://www.facebook.com/4crevtive"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${c("footer.developedBy")} 4 Creative — Facebook`}
+            className="group inline-flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-footer-accent/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent"
+          >
+            <span className="text-[11px] font-medium uppercase tracking-[0.18em]">
+              {c("footer.developedBy")}
+            </span>
+            <img
+              src={developerLogo}
+              alt="4 Creative"
+              width={489}
+              height={399}
+              loading="lazy"
+              decoding="async"
+              fetchPriority="low"
+              className="h-11 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+            />
+            <Facebook
+              aria-hidden
+              size={16}
+              className="shrink-0 text-footer-muted transition-colors group-hover:text-footer-accent"
+            />
+          </a>
         </div>
       </div>
     </footer>

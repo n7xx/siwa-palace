@@ -2,7 +2,7 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -20,9 +20,21 @@ import {
   CheckCircle2,
   Activity,
   CalendarRange,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Clock,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useI18n, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
@@ -34,6 +46,8 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { financeSummary } from "@/lib/booking/finance";
+import { createdPerDay, summarizeDay } from "@/lib/booking/day-analytics";
+import { inputCls } from "@/components/admin/AdminUI";
 import { bookingCount, useBc } from "@/lib/booking/copy";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { activityLabel, dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
@@ -215,6 +229,8 @@ function AdminOverview() {
           }
         />
       </div>
+
+      <DayAnalyticsPanel bk={bk} today={today} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel
@@ -539,6 +555,194 @@ function AdminOverview() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+/**
+ * Bookings by day: pick any date and see how many bookings were created
+ * that day (Africa/Cairo), their status mix and value, plus arrivals and
+ * departures for the same day. Bars cover the 14 days ending on the pick.
+ */
+function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
+  const { price } = usePriceDisplay(true);
+  const { lang } = useI18n();
+  const bc = useBc();
+  const dc = useDashboardCopy();
+  const [day, setDay] = useState(today);
+  const summary = useMemo(() => summarizeDay(bk.reservations, day), [bk.reservations, day]);
+  const series = useMemo(() => createdPerDay(bk.reservations, day, 14), [bk.reservations, day]);
+  const dayLabel = (d: string) =>
+    formatDateTime(lang, d + "T12:00:00Z", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const tiles = [
+    { label: dc("bookingsCreated"), value: formatNumber(lang, summary.createdCount), hero: true },
+    { label: dc("stillActive"), value: formatNumber(lang, summary.activeCount) },
+    { label: dc("roomsSold"), value: formatNumber(lang, summary.roomsSold) },
+    { label: bc("adm.dash.bookedValue"), value: price(summary.bookedValueMinor) },
+    { label: dc("arrivalsOnDay"), value: formatNumber(lang, summary.arrivals) },
+    { label: dc("departuresOnDay"), value: formatNumber(lang, summary.departures) },
+  ];
+  return (
+    <Panel title={dc("dayAnalytics")} icon={CalendarDays}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <p className="max-w-md text-sm text-muted-foreground">{dc("dayAnalyticsHint")}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">
+            <span className="sr-only">{dc("pickDay")}</span>
+            <input
+              type="date"
+              value={day}
+              aria-label={dc("pickDay")}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
+            />
+          </label>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={dc("previousDay")}
+            title={dc("previousDay")}
+            onClick={() => setDay(addCalendarDays(day, -1))}
+          >
+            <ChevronLeft aria-hidden className="rtl:-scale-x-100" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={dc("nextDay")}
+            title={dc("nextDay")}
+            onClick={() => setDay(addCalendarDays(day, 1))}
+          >
+            <ChevronRight aria-hidden className="rtl:-scale-x-100" />
+          </Button>
+          <Button variant="outline" onClick={() => setDay(today)} disabled={day === today}>
+            {dc("goToday")}
+          </Button>
+        </div>
+      </div>
+
+      <p className="mt-4 text-sm font-medium">
+        {formatDateTime(lang, day + "T12:00:00Z", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        })}
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {tiles.map((tile) => (
+          <div
+            key={tile.label}
+            className={`rounded-xl p-4 ${tile.hero ? "bg-primary/10" : "bg-secondary/50"}`}
+          >
+            <p className="text-xs text-muted-foreground">{tile.label}</p>
+            <p className={`mt-2 font-semibold tabular-nums ${tile.hero ? "text-3xl" : "text-xl"}`}>
+              {tile.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {Object.keys(summary.byStatus).length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label={bc("adm.res.filterStatus")}>
+          {Object.entries(summary.byStatus).map(([status, count]) => (
+            <li key={status}>
+              <Badge tone={statusTone(status as Reservation["status"])} dot>
+                {bc(`bk.status.${status}`)} · {formatNumber(lang, count ?? 0)}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <div>
+          <h3 className="text-sm font-medium">{dc("createdPerDay")}</h3>
+          <div className="mt-2 h-44" role="img" aria-label={dc("createdPerDay")}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={series} margin={{ top: 4, right: 8, left: -22, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={dayLabel}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  interval={0}
+                  angle={-35}
+                  textAnchor="end"
+                  height={48}
+                  tickMargin={8}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                />
+                <Tooltip
+                  cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                  labelFormatter={(d) => formatDate(String(d), lang)}
+                  contentStyle={{
+                    background: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    color: "var(--foreground)",
+                    fontSize: 12,
+                  }}
+                  formatter={(v) => [v as number, dc("bookingsCreated")]}
+                />
+                <Bar
+                  dataKey="count"
+                  radius={[4, 4, 0, 0]}
+                  cursor="pointer"
+                  onClick={(entry) => {
+                    const date = (entry as { date?: string })?.date;
+                    if (date) setDay(date);
+                  }}
+                >
+                  {series.map((d) => (
+                    <Cell key={d.date} fill={d.date === day ? "var(--primary)" : "var(--accent)"} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div>
+          <h3 className="text-sm font-medium">
+            {dc("bookingsCreated")} · {formatDate(day, lang)}
+          </h3>
+          {summary.created.length === 0 ? (
+            <p className="mt-2 rounded-xl bg-secondary/50 px-4 py-6 text-center text-sm text-muted-foreground">
+              {dc("noBookingsThatDay")}
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border">
+              {summary.created.slice(0, 6).map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2.5">
+                  <Initials name={r.guest.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{r.guest.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      <span className="font-mono">{r.reference}</span> ·{" "}
+                      {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
+                    </p>
+                  </div>
+                  <Badge tone={statusTone(r.status)} dot>
+                    {bc(`bk.status.${r.status}`)}
+                  </Badge>
+                  <span className="text-sm font-medium tabular-nums">
+                    {price(r.price.totalMinor)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </Panel>
   );
 }
 
