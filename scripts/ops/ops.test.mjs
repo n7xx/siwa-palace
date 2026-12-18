@@ -754,3 +754,14 @@ test("webhook secret reachability is provable and Dokploy patch override is bann
     assert.throws(() => readFileSync(join(root, name), "utf8"), /ENOENT/, name);
   }
 });
+
+test("backend waits for successful migrations in both stacks", () => {
+  const root = join(here, "..", "..");
+  for (const file of ["docker-compose.staging.yml", "docker-compose.production.yml"]) {
+    const compose = readFileSync(join(root, file), "utf8");
+    const backend = compose.split(/^  backend:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
+    const migrate = compose.split(/^  migrate:/m)[1]?.split(/^  [a-z][a-z-]*:/m)[0] ?? "";
+    assert.match(backend, /migrate:\s*\n(?:.*\n)*?\s+condition: service_completed_successfully/, file);
+    assert.doesNotMatch(migrate, /profiles:/, `${file} migrate must run on every deploy`);
+  }
+});

@@ -84,8 +84,8 @@ Rules:
 - An HTTP liveness healthcheck on `GET /healthz` port 3001 (image
   `HEALTHCHECK`, mirrored in compose). `/healthz` and `/readyz` are not
   proxied to the browser.
-- Migrations as an explicit operator step, never automatic on boot:
-  `docker compose -f docker-compose.staging.yml run --rm backend node dist/migrate.js`
+- Migrations run as the one-shot `migrate` service on every deploy, and
+  backend waits for successful completion before starting.
 
 ## Same-origin API boundary (frontend)
 

@@ -41,9 +41,9 @@
 #     cluster bootstrap superuser; no application service uses it. The db
 #     init script creates the roles on a fresh volume; on an existing volume
 #     run backend/db/bootstrap-roles.sh once as the superuser instead.
-#   - Migrations are an explicit operator step, never automatic on boot:
-#       docker compose -f docker-compose.staging.yml --profile tools \
-#         run --rm migrate
+#   - Migrations run as the one-shot migrate service on every deploy;
+#     backend waits for service_completed_successfully before starting.
+#     Manual rerun: docker compose -f docker-compose.staging.yml run --rm migrate
 #   - A one-shot database backup (siwa_backup, custom format):
 #       docker compose -f docker-compose.staging.yml --profile backup \
 #         run --rm backup
@@ -195,6 +195,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        # Never serve new code against an older schema. A failed migration
+        # must fail the deploy visibly instead of leaving endpoints such as
+        # /api/public/rooms returning 500 for a missing column.
+        condition: service_completed_successfully
     expose:
       - "3001"
     networks:
@@ -299,10 +304,10 @@ services:
       start_period: 15s
       retries: 5
 
-  # One-shot migration runner (profile: tools). Connects as siwa_migrator,
+  # One-shot migration runner. It runs on every deploy and the backend
+  # waits for it to complete successfully. Connects as siwa_migrator,
   # the object owner; the backend runtime role cannot run DDL.
   migrate:
-    profiles: ["tools"]
     build:
       context: ./backend
       dockerfile: Dockerfile
