@@ -228,6 +228,7 @@ function RatesPage() {
             {ui("Email")}
             <input
               type="email"
+              autoComplete="off"
               className={inputCls}
               value={s.contactEmail}
               onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
@@ -236,6 +237,9 @@ function RatesPage() {
           <label className="text-sm">
             {ui("Phone")}
             <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
               className={inputCls}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
