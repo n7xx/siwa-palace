@@ -216,13 +216,12 @@ function GalleryPage() {
           </p>
         )}
         {
-          <div className="mb-8 flex flex-wrap gap-2" role="tablist">
+          <div className="mb-8 flex flex-wrap gap-2" role="group">
             {(["all", "rooms", "property", "oasis"] as const).map((k) => (
               <Button
                 key={k}
-                role="tab"
                 variant={filter === k ? "default" : "outline"}
-                aria-selected={filter === k}
+                aria-pressed={filter === k}
                 onClick={() => {
                   setOpen(null);
                   setFilter(k);
