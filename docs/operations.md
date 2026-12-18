@@ -74,9 +74,8 @@ restores with `--no-owner --no-privileges` on purpose.
   Resend only on the down transition, once an hour while still down,
   and on recovery. Because the monitor shares the VPS, the GitHub
   Actions off-VPS probe (`docs/external-monitoring.md`) covers
-  whole-host loss through the staging probe on the same host; adding
-  production URLs to it is blocked on workflow permission, see that
-  document.
+  whole-host loss and probes production and staging through the
+  health-check script defaults; see that document.
 - Synthetic admin verification: `synthetic-admin-check.mjs` with an
   operator-provided `ADMIN_SESSION_COOKIE` proves the admin email
   outbox log answers on staging, printing only status and row count,
@@ -151,9 +150,6 @@ tool.
 
 ## Still open
 
-- Off-VPS production probe: adding production to the uptime
-  workflow `HEALTH_URLS` needs a credential with workflow permission
-  (the automation integration gets 403 on workflow files).
 - Google OAuth branding verification: the app is In production, but
   the console notice says branding needs verification before it can
   be shown to users. Verification is not started.

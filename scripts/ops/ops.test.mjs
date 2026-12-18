@@ -100,6 +100,13 @@ test("health URL parsing refuses plain http off localhost", () => {
     "https://staging.siwapalace.com/",
   ]);
   assert.throws(() => parseUrls("http://example.com/"), /non-https/);
+  // No HEALTH_URLS means the off-VPS probe covers production too.
+  assert.deepEqual(parseUrls(undefined), [
+    "https://siwapalace.com/",
+    "https://siwapalace.com/api/public/rooms",
+    "https://staging.siwapalace.com/",
+    "https://staging.siwapalace.com/api/public/rooms",
+  ]);
 });
 
 test("tls days remaining floors toward expiry", () => {
