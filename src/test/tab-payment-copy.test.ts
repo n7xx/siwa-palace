@@ -20,7 +20,7 @@ describe("Tab Semi Auto payment copy", () => {
   it("promises a reply within less than 30 minutes in the hand-written languages", () => {
     for (const code of ["ar", "fr", "de", "it", "es", "ru"]) {
       const tuple = readFileSync(`src/lib/tuple-copy/${code}.ts`, "utf8");
-      const notes = tuple.match(/\n  (?:receivedNote|paymentNote):[\s\S]*?",/g) ?? [];
+      const notes = tuple.match(/\n\x20{2}(?:receivedNote|paymentNote):[\s\S]*?",/g) ?? [];
       expect(notes, code).toHaveLength(2);
       for (const note of notes) expect(note, code).toContain("30");
     }
