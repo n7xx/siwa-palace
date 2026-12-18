@@ -89,6 +89,27 @@ function knownPhotoId(url: string, recordId?: string): number | undefined {
   return undefined;
 }
 
+/** Browser-renderable persisted media only; bare text such as "test" is not an image URL. */
+export function isRenderableMediaUrl(value: string | null | undefined): boolean {
+  if (typeof value !== "string") return false;
+  const url = value.trim();
+  if (!url) return false;
+  if (
+    /^storage:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      url,
+    )
+  )
+    return true;
+  if (/^\/api\/storage\/objects\/[0-9a-f-]{36}\/download(?:\?[^#]*)?$/i.test(url)) return true;
+  if (/^(?:data:image\/|blob:)/i.test(url)) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !!parsed.hostname;
+  } catch {
+    return /^\/(?!\/)[^\s?#]+\.(?:avif|gif|jpe?g|png|svg|webp|mp4|webm)(?:[?#].*)?$/i.test(url);
+  }
+}
+
 /**
  * Resolve a persisted media URL for rendering. Legacy hosted-CDN URLs map
  * to the matching per-photo placeholder when the retired photo identifier
@@ -116,7 +137,8 @@ export function classifyPersistedMedia(
   recordId?: string,
 ): { url: string; isPlaceholder: boolean } {
   const normalized = normalizeLegacyMediaUrl(url, recordId);
-  const malformed = typeof url === "string" && url.trim() !== "" && parseMediaUrl(url) === null;
+  const malformed =
+    typeof url === "string" && url.trim() !== "" && !isRenderableMediaUrl(normalized);
   return {
     url: normalized,
     isPlaceholder:

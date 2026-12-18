@@ -3,6 +3,7 @@ import {
   classifyPersistedMedia,
   isLegacyMediaUrl,
   isPlaceholderUrl,
+  isRenderableMediaUrl,
   normalizeLegacyMediaUrl,
 } from "@/lib/legacy-media";
 import { mapApiCategory as toCategory, mapApiGallery as toGallery } from "@/lib/api/admin-data";
@@ -225,6 +226,14 @@ describe("placeholder classification (H3)", () => {
     expect(classifyPersistedMedia(undefined, false)).toEqual({ url: "", isPlaceholder: true });
     expect(() => classifyPersistedMedia("https://[invalid", false)).not.toThrow();
     expect(classifyPersistedMedia("https://[invalid", false).isPlaceholder).toBe(true);
+    expect(isRenderableMediaUrl("test")).toBe(false);
+    expect(classifyPersistedMedia("test", false).isPlaceholder).toBe(true);
+    expect(
+      isRenderableMediaUrl(
+        "/api/storage/objects/123e4567-e89b-12d3-a456-426614174000/download?exp=1&sig=x",
+      ),
+    ).toBe(true);
+    expect(isRenderableMediaUrl("/images/siwa.webp")).toBe(true);
     expect(normalizeLegacyMediaUrl(null)).toBe("");
     const category = toCategory({
       id: "listing-double",
