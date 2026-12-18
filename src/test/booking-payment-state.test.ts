@@ -58,7 +58,7 @@ function setup(payment: PaymentKind, categoryId = "cat-sample-double") {
 }
 
 describe("Payment total versus online due for a two-night stay", () => {
-  it("preserves EGP 4,104 property booking price despite zero online due, without confirming it", () => {
+  it("preserves USD 4,104 property booking price despite zero online due, without confirming it", () => {
     const { data, reservation } = setup("pay_at_property");
     expect(reservationPaymentState(data, reservation)).toMatchObject({
       state: "property",
@@ -69,7 +69,7 @@ describe("Payment total versus online due for a two-night stay", () => {
     });
     expect(reservation.status).toBe("pending");
   });
-  it("full prepayment charges EGP 3,420 from the frozen total even with a legacy zero deposit field", () => {
+  it("full prepayment charges USD 3,420 from the frozen total even with a legacy zero deposit field", () => {
     const { data, reservation } = setup("full_prepay");
     reservation.price.depositMinor = 0;
     expect(reservationPaymentState(data, reservation)).toMatchObject({
@@ -79,7 +79,7 @@ describe("Payment total versus online due for a two-night stay", () => {
       propertyBalanceMinor: 0,
     });
   });
-  it("30% deposit charges EGP 1,641.60 and leaves EGP 3,830.40 for the property", () => {
+  it("30% deposit charges USD 1,641.60 and leaves USD 3,830.40 for the property", () => {
     const { data, reservation } = setup("deposit", "cat-sample-triple");
     expect(reservationPaymentState(data, reservation)).toMatchObject({
       state: "payable",
@@ -90,12 +90,11 @@ describe("Payment total versus online due for a two-night stay", () => {
   });
   it("subtracts only settled receipts and retains the booking total after payment and reload", () => {
     const { data, reservation } = setup("full_prepay");
-    const rates = { EGP: 1, USD: 0.02, EUR: 0.018, GBP: 0.015 };
     data.payments.push({
       id: "failed",
       reservationId: reservation.id,
       kind: "payment",
-      ...paymentQuote(342000, "EGP", rates),
+      ...paymentQuote(342000),
       status: "failed",
       method: "cash",
       createdAt: "",
@@ -105,7 +104,7 @@ describe("Payment total versus online due for a two-night stay", () => {
       id: "partial",
       reservationId: reservation.id,
       kind: "payment",
-      ...paymentQuote(100000, "USD", rates),
+      ...paymentQuote(100000),
       status: "succeeded",
       method: "cash",
       createdAt: "",
@@ -115,7 +114,7 @@ describe("Payment total versus online due for a two-night stay", () => {
       id: "rest",
       reservationId: reservation.id,
       kind: "payment",
-      ...paymentQuote(242000, "EGP", rates),
+      ...paymentQuote(242000),
       status: "succeeded",
       method: "cash",
       createdAt: "",

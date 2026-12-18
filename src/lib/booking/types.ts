@@ -35,7 +35,7 @@ export interface RatePlan {
   id: string;
   categoryId: string;
   name: L7;
-  /** Nightly rate in integer minor units of the base currency (EGP piasters). */
+  /** Nightly rate in integer minor units of the base currency (USD cents). */
   nightlyRateMinor: number;
   cancellation: CancellationKind;
   payment: PaymentKind;
@@ -90,7 +90,7 @@ export interface NightlyRate {
 }
 
 export interface PriceBreakdown {
-  currency: string;
+  currency: "USD";
   nightly: NightlyRate[];
   subtotalMinor: number;
   taxPercent: number;
@@ -140,12 +140,12 @@ export interface PaymentRecord {
   reservationId: string;
   kind: "payment" | "refund";
   amountMinor: number;
-  currency: string;
+  currency: "USD";
   status: PaymentStatus;
-  /** Frozen EGP equivalent and FX rate at the time money moved. */
+  /** USD base amount; equal to amountMinor. */
   baseAmountMinor?: number;
   exchangeRate?: number;
-  /** Refunds retain the currency and rate of the original payment. */
+  /** Refunds are USD only. */
   originalPaymentId?: string;
   createdAt: string;
   /** How the money was received; online gateway entries come only from the provider callback. */
@@ -177,7 +177,7 @@ export interface AuditEvent {
 }
 
 export interface BookingSettings {
-  baseCurrency: "EGP";
+  baseCurrency: "USD";
   taxPercent: number;
   serviceFeeMinor: number;
   holdMinutes: number;

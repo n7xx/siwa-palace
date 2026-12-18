@@ -270,8 +270,7 @@ export const siteData = {
   "stay.sleeps": "Capacidad",
   "stay.from": "Desde",
   "stay.perNight": "por noche",
-  "stay.rateNote":
-    "Importes convertidos orientativos, con tipos fijados por el propietario, no en tiempo real.",
+  "stay.rateNote": "Todos los precios y pagos son solo en USD.",
   "stay.request": "Solicitar esta habitación",
   "stay.details": "Ver habitación",
   "stay.amenities": "En la habitación",
@@ -632,10 +631,8 @@ export const dashboardData = {
     "introduce una dirección de correo completa, o deja vacío este campo opcional.",
   saveErrorUrlInvalid: "introduce una URL HTTPS completa, o deja vacío este campo opcional.",
   saveErrorPercentRange: "introduce un porcentaje de 0 a 100.",
-  saveErrorRateZero:
-    "cero significa que esta tasa de visualización no está configurada. Introduce una tasa mayor que cero, o deja cero y guarda los demás ajustes.",
-  saveErrorRateInvalid:
-    "introduce una tasa de visualización de cero o más. Cero deja esta moneda sin configurar.",
+  saveErrorRateZero: "Los precios y pagos son solo en USD.",
+  saveErrorRateInvalid: "Los precios y pagos son solo en USD.",
   saveErrorTimeInvalid: "introduce una hora válida.",
   saveErrorHoldRange: "introduce un tiempo de bloqueo de 1 a 1440 minutos.",
   saveErrorMoneyNegative: "introduce un importe de cero o más.",
@@ -667,12 +664,12 @@ export const dashboardData = {
     "la dirección o plantilla de vista previa no es válida. Revisa la dirección y reinténtalo.",
   saveErrorOutboxNotFound: "esta fila del registro de correo ya no existe. Actualiza el registro.",
   saveErrorPaymentConversion:
-    "el importe del pago, el importe base y la tasa de cambio no coinciden. Corrige el importe o la tasa antes de guardar.",
+    "El importe del pago en USD no es válido. Corrígelo antes de guardar.",
   saveErrorPaymentExceeds: "este pago supera el importe aún debido. Redúcelo al saldo restante.",
   saveErrorRefundExceeds:
     "este reembolso supera el pago liquidado disponible. Reduce el importe del reembolso.",
   saveErrorRefundSource:
-    "el reembolso no hace referencia a un pago liquidado en la misma moneda. Elige el pago liquidado original.",
+    "el reembolso no hace referencia a un pago liquidado en USD. Elige el pago liquidado original.",
   saveErrorPaymentImmutable:
     "los pagos registrados no pueden editarse. Añade en su lugar un pago correctivo o un reembolso.",
   saveErrorPaymentTransition:
@@ -732,7 +729,6 @@ export const dashboardData = {
   saveFieldContactPhone: "Teléfono de contacto",
   saveFieldCheckInTime: "Hora de entrada",
   saveFieldCheckOutTime: "Hora de salida",
-  saveFieldDisplayRates: "Tasas de visualización",
   saveFieldChildrenEnabled: "Niños permitidos",
   saveFieldContactAddress: "Dirección de contacto",
   saveFieldMapUrl: "URL del mapa",
@@ -797,7 +793,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "las nuevas fechas no son válidas. Elige salida después de entrada y revisa el precio otra vez.",
   saveErrorInvalidTabPayment:
-    "un valor de verificación Tab no es válido. Revisa referencia, importe, importe base, moneda y todas las casillas.",
+    "un valor de verificación Tab no es válido. Revisa referencia, importe en USD y todas las casillas.",
   saveErrorInvalidFlush:
     "se rechazó el envío de la cola de correo. Actualiza el registro e intenta Enviar ahora una vez.",
   saveErrorServerInsert:
@@ -825,8 +821,7 @@ export const dashboardData = {
   deleteBlock: "Eliminar fechas cerradas",
   showItem: "Mostrar elemento",
   hideItem: "Ocultar elemento",
-  saveErrorBaseRate:
-    "la tasa EGP debe ser mayor que cero porque las demás monedas se calculan desde ella. Introduce 1 u otra tasa positiva.",
+  saveErrorBaseRate: "Los precios y pagos son solo en USD.",
 };
 
 export const guestData = {
@@ -981,7 +976,7 @@ export const opsData = {
   addSeason: "Añadir temporada",
   from: "Desde",
   until: "Hasta",
-  pricePerNight: "Precio por noche (EGP)",
+  pricePerNight: "Precio por noche (USD)",
   seasonInvalid: "Revisa las temporadas: fin tras el inicio, precio positivo y sin solapes.",
   priceRequired: "Introduce un precio por noche positivo.",
   configured: "Conectado",
@@ -1010,7 +1005,7 @@ export const opsData = {
   tabArrivalDate: "Fecha de llegada",
   tabEndDate: "Fecha de fin",
   tabDescription: "Descripción",
-  tabAmountDue: "Importe debido (EGP)",
+  tabAmountDue: "Importe debido (USD)",
   tabSiwaReference: "Referencia Siwa",
   tabPaymentDeadline: "Fecha límite de pago",
   tabDeadlineUnset: "Se fija al pasar a esperando pago",
@@ -1018,12 +1013,12 @@ export const opsData = {
   tabCopy: "Copiar",
   tabCheckPaid: "El panel de Tab muestra Paid, no el registro de llegada",
   tabCheckGuestDates: "El huésped y las fechas coinciden con esta reserva",
-  tabCheckAmount: "El importe y la moneda coinciden con el enlace enviado",
+  tabCheckAmount: "El importe en USD coincide con el enlace enviado",
   tabCheckDescription: "La descripción contiene la referencia Siwa",
   tabReference: "Referencia Tab",
   tabAmount: "Importe Tab",
-  tabCurrency: "Moneda",
-  tabEgpEquivalent: "Equivalente en EGP",
+  tabCurrency: "Moneda (solo USD)",
+  tabEgpEquivalent: "Importe en USD",
   tabVerify: "Verificar el pago Tab y confirmar si el debido está cubierto",
   tabStaffNote:
     "El personal puede preparar y enviar el enlace Tab. Un administrador registra el pago verificado.",
@@ -1038,7 +1033,7 @@ export const opsData = {
   tabStep2Body:
     "En Tab crea un enlace Advance Booking y pega cada valor en el campo correspondiente. Usa la misma política de cancelación, caduca el enlace no después del plazo siguiente y envíalo al huésped.",
   tabCurrencyWarning:
-    "Aviso de moneda: el importe debido aquí está en EGP. Si el campo de Tab es USD, convierte primero con la tasa aprobada. Nunca pegues el número EGP en un campo USD.",
+    "Solo USD: introduce en Tab el importe debido en USD. No lo conviertas a otra moneda.",
   tabCopyAll: "Copiar todos los datos Tab",
   tabStep3Title: "Esperar y verificar en Tab",
   tabStep3Body:
@@ -1055,13 +1050,13 @@ export const opsData = {
   tabNeedDeadline: "pasar la reserva a esperando pago para fijar el plazo",
   tabNeedReference: "escribir la referencia Tab",
   tabNeedAmount: "escribir el importe exacto cobrado en Tab",
-  tabNeedEgpEquivalent: "escribir el equivalente EGP del pago USD",
+  tabNeedEgpEquivalent: "introduce el importe en USD",
   tabNeedChecks: "completar cada verificación anterior",
   tabNeedBusy: "esperar a que termine el guardado actual",
   tabReferenceHint: "Referencia exacta del registro Tab pagado, sin espacios añadidos.",
-  tabAmountHint: "Importe exacto cobrado por Tab, en la moneda elegida.",
-  tabCurrencyHint: "Moneda cobrada por Tab.",
-  tabEgpHint: "Valor EGP que cubre este pago en la reserva. Obligatorio para USD.",
+  tabAmountHint: "Importe exacto en USD cobrado por Tab.",
+  tabCurrencyHint: "Los pagos son solo en USD.",
+  tabEgpHint: "Valor en USD que cubre este pago en la reserva.",
   tabCurrentStep: "Paso actual",
   tabCompletedStep: "Paso completado",
   tabUpcomingStep: "Paso siguiente",

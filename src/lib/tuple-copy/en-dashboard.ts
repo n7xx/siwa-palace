@@ -260,10 +260,8 @@ export const dashboardData = {
   saveErrorEmailInvalid: "enter a complete email address, or leave this optional field empty.",
   saveErrorUrlInvalid: "enter a complete HTTPS URL, or leave this optional field empty.",
   saveErrorPercentRange: "enter a percentage from 0 to 100.",
-  saveErrorRateZero:
-    "zero means this display rate is not configured. Enter a rate above zero, or leave zero and save the other settings.",
-  saveErrorRateInvalid:
-    "enter a display rate of zero or above. Zero leaves this currency unconfigured.",
+  saveErrorRateZero: "prices and payments are USD only.",
+  saveErrorRateInvalid: "payments and prices are USD only.",
   saveErrorTimeInvalid: "enter a valid time.",
   saveErrorHoldRange: "enter a hold time from 1 to 1440 minutes.",
   saveErrorMoneyNegative: "enter an amount of zero or above.",
@@ -294,13 +292,13 @@ export const dashboardData = {
     "the preview email address or template is invalid. Check the address and try again.",
   saveErrorOutboxNotFound: "this email log row no longer exists. Refresh the email log.",
   saveErrorPaymentConversion:
-    "the payment amount, base amount, and exchange rate do not agree. Correct the amount or rate before saving.",
+    "the USD payment amount is invalid. Correct the amount before saving.",
   saveErrorPaymentExceeds:
     "this payment is larger than the amount still due. Reduce it to the remaining balance.",
   saveErrorRefundExceeds:
     "this refund is larger than the settled payment available to refund. Reduce the refund amount.",
   saveErrorRefundSource:
-    "the refund does not reference a settled payment in the same currency. Choose the original settled payment.",
+    "the refund does not reference a settled USD payment. Choose the original settled payment.",
   saveErrorPaymentImmutable:
     "recorded payments cannot be edited. Add a correcting payment or refund instead.",
   saveErrorPaymentTransition:
@@ -358,7 +356,6 @@ export const dashboardData = {
   saveFieldContactPhone: "Contact phone",
   saveFieldCheckInTime: "Check-in time",
   saveFieldCheckOutTime: "Check-out time",
-  saveFieldDisplayRates: "Display rates",
   saveFieldChildrenEnabled: "Children enabled",
   saveFieldContactAddress: "Contact address",
   saveFieldMapUrl: "Map URL",
@@ -423,7 +420,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "the new stay dates are invalid. Choose a check-out date after check-in and preview the price again.",
   saveErrorInvalidTabPayment:
-    "a Tab verification value is invalid. Check the reference, amount, base amount, currency, and all confirmation boxes.",
+    "a Tab verification value is invalid. Check the reference, USD amount, and all confirmation boxes.",
   saveErrorInvalidFlush:
     "the email queue flush request was rejected. Refresh the email log and try Send now once.",
   saveErrorServerInsert:
@@ -452,6 +449,5 @@ export const dashboardData = {
   deleteBlock: "Delete closed dates",
   showItem: "Show item",
   hideItem: "Hide item",
-  saveErrorBaseRate:
-    "the EGP display rate must be above zero because other currencies are calculated from it. Enter 1 or another positive rate.",
+  saveErrorBaseRate: "prices and payments are USD only.",
 };

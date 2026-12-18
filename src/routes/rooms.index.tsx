@@ -56,7 +56,7 @@ function StayPage() {
   const rooms = data.rooms.filter((r) => r.active && !r.sample);
   const samples = data.rooms.filter((r) => r.active && r.sample);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
-  const hasRates = rooms.some((r) => r.baseRateEGP > 0);
+  const hasRates = rooms.some((r) => r.baseRateUSD > 0);
 
   return (
     <PageShell overlay>

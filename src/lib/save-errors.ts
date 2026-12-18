@@ -67,7 +67,7 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   checkOut: "saveFieldCheckOut",
   reason: "saveFieldReason",
   nightlyRateMinor: "saveFieldNightlyRate",
-  baseRateEGP: "saveFieldBaseRate",
+  baseRateUSD: "saveFieldBaseRate",
   inventory: "saveFieldInventory",
   cancellation: "saveFieldCancellation",
   cancellationPolicy: "saveFieldCancellation",
@@ -83,8 +83,6 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   contactPhone: "saveFieldContactPhone",
   checkInTime: "saveFieldCheckInTime",
   checkOutTime: "saveFieldCheckOutTime",
-  displayRates: "saveFieldDisplayRates",
-  demoRates: "saveFieldDisplayRates",
   childrenEnabled: "saveFieldChildrenEnabled",
   contactAddress: "saveFieldContactAddress",
   address: "saveFieldContactAddress",
@@ -141,7 +139,7 @@ function languageName(lang: SiteLang, code: string): string {
   }
 }
 
-/** Localized label for a backend field path such as name.ar or displayRates.USD. */
+/** Localized label for a backend field path such as name.ar. */
 export function saveFieldLabel(lang: SiteLang, path: string): string {
   const parts = path.split(".").filter(Boolean);
   const root = parts[0] ?? "body";
@@ -153,8 +151,6 @@ export function saveFieldLabel(lang: SiteLang, path: string): string {
   if (/^[a-z]{2}(-[A-Za-z]{2})?$/.test(second) && rootKey) {
     return `${rootLabel} (${languageName(lang, second)})`;
   }
-  // Currency-keyed rates: displayRates.USD.
-  if (/^[A-Z]{3}$/.test(second)) return `${rootLabel} (${second})`;
   // Seasonal rows: seasonalRates.0.start, seasonalRates.0.nightlyRateMinor.
   if (/^\d+$/.test(second)) {
     const leaf = parts[2] ?? "";
@@ -200,10 +196,6 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     return cause(lang, "saveErrorDuplicateRoom");
   }
   if (code === "duplicate") return cause(lang, "saveErrorDuplicate");
-  if (path === "displayRates.EGP" || path === "demoRates.EGP") {
-    return cause(lang, "saveErrorBaseRate");
-  }
-  if (root === "displayRates" || root === "demoRates") return cause(lang, "saveErrorRateInvalid");
   if (root === "nightlyRateMinor") return cause(lang, "saveErrorRateRequired");
   if (root === "seasonalRates") return cause(lang, "saveErrorInvalidSeasons");
   if (root === "taxPercent" || root === "depositPercent") {

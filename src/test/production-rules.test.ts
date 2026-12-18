@@ -106,7 +106,7 @@ describe("Guest-safe booking view", () => {
       reservationId: res.id,
       kind: "payment" as const,
       amountMinor: 100,
-      currency: "EGP",
+      currency: "USD" as const,
       status: "succeeded" as const,
       createdAt: "",
       method: "cash" as const,

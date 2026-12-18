@@ -52,7 +52,7 @@ describe("Integrated local dashboard", () => {
       ...site,
       rooms: site.rooms.map((r) =>
         r.id === room.id
-          ? { ...r, name: { ...r.name, en: "Edited room" }, baseRateEGP: 1700, inventory: 2 }
+          ? { ...r, name: { ...r.name, en: "Edited room" }, baseRateUSD: 1700, inventory: 2 }
           : r,
       ),
       settings: {
@@ -71,7 +71,7 @@ describe("Integrated local dashboard", () => {
         .filter((p) => p.categoryId === room.id && p.active)
         .some((p) => p.nightlyRateMinor === 170000),
     ).toBe(true);
-    expect(connectedSiteData(next, updated).rooms[0]?.baseRateEGP).toBe(1200);
+    expect(connectedSiteData(next, updated).rooms[0]?.baseRateUSD).toBe(1200);
     expect(updated.rooms.filter((r) => r.categoryId === room.id && r.active)).toHaveLength(2);
   });
 });

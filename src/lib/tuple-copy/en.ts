@@ -273,8 +273,7 @@ export const siteData = {
   "stay.sleeps": "Sleeps",
   "stay.from": "From",
   "stay.perNight": "per night",
-  "stay.rateNote":
-    "Converted amounts are indicative, using owner-set rates, not live exchange quotes.",
+  "stay.rateNote": "All prices and payments are in USD only.",
   "stay.request": "Request this room",
   "stay.details": "View room",
   "stay.amenities": "In the room",

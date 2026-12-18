@@ -119,7 +119,7 @@ describe("availability", () => {
       guest: { name: "T", email: "t@t.co", phone: "", country: "", arrivalTime: "", requests: "" },
       status: "confirmed",
       price: {
-        currency: "EGP",
+        currency: "USD",
         nightly: [],
         subtotalMinor: 0,
         taxPercent: 0,

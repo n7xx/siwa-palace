@@ -867,7 +867,7 @@ test("staff creation requires verified staff role; room assignment guarded", asy
   await built.pool.query(
     `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
                            base_amount_minor, exchange_rate)
-     VALUES ($1, 'payment', $2, 'EGP', 'succeeded', $2, 1)`,
+     VALUES ($1, 'payment', $2, 'USD', 'succeeded', $2, 1)`,
     [pending.json.id, priced.rows[0].deposit],
   );
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
@@ -977,15 +977,15 @@ test("website booking links the server session user only", async () => {
   const pay = await built.pool.query(
     `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
                            base_amount_minor, exchange_rate)
-     VALUES ($1, 'payment', 100000, 'EGP', 'succeeded', 100000, 1),
-            ($1, 'payment', 50000, 'EGP', 'pending', 50000, 1)
+     VALUES ($1, 'payment', 100000, 'USD', 'succeeded', 100000, 1),
+            ($1, 'payment', 50000, 'USD', 'pending', 50000, 1)
      RETURNING id`,
     [reservationId],
   );
   await built.pool.query(
     `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
                            base_amount_minor, exchange_rate, original_payment_id)
-     VALUES ($1, 'refund', 25000, 'EGP', 'refund_completed', 25000, 1, $2)`,
+     VALUES ($1, 'refund', 25000, 'USD', 'refund_completed', 25000, 1, $2)`,
     [reservationId, pay.rows[0].id],
   );
   r = await req("GET", "/api/me/reservations", { cookie, origin: null });
@@ -1635,7 +1635,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
   const tabBody = {
     tabReference: "TAB-SYNTHETIC-1",
     amountMinor: due,
-    currency: "EGP",
+    currency: "USD",
     baseAmountMinor: due,
     exchangeRate: 1,
   };
@@ -1713,7 +1713,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     body: {
       tabReference: "TAB-SYNTHETIC-OVER",
       amountMinor: second.price.totalMinor + 1,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: second.price.totalMinor + 1,
       exchangeRate: 1,
     },
@@ -1731,7 +1731,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     body: {
       tabReference: "TAB-SYNTHETIC-LATE",
       amountMinor: second.price.totalMinor,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: second.price.totalMinor,
       exchangeRate: 1,
     },
@@ -1749,7 +1749,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     body: {
       tabReference: "TAB-SYNTHETIC-LATE-2",
       amountMinor: second.price.totalMinor,
-      currency: "EGP",
+      currency: "USD",
       baseAmountMinor: second.price.totalMinor,
       exchangeRate: 1,
     },

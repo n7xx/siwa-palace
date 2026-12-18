@@ -13,11 +13,11 @@ export function useBc(): (key: string) => string {
   return (key: string) => bookingCopy(lang, key);
 }
 
-/** Format actual minor units, without converting or rounding away cents. */
-export function formatMinor(minor: number, lang: SiteLang, currency = "EGP"): string {
+/** Format USD minor units. The legacy currency argument is ignored so no other operational currency can leak into the UI. */
+export function formatMinor(minor: number, lang: SiteLang, _currency = "USD"): string {
   return new Intl.NumberFormat(intlLocale(lang), {
     style: "currency",
-    currency,
+    currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(minor / 100);

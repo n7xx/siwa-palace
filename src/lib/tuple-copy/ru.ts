@@ -266,7 +266,7 @@ export const siteData = {
   "stay.sleeps": "Мест",
   "stay.from": "От",
   "stay.perNight": "за ночь",
-  "stay.rateNote": "Пересчёт ориентировочный, по курсам владельца, не по текущему рынку.",
+  "stay.rateNote": "Все цены и платежи только в USD.",
   "stay.request": "Запросить этот номер",
   "stay.details": "Смотреть номер",
   "stay.amenities": "В номере",
@@ -622,10 +622,8 @@ export const dashboardData = {
   saveErrorEmailInvalid: "введите полный адрес e-mail или оставьте это необязательное поле пустым.",
   saveErrorUrlInvalid: "введите полный HTTPS URL или оставьте это необязательное поле пустым.",
   saveErrorPercentRange: "введите процент от 0 до 100.",
-  saveErrorRateZero:
-    "ноль означает, что этот курс отображения не настроен. Введите курс выше нуля или оставьте ноль и сохраните остальные настройки.",
-  saveErrorRateInvalid:
-    "введите курс отображения ноль или выше. Ноль оставит эту валюту ненастроенной.",
+  saveErrorRateZero: "Цены и платежи только в USD.",
+  saveErrorRateInvalid: "Цены и платежи только в USD.",
   saveErrorTimeInvalid: "введите допустимое время.",
   saveErrorHoldRange: "введите время удержания от 1 до 1440 минут.",
   saveErrorMoneyNegative: "введите сумму ноль или выше.",
@@ -657,13 +655,13 @@ export const dashboardData = {
     "адрес или шаблон предпросмотра недействителен. Проверьте адрес и повторите.",
   saveErrorOutboxNotFound: "этой строки журнала e-mail больше нет. Обновите журнал.",
   saveErrorPaymentConversion:
-    "сумма платежа, базовая сумма и курс обмена не согласуются. Исправьте сумму или курс перед сохранением.",
+    "Сумма платежа в USD недействительна. Исправьте её перед сохранением.",
   saveErrorPaymentExceeds:
     "этот платёж больше суммы, которая ещё должна быть оплачена. Уменьшите его до остатка.",
   saveErrorRefundExceeds:
     "этот возврат больше доступного завершённого платежа. Уменьшите сумму возврата.",
   saveErrorRefundSource:
-    "возврат не ссылается на завершённый платёж в той же валюте. Выберите исходный завершённый платёж.",
+    "возврат не ссылается на завершённый платёж в USD. Выберите исходный завершённый платёж.",
   saveErrorPaymentImmutable:
     "записанные платежи нельзя редактировать. Вместо этого добавьте корректирующий платёж или возврат.",
   saveErrorPaymentTransition:
@@ -723,7 +721,6 @@ export const dashboardData = {
   saveFieldContactPhone: "Контактный телефон",
   saveFieldCheckInTime: "Время заезда",
   saveFieldCheckOutTime: "Время выезда",
-  saveFieldDisplayRates: "Курсы отображения",
   saveFieldChildrenEnabled: "Дети разрешены",
   saveFieldContactAddress: "Контактный адрес",
   saveFieldMapUrl: "URL карты",
@@ -788,7 +785,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "новые даты недействительны. Выберите выезд после заезда и снова проверьте цену.",
   saveErrorInvalidTabPayment:
-    "одно значение проверки Tab недействительно. Проверьте ссылку, сумму, базовую сумму, валюту и все подтверждения.",
+    "одно значение проверки Tab недействительно. Проверьте ссылку, сумму в USD и все подтверждения.",
   saveErrorInvalidFlush:
     "запрос отправки очереди e-mail отклонён. Обновите журнал и попробуйте Отправить сейчас один раз.",
   saveErrorServerInsert:
@@ -816,8 +813,7 @@ export const dashboardData = {
   deleteBlock: "Удалить закрытые даты",
   showItem: "Показать элемент",
   hideItem: "Скрыть элемент",
-  saveErrorBaseRate:
-    "курс EGP должен быть выше нуля, потому что другие валюты рассчитываются от него. Введите 1 или другой положительный курс.",
+  saveErrorBaseRate: "Цены и платежи только в USD.",
 };
 
 export const guestData = {
@@ -971,7 +967,7 @@ export const opsData = {
   addSeason: "Добавить сезон",
   from: "С",
   until: "По",
-  pricePerNight: "Цена за ночь (EGP)",
+  pricePerNight: "Цена за ночь (USD)",
   seasonInvalid: "Проверьте сезоны: конец позже начала, цена больше нуля, без пересечений.",
   priceRequired: "Введите цену за ночь больше нуля.",
   configured: "Подключено",
@@ -999,7 +995,7 @@ export const opsData = {
   tabArrivalDate: "Дата заезда",
   tabEndDate: "Дата окончания",
   tabDescription: "Описание",
-  tabAmountDue: "Сумма к оплате (EGP)",
+  tabAmountDue: "Сумма к оплате (USD)",
   tabSiwaReference: "Ссылка Siwa",
   tabPaymentDeadline: "Срок оплаты",
   tabDeadlineUnset: "Задаётся при переводе в ожидание оплаты",
@@ -1007,12 +1003,12 @@ export const opsData = {
   tabCopy: "Копировать",
   tabCheckPaid: "Панель Tab показывает Paid, а не заселение",
   tabCheckGuestDates: "Гость и даты совпадают с этим бронированием",
-  tabCheckAmount: "Сумма и валюта совпадают с отправленной ссылкой",
+  tabCheckAmount: "Сумма в USD совпадает с отправленной ссылкой",
   tabCheckDescription: "Описание содержит ссылку Siwa",
   tabReference: "Ссылка Tab",
   tabAmount: "Сумма Tab",
-  tabCurrency: "Валюта",
-  tabEgpEquivalent: "Эквивалент в EGP",
+  tabCurrency: "Валюта (только USD)",
+  tabEgpEquivalent: "Сумма в USD",
   tabVerify: "Проверить оплату Tab и подтвердить, если сумма покрыта",
   tabStaffNote:
     "Сотрудники могут подготовить и отправить ссылку Tab. Проверенную оплату записывает администратор.",
@@ -1027,7 +1023,7 @@ export const opsData = {
   tabStep2Body:
     "В Tab создайте ссылку Advance Booking и вставьте каждое значение в соответствующее поле. Используйте ту же политику отмены, срок ссылки не позже срока ниже, затем отправьте её гостю.",
   tabCurrencyWarning:
-    "Предупреждение о валюте: сумма здесь в EGP. Если поле Tab в USD, сначала пересчитайте по утверждённому курсу. Никогда не вставляйте число EGP в поле USD.",
+    "Только USD: введите сумму к оплате в Tab в USD. Не пересчитывайте её в другую валюту.",
   tabCopyAll: "Копировать все данные Tab",
   tabStep3Title: "Подождать и проверить в Tab",
   tabStep3Body:
@@ -1044,13 +1040,13 @@ export const opsData = {
   tabNeedDeadline: "перевести бронирование в ожидание оплаты, чтобы задать срок",
   tabNeedReference: "ввести ссылку Tab",
   tabNeedAmount: "ввести точную сумму списания в Tab",
-  tabNeedEgpEquivalent: "ввести эквивалент EGP для оплаты USD",
+  tabNeedEgpEquivalent: "ввести сумму в USD",
   tabNeedChecks: "завершить каждую проверку выше",
   tabNeedBusy: "дождаться текущего сохранения",
   tabReferenceHint: "Точная ссылка из оплаченной записи Tab, без лишних пробелов.",
-  tabAmountHint: "Точная сумма списания Tab в выбранной валюте.",
-  tabCurrencyHint: "Валюта списания Tab.",
-  tabEgpHint: "Сумма EGP, которую платёж покрывает в бронировании. Нужна для USD.",
+  tabAmountHint: "Точная сумма списания Tab в USD.",
+  tabCurrencyHint: "Платежи только в USD.",
+  tabEgpHint: "Сумма в USD, которую платёж покрывает в бронировании.",
   tabCurrentStep: "Текущий шаг",
   tabCompletedStep: "Завершённый шаг",
   tabUpcomingStep: "Следующий шаг",

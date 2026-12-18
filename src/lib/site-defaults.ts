@@ -5,7 +5,6 @@ import type { Settings } from "./types";
 
 export function defaultSiteSettings(): Settings {
   return {
-    demoRates: { EGP: 1, USD: 0, EUR: 0, GBP: 0 },
     taxPercent: 0,
     depositPercent: 0,
     childrenEnabled: true,

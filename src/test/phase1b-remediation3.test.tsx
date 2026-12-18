@@ -125,7 +125,7 @@ function roomWith(images: Room["images"]): Room {
     category: "double",
     capacity: 2,
     inventory: 1,
-    baseRateEGP: 0,
+    baseRateUSD: 0,
     amenities: [],
     images,
     active: true,

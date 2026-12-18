@@ -29,7 +29,7 @@ export function ManualBookingModal({
   const rc = useReservationCopy();
   const dc = useDashboardCopy();
   const { lang } = useI18n();
-  const { price } = usePriceDisplay(true);
+  const { price } = usePriceDisplay();
   const { data, refresh } = useBooking();
   const categories = data.categories.filter((c) => c.active);
   const [requestId] = useState(() => crypto.randomUUID());

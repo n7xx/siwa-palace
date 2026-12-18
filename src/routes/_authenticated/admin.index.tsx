@@ -102,7 +102,7 @@ function occupancyForecast(bk: BookingData, start: string, days: number) {
 }
 
 function AdminOverview() {
-  const { price, currency } = usePriceDisplay(true);
+  const { price, currency } = usePriceDisplay();
   const { t, lang } = useI18n();
   const bc = useBc();
   const dc = useDashboardCopy();
@@ -564,7 +564,7 @@ function AdminOverview() {
  * departures for the same day. Bars cover the 14 days ending on the pick.
  */
 function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
-  const { price } = usePriceDisplay(true);
+  const { price } = usePriceDisplay();
   const { lang } = useI18n();
   const bc = useBc();
   const dc = useDashboardCopy();

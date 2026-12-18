@@ -49,7 +49,7 @@ const PRIVACY_EN: LegalCopy = {
     {
       heading: "Cookies and local storage",
       body: [
-        "We use a session cookie to keep you signed in. Your language, currency, and theme preferences are stored locally in your browser. These are needed for the site to work as you set it; clearing your browser storage removes the preferences.",
+        "We use a session cookie to keep you signed in. Your language and theme preferences are stored locally in your browser. These are needed for the site to work as you set it; clearing your browser storage removes the preferences.",
       ],
     },
     {

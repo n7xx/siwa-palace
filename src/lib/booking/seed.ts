@@ -14,7 +14,7 @@ export function emptyBookingData(): BookingData {
     payments: [],
     holds: [],
     settings: {
-      baseCurrency: "EGP",
+      baseCurrency: "USD",
       taxPercent: 14,
       serviceFeeMinor: 0,
       holdMinutes: 30,

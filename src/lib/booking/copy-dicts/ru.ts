@@ -148,13 +148,13 @@ export const dict: Record<string, string> = {
   "adm.rates.title": "Тарифы и политики",
   "adm.rates.add": "Добавить тариф",
   "adm.rates.name": "Название тарифа",
-  "adm.rates.nightly": "Цена за ночь (EGP)",
+  "adm.rates.nightly": "Цена за ночь (USD)",
   "adm.rates.cancellation": "Отмена",
   "adm.rates.payment": "Оплата",
   "adm.rates.depositPct": "Депозит %",
   "adm.rates.settings": "Настройки бронирования",
   "adm.rates.tax": "Налог %",
-  "adm.rates.fee": "Сервисный сбор (EGP)",
+  "adm.rates.fee": "Сервисный сбор (USD)",
   "adm.rates.hold": "Длительность удержания (мин)",
   "adm.rates.saved": "Настройки сохранены.",
   "adm.pay.title": "Платежи",
@@ -183,7 +183,7 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "Неоплаченные остатки",
   "adm.dash.cancellations": "Отмены",
   "adm.dash.byStatus": "Бронирования по статусам",
-  "common.money.devNote": "Пересчитанные цены используют курсы отеля, а не текущие биржевые.",
+  "common.money.devNote": "Все цены и платежи только в USD.",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -204,10 +204,10 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "Валюта платежа",
-  accounts: "Счета по валютам",
-  base: "Эквивалент EGP · курс на момент платежа",
-  rate: "Демонстрационный курс",
+  choose: "USD",
+  accounts: "Счёт в USD",
+  base: "Только USD",
+  rate: "Конвертер валют",
   receipt: "Платёжные квитанции",
   invalid: "Не удалось сохранить платёж. Попробуйте снова.",
 };

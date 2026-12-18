@@ -895,7 +895,7 @@ export async function apiVerifyTabPayment(
   body: {
     tabReference: string;
     amountMinor: number;
-    currency: "EGP" | "USD";
+    currency: "USD";
     baseAmountMinor: number;
     exchangeRate: number;
     note?: string;

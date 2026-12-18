@@ -84,7 +84,6 @@ export function buildListingSeedRows(booking: BookingData, editorial: StoreData)
     site_settings: [
       {
         id: true,
-        display_rates: s.demoRates,
         deposit_percent: s.depositPercent,
         children_enabled: s.childrenEnabled,
         max_occupancy_per_room: s.maxOccupancyPerRoom,

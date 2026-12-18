@@ -32,7 +32,7 @@ import { useI18n } from "@/lib/i18n";
 import { bookingCopy } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useTheme } from "@/lib/theme";
-import { LanguageSwitcher, CurrencySwitcher } from "@/components/SiteChrome";
+import { LanguageSwitcher } from "@/components/SiteChrome";
 import { skipToMainLabel } from "@/lib/skip-label";
 import { Button } from "@/components/ui/button";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
@@ -296,7 +296,6 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
               {dark ? <Sun /> : <Moon />}
             </Button>
             <LanguageSwitcher />
-            <CurrencySwitcher />
           </div>
         </header>
         <nav

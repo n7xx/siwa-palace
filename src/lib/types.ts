@@ -19,7 +19,7 @@ export interface Room {
   category: RoomCategory;
   capacity: number; // max guests
   inventory: number; // number of physical rooms of this record
-  baseRateEGP: number; // per night, base currency EGP
+  baseRateUSD: number; // per night, USD only
   amenities: string[];
   images: RoomImage[];
   active: boolean;
@@ -41,7 +41,7 @@ export interface Booking {
   status: BookingStatus;
   paymentState: PaymentState;
   paymentMethod: "card_demo" | "pay_at_property";
-  totalEGP: number;
+  totalUSD: number;
   nights: number;
   createdAt: string;
   source: "guest" | "manual";
@@ -81,7 +81,6 @@ export interface FAQ {
 }
 
 export interface Settings {
-  demoRates: Record<Currency, number>; // per 1 EGP
   taxPercent: number; // 0 = unconfigured
   depositPercent: number; // 0 = unconfigured
   childrenEnabled: boolean;

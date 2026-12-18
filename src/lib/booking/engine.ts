@@ -371,7 +371,7 @@ export function quote(input: QuoteInput): QuoteResult {
   return {
     ok: true,
     price: {
-      currency: "EGP",
+      currency: "USD",
       nightly,
       subtotalMinor,
       taxPercent,

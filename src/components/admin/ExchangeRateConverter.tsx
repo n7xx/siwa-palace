@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { ArrowLeftRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CURRENCIES, localeFor } from "@/lib/currency";
+import { CONVERTER_CURRENCIES, localeFor } from "@/lib/currency";
 import type { Currency } from "@/lib/types";
 import type { ExchangeSnapshot } from "@/lib/exchange-rates";
 import { convertCurrency, ratesExpired } from "@/lib/exchange-rates";
@@ -76,11 +76,11 @@ export function ExchangeRateConverter({
             className={inputClass + " block"}
             value={from}
             onChange={(e) => {
-              const c = CURRENCIES.find((c) => c === e.target.value);
+              const c = CONVERTER_CURRENCIES.find((c) => c === e.target.value);
               if (c) setFrom(c);
             }}
           >
-            {CURRENCIES.map((c) => (
+            {CONVERTER_CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
@@ -105,11 +105,11 @@ export function ExchangeRateConverter({
             className={inputClass + " block"}
             value={to}
             onChange={(e) => {
-              const c = CURRENCIES.find((c) => c === e.target.value);
+              const c = CONVERTER_CURRENCIES.find((c) => c === e.target.value);
               if (c) setTo(c);
             }}
           >
-            {CURRENCIES.map((c) => (
+            {CONVERTER_CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>

@@ -100,7 +100,7 @@ export function enrichBookingDemo(base: BookingData): BookingData {
       reservationId: id,
       kind: "payment",
       amountMinor: amount,
-      currency: "EGP",
+      currency: "USD",
       status: scenario.paid
         ? "succeeded"
         : scenario.status === "payment_failed"
@@ -115,7 +115,7 @@ export function enrichBookingDemo(base: BookingData): BookingData {
         reservationId: id,
         kind: "refund",
         amountMinor: amount,
-        currency: "EGP",
+        currency: "USD",
         status: scenario.refund ? "refund_completed" : "refund_pending",
         createdAt,
         method: "cash",

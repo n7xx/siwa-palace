@@ -23,7 +23,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { ALL_LANGUAGES, useI18n } from "@/lib/i18n";
 import { flagUrl, loadFlagUrl } from "@/lib/flag-assets";
-import { CURRENCIES } from "@/lib/currency";
 import { useStore } from "@/lib/store-context";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
@@ -32,7 +31,6 @@ import developerLogo from "@/assets/4-creative-logo.png";
 import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
 import { ROOM_REFERENCE_CREDITS } from "@/lib/room-reference-media";
 import { useTheme } from "@/lib/theme";
-import type { Currency } from "@/lib/types";
 import { listingRecord, useListingCopy } from "@/lib/booking-listing-copy";
 import { AccountControl } from "@/components/AccountControl";
 import { BookingJourney } from "@/components/booking/BookingJourney";
@@ -139,26 +137,6 @@ export function LanguageSwitcher() {
   );
 }
 
-export function CurrencySwitcher() {
-  const ui = useInterfaceCopy();
-  const { currency, setCurrency } = useI18n();
-  const c = useCopy();
-  return (
-    <select
-      value={currency}
-      onChange={(e) => setCurrency(e.target.value as Currency)}
-      className={selectCls}
-      aria-label={c("common.currency")}
-    >
-      {CURRENCIES.map((cur) => (
-        <option key={cur} value={cur}>
-          {ui(cur)}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export const NAV: {
   to: "/" | "/rooms" | "/destination" | "/gallery" | "/about" | "/faq" | "/contact";
   key: CopyKey;
@@ -253,7 +231,6 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
             </Button>
             <div className="ms-3 flex items-center gap-2 border-s border-current/15 ps-3">
               <LanguageSwitcher />
-              <CurrencySwitcher />
               <ThemeToggle />
             </div>
           </div>
@@ -348,7 +325,6 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
           </nav>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <LanguageSwitcher />
-            <CurrencySwitcher />
           </div>
           {!onBookingPage && (
             <Button asChild variant="hospitality" className="mt-6 h-12 w-full">
@@ -583,7 +559,6 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             aria-label={c("footer.preferences")}
           >
             <LanguageSwitcher />
-            <CurrencySwitcher />
             <ThemeToggle />
           </div>
           <Button

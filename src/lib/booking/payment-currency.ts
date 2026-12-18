@@ -1,41 +1,33 @@
-import type { Currency } from "../types";
 import type { BookingData, PaymentRecord } from "./types";
-import { CURRENCIES } from "../currency";
 import { makeId } from "./engine";
 
-export function isPaymentCurrency(value: string): value is Currency {
-  return CURRENCIES.some((currency) => currency === value);
+export function isPaymentCurrency(value: string): value is "USD" {
+  return value === "USD";
 }
 
-export function paymentQuote(
-  baseAmountMinor: number,
-  currency: Currency,
-  rates: Record<Currency, number>,
-) {
-  const exchangeRate = currency === "EGP" ? 1 : rates[currency];
-  if (
-    !Number.isSafeInteger(baseAmountMinor) ||
-    baseAmountMinor <= 0 ||
-    !Number.isFinite(exchangeRate) ||
-    exchangeRate <= 0
-  )
+export function paymentQuote(baseAmountMinor: number) {
+  if (!Number.isSafeInteger(baseAmountMinor) || baseAmountMinor <= 0)
     throw new Error("Invalid payment quote");
-  const amountMinor = Math.round(baseAmountMinor * exchangeRate);
-  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0)
-    throw new Error("Invalid payment amount");
-  return { currency, amountMinor, baseAmountMinor, exchangeRate };
+  return {
+    currency: "USD" as const,
+    amountMinor: baseAmountMinor,
+    baseAmountMinor,
+    exchangeRate: 1,
+  };
 }
 
 /** Never revalue historical movements using today's configured rates. */
 export function paymentBaseMinor(payment: PaymentRecord): number {
   if (Number.isSafeInteger(payment.baseAmountMinor) && (payment.baseAmountMinor ?? -1) >= 0)
     return payment.baseAmountMinor ?? 0;
-  return payment.currency === "EGP" ? payment.amountMinor : 0;
+  return payment.currency === "USD" ? payment.amountMinor : 0;
 }
 
-/** Refund each original charge in its own currency, with its frozen base value. */
+/** Refund USD charges only. */
 export function refundablePayments(data: BookingData, reservationId: string) {
-  const payments = data.payments.filter((p) => p.reservationId === reservationId);
+  const payments = data.payments.filter(
+    (p) => p.reservationId === reservationId && p.currency === "USD",
+  );
   const refunds = payments.filter(
     (p) => p.kind === "refund" && ["refund_completed", "refund_pending"].includes(p.status),
   );
@@ -76,9 +68,9 @@ export function createRefundRecords(data: BookingData, reservationId: string): P
       reservationId,
       kind: "refund",
       amountMinor,
-      currency: payment.currency,
+      currency: "USD",
       baseAmountMinor,
-      exchangeRate: payment.exchangeRate ?? 1,
+      exchangeRate: 1,
       originalPaymentId: payment.id,
       status: "refund_completed",
       createdAt: new Date().toISOString(),

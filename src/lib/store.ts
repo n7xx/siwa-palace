@@ -3,7 +3,7 @@ import { nightsBetween } from "./currency";
 import { importListingEditorial } from "./booking-listing";
 
 const STORAGE_KEY = "siwapalace.store.v1";
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const L = (en: string, ar = "") => ({
   en,
@@ -60,8 +60,6 @@ function seedContent(): ContentBlock[] {
 
 function seedSettings(): Settings {
   return {
-    // Demonstration conversion rates per 1 EGP — clearly labeled, not live.
-    demoRates: { EGP: 1, USD: 0.02, EUR: 0.0185, GBP: 0.0157 },
     taxPercent: 0,
     depositPercent: 0,
     childrenEnabled: true,
@@ -125,6 +123,34 @@ function migrateV2(d: StoreData): StoreData {
     ),
     gallery: d.gallery.filter((g) => !g.isPlaceholder && !!g.url),
     faqs: d.faqs.filter((f) => f.id !== "faq-1" && f.id !== "faq-2"),
+  };
+}
+
+/** v3 → v4: operational money is USD only; convert legacy EGP room rates/totals once. */
+export function migrateV3(
+  d: StoreData & { settings: Settings & { demoRates?: Record<string, number> } },
+): StoreData {
+  const configured = d.settings.demoRates?.["USD"];
+  const rate = configured && configured >= 0.001 && configured <= 0.1 ? configured : 0.02;
+  const { demoRates: _demoRates, ...settings } = d.settings;
+  return {
+    ...d,
+    version: 4,
+    settings,
+    rooms: d.rooms.map((room) => {
+      const { baseRateEGP, ...rest } = room as Room & { baseRateEGP?: number };
+      return {
+        ...rest,
+        baseRateUSD: Math.round((baseRateEGP ?? room.baseRateUSD ?? 0) * rate * 100) / 100,
+      };
+    }),
+    bookings: d.bookings.map((booking) => {
+      const { totalEGP, ...rest } = booking as Booking & { totalEGP?: number };
+      return {
+        ...rest,
+        totalUSD: Math.round((totalEGP ?? booking.totalUSD ?? 0) * rate * 100) / 100,
+      };
+    }),
   };
 }
 
@@ -192,7 +218,7 @@ export function bookingTotal(
   settings: Settings,
 ): { nights: number; subtotal: number; tax: number; total: number; deposit: number } {
   const nights = Math.max(0, nightsBetween(checkIn, checkOut));
-  const subtotal = nights * room.baseRateEGP * rooms;
+  const subtotal = nights * room.baseRateUSD * rooms;
   const tax = Math.round(subtotal * (settings.taxPercent / 100));
   const total = subtotal + tax;
   const deposit = Math.round(total * (settings.depositPercent / 100));

@@ -151,13 +151,13 @@ export const dict: Record<string, string> = {
   "adm.rates.title": "Tarife & Richtlinien",
   "adm.rates.add": "Tarif hinzufügen",
   "adm.rates.name": "Tarifname",
-  "adm.rates.nightly": "Nachtpreis (EGP)",
+  "adm.rates.nightly": "Nachtpreis (USD)",
   "adm.rates.cancellation": "Stornierung",
   "adm.rates.payment": "Zahlung",
   "adm.rates.depositPct": "Anzahlung %",
   "adm.rates.settings": "Buchungseinstellungen",
   "adm.rates.tax": "Steuer %",
-  "adm.rates.fee": "Servicegebühr (EGP)",
+  "adm.rates.fee": "Servicegebühr (USD)",
   "adm.rates.hold": "Haltefrist (Minuten)",
   "adm.rates.saved": "Einstellungen gespeichert.",
   "adm.pay.title": "Zahlungen",
@@ -187,8 +187,7 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "Offene Salden",
   "adm.dash.cancellations": "Stornierungen",
   "adm.dash.byStatus": "Reservierungen nach Status",
-  "common.money.devNote":
-    "Umgerechnete Preise nutzen die Anzeigekurse des Hotels — keine Live-Kurse.",
+  "common.money.devNote": "Alle Preise und Zahlungen nur in USD.",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -209,10 +208,10 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "Zahlungswährung",
-  accounts: "Währungskonten",
-  base: "EGP-Gegenwert · Kurs bei Zahlung",
-  rate: "Demo-Wechselkurs",
+  choose: "USD",
+  accounts: "USD-Konto",
+  base: "Nur USD",
+  rate: "Währungsrechner",
   receipt: "Zahlungsbelege",
   invalid: "Zahlung nicht gespeichert. Bitte erneut versuchen.",
 };

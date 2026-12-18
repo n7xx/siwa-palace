@@ -152,13 +152,13 @@ export const dict: Record<string, string> = {
   "adm.rates.title": "Rates & policies",
   "adm.rates.add": "Add rate plan",
   "adm.rates.name": "Rate plan name",
-  "adm.rates.nightly": "Nightly rate (EGP)",
+  "adm.rates.nightly": "Nightly rate (USD)",
   "adm.rates.cancellation": "Cancellation",
   "adm.rates.payment": "Payment",
   "adm.rates.depositPct": "Deposit %",
   "adm.rates.settings": "Booking settings",
   "adm.rates.tax": "Tax %",
-  "adm.rates.fee": "Service fee (EGP)",
+  "adm.rates.fee": "Service fee (USD)",
   "adm.rates.hold": "Hold duration (minutes)",
   "adm.rates.saved": "Settings saved.",
   "adm.pay.title": "Payments",
@@ -187,8 +187,7 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "Outstanding balances",
   "adm.dash.cancellations": "Cancellations",
   "adm.dash.byStatus": "Reservations by status",
-  "common.money.devNote":
-    "Converted prices use the hotel's configured display rates — not live exchange quotes.",
+  "common.money.devNote": "All prices and payments are in USD only.",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -209,10 +208,10 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "Payment currency",
-  accounts: "Currency accounts",
-  base: "EGP equivalent · frozen payment rates",
-  rate: "Demo exchange rate",
+  choose: "USD",
+  accounts: "USD account",
+  base: "USD only",
+  rate: "Currency converter",
   receipt: "Payment receipts",
   invalid: "Payment could not be saved. Please try again.",
 };

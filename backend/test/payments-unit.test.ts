@@ -9,10 +9,10 @@ import {
 } from "../src/payments.js";
 import { isUuid, parseBooleanFilter } from "../src/validation.js";
 
-test("conversion: EGP exact, foreign within tolerance, copied base rejected", () => {
+test("conversion: USD exact only, non-USD and copied base rejected", () => {
   assert.equal(
     isConsistentConversion({
-      currency: "EGP",
+      currency: "USD",
       amountMinor: 200000,
       baseAmountMinor: 200000,
       exchangeRate: 1,
@@ -21,7 +21,7 @@ test("conversion: EGP exact, foreign within tolerance, copied base rejected", ()
   );
   assert.equal(
     isConsistentConversion({
-      currency: "EGP",
+      currency: "USD",
       amountMinor: 200000,
       baseAmountMinor: 100000,
       exchangeRate: 1,
@@ -30,24 +30,22 @@ test("conversion: EGP exact, foreign within tolerance, copied base rejected", ()
   );
   assert.equal(
     isConsistentConversion({
-      currency: "EGP",
+      currency: "USD",
       amountMinor: 200000,
       baseAmountMinor: 200000,
       exchangeRate: 0.02,
     }),
     false,
   );
-  // 1000 USD-minor at 0.02 USD per EGP is 50000 EGP-minor.
   assert.equal(
     isConsistentConversion({
-      currency: "USD",
-      amountMinor: 1000,
+      currency: "EGP",
+      amountMinor: 50000,
       baseAmountMinor: 50000,
-      exchangeRate: 0.02,
+      exchangeRate: 1,
     }),
-    true,
+    false,
   );
-  // Base copied from the foreign amount inflates/deflates the EGP ledger.
   assert.equal(
     isConsistentConversion({
       currency: "USD",
@@ -57,8 +55,8 @@ test("conversion: EGP exact, foreign within tolerance, copied base rejected", ()
     }),
     false,
   );
-  assert.equal(refundRateMatchesOriginal(0.02, 0.02), true);
-  assert.equal(refundRateMatchesOriginal(0.03, 0.02), false);
+  assert.equal(refundRateMatchesOriginal(0.02, 0.02), false);
+  assert.equal(refundRateMatchesOriginal(1, 0.02), false);
   assert.equal(refundRateMatchesOriginal(1, 1), true);
 });
 

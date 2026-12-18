@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Currency, Lang } from "./types";
+import type { Lang } from "./types";
 import { EXTRA_LANGUAGES, isExtraLang, loadExtraLang, localize, type SiteLang } from "./locales";
 import { dict as enDict } from "./i18n-dicts/en";
 import { loadTupleCopy } from "./tuple-copy";
@@ -75,15 +75,12 @@ export const ALL_LANGUAGES: {
 interface I18nCtx {
   lang: SiteLang;
   setLang: (l: SiteLang) => void;
-  currency: Currency;
-  setCurrency: (c: Currency) => void;
   t: (key: string) => string;
   dir: "ltr" | "rtl";
 }
 
 const Ctx = createContext<I18nCtx | null>(null);
 const LANG_KEY = "siwapalace.lang";
-const CUR_KEY = "siwapalace.currency";
 
 function readStored<T extends string>(key: string, valid: readonly T[], fallback: T): T {
   try {
@@ -97,7 +94,6 @@ function readStored<T extends string>(key: string, valid: readonly T[], fallback
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<SiteLang>("en");
-  const [currency, setCurrencyState] = useState<Currency>("EGP");
 
   useEffect(() => {
     const stored = readStored<SiteLang>(
@@ -113,7 +109,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         .catch(() => {
           /* Keep English rather than activating a language with no catalog. */
         });
-    setCurrencyState(readStored(CUR_KEY, ["EGP", "USD", "EUR", "GBP"] as const, "EGP"));
+    try {
+      localStorage.removeItem("siwapalace.currency");
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const dir = ALL_LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
@@ -138,31 +138,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           /* Keep the current language rather than mixing in a missing catalog. */
         });
   };
-  const setCurrency = (c: Currency) => {
-    setCurrencyState(c);
-    try {
-      localStorage.setItem(CUR_KEY, c);
-    } catch {
-      /* ignore */
-    }
-  };
-
   const t = (key: string): string =>
     localize(lang, (b) => DICTS[b]?.[key] ?? "") ||
     en[key] ||
     localize(lang, (b) => DICTS[b]?.["admin.missingTranslation"] ?? "") ||
     "Missing translation";
 
-  return (
-    <Ctx.Provider value={{ lang, setLang, currency, setCurrency, t, dir }}>{children}</Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ lang, setLang, t, dir }}>{children}</Ctx.Provider>;
 }
 
 const FALLBACK_CTX: I18nCtx = {
   lang: "en",
   setLang: () => {},
-  currency: "EGP",
-  setCurrency: () => {},
   t: (key) => en[key] ?? key,
   dir: "ltr",
 };

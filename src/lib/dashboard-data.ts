@@ -16,7 +16,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
         (c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple"),
       capacity: c.maxOccupancy,
       inventory: booking.rooms.filter((r) => r.categoryId === c.id && r.active).length,
-      baseRateEGP: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
+      baseRateUSD: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
       amenities: c.amenities,
       images: c.photos.map((url, i) => {
         const media = classifyPersistedMedia(url, false);
@@ -87,7 +87,7 @@ export function applySiteChanges(
         sample: room.sample ?? false,
       };
       const oldRoom = before.rooms.find((r) => r.id === room.id);
-      if (oldRoom && oldRoom.baseRateEGP !== room.baseRateEGP) {
+      if (oldRoom && oldRoom.baseRateUSD !== room.baseRateUSD) {
         const cheapest = result.ratePlans
           .filter((p) => p.categoryId === room.id && p.active)
           .sort((a, b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
@@ -98,8 +98,8 @@ export function applySiteChanges(
               p.id === cheapest.id
                 ? {
                     ...p,
-                    nightlyRateMinor: Math.round(room.baseRateEGP * 100),
-                    active: room.baseRateEGP > 0,
+                    nightlyRateMinor: Math.round(room.baseRateUSD * 100),
+                    active: room.baseRateUSD > 0,
                   }
                 : p,
             ),
@@ -137,11 +137,11 @@ export function applySiteChanges(
                 id: `rate-${room.id}`,
                 categoryId: room.id,
                 name: room.name,
-                nightlyRateMinor: Math.round(room.baseRateEGP * 100),
+                nightlyRateMinor: Math.round(room.baseRateUSD * 100),
                 cancellation: "flexible",
                 payment: "pay_at_property",
                 depositPercent: 0,
-                active: room.baseRateEGP > 0,
+                active: room.baseRateUSD > 0,
                 sample: room.sample ?? false,
               },
             ],

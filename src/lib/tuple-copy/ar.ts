@@ -266,7 +266,7 @@ export const siteData = {
   "stay.sleeps": "يتّسع لـ",
   "stay.from": "ابتداءً من",
   "stay.perNight": "لليلة",
-  "stay.rateNote": "المبالغ المحوّلة تقريبية بأسعار يحدّدها المالك، وليست أسعار صرف حية.",
+  "stay.rateNote": "كل الأسعار والمدفوعات بالدولار الأمريكي فقط.",
   "stay.request": "اطلب هذه الغرفة",
   "stay.details": "عرض الغرفة",
   "stay.amenities": "في الغرفة",
@@ -611,9 +611,8 @@ export const dashboardData = {
   saveErrorEmailInvalid: "اكتب بريد إلكتروني كامل، أو سيب الحقل الاختياري ده فاضي.",
   saveErrorUrlInvalid: "اكتب رابط HTTPS كامل، أو سيب الحقل الاختياري ده فاضي.",
   saveErrorPercentRange: "اكتب نسبة من 0 إلى 100.",
-  saveErrorRateZero:
-    "الصفر معناه إن سعر الصرف للعرض ده مش مهيأ. اكتب سعر أكبر من صفر، أو سيبه صفر واحفظ باقي الإعدادات.",
-  saveErrorRateInvalid: "اكتب سعر صرف للعرض صفر أو أكبر. الصفر يسيب العملة دي غير مهيأة.",
+  saveErrorRateZero: "الأسعار والمدفوعات بالدولار الأمريكي فقط.",
+  saveErrorRateInvalid: "الأسعار والمدفوعات بالدولار الأمريكي فقط.",
   saveErrorTimeInvalid: "اكتب وقت صحيح.",
   saveErrorHoldRange: "اكتب مدة حجز مؤقت من 1 إلى 1440 دقيقة.",
   saveErrorMoneyNegative: "اكتب مبلغ صفر أو أكبر.",
@@ -638,13 +637,12 @@ export const dashboardData = {
   saveErrorEmailProvider: "مزود البريد مش مهيأ، فإجراء البريد ده مش ممكن يشتغل. هيّئ Resend الأول.",
   saveErrorEmailPreview: "بريد المعاينة أو القالب غير صحيح. راجع العنوان وحاول تاني.",
   saveErrorOutboxNotFound: "سجل البريد ده ما بقاش موجود. حدّث سجل البريد.",
-  saveErrorPaymentConversion:
-    "مبلغ الدفع والمبلغ الأساسي وسعر الصرف مش متفقين. صحح المبلغ أو السعر قبل الحفظ.",
+  saveErrorPaymentConversion: "مبلغ الدفع بالدولار الأمريكي غير صالح. صحح المبلغ قبل الحفظ.",
   saveErrorPaymentExceeds: "الدفعة دي أكبر من المبلغ اللي لسه مستحق. قلّلها للرصيد المتبقي.",
   saveErrorRefundExceeds:
     "الاسترداد ده أكبر من الدفعة المسددة المتاحة للاسترداد. قلّل مبلغ الاسترداد.",
   saveErrorRefundSource:
-    "الاسترداد مش مربوط بدفعة مسددة بنفس العملة. اختار الدفعة الأصلية المسددة.",
+    "الاسترداد مش مربوط بدفعة مسددة بالدولار الأمريكي. اختار الدفعة الأصلية المسددة.",
   saveErrorPaymentImmutable:
     "المدفوعات المسجلة ما ينفعش تتعدل. ضيف دفعة تصحيحية أو استرداد بدل كده.",
   saveErrorPaymentTransition:
@@ -698,7 +696,6 @@ export const dashboardData = {
   saveFieldContactPhone: "هاتف التواصل",
   saveFieldCheckInTime: "وقت تسجيل الوصول",
   saveFieldCheckOutTime: "وقت تسجيل المغادرة",
-  saveFieldDisplayRates: "أسعار الصرف للعرض",
   saveFieldChildrenEnabled: "الأطفال مسموحون",
   saveFieldContactAddress: "عنوان التواصل",
   saveFieldMapUrl: "رابط الخريطة",
@@ -759,7 +756,7 @@ export const dashboardData = {
   saveErrorInvalidReschedule:
     "تواريخ الإقامة الجديدة غير صالحة. اختر تاريخ مغادرة بعد الوصول وعاين السعر مرة أخرى.",
   saveErrorInvalidTabPayment:
-    "إحدى قيم توثيق Tab غير صالحة. تحقق من المرجع والمبلغ والمبلغ الأساسي والعملة وكل مربعات التأكيد.",
+    "إحدى قيم توثيق Tab غير صالحة. تحقق من المرجع والمبلغ بالدولار الأمريكي وكل مربعات التأكيد.",
   saveErrorInvalidFlush:
     "رُفض طلب إرسال قائمة الإيميلات. حدّث سجل الإيميلات وحاول الإرسال الآن مرة واحدة.",
   saveErrorServerInsert:
@@ -787,8 +784,7 @@ export const dashboardData = {
   deleteBlock: "حذف تواريخ الإغلاق",
   showItem: "إظهار العنصر",
   hideItem: "إخفاء العنصر",
-  saveErrorBaseRate:
-    "سعر عرض الجنيه يجب أن يكون أكبر من صفر لأن العملات الأخرى تحسب منه. أدخل 1 أو سعرا موجبا آخر.",
+  saveErrorBaseRate: "الأسعار والمدفوعات بالدولار الأمريكي فقط.",
 };
 
 export const guestData = {
@@ -942,7 +938,7 @@ export const opsData = {
   addSeason: "إضافة موسم",
   from: "من",
   until: "حتى",
-  pricePerNight: "السعر لليلة (جنيه)",
+  pricePerNight: "السعر لليلة (دولار أمريكي)",
   seasonInvalid: "راجع المواسم: كل موسم يحتاج نهاية بعد البداية وسعر أكبر من صفر وبدون تداخل.",
   priceRequired: "أدخل سعرًا لليلة أكبر من صفر.",
   configured: "متصل",
@@ -970,7 +966,7 @@ export const opsData = {
   tabArrivalDate: "تاريخ الوصول",
   tabEndDate: "تاريخ المغادرة",
   tabDescription: "الوصف",
-  tabAmountDue: "المبلغ المستحق (جنيه)",
+  tabAmountDue: "المبلغ المستحق (دولار أمريكي)",
   tabSiwaReference: "مرجع سيوة",
   tabPaymentDeadline: "موعد الدفع النهائي",
   tabDeadlineUnset: "يتحدد عند التحويل إلى بانتظار الدفع",
@@ -978,12 +974,12 @@ export const opsData = {
   tabCopy: "نسخ",
   tabCheckPaid: "لوحة Tab بتوضح Paid وليس تم تسجيل الوصول",
   tabCheckGuestDates: "الضيف والتواريخ مطابقين للحجز ده",
-  tabCheckAmount: "المبلغ والعملة مطابقين للرابط المرسل",
+  tabCheckAmount: "المبلغ بالدولار الأمريكي مطابق للرابط المرسل",
   tabCheckDescription: "الوصف فيه مرجع سيوة",
   tabReference: "مرجع Tab",
   tabAmount: "مبلغ Tab",
-  tabCurrency: "العملة",
-  tabEgpEquivalent: "المقابل بالجنيه",
+  tabCurrency: "العملة (دولار أمريكي فقط)",
+  tabEgpEquivalent: "المبلغ بالدولار الأمريكي",
   tabVerify: "تحقق من دفع Tab وأكّد لو المستحق اتغطى",
   tabStaffNote: "الموظفين يقدروا يجهزوا رابط Tab ويبعتوه. الأدمن هو اللي بيسجل الدفع المتحقق منه.",
   tabIncomplete: "كمّل مرجع Tab والمبالغ وكل خطوات التحقق.",
@@ -997,7 +993,7 @@ export const opsData = {
   tabStep2Body:
     "في Tab اعمل Advance Booking Link والصق كل قيمة في الخانة اللي زيها. استخدم نفس سياسة الإلغاء بتاعة الحجز، وخلي انتهاء الرابط قبل الموعد النهائي أو عنده بالكتير، وبعدين ابعت الرابط للضيف.",
   tabCurrencyWarning:
-    "تنبيه عملة: المبلغ المستحق هنا بالجنيه. لو خانة المبلغ في Tab بالدولار، حوّله بسعر الصرف المعتمد الأول. ما تلصقش رقم الجنيه في خانة دولار أبدا.",
+    "الدولار الأمريكي فقط: اكتب المبلغ المستحق بالدولار في Tab. ما تحولهوش لعملة تانية.",
   tabCopyAll: "انسخ كل بيانات Tab",
   tabStep3Title: "استنى وبعدين اتحقق داخل Tab",
   tabStep3Body:
@@ -1014,13 +1010,13 @@ export const opsData = {
   tabNeedDeadline: "حوّل الحجز لبانتظار الدفع عشان المهلة تتحدد",
   tabNeedReference: "اكتب مرجع Tab",
   tabNeedAmount: "اكتب المبلغ اللي Tab خصمه بالظبط",
-  tabNeedEgpEquivalent: "اكتب المقابل بالجنيه للدفع بالدولار",
+  tabNeedEgpEquivalent: "اكتب المبلغ بالدولار الأمريكي",
   tabNeedChecks: "كمّل كل نقاط التحقق اللي فوق",
   tabNeedBusy: "استنى الحفظ الحالي يخلص",
   tabReferenceHint: "المرجع بالظبط من سجل Tab المدفوع، من غير مسافات زيادة.",
-  tabAmountHint: "المبلغ اللي Tab خصمه بالظبط، بالعملة المختارة.",
-  tabCurrencyHint: "العملة اللي Tab خصم بيها من الضيف.",
-  tabEgpHint: "قيمة الجنيه اللي الدفعة دي بتغطيها من الحجز. مطلوبة للدولار.",
+  tabAmountHint: "المبلغ بالدولار الأمريكي اللي Tab خصمه بالظبط.",
+  tabCurrencyHint: "المدفوعات بالدولار الأمريكي فقط.",
+  tabEgpHint: "قيمة الدولار الأمريكي اللي الدفعة دي بتغطيها من الحجز.",
   tabCurrentStep: "الخطوة الحالية",
   tabCompletedStep: "خطوة اكتملت",
   tabUpcomingStep: "خطوة جاية",

@@ -44,29 +44,19 @@ describe("exact localized dashboard save errors", () => {
     expect(info.fieldErrors["label"]).toContain("different room label");
   });
 
-  it("explains display-rate, percent, email and URL fields separately", () => {
+  it("explains percent, email and URL fields separately", () => {
     const info = saveErrorInfo(
       new ApiError(400, "invalid_body", "invalid_body", [
-        { path: "displayRates.USD", code: "too_small" },
         { path: "taxPercent", code: "too_big" },
         { path: "contactEmail", code: "invalid_string" },
         { path: "contactMapUrl", code: "custom" },
       ]),
       "en",
     );
-    expect(info.fieldErrors["displayRates.USD"]).toContain("Display rates (USD)");
-    expect(info.fieldErrors["displayRates.USD"]).toContain("zero or above");
     expect(info.fieldErrors["taxPercent"]).toContain("0 to 100");
     expect(info.fieldErrors["contactEmail"]).toContain("complete email address");
     expect(info.fieldErrors["contactMapUrl"]).toContain("complete HTTPS URL");
     expect(info.message).toContain("Tax percentage");
-  });
-
-  it("keeps EGP base-rate zero distinct from an unconfigured currency", () => {
-    const egp = clientSaveError("en", "invalid_body", "displayRates.EGP");
-    const usd = clientSaveError("en", "invalid_body", "displayRates.USD");
-    expect(egp.fieldErrors["displayRates.EGP"]).toContain("must be above zero");
-    expect(usd.fieldErrors["displayRates.USD"]).toContain("Zero leaves this currency unconfigured");
   });
 
   it("names cause and action for permission, network and unknown refusals", () => {
@@ -114,19 +104,15 @@ describe("exact localized dashboard save errors", () => {
   });
 });
 
-describe("settings rates zero persistence", () => {
-  it("allows zero as unconfigured in the page, API payload and backend schema", () => {
+describe("USD-only settings persistence", () => {
+  it("has no display-rate settings in the page, API payload or backend schema", () => {
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
-    expect(settings).not.toContain("Object.values(s.demoRates).some");
-    expect(settings).toContain('currency === "EGP" && value <= 0');
-    expect(settings).toContain("value < 0");
+    expect(settings).not.toContain("demoRates");
+    expect(settings).not.toContain("displayRates");
     const adminData = read("src/lib/api/admin-data.ts");
-    expect(adminData).toContain("displayRates: after.settings.demoRates");
+    expect(adminData).not.toContain("displayRates");
     const backend = read("backend/src/routes/admin-crud.ts");
-    expect(backend).toContain("z.number().nonnegative()");
-    expect(backend).not.toContain(
-      "displayRates: z.record(z.string().max(8), z.number().positive())",
-    );
+    expect(backend).not.toContain("displayRates");
   });
 });
 

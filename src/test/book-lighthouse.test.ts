@@ -20,8 +20,9 @@ describe("/book Lighthouse guards", () => {
       'import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar"',
     );
   });
-  it("does not fetch indicative exchange rates unless requested (CSP console error)", () => {
-    expect(priceDisplay).toContain("useExchangeRates(indicative)");
+  it("does not fetch exchange rates for public USD prices", () => {
+    expect(priceDisplay).not.toContain("useExchangeRates");
+    expect(priceDisplay).toContain("currency: OPERATIONAL_CURRENCY");
     expect(exchange).toContain("enabled: hydrated && enabled");
   });
 });

@@ -10,8 +10,7 @@ export const dict: Record<string, string> = {
   "common.language": "Lingua",
   "common.currency": "Valuta",
   "common.demoBadge": "Dati demo",
-  "common.demoRatesNote":
-    "I prezzi convertiti usano i tassi di visualizzazione dell’hotel — non quotazioni in tempo reale.",
+  "common.demoRatesNote": "Tutti i prezzi e pagamenti sono solo in USD.",
   "common.checkIn": "Arrivo",
   "common.checkOut": "Partenza",
   "common.adults": "Adulti",
@@ -144,7 +143,7 @@ export const dict: Record<string, string> = {
   "admin.category": "Categoria",
   "admin.capacity": "Capacità",
   "admin.inventory": "Inventario (unità)",
-  "admin.baseRate": "Tariffa base (EGP / notte)",
+  "admin.baseRate": "Tariffa base (USD / notte)",
   "admin.active": "Attiva",
   "admin.deleteBlocked":
     "Questa camera ha uno storico prenotazioni. Disattivala o elimina prima le sue prenotazioni.",
@@ -161,7 +160,7 @@ export const dict: Record<string, string> = {
   "admin.newBlock": "Nuovo blocco di contenuto",
   "admin.newGalleryItem": "Nuovo elemento galleria",
   "admin.settingsSaved": "Impostazioni salvate.",
-  "admin.demoRates": "Tassi di visualizzazione (per 1 EGP)",
+  "admin.demoRates": "Tutti i prezzi e pagamenti sono solo in USD.",
   "admin.taxPercent": "Tasse / commissioni % (0 = non configurato)",
   "admin.depositPercent": "Caparra % (0 = non configurato)",
   "admin.contactDetails": "Dati di contatto",

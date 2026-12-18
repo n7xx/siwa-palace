@@ -5,9 +5,8 @@ import type { PoolClient } from "pg";
  * staff reservation-status route.
  *
  * Money model (mirrors src/lib/booking/finance.ts + payment-currency.ts):
- * - `amountMinor` is in the payment currency; `baseAmountMinor` is the
- *   frozen EGP value; `exchangeRate` is foreign-minor per EGP-minor, so
- *   amountMinor ~= baseAmountMinor * exchangeRate (EGP: rate 1, equal).
+ * - Operational money is USD only: amountMinor == baseAmountMinor and
+ *   exchangeRate == 1. Other currencies exist only in the dashboard converter.
  * - Settled net = succeeded payments - refunds reserved
  *   (refund_pending + refund_completed), all in base minor. A pending
  *   refund already reserves money, so it counts against every ceiling.
@@ -29,12 +28,7 @@ export interface PaymentAmounts {
   exchangeRate: number;
 }
 
-/**
- * Conversion consistency. EGP must be exact (rate 1, base == amount).
- * Foreign currencies use the same 1% tolerance the Tab verification route
- * already applies, which absorbs rounding of amount/base/rate while still
- * rejecting a base value copied from the foreign amount.
- */
+/** USD-only consistency: exact amount/base and rate 1. */
 export function isConsistentConversion(value: PaymentAmounts): boolean {
   const { currency, amountMinor, baseAmountMinor, exchangeRate } = value;
   if (
@@ -47,18 +41,15 @@ export function isConsistentConversion(value: PaymentAmounts): boolean {
   ) {
     return false;
   }
-  if (currency === "EGP") return exchangeRate === 1 && baseAmountMinor === amountMinor;
-  return (
-    Math.abs(amountMinor / exchangeRate - baseAmountMinor) <= Math.max(2, baseAmountMinor * 0.01)
-  );
+  return currency === "USD" && exchangeRate === 1 && baseAmountMinor === amountMinor;
 }
 
-/** A refund reverses its original at the original frozen rate (1% drift). */
+/** Refunds use the same USD rate (1) as the original. */
 export function refundRateMatchesOriginal(refundRate: number, originalRate: number): boolean {
   if (!Number.isFinite(refundRate) || !Number.isFinite(originalRate) || originalRate <= 0) {
     return false;
   }
-  return Math.abs(refundRate - originalRate) <= Math.max(1e-9, originalRate * 0.01);
+  return refundRate === 1 && originalRate === 1;
 }
 
 export interface LedgerTotals {

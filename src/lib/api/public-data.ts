@@ -13,7 +13,7 @@ import {
 import type { BookingData, RatePlan, RoomCategory } from "@/lib/booking/types";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { addCalendarDays, todayISO } from "@/lib/booking/engine";
-import type { Currency, GalleryItem, Settings, StoreData } from "@/lib/types";
+import type { GalleryItem, Settings, StoreData } from "@/lib/types";
 import {
   classifyPersistedMedia,
   normalizeLegacyMediaUrl,
@@ -38,7 +38,6 @@ import {
 
 export function defaultApiSiteSettings(): Settings {
   return {
-    demoRates: { EGP: 1, USD: 0, EUR: 0, GBP: 0 },
     taxPercent: 0,
     depositPercent: 0,
     childrenEnabled: true,
@@ -80,18 +79,9 @@ export async function fetchApiSiteData(): Promise<StoreData> {
   if (!isRecord(value)) throw invalidResponse();
   const settingsRow = isRecord(value["settings"]) ? value["settings"] : null;
   const defaults = defaultApiSiteSettings();
-  const rates = isRecord(settingsRow?.["display_rates"])
-    ? (settingsRow["display_rates"] as Record<string, unknown>)
-    : {};
   const settings: Settings = settingsRow
     ? {
         ...defaults,
-        demoRates: {
-          ...defaults.demoRates,
-          ...(Object.fromEntries(
-            Object.entries(rates).map(([k, v]) => [k, Number(v) || 0]),
-          ) as Partial<Record<Currency, number>>),
-        },
         depositPercent: num(settingsRow, "deposit_percent"),
         childrenEnabled: settingsRow["children_enabled"] !== false,
         maxOccupancyPerRoom: num(settingsRow, "max_occupancy_per_room") || 3,
@@ -104,7 +94,7 @@ export async function fetchApiSiteData(): Promise<StoreData> {
       }
     : defaults;
   return {
-    version: 3,
+    version: 4,
     rooms: [],
     bookings: [],
     content: rows(value, "content").map((row) => ({
@@ -243,7 +233,7 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
         guest: { name: "", email: "", phone: "", country: "", arrivalTime: "", requests: "" },
         status: "confirmed",
         price: {
-          currency: "EGP",
+          currency: "USD",
           nightly: [],
           subtotalMinor: 0,
           taxPercent: 0,
