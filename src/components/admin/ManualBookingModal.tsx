@@ -12,6 +12,7 @@ import { independentApiEnabled } from "@/lib/api/config";
 import { apiCreateStaffReservation } from "@/lib/api/contracts";
 import { ApiError } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
+import { CountryPicker } from "@/components/CountryPicker";
 
 const SOURCES = ["phone", "walk_in", "email", "other"] as const;
 
@@ -286,7 +287,7 @@ export function ManualBookingModal({
             id="manual-booking-name"
             autoComplete="off"
             required
-            maxLength={100}
+            maxLength={120}
             value={f.name}
             onChange={(e) => set("name", e.target.value)}
             className={inputCls + " mt-1"}
@@ -321,6 +322,26 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
+        <div className="text-sm">
+          <label htmlFor="manual-booking-country" className="mb-1 block">
+            {o("guestCountry")}
+          </label>
+          <CountryPicker
+            id="manual-booking-country"
+            value={f.country}
+            onChange={(country) => set("country", country)}
+          />
+        </div>
+        <label className="text-sm">
+          {o("arrivalTime")}
+          <input
+            type="time"
+            autoComplete="off"
+            value={f.arrivalTime}
+            onChange={(e) => set("arrivalTime", e.target.value)}
+            className={inputCls + " mt-1"}
+          />
+        </label>
         <label className="text-sm">
           {o("source")}
           <select
@@ -345,6 +366,17 @@ export function ManualBookingModal({
             <option value="confirmed">{o("kind_confirmed")}</option>
             <option value="pending">{o("kind_request_received")}</option>
           </select>
+        </label>
+        <label className="text-sm sm:col-span-2">
+          {o("guestRequests")}
+          <textarea
+            rows={2}
+            maxLength={1000}
+            autoComplete="off"
+            value={f.requests}
+            onChange={(e) => set("requests", e.target.value)}
+            className={inputCls + " mt-1"}
+          />
         </label>
         <label className="text-sm sm:col-span-2">
           {dc("internalNotes")}
