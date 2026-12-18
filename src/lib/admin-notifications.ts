@@ -53,8 +53,11 @@ export function notificationCategory(resource: string): NotificationCategory | n
   if (resource === "reservations" || resource === "inventory_holds") return "bookings";
   if (resource === "payments" || resource === "tab_receipts") return "money";
   if (resource === "contact_messages" || resource === "email_outbox") return "messages";
+  // Occupancy and audit rows are derived duplicates of an underlying change;
+  // every other current or future dashboard resource must surface, so a new
+  // table cannot silently bypass staff/admin notifications and the tab badge.
   if (resource === "occupancy" || resource === "audit_events") return null;
-  return ROUTES[resource] ? "website" : null;
+  return "website";
 }
 
 export function notificationRoute(resource: string): string {

@@ -18,6 +18,7 @@ import {
   type NotificationPreferences,
 } from "@/lib/admin-notifications";
 import { notificationCopy, type NotificationCopyKey } from "@/lib/admin-notification-copy";
+import { createTabBadge, type TabBadgeController } from "@/lib/tab-badge";
 
 const PREF_KEY = "siwa-admin-notification-preferences";
 const ITEMS_KEY = "siwa-admin-notifications";
@@ -128,6 +129,20 @@ export function AdminNotifications() {
     },
     [copy],
   );
+
+  const tabBadgeRef = useRef<TabBadgeController | null>(null);
+  useEffect(() => {
+    tabBadgeRef.current = createTabBadge();
+    return () => {
+      tabBadgeRef.current?.dispose();
+      tabBadgeRef.current = null;
+    };
+  }, []);
+  const latestUnread = items.find((item) => !item.read);
+  const latestUnreadTitle = latestUnread ? titleFor(latestUnread) : "";
+  useEffect(() => {
+    tabBadgeRef.current?.update(unread, latestUnreadTitle);
+  }, [latestUnreadTitle, unread]);
 
   useEffect(() => {
     if (!independentApiEnabled()) return;
