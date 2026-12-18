@@ -11,7 +11,13 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { canTransition, isDepositReservation, todayISO, TRANSITIONS } from "@/lib/booking/engine";
+import {
+  canTransition,
+  isDepositPaidReservation,
+  isDepositReservation,
+  todayISO,
+  TRANSITIONS,
+} from "@/lib/booking/engine";
 import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
 import { toCsv } from "@/lib/csv";
 import { formatDateTime, formatNumber } from "@/lib/locales";
@@ -115,11 +121,20 @@ function ReservationsPage() {
   const o = useOpsCopy();
   const { msg, show } = useToast();
 
+  const depositPaidReservations = useMemo(
+    () =>
+      data.reservations.filter((r) => isDepositPaidReservation(r, reservationFinance(data, r).net)),
+    [data],
+  );
+  const depositPaidIds = useMemo(
+    () => new Set(depositPaidReservations.map((r) => r.id)),
+    [depositPaidReservations],
+  );
   const list = useMemo(
     () =>
       data.reservations
         .filter((r) =>
-          status === "deposits" ? isDepositReservation(r) : !status || r.status === status,
+          status === "deposits" ? depositPaidIds.has(r.id) : !status || r.status === status,
         )
         .filter((r) => {
           const needle = q.trim().toLowerCase();
@@ -131,7 +146,7 @@ function ReservationsPage() {
           );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [data.reservations, q, status],
+    [data.reservations, depositPaidIds, q, status],
   );
 
   const exportCsv = () => {
@@ -186,7 +201,15 @@ function ReservationsPage() {
   const bookedValue = data.reservations
     .filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status))
     .reduce((sum, r) => sum + r.price.totalMinor, 0);
-  const depositCount = data.reservations.filter(isDepositReservation).length;
+  const depositCount = depositPaidReservations.length;
+  const depositPaidTotal = depositPaidReservations.reduce(
+    (sum, r) => sum + reservationFinance(data, r).net,
+    0,
+  );
+  const depositBalanceTotal = depositPaidReservations.reduce(
+    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).net),
+    0,
+  );
   const tabs = [
     { value: "", label: bc("adm.res.all"), count: data.reservations.length },
     { value: "deposits", label: bc("adm.res.deposits"), count: depositCount },
@@ -272,6 +295,22 @@ function ReservationsPage() {
             />
           </label>
         </div>
+        {status === "deposits" && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-3 py-2.5 text-sm sm:px-4">
+            <span className="font-semibold">
+              {bc("adm.res.deposits")}:{" "}
+              <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
+            </span>
+            <span>
+              {bc("adm.res.paid")}:{" "}
+              <bdi className="font-medium tabular-nums">{price(depositPaidTotal)}</bdi>
+            </span>
+            <span>
+              {bc("bk.review.balance")}:{" "}
+              <bdi className="font-medium tabular-nums">{price(depositBalanceTotal)}</bdi>
+            </span>
+          </div>
+        )}
         {list.length === 0 ? (
           data.reservations.length === 0 ? (
             <EmptyState
@@ -286,7 +325,12 @@ function ReservationsPage() {
               }
             />
           ) : (
-            <EmptyState icon={Search} title={dc("noMatch")} />
+            <EmptyState
+              icon={Search}
+              title={
+                status === "deposits" && !q.trim() ? bc("adm.res.noDepositPaid") : dc("noMatch")
+              }
+            />
           )
         ) : (
           <div className="admin-scroll overflow-x-auto">
@@ -384,6 +428,8 @@ function ReservationsPage() {
                               : {price(r.price.depositMinor)}
                               <span className="block text-muted-foreground">
                                 {bc(depositPaid ? "adm.res.depositPaid" : "adm.res.depositPending")}
+                                {": "}
+                                {price(paid)}
                                 {" · "}
                                 {bc("bk.review.balance")}:{" "}
                                 {price(Math.max(0, r.price.totalMinor - paid))}

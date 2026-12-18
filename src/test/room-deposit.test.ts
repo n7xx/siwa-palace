@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { effectiveDepositPercent, isDepositReservation, quote } from "@/lib/booking/engine";
+import {
+  effectiveDepositPercent,
+  isDepositPaidReservation,
+  isDepositReservation,
+  quote,
+} from "@/lib/booking/engine";
 import { seedBookingData } from "./fixtures/booking-fixture";
 
 const future = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -68,5 +73,46 @@ describe("room-level deposit percentage", () => {
         ratePlanSnapshot: { ...base.ratePlanSnapshot, payment: "full_prepay" },
       }),
     ).toBe(false);
+  });
+
+  it("puts only guests who actually covered the deposit in the deposit-paid tab", () => {
+    const base = {
+      status: "confirmed" as const,
+      price: {
+        currency: "USD" as const,
+        nightly: [],
+        subtotalMinor: 10000,
+        taxPercent: 0,
+        taxMinor: 0,
+        feesMinor: 0,
+        totalMinor: 10000,
+        depositMinor: 4000,
+        balanceMinor: 6000,
+      },
+      ratePlanSnapshot: {
+        name: {} as never,
+        cancellation: "flexible" as const,
+        payment: "deposit" as const,
+        depositPercent: 40,
+      },
+    };
+    // Chose deposit but paid nothing, or only part of it: not in the tab.
+    expect(isDepositPaidReservation(base, 0)).toBe(false);
+    expect(isDepositPaidReservation(base, 3999)).toBe(false);
+    // Covered the deposit exactly, or paid more towards the balance: in.
+    expect(isDepositPaidReservation(base, 4000)).toBe(true);
+    expect(isDepositPaidReservation(base, 7500)).toBe(true);
+    // A completed refund that drops net receipts below the deposit removes them.
+    expect(isDepositPaidReservation(base, 4000 - 1)).toBe(false);
+    // Full prepayment is not the deposit tab, and dead bookings drop out.
+    expect(
+      isDepositPaidReservation(
+        { ...base, ratePlanSnapshot: { ...base.ratePlanSnapshot, payment: "full_prepay" } },
+        10000,
+      ),
+    ).toBe(false);
+    expect(isDepositPaidReservation({ ...base, status: "cancelled" }, 4000)).toBe(false);
+    expect(isDepositPaidReservation({ ...base, status: "expired" }, 4000)).toBe(false);
+    expect(isDepositPaidReservation({ ...base, status: "awaiting_payment" }, 4000)).toBe(true);
   });
 });

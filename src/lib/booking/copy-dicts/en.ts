@@ -134,9 +134,10 @@ export const dict: Record<string, string> = {
   "adm.res.total": "Total",
   "adm.res.paid": "Paid",
   "adm.res.balance": "Outstanding",
-  "adm.res.deposits": "Deposits",
+  "adm.res.deposits": "Deposit paid",
   "adm.res.depositPaid": "Deposit paid",
   "adm.res.depositPending": "Deposit pending",
+  "adm.res.noDepositPaid": "No deposit paid yet",
   "bk.rate.roomDeposit": "Room deposit",
   "adm.rates.roomDepositHint":
     "Set one deposit percentage for each room. It is shown on the website and used in checkout.",

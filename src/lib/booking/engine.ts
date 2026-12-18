@@ -250,6 +250,24 @@ export function isDepositReservation(
   );
 }
 
+/**
+ * People who have actually covered the deposit: a partial-deposit booking
+ * that is still operational and whose settled net receipts (payments minus
+ * completed refunds) reach the frozen deposit amount. Choosing deposit, or
+ * paying only part of it, is not enough for the deposit-paid tab.
+ */
+export function isDepositPaidReservation(
+  reservation: Pick<Reservation, "price" | "ratePlanSnapshot" | "status">,
+  netPaidMinor: number,
+): boolean {
+  return (
+    isDepositReservation(reservation) &&
+    BLOCKING_STATUSES.includes(reservation.status) &&
+    Number.isSafeInteger(netPaidMinor) &&
+    netPaidMinor >= reservation.price.depositMinor
+  );
+}
+
 /** Earliest sellable stay, using search inventory and pricing checks. */
 export function nearestAvailableStay(
   data: BookingData,
