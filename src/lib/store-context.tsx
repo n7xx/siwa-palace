@@ -76,6 +76,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!role.loading) void refresh();
   }, [refresh, role.loading, role.userId]);
+  // Public gallery/room photos are short-lived signed URLs (5 minutes).
+  // A visitor who lingers before scrolling to a lazy-loaded photo would
+  // otherwise request an expired link and never see the owner's image,
+  // so re-fetch public site data before the signatures lapse. Admins
+  // are excluded: their model holds durable storage:// references and
+  // a background refresh could race an in-flight dashboard save.
+  useEffect(() => {
+    if (isAdmin || role.loading) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 240_000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, refresh, role.loading]);
   useTableChanges(
     SITE_TABLES,
     () => {

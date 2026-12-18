@@ -317,6 +317,38 @@ describe("public data mapping", () => {
     expect(site.settings.contact.email).toBe("");
   });
 
+  it("keeps an uploaded visible gallery item renderable on the public website", async () => {
+    const signedUrl =
+      "/api/storage/objects/123e4567-e89b-12d3-a456-426614174000/download?exp=1893456000&sig=abc-DEF_123";
+    mockFetch(() =>
+      Response.json({
+        content: [],
+        faqs: [],
+        gallery: [
+          {
+            id: "g-uploaded",
+            url: signedUrl,
+            storage_object_id: "123e4567-e89b-12d3-a456-426614174000",
+            type: "image",
+            category: "rooms",
+            caption: { en: "Exam" },
+            alt: "Exam",
+            sort_order: 1,
+            is_placeholder: false,
+          },
+        ],
+        settings: null,
+      }),
+    );
+    const site = await fetchApiSiteData();
+    expect(site.gallery[0]).toMatchObject({
+      url: signedUrl,
+      visible: true,
+      isPlaceholder: false,
+      category: "rooms",
+    });
+  });
+
   it("maps public rooms and staff reservations onto BookingData", async () => {
     mockFetch((url) =>
       url.includes("/admin/physical-rooms")

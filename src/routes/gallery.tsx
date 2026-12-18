@@ -64,10 +64,26 @@ function GalleryPage() {
   const c = useCopy();
   const l = useListingCopy();
   const { lang } = useI18n();
-  const { data } = useStore();
+  const { data, refresh } = useStore();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<number | null>(null);
   const [failedSrcs, setFailedSrcs] = useState<ReadonlySet<string>>(new Set());
+  const retriedIds = useRef<ReadonlySet<string>>(new Set());
+  // Owner photos use signed URLs that expire in minutes; a lazy image
+  // reached late fails with an expired signature, not a missing photo.
+  // Refresh public data once per item to mint a fresh link instead of
+  // hiding the owner's photograph for the rest of the visit.
+  const onImageError = useCallback(
+    (item: Item) => {
+      if (item.src.startsWith("/api/storage/objects/") && !retriedIds.current.has(item.id)) {
+        retriedIds.current = new Set(retriedIds.current).add(item.id);
+        void refresh();
+        return;
+      }
+      setFailedSrcs((prev) => new Set(prev).add(item.src));
+    },
+    [refresh],
+  );
   const lightboxRef = useRef<HTMLDivElement>(null);
   // The lightbox is a hand-rolled aria-modal dialog, so it must trap Tab
   // and return focus to the thumbnail on close like the Radix dialogs do.
@@ -272,7 +288,7 @@ function GalleryPage() {
                   // compete with the hero for bandwidth on slow links.
                   loading="lazy"
                   decoding="async"
-                  onError={() => setFailedSrcs((prev) => new Set(prev).add(it.src))}
+                  onError={() => onImageError(it)}
                   className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
                 />
                 <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
@@ -359,7 +375,7 @@ function GalleryPage() {
               src={cur.src}
               alt={cur.alt}
               onError={() => {
-                setFailedSrcs((prev) => new Set(prev).add(cur.src));
+                onImageError(cur);
                 setOpen(null);
               }}
               className="h-full min-h-0 max-h-full max-w-full object-contain"
