@@ -119,6 +119,7 @@ before(async () => {
     "0016_tab_receipts.sql",
     "0017_usd_only.sql",
     "0018_exact_room_assignments.sql",
+    "0019_tab_payment_link_notifications.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
