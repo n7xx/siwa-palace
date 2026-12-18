@@ -66,3 +66,31 @@ describe("Tab payment link staff popup", () => {
     expect(notifications).toContain("toast.error(title");
   });
 });
+
+describe("Staging-only Tab link note", () => {
+  it("uses a build-time staging gate so production builds exclude the note", () => {
+    const admin = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(admin).toContain('import.meta.env.VITE_APP_ENV === "staging"');
+    expect(admin).toContain('import.meta.env.VITE_SITE_URL === "https://staging.siwapalace.com"');
+    expect(admin).not.toContain("window.location.hostname");
+    expect(read("docker-compose.staging.yml")).toContain("VITE_APP_ENV: staging");
+    expect(read("docker-compose.production.yml")).toContain("VITE_APP_ENV: production");
+    expect(read("docker-compose.production.yml")).toContain(
+      "VITE_SITE_URL: https://siwapalace.com",
+    );
+  });
+
+  it("shows exact template and rejection reasons under the input", () => {
+    const admin = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(admin).toContain('id="staging-tab-link-note"');
+    expect(admin).toContain("https://book.tab.travel/&lt;advance-booking-link&gt;");
+    expect(admin).toContain("مش لازم Gmail");
+    expect(admin).toContain("حساب Siwa Palace");
+    expect(admin).toContain("مهلة الدفع");
+    const inputIndex = admin.indexOf('id="tab-payment-link"');
+    const noteIndex = admin.indexOf('id="staging-tab-link-note"');
+    const feedbackIndex = admin.indexOf('id="tab-payment-link-feedback"');
+    expect(noteIndex).toBeGreaterThan(inputIndex);
+    expect(feedbackIndex).toBeGreaterThan(noteIndex);
+  });
+});
