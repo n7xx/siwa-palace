@@ -113,6 +113,7 @@ before(async () => {
     "0010_contact_user_list_indexes.sql",
     "0011_email_language.sql",
     "0012_tab_manual_payments.sql",
+    "0013_dashboard_realtime.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
