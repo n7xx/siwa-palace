@@ -1,7 +1,8 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { CURRENCIES } from "@/lib/currency";
@@ -35,10 +36,10 @@ function AdminSettings() {
   const { t } = useI18n();
   const { data, update } = useStore();
   const toast = useToast();
-  const [s, setS] = useState<Settings>(structuredClone(data.settings));
-  useEffect(() => {
-    setS(structuredClone(data.settings));
-  }, [data.settings]);
+  // Dirty-aware sync: realtime refetches refresh untouched fields only.
+  const [s, setS, , markClean] = useSyncedForm<Settings>(data.settings);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const save = () => {
     if (
@@ -50,9 +51,20 @@ function AdminSettings() {
       Object.values(s.demoRates).some((v) => !Number.isFinite(v) || v <= 0)
     )
       return;
-    void update((d) => ({ ...d, settings: s })).then((ok) => {
-      if (ok) toast.show(t("admin.settingsSaved"));
-    });
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    void update((d) => ({ ...d, settings: s }))
+      .then((ok) => {
+        if (ok) {
+          markClean();
+          toast.show(t("admin.settingsSaved"));
+        }
+      })
+      .finally(() => {
+        savingRef.current = false;
+        setSaving(false);
+      });
   };
 
   const exportJson = () => {
@@ -218,7 +230,7 @@ function AdminSettings() {
       </section>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button variant="ghost" className={btnPrimary} onClick={save}>
+        <Button variant="ghost" className={btnPrimary} disabled={saving} onClick={save}>
           {t("common.save")}
         </Button>
         <Button

@@ -2,7 +2,7 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { toast as sonner } from "sonner";
@@ -51,6 +51,20 @@ function AdminGallery() {
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  // One in-flight write at a time; success toast only after it lands.
+  const guarded = async (fn: () => Promise<boolean>, onOk?: () => void) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      if (await fn()) onOk?.();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   const items = [...data.gallery].sort((a, b) => a.order - b.order);
   const dc = useDashboardCopy();
@@ -95,23 +109,24 @@ function AdminGallery() {
     arr[idx] = b;
     arr[j] = a;
     const reordered = arr.map((g, i) => ({ ...g, order: i + 1 }));
-    update((d) => ({ ...d, gallery: reordered }));
+    void guarded(() => update((d) => ({ ...d, gallery: reordered })));
   };
 
   const save = () => {
-    if (!editing) return;
-    if (!editing.url) return;
-    void update((d) => ({
-      ...d,
-      gallery: isNew
-        ? [...d.gallery, editing]
-        : d.gallery.map((g) => (g.id === editing.id ? editing : g)),
-    })).then((ok) => {
-      if (ok) {
+    if (!editing || !editing.url) return;
+    void guarded(
+      () =>
+        update((d) => ({
+          ...d,
+          gallery: isNew
+            ? [...d.gallery, editing]
+            : d.gallery.map((g) => (g.id === editing.id ? editing : g)),
+        })),
+      () => {
         setEditing(null);
         toast.show(t("admin.settingsSaved"));
-      }
-    });
+      },
+    );
   };
 
   return (
@@ -181,13 +196,16 @@ function AdminGallery() {
                 <Button
                   variant="ghost"
                   className={btnOutline}
+                  disabled={busy}
                   onClick={() =>
-                    update((d) => ({
-                      ...d,
-                      gallery: d.gallery.map((x) =>
-                        x.id === g.id ? { ...x, visible: !x.visible } : x,
-                      ),
-                    }))
+                    void guarded(() =>
+                      update((d) => ({
+                        ...d,
+                        gallery: d.gallery.map((x) =>
+                          x.id === g.id ? { ...x, visible: !x.visible } : x,
+                        ),
+                      })),
+                    )
                   }
                 >
                   {g.visible ? "👁" : "○"}
@@ -325,7 +343,7 @@ function AdminGallery() {
               <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="ghost" className={btnPrimary} onClick={save}>
+              <Button variant="ghost" className={btnPrimary} disabled={busy} onClick={save}>
                 {t("common.save")}
               </Button>
             </div>
@@ -336,11 +354,15 @@ function AdminGallery() {
       {toDelete && (
         <ConfirmDialog
           message={t("admin.deleteConfirm")}
+          busy={busy}
           onCancel={() => setToDelete(null)}
-          onConfirm={() => {
-            update((d) => ({ ...d, gallery: d.gallery.filter((g) => g.id !== toDelete.id) }));
-            setToDelete(null);
-          }}
+          onConfirm={() =>
+            void guarded(
+              () =>
+                update((d) => ({ ...d, gallery: d.gallery.filter((g) => g.id !== toDelete.id) })),
+              () => setToDelete(null),
+            )
+          }
         />
       )}
       <Toast message={toast.msg} />

@@ -2,7 +2,7 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
@@ -74,6 +74,19 @@ function AdminRooms() {
   const [error, setError] = useState("");
   const [availIn, setAvailIn] = useState("");
   const [availOut, setAvailOut] = useState("");
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const guarded = async (fn: () => Promise<boolean>, onOk?: () => void) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      if (await fn()) onOk?.();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   const rooms = data.rooms.filter(
     (r) =>
@@ -232,13 +245,16 @@ function AdminRooms() {
                   <Button
                     variant="ghost"
                     className={`rounded-full px-2 py-0.5 text-xs ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
+                    disabled={busy}
                     onClick={() =>
-                      update((d) => ({
-                        ...d,
-                        rooms: d.rooms.map((x) =>
-                          x.id === r.id ? { ...x, active: !x.active } : x,
-                        ),
-                      }))
+                      void guarded(() =>
+                        update((d) => ({
+                          ...d,
+                          rooms: d.rooms.map((x) =>
+                            x.id === r.id ? { ...x, active: !x.active } : x,
+                          ),
+                        })),
+                      )
                     }
                   >
                     {r.active ? t("admin.active") : "—"}
@@ -477,11 +493,14 @@ function AdminRooms() {
       {toDelete && (
         <ConfirmDialog
           message={t("admin.deleteConfirm")}
+          busy={busy}
           onCancel={() => setToDelete(null)}
-          onConfirm={() => {
-            update((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== toDelete.id) }));
-            setToDelete(null);
-          }}
+          onConfirm={() =>
+            void guarded(
+              () => update((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== toDelete.id) })),
+              () => setToDelete(null),
+            )
+          }
         />
       )}
       <Toast message={toast.msg} />

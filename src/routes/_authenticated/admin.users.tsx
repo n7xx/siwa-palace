@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useRef, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { UserPlus, Trash2 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
@@ -10,7 +10,7 @@ import { useBooking, saveErrorMessage } from "@/lib/booking/db";
 import { backendErrorKey } from "@/lib/site-defaults";
 import { inviteSchema } from "@/lib/staff-rules";
 import { Button } from "@/components/ui/button";
-import { inputCls } from "@/components/admin/AdminUI";
+import { AdminDataGate, ConfirmDialog, inputCls } from "@/components/admin/AdminUI";
 import {
   apiCreateInvitation,
   apiListInvitations,
@@ -54,6 +54,11 @@ function UsersPage() {
   const [email, setEmail] = useState("");
   const [newRole, setNewRole] = useState<Role>("staff");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [pendingInviteRevoke, setPendingInviteRevoke] = useState<{
+    id: string;
+    email: string;
+  } | null>(null);
   const [inviteLink, setInviteLink] = useState("");
   const [inviteDelivery, setInviteDelivery] = useState<{
     status: "sent" | "manual";
@@ -106,6 +111,8 @@ function UsersPage() {
   if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("adminOnly")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
   const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
     let error: unknown;
     try {
@@ -113,6 +120,7 @@ function UsersPage() {
     } catch (e) {
       error = e;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
     if (error) {
@@ -129,6 +137,8 @@ function UsersPage() {
     return true;
   };
   const createInvitation = async (inviteEmail: string, inviteRole: Role): Promise<boolean> => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
     setInviteLink("");
     setInviteDelivery(null);
@@ -149,6 +159,7 @@ function UsersPage() {
       toast.error(dc("deleteUser"));
       return false;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -166,6 +177,8 @@ function UsersPage() {
     e.preventDefault();
     if (!pendingDelete || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase())
       return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const grant = await apiReauth(reauthPassword, "admin");
@@ -178,6 +191,7 @@ function UsersPage() {
     } catch {
       toast.error(dc("deleteUser"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -247,11 +261,8 @@ function UsersPage() {
           </>
         )}
       </form>
-      {q.isError && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {dc("loadError")}
-        </p>
-      )}
+      {q.isLoading && <AdminDataGate state="loading" />}
+      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
       {pendingRevoke && (
         <form
           className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-5"
@@ -352,12 +363,7 @@ function UsersPage() {
                   size="sm"
                   className="ms-auto text-destructive"
                   disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await apiRevokeInvitation(i.id);
-                      return { error: null };
-                    })
-                  }
+                  onClick={() => setPendingInviteRevoke({ id: i.id, email: i.email })}
                 >
                   <Trash2 />
                   {dc("revoke")}
@@ -472,6 +478,19 @@ function UsersPage() {
           </div>
         )}
       </section>
+      {pendingInviteRevoke && (
+        <ConfirmDialog
+          message={`${dc("revoke")} — ${pendingInviteRevoke.email}`}
+          busy={busy}
+          onCancel={() => setPendingInviteRevoke(null)}
+          onConfirm={() =>
+            void run(async () => {
+              await apiRevokeInvitation(pendingInviteRevoke.id);
+              return { error: null };
+            }).then(() => setPendingInviteRevoke(null))
+          }
+        />
+      )}
     </div>
   );
 }

@@ -34,8 +34,9 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { financeSummary } from "@/lib/booking/finance";
-import { useBc } from "@/lib/booking/copy";
-import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
+import { formatDateTime, formatNumber } from "@/lib/locales";
+import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
@@ -134,7 +135,7 @@ function AdminOverview() {
       .map((r) => r.guest.name)
       .join(", ") + (list.length > 3 ? ` +${list.length - 3}` : "");
   const dayLabel = (d: string) =>
-    new Date(d + "T12:00:00Z").toLocaleDateString(lang, {
+    formatDateTime(lang, d + "T12:00:00Z", {
       weekday: "short",
       day: "numeric",
       timeZone: "UTC",
@@ -168,7 +169,7 @@ function AdminOverview() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`${dc("today")} · ${new Date(today + "T12:00:00Z").toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`}
+        eyebrow={`${dc("today")} · ${formatDateTime(lang, today + "T12:00:00Z", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`}
         title={t("admin.overview")}
         description={dc("liveHint")}
         actions={
@@ -200,7 +201,7 @@ function AdminOverview() {
           value={`${rate}%`}
           icon={BedDouble}
           progress={rate}
-          hint={`${occupied} / ${sellable} ${dc("units")}`}
+          hint={`${formatNumber(lang, occupied)} / ${dashboardCount(lang, sellable, "units")}`}
         />
         <StatCard
           label={bc("adm.dash.upcoming")}
@@ -411,7 +412,8 @@ function AdminOverview() {
                         {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {catName(r.categoryId)} · {r.nights} {bc("bk.results.nights")}
+                        {catName(r.categoryId)} ·{" "}
+                        {bookingCount(lang, r.nights, "bk.results.nights")}
                       </p>
                     </td>
                     <td>
@@ -523,7 +525,7 @@ function AdminOverview() {
                         {/^SP-/.test(a.detail) ? ` · ${a.detail}` : ""}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {new Date(a.at).toLocaleString(lang, { timeZone: "Africa/Cairo" })}
+                        {formatDateTime(lang, a.at, { timeZone: "Africa/Cairo" })}
                       </p>
                     </div>
                   </li>
@@ -550,6 +552,7 @@ function DayList({
   empty: string;
 }) {
   const bc = useBc();
+  const { lang } = useI18n();
   return (
     <Panel title={title} icon={icon} bodyClassName="p-2" action={<Badge>{list.length}</Badge>}>
       {list.length === 0 ? (
@@ -562,8 +565,8 @@ function DayList({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{r.guest.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {catName(r.categoryId)} × {r.rooms} · {r.adults + r.children}{" "}
-                  {bc("bk.search.guests")}
+                  {catName(r.categoryId)} × {formatNumber(lang, r.rooms)} ·{" "}
+                  {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
                   {r.guest.arrivalTime ? ` · ${r.guest.arrivalTime}` : ""}
                 </p>
               </div>

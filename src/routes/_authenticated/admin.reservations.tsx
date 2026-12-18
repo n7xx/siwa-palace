@@ -4,7 +4,8 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
@@ -12,7 +13,8 @@ import type { Currency } from "@/lib/types";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { assignRoom, canTransition, todayISO, TRANSITIONS } from "@/lib/booking/engine";
-import { formatMinor, useBc } from "@/lib/booking/copy";
+import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   PAYMENT_METHODS,
   type PaymentMethod,
@@ -27,6 +29,7 @@ import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import {
+  ConfirmDialog,
   Modal,
   inputCls,
   btnPrimary,
@@ -312,7 +315,7 @@ function ReservationsPage() {
                         {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {r.nights} {bc("bk.results.nights")}
+                        {bookingCount(lang, r.nights, "bk.results.nights")}
                       </p>
                     </td>
                     <td>
@@ -320,7 +323,7 @@ function ReservationsPage() {
                         {catName(r.categoryId)} × {r.rooms}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {r.adults + r.children} {bc("bk.search.guests")}
+                        {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
                         {r.roomId
                           ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
                           : ""}
@@ -380,8 +383,12 @@ function ReservationDetail({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [notes, setNotes] = useState(res.notes);
+  // Dirty-aware: a realtime refetch must not erase notes being typed.
+  const [notes, setNotes, , markNotesClean] = useSyncedForm(res.notes, res.id);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [pendingStatus, setPendingStatus] = useState<ReservationStatus | null>(null);
+  const [pendingRefund, setPendingRefund] = useState(false);
   const o = useOpsCopy();
   const rc = useReservationCopy();
   const { refresh } = useBooking();
@@ -395,7 +402,6 @@ function ReservationDetail({
   const [tabCurrency, setTabCurrency] = useState<"EGP" | "USD">("USD");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
   const [tabError, setTabError] = useState("");
-  useEffect(() => setNotes(res.notes), [res.id, res.notes]);
   useEffect(() => {
     setNewIn(res.checkIn);
     setNewOut(res.checkOut);
@@ -410,6 +416,8 @@ function ReservationDetail({
     requestAnimationFrame(() => document.getElementById("reschedule-error")?.focus());
   };
   const runReschedule = async (confirm: boolean) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setRsError("");
     try {
@@ -435,6 +443,7 @@ function ReservationDetail({
     } catch {
       failReschedule(rc("server"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -449,19 +458,19 @@ function ReservationDetail({
   const tabDescription =
     `Siwa Palace ${res.reference} ${cat ? pick(cat.name, "en") || cat.id : ""} ${res.checkIn} to ${res.checkOut}`.trim();
   const tabFields: Array<[string, string]> = [
-    ["Customer name", res.guest.name],
-    ["Customer email", res.guest.email],
-    ["Arrival date", res.checkIn],
-    ["End date", res.checkOut],
-    ["Description", tabDescription],
-    ["Amount due (EGP)", (tabRemainingMinor / 100).toFixed(2)],
-    ["Siwa reference", res.reference],
-    ["Payment deadline", res.paymentDueAt ?? "Set by moving to Awaiting payment"],
+    [o("tabCustomerName"), res.guest.name],
+    [o("tabCustomerEmail"), res.guest.email],
+    [o("tabArrivalDate"), res.checkIn],
+    [o("tabEndDate"), res.checkOut],
+    [o("tabDescription"), tabDescription],
+    [o("tabAmountDue"), (tabRemainingMinor / 100).toFixed(2)],
+    [o("tabSiwaReference"), res.reference],
+    [o("tabPaymentDeadline"), res.paymentDueAt ?? o("tabDeadlineUnset")],
   ];
   const copyTabField = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      show(`${label} copied`);
+      show(`${label} ${o("tabCopied")}`);
     } catch {
       const area = document.createElement("textarea");
       area.value = value;
@@ -469,7 +478,7 @@ function ReservationDetail({
       area.select();
       document.execCommand("copy");
       area.remove();
-      show(`${label} copied`);
+      show(`${label} ${o("tabCopied")}`);
     }
   };
   const verifyTabPayment = async (e: FormEvent) => {
@@ -485,9 +494,11 @@ function ReservationDetail({
       baseAmountMinor <= 0 ||
       !tabChecks.every(Boolean)
     ) {
-      setTabError("Complete the Tab reference, amounts, and every verification check.");
+      setTabError(o("tabIncomplete"));
       return;
     }
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setTabError("");
     try {
@@ -500,30 +511,39 @@ function ReservationDetail({
         note: `Tab Advance Booking verified for ${res.reference}`,
       });
       await refresh();
-      show("Tab payment verified");
+      show(o("tabVerified"));
     } catch {
-      setTabError(
-        "Tab payment was not recorded. Check the reference, amount, deadline, and reservation status.",
-      );
+      setTabError(o("tabFailed"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const save = async (fn: (r: Reservation) => Reservation, message: string) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({
       ...d,
       reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)),
     }));
+    busyRef.current = false;
     setBusy(false);
-    if (result.ok) {
-      show(message);
-    }
+    if (result.ok) show(message);
+    return result.ok;
   };
+  const DANGEROUS: ReservationStatus[] = [
+    "cancelled",
+    "expired",
+    "payment_failed",
+    "refund_pending",
+    "refunded",
+  ];
   const setStatus = (to: ReservationStatus) => {
-    if (canTransition(res.status, to))
-      void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
+    if (!canTransition(res.status, to) || busyRef.current) return;
+    if (DANGEROUS.includes(to)) setPendingStatus(to);
+    else void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
   };
   const assign = () => {
     const free = assignRoom(data, res);
@@ -555,8 +575,11 @@ function ReservationDetail({
       note: note.trim(),
       createdAt: new Date().toISOString(),
     };
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({ ...d, payments: [...d.payments, record] }));
+    busyRef.current = false;
     setBusy(false);
     if (result.ok) {
       setAmount("");
@@ -566,12 +589,14 @@ function ReservationDetail({
   };
   const recordRefund = async () => {
     const records = createRefundRecords(data, res.id);
-    if (!records.length) return;
+    if (!records.length || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({
       ...d,
       payments: [...d.payments, ...records.map((r) => ({ ...r, id: crypto.randomUUID() }))],
     }));
+    busyRef.current = false;
     setBusy(false);
     if (result.ok) show(dc("refund_completed"));
   };
@@ -590,14 +615,15 @@ function ReservationDetail({
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.dates")}</dt>
           <dd>
-            {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} ({res.nights})
+            {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} (
+            {bookingCount(lang, res.nights, "bk.results.nights")})
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{bc("bk.review.room")}</dt>
           <dd>
-            {cat ? pick(cat.name, lang) : "—"} × {res.rooms} · {res.adults + res.children}{" "}
-            {bc("bk.search.guests")}
+            {cat ? pick(cat.name, lang) : "—"} × {formatNumber(lang, res.rooms)} ·{" "}
+            {bookingCount(lang, res.adults + res.children, "bk.search.guests")}
           </dd>
         </div>
         <div>
@@ -760,18 +786,14 @@ function ReservationDetail({
       )}
 
       {["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
-        <section className="mt-4 rounded-md border border-border p-3" aria-label="Tab Semi Auto">
-          <h3 className="text-sm font-semibold">Tab Semi Auto</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Create the Advance Booking Link manually in Tab, send it to the guest, then verify Paid
-            in the Tab dashboard before recording it here. Browser return or a screenshot is not
-            payment proof.
-          </p>
+        <section className="mt-4 rounded-md border border-border p-3" aria-label={o("tabTitle")}>
+          <h3 className="text-sm font-semibold">{o("tabTitle")}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{o("tabHint")}</p>
           <p className="mt-2 text-sm">
-            Due now: <strong>{price(tabRemainingMinor)}</strong>
+            {o("tabDueNow")}: <strong>{price(tabRemainingMinor)}</strong>
             {res.paymentDueAt
-              ? ` · Deadline ${new Date(res.paymentDueAt).toLocaleString(lang)}`
-              : " · Move to Awaiting payment to set the 24 hour deadline"}
+              ? ` · ${o("tabDeadline")} ${formatDateTime(lang, res.paymentDueAt)}`
+              : ` · ${o("tabSetDeadline")}`}
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {tabFields.map(([label, value]) => (
@@ -788,7 +810,7 @@ function ReservationDetail({
                   variant="ghost"
                   className={btnOutline}
                   onClick={() => void copyTabField(label, value)}
-                  aria-label={`Copy ${label}`}
+                  aria-label={`${o("tabCopy")} ${label}`}
                 >
                   <Copy size={14} />
                 </Button>
@@ -797,10 +819,10 @@ function ReservationDetail({
           </div>
           <div className="mt-3 grid gap-1 text-sm">
             {[
-              "Tab dashboard shows Paid, not checked in",
-              "Guest and dates match this reservation",
-              "Amount and currency match the link sent",
-              "Description contains the Siwa reference",
+              o("tabCheckPaid"),
+              o("tabCheckGuestDates"),
+              o("tabCheckAmount"),
+              o("tabCheckDescription"),
             ].map((label, index) => (
               <label key={label} className="flex items-center gap-2">
                 <input
@@ -822,7 +844,7 @@ function ReservationDetail({
               className="mt-3 grid gap-2 sm:grid-cols-4 sm:items-end"
             >
               <label className="text-sm">
-                Tab reference
+                {o("tabReference")}
                 <input
                   required
                   maxLength={128}
@@ -832,7 +854,7 @@ function ReservationDetail({
                 />
               </label>
               <label className="text-sm">
-                Tab amount
+                {o("tabAmount")}
                 <input
                   required
                   type="number"
@@ -845,7 +867,7 @@ function ReservationDetail({
                 />
               </label>
               <label className="text-sm">
-                Currency
+                {o("tabCurrency")}
                 <select
                   value={tabCurrency}
                   onChange={(e) => setTabCurrency(e.target.value as "EGP" | "USD")}
@@ -856,7 +878,7 @@ function ReservationDetail({
                 </select>
               </label>
               <label className="text-sm">
-                EGP equivalent
+                {o("tabEgpEquivalent")}
                 <input
                   required={tabCurrency === "USD"}
                   disabled={tabCurrency === "EGP"}
@@ -876,7 +898,7 @@ function ReservationDetail({
                 disabled={busy || !tabChecks.every(Boolean)}
                 className={btnPrimary + " sm:col-span-4"}
               >
-                Verify Tab payment and confirm if due is met
+                {o("tabVerify")}
               </Button>
               {tabError && (
                 <p role="alert" className="text-sm text-destructive sm:col-span-4">
@@ -885,9 +907,7 @@ function ReservationDetail({
               )}
             </form>
           ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Staff can prepare and send the Tab link. An admin records the verified payment.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">{o("tabStaffNote")}</p>
           )}
         </section>
       )}
@@ -909,7 +929,9 @@ function ReservationDetail({
       <Button
         variant="ghost"
         disabled={busy || notes === res.notes}
-        onClick={() => void save((r) => ({ ...r, notes }), dc("saved"))}
+        onClick={() =>
+          void save((r) => ({ ...r, notes }), dc("saved")).then((ok) => ok && markNotesClean())
+        }
         className={btnOutline + " mt-2"}
       >
         {dc("saveNotes")}
@@ -1004,7 +1026,7 @@ function ReservationDetail({
                 type="button"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => void recordRefund()}
+                onClick={() => setPendingRefund(true)}
                 className={btnOutline}
               >
                 {dc("recordRefund")}
@@ -1029,10 +1051,31 @@ function ReservationDetail({
               · {h.actor ? staffName(h.actor) : dc("guest")}
               {h.action === "rescheduled" && h.data ? ` · ${describeReschedule(h.data, lang)}` : ""}
             </span>
-            <span>{new Date(h.at).toLocaleString(lang)}</span>
+            <span>{formatDateTime(lang, h.at)}</span>
           </li>
         ))}
       </ul>
+      {pendingStatus && (
+        <ConfirmDialog
+          message={`${bc(`bk.status.${pendingStatus}`)} — ${res.reference}`}
+          busy={busy}
+          onCancel={() => setPendingStatus(null)}
+          onConfirm={() => {
+            const to = pendingStatus;
+            void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`)).then(() =>
+              setPendingStatus(null),
+            );
+          }}
+        />
+      )}
+      {pendingRefund && (
+        <ConfirmDialog
+          message={`${dc("recordRefund")} — ${res.reference}`}
+          busy={busy}
+          onCancel={() => setPendingRefund(false)}
+          onConfirm={() => void recordRefund().then(() => setPendingRefund(false))}
+        />
+      )}
     </Modal>
   );
 }

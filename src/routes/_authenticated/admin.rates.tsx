@@ -6,7 +6,8 @@ import { usePriceDisplay } from "@/lib/use-price-display";
 import { Pencil, CircleCheck, Circle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { makeId } from "@/lib/booking/engine";
@@ -53,20 +54,24 @@ function RatesPage() {
   const { lang } = useI18n();
   const { data, update } = useBooking();
   const [edit, setEdit] = useState<RatePlan | null>(null);
-  const [s, setS] = useState({ ...data.settings });
-  useEffect(() => {
-    setS(structuredClone(data.settings));
-  }, [data.settings]);
+  const [s, setS, , markClean] = useSyncedForm(data.settings);
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
   const { msg, show } = useToast();
 
   const o = useOpsCopy();
   const savePlan = async (p: RatePlan) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     const r = await update((d) => ({
       ...d,
       ratePlans: d.ratePlans.some((x) => x.id === p.id)
         ? d.ratePlans.map((x) => (x.id === p.id ? p : x))
         : [...d.ratePlans, p],
     }));
+    busyRef.current = false;
+    setBusy(false);
     show(r.ok ? o("saved") : o("failedSave"));
     if (r.ok) setEdit(null);
   };
@@ -74,7 +79,13 @@ function RatesPage() {
   const saveSettings = async () => {
     if (s.taxPercent < 0 || s.taxPercent > 100 || s.serviceFeeMinor < 0 || s.holdMinutes < 1)
       return;
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     const r = await update((d) => ({ ...d, settings: { ...s } }));
+    busyRef.current = false;
+    setBusy(false);
+    if (r.ok) markClean();
     show(r.ok ? bc("adm.rates.saved") : o("failedSave"));
   };
 
@@ -128,6 +139,7 @@ function RatesPage() {
                     title={bc("adm.pay.status")}
                     aria-label={bc("adm.pay.status")}
                     className={btnOutline}
+                    disabled={busy}
                     onClick={() => void savePlan({ ...p, active: !p.active })}
                   >
                     {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}
@@ -251,6 +263,7 @@ function RatesPage() {
         <Button
           variant="ghost"
           className={btnPrimary + " mt-4"}
+          disabled={busy}
           onClick={() => void saveSettings()}
         >
           {bc("adm.rates.saved").replace(".", "")}

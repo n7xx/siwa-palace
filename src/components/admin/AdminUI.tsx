@@ -1,9 +1,10 @@
 import { Button } from "@/components/ui/button";
-import { isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
+import { formatNumber, isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
-import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
+import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
+import { useOpsCopy } from "@/lib/ops-copy";
 import { translateWithGoogle } from "@/lib/google-translate";
 import {
   mergeTranslations,
@@ -57,17 +58,20 @@ export function ConfirmDialog({
   message,
   onConfirm,
   onCancel,
+  busy = false,
 }: {
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** While the confirmed action runs: no double-confirm, no dismiss. */
+  busy?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onCancel();
+        if (!open && !busy) onCancel();
       }}
     >
       <DialogContent
@@ -78,19 +82,76 @@ export function ConfirmDialog({
         <DialogTitle className="sr-only">{t("common.confirm")}</DialogTitle>
         <p className="text-sm">{message}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel} className={btnOutline} autoFocus>
+          <Button
+            variant="ghost"
+            onClick={onCancel}
+            disabled={busy}
+            className={btnOutline}
+            autoFocus
+          >
             {t("common.cancel")}
           </Button>
           <Button
             variant="ghost"
             onClick={onConfirm}
-            className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground"
+            disabled={busy}
+            className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
           >
+            {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
             {t("common.confirm")}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Unified dashboard loading / load-failure state. Sections render this
+ * instead of zeroed stats or empty lists before their first read lands,
+ * and offer a retry instead of a silently empty page when it fails.
+ */
+export function AdminDataGate({
+  state,
+  onRetry,
+}: {
+  state: "loading" | "error";
+  onRetry?: () => void | Promise<unknown>;
+}) {
+  const dc = useDashboardCopy();
+  const o = useOpsCopy();
+  const [retrying, setRetrying] = useState(false);
+  if (state === "loading")
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground"
+      >
+        <LoaderCircle aria-hidden className="size-6 animate-spin" />
+      </div>
+    );
+  return (
+    <div role="alert" className="grid min-h-[40vh] place-items-center px-5 text-center">
+      <div>
+        <p className="text-sm text-destructive">{dc("loadError")}</p>
+        {onRetry && (
+          <Button
+            variant="ghost"
+            className={btnOutline + " mt-4"}
+            disabled={retrying}
+            onClick={() => {
+              if (retrying) return;
+              setRetrying(true);
+              void Promise.resolve(onRetry()).finally(() => setRetrying(false));
+            }}
+          >
+            {retrying && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+            {o("retry")}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -202,7 +263,7 @@ export function LocalizedField({
             className={`min-h-7 rounded-sm border border-input px-1.5 text-[11px] ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
           >
             <option value="">
-              {d("moreLanguages")} ({extras.length})
+              {d("moreLanguages")} ({formatNumber(lang, extras.length)})
             </option>
             {extras.map((l) => (
               <option key={l.code} value={l.code}>
@@ -242,7 +303,7 @@ export function LocalizedField({
       )}
       {missing.length > 0 && status?.kind !== "busy" && (
         <p className="mt-1 text-[11px] text-destructive">
-          {d("stillEmpty")} {missing.length} {d("languagesCount")}:{" "}
+          {d("stillEmpty")} {dashboardCount(lang, missing.length, "languagesCount")}:{" "}
           {missing.slice(0, 6).map(languageName).join(", ")}
           {missing.length > 6 ? "…" : ""}
         </p>

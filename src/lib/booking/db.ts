@@ -43,6 +43,8 @@ interface BookingCtx {
   ready: boolean;
   /** Load failure, if the backend could not be reached. */
   error: string | null;
+  /** True once a read has succeeded; false + error means nothing to show yet. */
+  loaded: boolean;
   /** Staff/admin edits: applied optimistically, persisted to the database, reverted on refusal. */
   update: (fn: (d: BookingData) => BookingData) => Promise<SaveResult>;
   refresh: () => Promise<void>;
@@ -57,6 +59,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const admin = role.isAdmin;
   const [data, setData] = useState<BookingData>(() => emptyBookingData());
   const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(data);
   latest.current = data;
@@ -70,6 +73,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       }
       const next = await fetchApiBookingData(staff, admin);
       setData(next);
+      setLoaded(true);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "unavailable");
@@ -136,7 +140,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     [staff, refresh],
   );
 
-  return createElement(Ctx.Provider, { value: { data, ready, error, update, refresh } }, children);
+  return createElement(
+    Ctx.Provider,
+    { value: { data, ready, error, loaded, update, refresh } },
+    children,
+  );
 }
 
 export function saveErrorMessage(reason: string): string {
@@ -163,6 +171,7 @@ export function useBooking(): BookingCtx {
     data: emptyBookingData(),
     ready: false,
     error: null,
+    loaded: false,
     update: async () => ({ ok: false, reason: "unknown" }),
     refresh: async () => {},
   };

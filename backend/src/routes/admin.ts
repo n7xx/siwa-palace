@@ -14,6 +14,8 @@ import {
 import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
+import { fieldDetail, isUuid } from "../validation.js";
+import { confirmationDueMinor, ledgerTotals } from "../payments.js";
 import { renderBrandedEmail } from "../email-design.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
@@ -232,14 +234,28 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
-    const updated = await ctx.pool.query(
-      `UPDATE invitations SET status = 'revoked', updated_at = now()
-        WHERE id = $1 AND status IN ('pending', 'suspended') RETURNING id`,
-      [id],
-    );
-    if (!updated.rowCount) return deny(reply, 409, "invitation_not_revocable");
-    await audit(ctx.pool, identity.userId, "invitation.revoked", id);
-    return { ok: true };
+    if (!isUuid(id)) return deny(reply, 400, "invalid_id", fieldDetail("id", "invalid_uuid"));
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        `UPDATE invitations SET status = 'revoked', updated_at = now()
+          WHERE id = $1 AND status IN ('pending', 'suspended') RETURNING id`,
+        [id],
+      );
+      if (!updated.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "invitation_not_revocable");
+      }
+      await audit(client, identity.userId, "invitation.revoked", id);
+      await client.query("COMMIT");
+      return { ok: true };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   app.post("/api/admin/roles/revoke", async (req, reply) => {
@@ -334,11 +350,21 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       return deny(reply, 403, "admin_reauth_required");
     }
     const { id } = req.params as { id: string };
-    const deleted = await ctx.pool.query(`DELETE FROM session WHERE user_id = $1`, [id]);
-    await audit(ctx.pool, identity.userId, "admin.revoke_user_sessions", id, {
-      revoked: deleted.rowCount,
-    });
-    return { ok: true, revoked: deleted.rowCount };
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const deleted = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
+      await audit(client, identity.userId, "admin.revoke_user_sessions", id, {
+        revoked: deleted.rowCount,
+      });
+      await client.query("COMMIT");
+      return { ok: true, revoked: deleted.rowCount };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   // Permanently delete a user account. Admin-only and reauth-gated like role
@@ -407,7 +433,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   app.get("/api/admin/reservations", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const query = req.query as { status?: string; limit?: string; offset?: string };
+    const query = req.query as { status?: unknown; limit?: string; offset?: string };
+    if (query.status !== undefined && typeof query.status !== "string") {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_type"));
+    }
     const { limit, offset } = queuePagination(query);
     // Deterministic order (check_in, then created_at, then id) so offset
     // pages cannot repeat or skip rows that share a check-in date.
@@ -504,6 +533,34 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       if (!(RESERVATION_TRANSITIONS[from] ?? []).includes(next)) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "invalid_status_transition");
+      }
+      // Ledger gates: staff status changes must not outrun the money.
+      // Confirming a deposit/full-prepay stay requires the due amount
+      // settled (pay_at_property confirms with no ledger, as before);
+      // refund_pending requires collected money; refunded requires a
+      // completed refund and none still pending (a partial refund may
+      // close the stay, e.g. a retained cancellation fee).
+      if (next === "confirmed" || next === "refund_pending" || next === "refunded") {
+        const totals = await ledgerTotals(client, id);
+        if (next === "confirmed") {
+          const dueMinor = confirmationDueMinor(row.price, row.rate_plan_snapshot);
+          if (dueMinor === null) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "reservation_price_invalid");
+          }
+          if (totals.netBase < dueMinor) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "payment_required_before_confirmation");
+          }
+        } else if (next === "refund_pending") {
+          if (totals.collectedBase <= 0) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "refund_ledger_required");
+          }
+        } else if (totals.refundCompletedBase <= 0 || totals.refundPendingBase > 0) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "refund_not_completed");
+        }
       }
       const updated = await client.query<{ payment_due_at: Date | null }>(
         `UPDATE reservations
@@ -792,7 +849,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   app.get("/api/admin/contact-messages", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const query = req.query as { status?: string; limit?: string; offset?: string };
+    const query = req.query as { status?: unknown; limit?: string; offset?: string };
+    if (query.status !== undefined && typeof query.status !== "string") {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_type"));
+    }
     const { limit, offset } = queuePagination(query);
     const where = query.status ? "WHERE status = $1" : "";
     const filterParams = query.status ? [query.status] : [];
@@ -823,28 +883,56 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 400, "invalid_id", fieldDetail("id", "invalid_uuid"));
     const body = req.body as { status?: unknown } | null;
     if (body?.status !== "read" && body?.status !== "archived" && body?.status !== "new") {
       return deny(reply, 400, "invalid_status");
     }
-    const updated = await ctx.pool.query(
-      `UPDATE contact_messages SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
-      [id, body.status],
-    );
-    if (!updated.rowCount) return deny(reply, 404, "message_not_found");
-    await audit(ctx.pool, identity.userId, "contact_message.status_changed", id, {
-      status: body.status,
-    });
-    return { ok: true, status: body.status };
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        `UPDATE contact_messages SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
+        [id, body.status],
+      );
+      if (!updated.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "message_not_found");
+      }
+      await audit(client, identity.userId, "contact_message.status_changed", id, {
+        status: body.status,
+      });
+      await client.query("COMMIT");
+      return { ok: true, status: body.status };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   app.delete("/api/admin/contact-messages/:id", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
-    const deleted = await ctx.pool.query(`DELETE FROM contact_messages WHERE id = $1`, [id]);
-    if (!deleted.rowCount) return deny(reply, 404, "message_not_found");
-    await audit(ctx.pool, identity.userId, "contact_message.deleted", id, {});
-    return { ok: true };
+    if (!isUuid(id)) return deny(reply, 400, "invalid_id", fieldDetail("id", "invalid_uuid"));
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const deleted = await client.query(`DELETE FROM contact_messages WHERE id = $1`, [id]);
+      if (!deleted.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "message_not_found");
+      }
+      await audit(client, identity.userId, "contact_message.deleted", id, {});
+      await client.query("COMMIT");
+      return { ok: true };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 }

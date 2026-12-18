@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  confirmationDueMinor,
+  isConsistentConversion,
+  paymentTransitionAllowed,
+  refundRateMatchesOriginal,
+  reservationTotalMinor,
+} from "../src/payments.js";
+import { isUuid, parseBooleanFilter } from "../src/validation.js";
+
+test("conversion: EGP exact, foreign within tolerance, copied base rejected", () => {
+  assert.equal(
+    isConsistentConversion({
+      currency: "EGP",
+      amountMinor: 200000,
+      baseAmountMinor: 200000,
+      exchangeRate: 1,
+    }),
+    true,
+  );
+  assert.equal(
+    isConsistentConversion({
+      currency: "EGP",
+      amountMinor: 200000,
+      baseAmountMinor: 100000,
+      exchangeRate: 1,
+    }),
+    false,
+  );
+  assert.equal(
+    isConsistentConversion({
+      currency: "EGP",
+      amountMinor: 200000,
+      baseAmountMinor: 200000,
+      exchangeRate: 0.02,
+    }),
+    false,
+  );
+  // 1000 USD-minor at 0.02 USD per EGP is 50000 EGP-minor.
+  assert.equal(
+    isConsistentConversion({
+      currency: "USD",
+      amountMinor: 1000,
+      baseAmountMinor: 50000,
+      exchangeRate: 0.02,
+    }),
+    true,
+  );
+  // Base copied from the foreign amount inflates/deflates the EGP ledger.
+  assert.equal(
+    isConsistentConversion({
+      currency: "USD",
+      amountMinor: 1000,
+      baseAmountMinor: 1000,
+      exchangeRate: 0.02,
+    }),
+    false,
+  );
+  assert.equal(refundRateMatchesOriginal(0.02, 0.02), true);
+  assert.equal(refundRateMatchesOriginal(0.03, 0.02), false);
+  assert.equal(refundRateMatchesOriginal(1, 1), true);
+});
+
+test("confirmation due: pay_at_property free, deposit/full gated, legacy fallback", () => {
+  const price = { totalMinor: 200000, depositMinor: 50000 };
+  assert.equal(confirmationDueMinor(price, { payment: "pay_at_property" }), 0);
+  assert.equal(confirmationDueMinor(price, { payment: "deposit" }), 50000);
+  assert.equal(confirmationDueMinor(price, { payment: "full_prepay" }), 200000);
+  assert.equal(confirmationDueMinor(price, {}), 50000);
+  assert.equal(confirmationDueMinor({ totalMinor: 200000 }, {}), 0);
+  assert.equal(confirmationDueMinor({ totalMinor: 0 }, { payment: "full_prepay" }), null);
+  assert.equal(
+    confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }, { payment: "deposit" }),
+    null,
+  );
+  assert.equal(reservationTotalMinor({ totalMinor: "200000" }), 200000);
+  assert.equal(reservationTotalMinor({}), null);
+  assert.equal(reservationTotalMinor(null), null);
+});
+
+test("payment status transitions never downgrade settled money", () => {
+  assert.equal(paymentTransitionAllowed("pending", "succeeded"), true);
+  assert.equal(paymentTransitionAllowed("pending", "failed"), true);
+  assert.equal(paymentTransitionAllowed("failed", "pending"), true);
+  assert.equal(paymentTransitionAllowed("succeeded", "failed"), true);
+  assert.equal(paymentTransitionAllowed("succeeded", "pending"), false);
+  assert.equal(paymentTransitionAllowed("failed", "succeeded"), false);
+  assert.equal(paymentTransitionAllowed("refund_pending", "refund_completed"), true);
+  assert.equal(paymentTransitionAllowed("refund_completed", "refund_pending"), false);
+  assert.equal(paymentTransitionAllowed("succeeded", "succeeded"), true);
+});
+
+test("uuid and boolean filter validation", () => {
+  assert.equal(isUuid("123e4567-e89b-12d3-a456-426614174000"), true);
+  assert.equal(isUuid("not-a-uuid"), false);
+  assert.equal(isUuid(42), false);
+  assert.equal(isUuid(undefined), false);
+  assert.equal(parseBooleanFilter("true"), true);
+  assert.equal(parseBooleanFilter("false"), false);
+  assert.equal(parseBooleanFilter(undefined), undefined);
+  assert.equal(parseBooleanFilter("yes"), null);
+  assert.equal(parseBooleanFilter("1"), null);
+  assert.equal(parseBooleanFilter(["true", "false"]), null);
+});
