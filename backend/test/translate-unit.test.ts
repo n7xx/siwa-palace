@@ -9,8 +9,7 @@ import {
   translateText,
 } from "../src/translate.js";
 
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status });
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const noPause = async () => undefined;
 
 describe("dashboard automatic translation proxy", () => {
@@ -27,7 +26,14 @@ describe("dashboard automatic translation proxy", () => {
     assert.equal(readTranslateAnswer(["Chambre"]), "Chambre");
     assert.equal(readTranslateAnswer([["Chambre", "en"]]), "Chambre");
     assert.equal(
-      readTranslateAnswer([[["Bonjour ", "Hello "], ["le monde", "world"]], null, "en"]),
+      readTranslateAnswer([
+        [
+          ["Bonjour ", "Hello "],
+          ["le monde", "world"],
+        ],
+        null,
+        "en",
+      ]),
       "Bonjour le monde",
     );
     assert.equal(readTranslateAnswer({}), "");

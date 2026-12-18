@@ -66,10 +66,7 @@ const translateSchema = z
   .object({
     text: z.string().trim().min(1).max(20_000),
     source: z.string().refine(isTranslateLang),
-    targets: z
-      .array(z.string().refine(isTranslateLang))
-      .min(1)
-      .max(42),
+    targets: z.array(z.string().refine(isTranslateLang)).min(1).max(42),
   })
   .strict();
 

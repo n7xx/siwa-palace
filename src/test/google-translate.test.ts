@@ -27,7 +27,11 @@ describe("dashboard translation goes through the same-origin proxy", () => {
 
   it("keeps a partial answer and names the languages that stayed empty", async () => {
     const fake = (async () =>
-      reply(200, { translations: { fr: "Chambre" }, failed: ["ja"], rateLimited: true })) as typeof fetch;
+      reply(200, {
+        translations: { fr: "Chambre" },
+        failed: ["ja"],
+        rateLimited: true,
+      })) as typeof fetch;
     const r = await translateWithGoogle("غرفة", "ar", ["fr", "ja"], fake);
     expect(r.translations).toEqual({ fr: "Chambre" });
     expect(r.failed).toEqual(["ja"]);
