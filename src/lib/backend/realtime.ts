@@ -49,6 +49,12 @@ export function useTableChanges(
       // the legacy channel did. Polling remains the fallback while
       // the stream is down.
       const wanted = new Set(key.split(","));
+      // Only staff-only resources select the authenticated stream.
+      // physical_rooms, inventory_blocks and booking_settings are
+      // public invalidations too: classifying them as staff sent
+      // anonymous visitors into a permanent /api/admin/events 401
+      // retry loop (production PageSpeed, 2026-12-18). Staff booking
+      // still selects the admin stream via reservations/payments.
       const staffStream = [
         "reservations",
         "payments",
@@ -59,9 +65,6 @@ export function useTableChanges(
         "user_roles",
         "invitations",
         "storage_objects",
-        "physical_rooms",
-        "inventory_blocks",
-        "booking_settings",
       ].some((table) => wanted.has(table));
       const url = staffStream ? "/api/admin/events" : "/api/public/events";
       const name = `sse-${key}-${Math.random().toString(36).slice(2)}`;
@@ -98,19 +101,20 @@ export function useTableChanges(
       void (async () => {
         if (!staffStream) {
           // Anonymous visitors get fresh server-rendered content, so the
-          // long-lived public stream waits for first engagement or a
-          // short idle delay instead of opening during first paint
-          // (where it also logs console timeouts in page audits).
-          // Polling above covers the gap; staff streams stay immediate.
+          // long-lived public stream waits for first engagement instead
+          // of opening on a timer: an idle timer still opened it inside
+          // page-audit windows, where the long-lived fetch logged
+          // ERR_TIMED_OUT console errors (production PageSpeed stayed
+          // at Best Practices 96 after the 5s deferral). Polling above
+          // covers visitors who never interact; staff streams stay
+          // immediate.
           await new Promise<void>((resolve) => {
             function done() {
-              clearTimeout(idleTimer);
               window.removeEventListener("pointerdown", done);
               window.removeEventListener("keydown", done);
               window.removeEventListener("scroll", done);
               resolve();
             }
-            const idleTimer = setTimeout(done, 5_000);
             window.addEventListener("pointerdown", done, {
               once: true,
               passive: true,
