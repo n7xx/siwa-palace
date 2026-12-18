@@ -35,8 +35,11 @@ describe("retest dashboard fixes", () => {
     expect(s).toContain(
       'const payable = ["pending", "awaiting_payment", "payment_failed", "confirmed"]',
     );
-    expect(s).toContain("if (!payable) return;");
-    expect(s).toContain("disabled={busy || !payable}");
+    expect(s).toContain('show(dc("paymentNotPayable"))');
+    expect(s).toContain("{payable && (");
+    const db = read("src/lib/booking/db.ts");
+    expect(db).toContain("reservation_not_payable");
+    expect(db).toContain("cancelled, expired or refunded");
     expect(s).toContain('dc("paymentNotPayable")');
     expect(s).toContain("financial.refundAvailable > 0");
   });
@@ -55,6 +58,10 @@ describe("retest dashboard fixes", () => {
     expect(s).toContain("let controller = new AbortController();");
     expect(s).toContain("controller = new AbortController();");
     expect(s).toContain("retryHandlers.add(retry);");
+    expect(s).toContain("setTimeout(() => controller.abort(), 8_000)");
+    const shared = read("src/lib/backend/realtime-shared.ts");
+    expect(shared).toContain('values.includes("live")');
+    expect(shared).not.toContain('values.every((v) => v === "live")');
   });
 
   it("occupancy chart shows every day label", () => {

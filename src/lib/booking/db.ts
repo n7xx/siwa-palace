@@ -153,6 +153,8 @@ export function saveErrorMessage(reason: string): string {
     refund_exceeds_payment: "A refund cannot exceed the original payment.",
     invalid_refund_source: "Refunds must reference a settled payment in the same currency.",
     payment_immutable: "Recorded payments cannot be edited.",
+    reservation_not_payable:
+      "Payments cannot be recorded for a cancelled, expired or refunded reservation.",
     gateway_only: "Online payments can only be recorded by the payment provider.",
     room_category_mismatch: "That room belongs to a different room type.",
     reservations_no_double_room: "That room is already booked for these dates.",
