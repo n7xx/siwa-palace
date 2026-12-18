@@ -124,14 +124,12 @@ deploying only a bare static folder breaks server functions. Set
 `VITE_SITE_URL` to the public domain before building so social image
 tags use your own host. The build fetches no image bytes from any CDN.
 
-Dual deployment: the same application code builds for two targets, and
-Nitro selects the preset from the build environment. Vercel preview
-deployments use Nitro's automatically detected `vercel` preset.
-Hostinger VPS production uses the standalone `node-server` preset,
-which is also the default for local builds. Hostinger production builds
-should still set `NITRO_PRESET=node-server` explicitly so the output
-can never change by environment accident. Setting `NITRO_PRESET`
-explicitly overrides automatic detection on either platform.
+Single deployment target: Hostinger VPS production and staging use the
+standalone `node-server` preset, which is also the default for local
+builds. Vercel is disconnected from the repository and is not a
+deployment target. Production builds should still set
+`NITRO_PRESET=node-server` explicitly so the output can never change
+by environment accident.
 
 ## Node server build and local run
 
@@ -182,7 +180,7 @@ separate, and the database publishes no public port in staging compose.
 
 ## Deployment notes
 
-- GitHub Actions CI runs typecheck, lint, tests, and build; `main` requires the `verify` check. Staging deploys through Dokploy.
+- GitHub Actions CI runs the required `verify` and `backend` jobs on `main`. Staging autodeploys through Dokploy; production deploys manually through Dokploy.
 - Do not deploy to Production from an unverified build. At minimum:
   typecheck clean, full test suite green, production build green, and
   the Node server started locally and serving the home page.
