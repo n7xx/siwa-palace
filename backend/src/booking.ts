@@ -18,11 +18,13 @@ import { audit, hashToken, safeHashEqual } from "./identity.js";
  *     idempotent success instead of an error.
  *
  * Concurrency: every inventory mutation for a category runs in one
- * transaction under pg_advisory_xact_lock('reservation-category:<id>'), the
- * same serialization the old RPC used, so simultaneous requests cannot
- * oversell. Lock order is always: idempotency key, then category, then the
- * hold/reservation row. The reservations_no_double_room exclusion constraint
- * remains the last line of defense for room-assigned stays.
+ * transaction under a 64-bit category advisory lock, so simultaneous
+ * website and offline requests cannot oversell category inventory. Lock
+ * order is always: idempotency key, then category, then exact rooms in
+ * room-id order, then the hold/reservation row. Migration 0022 adds the
+ * database-level last line of defense: triggers serialize each exact room
+ * and reject overlapping blocking reservations, unexpired holds, and
+ * inventory blocks even on paths that do not take the category lock.
  *
  * Dates are hotel nights [check_in, check_out). "Today" is the UTC date,
  * matching the previous server (current_date on a UTC database and
@@ -41,6 +43,25 @@ export class BookingError extends Error {
 const fail = (status: number, code: string): never => {
   throw new BookingError(status, code);
 };
+
+async function lockReservationCategory(client: PoolClient, categoryId: string): Promise<void> {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 727022))`, [
+    `reservation-category:${categoryId}`,
+  ]);
+}
+
+/**
+ * A lock timeout/deadlock means another transaction won the same inventory
+ * race and this request must retry against fresh availability. It is a
+ * conflict, never a reason to proceed or to surface a 500.
+ */
+function rethrowInventoryConflict(error: unknown): never {
+  const code = (error as { code?: string }).code;
+  if (code === "23P01" || code === "55P03" || code === "40P01") {
+    fail(409, "sold_out");
+  }
+  throw error;
+}
 
 export const BLOCKING_STATUSES = ["pending", "awaiting_payment", "confirmed"] as const;
 
@@ -1028,9 +1049,7 @@ export async function createHold(
       await client.query("COMMIT");
       return replay;
     }
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `reservation-category:${input.categoryId}`,
-    ]);
+    await lockReservationCategory(client, input.categoryId);
     await pruneExpiredHolds(client, input.categoryId);
     const quoted = await quoteStay(client, input, { lock: true });
     const available = await availableRoomsForStay(
@@ -1079,7 +1098,7 @@ export async function createHold(
       ],
     );
     const row = inserted.rows[0] as { id: string; expires_at: Date };
-    for (const room of exactRooms) {
+    for (const room of [...exactRooms].sort((a, b) => a.id.localeCompare(b.id))) {
       await client.query(
         `INSERT INTO inventory_hold_room_assignments (hold_id, room_id) VALUES ($1, $2)`,
         [row.id, room.id],
@@ -1105,7 +1124,7 @@ export async function createHold(
     };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
+    rethrowInventoryConflict(error);
   } finally {
     client.release();
   }
@@ -1162,9 +1181,7 @@ export async function releaseHold(
       [holdId],
     );
     if (!probe.rows[0]) fail(404, "hold_not_found");
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `reservation-category:${probe.rows[0]?.category_id}`,
-    ]);
+    await lockReservationCategory(client, probe.rows[0]?.category_id as string);
     const locked = await client.query<{
       status: string;
       token_hash: string;
@@ -1478,9 +1495,7 @@ export async function createReservation(
       );
       if (duplicate.rows[0]) fail(409, "external_reference_duplicate");
     }
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `reservation-category:${input.categoryId}`,
-    ]);
+    await lockReservationCategory(client, input.categoryId);
     await pruneExpiredHolds(client, input.categoryId);
 
     let price: PriceBreakdown;
@@ -1498,6 +1513,11 @@ export async function createReservation(
     let exactRooms: ExactRoom[] = [];
     if (input.holdId) {
       const hold = await lockAndValidateHold(client, input);
+      // The exact-room DB guard must not treat this customer's own validated
+      // hold as a competing booking while it is converted in this same
+      // transaction. The setting is transaction-local and set only here,
+      // after token/owner/category/date validation.
+      await client.query(`SELECT set_config('siwa.converting_hold_id', $1, true)`, [input.holdId]);
       price = hold.price;
       snapshot = hold.rate_plan_snapshot;
       // The category must still be sellable; the held price/terms are honored
@@ -1669,7 +1689,7 @@ export async function createReservation(
     }
     if (!inserted) throw new BookingError(500, "reference_generation_failed");
     const reservation = inserted;
-    for (const room of exactRooms) {
+    for (const room of [...exactRooms].sort((a, b) => a.id.localeCompare(b.id))) {
       await client.query(
         `INSERT INTO reservation_room_assignments (reservation_id, room_id) VALUES ($1, $2)`,
         [reservation.id, room.id],
@@ -1783,7 +1803,7 @@ export async function createReservation(
     };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
+    rethrowInventoryConflict(error);
   } finally {
     client.release();
   }
@@ -1951,9 +1971,7 @@ export async function guestCancelReservation(
       [reference, email],
     );
     if (!probe.rows[0]) fail(404, "reservation_not_found");
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `reservation-category:${probe.rows[0]?.category_id}`,
-    ]);
+    await lockReservationCategory(client, probe.rows[0]?.category_id as string);
     const locked = await client.query(
       `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
         WHERE reference = $1 AND guest_email = $2 FOR UPDATE`,
@@ -2195,9 +2213,7 @@ export async function rescheduleReservation(
       [input.reservationId],
     );
     if (!probe.rows[0]) fail(404, "reservation_not_found");
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `reservation-category:${probe.rows[0]?.category_id}`,
-    ]);
+    await lockReservationCategory(client, probe.rows[0]?.category_id as string);
     const locked = await client.query<StaffReservationRow>(
       `SELECT ${STAFF_RESERVATION_COLUMNS} FROM reservations WHERE id = $1 FOR UPDATE`,
       [input.reservationId],
@@ -2327,7 +2343,7 @@ export async function rescheduleReservation(
     };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
+    rethrowInventoryConflict(error);
   } finally {
     client.release();
   }
