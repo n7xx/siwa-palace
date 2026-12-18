@@ -18,6 +18,7 @@ import {
   BedDouble,
   CalendarDays,
   Info,
+  Heart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ALL_LANGUAGES, useI18n } from "@/lib/i18n";
@@ -619,7 +620,12 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             aria-label={`${c("footer.developedBy")} 4 Creative — Facebook`}
             className="group inline-flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-footer-accent/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent"
           >
-            <span className="text-[11px] font-medium uppercase tracking-[0.18em]">
+            <Heart
+              aria-hidden
+              size={15}
+              className="shrink-0 fill-footer-accent text-footer-accent transition-transform duration-300 group-hover:scale-110"
+            />
+            <span className="text-[13px] font-medium tracking-[0.01em] text-footer-muted transition-colors group-hover:text-footer-foreground">
               {c("footer.developedBy")}
             </span>
             <img
@@ -631,11 +637,6 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               decoding="async"
               fetchPriority="low"
               className="h-11 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.04]"
-            />
-            <Facebook
-              aria-hidden
-              size={16}
-              className="shrink-0 text-footer-muted transition-colors group-hover:text-footer-accent"
             />
           </a>
         </div>

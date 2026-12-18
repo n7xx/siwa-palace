@@ -358,7 +358,7 @@ export const siteData = {
   "footer.follow": "Мы в сети",
   "footer.owner": "Вход владельца",
   "footer.rights": "Все права защищены.",
-  "footer.developedBy": "Разработано",
+  "footer.developedBy": "Создано с любовью и страстью",
   "common.language": "Язык",
   "common.currency": "Валюта",
   "nf.title": "Страница не найдена",
