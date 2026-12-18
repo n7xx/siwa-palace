@@ -586,6 +586,12 @@ export const dashboardData = {
   deleteUserTypeEmail: "Geben Sie zur Bestätigung die E-Mail-Adresse ein",
   userDeleted: "Benutzer gelöscht.",
   pendingInvites: "Offene Einladungen",
+  resendInvite: "Einladung erneut senden",
+  resendAllInvites: "Alle offenen Einladungen erneut senden",
+  resendAllInvitesConfirm:
+    "Einen neuen Einladungslink an alle offenen Eingeladenen auf dieser Website senden?",
+  inviteResent: "Einladung erneut gesendet an",
+  invitesResent: "Offene Einladungen erneut gesendet",
   accessDenied: "Dieser Bereich ist für das Team von Siwa Palace.",
   accessHint:
     "Bitten Sie einen Administrator, Ihre E-Mail einzuladen, und melden Sie sich erneut an.",

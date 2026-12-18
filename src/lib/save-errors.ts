@@ -287,6 +287,8 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   cannot_delete_self: "saveErrorCannotDeleteSelf",
   invitation_expired: "saveErrorInvitation",
   invitation_not_revocable: "saveErrorInvitation",
+  invitation_not_pending: "saveErrorInvitation",
+  invitation_resend_in_progress: "saveErrorInvitation",
   invalid_invitation: "saveErrorInvitation",
   invalid_status: "saveErrorMessageStatus",
   email_provider_not_configured: "saveErrorEmailProvider",

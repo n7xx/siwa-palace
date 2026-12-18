@@ -4,6 +4,17 @@ export interface SocialProviderConfig {
 }
 
 export type AppEnv = "development" | "staging" | "production";
+
+/**
+ * Canonical public origin for each deployed environment. Staging and
+ * production must never share an origin: invitation, auth and email links
+ * are built from APP_ORIGIN, so a copied production value on staging would
+ * silently send staging invitees to the production site (and vice versa).
+ */
+export const APP_ENV_ORIGINS = {
+  staging: "https://staging.siwapalace.com",
+  production: "https://siwapalace.com",
+} as const;
 export type TurnstileMode = "live" | "test";
 
 export interface TurnstileConfig {
@@ -404,6 +415,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BackendConfig 
   }
   const nodeEnv = env.NODE_ENV?.trim() || "development";
   const appEnv = appEnvConfig(env, nodeEnv);
+  if (appEnv !== "development" && origin.origin !== APP_ENV_ORIGINS[appEnv]) {
+    throw new Error(
+      `APP_ORIGIN must be ${APP_ENV_ORIGINS[appEnv]} when APP_ENV=${appEnv}; ` +
+        "staging and production origins are separate and must not be copied across environments",
+    );
+  }
   const secureCookies = origin.protocol === "https:";
   if (nodeEnv === "production" && !secureCookies) {
     throw new Error("APP_ORIGIN must use https in production (secure cookies are mandatory)");

@@ -177,6 +177,12 @@ interface TestJson {
   id: string;
   delivery: { status: string; reason?: string };
   expiresAt: string;
+  origin: string;
+  totalPending: number;
+  resent: number;
+  sent: number;
+  manual: number;
+  remaining: number;
   user: { emailVerified: boolean; id: string };
 }
 
@@ -412,6 +418,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     note: "direct_provider_token_not_stored",
     invitation_id: skippedInviteId,
     role: "staff",
+    environment: "development",
+    origin: ORIGIN,
+    resent: false,
   });
   assert.ok(!JSON.stringify(skippedRow.rows[0]).includes(inviteToken));
   assert.ok(!JSON.stringify(skippedRow.rows[0]).includes("/auth/invite"));
@@ -524,6 +533,8 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.deepEqual(sentAudit.rows[0].detail, {
       email: "emailed@siwa.test",
       role: "admin",
+      environment: "development",
+      origin: ORIGIN,
       // Provider id is audited for bounce correlation; the token never is.
       providerMessageId: `mock-${r.json.id}`,
     });
@@ -548,6 +559,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       note: "direct_provider_token_not_stored",
       invitation_id: r.json.id,
       role: "admin",
+      environment: "development",
+      origin: ORIGIN,
+      resent: false,
     });
     assert.ok(!JSON.stringify(sentOutbox.rows[0]).includes(emailedToken));
     assert.ok(!JSON.stringify(sentOutbox.rows[0]).includes("/auth/invite"));
@@ -617,6 +631,8 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.deepEqual(fallbackAudit.rows[0].detail, {
       email: "fallback@siwa.test",
       role: "staff",
+      environment: "development",
+      origin: ORIGIN,
       reason: "send_failed",
     });
     assert.ok(!JSON.stringify(fallbackAudit.rows[0].detail).includes(r.json.token));
@@ -693,6 +709,62 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.equal(bouncedRow.rows[0].status, "failed");
     assert.equal(bouncedRow.rows[0].last_error, "provider_bounced");
 
+    // Resend every pending invitation in this environment: fresh tokens,
+    // fresh emails on this origin, old links stop matching the stored hash.
+    const pendingBeforeResend = await built.pool.query<{ id: string; email: string }>(
+      `SELECT id, email FROM invitations WHERE status = 'pending' ORDER BY created_at, id`,
+    );
+    assert.deepEqual(
+      pendingBeforeResend.rows.map((row) => row.email),
+      ["emailed@siwa.test", "fallback@siwa.test"],
+    );
+    const fallbackId = pendingBeforeResend.rows[1]!.id;
+    const mailBeforeResendAll = inviteMailer.sent.length;
+    r = await req("POST", "/api/admin/invitations/resend-pending", {
+      cookie: adminCookie,
+      body: {},
+      app: inviteApp,
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.origin, ORIGIN);
+    assert.equal(r.json.totalPending, 2);
+    assert.equal(r.json.resent, 2);
+    assert.equal(r.json.sent, 2);
+    assert.equal(r.json.manual, 0);
+    assert.equal(r.json.remaining, 0);
+    assert.equal(inviteMailer.sent.length, mailBeforeResendAll + 2);
+    for (const mail of inviteMailer.sent.slice(mailBeforeResendAll)) {
+      const resentLink = new URL(mail.text.match(/https:\/\/[^\s]+/)?.[0] ?? "");
+      assert.equal(resentLink.origin, ORIGIN);
+      assert.equal(resentLink.pathname, "/auth/invite");
+      const resentToken = resentLink.searchParams.get("token") ?? "";
+      assert.ok(resentToken);
+      const storedResent = await built.pool.query(
+        `SELECT token_hash FROM invitations WHERE email = $1 AND status = 'pending'`,
+        [mail.to],
+      );
+      assert.equal(storedResent.rows[0].token_hash, hashToken(resentToken));
+    }
+    const fallbackAfterResend = await built.pool.query(
+      `SELECT token_hash FROM invitations WHERE id = $1`,
+      [fallbackId],
+    );
+    assert.notEqual(fallbackAfterResend.rows[0].token_hash, hashToken("placeholder-never-issued"));
+
+    // Individual resend rotates again and returns no token after a send.
+    const mailBeforeResendOne = inviteMailer.sent.length;
+    r = await req("POST", `/api/admin/invitations/${fallbackId}/resend`, {
+      cookie: adminCookie,
+      body: {},
+      app: inviteApp,
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.origin, ORIGIN);
+    assert.deepEqual(r.json.delivery, { status: "sent" });
+    assert.equal(r.json.token, undefined);
+    assert.equal(inviteMailer.sent.length, mailBeforeResendOne + 1);
+    assert.equal(inviteMailer.sent.at(-1)?.to, "fallback@siwa.test");
+
     // Staff still cannot invite, and no email is attempted for them.
     r = await req("POST", "/api/admin/invitations", {
       cookie: staffCookie,
@@ -700,7 +772,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       app: inviteApp,
     });
     assert.equal(r.status, 403);
-    assert.equal(inviteMailer.sent.length, 2);
+    assert.equal(inviteMailer.sent.length, mailBeforeResendOne + 1);
 
     // Rate limit still applies before any send is attempted.
     await built.pool.query(
@@ -714,7 +786,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       app: inviteApp,
     });
     assert.equal(r.status, 429);
-    assert.equal(inviteMailer.sent.length, 2);
+    assert.equal(inviteMailer.sent.length, mailBeforeResendOne + 1);
     await built.pool.query(`DELETE FROM rate_limits WHERE bucket_key = $1`, [
       hashToken(`invite-create:${adminId}`),
     ]);

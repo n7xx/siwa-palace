@@ -134,7 +134,217 @@ const translateSchema = z
   })
   .strict();
 
+type InvitationRecord = {
+  id: string;
+  email: string;
+  role: "staff" | "admin";
+  expires_at: Date;
+};
+
 export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  /**
+   * Deliver one invitation email for this environment only. The link is
+   * built from the backend's validated APP_ORIGIN (staging and production
+   * origins are pinned separately in config/compose), never from a request
+   * header or a copied cross-environment value. The raw token exists only
+   * in this request and the email/manual fallback; audit/outbox rows store
+   * no token or link.
+   */
+  async function deliverInvitation(
+    actorId: string,
+    invitation: InvitationRecord,
+    rawToken: string,
+    resend: boolean,
+  ): Promise<InvitationDelivery> {
+    const deliveryId = resend ? `${invitation.id}:resend:${newToken()}` : invitation.id;
+    let delivery: InvitationDelivery;
+    if (!ctx.outboxMailer.configured) {
+      delivery = {
+        status: "manual",
+        reason: "not_configured",
+        errorCode: "email_provider_not_configured",
+      };
+    } else {
+      const expiresAt = new Date(invitation.expires_at).toISOString();
+      const inviteUrl = `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`;
+      try {
+        const sent = await ctx.outboxMailer.send({
+          id: deliveryId,
+          kind: "staff_invitation",
+          to: invitation.email,
+          ...(ctx.config.email?.from ? { from: ctx.config.email.from } : {}),
+          subject: `Your Siwa Palace ${invitation.role} invitation`,
+          ...renderBrandedEmail({
+            preheader: `You have been invited to join Siwa Palace as ${invitation.role}.`,
+            eyebrow: "Owner workspace invitation",
+            title: "Join the Siwa Palace team",
+            paragraphs: [
+              `You have been invited to join Siwa Palace as ${invitation.role}. Accept the invitation, then sign in with this verified email address.`,
+            ],
+            arabicParagraph:
+              "تمت دعوتك للانضمام إلى فريق قصر سيوة. اقبل الدعوة ثم سجل الدخول بعنوان البريد الإلكتروني الموثق هذا.",
+            details: [
+              { label: "Role", value: invitation.role },
+              { label: "Invitation expires", value: expiresAt },
+            ],
+            cta: { label: "Accept your invitation", url: inviteUrl },
+            note: "This single-use link is personal to you. If you did not expect this invitation, ignore this email.",
+            siteUrl: ctx.config.appOrigin,
+          }),
+        });
+        delivery = { status: "sent", providerMessageId: sent.providerMessageId };
+      } catch (error) {
+        delivery = {
+          status: "manual",
+          reason: "send_failed",
+          errorCode:
+            error instanceof Error && /^[a-z0-9_]+$/.test(error.message)
+              ? error.message
+              : "send_failed",
+        };
+      }
+    }
+    await ctx.pool.query(
+      `INSERT INTO email_outbox
+         (kind, dedupe_key, to_email, payload, status, attempts, last_error,
+          provider_message_id, sent_at)
+       VALUES ('staff_invitation', $1, $2, $3, $4, $5, $6, $7,
+               CASE WHEN $4 = 'sent' THEN now() ELSE NULL END)
+       ON CONFLICT (dedupe_key) DO NOTHING`,
+      [
+        `staff_invitation:${deliveryId}`,
+        invitation.email,
+        JSON.stringify({
+          note: "direct_provider_token_not_stored",
+          invitation_id: invitation.id,
+          role: invitation.role,
+          environment: ctx.config.appEnv,
+          origin: ctx.config.appOrigin,
+          resent: resend,
+        }),
+        delivery.status === "sent"
+          ? "sent"
+          : delivery.reason === "not_configured"
+            ? "skipped"
+            : "failed",
+        delivery.status === "manual" && delivery.reason === "not_configured" ? 0 : 1,
+        delivery.status === "sent" ? "" : delivery.errorCode,
+        delivery.status === "sent" ? delivery.providerMessageId : null,
+      ],
+    );
+    await audit(
+      ctx.pool,
+      actorId,
+      delivery.status === "sent"
+        ? resend
+          ? "invitation.email_resent"
+          : "invitation.email_sent"
+        : resend
+          ? "invitation.resend_manual_fallback"
+          : "invitation.email_manual_fallback",
+      invitation.id,
+      {
+        email: invitation.email,
+        role: invitation.role,
+        environment: ctx.config.appEnv,
+        origin: ctx.config.appOrigin,
+        ...(delivery.status === "manual"
+          ? { reason: delivery.reason }
+          : { providerMessageId: delivery.providerMessageId }),
+      },
+    );
+    return delivery;
+  }
+
+  function invitationResponse(
+    invitation: InvitationRecord,
+    rawToken: string,
+    delivery: InvitationDelivery,
+  ) {
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      environment: ctx.config.appEnv,
+      origin: ctx.config.appOrigin,
+      ...(delivery.status === "manual"
+        ? {
+            token: rawToken,
+            inviteUrl: `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`,
+          }
+        : {}),
+      delivery:
+        delivery.status === "sent"
+          ? { status: "sent" as const }
+          : { status: "manual" as const, reason: delivery.reason },
+      expiresAt: invitation.expires_at,
+    };
+  }
+
+  /**
+   * Re-issue one pending invitation in this environment: rotate the token
+   * (the old link stops working), extend expiry, then deliver a fresh
+   * email on this environment's origin. Suspended/accepted/revoked rows
+   * are never resent.
+   */
+  async function resendInvitation(actorId: string, id: string) {
+    const rawToken = newToken();
+    const client = await ctx.pool.connect();
+    let invitation: InvitationRecord | null = null;
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`invite-resend:${id}`]);
+      const current = await client.query<InvitationRecord>(
+        `SELECT id, email, role, expires_at FROM invitations
+          WHERE id = $1 AND status = 'pending' FOR UPDATE`,
+        [id],
+      );
+      const row = current.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+      const intended = await client.query<{ id: string }>(
+        `SELECT id FROM "user" WHERE email = $1`,
+        [row.email],
+      );
+      const updated = await client.query<InvitationRecord>(
+        `UPDATE invitations
+            SET token_hash = $2, invited_by = $3, intended_user_id = $4,
+                expires_at = now() + ($5 || ' seconds')::interval,
+                updated_at = now()
+          WHERE id = $1 AND status = 'pending'
+          RETURNING id, email, role, expires_at`,
+        [
+          id,
+          hashToken(rawToken),
+          actorId,
+          intended.rows[0]?.id ?? null,
+          String(INVITE_TTL_SECONDS[row.role]),
+        ],
+      );
+      invitation = updated.rows[0] ?? null;
+      if (!invitation) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+      await audit(client, actorId, "invitation.resent", invitation.id, {
+        email: invitation.email,
+        role: invitation.role,
+        environment: ctx.config.appEnv,
+        origin: ctx.config.appOrigin,
+      });
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    const delivery = await deliverInvitation(actorId, invitation, rawToken, true);
+    return invitationResponse(invitation, rawToken, delivery);
+  }
+
   /**
    * Automatic translation of owner-entered text into every other website
    * language. Staff/admin only: the browser CSP blocks calling Google
@@ -212,120 +422,83 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       client.release();
     }
 
-    // Direct provider delivery, deliberately outside the transaction: the
-    // raw token exists only in this request and in the email sent to the
-    // invitee. The invitation id is the provider idempotency key. On any
-    // failure (including an uncertain provider response) the same
-    // invitation stays valid and the admin receives the one-time manual
-    // link instead; provider internals are never exposed. Afterwards an
-    // audit-only email_outbox row records the outcome (below) so the admin
-    // email log and provider bounce lookup cover invitation mail too,
-    // without ever storing the token or link.
-    let delivery: InvitationDelivery;
-    if (!ctx.outboxMailer.configured) {
-      delivery = {
-        status: "manual",
-        reason: "not_configured",
-        errorCode: "email_provider_not_configured",
-      };
-    } else {
-      const expiresAt = new Date(invitation.expires_at).toISOString();
-      const inviteUrl = `${ctx.config.appOrigin}/auth/invite?token=${encodeURIComponent(rawToken)}`;
-      try {
-        const sent = await ctx.outboxMailer.send({
-          id: invitation.id,
-          kind: "staff_invitation",
-          to: parsed.data.email,
-          ...(ctx.config.email?.from ? { from: ctx.config.email.from } : {}),
-          subject: `Your Siwa Palace ${parsed.data.role} invitation`,
-          ...renderBrandedEmail({
-            preheader: `You have been invited to join Siwa Palace as ${parsed.data.role}.`,
-            eyebrow: "Owner workspace invitation",
-            title: "Join the Siwa Palace team",
-            paragraphs: [
-              `You have been invited to join Siwa Palace as ${parsed.data.role}. Accept the invitation, then sign in with this verified email address.`,
-            ],
-            arabicParagraph:
-              "تمت دعوتك للانضمام إلى فريق قصر سيوة. اقبل الدعوة ثم سجل الدخول بعنوان البريد الإلكتروني الموثق هذا.",
-            details: [
-              { label: "Role", value: parsed.data.role },
-              { label: "Invitation expires", value: expiresAt },
-            ],
-            cta: { label: "Accept your invitation", url: inviteUrl },
-            note: "This single-use link is personal to you. If you did not expect this invitation, ignore this email.",
-            siteUrl: ctx.config.appOrigin,
-          }),
-        });
-        delivery = { status: "sent", providerMessageId: sent.providerMessageId };
-      } catch (error) {
-        // Only a sanitized machine code is kept for the audit row; provider
-        // error bodies may echo request details and are never persisted.
-        delivery = {
-          status: "manual",
-          reason: "send_failed",
-          errorCode:
-            error instanceof Error && /^[a-z0-9_]+$/.test(error.message)
-              ? error.message
-              : "send_failed",
-        };
-      }
-    }
-    // Audit-only outbox row, mirroring direct auth mail: staff_invitation
-    // is not a dispatchable kind (no token/link is stored, so flush can
-    // never claim it and retry refuses it), but the provider message id
-    // lets bounce/complaint webhooks match and the admin email log shows
-    // the true outcome. One row per invitation via the dedupe key.
-    await ctx.pool.query(
-      `INSERT INTO email_outbox
-         (kind, dedupe_key, to_email, payload, status, attempts, last_error,
-          provider_message_id, sent_at)
-       VALUES ('staff_invitation', $1, $2, $3, $4, $5, $6, $7,
-               CASE WHEN $4 = 'sent' THEN now() ELSE NULL END)
-       ON CONFLICT (dedupe_key) DO NOTHING`,
-      [
-        `staff_invitation:${invitation.id}`,
-        parsed.data.email,
-        JSON.stringify({
-          note: "direct_provider_token_not_stored",
-          invitation_id: invitation.id,
-          role: parsed.data.role,
-        }),
-        delivery.status === "sent"
-          ? "sent"
-          : delivery.reason === "not_configured"
-            ? "skipped"
-            : "failed",
-        delivery.status === "manual" && delivery.reason === "not_configured" ? 0 : 1,
-        delivery.status === "sent" ? "" : delivery.errorCode,
-        delivery.status === "sent" ? delivery.providerMessageId : null,
-      ],
-    );
-    await audit(
-      ctx.pool,
+    const delivery = await deliverInvitation(
       identity.userId,
-      delivery.status === "sent" ? "invitation.email_sent" : "invitation.email_manual_fallback",
-      invitation.id,
-      {
-        email: parsed.data.email,
-        role: parsed.data.role,
-        ...(delivery.status === "manual"
-          ? { reason: delivery.reason }
-          : { providerMessageId: delivery.providerMessageId }),
-      },
+      { ...invitation, email: parsed.data.email, role: parsed.data.role },
+      rawToken,
+      false,
     );
-    return reply.code(201).send({
-      id: invitation.id,
-      email: parsed.data.email,
-      role: parsed.data.role,
-      // The raw token is exposed to the admin only when email delivery did
-      // not succeed and manual delivery is the honest fallback.
-      ...(delivery.status === "manual" ? { token: rawToken } : {}),
-      delivery:
-        delivery.status === "sent"
-          ? { status: "sent" as const }
-          : { status: "manual" as const, reason: delivery.reason },
-      expiresAt: invitation.expires_at,
-    });
+    return reply
+      .code(201)
+      .send(
+        invitationResponse(
+          { ...invitation, email: parsed.data.email, role: parsed.data.role },
+          rawToken,
+          delivery,
+        ),
+      );
+  });
+
+  app.post("/api/admin/invitations/resend-pending", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `invite-resend-pending:${identity.userId}`,
+      5,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const lockClient = await ctx.pool.connect();
+    try {
+      const locked = await lockClient.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtext('invite-resend-pending')) AS locked`,
+      );
+      if (!locked.rows[0]?.locked) return deny(reply, 409, "invitation_resend_in_progress");
+      try {
+        const pending = await ctx.pool.query<{ id: string }>(
+          `SELECT id FROM invitations WHERE status = 'pending'
+            ORDER BY created_at ASC, id ASC LIMIT 100`,
+        );
+        const counted = await ctx.pool.query<{ total: number }>(
+          `SELECT count(*)::int AS total FROM invitations WHERE status = 'pending'`,
+        );
+        const results = [];
+        for (const row of pending.rows) {
+          const resent = await resendInvitation(identity.userId, row.id);
+          if (resent) results.push(resent);
+        }
+        return {
+          ok: true,
+          environment: ctx.config.appEnv,
+          origin: ctx.config.appOrigin,
+          totalPending: counted.rows[0]?.total ?? results.length,
+          resent: results.length,
+          sent: results.filter((r) => r.delivery.status === "sent").length,
+          manual: results.filter((r) => r.delivery.status === "manual").length,
+          remaining: Math.max((counted.rows[0]?.total ?? results.length) - results.length, 0),
+          results,
+        };
+      } finally {
+        await lockClient
+          .query(`SELECT pg_advisory_unlock(hashtext('invite-resend-pending'))`)
+          .catch(() => undefined);
+      }
+    } finally {
+      lockClient.release();
+    }
+  });
+
+  app.post("/api/admin/invitations/:id/resend", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 400, "invalid_id", fieldDetail("id", "invalid_uuid"));
+    const allowed = await consumeRateLimit(ctx.pool, `invite-resend:${identity.userId}`, 20, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const resent = await resendInvitation(identity.userId, id);
+    if (!resent) return deny(reply, 409, "invitation_not_pending");
+    return resent;
   });
 
   app.post("/api/admin/invitations/:id/revoke", async (req, reply) => {
