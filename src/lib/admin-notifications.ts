@@ -64,6 +64,33 @@ export function notificationRoute(resource: string): string {
   return ROUTES[resource] ?? "/admin";
 }
 
+export const ADMIN_NOTIFICATION_ITEMS_KEY = "siwa-admin-notifications";
+export const ADMIN_NOTIFICATION_COUNTS_EVENT = "siwa-admin-notification-counts";
+
+/** Unread counts keyed by the dashboard sidebar route each event came from. */
+export function unreadNotificationCountsByRoute(
+  items: readonly AdminNotification[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    if (item.read) continue;
+    const route = notificationRoute(item.resource);
+    counts[route] = (counts[route] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Visiting a sidebar tab clears only that tab's unread notifications. */
+export function markNotificationsReadForRoute(
+  items: AdminNotification[],
+  route: string,
+): AdminNotification[] {
+  if (!items.some((item) => !item.read && notificationRoute(item.resource) === route)) return items;
+  return items.map((item) =>
+    !item.read && notificationRoute(item.resource) === route ? { ...item, read: true } : item,
+  );
+}
+
 export function shouldNotify(
   event: AdminNotificationEvent,
   preferences: NotificationPreferences,
