@@ -15,7 +15,8 @@ export const Route = createFileRoute("/privacy")({
       { title: "Privacy Policy | Siwa Palace Ecolodges Houses" },
       {
         name: "description",
-        content: "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
+        content:
+          "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
       },
       ...pageSocialMetadata(
         "Privacy Policy",
