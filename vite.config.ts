@@ -113,6 +113,10 @@ export default defineConfig(async ({ command, mode }) => {
   }
 
   return {
+    // Production bundles are minified and never ship source maps. Browser
+    // code is necessarily downloadable, so secrets stay server-side; this
+    // prevents DevTools Sources from reconstructing original filenames/code.
+    build: { sourcemap: false as const, minify: true as const },
     define: envDefine,
     css: { transformer: "lightningcss" as const },
     resolve: {

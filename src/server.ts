@@ -33,7 +33,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   if (!isH3SwallowedErrorBody(body)) return response;
 
   console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
+  return new Response(renderErrorPage(500), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -54,6 +54,11 @@ export default {
       // Same-origin /api goes to the independent backend on the private
       // network (allowlisted proxy; see lib/api/proxy.server.ts). Everything
       // else is the SSR app. The backend address never reaches the browser.
+      // Source maps are not published; answer direct probes generically
+      // before routing so no original source tree can be reconstructed.
+      if (new URL(request.url).pathname.toLowerCase().endsWith(".map")) {
+        return applySecurityHeaders(new Response("Not found", { status: 404 }), request);
+      }
       const stagingAccess = stagingAccessResponse(request);
       if (stagingAccess) return applySecurityHeaders(stagingAccess, request);
       const crawler = crawlerResponse(request);
@@ -70,7 +75,7 @@ export default {
     } catch (error) {
       console.error(error);
       return applySecurityHeaders(
-        new Response(renderErrorPage(), {
+        new Response(renderErrorPage(500), {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
         }),
