@@ -145,4 +145,14 @@ describe("accessible names for form fields", () => {
     );
     expect(contact).not.toContain('aria-describedby="contact-count contact-errors"');
   });
+
+  it("moves focus to the account security failure alert", () => {
+    const security = readFileSync("src/components/AccountSecurity.tsx", "utf8");
+    expect(security).toContain('id="security-error"');
+    expect(security).toContain('document.getElementById("security-error")?.focus()');
+    // Every catch routes through fail(); only fail() itself sets the
+    // error text directly.
+    expect(security.match(/fail\(caught\);/g)).toHaveLength(4);
+    expect(security.match(/setError\(errorText\(caught\)\);/g)).toHaveLength(1);
+  });
 });
