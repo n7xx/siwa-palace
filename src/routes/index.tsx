@@ -47,7 +47,7 @@ export const Route = createFileRoute("/")({
         "Current rooms, prices, availability and reservation information for Siwa Palace in Siwa Oasis.",
       ),
     ],
-    links: canonicalMetadata("/").links,
+    links: [...canonicalMetadata("/").links, { rel: "preload", as: "image", href: DEST.hero.src, imageSrcSet: DEST.hero.srcSet, imageSizes: "100vw", fetchPriority: "high" }],
     scripts: [lodgingJsonLd()],
   }),
   component: HomePage,
@@ -100,11 +100,11 @@ function HomePage() {
         />
         <div className="home-hero-scrim absolute inset-0" />
         <div className="hero-content relative mx-auto w-full max-w-7xl px-5 lg:px-8">
-          <p className="animate-fade-up flex items-center gap-3 text-xs text-sand">
+          <p className="flex items-center gap-3 text-xs text-sand">
             <span className="h-px w-10 shrink-0 bg-sand" aria-hidden />
             {c("hero.eyebrow")}
           </p>
-          <h1 className="animate-fade-up-late mt-5 max-w-4xl font-display hero-title text-5xl font-medium leading-[1.04] sm:text-7xl lg:text-8xl">
+          <h1 className="mt-5 max-w-4xl font-display hero-title text-5xl font-medium leading-[1.04] sm:text-7xl lg:text-8xl">
             {l("name")}
           </h1>
           <div className="mt-8 flex flex-wrap gap-3">
