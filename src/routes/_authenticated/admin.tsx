@@ -321,4 +321,14 @@ function useDashboardLive() {
   useTableChanges(["email_outbox"], () => {
     void qc.invalidateQueries({ queryKey: ["email-outbox"] });
   });
+  useTableChanges(["user_roles", "invitations"], () => {
+    void qc.invalidateQueries({ queryKey: ["admin-users"] });
+    void qc.invalidateQueries({ queryKey: ["team"] });
+  });
+  useTableChanges(["notification_settings"], () => {
+    void qc.invalidateQueries({ queryKey: ["notification-settings"] });
+  });
+  useTableChanges(["storage_objects"], () => {
+    void qc.invalidateQueries({ queryKey: ["admin-storage-sign"] });
+  });
 }

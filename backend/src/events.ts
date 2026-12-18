@@ -26,8 +26,8 @@ export interface DomainEvent {
 
 const AUDIENCES: Record<EventAudience, EventAudience[]> = {
   public: ["public"],
-  staff: ["staff"],
-  admin: ["staff", "admin"],
+  staff: ["public", "staff"],
+  admin: ["public", "staff", "admin"],
 };
 
 const MAX_REPLAY = 500;

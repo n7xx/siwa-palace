@@ -49,9 +49,20 @@ export function useTableChanges(
       // the legacy channel did. Polling remains the fallback while
       // the stream is down.
       const wanted = new Set(key.split(","));
-      const staffStream = ["reservations", "payments", "audit_events", "contact_messages"].some(
-        (table) => wanted.has(table),
-      );
+      const staffStream = [
+        "reservations",
+        "payments",
+        "audit_events",
+        "contact_messages",
+        "email_outbox",
+        "notification_settings",
+        "user_roles",
+        "invitations",
+        "storage_objects",
+        "physical_rooms",
+        "inventory_blocks",
+        "booking_settings",
+      ].some((table) => wanted.has(table));
       const url = staffStream ? "/api/admin/events" : "/api/public/events";
       const name = `sse-${key}-${Math.random().toString(36).slice(2)}`;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,6 +85,13 @@ export function useTableChanges(
       const poll = setInterval(() => {
         if (channelStates.get(name) !== "live") wake();
       }, FALLBACK_REFRESH_MS);
+      let lastFrameAt = Date.now();
+      const watchdog = setInterval(() => {
+        if (channelStates.get(name) === "live" && Date.now() - lastFrameAt > 35_000) {
+          setState("connecting");
+          controller.abort();
+        }
+      }, 5_000);
       retryHandlers.add(fire);
       window.addEventListener("online", wake);
       document.addEventListener("visibilitychange", wake);
@@ -91,12 +109,14 @@ export function useTableChanges(
             if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
             attempt = 0;
             setState("live");
+            fire();
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
             for (;;) {
               const { done, value } = await reader.read();
               if (done) break;
+              lastFrameAt = Date.now();
               buffer += decoder.decode(value, { stream: true });
               let boundary = buffer.indexOf("\n\n");
               while (boundary >= 0) {
@@ -110,7 +130,13 @@ export function useTableChanges(
                   else if (line.startsWith("event:")) eventName = line.slice(6).trim();
                   else if (line.startsWith("data:")) data += line.slice(5).trim();
                 }
-                if (eventName === "resync" || eventName === "revoked") {
+                if (eventName === "revoked") {
+                  disposed = true;
+                  window.dispatchEvent(new Event("siwa:identity-revoked"));
+                  controller.abort();
+                  return;
+                }
+                if (eventName === "resync") {
                   fire();
                   continue;
                 }
@@ -137,6 +163,7 @@ export function useTableChanges(
         controller.abort();
         clearTimeout(timer);
         clearInterval(poll);
+        clearInterval(watchdog);
         retryHandlers.delete(fire);
         window.removeEventListener("online", wake);
         document.removeEventListener("visibilitychange", wake);

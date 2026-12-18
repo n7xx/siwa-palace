@@ -97,9 +97,11 @@ export function GuestAuthProvider({
       };
       document.addEventListener("visibilitychange", reverify);
       window.addEventListener("online", reverify);
+      window.addEventListener("siwa:identity-revoked", reverify);
       return () => {
         document.removeEventListener("visibilitychange", reverify);
         window.removeEventListener("online", reverify);
+        window.removeEventListener("siwa:identity-revoked", reverify);
       };
     }
     setUser(null);
