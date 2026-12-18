@@ -560,6 +560,255 @@ export const dashboardData = {
   languagesCountTwo: "idiomas",
   languagesCountFew: "idiomas",
   languagesCountMany: "idiomas",
+  saveErrorField: "{field}: {cause}",
+  saveErrorUnknown:
+    "El servidor rechazó este guardado (HTTP {status}, código {code}) sin indicar un campo. No se guardó nada. Actualiza la página, comprueba el acceso y los permisos y vuelve a intentarlo. Si se repite, informa de este código.",
+  saveErrorNetwork:
+    "El guardado no llegó al servidor porque la conexión falló o agotó el tiempo. No se guardó nada. Comprueba la conexión y pulsa Guardar otra vez.",
+  saveErrorDuplicateCategory:
+    "Este nombre de tipo de habitación ya lo usa otro tipo en este idioma. Cambia el nombre o edita el tipo existente.",
+  saveErrorDuplicateRoom:
+    "Esta etiqueta de habitación ya la usa otra habitación física. Introduce una etiqueta diferente.",
+  saveErrorDuplicate: "este valor ya lo usa otro registro. Introduce un valor diferente.",
+  saveErrorRequired: "este campo está vacío. Introduce un valor antes de guardar.",
+  saveErrorInvalid: "este valor tiene un formato o tipo incorrecto. Corrígelo antes de guardar.",
+  saveErrorTooSmall: "este valor está por debajo del mínimo permitido. Auméntalo antes de guardar.",
+  saveErrorTooBig: "este valor supera el máximo permitido. Redúcelo antes de guardar.",
+  saveErrorTooLong: "este texto es demasiado largo. Acórtalo antes de guardar.",
+  saveErrorUnrecognized:
+    "el servidor no acepta este campo. Actualiza la página e introduce de nuevo el cambio.",
+  saveErrorAdminRequired:
+    "tu cuenta no tiene el rol Admin requerido. Pide a un admin que haga el cambio o te dé Admin.",
+  saveErrorStaffRequired:
+    "tu cuenta no tiene acceso Staff o Admin para este cambio. Pide a un admin que te dé acceso.",
+  saveErrorEmailUnverified:
+    "tu correo no está verificado, por lo que el servidor lo rechazó. Verifícalo, inicia sesión otra vez y reinténtalo.",
+  saveErrorUnauthenticated: "tu sesión ha caducado. Inicia sesión otra vez y repite el cambio.",
+  saveErrorNotFound:
+    "este registro ya no existe en el servidor. Actualiza la página y elige un registro existente.",
+  saveErrorReference:
+    "este registro sigue vinculado a reservas, habitaciones, pagos u otros datos. Quita esos vínculos o desactívalo en lugar de eliminarlo.",
+  saveErrorConstraint:
+    "este cambio incumple una regla de datos, como fechas, importes o vínculos. Revisa los valores y registros vinculados y reinténtalo.",
+  saveErrorInventoryOverlap:
+    "estas fechas cerradas se solapan con un bloqueo existente para la misma habitación. Cambia las fechas o elimina primero el bloqueo existente.",
+  saveErrorInvalidSeasons:
+    "un precio de temporada tiene fechas no válidas o solapadas, o precio cero. Cada temporada debe empezar antes de terminar, sin solaparse, con precio mayor que cero.",
+  saveErrorRateRequired:
+    "un plan de tarifa activo debe tener precio por noche mayor que cero. Introduce un precio o desactiva el plan.",
+  saveErrorDepositRequired:
+    "un plan con depósito debe tener porcentaje de depósito mayor que cero. Introduce el porcentaje o elige otro tipo de pago.",
+  saveErrorNightsOrder:
+    "el máximo de noches es menor que el mínimo. Haz que el máximo sea igual o mayor que el mínimo.",
+  saveErrorPermission:
+    "tu cuenta no tiene permiso para hacer este cambio. Pide a un admin que revise tu rol.",
+  saveErrorRateLimited:
+    "demasiados intentos de guardado en poco tiempo. Espera unos minutos y pulsa Guardar una vez.",
+  saveErrorPayloadTooLarge:
+    "los datos o el archivo enviado son demasiado grandes. Reduce el tamaño y reinténtalo.",
+  saveErrorUnsupportedMedia:
+    "este tipo de archivo no es compatible. Elige un archivo de imagen o vídeo compatible.",
+  saveErrorOrigin:
+    "la solicitud vino de un origen no confiable, por lo que el servidor la rechazó. Actualiza este panel y reinténtalo.",
+  saveErrorEmailInvalid:
+    "introduce una dirección de correo completa, o deja vacío este campo opcional.",
+  saveErrorUrlInvalid: "introduce una URL HTTPS completa, o deja vacío este campo opcional.",
+  saveErrorPercentRange: "introduce un porcentaje de 0 a 100.",
+  saveErrorRateZero:
+    "cero significa que esta tasa de visualización no está configurada. Introduce una tasa mayor que cero, o deja cero y guarda los demás ajustes.",
+  saveErrorRateInvalid:
+    "introduce una tasa de visualización de cero o más. Cero deja esta moneda sin configurar.",
+  saveErrorTimeInvalid: "introduce una hora válida.",
+  saveErrorHoldRange: "introduce un tiempo de bloqueo de 1 a 1440 minutos.",
+  saveErrorMoneyNegative: "introduce un importe de cero o más.",
+  saveErrorCategoryNameRequired:
+    "introduce el nombre del tipo de habitación en inglés antes de guardar. Los demás idiomas pueden traducirse desde él.",
+  saveErrorOccupancyRange: "introduce una ocupación máxima de 1 a 20 huéspedes.",
+  saveErrorRoomLabelRequired: "introduce la etiqueta de la habitación física antes de guardar.",
+  saveErrorBlockDates: "elige una fecha de inicio y una fecha de fin posterior al inicio.",
+  saveErrorBlockReason: "introduce el motivo del cierre de estas fechas.",
+  saveErrorPlanNameRequired: "introduce el nombre del plan de tarifa en inglés antes de guardar.",
+  saveErrorGalleryUrlRequired:
+    "añade una URL de imagen o vídeo, o sube un archivo, antes de guardar.",
+  saveErrorInviteEmail: "introduce un correo válido del personal antes de enviar la invitación.",
+  saveErrorDeleteConfirmEmail:
+    "escribe exactamente la dirección de correo mostrada para este usuario antes de eliminar la cuenta.",
+  saveErrorReauth:
+    "la confirmación de contraseña falta o es incorrecta. Introduce tu contraseña actual y reinténtalo.",
+  saveErrorLastAdmin:
+    "esta es la última cuenta Admin, por lo que no puede quitarse ni eliminarse. Da Admin primero a otra cuenta.",
+  saveErrorCannotDeleteSelf:
+    "no puedes eliminar tu propia cuenta con la que iniciaste sesión. Pide a otro Admin que lo haga.",
+  saveErrorInvitation:
+    "esta invitación está caducada, ya usada o ya no puede revocarse. Actualiza la lista y crea una nueva si hace falta.",
+  saveErrorMessageStatus:
+    "este estado de mensaje no se acepta. Actualiza los mensajes y elige Nuevo, Leído o Archivado.",
+  saveErrorEmailProvider:
+    "el proveedor de correo no está configurado, por lo que esta acción de correo no puede funcionar. Configura primero Resend.",
+  saveErrorEmailPreview:
+    "la dirección o plantilla de vista previa no es válida. Revisa la dirección y reinténtalo.",
+  saveErrorOutboxNotFound: "esta fila del registro de correo ya no existe. Actualiza el registro.",
+  saveErrorPaymentConversion:
+    "el importe del pago, el importe base y la tasa de cambio no coinciden. Corrige el importe o la tasa antes de guardar.",
+  saveErrorPaymentExceeds: "este pago supera el importe aún debido. Redúcelo al saldo restante.",
+  saveErrorRefundExceeds:
+    "este reembolso supera el pago liquidado disponible. Reduce el importe del reembolso.",
+  saveErrorRefundSource:
+    "el reembolso no hace referencia a un pago liquidado en la misma moneda. Elige el pago liquidado original.",
+  saveErrorPaymentImmutable:
+    "los pagos registrados no pueden editarse. Añade en su lugar un pago correctivo o un reembolso.",
+  saveErrorPaymentTransition:
+    "este cambio de estado de pago no está permitido desde su estado actual. Actualiza y elige un estado siguiente permitido.",
+  saveErrorReservationTransition:
+    "este cambio de estado de reserva no está permitido desde su estado actual. Actualiza y elige un estado siguiente permitido.",
+  saveErrorReservationNotPayable:
+    "esta reserva está cancelada, caducada, reembolsada o esperando reembolso, por lo que no puede registrarse un pago nuevo. Registra un reembolso si hay que devolver dinero.",
+  saveErrorRoomMismatch:
+    "la habitación elegida pertenece a otro tipo de habitación. Elige una habitación del tipo de esta reserva.",
+  saveErrorDoubleRoom:
+    "la habitación elegida ya está reservada para estas fechas. Elige otra habitación o cambia las fechas.",
+  saveErrorAssignee:
+    "la persona asignada no es miembro del personal. Elige un usuario Staff o Admin.",
+  saveErrorTabReference:
+    "esta referencia de pago Tab ya se registró con detalles diferentes. Revisa la referencia y el importe en Tab antes de reintentarlo.",
+  saveErrorTabDeadline:
+    "la fecha límite de pago ya pasó, por lo que este pago Tab no puede confirmar la reserva. Revísalo manualmente antes de actuar.",
+  saveErrorReservationPrice:
+    "el total de la reserva no es válido o es cero. Corrige la tarifa y el precio antes de registrar el pago.",
+  saveErrorPaymentRequired:
+    "se requiere pago antes de confirmar esta reserva. Registra y verifica primero el pago requerido.",
+  saveErrorRefundLedger:
+    "se requiere un reembolso completado registrado antes de usar este estado. Registra primero el reembolso.",
+  saveErrorStorageObject:
+    "el archivo subido elegido ya no existe. Súbelo otra vez antes de guardar.",
+  saveErrorMediaSize: "este archivo supera 10 MB. Elige un archivo más pequeño.",
+  saveErrorMediaType:
+    "este tipo de archivo no es compatible. Elige JPG, PNG, WebP, AVIF, MP4 o WebM.",
+  saveFieldName: "Nombre",
+  saveFieldDescription: "Descripción",
+  saveFieldMaxOccupancy: "Ocupación máxima",
+  saveFieldBeds: "Camas",
+  saveFieldAmenities: "Servicios",
+  saveFieldPhotos: "Fotos",
+  saveFieldActive: "Activo",
+  saveFieldSortOrder: "Orden de visualización",
+  saveFieldLabel: "Etiqueta de habitación",
+  saveFieldCategory: "Tipo de habitación",
+  saveFieldStatus: "Estado",
+  saveFieldNotes: "Notas",
+  saveFieldRoom: "Habitación",
+  saveFieldStartDate: "Fecha de inicio",
+  saveFieldEndDate: "Fecha de fin",
+  saveFieldReason: "Motivo",
+  saveFieldNightlyRate: "Precio por noche",
+  saveFieldCancellation: "Política de cancelación",
+  saveFieldPayment: "Tipo de pago",
+  saveFieldDepositPercent: "Porcentaje de depósito",
+  saveFieldMinNights: "Noches mínimas",
+  saveFieldMaxNights: "Noches máximas",
+  saveFieldSeasonalRates: "Precios de temporada",
+  saveFieldTaxPercent: "Porcentaje de impuesto",
+  saveFieldServiceFee: "Tarifa de servicio",
+  saveFieldHoldMinutes: "Minutos de bloqueo",
+  saveFieldContactEmail: "Correo de contacto",
+  saveFieldContactPhone: "Teléfono de contacto",
+  saveFieldCheckInTime: "Hora de entrada",
+  saveFieldCheckOutTime: "Hora de salida",
+  saveFieldDisplayRates: "Tasas de visualización",
+  saveFieldChildrenEnabled: "Niños permitidos",
+  saveFieldContactAddress: "Dirección de contacto",
+  saveFieldMapUrl: "URL del mapa",
+  saveFieldSenderName: "Nombre del remitente",
+  saveFieldReplyTo: "Correo de respuesta",
+  saveFieldStaffAlertEmail: "Correo de alerta del personal",
+  saveFieldEmail: "Correo",
+  saveFieldRole: "Rol",
+  saveFieldPassword: "Contraseña",
+  saveFieldAmount: "Importe",
+  saveFieldBaseAmount: "Importe base",
+  saveFieldExchangeRate: "Tasa de cambio",
+  saveFieldCurrency: "Moneda",
+  saveFieldMethod: "Método",
+  saveFieldTabReference: "Referencia Tab",
+  saveFieldTitle: "Título",
+  saveFieldBody: "Texto",
+  saveFieldQuestion: "Pregunta",
+  saveFieldAnswer: "Respuesta",
+  saveFieldMedia: "Imagen o vídeo",
+  saveFieldCaption: "Pie de foto",
+  saveFieldAlt: "Texto alternativo",
+  saveFieldVisible: "Visible",
+  saveFieldKey: "Clave",
+  saveFieldGuestName: "Nombre del huésped",
+  saveFieldGuestEmail: "Correo del huésped",
+  saveFieldGuestPhone: "Teléfono del huésped",
+  saveFieldCountry: "País",
+  saveFieldArrivalTime: "Hora de llegada",
+  saveFieldRequests: "Peticiones especiales",
+  saveFieldAssignee: "Responsable",
+  saveFieldReservation: "Reserva",
+  saveFieldPaymentRecord: "Pago",
+  saveFieldRefund: "Reembolso",
+  saveFieldFile: "Archivo",
+  saveErrorGatewayOnly:
+    "los pagos de pasarela en línea solo puede registrarlos el proveedor. Registra efectivo, terminal o transferencia.",
+  saveErrorApiDisabled:
+    "la API independiente del panel está desactivada en esta versión, no se contactó el servidor. Actívala antes de guardar.",
+  saveErrorGalleryUrlInvalid:
+    "introduce una URL HTTPS de imagen o vídeo, o sube un archivo. Las URL relativas y provisionales no se pueden guardar.",
+  saveErrorReservationPatchUnsupported:
+    "este campo de reserva no puede cambiarse mediante el guardado del panel. Actualiza la reserva y usa estado, habitación, responsable, notas, datos del huésped o cambio de fechas.",
+  saveErrorMediaBackend:
+    "el backend de subida multimedia no está configurado. Configura el almacenamiento antes de subir el archivo.",
+  saveErrorInvalidId:
+    "el ID del registro elegido no es válido. Actualiza la página y elige el registro otra vez.",
+  saveErrorInvalidFilter:
+    "el valor del filtro elegido no es válido. Actualiza la página y elige un filtro listado.",
+  saveErrorPaymentHasRefunds:
+    "este pago ya tiene reembolsos, su estado no puede cambiar. Registra un reembolso correctivo.",
+  saveErrorRefundNotCompleted:
+    "el reembolso aún no está completado, este estado no puede usarse. Complétalo primero.",
+  saveErrorExternalReferenceReserved:
+    "esta referencia externa está reservada para un pago Tab verificado. Usa el formulario Tab u otra referencia.",
+  saveErrorInvalidPaymentStatus:
+    "este estado de pago no se acepta. Actualiza los pagos y elige un estado listado.",
+  saveErrorInvalidRoleRevoke:
+    "este rol no puede revocarse de esta cuenta. Actualiza los usuarios y revisa los roles.",
+  saveErrorInvalidGuestDetails:
+    "un dato del huésped no es válido. Revisa nombre, correo, teléfono, país, hora de llegada y peticiones.",
+  saveErrorInvalidReschedule:
+    "las nuevas fechas no son válidas. Elige salida después de entrada y revisa el precio otra vez.",
+  saveErrorInvalidTabPayment:
+    "un valor de verificación Tab no es válido. Revisa referencia, importe, importe base, moneda y todas las casillas.",
+  saveErrorInvalidFlush:
+    "se rechazó el envío de la cola de correo. Actualiza el registro e intenta Enviar ahora una vez.",
+  saveErrorServerInsert:
+    "el servidor no pudo crear este registro. Actualiza la página para comprobar si existe antes de reintentar.",
+  saveErrorCaptcha: "la comprobación de seguridad falló o caducó. Repítela y luego guarda.",
+  saveFieldCapacity: "Capacidad",
+  saveFieldInventory: "Inventario",
+  saveFieldBaseRate: "Precio base",
+  saveFieldType: "Tipo",
+  saveFieldCheckIn: "Entrada",
+  saveFieldCheckOut: "Salida",
+  saveFieldAdults: "Adultos",
+  saveFieldChildren: "Niños",
+  saveFieldRooms: "Habitaciones",
+  saveFieldAssigneeId: "Responsable",
+  saveFieldOriginalPayment: "Pago original",
+  saveFieldExternalReference: "Referencia externa",
+  saveFieldId: "Registro",
+  saveFieldFilter: "Filtro",
+  editCategory: "Editar tipo de habitación",
+  editRoom: "Editar habitación",
+  editRatePlan: "Editar plan de tarifa",
+  activate: "Activar",
+  deactivate: "Desactivar",
+  deleteBlock: "Eliminar fechas cerradas",
+  showItem: "Mostrar elemento",
+  hideItem: "Ocultar elemento",
+  saveErrorBaseRate:
+    "la tasa EGP debe ser mayor que cero porque las demás monedas se calculan desde ella. Introduce 1 u otra tasa positiva.",
 };
 
 export const guestData = {

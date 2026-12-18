@@ -35,6 +35,7 @@ import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { activityLabel, useDashboardCopy } from "@/lib/dashboard-copy";
 import {
   ConfirmDialog,
+  FieldError,
   Modal,
   inputCls,
   btnPrimary,
@@ -69,6 +70,7 @@ import {
   apiRescheduleAdminReservation,
   apiVerifyTabPayment,
 } from "@/lib/api/contracts";
+import { clientSaveError, localizedSaveError, showSaveErrorToast } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({
@@ -433,6 +435,7 @@ function ReservationDetail({
   const [tabCurrency, setTabCurrency] = useState<"EGP" | "USD">("USD");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
   const [tabError, setTabError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   useEffect(() => {
     setNewIn(res.checkIn);
     setNewOut(res.checkOut);
@@ -471,8 +474,10 @@ function ReservationDetail({
         await refresh();
         show(o("rescheduled"));
       }
-    } catch {
-      failReschedule(rc("server"));
+    } catch (error) {
+      failReschedule(
+        localizedSaveError(error, lang, { context: "reschedule", fieldPath: "checkOut" }),
+      );
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -565,14 +570,36 @@ function ReservationDetail({
     const amountMinor = Math.round(Number(tabAmount) * 100);
     const baseAmountMinor =
       tabCurrency === "EGP" ? amountMinor : Math.round(Number(tabBaseAmount) * 100);
-    if (
-      tabBlockers.some((blocker) => blocker !== "busy") ||
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor <= 0 ||
-      !Number.isSafeInteger(baseAmountMinor) ||
-      baseAmountMinor <= 0
-    ) {
-      setTabError(o("tabIncomplete"));
+    const tabLocal: Record<string, string> = {};
+    const tabField = (path: string) =>
+      clientSaveError(lang, "invalid_tab_payment", path, "tab-payment").fieldErrors[path]!;
+    if (!tabReference.trim()) tabLocal["tabReference"] = tabField("tabReference");
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+      tabLocal["amountMinor"] = tabField("amountMinor");
+    }
+    if (!Number.isSafeInteger(baseAmountMinor) || baseAmountMinor <= 0) {
+      tabLocal["baseAmountMinor"] = tabField("baseAmountMinor");
+    }
+    if (!tabChecks.every(Boolean)) {
+      tabLocal["tabChecks"] = clientSaveError(
+        lang,
+        "invalid_tab_payment",
+        "tabReference",
+      ).fieldErrors["tabReference"]!;
+    }
+    if (tabBlockers.some((blocker) => blocker !== "busy")) {
+      setFieldErrors((prev) => ({ ...prev, ...tabLocal }));
+      setTabError(
+        tabBlockers
+          .filter((blocker) => blocker !== "busy")
+          .map((blocker) => tabBlockerCopy[blocker])
+          .join(" "),
+      );
+      return;
+    }
+    if (Object.keys(tabLocal).length) {
+      setFieldErrors((prev) => ({ ...prev, ...tabLocal }));
+      setTabError(Object.values(tabLocal)[0]!);
       return;
     }
     if (busyRef.current) return;
@@ -590,8 +617,10 @@ function ReservationDetail({
       });
       await refresh();
       show(o("tabVerified"));
-    } catch {
-      setTabError(o("tabFailed"));
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, { context: "tab-payment" });
+      setFieldErrors((prev) => ({ ...prev, ...info.fieldErrors }));
+      setTabError(info.message);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -609,6 +638,7 @@ function ReservationDetail({
     busyRef.current = false;
     setBusy(false);
     if (result.ok) show(message);
+    else showSaveErrorToast(result.error, lang, { context: "reservation" });
     return result.ok;
   };
   const DANGEROUS: ReservationStatus[] = [
@@ -634,17 +664,30 @@ function ReservationDetail({
   const recordPayment = async (e: FormEvent) => {
     e.preventDefault();
     if (!payable) {
-      show(dc("paymentNotPayable"));
+      showSaveErrorToast(new Error("reservation_not_payable"), lang, {
+        context: "payment",
+        fieldPath: "status",
+      });
       return;
     }
     const amountMinor = Math.round(Number(amount) * 100);
-    if (
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor <= 0 ||
-      !Number.isFinite(rate) ||
-      rate <= 0
-    ) {
-      show(cc("invalid"));
+    const paymentLocal: Record<string, string> = {};
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+      paymentLocal["amountMinor"] = clientSaveError(
+        lang,
+        "invalid_body",
+        "amountMinor",
+      ).fieldErrors["amountMinor"]!;
+    }
+    if (!Number.isFinite(rate) || rate <= 0) {
+      paymentLocal["exchangeRate"] = clientSaveError(
+        lang,
+        "invalid_payment_conversion",
+        "exchangeRate",
+      ).fieldErrors["exchangeRate"]!;
+    }
+    if (Object.keys(paymentLocal).length) {
+      setFieldErrors((prev) => ({ ...prev, ...paymentLocal }));
       return;
     }
     const record: PaymentRecord = {
@@ -669,7 +712,12 @@ function ReservationDetail({
     if (result.ok) {
       setAmount("");
       setNote("");
+      setFieldErrors((prev) => ({ ...prev, amountMinor: "", exchangeRate: "" }));
       show(dc("saved"));
+    } else if (Object.keys(result.error.fieldErrors).length) {
+      setFieldErrors((prev) => ({ ...prev, ...result.error.fieldErrors }));
+    } else {
+      showSaveErrorToast(result.error, lang, { context: "payment" });
     }
   };
   const recordRefund = async () => {
@@ -684,6 +732,7 @@ function ReservationDetail({
     busyRef.current = false;
     setBusy(false);
     if (result.ok) show(dc("refund_completed"));
+    else showSaveErrorToast(result.error, lang, { context: "refund" });
   };
   const staffName = (id: string | null | undefined) =>
     team.find((t) => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc("unassigned"));
@@ -1127,7 +1176,12 @@ function ReservationDetail({
                       value={tabReference}
                       onChange={(e) => setTabReference(e.target.value)}
                       className={inputCls + " mt-1 text-left"}
+                      aria-invalid={fieldErrors["tabReference"] ? true : undefined}
+                      aria-describedby={
+                        fieldErrors["tabReference"] ? "tab-reference-error" : undefined
+                      }
                     />
+                    <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                       {o("tabReferenceHint")}
                     </span>
@@ -1145,7 +1199,10 @@ function ReservationDetail({
                       value={tabAmount}
                       onChange={(e) => setTabAmount(e.target.value)}
                       className={inputCls + " mt-1 text-left tabular-nums"}
+                      aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                      aria-describedby={fieldErrors["amountMinor"] ? "tab-amount-error" : undefined}
                     />
+                    <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                       {o("tabAmountHint")}
                     </span>
@@ -1178,7 +1235,12 @@ function ReservationDetail({
                       value={tabCurrency === "EGP" ? tabAmount : tabBaseAmount}
                       onChange={(e) => setTabBaseAmount(e.target.value)}
                       className={inputCls + " mt-1 text-left tabular-nums"}
+                      aria-invalid={fieldErrors["baseAmountMinor"] ? true : undefined}
+                      aria-describedby={
+                        fieldErrors["baseAmountMinor"] ? "tab-base-error" : undefined
+                      }
                     />
+                    <FieldError id="tab-base-error" message={fieldErrors["baseAmountMinor"]} />
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                       {o("tabEgpHint")}
                     </span>
@@ -1297,7 +1359,10 @@ function ReservationDetail({
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder={((financial.outstanding * (rate || 1)) / 100).toFixed(2)}
                   className={inputCls + " mt-1"}
+                  aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                  aria-describedby={fieldErrors["amountMinor"] ? "payment-amount-error" : undefined}
                 />
+                <FieldError id="payment-amount-error" message={fieldErrors["amountMinor"]} />
               </label>
               <label className="text-sm">
                 {cc("choose")}
@@ -1337,7 +1402,10 @@ function ReservationDetail({
                   maxLength={500}
                   onChange={(e) => setNote(e.target.value)}
                   className={inputCls + " mt-1"}
+                  aria-invalid={fieldErrors["exchangeRate"] ? true : undefined}
+                  aria-describedby={fieldErrors["exchangeRate"] ? "payment-rate-error" : undefined}
                 />
+                <FieldError id="payment-rate-error" message={fieldErrors["exchangeRate"]} />
               </label>
               {paymentCurrency !== "EGP" && (
                 <p className="text-xs text-muted-foreground sm:col-span-4" dir="ltr">

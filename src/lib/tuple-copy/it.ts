@@ -557,6 +557,258 @@ export const dashboardData = {
   languagesCountTwo: "lingue",
   languagesCountFew: "lingue",
   languagesCountMany: "lingue",
+  saveErrorField: "{field}: {cause}",
+  saveErrorUnknown:
+    "Il server ha rifiutato questo salvataggio (HTTP {status}, codice {code}) senza indicare un campo. Non è stato salvato nulla. Aggiorna la pagina, controlla accesso e permessi, poi riprova. Se si ripete, segnala questo codice.",
+  saveErrorNetwork:
+    "Il salvataggio non ha raggiunto il server perché la connessione è fallita o scaduta. Non è stato salvato nulla. Controlla la connessione e premi di nuovo Salva.",
+  saveErrorDuplicateCategory:
+    "Questo nome del tipo di camera è già usato da un altro tipo in questa lingua. Cambia il nome o modifica il tipo esistente.",
+  saveErrorDuplicateRoom:
+    "Questa etichetta della camera è già usata da un’altra camera fisica. Inserisci un’etichetta diversa.",
+  saveErrorDuplicate: "questo valore è già usato da un altro record. Inserisci un valore diverso.",
+  saveErrorRequired: "questo campo è vuoto. Inserisci un valore prima di salvare.",
+  saveErrorInvalid: "questo valore ha formato o tipo errato. Correggilo prima di salvare.",
+  saveErrorTooSmall: "questo valore è sotto il minimo consentito. Aumentalo prima di salvare.",
+  saveErrorTooBig: "questo valore supera il massimo consentito. Riducilo prima di salvare.",
+  saveErrorTooLong: "questo testo è troppo lungo. Accorcialo prima di salvare.",
+  saveErrorUnrecognized:
+    "il server non accetta questo campo. Aggiorna la pagina e inserisci di nuovo la modifica.",
+  saveErrorAdminRequired:
+    "il tuo account non ha il ruolo Admin richiesto. Chiedi a un admin di fare la modifica o darti Admin.",
+  saveErrorStaffRequired:
+    "il tuo account non ha accesso Staff o Admin per questa modifica. Chiedi a un admin di darti accesso.",
+  saveErrorEmailUnverified:
+    "la tua e-mail non è verificata, quindi il server ha rifiutato. Verificala, accedi di nuovo e riprova.",
+  saveErrorUnauthenticated:
+    "la sessione di accesso è scaduta. Accedi di nuovo e ripeti la modifica.",
+  saveErrorNotFound:
+    "questo record non esiste più sul server. Aggiorna la pagina e scegli un record esistente.",
+  saveErrorReference:
+    "questo record è ancora collegato a prenotazioni, camere, pagamenti o altri dati. Rimuovi i collegamenti o disattivalo invece di eliminarlo.",
+  saveErrorConstraint:
+    "questa modifica viola una regola dei dati, come date, importi o collegamenti. Controlla valori e record collegati, poi riprova.",
+  saveErrorInventoryOverlap:
+    "queste date chiuse si sovrappongono a un blocco esistente per la stessa camera. Cambia le date o elimina prima il blocco esistente.",
+  saveErrorInvalidSeasons:
+    "un prezzo stagionale ha date non valide o sovrapposte, oppure prezzo zero. Ogni stagione deve iniziare prima di finire, senza sovrapposizioni, con prezzo sopra zero.",
+  saveErrorRateRequired:
+    "un piano tariffario attivo deve avere prezzo per notte sopra zero. Inserisci un prezzo o disattiva il piano.",
+  saveErrorDepositRequired:
+    "un piano con acconto deve avere percentuale di acconto sopra zero. Inserisci la percentuale o scegli un altro tipo di pagamento.",
+  saveErrorNightsOrder:
+    "il massimo di notti è inferiore al minimo. Rendi il massimo uguale o superiore al minimo.",
+  saveErrorPermission:
+    "il tuo account non è autorizzato a fare questa modifica. Chiedi a un admin di controllare il tuo ruolo.",
+  saveErrorRateLimited:
+    "troppi tentativi di salvataggio in poco tempo. Attendi alcuni minuti, poi premi Salva una volta.",
+  saveErrorPayloadTooLarge:
+    "i dati o il file inviato sono troppo grandi. Riduci la dimensione e riprova.",
+  saveErrorUnsupportedMedia:
+    "questo tipo di file non è supportato. Scegli un file immagine o video supportato.",
+  saveErrorOrigin:
+    "la richiesta proveniva da un’origine non attendibile, quindi il server l’ha rifiutata. Aggiorna questa dashboard e riprova.",
+  saveErrorEmailInvalid:
+    "inserisci un indirizzo e-mail completo, oppure lascia vuoto questo campo facoltativo.",
+  saveErrorUrlInvalid:
+    "inserisci un URL HTTPS completo, oppure lascia vuoto questo campo facoltativo.",
+  saveErrorPercentRange: "inserisci una percentuale da 0 a 100.",
+  saveErrorRateZero:
+    "zero significa che questo tasso di visualizzazione non è configurato. Inserisci un tasso sopra zero, oppure lascia zero e salva le altre impostazioni.",
+  saveErrorRateInvalid:
+    "inserisci un tasso di visualizzazione pari o superiore a zero. Zero lascia questa valuta non configurata.",
+  saveErrorTimeInvalid: "inserisci un orario valido.",
+  saveErrorHoldRange: "inserisci un tempo di blocco da 1 a 1440 minuti.",
+  saveErrorMoneyNegative: "inserisci un importo pari o superiore a zero.",
+  saveErrorCategoryNameRequired:
+    "inserisci il nome del tipo di camera in inglese prima di salvare. Le altre lingue possono essere tradotte da questo.",
+  saveErrorOccupancyRange: "inserisci un’occupazione massima da 1 a 20 ospiti.",
+  saveErrorRoomLabelRequired: "inserisci l’etichetta della camera fisica prima di salvare.",
+  saveErrorBlockDates: "scegli una data di inizio e una data di fine dopo l’inizio.",
+  saveErrorBlockReason: "inserisci il motivo della chiusura di queste date.",
+  saveErrorPlanNameRequired: "inserisci il nome del piano tariffario in inglese prima di salvare.",
+  saveErrorGalleryUrlRequired:
+    "aggiungi un URL di immagine o video, oppure carica un file, prima di salvare.",
+  saveErrorInviteEmail: "inserisci un’e-mail valida del personale prima di inviare l’invito.",
+  saveErrorDeleteConfirmEmail:
+    "digita esattamente l’indirizzo e-mail mostrato per questo utente prima di eliminare l’account.",
+  saveErrorReauth:
+    "la conferma della password manca o è errata. Inserisci la password attuale e riprova.",
+  saveErrorLastAdmin:
+    "questo è l’ultimo account Admin, quindi non può essere rimosso o eliminato. Dai prima Admin a un altro account.",
+  saveErrorCannotDeleteSelf:
+    "non puoi eliminare il tuo account con cui sei connesso. Chiedi a un altro Admin di farlo.",
+  saveErrorInvitation:
+    "questo invito è scaduto, già usato o non più revocabile. Aggiorna l’elenco e creane uno nuovo se serve.",
+  saveErrorMessageStatus:
+    "questo stato del messaggio non è accettato. Aggiorna i messaggi e scegli Nuovo, Letto o Archiviato.",
+  saveErrorEmailProvider:
+    "il fornitore e-mail non è configurato, quindi questa azione e-mail non può funzionare. Configura prima Resend.",
+  saveErrorEmailPreview:
+    "l’indirizzo o il modello di anteprima non è valido. Controlla l’indirizzo e riprova.",
+  saveErrorOutboxNotFound: "questa riga del registro e-mail non esiste più. Aggiorna il registro.",
+  saveErrorPaymentConversion:
+    "importo del pagamento, importo base e tasso di cambio non concordano. Correggi importo o tasso prima di salvare.",
+  saveErrorPaymentExceeds:
+    "questo pagamento supera l’importo ancora dovuto. Riducilo al saldo rimanente.",
+  saveErrorRefundExceeds:
+    "questo rimborso supera il pagamento regolato disponibile. Riduci l’importo del rimborso.",
+  saveErrorRefundSource:
+    "il rimborso non fa riferimento a un pagamento regolato nella stessa valuta. Scegli il pagamento regolato originale.",
+  saveErrorPaymentImmutable:
+    "i pagamenti registrati non possono essere modificati. Aggiungi invece un pagamento correttivo o un rimborso.",
+  saveErrorPaymentTransition:
+    "questo cambio di stato del pagamento non è consentito dallo stato attuale. Aggiorna e scegli uno stato successivo consentito.",
+  saveErrorReservationTransition:
+    "questo cambio di stato della prenotazione non è consentito dallo stato attuale. Aggiorna e scegli uno stato successivo consentito.",
+  saveErrorReservationNotPayable:
+    "questa prenotazione è annullata, scaduta, rimborsata o in attesa di rimborso, quindi non si può registrare un nuovo pagamento. Registra invece un rimborso se occorre restituire denaro.",
+  saveErrorRoomMismatch:
+    "la camera scelta appartiene a un altro tipo di camera. Scegli una camera del tipo di questa prenotazione.",
+  saveErrorDoubleRoom:
+    "la camera scelta è già prenotata per queste date. Scegli un’altra camera o cambia le date.",
+  saveErrorAssignee:
+    "la persona assegnata non è membro del personale. Scegli un utente Staff o Admin.",
+  saveErrorTabReference:
+    "questo riferimento di pagamento Tab è già stato registrato con dettagli diversi. Controlla riferimento e importo in Tab prima di riprovare.",
+  saveErrorTabDeadline:
+    "la scadenza di pagamento è passata, quindi questo pagamento Tab non può confermare la prenotazione. Esaminalo manualmente prima di agire.",
+  saveErrorReservationPrice:
+    "il totale della prenotazione non è valido o è zero. Correggi tariffa e prezzo prima di registrare il pagamento.",
+  saveErrorPaymentRequired:
+    "il pagamento è richiesto prima di confermare questa prenotazione. Registra e verifica prima il pagamento richiesto.",
+  saveErrorRefundLedger:
+    "è richiesto un rimborso completato registrato prima di usare questo stato. Registra prima il rimborso.",
+  saveErrorStorageObject:
+    "il file caricato scelto non esiste più. Caricalo di nuovo prima di salvare.",
+  saveErrorMediaSize: "questo file supera 10 MB. Scegli un file più piccolo.",
+  saveErrorMediaType:
+    "questo tipo di file non è supportato. Scegli JPG, PNG, WebP, AVIF, MP4 o WebM.",
+  saveFieldName: "Nome",
+  saveFieldDescription: "Descrizione",
+  saveFieldMaxOccupancy: "Occupazione massima",
+  saveFieldBeds: "Letti",
+  saveFieldAmenities: "Servizi",
+  saveFieldPhotos: "Foto",
+  saveFieldActive: "Attivo",
+  saveFieldSortOrder: "Ordine di visualizzazione",
+  saveFieldLabel: "Etichetta camera",
+  saveFieldCategory: "Tipo di camera",
+  saveFieldStatus: "Stato",
+  saveFieldNotes: "Note",
+  saveFieldRoom: "Camera",
+  saveFieldStartDate: "Data di inizio",
+  saveFieldEndDate: "Data di fine",
+  saveFieldReason: "Motivo",
+  saveFieldNightlyRate: "Prezzo per notte",
+  saveFieldCancellation: "Politica di cancellazione",
+  saveFieldPayment: "Tipo di pagamento",
+  saveFieldDepositPercent: "Percentuale di acconto",
+  saveFieldMinNights: "Notti minime",
+  saveFieldMaxNights: "Notti massime",
+  saveFieldSeasonalRates: "Prezzi stagionali",
+  saveFieldTaxPercent: "Percentuale tassa",
+  saveFieldServiceFee: "Costo del servizio",
+  saveFieldHoldMinutes: "Minuti di blocco",
+  saveFieldContactEmail: "E-mail di contatto",
+  saveFieldContactPhone: "Telefono di contatto",
+  saveFieldCheckInTime: "Ora di check-in",
+  saveFieldCheckOutTime: "Ora di check-out",
+  saveFieldDisplayRates: "Tassi di visualizzazione",
+  saveFieldChildrenEnabled: "Bambini consentiti",
+  saveFieldContactAddress: "Indirizzo di contatto",
+  saveFieldMapUrl: "URL mappa",
+  saveFieldSenderName: "Nome mittente",
+  saveFieldReplyTo: "E-mail di risposta",
+  saveFieldStaffAlertEmail: "E-mail di avviso personale",
+  saveFieldEmail: "E-mail",
+  saveFieldRole: "Ruolo",
+  saveFieldPassword: "Password",
+  saveFieldAmount: "Importo",
+  saveFieldBaseAmount: "Importo base",
+  saveFieldExchangeRate: "Tasso di cambio",
+  saveFieldCurrency: "Valuta",
+  saveFieldMethod: "Metodo",
+  saveFieldTabReference: "Riferimento Tab",
+  saveFieldTitle: "Titolo",
+  saveFieldBody: "Testo",
+  saveFieldQuestion: "Domanda",
+  saveFieldAnswer: "Risposta",
+  saveFieldMedia: "Immagine o video",
+  saveFieldCaption: "Didascalia",
+  saveFieldAlt: "Testo alternativo",
+  saveFieldVisible: "Visibile",
+  saveFieldKey: "Chiave",
+  saveFieldGuestName: "Nome ospite",
+  saveFieldGuestEmail: "E-mail ospite",
+  saveFieldGuestPhone: "Telefono ospite",
+  saveFieldCountry: "Paese",
+  saveFieldArrivalTime: "Ora di arrivo",
+  saveFieldRequests: "Richieste speciali",
+  saveFieldAssignee: "Responsabile",
+  saveFieldReservation: "Prenotazione",
+  saveFieldPaymentRecord: "Pagamento",
+  saveFieldRefund: "Rimborso",
+  saveFieldFile: "File",
+  saveErrorGatewayOnly:
+    "i pagamenti gateway online possono essere registrati solo dal fornitore. Registra invece contanti, terminale o bonifico.",
+  saveErrorApiDisabled:
+    "l’API indipendente della dashboard è disattivata in questa build, quindi il server non è stato contattato. Attivala prima di salvare.",
+  saveErrorGalleryUrlInvalid:
+    "inserisci un URL HTTPS di immagine o video, oppure carica un file. URL relativi e segnaposto non possono essere salvati.",
+  saveErrorReservationPatchUnsupported:
+    "questo campo prenotazione non può essere modificato dal salvataggio dashboard. Aggiorna la prenotazione e usa stato, camera, responsabile, note, dati ospite o cambio date.",
+  saveErrorMediaBackend:
+    "il backend di caricamento media non è configurato. Configura lo storage prima di caricare il file.",
+  saveErrorInvalidId:
+    "l’ID del record scelto non è valido. Aggiorna la pagina e scegli di nuovo il record.",
+  saveErrorInvalidFilter:
+    "il valore del filtro scelto non è valido. Aggiorna la pagina e scegli un filtro elencato.",
+  saveErrorPaymentHasRefunds:
+    "questo pagamento ha già rimborsi, quindi lo stato non può cambiare. Registra un rimborso correttivo.",
+  saveErrorRefundNotCompleted:
+    "il rimborso non è ancora completato, quindi questo stato non è utilizzabile. Completalo prima.",
+  saveErrorExternalReferenceReserved:
+    "questo riferimento esterno è riservato a un pagamento Tab verificato. Usa il modulo Tab o un altro riferimento.",
+  saveErrorInvalidPaymentStatus:
+    "questo stato pagamento non è accettato. Aggiorna i pagamenti e scegli uno stato elencato.",
+  saveErrorInvalidRoleRevoke:
+    "questo ruolo non può essere revocato da questo account. Aggiorna gli utenti e controlla i ruoli.",
+  saveErrorInvalidGuestDetails:
+    "un dato ospite non è valido. Controlla nome, e-mail, telefono, paese, ora di arrivo e richieste.",
+  saveErrorInvalidReschedule:
+    "le nuove date non sono valide. Scegli partenza dopo arrivo e rivedi il prezzo.",
+  saveErrorInvalidTabPayment:
+    "un valore di verifica Tab non è valido. Controlla riferimento, importo, importo base, valuta e tutte le caselle.",
+  saveErrorInvalidFlush:
+    "la richiesta di invio coda e-mail è stata rifiutata. Aggiorna il registro e prova Invia ora una volta.",
+  saveErrorServerInsert:
+    "il server non ha potuto creare questo record. Aggiorna la pagina per verificare se esiste prima di riprovare.",
+  saveErrorCaptcha: "il controllo di sicurezza è fallito o scaduto. Ripetilo, poi salva.",
+  saveFieldCapacity: "Capacità",
+  saveFieldInventory: "Inventario",
+  saveFieldBaseRate: "Prezzo base",
+  saveFieldType: "Tipo",
+  saveFieldCheckIn: "Check-in",
+  saveFieldCheckOut: "Check-out",
+  saveFieldAdults: "Adulti",
+  saveFieldChildren: "Bambini",
+  saveFieldRooms: "Camere",
+  saveFieldAssigneeId: "Responsabile",
+  saveFieldOriginalPayment: "Pagamento originale",
+  saveFieldExternalReference: "Riferimento esterno",
+  saveFieldId: "Record",
+  saveFieldFilter: "Filtro",
+  editCategory: "Modifica tipo camera",
+  editRoom: "Modifica camera",
+  editRatePlan: "Modifica piano tariffario",
+  activate: "Attiva",
+  deactivate: "Disattiva",
+  deleteBlock: "Elimina date chiuse",
+  showItem: "Mostra elemento",
+  hideItem: "Nascondi elemento",
+  saveErrorBaseRate:
+    "il tasso EGP deve essere sopra zero perché le altre valute sono calcolate da esso. Inserisci 1 o un altro tasso positivo.",
 };
 
 export const guestData = {

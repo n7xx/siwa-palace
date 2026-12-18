@@ -20,6 +20,7 @@ import {
   apiListAllContactMessages,
   apiSetContactMessageStatus,
 } from "@/lib/api/contracts";
+import { showSaveErrorToast } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
   head: () => ({
@@ -73,14 +74,14 @@ function MessagesPage() {
       ),
     [q.data],
   );
-  const guarded = async (fn: () => Promise<void>) => {
+  const guarded = async (fn: () => Promise<void>, context: string) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
       await fn();
-    } catch {
-      show(o("failedSave"));
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context, fieldPath: "status" });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -91,7 +92,7 @@ function MessagesPage() {
       await apiSetContactMessageStatus(id, status);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
-    });
+    }, "message-status");
   const remove = (id: string) =>
     guarded(async () => {
       await apiDeleteContactMessage(id);
@@ -99,7 +100,7 @@ function MessagesPage() {
       setOpen(null);
       await qc.invalidateQueries({ queryKey: ["contact-messages"] });
       await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
-    });
+    }, "message-delete");
   const expand = (id: string, status: string) => {
     setOpen(open === id ? null : id);
     if (status === "new") void setStatus(id, "read");

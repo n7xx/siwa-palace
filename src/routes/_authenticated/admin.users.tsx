@@ -6,11 +6,12 @@ import { UserPlus, Trash2 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
-import { useBooking, saveErrorMessage } from "@/lib/booking/db";
-import { backendErrorKey } from "@/lib/site-defaults";
+import { useBooking } from "@/lib/booking/db";
+import { useI18n } from "@/lib/i18n";
+import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { inviteSchema } from "@/lib/staff-rules";
 import { Button } from "@/components/ui/button";
-import { AdminDataGate, ConfirmDialog, inputCls } from "@/components/admin/AdminUI";
+import { AdminDataGate, ConfirmDialog, FieldError, inputCls } from "@/components/admin/AdminUI";
 import {
   apiCreateInvitation,
   apiListInvitations,
@@ -47,6 +48,7 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 type Role = "admin" | "staff";
 
 function UsersPage() {
+  const { lang } = useI18n();
   const dc = useDashboardCopy();
   const role = useStaffRole();
   const qc = useQueryClient();
@@ -70,6 +72,7 @@ function UsersPage() {
   );
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const gc = useGuestCopy();
 
   const q = useQuery({
@@ -110,7 +113,7 @@ function UsersPage() {
 
   if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("adminOnly")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
-  const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
+  const run = async (fn: () => PromiseLike<{ error: unknown }>, context = "users") => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(true);
@@ -124,11 +127,10 @@ function UsersPage() {
       setBusy(false);
     }
     if (error) {
-      toast.error(
-        saveErrorMessage(
-          backendErrorKey(error instanceof Error ? error : new Error(JSON.stringify(error))),
-        ),
-      );
+      const info = showSaveErrorToast(error, lang, { context });
+      if (Object.keys(info.fieldErrors).length) {
+        setErrors((prev) => ({ ...prev, ...info.fieldErrors }));
+      }
       return false;
     }
     toast.success(dc("saved"));
@@ -155,8 +157,12 @@ function UsersPage() {
       }
       await refresh();
       return true;
-    } catch {
-      toast.error(dc("deleteUser"));
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, {
+        context: "invite",
+        fieldPath: "email",
+      });
+      setErrors((prev) => ({ ...prev, email: info.fieldErrors["email"] ?? info.message }));
       return false;
     } finally {
       busyRef.current = false;
@@ -167,16 +173,33 @@ function UsersPage() {
     e.preventDefault();
     const parsed = inviteSchema.safeParse({ email, role: newRole });
     if (!parsed.success) {
-      toast.error(dc("deleteUser"));
+      const info = clientSaveError(lang, "invalid_invitation", "email", "invite");
+      setErrors((prev) => ({ ...prev, email: info.fieldErrors["email"]! }));
+      document.getElementById("invite-email")?.focus();
       return;
     }
+    setErrors((prev) => ({ ...prev, email: "" }));
     if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
   };
 
   const confirmDelete = async (e: FormEvent) => {
     e.preventDefault();
-    if (!pendingDelete || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase())
+    if (!pendingDelete) return;
+    if (deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()) {
+      setErrors((prev) => ({
+        ...prev,
+        deleteConfirm: dc("saveErrorDeleteConfirmEmail"),
+      }));
+      document.getElementById("delete-confirm-email")?.focus();
       return;
+    }
+    if (!reauthPassword) {
+      setErrors((prev) => ({
+        ...prev,
+        password: clientSaveError(lang, "reauth_required", "password").fieldErrors["password"]!,
+      }));
+      return;
+    }
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -188,8 +211,15 @@ function UsersPage() {
       setReauthPassword("");
       toast.success(dc("userDeleted"));
       await refresh();
-    } catch {
-      toast.error(dc("deleteUser"));
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, { context: "delete-user" });
+      setErrors((prev) => ({
+        ...prev,
+        ...info.fieldErrors,
+        ...(info.code.includes("reauth") || info.status === 401 || info.status === 403
+          ? { password: info.message }
+          : {}),
+      }));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -213,14 +243,18 @@ function UsersPage() {
         <label className="text-sm">
           {dc("invite")}
           <input
+            id="invite-email"
             type="email"
             required
             maxLength={254}
             value={email}
+            aria-invalid={errors["email"] ? true : undefined}
+            aria-describedby={errors["email"] ? "invite-email-error" : undefined}
             onChange={(e) => setEmail(e.target.value)}
             className={inputCls + " mt-1"}
             autoComplete="off"
           />
+          <FieldError id="invite-email-error" message={errors["email"]} />
         </label>
         <label className="text-sm">
           {dc("role")}
@@ -272,7 +306,7 @@ function UsersPage() {
               const grant = await apiReauth(reauthPassword, "admin");
               await apiRevokeRole(pendingRevoke.userId, pendingRevoke.role, grant);
               return { error: null };
-            }).then((ok) => {
+            }, "revoke-role").then((ok) => {
               if (ok) {
                 setPendingRevoke(null);
                 setReauthPassword("");
@@ -288,9 +322,12 @@ function UsersPage() {
               autoComplete="current-password"
               maxLength={128}
               value={reauthPassword}
+              aria-invalid={errors["password"] ? true : undefined}
+              aria-describedby={errors["password"] ? "reauth-password-error" : undefined}
               onChange={(e) => setReauthPassword(e.target.value)}
               className={inputCls + " mt-1"}
             />
+            <FieldError id="reauth-password-error" message={errors["password"]} />
           </label>
           <Button type="submit" variant="destructive" disabled={busy}>
             {dc("revoke")} {dc(pendingRevoke.role)}
@@ -309,11 +346,15 @@ function UsersPage() {
           <label className="text-sm">
             {dc("deleteUserTypeEmail")}
             <input
+              id="delete-confirm-email"
               className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
               value={deleteConfirm}
+              aria-invalid={errors["deleteConfirm"] ? true : undefined}
+              aria-describedby={errors["deleteConfirm"] ? "delete-confirm-error" : undefined}
               onChange={(e) => setDeleteConfirm(e.target.value)}
               required
             />
+            <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
           </label>
           <label className="text-sm">
             {dc("passwordConfirm")}
@@ -323,9 +364,12 @@ function UsersPage() {
               maxLength={128}
               className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
               value={reauthPassword}
+              aria-invalid={errors["password"] ? true : undefined}
+              aria-describedby={errors["password"] ? "delete-password-error" : undefined}
               onChange={(e) => setReauthPassword(e.target.value)}
               required
             />
+            <FieldError id="delete-password-error" message={errors["password"]} />
           </label>
           <div className="flex gap-2">
             <Button
@@ -395,7 +439,7 @@ function UsersPage() {
                           {dc(r.role)}
                           <button
                             type="button"
-                            aria-label={`${dc("revoke")} ${dc(r.role)}`}
+                            aria-label={`${dc("revoke")} ${dc(r.role)}: ${p.email}`}
                             disabled={busy}
                             className="text-destructive"
                             onClick={() => setPendingRevoke({ userId: p.id, role: r.role })}
@@ -487,7 +531,9 @@ function UsersPage() {
             void run(async () => {
               await apiRevokeInvitation(pendingInviteRevoke.id);
               return { error: null };
-            }).then(() => setPendingInviteRevoke(null))
+            }, "revoke-invitation").then((ok) => {
+              if (ok) setPendingInviteRevoke(null);
+            })
           }
         />
       )}

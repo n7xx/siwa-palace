@@ -5,7 +5,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
-import { toast as sonner } from "sonner";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
@@ -14,6 +13,7 @@ import type { GalleryItem } from "@/lib/types";
 import { importedText } from "@/lib/booking-listing-copy";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import {
+  FieldError,
   Modal,
   ConfirmDialog,
   LocalizedField,
@@ -25,6 +25,7 @@ import {
   btnOutline,
   btnDanger,
 } from "@/components/admin/AdminUI";
+import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery")({
   head: () => ({
@@ -53,13 +54,25 @@ function AdminGallery() {
   const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // One in-flight write at a time; success toast only after it lands.
-  const guarded = async (fn: () => Promise<boolean>, onOk?: () => void) => {
+  const guarded = async (
+    fn: () => Promise<SaveResult>,
+    onOk?: () => void,
+    context = "gallery",
+    modal = false,
+  ) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      if (await fn()) onOk?.();
+      const result = await fn();
+      if (result.ok) onOk?.();
+      else if (modal && Object.keys(result.error.fieldErrors).length) {
+        setFieldErrors(result.error.fieldErrors);
+      } else {
+        showSaveErrorToast(result.error, lang, { context });
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -85,14 +98,8 @@ function AdminGallery() {
           : cur,
       );
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
-      sonner.error(
-        msg === "media_size"
-          ? "10 MB max"
-          : msg === "media_type"
-            ? "JPG, PNG, WebP, AVIF, MP4, WebM"
-            : dc("failed"),
-      );
+      const info = showSaveErrorToast(e, lang, { context: "gallery-upload", fieldPath: "file" });
+      setFieldErrors((prev) => ({ ...prev, file: info.fieldErrors["file"] ?? info.message }));
     } finally {
       setUploading(false);
     }
@@ -113,7 +120,18 @@ function AdminGallery() {
   };
 
   const save = () => {
-    if (!editing || !editing.url) return;
+    if (!editing) return;
+    if (
+      !editing.url ||
+      !(editing.url.startsWith("https://") || editing.url.startsWith("storage://"))
+    ) {
+      setFieldErrors({
+        url: clientSaveError(lang, "api_gallery_url_not_persistable", "url").fieldErrors["url"]!,
+      });
+      document.getElementById("gallery-url")?.focus();
+      return;
+    }
+    setFieldErrors({});
     void guarded(
       () =>
         update((d) => ({
@@ -126,6 +144,8 @@ function AdminGallery() {
         setEditing(null);
         toast.show(t("admin.settingsSaved"));
       },
+      "gallery-save",
+      true,
     );
   };
 
@@ -197,14 +217,20 @@ function AdminGallery() {
                   variant="ghost"
                   className={btnOutline}
                   disabled={busy}
+                  aria-pressed={g.visible}
+                  aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
+                  title={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
                   onClick={() =>
-                    void guarded(() =>
-                      update((d) => ({
-                        ...d,
-                        gallery: d.gallery.map((x) =>
-                          x.id === g.id ? { ...x, visible: !x.visible } : x,
-                        ),
-                      })),
+                    void guarded(
+                      () =>
+                        update((d) => ({
+                          ...d,
+                          gallery: d.gallery.map((x) =>
+                            x.id === g.id ? { ...x, visible: !x.visible } : x,
+                          ),
+                        })),
+                      undefined,
+                      "gallery-visibility",
                     )
                   }
                 >
@@ -213,9 +239,11 @@ function AdminGallery() {
                 <Button
                   variant="ghost"
                   className={btnOutline}
+                  aria-label={`${t("common.edit")}: ${importedText(g.caption, lang) || g.id}`}
                   onClick={() => {
                     setEditing(structuredClone(g));
                     setIsNew(false);
+                    setFieldErrors({});
                   }}
                 >
                   {t("common.edit")}
@@ -236,6 +264,8 @@ function AdminGallery() {
               {dc("upload")}
               <input
                 type="file"
+                aria-invalid={fieldErrors["file"] ? true : undefined}
+                aria-describedby={fieldErrors["file"] ? "gallery-file-error" : undefined}
                 accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
                 disabled={uploading}
                 className={inputCls + " mt-1"}
@@ -245,6 +275,7 @@ function AdminGallery() {
                   e.target.value = "";
                 }}
               />
+              <FieldError id="gallery-file-error" message={fieldErrors["file"]} />
             </label>
             {uploading && (
               <p role="status" className="text-xs text-muted-foreground">
@@ -266,7 +297,10 @@ function AdminGallery() {
             <label className="block text-sm">
               {t("admin.imageUrl")}
               <input
+                id="gallery-url"
                 type="url"
+                aria-invalid={fieldErrors["url"] ? true : undefined}
+                aria-describedby={fieldErrors["url"] ? "gallery-url-error" : undefined}
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
@@ -278,6 +312,7 @@ function AdminGallery() {
                   setEditing({ ...editing, url: media.url, isPlaceholder: media.isPlaceholder });
                 }}
               />
+              <FieldError id="gallery-url-error" message={fieldErrors["url"]} />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">
@@ -324,10 +359,21 @@ function AdminGallery() {
                 className={inputCls}
                 value={editing.alt}
                 onChange={(e) => setEditing({ ...editing, alt: e.target.value })}
+                aria-invalid={fieldErrors["alt"] ? true : undefined}
+                aria-describedby={fieldErrors["alt"] ? "gallery-alt-error" : undefined}
               />
+              <FieldError id="gallery-alt-error" message={fieldErrors["alt"]} />
             </label>
             <LocalizedField
               label={t("admin.caption")}
+              error={
+                fieldErrors[Object.keys(fieldErrors).find((key) => key.startsWith("caption")) ?? ""]
+              }
+              errorLang={
+                Object.keys(fieldErrors)
+                  .find((key) => key.startsWith("caption"))
+                  ?.split(".")[1] as never
+              }
               value={editing.caption}
               onChange={(v) => setEditing({ ...editing, caption: v })}
             />
@@ -361,6 +407,7 @@ function AdminGallery() {
               () =>
                 update((d) => ({ ...d, gallery: d.gallery.filter((g) => g.id !== toDelete.id) })),
               () => setToDelete(null),
+              "gallery-delete",
             )
           }
         />

@@ -13,6 +13,7 @@ import { classifyPersistedMedia } from "@/lib/legacy-media";
 import type { Room, RoomCategory } from "@/lib/types";
 import { importedText } from "@/lib/booking-listing-copy";
 import {
+  FieldError,
   Modal,
   ConfirmDialog,
   LocalizedField,
@@ -25,6 +26,7 @@ import {
   btnDanger,
 } from "@/components/admin/AdminUI";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
+import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 
 export const Route = createFileRoute("/_authenticated/admin/rooms")({
   head: () => ({
@@ -72,16 +74,23 @@ function AdminRooms() {
   const [isNew, setIsNew] = useState(false);
   const [toDelete, setToDelete] = useState<Room | null>(null);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [availIn, setAvailIn] = useState("");
   const [availOut, setAvailOut] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const guarded = async (fn: () => Promise<boolean>, onOk?: () => void) => {
+  const guarded = async (
+    fn: () => Promise<SaveResult>,
+    onOk?: () => void,
+    context = "website-room",
+  ) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      if (await fn()) onOk?.();
+      const result = await fn();
+      if (result.ok) onOk?.();
+      else showSaveErrorToast(result.error, lang, { context });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -107,28 +116,62 @@ function AdminRooms() {
   };
 
   const save = async () => {
-    if (!editing) return;
-    if (!editing.name.en.trim()) {
-      fail(`${t("admin.roomName")} (EN): ${t("common.required")}`);
+    if (!editing || busyRef.current) return;
+    const local: Record<string, string> = {};
+    const fieldError = (path: string, code = "invalid_body") =>
+      clientSaveError(lang, code, path, "website-room").fieldErrors[path]!;
+    if (!editing.name.en.trim()) local["name.en"] = fieldError("name.en");
+    // Duplicate room-type names are refused per language, under the
+    // exact language tab that clashes.
+    for (const [locale, value] of Object.entries(editing.name)) {
+      const normalized = value.trim().toLowerCase();
+      if (!normalized || local[`name.${locale}`]) continue;
+      const clash = booking.categories.some(
+        (x) =>
+          x.id !== editing.id &&
+          (x.name as Record<string, string>)[locale]?.trim().toLowerCase() === normalized,
+      );
+      if (clash) local[`name.${locale}`] = fieldError(`name.${locale}`, "duplicate_category_name");
+    }
+    if (!Number.isInteger(editing.capacity) || editing.capacity < 1 || editing.capacity > 20) {
+      local["capacity"] = fieldError("capacity");
+    }
+    if (!Number.isInteger(editing.inventory) || editing.inventory < 0) {
+      local["inventory"] = fieldError("inventory");
+    }
+    if (!Number.isFinite(editing.baseRateEGP) || editing.baseRateEGP < 0) {
+      local["baseRateEGP"] = fieldError("baseRateEGP");
+    }
+    if (Object.keys(local).length) {
+      setFieldErrors(local);
+      setError("");
       return;
     }
-    if (editing.capacity < 1 || editing.inventory < 0 || editing.baseRateEGP < 0) {
-      fail(t("error.generic"));
-      return;
-    }
-    const ok = await update((d) => ({
-      ...d,
-      rooms: isNew
-        ? [...d.rooms, editing]
-        : d.rooms.map((r) => (r.id === editing.id ? editing : r)),
-    }));
-    if (!ok) {
-      fail(t("error.generic"));
-      return;
-    }
-    toast.show(t("admin.settingsSaved"));
-    setEditing(null);
+    busyRef.current = true;
+    setBusy(true);
+    setFieldErrors({});
     setError("");
+    try {
+      const result = await update((d) => ({
+        ...d,
+        rooms: isNew
+          ? [...d.rooms, editing]
+          : d.rooms.map((r) => (r.id === editing.id ? editing : r)),
+      }));
+      if (!result.ok) {
+        if (Object.keys(result.error.fieldErrors).length) {
+          setFieldErrors(result.error.fieldErrors);
+        } else {
+          fail(result.error.message);
+        }
+        return;
+      }
+      toast.show(t("admin.settingsSaved"));
+      setEditing(null);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const tryDelete = (r: Room) => {
@@ -243,7 +286,7 @@ function AdminRooms() {
                   <Button
                     variant="ghost"
                     aria-pressed={r.active}
-                    aria-label={t("common.status")}
+                    aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${roomName(r)}`}
                     className={`min-h-9 shrink-0 rounded-full px-3 py-1 text-xs font-medium ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
                     disabled={busy}
                     onClick={() =>
@@ -298,9 +341,12 @@ function AdminRooms() {
                   <Button
                     variant="ghost"
                     className={`${btnOutline} flex-1`}
+                    aria-label={`${dc("editRoom")}: ${roomName(r)}`}
                     onClick={() => {
                       setEditing(structuredClone(r));
                       setIsNew(false);
+                      setFieldErrors({});
+                      setError("");
                     }}
                   >
                     {t("common.edit")}
@@ -394,7 +440,7 @@ function AdminRooms() {
                       <Button
                         variant="ghost"
                         aria-pressed={r.active}
-                        aria-label={t("common.status")}
+                        aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${roomName(r)}`}
                         className={`min-h-9 rounded-full px-3 py-1 text-xs font-medium ${r.active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}
                         disabled={busy}
                         onClick={() =>
@@ -417,9 +463,12 @@ function AdminRooms() {
                         <Button
                           variant="ghost"
                           className={btnOutline}
+                          aria-label={`${dc("editRoom")}: ${roomName(r)}`}
                           onClick={() => {
                             setEditing(structuredClone(r));
                             setIsNew(false);
+                            setFieldErrors({});
+                            setError("");
                           }}
                         >
                           {t("common.edit")}
@@ -446,12 +495,30 @@ function AdminRooms() {
           <div className="space-y-5">
             <LocalizedField
               label={t("admin.roomName")}
+              error={
+                fieldErrors[Object.keys(fieldErrors).find((key) => key.startsWith("name")) ?? ""]
+              }
+              errorLang={
+                Object.keys(fieldErrors)
+                  .find((key) => key.startsWith("name"))
+                  ?.split(".")[1] as never
+              }
               value={editing.name}
               onChange={(v) => setEditing({ ...editing, name: v })}
             />
             <LocalizedField
               label={ui("Description")}
               multiline
+              error={
+                fieldErrors[
+                  Object.keys(fieldErrors).find((key) => key.startsWith("description")) ?? ""
+                ]
+              }
+              errorLang={
+                Object.keys(fieldErrors)
+                  .find((key) => key.startsWith("description"))
+                  ?.split(".")[1] as never
+              }
               value={editing.description}
               onChange={(v) => setEditing({ ...editing, description: v })}
             />
@@ -483,7 +550,10 @@ function AdminRooms() {
                   className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.capacity}
                   onChange={(e) => setEditing({ ...editing, capacity: Number(e.target.value) })}
+                  aria-invalid={fieldErrors["capacity"] ? true : undefined}
+                  aria-describedby={fieldErrors["capacity"] ? "room-capacity-error" : undefined}
                 />
+                <FieldError id="room-capacity-error" message={fieldErrors["capacity"]} />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
                 <span className="flex min-h-10 items-end leading-snug">{t("admin.inventory")}</span>
@@ -495,7 +565,10 @@ function AdminRooms() {
                   className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.inventory}
                   onChange={(e) => setEditing({ ...editing, inventory: Number(e.target.value) })}
+                  aria-invalid={fieldErrors["inventory"] ? true : undefined}
+                  aria-describedby={fieldErrors["inventory"] ? "room-inventory-error" : undefined}
                 />
+                <FieldError id="room-inventory-error" message={fieldErrors["inventory"]} />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
                 <span className="flex min-h-10 items-end leading-snug">{t("admin.baseRate")}</span>
@@ -508,7 +581,10 @@ function AdminRooms() {
                   className={`${inputCls} mt-auto h-11 text-left tabular-nums`}
                   value={editing.baseRateEGP}
                   onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
+                  aria-invalid={fieldErrors["baseRateEGP"] ? true : undefined}
+                  aria-describedby={fieldErrors["baseRateEGP"] ? "room-rate-error" : undefined}
                 />
+                <FieldError id="room-rate-error" message={fieldErrors["baseRateEGP"]} />
               </label>
             </div>
             <label className="block rounded-xl border border-border bg-card/40 p-3 text-sm font-medium sm:p-4">
@@ -525,7 +601,10 @@ function AdminRooms() {
                       .filter(Boolean),
                   })
                 }
+                aria-invalid={fieldErrors["amenities"] ? true : undefined}
+                aria-describedby={fieldErrors["amenities"] ? "room-amenities-error" : undefined}
               />
+              <FieldError id="room-amenities-error" message={fieldErrors["amenities"]} />
             </label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
               <input
@@ -657,6 +736,7 @@ function AdminRooms() {
             void guarded(
               () => update((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== toDelete.id) })),
               () => setToDelete(null),
+              "website-room-delete",
             )
           }
         />

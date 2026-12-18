@@ -193,4 +193,252 @@ export const dashboardData = {
   languagesCountTwo: "languages",
   languagesCountFew: "languages",
   languagesCountMany: "languages",
+  saveErrorField: "{field}: {cause}",
+  saveErrorUnknown:
+    "The server rejected this save (HTTP {status}, code {code}) without identifying a field. Nothing was saved. Refresh the page, check your sign-in and permissions, then try again. If it repeats, report this code.",
+  saveErrorNetwork:
+    "The save did not reach the server because the connection failed or timed out. Nothing was saved. Check the connection and press Save again.",
+  saveErrorDuplicateCategory:
+    "this room-type name is already used by another room type in this language. Change this name, or edit the existing room type instead.",
+  saveErrorDuplicateRoom:
+    "this room label is already used by another physical room. Enter a different room label.",
+  saveErrorDuplicate: "this value is already used by another record. Enter a different value.",
+  saveErrorRequired: "this field is empty. Enter a value before saving.",
+  saveErrorInvalid: "this value has the wrong format or type. Correct it before saving.",
+  saveErrorTooSmall: "this value is below the allowed minimum. Increase it before saving.",
+  saveErrorTooBig: "this value is above the allowed maximum. Reduce it before saving.",
+  saveErrorTooLong: "this text is too long. Shorten it before saving.",
+  saveErrorUnrecognized:
+    "the server does not accept this field. Refresh the page and enter the change again.",
+  saveErrorAdminRequired:
+    "your account does not have the Admin role required for this change. Ask an admin to make it or grant you Admin.",
+  saveErrorStaffRequired:
+    "your account does not have Staff or Admin access for this change. Ask an admin to grant access.",
+  saveErrorEmailUnverified:
+    "your email address is not verified, so the server refused the change. Verify your email, sign in again, then retry.",
+  saveErrorUnauthenticated:
+    "your sign-in session has expired. Sign in again, then repeat the change.",
+  saveErrorNotFound:
+    "this record no longer exists on the server. Refresh the page and choose an existing record.",
+  saveErrorReference:
+    "this record is still linked to bookings, rooms, payments, or other data. Remove those links or deactivate it instead of deleting it.",
+  saveErrorConstraint:
+    "this change breaks a data rule, such as dates, amounts, or linked records. Check the highlighted values and linked records, then retry.",
+  saveErrorInventoryOverlap:
+    "these closed dates overlap an existing block for the same room. Change the dates or delete the existing block first.",
+  saveErrorInvalidSeasons:
+    "a seasonal price has invalid or overlapping dates, or a zero price. Give every season a start before its end, no overlaps, and a price above zero.",
+  saveErrorRateRequired:
+    "an active rate plan must have a nightly price above zero. Enter a price or switch the plan off.",
+  saveErrorDepositRequired:
+    "a deposit rate plan must have a deposit percentage above zero. Enter the percentage or choose another payment type.",
+  saveErrorNightsOrder:
+    "maximum nights is lower than minimum nights. Make maximum nights equal to or greater than minimum nights.",
+  saveErrorPermission:
+    "your account is not allowed to make this change. Ask an admin to check your role.",
+  saveErrorRateLimited:
+    "too many save attempts were made in a short time. Wait a few minutes, then press Save once.",
+  saveErrorPayloadTooLarge:
+    "the submitted data or file is too large. Reduce its size and try again.",
+  saveErrorUnsupportedMedia:
+    "this file type is not supported. Choose a supported image or video file.",
+  saveErrorOrigin:
+    "the request came from an untrusted page origin, so the server refused it. Refresh this dashboard page and try again.",
+  saveErrorEmailInvalid: "enter a complete email address, or leave this optional field empty.",
+  saveErrorUrlInvalid: "enter a complete HTTPS URL, or leave this optional field empty.",
+  saveErrorPercentRange: "enter a percentage from 0 to 100.",
+  saveErrorRateZero:
+    "zero means this display rate is not configured. Enter a rate above zero, or leave zero and save the other settings.",
+  saveErrorRateInvalid:
+    "enter a display rate of zero or above. Zero leaves this currency unconfigured.",
+  saveErrorTimeInvalid: "enter a valid time.",
+  saveErrorHoldRange: "enter a hold time from 1 to 1440 minutes.",
+  saveErrorMoneyNegative: "enter an amount of zero or above.",
+  saveErrorCategoryNameRequired:
+    "enter the room-type name in English before saving. Other languages can be translated from it.",
+  saveErrorOccupancyRange: "enter maximum occupancy from 1 to 20 guests.",
+  saveErrorRoomLabelRequired: "enter the physical room label before saving.",
+  saveErrorBlockDates: "choose a start date and an end date after the start date.",
+  saveErrorBlockReason: "enter the reason for closing these dates.",
+  saveErrorPlanNameRequired: "enter the rate-plan name in English before saving.",
+  saveErrorGalleryUrlRequired: "add an image or video URL, or upload a file, before saving.",
+  saveErrorInviteEmail: "enter a valid staff email address before sending the invitation.",
+  saveErrorDeleteConfirmEmail:
+    "type the exact email address shown for this user before deleting the account.",
+  saveErrorReauth:
+    "password confirmation was missing or incorrect. Enter your current password and try again.",
+  saveErrorLastAdmin:
+    "this is the last Admin account, so it cannot be removed or deleted. Grant Admin to another account first.",
+  saveErrorCannotDeleteSelf:
+    "you cannot delete your own signed-in account. Ask another Admin to do it.",
+  saveErrorInvitation:
+    "this invitation is expired, already used, or no longer revocable. Refresh the list and create a new invitation if needed.",
+  saveErrorMessageStatus:
+    "this message status is not accepted. Refresh the messages and choose New, Read, or Archived.",
+  saveErrorEmailProvider:
+    "the email provider is not configured, so this email action cannot run. Configure Resend first.",
+  saveErrorEmailPreview:
+    "the preview email address or template is invalid. Check the address and try again.",
+  saveErrorOutboxNotFound: "this email log row no longer exists. Refresh the email log.",
+  saveErrorPaymentConversion:
+    "the payment amount, base amount, and exchange rate do not agree. Correct the amount or rate before saving.",
+  saveErrorPaymentExceeds:
+    "this payment is larger than the amount still due. Reduce it to the remaining balance.",
+  saveErrorRefundExceeds:
+    "this refund is larger than the settled payment available to refund. Reduce the refund amount.",
+  saveErrorRefundSource:
+    "the refund does not reference a settled payment in the same currency. Choose the original settled payment.",
+  saveErrorPaymentImmutable:
+    "recorded payments cannot be edited. Add a correcting payment or refund instead.",
+  saveErrorPaymentTransition:
+    "this payment status change is not allowed from its current status. Refresh and choose an allowed next status.",
+  saveErrorReservationTransition:
+    "this reservation status change is not allowed from its current status. Refresh and choose an allowed next status.",
+  saveErrorReservationNotPayable:
+    "this reservation is cancelled, expired, refunded, or awaiting a refund, so a new payment cannot be recorded. Record a refund instead if money is owed back.",
+  saveErrorRoomMismatch:
+    "the selected room belongs to a different room type. Choose a room from this reservation room type.",
+  saveErrorDoubleRoom:
+    "the selected room is already booked for these dates. Choose another room or change the dates.",
+  saveErrorAssignee: "the selected assignee is not a staff member. Choose a Staff or Admin user.",
+  saveErrorTabReference:
+    "this Tab payment reference was already recorded with different details. Check the reference and amount in Tab before retrying.",
+  saveErrorTabDeadline:
+    "the payment deadline has passed, so this Tab payment cannot confirm the reservation. Review it manually before taking action.",
+  saveErrorReservationPrice:
+    "the reservation total is invalid or zero. Correct the room rate and reservation price before recording payment.",
+  saveErrorPaymentRequired:
+    "payment is required before this reservation can be confirmed. Record and verify the required payment first.",
+  saveErrorRefundLedger:
+    "a completed refund record is required before this status can be used. Record the refund first.",
+  saveErrorStorageObject:
+    "the selected uploaded file no longer exists. Upload it again before saving.",
+  saveErrorMediaSize: "this file is larger than 10 MB. Choose a smaller file.",
+  saveErrorMediaType: "this file type is not supported. Choose JPG, PNG, WebP, AVIF, MP4, or WebM.",
+  saveFieldName: "Name",
+  saveFieldDescription: "Description",
+  saveFieldMaxOccupancy: "Maximum occupancy",
+  saveFieldBeds: "Beds",
+  saveFieldAmenities: "Amenities",
+  saveFieldPhotos: "Photos",
+  saveFieldActive: "Active",
+  saveFieldSortOrder: "Sort order",
+  saveFieldLabel: "Room label",
+  saveFieldCategory: "Room type",
+  saveFieldStatus: "Status",
+  saveFieldNotes: "Notes",
+  saveFieldRoom: "Room",
+  saveFieldStartDate: "Start date",
+  saveFieldEndDate: "End date",
+  saveFieldReason: "Reason",
+  saveFieldNightlyRate: "Nightly price",
+  saveFieldCancellation: "Cancellation policy",
+  saveFieldPayment: "Payment type",
+  saveFieldDepositPercent: "Deposit percentage",
+  saveFieldMinNights: "Minimum nights",
+  saveFieldMaxNights: "Maximum nights",
+  saveFieldSeasonalRates: "Seasonal prices",
+  saveFieldTaxPercent: "Tax percentage",
+  saveFieldServiceFee: "Service fee",
+  saveFieldHoldMinutes: "Hold minutes",
+  saveFieldContactEmail: "Contact email",
+  saveFieldContactPhone: "Contact phone",
+  saveFieldCheckInTime: "Check-in time",
+  saveFieldCheckOutTime: "Check-out time",
+  saveFieldDisplayRates: "Display rates",
+  saveFieldChildrenEnabled: "Children enabled",
+  saveFieldContactAddress: "Contact address",
+  saveFieldMapUrl: "Map URL",
+  saveFieldSenderName: "Sender name",
+  saveFieldReplyTo: "Reply-to email",
+  saveFieldStaffAlertEmail: "Staff alert email",
+  saveFieldEmail: "Email",
+  saveFieldRole: "Role",
+  saveFieldPassword: "Password",
+  saveFieldAmount: "Amount",
+  saveFieldBaseAmount: "Base amount",
+  saveFieldExchangeRate: "Exchange rate",
+  saveFieldCurrency: "Currency",
+  saveFieldMethod: "Method",
+  saveFieldTabReference: "Tab reference",
+  saveFieldTitle: "Title",
+  saveFieldBody: "Body",
+  saveFieldQuestion: "Question",
+  saveFieldAnswer: "Answer",
+  saveFieldMedia: "Image or video",
+  saveFieldCaption: "Caption",
+  saveFieldAlt: "Alternative text",
+  saveFieldVisible: "Visible",
+  saveFieldKey: "Key",
+  saveFieldGuestName: "Guest name",
+  saveFieldGuestEmail: "Guest email",
+  saveFieldGuestPhone: "Guest phone",
+  saveFieldCountry: "Country",
+  saveFieldArrivalTime: "Arrival time",
+  saveFieldRequests: "Special requests",
+  saveFieldAssignee: "Assignee",
+  saveFieldReservation: "Reservation",
+  saveFieldPaymentRecord: "Payment",
+  saveFieldRefund: "Refund",
+  saveFieldFile: "File",
+  saveErrorGatewayOnly:
+    "online-gateway payments can only be recorded by the payment provider. Record a cash, card-terminal, or bank-transfer payment instead.",
+  saveErrorApiDisabled:
+    "the independent dashboard API is disabled in this build, so the server was not contacted. Enable the independent API before saving.",
+  saveErrorGalleryUrlInvalid:
+    "enter an HTTPS image or video URL, or upload a file. Relative and placeholder URLs cannot be saved.",
+  saveErrorReservationPatchUnsupported:
+    "this reservation field cannot be changed through the dashboard save path. Refresh the reservation and use its status, room, assignee, notes, guest-details, or reschedule controls.",
+  saveErrorMediaBackend:
+    "the media upload backend is not configured. Configure storage before uploading this file.",
+  saveErrorInvalidId:
+    "the selected record ID is invalid. Refresh the page and choose the record again.",
+  saveErrorInvalidFilter:
+    "the selected filter value is invalid. Refresh the page and choose a listed filter.",
+  saveErrorPaymentHasRefunds:
+    "this payment already has refunds, so its status cannot be changed. Record a correcting refund instead.",
+  saveErrorRefundNotCompleted:
+    "the refund is not completed yet, so this status cannot be used. Complete the refund first.",
+  saveErrorExternalReferenceReserved:
+    "this external payment reference is reserved for a verified Tab payment. Use the Tab verification form or a different reference.",
+  saveErrorInvalidPaymentStatus:
+    "this payment status is not accepted. Refresh the payments and choose a listed status.",
+  saveErrorInvalidRoleRevoke:
+    "this role cannot be revoked from this account. Refresh the users list and check the account roles.",
+  saveErrorInvalidGuestDetails:
+    "a guest-detail value is invalid. Check the guest name, email, phone, country, arrival time, and requests.",
+  saveErrorInvalidReschedule:
+    "the new stay dates are invalid. Choose a check-out date after check-in and preview the price again.",
+  saveErrorInvalidTabPayment:
+    "a Tab verification value is invalid. Check the reference, amount, base amount, currency, and all confirmation boxes.",
+  saveErrorInvalidFlush:
+    "the email queue flush request was rejected. Refresh the email log and try Send now once.",
+  saveErrorServerInsert:
+    "the server could not create this record. Refresh the page to check whether it was created before trying again.",
+  saveErrorCaptcha:
+    "the security check failed or expired. Complete the security check again, then save.",
+  saveFieldCapacity: "Capacity",
+  saveFieldInventory: "Inventory",
+  saveFieldBaseRate: "Base rate",
+  saveFieldType: "Type",
+  saveFieldCheckIn: "Check-in",
+  saveFieldCheckOut: "Check-out",
+  saveFieldAdults: "Adults",
+  saveFieldChildren: "Children",
+  saveFieldRooms: "Rooms",
+  saveFieldAssigneeId: "Assignee",
+  saveFieldOriginalPayment: "Original payment",
+  saveFieldExternalReference: "External reference",
+  saveFieldId: "Record",
+  saveFieldFilter: "Filter",
+  editCategory: "Edit room type",
+  editRoom: "Edit room",
+  editRatePlan: "Edit rate plan",
+  activate: "Activate",
+  deactivate: "Deactivate",
+  deleteBlock: "Delete closed dates",
+  showItem: "Show item",
+  hideItem: "Hide item",
+  saveErrorBaseRate:
+    "the EGP display rate must be above zero because other currencies are calculated from it. Enter 1 or another positive rate.",
 };

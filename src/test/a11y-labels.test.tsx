@@ -198,15 +198,17 @@ describe("accessible names for form fields", () => {
     const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
     expect(rooms).toContain('id="room-error"');
     expect(rooms).toContain('document.getElementById("room-error")?.focus()');
-    // Missing EN name and invalid numbers both route through fail();
-    // only fail() and the success path set the error text directly.
-    expect(rooms.match(/fail\(/g)).toHaveLength(3);
-    expect(rooms.match(/setError\(/g)).toHaveLength(2);
+    // Field refusals render under their inputs; fail() remains only
+    // for a refusal with no known field, and still moves focus.
+    expect(rooms).toContain("setFieldErrors(local)");
+    expect(rooms).toContain("setFieldErrors(result.error.fieldErrors)");
+    expect(rooms.match(/fail\(/g)).toHaveLength(1);
     const reservations = readFileSync("src/routes/_authenticated/admin.reservations.tsx", "utf8");
     expect(reservations).toContain('id="reschedule-error"');
     expect(reservations).toContain('document.getElementById("reschedule-error")?.focus()');
-    // Sold-out preview and server failure both route through
-    // failReschedule().
-    expect(reservations.match(/failReschedule\(rc\(/g)).toHaveLength(2);
+    // Sold-out preview and the exact server refusal both route
+    // through failReschedule().
+    expect(reservations.match(/failReschedule\(/g)).toHaveLength(2);
+    expect(reservations).toContain("localizedSaveError(error, lang");
   });
 });

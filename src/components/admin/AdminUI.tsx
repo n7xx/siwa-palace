@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { formatNumber, isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
@@ -166,6 +166,16 @@ export function AdminDataGate({
   );
 }
 
+/** Exact save refusal rendered under the field it blames. */
+export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-xs leading-5 text-destructive">
+      {message}
+    </p>
+  );
+}
+
 /**
  * Edits owner text for every website language. Writing in one language and leaving the box
  * fills the empty languages automatically; the button re-translates all others from the shown one.
@@ -175,16 +185,31 @@ export function LocalizedField({
   value,
   onChange,
   multiline = false,
+  error,
+  errorLang,
 }: {
   label: string;
   value: Record<Lang, string>;
   onChange: (v: Record<Lang, string>) => void;
   multiline?: boolean;
+  /** Exact save refusal for this field, shown under the input. */
+  error?: string | undefined;
+  /** Language tab the refusal blames; the field switches to it and focuses. */
+  errorLang?: SiteLang | undefined;
 }) {
   const { lang } = useI18n();
   const d = useDashboardCopy();
   const fieldId = useId();
+  const errorId = `${fieldId}-error`;
   const [edit, setEdit] = useState<SiteLang>(lang);
+  // A duplicate-name refusal names its language (name.ar): open that
+  // tab and put focus in the exact input that must change.
+  useEffect(() => {
+    if (!error) return;
+    if (errorLang) setEdit(errorLang);
+    const timer = setTimeout(() => document.getElementById(fieldId)?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, [error, errorLang, fieldId]);
   const [status, setStatus] = useState<{ kind: "busy" | "done" | "error"; text: string } | null>(
     null,
   );
@@ -229,6 +254,8 @@ export function LocalizedField({
     // edited after switching language tabs, so the accessible name
     // carries both; the label element still focuses the field.
     "aria-label": `${label} (${languageName(edit)})`,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
     dir,
     className: inputCls,
     value: rec[edit] ?? "",
@@ -293,6 +320,7 @@ export function LocalizedField({
       ) : (
         <input {...fieldProps} />
       )}
+      <FieldError id={errorId} message={error} />
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
           {d("translateNote")}
@@ -350,9 +378,11 @@ export function Toast({ message }: { message: string }) {
 
 export function useToast() {
   const [msg, setMsg] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = (m: string) => {
+    if (timer.current) clearTimeout(timer.current);
     setMsg(m);
-    setTimeout(() => setMsg(""), 2500);
+    timer.current = setTimeout(() => setMsg(""), 2500);
   };
   return { msg, show };
 }

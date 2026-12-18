@@ -354,15 +354,21 @@ const RESOURCES: Resource[] = [
   },
 ];
 
-function pgErrorStatus(error: unknown): { status: number; code: string } | null {
+function pgErrorStatus(
+  error: unknown,
+): { status: number; code: string; fields?: { path: string; code: string }[] } | null {
   const code = (error as { code?: string }).code;
   const message = (error as Error).message ?? "";
   const constraint = (error as { constraint?: string }).constraint ?? "";
   if (code === "23505" && constraint.includes("physical_rooms_label")) {
-    return { status: 409, code: "duplicate_room_label" };
+    return { status: 409, code: "duplicate_room_label", fields: fieldDetail("label", "duplicate") };
   }
   if (code === "23505" && constraint.includes("room_categories_name")) {
-    return { status: 409, code: "duplicate_category_name" };
+    return {
+      status: 409,
+      code: "duplicate_category_name",
+      fields: fieldDetail("name.en", "duplicate"),
+    };
   }
   if (code === "23505") return { status: 409, code: "conflict_unique" };
   if (code === "23503" || code === "23001") return { status: 409, code: "conflict_reference" };
@@ -547,7 +553,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         return reply.code(201).send({ item });
       } catch (error) {
         const mapped = pgErrorStatus(error);
-        if (mapped) return deny(reply, mapped.status, mapped.code);
+        if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
         throw error;
       }
     });
@@ -634,7 +640,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         return { item };
       } catch (error) {
         const mapped = pgErrorStatus(error);
-        if (mapped) return deny(reply, mapped.status, mapped.code);
+        if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
         throw error;
       }
     });
@@ -658,7 +664,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         return reply.code(204).send();
       } catch (error) {
         const mapped = pgErrorStatus(error);
-        if (mapped) return deny(reply, mapped.status, mapped.code);
+        if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
         throw error;
       }
     });
@@ -689,7 +695,13 @@ const bookingSettingsSchema = z
 
 const siteSettingsSchema = z
   .object({
-    displayRates: z.record(z.string().max(8), z.number().positive()).optional(),
+    displayRates: z
+      .record(z.string().max(8), z.number().nonnegative())
+      .refine(
+        (rates) => rates.EGP === undefined || rates.EGP > 0,
+        "EGP display rate must be positive",
+      )
+      .optional(),
     depositPercent: z.number().min(0).max(100).optional(),
     childrenEnabled: z.boolean().optional(),
     maxOccupancyPerRoom: z.number().int().min(1).max(20).optional(),
@@ -809,7 +821,7 @@ function registerSettingsRoutes(app: FastifyInstance, ctx: RouteContext): void {
         return { item };
       } catch (error) {
         const mapped = pgErrorStatus(error);
-        if (mapped) return deny(reply, mapped.status, mapped.code);
+        if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
         throw error;
       }
     });
@@ -1198,7 +1210,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       const mapped = pgErrorStatus(error);
-      if (mapped) return deny(reply, mapped.status, mapped.code);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
       throw error;
     } finally {
       client.release();
@@ -1349,7 +1361,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       return { item: updated.rows[0] };
     } catch (error) {
       const mapped = pgErrorStatus(error);
-      if (mapped) return deny(reply, mapped.status, mapped.code);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
       throw error;
     }
   });

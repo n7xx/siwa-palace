@@ -19,8 +19,15 @@ export function defaultSiteSettings(): Settings {
 
 /** Turns database refusals into short, translatable reasons. */
 export function backendErrorKey(error: unknown): string {
+  if (error && typeof error === "object") {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code) return code;
+  }
   const m = error instanceof Error ? error.message : String(error);
   for (const k of [
+    "duplicate_category_name",
+    "duplicate_room_label",
+    "inventory_block_overlap",
     "invalid_status_transition",
     "refund_exceeds_payment",
     "invalid_refund_source",
@@ -39,5 +46,5 @@ export function backendErrorKey(error: unknown): string {
     "row-level security",
   ])
     if (m.includes(k)) return k;
-  return "unknown";
+  return /^[a-z][a-z0-9_]+$/.test(m) ? m : "unknown";
 }
