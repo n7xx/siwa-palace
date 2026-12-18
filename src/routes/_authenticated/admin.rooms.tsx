@@ -439,10 +439,11 @@ function AdminRooms() {
 
       {editing && (
         <Modal
-          title={isNew ? t("admin.newRoom") : `${t("common.edit")} ${editing.id}`}
+          title={isNew ? t("admin.newRoom") : `${t("common.edit")} ${roomName(editing)}`}
+          subtitle={isNew ? undefined : editing.id}
           onClose={() => setEditing(null)}
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             <LocalizedField
               label={t("admin.roomName")}
               value={editing.name}
@@ -454,11 +455,11 @@ function AdminRooms() {
               value={editing.description}
               onChange={(v) => setEditing({ ...editing, description: v })}
             />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <label className="text-sm">
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card/40 p-3 min-[480px]:grid-cols-2 sm:p-4 lg:grid-cols-4">
+              <label className="block min-w-0 text-sm font-medium">
                 {t("admin.category")}
                 <select
-                  className={inputCls}
+                  className={`${inputCls} mt-1.5`}
                   value={editing.category}
                   onChange={(e) =>
                     setEditing({ ...editing, category: e.target.value as RoomCategory })
@@ -469,43 +470,43 @@ function AdminRooms() {
                   <option value="triple">{t("rooms.triple")}</option>
                 </select>
               </label>
-              <label className="text-sm">
+              <label className="block min-w-0 text-sm font-medium">
                 {t("admin.capacity")}
                 <input
                   type="number"
                   min={1}
-                  className={inputCls}
+                  className={`${inputCls} mt-1.5`}
                   value={editing.capacity}
                   onChange={(e) => setEditing({ ...editing, capacity: Number(e.target.value) })}
                 />
               </label>
-              <label className="text-sm">
+              <label className="block min-w-0 text-sm font-medium">
                 {t("admin.inventory")}
                 <input
                   type="number"
                   min={0}
-                  className={inputCls}
+                  className={`${inputCls} mt-1.5`}
                   value={editing.inventory}
                   onChange={(e) => setEditing({ ...editing, inventory: Number(e.target.value) })}
                 />
               </label>
-              <label className="text-sm">
+              <label className="block min-w-0 text-sm font-medium">
                 {t("admin.baseRate")} (EGP)
                 <input
                   type="number"
                   min={0}
                   step="0.01"
                   inputMode="decimal"
-                  className={inputCls}
+                  className={`${inputCls} mt-1.5`}
                   value={editing.baseRateEGP}
                   onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
                 />
               </label>
             </div>
-            <label className="block text-sm">
+            <label className="block rounded-xl border border-border bg-card/40 p-3 text-sm font-medium sm:p-4">
               {t("room.amenities")} ({ui("comma separated")})
               <input
-                className={inputCls}
+                className={`${inputCls} mt-2`}
                 value={editing.amenities.join(", ")}
                 onChange={(e) =>
                   setEditing({
@@ -518,27 +519,28 @@ function AdminRooms() {
                 }
               />
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
               <input
                 type="checkbox"
+                className="size-4 shrink-0 accent-primary"
                 checked={editing.active}
                 onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
               />
               {t("admin.active")}
             </label>
 
-            <div>
-              <p className="text-sm font-medium">{ui("Images")}</p>
-              <div className="mt-2 space-y-2">
+            <div className="rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+              <p className="text-sm font-semibold">{ui("Images")}</p>
+              <div className="mt-3 space-y-3">
                 {editing.images.map((im, i) => (
-                  <div key={im.id} className="flex items-center gap-2">
+                  <div key={im.id} className="flex flex-wrap items-center gap-2">
                     <input
                       type="url"
                       inputMode="url"
                       autoComplete="off"
                       spellCheck={false}
                       maxLength={2048}
-                      className={inputCls}
+                      className={`${inputCls} min-w-0 flex-1 basis-56`}
                       aria-label={`${t("admin.imageUrl")} ${i + 1}`}
                       placeholder={t("admin.imageUrl")}
                       value={im.url}
@@ -626,7 +628,7 @@ function AdminRooms() {
                 {error}
               </p>
             )}
-            <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <div className="sticky -bottom-4 z-10 -mx-4 flex flex-wrap justify-end gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-bottom-6 sm:-mx-6 sm:px-6">
               <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>
                 {t("common.cancel")}
               </Button>

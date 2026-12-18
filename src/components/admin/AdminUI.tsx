@@ -26,14 +26,15 @@ export const btnDanger =
 
 export function Modal({
   title,
+  subtitle,
   onClose,
   children,
 }: {
   title: string;
+  subtitle?: string | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
   return (
     <Dialog
       open
@@ -43,12 +44,22 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="admin-shell max-h-[90svh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto p-0"
+        className="admin-shell max-h-[92svh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto p-0 sm:w-[calc(100%-2rem)]"
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <DialogTitle className="pe-8 text-xl font-semibold">{title}</DialogTitle>
+        <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-4 pe-14 backdrop-blur sm:px-6">
+          <DialogTitle className="break-words text-lg font-semibold leading-7 sm:text-xl">
+            {title}
+          </DialogTitle>
+          {subtitle && (
+            <p
+              dir="ltr"
+              className="mt-0.5 truncate text-start font-mono text-xs text-muted-foreground"
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </DialogContent>
     </Dialog>
   );
@@ -232,58 +243,67 @@ export function LocalizedField({
       onChange({ ...value, [edit]: e.target.value } as Record<Lang, string>),
   };
   return (
-    <div>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={fieldId} className="text-sm font-medium">
+    <section className="min-w-0 rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+      <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <label htmlFor={fieldId} className="text-sm font-semibold">
           {label}
         </label>
-        <div
-          className="flex flex-wrap items-center gap-1"
-          role="group"
-          aria-label={languageName(edit)}
-        >
-          {LANGUAGES.map((l) => (
-            <Button
-              variant="ghost"
-              type="button"
-              key={l.code}
-              aria-pressed={edit === l.code}
-              onClick={() => setEdit(l.code)}
-              className={`h-auto rounded-sm px-1.5 py-0.5 text-[11px] uppercase ${edit === l.code ? "bg-primary text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
-              title={languageName(l.code)}
-            >
-              {languageName(l.code)}
-              {missing.includes(l.code) ? "!" : ""}
-            </Button>
-          ))}
-          <select
-            aria-label={d("moreLanguages")}
-            value={isExtraLang(edit) ? edit : ""}
-            onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
-            className={`min-h-7 rounded-sm border border-input px-1.5 text-[11px] ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
-          >
-            <option value="">
-              {d("moreLanguages")} ({formatNumber(lang, extras.length)})
-            </option>
-            {extras.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-                {missing.includes(l.code) ? " !" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+          {languageName(edit)}
+        </span>
       </div>
-      {multiline ? <textarea rows={3} {...fieldProps} /> : <input {...fieldProps} />}
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-foreground">{d("translateNote")}</p>
+      <div
+        className="-mx-1 mb-3 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]"
+        role="group"
+        aria-label={languageName(edit)}
+      >
+        {LANGUAGES.map((l) => (
+          <Button
+            variant="ghost"
+            type="button"
+            key={l.code}
+            aria-pressed={edit === l.code}
+            onClick={() => setEdit(l.code)}
+            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
+            title={languageName(l.code)}
+          >
+            {languageName(l.code)}
+            {missing.includes(l.code) ? " !" : ""}
+          </Button>
+        ))}
+        <select
+          aria-label={d("moreLanguages")}
+          value={isExtraLang(edit) ? edit : ""}
+          onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
+          className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
+        >
+          <option value="">
+            {d("moreLanguages")} ({formatNumber(lang, extras.length)})
+          </option>
+          {extras.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.label}
+              {missing.includes(l.code) ? " !" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+      {multiline ? (
+        <textarea rows={4} {...fieldProps} className={`${inputCls} min-h-28 resize-y leading-6`} />
+      ) : (
+        <input {...fieldProps} />
+      )}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
+          {d("translateNote")}
+        </p>
         <Button
           type="button"
           variant="outline"
           size="sm"
           disabled={status?.kind === "busy" || !rec[edit]?.trim()}
           onClick={() => void run(edit, true)}
-          className="h-auto min-h-8 gap-1.5 whitespace-normal px-2.5 py-1 text-xs"
+          className="min-h-9 shrink-0 gap-1.5 self-start whitespace-nowrap px-3 py-1.5 text-xs sm:self-auto"
         >
           {status?.kind === "busy" ? (
             <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
@@ -293,22 +313,26 @@ export function LocalizedField({
           {d("autoTranslate")}
         </Button>
       </div>
-      {status && (
-        <p
-          role={status.kind === "error" ? "alert" : "status"}
-          className={`mt-1 text-[11px] ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
-        >
-          {status.text}
-        </p>
+      {(status !== null || missing.length > 0) && (
+        <div className="mt-3 space-y-1 rounded-lg bg-background/70 px-3 py-2">
+          {status && (
+            <p
+              role={status.kind === "error" ? "alert" : "status"}
+              className={`text-xs leading-5 ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {status.text}
+            </p>
+          )}
+          {missing.length > 0 && status?.kind !== "busy" && (
+            <p className="break-words text-xs leading-5 text-destructive">
+              {d("stillEmpty")} {dashboardCount(lang, missing.length, "languagesCount")}:{" "}
+              {missing.slice(0, 6).map(languageName).join(", ")}
+              {missing.length > 6 ? "…" : ""}
+            </p>
+          )}
+        </div>
       )}
-      {missing.length > 0 && status?.kind !== "busy" && (
-        <p className="mt-1 text-[11px] text-destructive">
-          {d("stillEmpty")} {dashboardCount(lang, missing.length, "languagesCount")}:{" "}
-          {missing.slice(0, 6).map(languageName).join(", ")}
-          {missing.length > 6 ? "…" : ""}
-        </p>
-      )}
-    </div>
+    </section>
   );
 }
 
