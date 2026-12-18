@@ -352,7 +352,7 @@ export const siteData = {
   "footer.follow": "تابعنا",
   "footer.owner": "دخول المالك",
   "footer.rights": "جميع الحقوق محفوظة.",
-  "footer.developedBy": "تطوير",
+  "footer.developedBy": "صُنع بكل حب وشغف بواسطة",
   "common.language": "اللغة",
   "common.currency": "العملة",
   "nf.title": "الصفحة غير موجودة",

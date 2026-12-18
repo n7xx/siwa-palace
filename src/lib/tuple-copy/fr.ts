@@ -364,7 +364,7 @@ export const siteData = {
   "footer.follow": "Suivre",
   "footer.owner": "Espace propriétaire",
   "footer.rights": "Tous droits réservés.",
-  "footer.developedBy": "Développé par",
+  "footer.developedBy": "Conçu avec amour et passion par",
   "common.language": "Langue",
   "common.currency": "Devise",
   "nf.title": "Page introuvable",

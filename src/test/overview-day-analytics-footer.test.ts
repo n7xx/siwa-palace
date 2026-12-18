@@ -5,6 +5,7 @@ import type { Reservation } from "@/lib/booking/types";
 import { dashboardCopyFor } from "@/lib/dashboard-copy";
 import { copyFor } from "@/lib/site-copy";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
+import { EXTRA_LANGUAGES } from "@/lib/locales";
 
 beforeAll(async () => {
   await loadAllTupleCopy();
@@ -93,19 +94,29 @@ describe("overview bookings by day", () => {
   });
 });
 
-describe("footer developed by 4 Creative", () => {
-  it("localizes the developed by label in all seven site languages", () => {
+describe("footer crafted with love by 4 Creative", () => {
+  it("localizes the crafted-with-love phrase in all site languages", () => {
     for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"] as const) {
-      expect(copyFor(lang, "footer.developedBy").length).toBeGreaterThan(2);
+      expect(copyFor(lang, "footer.developedBy").length).toBeGreaterThan(10);
     }
-    expect(copyFor("en", "footer.developedBy")).toBe("Developed by");
+    expect(copyFor("en", "footer.developedBy")).toBe("Crafted with love and passion by");
+    expect(copyFor("ar", "footer.developedBy")).toBe("صُنع بكل حب وشغف بواسطة");
+    for (const { code } of EXTRA_LANGUAGES) {
+      const dict = JSON.parse(readFileSync(`src/lib/locales/${code}.json`, "utf8")) as Record<
+        string,
+        string
+      >;
+      expect(dict["Crafted with love and passion by"]?.length).toBeGreaterThan(5);
+    }
   });
 
-  it("links the transparent logo to the 4 Creative Facebook page", () => {
+  it("links the transparent logo to the 4 Creative Facebook page without a Facebook icon", () => {
     const chrome = readFileSync("src/components/SiteChrome.tsx", "utf8");
     expect(chrome).toContain("https://www.facebook.com/4crevtive");
     expect(chrome).toContain('alt="4 Creative"');
     expect(chrome).toContain("4-creative-logo.png");
+    const credit = chrome.slice(chrome.indexOf("https://www.facebook.com/4crevtive"));
+    expect(credit.slice(0, credit.indexOf("</a>"))).not.toContain("<Facebook");
     const logo = readFileSync("src/assets/4-creative-logo.png");
     // PNG colour type 6 (RGBA): the cutout keeps a real alpha channel.
     expect(logo[25]).toBe(6);

@@ -360,7 +360,7 @@ export const siteData = {
   "footer.follow": "Seguici",
   "footer.owner": "Area proprietario",
   "footer.rights": "Tutti i diritti riservati.",
-  "footer.developedBy": "Sviluppato da",
+  "footer.developedBy": "Creato con amore e passione da",
   "common.language": "Lingua",
   "common.currency": "Valuta",
   "nf.title": "Pagina non trovata",
