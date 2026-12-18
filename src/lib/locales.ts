@@ -91,7 +91,7 @@ export function localize(lang: SiteLang, lookup: (base: Lang) => string, fallbac
 }
 
 const INTL: Record<Lang, string> = {
-  ar: "ar-EG",
+  ar: "ar-EG-u-nu-latn",
   en: "en-US",
   fr: "fr-FR",
   de: "de-DE",

@@ -1,5 +1,7 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useOpsCopy } from "@/lib/ops-copy";
+import { formatDate } from "@/lib/currency";
+import { formatNumber } from "@/lib/locales";
 import type { SeasonalRate } from "@/lib/booking/types";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
@@ -90,7 +92,7 @@ function RatesPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{bc("adm.rates.title")}</h1>
         <Button
@@ -117,13 +119,15 @@ function RatesPage() {
         </Button>
       </div>
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 xl:grid-cols-2">
         {data.ratePlans.map((p) => {
           const c = data.categories.find((x) => x.id === p.categoryId);
           return (
-            <li key={p.id} className="rounded-md border border-border bg-card p-4">
+            <li key={p.id} className="admin-card min-w-0 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{pickAdminName(p.name, lang)}</p>
+                <p className="min-w-0 font-medium leading-6">
+                  <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
+                </p>
                 <div className="flex gap-2">
                   <Button
                     variant="ghost"
@@ -146,25 +150,59 @@ function RatesPage() {
                   </Button>
                 </div>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {c ? pickAdminName(c.name, lang) : "—"} · {price(p.nightlyRateMinor)} /{" "}
-                {bc("bk.results.perNight")} ·{" "}
-                {bc(p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable")} ·{" "}
-                {bc(
-                  p.payment === "pay_at_property"
-                    ? "bk.rate.payAtProperty"
-                    : p.payment === "deposit"
-                      ? "bk.rate.deposit"
-                      : "bk.rate.fullPrepay",
-                )}
-                {p.payment === "deposit" ? ` ${p.depositPercent}%` : ""}
-                {` · ${o("minNights")} ${p.minNights ?? 1} · ${o("maxNights")} ${p.maxNights ?? 60}`}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
+                <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                  <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
+                </span>
+                <span className="font-medium text-foreground">
+                  <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
+                  <span className="font-normal text-muted-foreground">
+                    / {bc("bk.results.perNight")}
+                  </span>
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {bc(p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable")}
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {bc(
+                    p.payment === "pay_at_property"
+                      ? "bk.rate.payAtProperty"
+                      : p.payment === "deposit"
+                        ? "bk.rate.deposit"
+                        : "bk.rate.fullPrepay",
+                  )}
+                  {p.payment === "deposit" ? (
+                    <>
+                      {" "}
+                      <bdi className="tabular-nums">{formatNumber(lang, p.depositPercent)}%</bdi>
+                    </>
+                  ) : null}
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {o("minNights")}{" "}
+                  <bdi className="tabular-nums">{formatNumber(lang, p.minNights ?? 1)}</bdi>
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {o("maxNights")}{" "}
+                  <bdi className="tabular-nums">{formatNumber(lang, p.maxNights ?? 60)}</bdi>
+                </span>
+              </div>
               {(p.seasonalRates ?? []).length > 0 && (
                 <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                   {(p.seasonalRates ?? []).map((x) => (
-                    <li key={x.start}>
-                      {o("seasons")}: {x.start} → {x.end} · {price(x.nightlyRateMinor)}
+                    <li key={x.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span>{o("seasons")}:</span>
+                      <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
+                      <span aria-hidden className="inline-block rtl:rotate-180">
+                        →
+                      </span>
+                      <bdi className="tabular-nums">{formatDate(x.end, lang)}</bdi>
+                      <span aria-hidden>·</span>
+                      <bdi className="tabular-nums">{price(x.nightlyRateMinor)}</bdi>
                     </li>
                   ))}
                 </ul>
@@ -173,14 +211,14 @@ function RatesPage() {
           );
         })}
       </ul>
-      <p className="mt-3 text-xs text-muted-foreground">
+      <p className="text-xs leading-5 text-muted-foreground">
         {bc("bk.review.devNote")} {ui("Existing reservations keep their original price snapshot.")}
       </p>
 
-      <section className="mt-10 max-w-lg">
+      <section className="admin-card p-4 sm:p-5">
         <h2 className="font-display text-xl">{bc("adm.rates.settings")}</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className="text-sm">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.tax")}
             <input
               type="number"
@@ -188,75 +226,82 @@ function RatesPage() {
               max={100}
               step="0.01"
               inputMode="decimal"
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.fee")}
             <input
               type="number"
               min={0}
               step="0.01"
               inputMode="decimal"
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.serviceFeeMinor / 100}
               onChange={(e) =>
                 setS({ ...s, serviceFeeMinor: Math.round(Number(e.target.value) * 100) })
               }
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
+            {ui("Check-in")}
+            <input
+              type="time"
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
+              value={s.checkInTime}
+              onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
+            />
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            {ui("Check-out")}
+            <input
+              type="time"
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
+              value={s.checkOutTime}
+              onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
+            />
+          </label>
+          <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.hold")}
             <input
               type="number"
               min={1}
               max={1440}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.holdMinutes}
               onChange={(e) => setS({ ...s, holdMinutes: Number(e.target.value) })}
             />
           </label>
-          <label className="text-sm">
-            {ui("Check-in")}
-            <input
-              type="time"
-              className={inputCls}
-              value={s.checkInTime}
-              onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
-            />
-          </label>
-          <label className="text-sm">
-            {ui("Check-out")}
-            <input
-              type="time"
-              className={inputCls}
-              value={s.checkOutTime}
-              onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
-            />
-          </label>
-          <label className="text-sm">
-            {ui("Email")}
-            <input
-              type="email"
-              autoComplete="off"
-              maxLength={254}
-              className={inputCls}
-              value={s.contactEmail}
-              onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
-            />
-          </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {ui("Phone")}
             <input
               type="tel"
               inputMode="tel"
               autoComplete="off"
               maxLength={40}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
+            />
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            {ui("Email")}
+            <input
+              type="email"
+              autoComplete="off"
+              maxLength={254}
+              dir="ltr"
+              className={inputCls + " text-left"}
+              value={s.contactEmail}
+              onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
             />
           </label>
         </div>
@@ -266,7 +311,7 @@ function RatesPage() {
           disabled={busy}
           onClick={() => void saveSettings()}
         >
-          {bc("adm.rates.saved").replace(".", "")}
+          {ui("Save")}
         </Button>
       </section>
 
@@ -356,38 +401,41 @@ function PlanModal({
             step="0.01"
             inputMode="decimal"
             required
-            className={inputCls}
+            dir="ltr"
+            className={inputCls + " text-left tabular-nums"}
             value={egp}
             onChange={(e) => setEgp(e.target.value)}
           />
         </label>
         {!(base > 0) && <p className="text-xs text-muted-foreground">{o("priceRequired")}</p>}
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm">
             {o("minNights")}
             <input
               type="number"
               min={1}
               max={60}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={min}
               onChange={(e) => setP({ ...p, minNights: Number(e.target.value) })}
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {o("maxNights")}
             <input
               type="number"
               min={1}
               max={60}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={max}
               onChange={(e) => setP({ ...p, maxNights: Number(e.target.value) })}
             />
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.cancellation")}
             <select
               className={inputCls}
@@ -400,7 +448,7 @@ function PlanModal({
               <option value="non_refundable">{bc("bk.rate.nonRefundable")}</option>
             </select>
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.payment")}
             <select
               className={inputCls}
@@ -422,7 +470,8 @@ function PlanModal({
               max={100}
               step="0.01"
               inputMode="decimal"
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={p.depositPercent}
               onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
             />
@@ -432,12 +481,16 @@ function PlanModal({
           <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
           <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>
           {seasons.map((x, i) => (
-            <div key={i} className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+            <div
+              key={i}
+              className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end"
+            >
               <label className="text-xs">
                 {o("from")}
                 <input
                   type="date"
-                  className={inputCls}
+                  dir="ltr"
+                  className={inputCls + " text-left tabular-nums"}
                   value={x.start}
                   onChange={(e) =>
                     setSeasons(
@@ -450,7 +503,8 @@ function PlanModal({
                 {o("until")}
                 <input
                   type="date"
-                  className={inputCls}
+                  dir="ltr"
+                  className={inputCls + " text-left tabular-nums"}
                   value={x.end}
                   min={x.start}
                   onChange={(e) =>
@@ -465,7 +519,8 @@ function PlanModal({
                   min={0.01}
                   step="0.01"
                   inputMode="decimal"
-                  className={inputCls}
+                  dir="ltr"
+                  className={inputCls + " text-left tabular-nums"}
                   value={x.egp}
                   onChange={(e) =>
                     setSeasons(seasons.map((y, j) => (j === i ? { ...y, egp: e.target.value } : y)))

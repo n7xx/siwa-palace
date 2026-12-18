@@ -4,7 +4,7 @@ import { intlLocale, isExtraLang, type SiteLang } from "./locales";
 export const CURRENCIES: Currency[] = ["EGP", "USD", "EUR", "GBP"];
 
 const localeMap: Record<Lang, string> = {
-  ar: "ar-EG",
+  ar: "ar-EG-u-nu-latn",
   en: "en-GB",
   fr: "fr-FR",
   de: "de-DE",
