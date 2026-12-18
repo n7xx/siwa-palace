@@ -47,7 +47,17 @@ export const Route = createFileRoute("/")({
         "Current rooms, prices, availability and reservation information for Siwa Palace in Siwa Oasis.",
       ),
     ],
-    links: [...canonicalMetadata("/").links, { rel: "preload", as: "image", href: DEST.hero.src, imageSrcSet: DEST.hero.srcSet, imageSizes: "100vw", fetchPriority: "high" }],
+    links: [
+      ...canonicalMetadata("/").links,
+      {
+        rel: "preload",
+        as: "image",
+        href: DEST.hero.src,
+        imageSrcSet: DEST.hero.srcSet,
+        imageSizes: "100vw",
+        fetchPriority: "high",
+      },
+    ],
     scripts: [lodgingJsonLd()],
   }),
   component: HomePage,
