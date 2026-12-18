@@ -107,35 +107,40 @@ export function LanguagePickerDialog({
           <span className="max-w-24 truncate">{current.label}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[88svh] max-w-5xl overflow-y-auto siwa-scrollbar">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pe-16 text-start sm:px-6 sm:pe-16">
           <DialogTitle className="flex items-center gap-2 font-display text-2xl">
             <Globe className="size-5 text-copper" aria-hidden />
             {c("common.language")}
           </DialogTitle>
         </DialogHeader>
-        <section aria-label={ui("Suggested")}>
-          <h3 className="mb-2 text-sm font-semibold">{ui("Suggested")}</h3>
-          <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
-            {SUGGESTED.map((code) => {
-              const l = ALL_LANGUAGES.find((x) => x.code === code);
-              return l ? (
-                <LanguageOption key={code} {...l} active={lang === code} onPick={pickLang} />
-              ) : null;
-            })}
-          </div>
-        </section>
-        <section aria-label={ui("All languages")} className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold">{ui("All languages")}</h3>
-          <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
-            {ALL_LANGUAGES.map((l) => (
-              <LanguageOption key={l.code} {...l} active={lang === l.code} onPick={pickLang} />
-            ))}
-          </div>
-        </section>
-        <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
-          {ui("Machine translation note")}
-        </p>
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable] sm:px-6"
+          tabIndex={0}
+        >
+          <section aria-label={ui("Suggested")}>
+            <h3 className="mb-2 text-sm font-semibold">{ui("Suggested")}</h3>
+            <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
+              {SUGGESTED.map((code) => {
+                const l = ALL_LANGUAGES.find((x) => x.code === code);
+                return l ? (
+                  <LanguageOption key={code} {...l} active={lang === code} onPick={pickLang} />
+                ) : null;
+              })}
+            </div>
+          </section>
+          <section aria-label={ui("All languages")} className="mt-4">
+            <h3 className="mb-2 text-sm font-semibold">{ui("All languages")}</h3>
+            <div className="grid grid-cols-2 gap-1 md:grid-cols-4">
+              {ALL_LANGUAGES.map((l) => (
+                <LanguageOption key={l.code} {...l} active={lang === l.code} onPick={pickLang} />
+              ))}
+            </div>
+          </section>
+          <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+            {ui("Machine translation note")}
+          </p>
+        </div>
       </DialogContent>
     </Dialog>
   );

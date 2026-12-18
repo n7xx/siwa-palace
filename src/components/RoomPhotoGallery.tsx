@@ -193,16 +193,23 @@ export function RoomPhotoGallery({
         </p>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[95vh] w-[calc(100%-1rem)] max-w-6xl overflow-y-auto p-4 pt-10 sm:p-6">
-          <DialogTitle className="font-display text-2xl">
-            {illustrative ? c("room.photoBadge") : c("room.photos")}
-          </DialogTitle>
-          <DialogDescription className={illustrative ? "text-xs" : "sr-only"}>
-            {illustrative ? c("room.photoNote") : c("room.photos")}
-          </DialogDescription>
-          {open && (
-            <PhotoSlider photos={photos} start={index} enlarged illustrative={illustrative} />
-          )}
+        <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+          <div className="shrink-0 border-b border-border px-4 py-4 pe-16 sm:px-6 sm:pe-16">
+            <DialogTitle className="font-display text-2xl">
+              {illustrative ? c("room.photoBadge") : c("room.photos")}
+            </DialogTitle>
+            <DialogDescription className={illustrative ? "text-xs" : "sr-only"}>
+              {illustrative ? c("room.photoNote") : c("room.photos")}
+            </DialogDescription>
+          </div>
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6"
+            tabIndex={0}
+          >
+            {open && (
+              <PhotoSlider photos={photos} start={index} enlarged illustrative={illustrative} />
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </>

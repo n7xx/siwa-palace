@@ -44,9 +44,9 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="admin-shell max-h-[92svh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto p-0 sm:w-[calc(100%-2rem)]"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
-        <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-4 py-4 pe-14 backdrop-blur sm:px-6">
+        <div className="z-10 shrink-0 border-b border-border bg-background px-4 py-4 pe-16 sm:px-6 sm:pe-16">
           <DialogTitle className="break-words text-lg font-semibold leading-7 sm:text-xl">
             {title}
           </DialogTitle>
@@ -59,7 +59,13 @@ export function Modal({
             </p>
           )}
         </div>
-        <div className="p-4 sm:p-6">{children}</div>
+        <div
+          className="admin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6"
+          tabIndex={0}
+          aria-label={title}
+        >
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -88,29 +94,31 @@ export function ConfirmDialog({
       <DialogContent
         role="alertdialog"
         aria-describedby={undefined}
-        className="admin-shell w-[calc(100%-2rem)] max-w-sm"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-sm gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
         <DialogTitle className="sr-only">{t("common.confirm")}</DialogTitle>
-        <p className="text-sm">{message}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            onClick={onCancel}
-            disabled={busy}
-            className={btnOutline}
-            autoFocus
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={onConfirm}
-            disabled={busy}
-            className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
-          >
-            {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
-            {t("common.confirm")}
-          </Button>
+        <div className="admin-scroll min-h-0 overflow-y-auto overscroll-contain p-6 pe-16">
+          <p className="text-sm">{message}</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button
+              variant="ghost"
+              onClick={onCancel}
+              disabled={busy}
+              className={btnOutline}
+              autoFocus
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={onConfirm}
+              disabled={busy}
+              className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
+            >
+              {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+              {t("common.confirm")}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
