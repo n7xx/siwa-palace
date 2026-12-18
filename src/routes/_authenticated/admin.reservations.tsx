@@ -46,8 +46,21 @@ import {
   StatCard,
   statusTone,
 } from "@/components/admin/DashboardUI";
-import { BellRing, CalendarDays, CheckCircle2, Download, Plus, Search, Wallet } from "lucide-react";
-import { apiListUsers, apiRescheduleAdminReservation } from "@/lib/api/contracts";
+import {
+  BellRing,
+  CalendarDays,
+  CheckCircle2,
+  Copy,
+  Download,
+  Plus,
+  Search,
+  Wallet,
+} from "lucide-react";
+import {
+  apiListUsers,
+  apiRescheduleAdminReservation,
+  apiVerifyTabPayment,
+} from "@/lib/api/contracts";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({
@@ -376,6 +389,12 @@ function ReservationDetail({
   const [newOut, setNewOut] = useState(res.checkOut);
   const [preview, setPreview] = useState<{ old: number; next: number } | null>(null);
   const [rsError, setRsError] = useState("");
+  const [tabReference, setTabReference] = useState("");
+  const [tabAmount, setTabAmount] = useState("");
+  const [tabBaseAmount, setTabBaseAmount] = useState("");
+  const [tabCurrency, setTabCurrency] = useState<"EGP" | "USD">("USD");
+  const [tabChecks, setTabChecks] = useState([false, false, false, false]);
+  const [tabError, setTabError] = useState("");
   useEffect(() => setNotes(res.notes), [res.id, res.notes]);
   useEffect(() => {
     setNewIn(res.checkIn);
@@ -425,6 +444,71 @@ function ReservationDetail({
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
   const rate = paymentCurrency === "EGP" ? 1 : site.settings.demoRates[paymentCurrency];
+  const tabDueMinor = res.price.depositMinor > 0 ? res.price.depositMinor : res.price.totalMinor;
+  const tabRemainingMinor = Math.max(0, tabDueMinor - financial.net);
+  const tabDescription =
+    `Siwa Palace ${res.reference} ${cat ? pick(cat.name, "en") || cat.id : ""} ${res.checkIn} to ${res.checkOut}`.trim();
+  const tabFields: Array<[string, string]> = [
+    ["Customer name", res.guest.name],
+    ["Customer email", res.guest.email],
+    ["Arrival date", res.checkIn],
+    ["End date", res.checkOut],
+    ["Description", tabDescription],
+    ["Amount due (EGP)", (tabRemainingMinor / 100).toFixed(2)],
+    ["Siwa reference", res.reference],
+    ["Payment deadline", res.paymentDueAt ?? "Set by moving to Awaiting payment"],
+  ];
+  const copyTabField = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      show(`${label} copied`);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = value;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+      show(`${label} copied`);
+    }
+  };
+  const verifyTabPayment = async (e: FormEvent) => {
+    e.preventDefault();
+    const amountMinor = Math.round(Number(tabAmount) * 100);
+    const baseAmountMinor =
+      tabCurrency === "EGP" ? amountMinor : Math.round(Number(tabBaseAmount) * 100);
+    if (
+      !tabReference.trim() ||
+      !Number.isSafeInteger(amountMinor) ||
+      amountMinor <= 0 ||
+      !Number.isSafeInteger(baseAmountMinor) ||
+      baseAmountMinor <= 0 ||
+      !tabChecks.every(Boolean)
+    ) {
+      setTabError("Complete the Tab reference, amounts, and every verification check.");
+      return;
+    }
+    setBusy(true);
+    setTabError("");
+    try {
+      await apiVerifyTabPayment(res.id, {
+        tabReference: tabReference.trim(),
+        amountMinor,
+        currency: tabCurrency,
+        baseAmountMinor,
+        exchangeRate: tabCurrency === "EGP" ? 1 : amountMinor / baseAmountMinor,
+        note: `Tab Advance Booking verified for ${res.reference}`,
+      });
+      await refresh();
+      show("Tab payment verified");
+    } catch {
+      setTabError(
+        "Tab payment was not recorded. Check the reference, amount, deadline, and reservation status.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async (fn: (r: Reservation) => Reservation, message: string) => {
     setBusy(true);
@@ -675,6 +759,139 @@ function ReservationDetail({
         </div>
       )}
 
+      {["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
+        <section className="mt-4 rounded-md border border-border p-3" aria-label="Tab Semi Auto">
+          <h3 className="text-sm font-semibold">Tab Semi Auto</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Create the Advance Booking Link manually in Tab, send it to the guest, then verify Paid
+            in the Tab dashboard before recording it here. Browser return or a screenshot is not
+            payment proof.
+          </p>
+          <p className="mt-2 text-sm">
+            Due now: <strong>{price(tabRemainingMinor)}</strong>
+            {res.paymentDueAt
+              ? ` · Deadline ${new Date(res.paymentDueAt).toLocaleString(lang)}`
+              : " · Move to Awaiting payment to set the 24 hour deadline"}
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {tabFields.map(([label, value]) => (
+              <div
+                key={label}
+                className="flex items-center justify-between gap-2 rounded border p-2"
+              >
+                <span className="min-w-0 text-xs">
+                  <span className="block text-muted-foreground">{label}</span>
+                  <span className="block truncate font-medium">{value}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={btnOutline}
+                  onClick={() => void copyTabField(label, value)}
+                  aria-label={`Copy ${label}`}
+                >
+                  <Copy size={14} />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-1 text-sm">
+            {[
+              "Tab dashboard shows Paid, not checked in",
+              "Guest and dates match this reservation",
+              "Amount and currency match the link sent",
+              "Description contains the Siwa reference",
+            ].map((label, index) => (
+              <label key={label} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={tabChecks[index]}
+                  onChange={(e) =>
+                    setTabChecks((checks) =>
+                      checks.map((checked, i) => (i === index ? e.target.checked : checked)),
+                    )
+                  }
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {role.isAdmin ? (
+            <form
+              onSubmit={(e) => void verifyTabPayment(e)}
+              className="mt-3 grid gap-2 sm:grid-cols-4 sm:items-end"
+            >
+              <label className="text-sm">
+                Tab reference
+                <input
+                  required
+                  maxLength={128}
+                  value={tabReference}
+                  onChange={(e) => setTabReference(e.target.value)}
+                  className={inputCls + " mt-1"}
+                />
+              </label>
+              <label className="text-sm">
+                Tab amount
+                <input
+                  required
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={tabAmount}
+                  onChange={(e) => setTabAmount(e.target.value)}
+                  className={inputCls + " mt-1"}
+                />
+              </label>
+              <label className="text-sm">
+                Currency
+                <select
+                  value={tabCurrency}
+                  onChange={(e) => setTabCurrency(e.target.value as "EGP" | "USD")}
+                  className={inputCls + " mt-1"}
+                >
+                  <option value="USD">USD</option>
+                  <option value="EGP">EGP</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                EGP equivalent
+                <input
+                  required={tabCurrency === "USD"}
+                  disabled={tabCurrency === "EGP"}
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={tabCurrency === "EGP" ? tabAmount : tabBaseAmount}
+                  onChange={(e) => setTabBaseAmount(e.target.value)}
+                  placeholder={(tabRemainingMinor / 100).toFixed(2)}
+                  className={inputCls + " mt-1"}
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={busy || !tabChecks.every(Boolean)}
+                className={btnPrimary + " sm:col-span-4"}
+              >
+                Verify Tab payment and confirm if due is met
+              </Button>
+              {tabError && (
+                <p role="alert" className="text-sm text-destructive sm:col-span-4">
+                  {tabError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Staff can prepare and send the Tab link. An admin records the verified payment.
+            </p>
+          )}
+        </section>
+      )}
+
       <label
         className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground"
         htmlFor="res-notes"
@@ -709,6 +926,7 @@ function ReservationDetail({
             <li key={p.id} className="flex flex-wrap justify-between gap-2">
               <span>
                 {dc(p.kind)} · {dc(paymentStatusKey(p.status))} · {dc(p.method)}
+                {p.externalReference ? ` · ${p.externalReference}` : ""}
                 {p.note ? ` · ${p.note}` : ""}
               </span>
               <span>{formatMinor(p.amountMinor, lang, p.currency)}</span>

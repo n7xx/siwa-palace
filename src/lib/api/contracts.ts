@@ -890,6 +890,25 @@ export async function apiCreatePayment(
   return parseItem(await apiJson<unknown>("/admin/payments", { json: body }));
 }
 
+export async function apiVerifyTabPayment(
+  reservationId: string,
+  body: {
+    tabReference: string;
+    amountMinor: number;
+    currency: "EGP" | "USD";
+    baseAmountMinor: number;
+    exchangeRate: number;
+    note?: string;
+  },
+): Promise<Record<string, unknown>> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(reservationId)}/tab-payment-verified`,
+    { json: body },
+  );
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+  return value;
+}
+
 export async function apiPatchPaymentStatus(id: string, status: string): Promise<void> {
   await apiJson<unknown>(`/admin/payments/${encodeURIComponent(id)}`, {
     method: "PATCH",

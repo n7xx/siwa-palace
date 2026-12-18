@@ -128,6 +128,10 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/tab-payment-verified$/,
+  },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/reschedule$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/guest-details$/ },
   { method: "POST", pattern: /^\/api\/admin\/ops\/email-outbox\/[A-Za-z0-9_-]+\/retry$/ },

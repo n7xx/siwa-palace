@@ -18,8 +18,8 @@ const decimalSurfaces: Record<string, number> = {
   "src/routes/_authenticated/admin.rooms.tsx": 1,
   // converter amount
   "src/components/admin/ExchangeRateConverter.tsx": 1,
-  // record-payment amount
-  "src/routes/_authenticated/admin.reservations.tsx": 1,
+  // record-payment amount plus Tab amount and EGP equivalent
+  "src/routes/_authenticated/admin.reservations.tsx": 3,
   // guest max-price filter
   "src/routes/book.index.tsx": 1,
 };

@@ -617,6 +617,9 @@ export interface ReservationEmailFacts {
   checkOutTime?: string;
   contactEmail?: string;
   contactPhone?: string;
+  paymentId?: string;
+  paidMinor?: unknown;
+  paidCurrency?: string;
 }
 
 /**
@@ -626,7 +629,13 @@ export interface ReservationEmailFacts {
  */
 export async function enqueueReservationEmails(
   client: PoolClient,
-  kind: "request_received" | "confirmed" | "cancelled" | "rejected" | "dates_changed",
+  kind:
+    | "request_received"
+    | "confirmed"
+    | "cancelled"
+    | "rejected"
+    | "dates_changed"
+    | "payment_received",
   facts: ReservationEmailFacts,
   options: { staffAlert?: boolean } = {},
 ): Promise<void> {
@@ -638,7 +647,9 @@ export async function enqueueReservationEmails(
       ? `${facts.id}:cancelled`
       : kind === "dates_changed"
         ? `${facts.id}:dates:${randomUUID()}`
-        : `${facts.id}:${kind}`;
+        : kind === "payment_received"
+          ? `${facts.id}:payment_received:${facts.paymentId ?? "unknown"}`
+          : `${facts.id}:${kind}`;
   const payload = {
     reference: facts.reference,
     guest_name: facts.guestName,
@@ -660,6 +671,9 @@ export async function enqueueReservationEmails(
     check_out_time: facts.checkOutTime ?? "",
     contact_email: facts.contactEmail ?? "",
     contact_phone: facts.contactPhone ?? "",
+    payment_id: facts.paymentId ?? null,
+    paid_minor: facts.paidMinor ?? null,
+    paid_currency: facts.paidCurrency ?? facts.currency,
     ...(kind === "dates_changed"
       ? {
           old_check_in: facts.oldCheckIn ?? null,
@@ -690,6 +704,108 @@ export async function enqueueReservationEmails(
         ],
       );
     }
+  }
+}
+
+/**
+ * Expire unpaid Tab/manual-payment reservations whose staff-set deadline
+ * passed. Each row is locked and rechecked; confirmed or sufficiently paid
+ * reservations are never expired. Bounded for maintenance ticks.
+ */
+export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100): Promise<number> {
+  const bounded = Math.max(1, Math.min(500, Math.floor(limit) || 100));
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const due = await client.query<{
+      id: string;
+      reference: string;
+      category_id: string;
+      check_in: string;
+      check_out: string;
+      nights: number;
+      rooms: number;
+      adults: number;
+      children: number;
+      guest_name: string;
+      guest_email: string;
+      guest_language: string;
+      price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
+      rate_plan_snapshot: unknown;
+      source: string;
+    }>(
+      `SELECT id, reference, category_id, check_in::text AS check_in,
+              check_out::text AS check_out, nights, rooms, adults, children,
+              guest_name, guest_email, guest_language, price,
+              rate_plan_snapshot, source
+         FROM reservations
+        WHERE status = 'awaiting_payment'
+          AND payment_due_at IS NOT NULL
+          AND payment_due_at < now()
+        ORDER BY payment_due_at, id
+        LIMIT $1
+        FOR UPDATE SKIP LOCKED`,
+      [bounded],
+    );
+    let expired = 0;
+    for (const row of due.rows) {
+      const settled = await client.query<{ net: string }>(
+        `SELECT COALESCE(sum(CASE
+                  WHEN kind = 'payment' AND status = 'succeeded' THEN base_amount_minor
+                  WHEN kind = 'refund' AND status IN ('refund_pending','refund_completed')
+                    THEN -base_amount_minor ELSE 0 END), 0)::text AS net
+           FROM payments WHERE reservation_id = $1`,
+        [row.id],
+      );
+      const deposit = Number(row.price?.depositMinor ?? 0);
+      const total = Number(row.price?.totalMinor ?? 0);
+      const dueMinor = deposit > 0 ? deposit : total;
+      if (dueMinor > 0 && Number(settled.rows[0]?.net ?? 0) >= dueMinor) continue;
+      const updated = await client.query(
+        `UPDATE reservations
+            SET status = 'expired', payment_due_at = NULL, updated_at = now()
+          WHERE id = $1 AND status = 'awaiting_payment'
+            AND payment_due_at IS NOT NULL AND payment_due_at < now()`,
+        [row.id],
+      );
+      if (!updated.rowCount) continue;
+      expired += 1;
+      await audit(client, "maintenance-worker", "reservation.payment_deadline_expired", row.id, {
+        from: "awaiting_payment",
+        to: "expired",
+      });
+      const category = await client.query<{ name: unknown }>(
+        `SELECT name FROM room_categories WHERE id = $1`,
+        [row.category_id],
+      );
+      await enqueueReservationEmails(client, "cancelled", {
+        id: row.id,
+        reference: row.reference,
+        guestName: row.guest_name,
+        guestEmail: row.guest_email,
+        roomName: category.rows[0]?.name ?? {},
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        nights: row.nights,
+        adults: row.adults,
+        children: row.children,
+        rooms: row.rooms,
+        status: "expired",
+        totalMinor: row.price?.totalMinor ?? null,
+        currency: row.price?.currency ?? "EGP",
+        source: row.source,
+        language: row.guest_language,
+        price: row.price,
+        ratePlanSnapshot: row.rate_plan_snapshot,
+      });
+    }
+    await client.query("COMMIT");
+    return expired;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
