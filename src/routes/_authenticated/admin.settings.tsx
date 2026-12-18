@@ -175,6 +175,7 @@ function AdminSettings() {
             <input
               type="email"
               autoComplete="off"
+              maxLength={254}
               className={inputCls}
               value={s.contact.email}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}

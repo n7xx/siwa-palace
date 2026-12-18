@@ -229,6 +229,7 @@ function RatesPage() {
             <input
               type="email"
               autoComplete="off"
+              maxLength={254}
               className={inputCls}
               value={s.contactEmail}
               onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
