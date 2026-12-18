@@ -727,6 +727,7 @@ function ReservationDetail({
               type="number"
               min="0.01"
               step="0.01"
+              inputMode="decimal"
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

@@ -200,6 +200,7 @@ function EmailsPage() {
               {o("replyTo")}
               <input
                 type="email"
+                autoComplete="off"
                 className={inputCls + " mt-1"}
                 maxLength={254}
                 value={form.reply_to}
@@ -210,6 +211,7 @@ function EmailsPage() {
               {o("staffAlert")}
               <input
                 type="email"
+                autoComplete="off"
                 className={inputCls + " mt-1"}
                 maxLength={254}
                 value={form.staff_alert_email}

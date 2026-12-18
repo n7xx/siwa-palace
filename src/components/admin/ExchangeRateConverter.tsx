@@ -63,6 +63,7 @@ export function ExchangeRateConverter({
             min="0"
             max="1000000000000"
             step="any"
+            inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             aria-invalid={!valid}

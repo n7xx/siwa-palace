@@ -60,8 +60,18 @@ arrives.
   heartbeat temporarily aged, the monitor sent the down alert
   (`sent=true`, status 200) at 23:53, and after the original heartbeat
   `2026-12-17T19:39:41Z` was restored it sent the recovery alert at
-  00:08, with staging at 200 throughout. Only the first fully
-  scheduled 03:15 run evidence is still owed below.
+  00:08, with staging at 200 throughout. The first fully scheduled
+  03:15 Africa/Cairo run is now proven live (2026-12-18, read from
+  Dokploy backup logs): production dumped
+  `siwa-20261218T011500Z.dump`, restic snapshot `5ea0edd1`,
+  `BACKUP_OK tag=siwa-palace-production fingerprint=included` at
+  01:15:14Z, next backup in 86386s; staging snapshot `8484227a`,
+  `BACKUP_OK tag=siwa-palace-staging fingerprint=included` at
+  01:15:13Z, next backup in 86387s. Both were the scheduled run, not
+  an immediate or retry run: the previous next-run lines land exactly
+  on 01:15:00Z. No explicit heartbeat-written line appears in the
+  backup log view; the heartbeat write itself is not separately
+  evidenced by log text.
 - Live restore drill passed on 2026-12-17 23:41 (Africa/Cairo):
   snapshot `9974ef35` was restored with pg_restore into the disposable
   `siwa_restore_drill` database only, yielding 30 public tables with
@@ -199,23 +209,19 @@ arrives.
 
 ## Still open gates
 
-1. Backup completion evidence: the first fully scheduled 03:15
-   Africa/Cairo run (not an immediate or retry run). The live restore
-   drill (fingerprint match, RTO 3 seconds) and the absence alert
-   proof are both done (see above), so neither blocks this gate.
-2. Production Google sign-in: creating the owner admin account through
+1. Production Google sign-in: creating the owner admin account through
    Google is blocked by `redirect_uri_mismatch`, because
    `https://siwapalace.com/api/auth/callback/google` is not yet added
    in Google Cloud Console. Until that redirect and the production
    OAuth publishing are done, production has no admin account. Turnstile
    production hostname and Resend production sending also still need
    their production-side verification.
-3. Deploy proof for recent merges: staging deploy of the merges after
+2. Deploy proof for recent merges: staging deploy of the merges after
    the staging gate activation, removal of the temporary Dokploy
    web-healthcheck patch now that PR 139 fixed the image HEALTHCHECK,
    and a manual production deploy, each verified live (staging
    anonymous 401 with web healthy, production homepage 200).
-4. Production Lighthouse and SEO measurement on the live production
+3. Production Lighthouse and SEO measurement on the live production
    host (SEO above 99 is only provable there, since staging is
    noindex by design), plus first-hour style host CPU and RAM watch
    while both stacks share the KVM 1 host.

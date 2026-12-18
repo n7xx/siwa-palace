@@ -174,6 +174,8 @@ function RatesPage() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
@@ -184,6 +186,8 @@ function RatesPage() {
             <input
               type="number"
               min={0}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={s.serviceFeeMinor / 100}
               onChange={(e) =>
@@ -224,6 +228,7 @@ function RatesPage() {
             {ui("Email")}
             <input
               type="email"
+              autoComplete="off"
               className={inputCls}
               value={s.contactEmail}
               onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
@@ -232,6 +237,9 @@ function RatesPage() {
           <label className="text-sm">
             {ui("Phone")}
             <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
               className={inputCls}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
@@ -331,6 +339,7 @@ function PlanModal({
             type="number"
             min={0.01}
             step="0.01"
+            inputMode="decimal"
             required
             className={inputCls}
             value={egp}
@@ -396,6 +405,8 @@ function PlanModal({
               type="number"
               min={1}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={inputCls}
               value={p.depositPercent}
               onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
@@ -438,6 +449,7 @@ function PlanModal({
                   type="number"
                   min={0.01}
                   step="0.01"
+                  inputMode="decimal"
                   className={inputCls}
                   value={x.egp}
                   onChange={(e) =>

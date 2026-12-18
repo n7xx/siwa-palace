@@ -80,6 +80,7 @@ function AdminSettings() {
               <input
                 type="number"
                 step="0.0001"
+                inputMode="decimal"
                 min={0}
                 className={inputCls}
                 value={s.demoRates[c]}
@@ -100,6 +101,8 @@ function AdminSettings() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={`${inputCls} mt-1`}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
@@ -113,6 +116,8 @@ function AdminSettings() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={`${inputCls} mt-1`}
               value={s.depositPercent}
               onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
@@ -157,6 +162,9 @@ function AdminSettings() {
           <label className="text-sm">
             {t("contact.phone")}
             <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
               className={inputCls}
               value={s.contact.phone}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, phone: e.target.value } })}
@@ -166,6 +174,7 @@ function AdminSettings() {
             {t("contact.email")}
             <input
               type="email"
+              autoComplete="off"
               className={inputCls}
               value={s.contact.email}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}
@@ -182,6 +191,10 @@ function AdminSettings() {
           <label className="text-sm">
             {t("contact.map")} URL
             <input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
               className={inputCls}
               value={s.contact.mapUrl}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}

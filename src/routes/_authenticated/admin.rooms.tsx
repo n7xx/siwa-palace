@@ -326,6 +326,8 @@ function AdminRooms() {
                 <input
                   type="number"
                   min={0}
+                  step="0.01"
+                  inputMode="decimal"
                   className={inputCls}
                   value={editing.baseRateEGP}
                   onChange={(e) => setEditing({ ...editing, baseRateEGP: Number(e.target.value) })}
@@ -363,6 +365,10 @@ function AdminRooms() {
                 {editing.images.map((im, i) => (
                   <div key={im.id} className="flex items-center gap-2">
                     <input
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      spellCheck={false}
                       className={inputCls}
                       aria-label={`${t("admin.imageUrl")} ${i + 1}`}
                       placeholder={t("admin.imageUrl")}

@@ -248,6 +248,10 @@ function AdminGallery() {
             <label className="block text-sm">
               {t("admin.imageUrl")}
               <input
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
                 className={inputCls}
                 value={editing.url}
                 onChange={(e) => {
