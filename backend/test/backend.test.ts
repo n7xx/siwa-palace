@@ -114,10 +114,11 @@ before(async () => {
     "0011_email_language.sql",
     "0012_tab_manual_payments.sql",
     "0013_dashboard_realtime.sql",
+    "0014_audit_logs.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 13);
+  assert.equal(second.alreadyApplied.length, 14);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 

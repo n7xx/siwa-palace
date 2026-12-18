@@ -19,8 +19,8 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
@@ -31,6 +31,7 @@ import { Route as BookCheckoutRouteImport } from './routes/book.checkout'
 import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
 import { Route as RoomsRoomIdRouteImport } from './routes/rooms.$roomId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin.emails'
 import { Route as AuthenticatedAdminGalleryRouteImport } from './routes/_authenticated/admin.gallery'
 import { Route as AuthenticatedAdminIntegrationsRouteImport } from './routes/_authenticated/admin.integrations'
@@ -94,14 +95,14 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
@@ -152,6 +153,11 @@ const RoomsRoomIdRoute = RoomsRoomIdRouteImport.update({
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
 const AuthenticatedAdminEmailsRoute =
@@ -238,8 +244,8 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
-  '/terms': typeof TermsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/auth/': typeof AuthIndexRoute
   '/book/': typeof BookIndexRoute
   '/rooms/': typeof RoomsIndexRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/gallery': typeof AuthenticatedAdminGalleryRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -273,8 +280,8 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
-  '/terms': typeof TermsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/invite': typeof AuthInviteRoute
@@ -283,6 +290,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthIndexRoute
   '/book': typeof BookIndexRoute
   '/rooms': typeof RoomsIndexRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/gallery': typeof AuthenticatedAdminGalleryRoute
   '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -310,8 +318,8 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
-  '/terms': typeof TermsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/auth/': typeof AuthIndexRoute
   '/book/': typeof BookIndexRoute
   '/rooms/': typeof RoomsIndexRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/_authenticated/admin/gallery': typeof AuthenticatedAdminGalleryRoute
   '/_authenticated/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
@@ -348,8 +357,8 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/manage'
     | '/privacy'
-    | '/terms'
     | '/reset-password'
+    | '/terms'
     | '/account'
     | '/admin'
     | '/auth/callback'
@@ -359,6 +368,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/book/'
     | '/rooms/'
+    | '/admin/audit'
     | '/admin/emails'
     | '/admin/gallery'
     | '/admin/integrations'
@@ -383,8 +393,8 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/manage'
     | '/privacy'
-    | '/terms'
     | '/reset-password'
+    | '/terms'
     | '/account'
     | '/auth/callback'
     | '/auth/invite'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/book'
     | '/rooms'
+    | '/admin/audit'
     | '/admin/emails'
     | '/admin/gallery'
     | '/admin/integrations'
@@ -419,8 +430,8 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/manage'
     | '/privacy'
-    | '/terms'
     | '/reset-password'
+    | '/terms'
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/auth/callback'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/auth/'
     | '/book/'
     | '/rooms/'
+    | '/_authenticated/admin/audit'
     | '/_authenticated/admin/emails'
     | '/_authenticated/admin/gallery'
     | '/_authenticated/admin/integrations'
@@ -457,8 +469,8 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   ManageRoute: typeof ManageRoute
   PrivacyRoute: typeof PrivacyRoute
-  TermsRoute: typeof TermsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthInviteRoute: typeof AuthInviteRoute
   RoomsRoomIdRoute: typeof RoomsRoomIdRoute
@@ -538,18 +550,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/account': {
@@ -620,6 +632,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/emails': {
@@ -717,6 +736,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
   AuthenticatedAdminGalleryRoute: typeof AuthenticatedAdminGalleryRoute
   AuthenticatedAdminIntegrationsRoute: typeof AuthenticatedAdminIntegrationsRoute
@@ -732,6 +752,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
   AuthenticatedAdminGalleryRoute: AuthenticatedAdminGalleryRoute,
   AuthenticatedAdminIntegrationsRoute: AuthenticatedAdminIntegrationsRoute,
@@ -789,8 +810,8 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   ManageRoute: ManageRoute,
   PrivacyRoute: PrivacyRoute,
-  TermsRoute: TermsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthInviteRoute: AuthInviteRoute,
   RoomsRoomIdRoute: RoomsRoomIdRoute,
