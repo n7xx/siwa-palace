@@ -10,7 +10,7 @@ const server = readFileSync("src/server.ts", "utf8");
 describe("source hardening and Siwan error pages", () => {
   it("never publishes source maps and minifies production bundles", () => {
     expect(vite).toContain("sourcemap: false");
-    expect(vite).toContain('minify: "esbuild"');
+    expect(vite).toContain("minify: true");
     expect(server).toContain('endsWith(".map")');
   });
 
