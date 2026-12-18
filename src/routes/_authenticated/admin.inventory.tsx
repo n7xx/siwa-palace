@@ -19,7 +19,7 @@ import { formatDate } from "@/lib/currency";
 import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
@@ -29,6 +29,7 @@ import { useBc } from "@/lib/booking/copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import type { InventoryBlock, PhysicalRoom, RoomCategory } from "@/lib/booking/types";
 import {
+  ConfirmDialog,
   Modal,
   LocalizedField,
   emptyL,
@@ -75,36 +76,59 @@ function InventoryPage() {
   const [editCat, setEditCat] = useState<RoomCategory | null>(null);
   const [editRoom, setEditRoom] = useState<PhysicalRoom | null>(null);
   const [editBlock, setEditBlock] = useState<InventoryBlock | null>(null);
+  const [pendingDeleteBlock, setPendingDeleteBlock] = useState<InventoryBlock | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const { msg, show } = useToast();
 
   const o = useOpsCopy();
   const dc = useDashboardCopy();
   const done = (ok: boolean) => show(ok ? o("saved") : o("failedSave"));
-  const saveCat = async (c: RoomCategory) => {
-    const r = await update((d) => ({
-      ...d,
-      categories: d.categories.some((x) => x.id === c.id)
-        ? d.categories.map((x) => (x.id === c.id ? c : x))
-        : [...d.categories, c],
-    }));
-    done(r.ok);
-    if (r.ok) setEditCat(null);
+  const guarded = async (fn: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
-  const saveRoom = async (room: PhysicalRoom) => {
-    const r = await update((d) => ({
-      ...d,
-      rooms: d.rooms.some((x) => x.id === room.id)
-        ? d.rooms.map((x) => (x.id === room.id ? room : x))
-        : [...d.rooms, room],
-    }));
-    done(r.ok);
-    if (r.ok) setEditRoom(null);
-  };
-  const saveBlock = async (b: InventoryBlock) => {
-    const r = await update((d) => ({ ...d, blocks: [...d.blocks, b] }));
-    done(r.ok);
-    if (r.ok) setEditBlock(null);
-  };
+  const saveCat = (c: RoomCategory) =>
+    guarded(async () => {
+      const r = await update((d) => ({
+        ...d,
+        categories: d.categories.some((x) => x.id === c.id)
+          ? d.categories.map((x) => (x.id === c.id ? c : x))
+          : [...d.categories, c],
+      }));
+      done(r.ok);
+      if (r.ok) setEditCat(null);
+    });
+  const saveRoom = (room: PhysicalRoom) =>
+    guarded(async () => {
+      const r = await update((d) => ({
+        ...d,
+        rooms: d.rooms.some((x) => x.id === room.id)
+          ? d.rooms.map((x) => (x.id === room.id ? room : x))
+          : [...d.rooms, room],
+      }));
+      done(r.ok);
+      if (r.ok) setEditRoom(null);
+    });
+  const saveBlock = (b: InventoryBlock) =>
+    guarded(async () => {
+      const r = await update((d) => ({ ...d, blocks: [...d.blocks, b] }));
+      done(r.ok);
+      if (r.ok) setEditBlock(null);
+    });
+  const deleteBlock = (b: InventoryBlock) =>
+    guarded(async () => {
+      const r = await update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }));
+      done(r.ok);
+      setPendingDeleteBlock(null);
+    });
 
   const today = todayISO();
   const inService = data.rooms.filter(isSellableRoom).length;
@@ -228,6 +252,7 @@ function InventoryPage() {
                         size="icon"
                         title={bc("adm.pay.status")}
                         aria-label={bc("adm.pay.status")}
+                        disabled={busy}
                         onClick={() => void saveCat({ ...c, active: !c.active })}
                       >
                         {c.active ? (
@@ -343,6 +368,7 @@ function InventoryPage() {
                           size="icon"
                           title={bc("adm.pay.status")}
                           aria-label={bc("adm.pay.status")}
+                          disabled={busy}
                           onClick={() => void saveRoom({ ...r, active: !r.active })}
                         >
                           {r.active ? (
@@ -414,13 +440,8 @@ function InventoryPage() {
                     size="icon"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     aria-label={bc("adm.inv.blocks")}
-                    onClick={async () => {
-                      const res = await update((d) => ({
-                        ...d,
-                        blocks: d.blocks.filter((x) => x.id !== b.id),
-                      }));
-                      done(res.ok);
-                    }}
+                    disabled={busy}
+                    onClick={() => setPendingDeleteBlock(b)}
                   >
                     <X size={16} />
                   </Button>
@@ -450,6 +471,14 @@ function InventoryPage() {
           block={editBlock}
           onSave={(b) => void saveBlock(b)}
           onClose={() => setEditBlock(null)}
+        />
+      )}
+      {pendingDeleteBlock && (
+        <ConfirmDialog
+          message={`${bc("adm.inv.blocks")} — ${data.rooms.find((x) => x.id === pendingDeleteBlock.roomId)?.label ?? pendingDeleteBlock.roomId} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
+          busy={busy}
+          onCancel={() => setPendingDeleteBlock(null)}
+          onConfirm={() => void deleteBlock(pendingDeleteBlock)}
         />
       )}
       <Toast message={msg} />

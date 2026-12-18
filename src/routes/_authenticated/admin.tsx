@@ -26,6 +26,8 @@ import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useBooking } from "@/lib/booking/db";
+import { useStore } from "@/lib/store-context";
+import { AdminDataGate, btnOutline } from "@/components/admin/AdminUI";
 import { useI18n } from "@/lib/i18n";
 import { bookingCopy } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -118,7 +120,9 @@ function AdminLayout() {
 function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   const { signOut, user } = useGuestAuth();
   useDashboardLive();
-  const { error } = useBooking();
+  const booking = useBooking();
+  const store = useStore();
+  const [retrying, setRetrying] = useState(false);
   const ui = useInterfaceCopy();
   const { t, lang } = useI18n();
   const dc = useDashboardCopy();
@@ -136,6 +140,35 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
           : t(key);
   const nav = NAV.filter((n) => isAdmin || ("staff" in n && n.staff));
   const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
+  // Sections backed by the booking/site stores must not paint zeroed
+  // stats or empty lists before their first read lands, nor a silently
+  // empty page when it fails. Query-backed sections (messages, users,
+  // emails, integrations) carry their own loading/error states.
+  const needsBooking = ![
+    "/admin/messages",
+    "/admin/users",
+    "/admin/emails",
+    "/admin/integrations",
+  ].includes(pathname);
+  const needsStore = ["/admin", "/admin/rooms", "/admin/gallery", "/admin/settings"].includes(
+    pathname,
+  );
+  const gateLoading = (needsBooking && !booking.ready) || (needsStore && !store.ready);
+  const gateError =
+    (needsBooking && booking.error && !booking.loaded) ||
+    (needsStore && store.error && !store.loaded);
+  const staleError =
+    (needsBooking && booking.error && booking.loaded) ||
+    (needsStore && store.error && store.loaded);
+  const retryLoad = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      await Promise.all([booking.refresh(), store.refresh()]);
+    } finally {
+      setRetrying(false);
+    }
+  };
   const email = user?.email ?? "";
   return (
     <div className="admin-shell flex min-h-screen bg-background">
@@ -282,12 +315,21 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
             </Link>
           ))}
         </nav>
-        {error && (
+        {staleError && !gateError && (
           <p
             role="alert"
-            className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8"
+            className="flex flex-wrap items-center gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8"
           >
             {dc("loadError")}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={btnOutline}
+              disabled={retrying}
+              onClick={() => void retryLoad()}
+            >
+              {o("retry")}
+            </Button>
           </p>
         )}
         <main
@@ -295,15 +337,19 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
           tabIndex={-1}
           className="admin-content admin-rise mx-auto max-w-[1440px] p-4 outline-none lg:p-8"
         >
-          {canOpen(active, isAdmin) ? (
-            <Outlet />
-          ) : (
+          {!canOpen(active, isAdmin) ? (
             <div className="grid min-h-[40vh] place-items-center text-center">
               <div>
                 <ShieldAlert className="mx-auto text-copper" size={28} aria-hidden />
                 <p className="mt-3 text-sm text-muted-foreground">{dc("adminOnly")}</p>
               </div>
             </div>
+          ) : gateLoading ? (
+            <AdminDataGate state="loading" />
+          ) : gateError ? (
+            <AdminDataGate state="error" onRetry={retryLoad} />
+          ) : (
+            <Outlet />
           )}
         </main>
       </div>

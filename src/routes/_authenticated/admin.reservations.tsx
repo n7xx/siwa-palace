@@ -4,7 +4,8 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
@@ -27,6 +28,7 @@ import { CURRENCIES } from "@/lib/currency";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import {
+  ConfirmDialog,
   Modal,
   inputCls,
   btnPrimary,
@@ -380,8 +382,12 @@ function ReservationDetail({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [notes, setNotes] = useState(res.notes);
+  // Dirty-aware: a realtime refetch must not erase notes being typed.
+  const [notes, setNotes, , markNotesClean] = useSyncedForm(res.notes, res.id);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [pendingStatus, setPendingStatus] = useState<ReservationStatus | null>(null);
+  const [pendingRefund, setPendingRefund] = useState(false);
   const o = useOpsCopy();
   const rc = useReservationCopy();
   const { refresh } = useBooking();
@@ -395,7 +401,6 @@ function ReservationDetail({
   const [tabCurrency, setTabCurrency] = useState<"EGP" | "USD">("USD");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
   const [tabError, setTabError] = useState("");
-  useEffect(() => setNotes(res.notes), [res.id, res.notes]);
   useEffect(() => {
     setNewIn(res.checkIn);
     setNewOut(res.checkOut);
@@ -410,6 +415,8 @@ function ReservationDetail({
     requestAnimationFrame(() => document.getElementById("reschedule-error")?.focus());
   };
   const runReschedule = async (confirm: boolean) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setRsError("");
     try {
@@ -435,6 +442,7 @@ function ReservationDetail({
     } catch {
       failReschedule(rc("server"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -488,6 +496,8 @@ function ReservationDetail({
       setTabError("Complete the Tab reference, amounts, and every verification check.");
       return;
     }
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setTabError("");
     try {
@@ -506,24 +516,35 @@ function ReservationDetail({
         "Tab payment was not recorded. Check the reference, amount, deadline, and reservation status.",
       );
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const save = async (fn: (r: Reservation) => Reservation, message: string) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({
       ...d,
       reservations: d.reservations.map((r) => (r.id === res.id ? fn(r) : r)),
     }));
+    busyRef.current = false;
     setBusy(false);
-    if (result.ok) {
-      show(message);
-    }
+    if (result.ok) show(message);
+    return result.ok;
   };
+  const DANGEROUS: ReservationStatus[] = [
+    "cancelled",
+    "expired",
+    "payment_failed",
+    "refund_pending",
+    "refunded",
+  ];
   const setStatus = (to: ReservationStatus) => {
-    if (canTransition(res.status, to))
-      void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
+    if (!canTransition(res.status, to) || busyRef.current) return;
+    if (DANGEROUS.includes(to)) setPendingStatus(to);
+    else void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
   };
   const assign = () => {
     const free = assignRoom(data, res);
@@ -555,8 +576,11 @@ function ReservationDetail({
       note: note.trim(),
       createdAt: new Date().toISOString(),
     };
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({ ...d, payments: [...d.payments, record] }));
+    busyRef.current = false;
     setBusy(false);
     if (result.ok) {
       setAmount("");
@@ -566,12 +590,14 @@ function ReservationDetail({
   };
   const recordRefund = async () => {
     const records = createRefundRecords(data, res.id);
-    if (!records.length) return;
+    if (!records.length || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     const result = await update((d) => ({
       ...d,
       payments: [...d.payments, ...records.map((r) => ({ ...r, id: crypto.randomUUID() }))],
     }));
+    busyRef.current = false;
     setBusy(false);
     if (result.ok) show(dc("refund_completed"));
   };
@@ -909,7 +935,9 @@ function ReservationDetail({
       <Button
         variant="ghost"
         disabled={busy || notes === res.notes}
-        onClick={() => void save((r) => ({ ...r, notes }), dc("saved"))}
+        onClick={() =>
+          void save((r) => ({ ...r, notes }), dc("saved")).then((ok) => ok && markNotesClean())
+        }
         className={btnOutline + " mt-2"}
       >
         {dc("saveNotes")}
@@ -1004,7 +1032,7 @@ function ReservationDetail({
                 type="button"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => void recordRefund()}
+                onClick={() => setPendingRefund(true)}
                 className={btnOutline}
               >
                 {dc("recordRefund")}
@@ -1033,6 +1061,27 @@ function ReservationDetail({
           </li>
         ))}
       </ul>
+      {pendingStatus && (
+        <ConfirmDialog
+          message={`${bc(`bk.status.${pendingStatus}`)} — ${res.reference}`}
+          busy={busy}
+          onCancel={() => setPendingStatus(null)}
+          onConfirm={() => {
+            const to = pendingStatus;
+            void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`)).then(() =>
+              setPendingStatus(null),
+            );
+          }}
+        />
+      )}
+      {pendingRefund && (
+        <ConfirmDialog
+          message={`${dc("recordRefund")} — ${res.reference}`}
+          busy={busy}
+          onCancel={() => setPendingRefund(false)}
+          onConfirm={() => void recordRefund().then(() => setPendingRefund(false))}
+        />
+      )}
     </Modal>
   );
 }

@@ -15,6 +15,10 @@ interface StoreCtx {
   data: StoreData;
   update: (fn: (d: StoreData) => StoreData) => Promise<boolean>;
   ready: boolean;
+  /** True once a read has succeeded; false + error means nothing to show yet. */
+  loaded: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
 }
 
 const Ctx = stableContext<StoreCtx | null>("Store", null);
@@ -34,28 +38,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const role = useStaffRole();
   const [data, setData] = useState<StoreData>(empty);
   const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const latest = useRef(data);
   latest.current = data;
 
   const isAdmin = role.isAdmin;
   const refresh = useCallback(async () => {
     try {
-      if (independentApiEnabled()) {
-        const publicData = await fetchApiSiteData();
-        // Admins edit drafts too; the public projection hides them.
-        // The admin data module loads only for admins, never publicly.
-        if (isAdmin) {
-          const { fetchApiAdminSiteData } = await import("@/lib/api/admin-data");
-          setData(await fetchApiAdminSiteData(publicData));
-        } else {
-          setData(publicData);
-        }
+      if (!independentApiEnabled()) throw new Error("independent_api_disabled");
+      const publicData = await fetchApiSiteData();
+      // Admins edit drafts too; the public projection hides them.
+      // The admin data module loads only for admins, never publicly.
+      if (isAdmin) {
+        const { fetchApiAdminSiteData } = await import("@/lib/api/admin-data");
+        setData(await fetchApiAdminSiteData(publicData));
+      } else {
+        setData(publicData);
       }
       // Independent-API mode is the only site-data path. With the
       // cutover flag off, keep the empty state instead of falling back
-      // to the retired legacy database.
+      // to the retired legacy database, and surface the failure so
+      // dashboard sections can show an error with retry.
+      setLoaded(true);
+      setError(null);
     } catch (e) {
       console.error("Website content unavailable", e);
+      setError(e instanceof Error ? e.message : "unavailable");
     } finally {
       setReady(true);
     }
@@ -105,13 +114,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ data: connectedSiteData(data, booking), update, ready }}>
+    <Ctx.Provider
+      value={{ data: connectedSiteData(data, booking), update, ready, loaded, error, refresh }}
+    >
       {children}
     </Ctx.Provider>
   );
 }
 
-const FALLBACK: StoreCtx = { data: empty, update: async () => false, ready: false };
+const FALLBACK: StoreCtx = {
+  data: empty,
+  update: async () => false,
+  ready: false,
+  loaded: false,
+  error: null,
+  refresh: async () => {},
+};
 
 export function useStore(): StoreCtx {
   return useContext(Ctx) ?? FALLBACK;
