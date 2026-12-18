@@ -562,6 +562,10 @@ function ReservationDetail({
     kind: "success" | "error";
     message: string;
   } | null>(null);
+  // Build-time gate: production builds must not render or ship this note.
+  const showStagingTabLinkNote =
+    import.meta.env.VITE_APP_ENV === "staging" ||
+    import.meta.env.VITE_SITE_URL === "https://staging.siwapalace.com";
   const [tabReference, setTabReference] = useState("");
   const [tabAmount, setTabAmount] = useState("");
   const [tabChecks, setTabChecks] = useState([false, false, false, false]);
@@ -1229,7 +1233,14 @@ function ReservationDetail({
                   dir="ltr"
                   maxLength={2048}
                   value={tabPaymentLink}
-                  aria-describedby={tabLinkFeedback ? "tab-payment-link-feedback" : undefined}
+                  aria-describedby={
+                    [
+                      showStagingTabLinkNote ? "staging-tab-link-note" : null,
+                      tabLinkFeedback ? "tab-payment-link-feedback" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   onChange={(e) => {
                     setTabPaymentLink(e.target.value);
                     setTabLinkFeedback(null);
@@ -1237,6 +1248,40 @@ function ReservationDetail({
                   placeholder="https://book.tab.travel/..."
                   className={inputCls + " mt-3 min-h-12 text-left text-base"}
                 />
+                {showStagingTabLinkNote && (
+                  <div
+                    id="staging-tab-link-note"
+                    className="mt-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-950 dark:text-amber-100"
+                  >
+                    <p className="font-semibold">Staging note: why Tab link sending is rejected</p>
+                    <p className="mt-1">
+                      Template:{" "}
+                      <code dir="ltr" className="break-all font-semibold">
+                        https://book.tab.travel/&lt;advance-booking-link&gt;
+                      </code>
+                    </p>
+                    <ul className="mt-1 list-disc space-y-1 ps-5">
+                      <li>
+                        الصق لينك Advance Booking الكامل من Tab. أي <code>http</code> أو دومين تاني
+                        أو لينك مختصر أو <code>test</code> أو لينك داشبورد Tab هيترفض.
+                      </li>
+                      <li>
+                        مش لازم Gmail. أي إيميل ينفع، بس العميل لازم يكون عنده حساب Siwa Palace موثق
+                        والحجز مربوط بنفس الحساب. الحجز اليدوي أو غير الموثق أو
+                        <code> example.invalid </code>
+                        هيترفض.
+                      </li>
+                      <li>
+                        الحجز لازم يكون Pending أو Awaiting Payment أو Payment Failed ومهلة الدفع
+                        لسه شغالة. Confirmed أو Cancelled أو Expired أو مهلة خلصت يعني رفض.
+                      </li>
+                      <li>
+                        اتأكد بنفسك إن مبلغ لينك Tab بالدولار مطابق للمستحق الآن، لأن النظام ما
+                        يقدرش يتحقق من مبلغ Tab تلقائيا.
+                      </li>
+                    </ul>
+                  </div>
+                )}
                 {tabLinkFeedback && (
                   <div
                     id="tab-payment-link-feedback"

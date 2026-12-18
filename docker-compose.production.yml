@@ -83,6 +83,7 @@ services:
         VITE_APPLE_SIGNIN_ENABLED: ${VITE_APPLE_SIGNIN_ENABLED:-}
         VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
         APP_ENV: production
+        VITE_APP_ENV: production
     image: siwa-palace-web:production
     restart: unless-stopped
     logging: *default-logging
