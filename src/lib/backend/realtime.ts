@@ -85,6 +85,7 @@ export function useTableChanges(
           // (where it also logs console timeouts in page audits).
           // Polling above covers the gap; staff streams stay immediate.
           await new Promise<void>((resolve) => {
+            let idleTimer: ReturnType<typeof setTimeout>;
             const done = () => {
               clearTimeout(idleTimer);
               window.removeEventListener("pointerdown", done);
@@ -92,7 +93,7 @@ export function useTableChanges(
               window.removeEventListener("scroll", done);
               resolve();
             };
-            const idleTimer = setTimeout(done, 5_000);
+            idleTimer = setTimeout(done, 5_000);
             window.addEventListener("pointerdown", done, {
               once: true,
               passive: true,
