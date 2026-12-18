@@ -14,7 +14,12 @@ PR 154 to PR 159 and deployed with main, but payment activation is not
 started and needs the owner. Launch content is deferred by the owner
 and will be entered later from the website dashboard; licensed temporary
 images are approved and labeled illustrative until owner photography
-arrives.
+arrives. Owner decision on 2026-12-18: website prices and payments are
+USD only, with other currencies available only in the staff dashboard
+converter. Migration 0014 re-denominates legacy EGP operational rows and
+removes display-rate settings; it is not production-deployed by this note,
+and the actual configured conversion rate must be checked before the
+production deploy because existing prices change denomination.
 
 ## Verified done
 

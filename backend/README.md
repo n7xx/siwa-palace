@@ -107,7 +107,7 @@ npm test   # config unit tests + integration tests on a disposable
 
 ## Booking API
 
-- `POST /api/public/quote` — server price breakdown (EGP minor units,
+- `POST /api/public/quote` — server price breakdown (USD minor units only,
   seasonal rates, tax, service fee, deposit) plus sellable room count.
 - `GET /api/public/availability?from=YYYY-MM-DD&to=YYYY-MM-DD[&categoryId=]`
   — per-night available-room counts per active category (range max 366
@@ -152,8 +152,8 @@ outbox worker gate (U12); booking writes never depend on it.
   `site-content`, `faqs`, `gallery-items` (admin), `inventory-blocks`
   (staff, overlap-checked), singleton `booking-settings` / `site-settings` /
   `notification-settings` (admin GET/PATCH), `payments` (admin
-  create/read/status; refunds capped at the un-refunded remainder; no
-  delete), plus `dashboard`, reservation detail/patch, `users`,
+  create/read/status; USD only; refunds capped at the un-refunded remainder;
+  no delete), plus `dashboard`, reservation detail/patch, `users`,
   `invitations`, and `audit-events` reads. Writes are zod-strict,
   allowlist-column, audited, and emit SSE invalidations via DB triggers.
 
