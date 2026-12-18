@@ -60,7 +60,11 @@ describe("accessible names for form fields", () => {
     // Server field paths map onto the same per-field errors, and the
     // first invalid input receives focus instead of a detached summary.
     expect(checkout).toContain('field.path === "guest.name"');
-    expect(checkout).toContain("document.getElementById(`g-${first}`)?.focus()");
+    expect(checkout).toContain('field.path === "guest.requests"');
+    // Requests textarea id is g-req, not g-requests.
+    expect(checkout).toContain(
+      'document.getElementById(first === "requests" ? "g-req" : `g-${first}`)?.focus()',
+    );
 
     const phone = readFileSync("src/components/PhoneInput.tsx", "utf8");
     expect(phone).toContain("aria-invalid={invalid}");
