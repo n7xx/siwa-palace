@@ -47,7 +47,7 @@ describe("dashboard translation goes through the same-origin proxy", () => {
     }) as typeof fetch;
     const r = await translateWithGoogle("غرفة", "ar", ["fr"], fake);
     expect(calls).toBe(2);
-    expect(r.translations.fr).toBe("Chambre");
+    expect(r.translations["fr"]).toBe("Chambre");
   });
 
   it("never calls Google directly from the browser", async () => {
