@@ -83,14 +83,21 @@ function AdminRooms() {
         importedText(r.name, lang).toLowerCase().includes(q.toLowerCase())),
   );
 
+  // Save failures render in an alert above the dialog footer, away
+  // from the Save button, so focus moves to the alert itself.
+  const fail = (text: string) => {
+    setError(text);
+    requestAnimationFrame(() => document.getElementById("room-error")?.focus());
+  };
+
   const save = () => {
     if (!editing) return;
     if (!editing.name.en.trim()) {
-      setError(`${t("admin.roomName")} (EN): ${t("common.required")}`);
+      fail(`${t("admin.roomName")} (EN): ${t("common.required")}`);
       return;
     }
     if (editing.capacity < 1 || editing.inventory < 0 || editing.baseRateEGP < 0) {
-      setError(t("error.generic"));
+      fail(t("error.generic"));
       return;
     }
     update((d) => ({
@@ -432,7 +439,12 @@ function AdminRooms() {
             </div>
 
             {error && (
-              <p className="text-sm text-destructive" role="alert">
+              <p
+                id="room-error"
+                tabIndex={-1}
+                className="text-sm text-destructive outline-none"
+                role="alert"
+              >
                 {error}
               </p>
             )}
