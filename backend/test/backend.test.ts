@@ -834,9 +834,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     body: { password: PW },
   });
   const { grant: delGrant } = grantRes.json;
-      (u: { email: string }) => u.email === "admin@siwa.test",
-    )?.id ?? "";
-  del = await req("DELETE", `/api/admin/users/${delAdminId}`, {
+  del = await req("DELETE", `/api/admin/users/${adminId}`, {
     cookie: adminCookie,
     headers: { "x-reauth-grant": delGrant },
   });
