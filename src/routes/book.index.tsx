@@ -469,6 +469,8 @@ function BookPage() {
                   aria-label={bc("bk.results.maxPrice")}
                   type="number"
                   min={0}
+                  step="0.01"
+                  inputMode="decimal"
                   placeholder={bc("bk.results.maxPrice") + " (" + currency + ")"}
                   value={maxPrice || ""}
                   onChange={(e) => setMaxPrice(Number(e.target.value))}

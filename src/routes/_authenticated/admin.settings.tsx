@@ -80,6 +80,7 @@ function AdminSettings() {
               <input
                 type="number"
                 step="0.0001"
+                inputMode="decimal"
                 min={0}
                 className={inputCls}
                 value={s.demoRates[c]}
@@ -100,6 +101,8 @@ function AdminSettings() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={`${inputCls} mt-1`}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
@@ -113,6 +116,8 @@ function AdminSettings() {
               type="number"
               min={0}
               max={100}
+              step="0.01"
+              inputMode="decimal"
               className={`${inputCls} mt-1`}
               value={s.depositPercent}
               onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
