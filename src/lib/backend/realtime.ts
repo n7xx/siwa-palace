@@ -93,9 +93,15 @@ export function useTableChanges(
               resolve();
             };
             const idleTimer = setTimeout(done, 5_000);
-            window.addEventListener("pointerdown", done, { once: true, passive: true });
+            window.addEventListener("pointerdown", done, {
+              once: true,
+              passive: true,
+            });
             window.addEventListener("keydown", done, { once: true });
-            window.addEventListener("scroll", done, { once: true, passive: true });
+            window.addEventListener("scroll", done, {
+              once: true,
+              passive: true,
+            });
           });
           if (disposed) return;
         }
