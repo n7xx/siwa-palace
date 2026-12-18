@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   effectiveDepositPercent,
   isDepositAwaitingReservation,
+  isDepositBalanceReservation,
   isDepositPaidReservation,
+  isPaidInFullReservation,
   isDepositReservation,
   quote,
 } from "@/lib/booking/engine";
@@ -115,6 +117,12 @@ describe("room-level deposit percentage", () => {
     expect(isDepositPaidReservation({ ...base, status: "cancelled" }, 4000)).toBe(false);
     expect(isDepositPaidReservation({ ...base, status: "expired" }, 4000)).toBe(false);
     expect(isDepositPaidReservation({ ...base, status: "awaiting_payment" }, 4000)).toBe(true);
+    // Deposits workspace keeps only guests who still owe the balance.
+    expect(isDepositBalanceReservation(base, 4000)).toBe(true);
+    expect(isDepositBalanceReservation(base, 7500)).toBe(true);
+    expect(isDepositBalanceReservation(base, 10000)).toBe(false);
+    expect(isPaidInFullReservation(base, 9999)).toBe(false);
+    expect(isPaidInFullReservation(base, 10000)).toBe(true);
   });
   it("puts guests who have not covered the deposit in the awaiting-deposit tab", () => {
     const base = {

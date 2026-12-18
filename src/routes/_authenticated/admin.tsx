@@ -22,6 +22,7 @@ import {
   Inbox,
   Mail,
   ScrollText,
+  PiggyBank,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -64,6 +65,13 @@ const NAV = [
     to: "/admin/reservations",
     key: "adm.res.title",
     icon: CalendarCheck,
+    group: "operations",
+    staff: true,
+  },
+  {
+    to: "/admin/deposits",
+    key: "adm.dep.title",
+    icon: PiggyBank,
     group: "operations",
     staff: true,
   },

@@ -553,6 +553,99 @@ test("payments: recording, refund ceiling, no delete", async () => {
   assert.equal(r.json.item.assigned_to, staffId);
 });
 
+test("deposits: staff collect only the remaining balance until paid in full", async () => {
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, room_id,
+       check_in, check_out, nights, rooms, adults, guest_name, guest_email,
+       status, price, rate_plan_snapshot)
+     VALUES ('res-deposit-balance', 'SP-DEP001', $1, $2, $3, '2027-03-10', '2027-03-12', 2, 1, 2,
+       'Guest', 'deposit@platform.test', 'confirmed',
+       '{"totalMinor":10000,"depositMinor":2500,"balanceMinor":7500}',
+       '{"payment":"deposit","depositPercent":25}')`,
+    [categoryId, planId, roomId],
+  );
+  let r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: { amountMinor: 7500, method: "cash", idempotencyKey: "collect-before-deposit" },
+  });
+  assert.equal(r.status, 409, "staff cannot collect before the deposit is covered");
+  assert.equal(r.json.error, "deposit_balance_not_available");
+
+  r = await req("POST", "/api/admin/payments", {
+    cookie: adminCookie,
+    body: {
+      reservationId: "res-deposit-balance",
+      kind: "payment",
+      amountMinor: 2500,
+      currency: "USD",
+      baseAmountMinor: 2500,
+      exchangeRate: 1,
+      method: "online_gateway",
+      externalReference: "TAB:SYNTHETIC-DEPOSIT",
+    },
+  });
+  assert.equal(r.status, 400, "TAB prefix stays reserved for Tab verification");
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status, method,
+       base_amount_minor, exchange_rate, external_reference, recorded_by)
+     VALUES ('res-deposit-balance', 'payment', 2500, 'USD', 'succeeded', 'online_gateway',
+       2500, 1, 'TAB:SYNTHETIC-DEPOSIT', $1)`,
+    [adminId],
+  );
+
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: guestCookie,
+    body: { amountMinor: 7500, method: "cash", idempotencyKey: "collect-guest" },
+  });
+  assert.equal(r.status, 403, "guests cannot collect balances");
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: { amountMinor: 7501, method: "cash", idempotencyKey: "collect-overpay" },
+  });
+  assert.equal(r.status, 409, "staff cannot collect more than the remaining balance");
+
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: {
+      amountMinor: 5000,
+      method: "cash",
+      note: "At check-in",
+      idempotencyKey: "collect-partial",
+    },
+  });
+  assert.equal(r.status, 201, r.body);
+  assert.equal(r.json.remainingMinor, 2500);
+  assert.equal(r.json.paidInFull, false);
+  assert.equal(r.json.item.recorded_by, staffId);
+
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: {
+      amountMinor: 5000,
+      method: "cash",
+      note: "At check-in",
+      idempotencyKey: "collect-partial",
+    },
+  });
+  assert.equal(r.status, 200, "exact retry replays instead of double-collecting");
+  assert.equal(r.json.replay, true);
+  assert.equal(r.json.remainingMinor, 2500);
+
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: { amountMinor: 2500, method: "card_terminal", idempotencyKey: "collect-final" },
+  });
+  assert.equal(r.status, 201, r.body);
+  assert.equal(r.json.remainingMinor, 0);
+  assert.equal(r.json.paidInFull, true);
+
+  r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
+    cookie: staffCookie,
+    body: { amountMinor: 1, method: "cash", idempotencyKey: "collect-after-full" },
+  });
+  assert.equal(r.status, 409, "paid-in-full guests leave the collectable balance list");
+});
+
 test("payment ledger invariants, status gates, uuid/boolean filters, partial patch", async () => {
   const insertReservation = async (id: string, status: string, price: string, snapshot: string) => {
     await built.pool.query(

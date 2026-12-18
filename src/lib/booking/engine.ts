@@ -286,6 +286,33 @@ export function isDepositPaidReservation(
   );
 }
 
+/**
+ * The Deposits workspace: the deposit is covered and money is still owed.
+ * Once the remaining balance is collected the guest is paid in full and
+ * leaves this list, even though the reservation itself stays confirmed.
+ */
+export function isDepositBalanceReservation(
+  reservation: Pick<Reservation, "price" | "ratePlanSnapshot" | "status">,
+  netPaidMinor: number,
+): boolean {
+  return (
+    isDepositPaidReservation(reservation, netPaidMinor) &&
+    netPaidMinor < reservation.price.totalMinor
+  );
+}
+
+export function isPaidInFullReservation(
+  reservation: Pick<Reservation, "price" | "status">,
+  netPaidMinor: number,
+): boolean {
+  return (
+    BLOCKING_STATUSES.includes(reservation.status) &&
+    Number.isSafeInteger(netPaidMinor) &&
+    reservation.price.totalMinor > 0 &&
+    netPaidMinor >= reservation.price.totalMinor
+  );
+}
+
 /** Earliest sellable stay, using search inventory and pricing checks. */
 export function nearestAvailableStay(
   data: BookingData,
