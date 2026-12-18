@@ -44,11 +44,18 @@ describe("Tab payment link delivery notifications", () => {
 });
 
 describe("Tab payment link staff popup", () => {
-  it("shows a clear success popup above the reservation dialog", () => {
+  it("shows send success inline exactly under the link input", () => {
     const admin = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(admin).toContain('toast.success(o("tabLinkSent")');
-    expect(admin).toContain("duration: 10_000");
-    expect(admin).toContain("closeButton: true");
+    expect(admin).toContain('setTabLinkFeedback({ id: Date.now(), kind: "success"');
+    expect(admin).not.toContain('toast.success(o("tabLinkSent")');
+    expect(admin).toContain('id="tab-payment-link-feedback"');
+    expect(admin).toContain("10_000");
+    const inputIndex = admin.indexOf('id="tab-payment-link"');
+    const feedbackIndex = admin.indexOf('id="tab-payment-link-feedback"');
+    const sendIndex = admin.indexOf('o("tabLinkSend")', feedbackIndex);
+    expect(inputIndex).toBeGreaterThan(-1);
+    expect(feedbackIndex).toBeGreaterThan(inputIndex);
+    expect(sendIndex).toBeGreaterThan(feedbackIndex);
     expect(read("src/components/ui/sonner.tsx")).toContain("zIndex: 100");
   });
 
