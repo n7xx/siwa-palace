@@ -459,6 +459,12 @@ export const dashboardData = {
   staff: "موظف",
   guest: "ضيف",
   revoke: "إزالة الصلاحية",
+  deleteUser: "Delete user",
+  passwordConfirm: "Confirm with your password",
+  cancel: "Cancel",
+  deleteUserWarning:
+  deleteUserTypeEmail: "Type the email address to confirm",
+  userDeleted: "User deleted.",
   pendingInvites: "دعوات معلقة",
   accessDenied: "المكان ده لموظفي قصر سيوة بس.",
   accessHint: "اطلب من المدير يدعو إيميلك وبعدين سجل دخول تاني.",

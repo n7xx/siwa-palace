@@ -472,6 +472,12 @@ export const dashboardData = {
   staff: "Équipe",
   guest: "Client",
   revoke: "Retirer le rôle",
+  deleteUser: "Delete user",
+  passwordConfirm: "Confirm with your password",
+  cancel: "Cancel",
+  deleteUserWarning:
+  deleteUserTypeEmail: "Type the email address to confirm",
+  userDeleted: "User deleted.",
   pendingInvites: "Invitations en attente",
   accessDenied: "Cet espace est réservé à l’équipe de Siwa Palace.",
   accessHint: "Demandez à un administrateur d’inviter votre e-mail, puis reconnectez-vous.",
