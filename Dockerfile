@@ -52,6 +52,12 @@ USER node
 # Documentation only: the staging compose file publishes no host port.
 # Dokploy/Traefik reaches this port over the dokploy-network.
 EXPOSE 3000
+# Liveness: GET / must answer 200, except on gated private staging
+# (APP_ENV=staging with a valid STAGING_ACCESS_PASSWORD_SHA256, the same
+# condition src/lib/staging-access.server.ts uses) where this anonymous
+# probe correctly receives the Basic Auth 401 challenge. Accepting that
+# 401 only under the gate keeps Docker from marking a healthy gated web
+# container unhealthy; production still requires 200.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"
+    CMD node -e "const gated = process.env.APP_ENV === 'staging' && /^[a-f0-9]{64}$/i.test((process.env.STAGING_ACCESS_PASSWORD_SHA256 || '').trim()); fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then((r) => process.exit(r.status === 200 || (gated && r.status === 401) ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "./.output/server/index.mjs"]

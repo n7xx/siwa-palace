@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { stagingAccessResponse } from "@/lib/staging-access.server";
 
@@ -60,5 +61,16 @@ describe("private staging access", () => {
         STAGING_ACCESS_PASSWORD_SHA256: "not-a-hash",
       } as NodeJS.ProcessEnv),
     ).toBeNull();
+  });
+
+  it("keeps the web image healthcheck alive behind the gate", () => {
+    // The anonymous HEALTHCHECK probe receives the gate 401 on private
+    // staging; the Dockerfile must accept it only under the same gate
+    // condition, or Docker marks the healthy web container unhealthy.
+    const dockerfile = readFileSync("Dockerfile", "utf8");
+    expect(dockerfile).toContain("process.env.APP_ENV === 'staging'");
+    expect(dockerfile).toContain("STAGING_ACCESS_PASSWORD_SHA256");
+    expect(dockerfile).toContain("gated && r.status === 401");
+    expect(dockerfile).toContain("r.status === 200");
   });
 });
