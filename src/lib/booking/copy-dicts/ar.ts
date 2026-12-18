@@ -45,6 +45,7 @@ export const dict: Record<string, string> = {
   "bk.details.errName": "أدخل اسمك الكامل.",
   "bk.details.errEmail": "أدخل بريدًا إلكترونيًا صحيحًا.",
   "bk.details.errPhone": "أدخل رقم هاتف صحيحًا.",
+  "bk.details.errRequests": "اختصر طلباتك الخاصة إلى 1000 حرف أو أقل.",
   "bk.details.privacy": "بياناتك بتتبعت بأمان لقصر سيوة وبتستخدم بس لإدارة الحجز ده.",
   "bk.details.continue": "مراجعة الحجز",
   "bk.review.title": "راجع حجزك",

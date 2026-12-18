@@ -45,6 +45,7 @@ export const dict: Record<string, string> = {
   "bk.details.errName": "Geben Sie Ihren vollständigen Namen ein.",
   "bk.details.errEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
   "bk.details.errPhone": "Geben Sie eine gültige Telefonnummer ein.",
+  "bk.details.errRequests": "Bitte kürzen Sie Ihre besonderen Wünsche auf höchstens 1.000 Zeichen.",
   "bk.details.privacy":
     "Ihre Daten werden sicher an Siwa Palace übermittelt und nur für diese Buchung verwendet.",
   "bk.details.continue": "Buchung prüfen",
