@@ -1171,3 +1171,85 @@ export async function apiRetryEmailOutbox(id: string): Promise<ApiEmailOutboxRow
   if (!isRecord(value)) throw invalidResponse();
   return parseEmailOutboxRow(value["row"]);
 }
+
+export interface ApiTabReceipt {
+  id: string;
+  received_on: string;
+  gross_amount_minor: string;
+  fee_amount_minor: string;
+  net_amount_minor: string;
+  currency: "USD";
+  external_reference: string;
+  note: string;
+  recorded_by: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string;
+  created_at: string;
+}
+export interface ApiTabReceiptAllocation {
+  receipt_id: string;
+  payment_id: string;
+  amount_minor: string;
+  payment_reference: string;
+  reservation_reference: string;
+  guest_name: string;
+}
+export interface ApiTabEligiblePayment {
+  payment_id: string;
+  reservation_id: string;
+  reservation_reference: string;
+  guest_name: string;
+  payment_reference: string;
+  amount_minor: string;
+  allocated_minor: string;
+  remaining_minor: string;
+  created_at: string;
+}
+export interface ApiTabReceiptLedger {
+  items: ApiTabReceipt[];
+  allocations: ApiTabReceiptAllocation[];
+  eligiblePayments: ApiTabEligiblePayment[];
+  summary: {
+    currency: "USD";
+    verifiedMinor: number;
+    allocatedMinor: number;
+    outstandingMinor: number;
+    grossReceivedMinor: number;
+    feeMinor: number;
+    netReceivedMinor: number;
+    unallocatedReceiptMinor: number;
+  };
+}
+
+export async function apiTabReceipts(): Promise<ApiTabReceiptLedger> {
+  const value = await apiJson<unknown>("/admin/tab-receipts?limit=100&offset=0");
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value["items"]) ||
+    !Array.isArray(value["allocations"]) ||
+    !Array.isArray(value["eligiblePayments"]) ||
+    !isRecord(value["summary"])
+  )
+    throw invalidResponse();
+  return value as unknown as ApiTabReceiptLedger;
+}
+
+export async function apiCreateTabReceipt(body: {
+  receivedOn: string;
+  grossAmountMinor: number;
+  feeAmountMinor: number;
+  externalReference: string;
+  note: string;
+  allocations: { paymentId: string; amountMinor: number }[];
+}): Promise<void> {
+  const value = await apiJson<unknown>("/admin/tab-receipts", { json: body });
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+}
+
+export async function apiVoidTabReceipt(id: string, reason: string): Promise<void> {
+  const value = await apiJson<unknown>(`/admin/tab-receipts/${encodeURIComponent(id)}/void`, {
+    json: { reason },
+  });
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+}

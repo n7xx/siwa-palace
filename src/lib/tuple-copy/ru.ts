@@ -403,6 +403,8 @@ export const dashboardData = {
   activityPaymentUpdated: "Платёж обновлён",
   activityTabPaymentVerified: "Платёж Tab проверен",
   activityTabManualReview: "Платёж Tab требует ручной проверки",
+  activityTabReceiptRecorded: "Поступление от Tab записано",
+  activityTabReceiptVoided: "Поступление от Tab отменено",
   activityEmailPreviewSent: "Предпросмотр письма отправлен",
   activityEmailPreviewFailed: "Не удалось отправить предпросмотр письма",
   activityEmailRetried: "Письмо отправлено повторно",

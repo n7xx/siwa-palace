@@ -37,6 +37,7 @@ import { skipToMainLabel } from "@/lib/skip-label";
 import { Button } from "@/components/ui/button";
 import { Initials, LiveIndicator } from "@/components/admin/DashboardUI";
 import { useTableChanges } from "@/lib/backend/realtime";
+import { AdminNotifications } from "@/components/admin/AdminNotifications";
 import { useQueryClient } from "@tanstack/react-query";
 import brandLogo from "@/assets/siwa-logo-128.webp";
 import adminCss from "@/admin.css?url";
@@ -295,6 +296,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
             >
               {dark ? <Sun /> : <Moon />}
             </Button>
+            <AdminNotifications />
             <LanguageSwitcher />
             <CurrencySwitcher />
           </div>
@@ -373,6 +375,9 @@ function useDashboardLive() {
   });
   useTableChanges(["notification_settings"], () => {
     void qc.invalidateQueries({ queryKey: ["notification-settings"] });
+  });
+  useTableChanges(["tab_receipts"], () => {
+    void qc.invalidateQueries({ queryKey: ["tab-receipts"] });
   });
   useTableChanges(["storage_objects"], () => {
     void qc.invalidateQueries({ queryKey: ["admin-storage-sign"] });

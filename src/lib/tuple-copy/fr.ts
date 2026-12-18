@@ -412,6 +412,8 @@ export const dashboardData = {
   activityPaymentUpdated: "Paiement mis à jour",
   activityTabPaymentVerified: "Paiement Tab vérifié",
   activityTabManualReview: "Paiement Tab à vérifier manuellement",
+  activityTabReceiptRecorded: "Montant Tab reçu enregistré",
+  activityTabReceiptVoided: "Montant Tab reçu annulé",
   activityEmailPreviewSent: "Aperçu d’e-mail envoyé",
   activityEmailPreviewFailed: "Échec de l’aperçu d’e-mail",
   activityEmailRetried: "E-mail renvoyé",

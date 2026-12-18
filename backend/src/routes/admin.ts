@@ -18,6 +18,11 @@ import { fieldDetail, isUuid } from "../validation.js";
 import { confirmationDueMinor, ledgerTotals } from "../payments.js";
 import { renderBrandedEmail } from "../email-design.js";
 import { isTranslateLang, translateText, type TranslateLang } from "../translate.js";
+import {
+  sameTabReceipt,
+  tabReceiptNetMinor,
+  validateTabReceiptAllocations,
+} from "../tab-ledger.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
 
@@ -61,6 +66,32 @@ function queuePagination(query: { limit?: string; offset?: string }): {
 
 // Reservation state machine: shared with the booking service
 // (RESERVATION_TRANSITIONS in ../booking.ts, ported from the old schema).
+
+const tabReceiptSchema = z
+  .object({
+    receivedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    grossAmountMinor: z.number().int().positive().max(100_000_000),
+    feeAmountMinor: z.number().int().min(0).max(100_000_000).default(0),
+    externalReference: z.string().trim().min(1).max(128),
+    note: z.string().trim().max(500).default(""),
+    allocations: z
+      .array(
+        z
+          .object({
+            paymentId: z.string().trim().min(1).max(128),
+            amountMinor: z.number().int().positive().max(100_000_000),
+          })
+          .strict(),
+      )
+      .max(100)
+      .default([]),
+  })
+  .strict()
+  .refine((value) => value.feeAmountMinor <= value.grossAmountMinor, {
+    message: "fee_exceeds_gross",
+  });
+
+const tabReceiptVoidSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const translateSchema = z
   .object({
@@ -874,6 +905,308 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       await client.query("ROLLBACK").catch(() => undefined);
       const code = (error as { code?: unknown })?.code;
       if (code === "23505") return deny(reply, 409, "tab_reference_conflict");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.get("/api/admin/tab-receipts", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { limit, offset } = queuePagination(req.query as { limit?: string; offset?: string });
+    const [receipts, allocations, eligible, summary] = await Promise.all([
+      ctx.pool.query(
+        `SELECT id, received_on::text AS received_on,
+                gross_amount_minor::text AS gross_amount_minor,
+                fee_amount_minor::text AS fee_amount_minor,
+                (gross_amount_minor - fee_amount_minor)::text AS net_amount_minor,
+                currency, external_reference, note, recorded_by,
+                voided_at, voided_by, void_reason, created_at
+           FROM tab_receipts
+          ORDER BY received_on DESC, created_at DESC
+          LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      ctx.pool.query(
+        `SELECT a.receipt_id, a.payment_id, a.amount_minor::text AS amount_minor,
+                p.external_reference AS payment_reference,
+                r.reference AS reservation_reference, r.guest_name
+           FROM tab_receipt_allocations a
+           JOIN payments p ON p.id = a.payment_id
+           JOIN reservations r ON r.id = p.reservation_id
+          ORDER BY a.created_at DESC
+          LIMIT 500`,
+      ),
+      ctx.pool.query(
+        `SELECT p.id AS payment_id, p.reservation_id,
+                r.reference AS reservation_reference, r.guest_name,
+                p.external_reference AS payment_reference,
+                p.amount_minor::text AS amount_minor,
+                COALESCE(sum(a.amount_minor) FILTER (WHERE tr.voided_at IS NULL), 0)::text
+                  AS allocated_minor,
+                (p.amount_minor - COALESCE(sum(a.amount_minor)
+                  FILTER (WHERE tr.voided_at IS NULL), 0))::text AS remaining_minor,
+                p.created_at
+           FROM payments p
+           JOIN reservations r ON r.id = p.reservation_id
+           LEFT JOIN tab_receipt_allocations a ON a.payment_id = p.id
+           LEFT JOIN tab_receipts tr ON tr.id = a.receipt_id
+          WHERE p.kind = 'payment' AND p.status = 'succeeded'
+            AND p.currency = 'USD'
+            AND p.external_reference LIKE 'TAB:%'
+          GROUP BY p.id, r.reference, r.guest_name
+          ORDER BY p.created_at DESC
+          LIMIT 500`,
+      ),
+      ctx.pool.query<{
+        verified_minor: string;
+        allocated_minor: string;
+        gross_received_minor: string;
+        fee_minor: string;
+        net_received_minor: string;
+        unallocated_receipt_minor: string;
+      }>(
+        `WITH verified AS (
+           SELECT COALESCE(sum(amount_minor), 0) AS amount
+             FROM payments
+            WHERE kind = 'payment' AND status = 'succeeded' AND currency = 'USD'
+              AND external_reference LIKE 'TAB:%'
+         ), allocated AS (
+           SELECT COALESCE(sum(a.amount_minor), 0) AS amount
+             FROM tab_receipt_allocations a
+             JOIN tab_receipts tr ON tr.id = a.receipt_id
+            WHERE tr.voided_at IS NULL
+         ), receipts AS (
+           SELECT COALESCE(sum(gross_amount_minor), 0) AS gross,
+                  COALESCE(sum(fee_amount_minor), 0) AS fees,
+                  COALESCE(sum(gross_amount_minor - fee_amount_minor), 0) AS net
+             FROM tab_receipts WHERE voided_at IS NULL
+         )
+         SELECT verified.amount::text AS verified_minor,
+                allocated.amount::text AS allocated_minor,
+                receipts.gross::text AS gross_received_minor,
+                receipts.fees::text AS fee_minor,
+                receipts.net::text AS net_received_minor,
+                GREATEST(receipts.gross - allocated.amount, 0)::text
+                  AS unallocated_receipt_minor
+           FROM verified, allocated, receipts`,
+      ),
+    ]);
+    const row = summary.rows[0];
+    const verifiedMinor = Number(row?.verified_minor ?? 0);
+    const allocatedMinor = Number(row?.allocated_minor ?? 0);
+    return {
+      items: receipts.rows,
+      allocations: allocations.rows,
+      eligiblePayments: eligible.rows,
+      summary: {
+        currency: "USD",
+        verifiedMinor,
+        allocatedMinor,
+        outstandingMinor: Math.max(verifiedMinor - allocatedMinor, 0),
+        grossReceivedMinor: Number(row?.gross_received_minor ?? 0),
+        feeMinor: Number(row?.fee_minor ?? 0),
+        netReceivedMinor: Number(row?.net_received_minor ?? 0),
+        unallocatedReceiptMinor: Number(row?.unallocated_receipt_minor ?? 0),
+      },
+      limit,
+      offset,
+    };
+  });
+
+  app.post("/api/admin/tab-receipts", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = tabReceiptSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_tab_receipt");
+    const data = parsed.data;
+    const allocationError = validateTabReceiptAllocations(data.grossAmountMinor, data.allocations);
+    if (allocationError) return deny(reply, 400, allocationError);
+    const received = new Date(`${data.receivedOn}T00:00:00Z`);
+    if (
+      Number.isNaN(received.getTime()) ||
+      received.toISOString().slice(0, 10) !== data.receivedOn
+    ) {
+      return deny(reply, 400, "invalid_received_date");
+    }
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `tab-receipt:${data.externalReference}`,
+      ]);
+      const existing = await client.query<{
+        id: string;
+        received_on: string;
+        gross_amount_minor: string;
+        fee_amount_minor: string;
+        note: string;
+        voided_at: Date | null;
+      }>(
+        `SELECT id, received_on::text AS received_on,
+                gross_amount_minor::text, fee_amount_minor::text, note, voided_at
+           FROM tab_receipts WHERE external_reference = $1 FOR UPDATE`,
+        [data.externalReference],
+      );
+      const prior = existing.rows[0];
+      if (prior) {
+        const priorAllocations = await client.query<{
+          payment_id: string;
+          amount_minor: string;
+        }>(
+          `SELECT payment_id, amount_minor::text FROM tab_receipt_allocations
+            WHERE receipt_id = $1 ORDER BY payment_id`,
+          [prior.id],
+        );
+        const requested = [...data.allocations].sort((a, b) =>
+          a.paymentId.localeCompare(b.paymentId),
+        );
+        const sameAllocations =
+          priorAllocations.rows.length === requested.length &&
+          priorAllocations.rows.every(
+            (row, index) =>
+              row.payment_id === requested[index]?.paymentId &&
+              Number(row.amount_minor) === requested[index]?.amountMinor,
+          );
+        await client.query("ROLLBACK");
+        if (!sameTabReceipt(prior, data) || !sameAllocations) {
+          return deny(reply, 409, "tab_receipt_reference_conflict");
+        }
+        return {
+          ok: true,
+          replay: true,
+          id: prior.id,
+          netAmountMinor: tabReceiptNetMinor(data.grossAmountMinor, data.feeAmountMinor),
+        };
+      }
+
+      for (const allocation of data.allocations) {
+        const payment = await client.query<{
+          amount_minor: string;
+          allocated_minor: string;
+        }>(
+          `SELECT p.amount_minor::text,
+                  COALESCE(sum(a.amount_minor) FILTER (WHERE tr.voided_at IS NULL), 0)::text
+                    AS allocated_minor
+             FROM payments p
+             LEFT JOIN tab_receipt_allocations a ON a.payment_id = p.id
+             LEFT JOIN tab_receipts tr ON tr.id = a.receipt_id
+            WHERE p.id = $1 AND p.kind = 'payment' AND p.status = 'succeeded'
+              AND p.currency = 'USD' AND p.external_reference LIKE 'TAB:%'
+            GROUP BY p.id
+            FOR UPDATE OF p`,
+          [allocation.paymentId],
+        );
+        const row = payment.rows[0];
+        if (!row) {
+          await client.query("ROLLBACK");
+          return deny(reply, 400, "tab_payment_not_eligible");
+        }
+        if (Number(row.allocated_minor) + allocation.amountMinor > Number(row.amount_minor)) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "tab_allocation_exceeds_payment");
+        }
+      }
+
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO tab_receipts
+           (received_on, gross_amount_minor, fee_amount_minor, currency,
+            external_reference, note, recorded_by)
+         VALUES ($1, $2, $3, 'USD', $4, $5, $6)
+         RETURNING id`,
+        [
+          data.receivedOn,
+          data.grossAmountMinor,
+          data.feeAmountMinor,
+          data.externalReference,
+          data.note,
+          identity.userId,
+        ],
+      );
+      const receiptId = inserted.rows[0]?.id;
+      if (!receiptId) throw new Error("tab_receipt_insert_failed");
+      for (const allocation of data.allocations) {
+        await client.query(
+          `INSERT INTO tab_receipt_allocations (receipt_id, payment_id, amount_minor)
+           VALUES ($1, $2, $3)`,
+          [receiptId, allocation.paymentId, allocation.amountMinor],
+        );
+      }
+      await audit(client, identity.userId, "tab_receipt.recorded", receiptId, {
+        externalReference: data.externalReference,
+        receivedOn: data.receivedOn,
+        grossAmountMinor: data.grossAmountMinor,
+        feeAmountMinor: data.feeAmountMinor,
+        netAmountMinor: tabReceiptNetMinor(data.grossAmountMinor, data.feeAmountMinor),
+        currency: "USD",
+        allocations: data.allocations,
+      });
+      await client.query("COMMIT");
+      return reply.code(201).send({
+        ok: true,
+        replay: false,
+        id: receiptId,
+        netAmountMinor: tabReceiptNetMinor(data.grossAmountMinor, data.feeAmountMinor),
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      const code = (error as { code?: unknown })?.code;
+      if (code === "23505") return deny(reply, 409, "tab_receipt_reference_conflict");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/admin/tab-receipts/:id/void", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 400, "invalid_tab_receipt");
+    const parsed = tabReceiptVoidSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_tab_receipt_void");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const existing = await client.query<{
+        external_reference: string;
+        gross_amount_minor: string;
+        fee_amount_minor: string;
+        voided_at: Date | null;
+        void_reason: string;
+      }>(
+        `SELECT external_reference, gross_amount_minor::text,
+                fee_amount_minor::text, voided_at, void_reason
+           FROM tab_receipts WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "tab_receipt_not_found");
+      }
+      if (row.voided_at) {
+        await client.query("ROLLBACK");
+        if (row.void_reason === parsed.data.reason) return { ok: true, replay: true, id };
+        return deny(reply, 409, "tab_receipt_already_voided");
+      }
+      await client.query(
+        `UPDATE tab_receipts
+            SET voided_at = now(), voided_by = $2, void_reason = $3
+          WHERE id = $1`,
+        [id, identity.userId, parsed.data.reason],
+      );
+      await audit(client, identity.userId, "tab_receipt.voided", id, {
+        externalReference: row.external_reference,
+        grossAmountMinor: Number(row.gross_amount_minor),
+        feeAmountMinor: Number(row.fee_amount_minor),
+        reason: parsed.data.reason,
+      });
+      await client.query("COMMIT");
+      return { ok: true, replay: false, id };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
       throw error;
     } finally {
       client.release();
