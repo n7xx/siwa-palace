@@ -198,11 +198,30 @@ async function req(
     origin?: string | null;
     ip?: string;
     app?: BuiltApp;
+    anonymous?: boolean;
   } = {},
 ) {
   const headers: Record<string, string> = {};
   if (opts.origin !== null) headers.origin = opts.origin ?? ORIGIN;
-  if (opts.cookie) headers.cookie = opts.cookie;
+  let cookie = opts.cookie;
+  // Website holds/reservations require a verified account whose email
+  // matches the guest. Tests get that account automatically unless they
+  // explicitly exercise the anonymous rejection.
+  if (
+    !cookie &&
+    !opts.anonymous &&
+    (url === "/api/public/holds" || url === "/api/public/reservations")
+  ) {
+    const body = opts.body as { guestEmail?: unknown; guest?: { email?: unknown } } | undefined;
+    const email =
+      typeof body?.guestEmail === "string"
+        ? body.guestEmail
+        : typeof body?.guest?.email === "string"
+          ? body.guest.email
+          : null;
+    if (email) cookie = await verifiedCookie(email);
+  }
+  if (cookie) headers.cookie = cookie;
   if (opts.body !== undefined) headers["content-type"] = "application/json";
   const res = await (opts.app ?? built).app.inject({
     method: method as never,
@@ -227,17 +246,40 @@ async function req(
   };
 }
 
+const verifiedCookies = new Map<string, Promise<string>>();
+function verifiedCookie(email: string): Promise<string> {
+  let pending = verifiedCookies.get(email);
+  if (!pending) {
+    pending = signupVerified(email);
+    verifiedCookies.set(email, pending);
+  }
+  return pending;
+}
+
 async function signupVerified(email: string): Promise<string> {
   let r = await req("POST", "/api/auth/sign-up/email", {
     body: { email, password: PW, name: "Synthetic" },
+    ip: nextIp(),
   });
+  if (r.status === 422) {
+    // Account already created by an earlier auto-authenticated booking.
+    r = await req("POST", "/api/auth/sign-in/email", {
+      body: { email, password: PW },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 200, `signin existing ${email}`);
+    return r.cookies;
+  }
   assert.equal(r.status, 200, `signup ${email}`);
   const mail = [...mails].reverse().find((m) => m.kind === "verify-email" && m.to === email);
   assert.ok(mail, `verification mail for ${email}`);
   const url = new URL(mail.url);
   r = await req("GET", url.pathname + url.search, { origin: null });
   assert.ok([200, 302].includes(r.status));
-  r = await req("POST", "/api/auth/sign-in/email", { body: { email, password: PW } });
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email, password: PW },
+    ip: nextIp(),
+  });
   assert.equal(r.status, 200, `signin ${email}`);
   return r.cookies;
 }
@@ -996,7 +1038,7 @@ test("website booking links the server session user only", async () => {
     outstandingMinor: totalMinor - 75000,
   });
 
-  // Anonymous booking under the same email is not linked to the account.
+  // Anonymous booking is refused even under a known account email.
   r = await req("POST", "/api/public/reservations", {
     body: {
       ...stay(115, 2),
@@ -1005,12 +1047,9 @@ test("website booking links the server session user only", async () => {
       captchaToken: captcha(),
     },
     ip: nextIp(),
+    anonymous: true,
   });
-  assert.equal(r.status, 201);
-  const anon = await built.pool.query(`SELECT guest_user_id FROM reservations WHERE id = $1`, [
-    r.json.id,
-  ]);
-  assert.equal(anon.rows[0].guest_user_id, null);
+  assert.equal(r.status, 401);
 });
 
 test("creation rate limit per IP is enforced", async () => {
@@ -1131,7 +1170,7 @@ test("staff preview only; admin reschedule/guest/room edits audited as exception
     cookie: staffCookie,
   });
   assert.equal(r.status, 403);
-  assert.equal(r.json.error, "customer_data_admin_only");
+  assert.equal(r.json.error, "customer_room_locked");
   row = await built.pool.query(
     `SELECT check_in::text AS check_in, room_id, guest_requests FROM reservations WHERE id = $1`,
     [id],
@@ -1387,30 +1426,21 @@ test("staff preview only; admin reschedule/guest/room edits audited as exception
   });
   assert.equal(r.status, 404);
 
-  // Admin room assignment is an explicit audited exception.
-  r = await req("PATCH", `/api/admin/reservations/${id}`, {
-    body: { roomId: null },
-    cookie: adminCookie,
-  });
-  assert.equal(r.status, 200, JSON.stringify(r.json));
-  r = await req("PATCH", `/api/admin/reservations/${id}`, {
-    body: { roomId: "room-b1" },
-    cookie: adminCookie,
-  });
-  assert.equal(r.status, 200, JSON.stringify(r.json));
+  // Exact customer rooms are frozen: even an admin cannot unassign or swap.
+  for (const roomId of [null, "room-b2"]) {
+    r = await req("PATCH", `/api/admin/reservations/${id}`, {
+      body: { roomId },
+      cookie: adminCookie,
+    });
+    assert.equal(r.status, 403, JSON.stringify(r.json));
+    assert.equal(r.json.error, "customer_room_locked");
+  }
   const roomAudit = await built.pool.query(
-    `SELECT actor_id, detail FROM audit_events
-      WHERE subject_id = $1 AND action = 'reservation.room_assignment_updated'
-      ORDER BY id`,
+    `SELECT count(*)::int AS n FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.room_assignment_updated'`,
     [id],
   );
-  assert.equal(roomAudit.rows.length, 2);
-  assert.equal(roomAudit.rows[0].actor_id, adminRow.rows[0].id);
-  assert.equal(roomAudit.rows[0].detail.adminException, true);
-  assert.deepEqual(roomAudit.rows[0].detail.old, { roomId: "room-b1" });
-  assert.deepEqual(roomAudit.rows[0].detail.new, { roomId: null });
-  assert.deepEqual(roomAudit.rows[1].detail.old, { roomId: null });
-  assert.deepEqual(roomAudit.rows[1].detail.new, { roomId: "room-b1" });
+  assert.equal(roomAudit.rows[0].n, 0);
 
   // Repricing honors the booking's own rate plan even after deactivation.
   await built.pool.query(`UPDATE rate_plans SET active = false WHERE id = 'plan-flex'`);
@@ -1762,4 +1792,130 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     [second.id],
   );
   assert.equal(rows.rows[0].n, 2);
+});
+
+test("critical booking: account required, exact room frozen, deposit or full choice", async () => {
+  const base = {
+    ...stay(230, 2),
+    clientRequestId: randomUUID(),
+    guest: guest("exact@siwa.test"),
+    captchaToken: captcha(),
+    website: "",
+  };
+  let r = await req("POST", "/api/public/reservations", {
+    body: base,
+    anonymous: true,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 401, "anonymous booking refused");
+
+  r = await req("POST", "/api/auth/sign-up/email", {
+    body: { email: "unverified@siwa.test", password: PW, name: "Synthetic" },
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 200);
+  const unverified = await req("POST", "/api/public/reservations", {
+    body: {
+      ...base,
+      clientRequestId: randomUUID(),
+      guest: guest("unverified@siwa.test"),
+      captchaToken: captcha(),
+    },
+    cookie: r.cookies,
+    ip: nextIp(),
+  });
+  assert.equal(unverified.status, 403);
+  assert.equal(unverified.json.error, "email_unverified");
+
+  const cookie = await verifiedCookie("exact@siwa.test");
+  r = await req("POST", "/api/public/reservations", {
+    body: { ...base, guest: guest("someone-else@siwa.test") },
+    cookie,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "account_email_mismatch");
+
+  // Deposit choice: 25% of total due now, exact room B1 frozen.
+  r = await req("POST", "/api/public/reservations", {
+    body: { ...base, paymentChoice: "deposit" },
+    cookie,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.paymentChoice, "deposit");
+  assert.equal(r.json.categoryId, "cat-book");
+  assert.equal(r.json.roomLabels.length, 1);
+  const firstRoomLabel = r.json.roomLabels[0];
+  assert.equal(r.json.price.depositMinor, Math.round(r.json.price.totalMinor * 0.25));
+  assert.equal(r.json.price.balanceMinor, r.json.price.totalMinor - r.json.price.depositMinor);
+  const depositReservation = r.json;
+
+  // Replay returns the same exact room and choice.
+  r = await req("POST", "/api/public/reservations", {
+    body: { ...base, paymentChoice: "deposit", captchaToken: captcha() },
+    cookie,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.id, depositReservation.id);
+  assert.deepEqual(r.json.roomLabels, [firstRoomLabel]);
+
+  // Full choice on the same dates takes the other exact room, all due now.
+  const fullCookie = await verifiedCookie("exact-full@siwa.test");
+  r = await req("POST", "/api/public/reservations", {
+    body: {
+      ...stay(200, 2, { paymentChoice: "full" }),
+      clientRequestId: randomUUID(),
+      guest: guest("exact-full@siwa.test"),
+      captchaToken: captcha(),
+      website: "",
+    },
+    cookie: fullCookie,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.paymentChoice, "full");
+  assert.equal(r.json.roomLabels.length, 1);
+  assert.notEqual(r.json.roomLabels[0], firstRoomLabel);
+  assert.equal(r.json.price.depositMinor, r.json.price.totalMinor);
+  assert.equal(r.json.price.balanceMinor, 0);
+
+  // Both exact rooms taken: a third overlapping booking is sold out.
+  const thirdCookie = await verifiedCookie("exact-third@siwa.test");
+  r = await req("POST", "/api/public/reservations", {
+    body: {
+      ...stay(230, 2),
+      clientRequestId: randomUUID(),
+      guest: guest("exact-third@siwa.test"),
+      captchaToken: captcha(),
+      website: "",
+    },
+    cookie: thirdCookie,
+    ip: nextIp(),
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "sold_out");
+
+  // Staff and admin cannot swap or unassign the customer's exact room.
+  const adminCookie = await signupVerified("exact-admin@siwa.test");
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role) SELECT id, 'admin' FROM "user" WHERE email = 'exact-admin@siwa.test' ON CONFLICT DO NOTHING`,
+  );
+  for (const roomId of ["room-b2", null]) {
+    r = await req("PATCH", `/api/admin/reservations/${depositReservation.id}`, {
+      cookie: adminCookie,
+      body: { roomId },
+    });
+    assert.equal(r.status, 403, `admin room change ${roomId}`);
+    assert.equal(r.json.error, "customer_room_locked");
+  }
+  const rows = await built.pool.query(
+    `SELECT room_id FROM reservation_room_assignments WHERE reservation_id = $1`,
+    [depositReservation.id],
+  );
+  assert.deepEqual(
+    rows.rows.map((x: { room_id: string }) => x.room_id),
+    [depositReservation.roomIds[0]],
+  );
 });

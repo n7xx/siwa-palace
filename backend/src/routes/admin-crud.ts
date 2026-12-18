@@ -1283,11 +1283,11 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     if (!parsed.success || !Object.keys(parsed.data).length) {
       return deny(reply, 400, "invalid_body");
     }
-    // Room assignment is part of the customer stay. Staff may view/copy it
-    // and may still edit internal notes/assignee, but only an admin may
-    // assign or unassign a room.
-    if (parsed.data.roomId !== undefined && !identity.roles.includes("admin")) {
-      return deny(reply, 403, "customer_data_admin_only");
+    // Exact rooms are frozen when the booking is created. Neither staff
+    // nor admins may assign, swap, or unassign the customer's room(s);
+    // internal notes/assignee remain editable.
+    if (parsed.data.roomId !== undefined) {
+      return deny(reply, 403, "customer_room_locked");
     }
     try {
       const sets: string[] = [];

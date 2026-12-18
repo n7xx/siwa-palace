@@ -32,6 +32,7 @@ export interface PhysicalRoom {
 
 export type CancellationKind = "flexible" | "non_refundable";
 export type PaymentKind = "pay_at_property" | "deposit" | "full_prepay";
+export type PaymentChoice = "deposit" | "full";
 
 export interface RatePlan {
   id: string;
@@ -108,6 +109,9 @@ export interface Reservation {
   reference: string;
   categoryId: string;
   roomId: string | null;
+  /** Exact physical rooms frozen at creation; staff cannot swap them. */
+  roomIds?: string[];
+  roomLabels?: string[];
   ratePlanId: string;
   checkIn: ISODate;
   checkOut: ISODate;
@@ -125,7 +129,11 @@ export interface Reservation {
     name: L7;
     cancellation: CancellationKind;
     payment: PaymentKind;
+    paymentChoice?: PaymentChoice | null;
     depositPercent?: number;
+    categoryId?: string;
+    roomIds?: string[];
+    roomLabels?: string[];
   };
   createdAt: string;
   updatedAt: string;

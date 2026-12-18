@@ -56,6 +56,8 @@ export const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
   refunded: [],
 };
 
+export type PaymentChoice = "deposit" | "full";
+
 export interface StayInput {
   categoryId: string;
   ratePlanId: string;
@@ -64,6 +66,8 @@ export interface StayInput {
   rooms: number;
   adults: number;
   children: number;
+  /** Customer's explicit due-now choice; absent keeps legacy plan terms. */
+  paymentChoice?: PaymentChoice | undefined;
 }
 
 export interface GuestInput {
@@ -248,7 +252,7 @@ export function quotePrice(
     roomDepositPercent < 0 ||
     roomDepositPercent > 100 ||
     !["pay_at_property", "deposit", "full_prepay"].includes(plan.payment) ||
-    (plan.payment === "deposit" &&
+    ((plan.payment === "deposit" || stay.paymentChoice === "deposit") &&
       (!Number.isFinite(depositPercent) || depositPercent <= 0 || depositPercent > 100))
   ) {
     fail(409, "rate_unavailable");
@@ -263,15 +267,19 @@ export function quotePrice(
   const feesMinor = serviceFeeMinor * stay.rooms;
   const totalMinor = subtotalMinor + taxMinor + feesMinor;
   const depositMinor =
-    plan.payment === "full_prepay"
+    stay.paymentChoice === "full"
       ? totalMinor
-      : plan.payment === "deposit"
+      : stay.paymentChoice === "deposit"
         ? Math.round((totalMinor * depositPercent) / 100)
-        : 0;
+        : plan.payment === "full_prepay"
+          ? totalMinor
+          : plan.payment === "deposit"
+            ? Math.round((totalMinor * depositPercent) / 100)
+            : 0;
   if (
     ![subtotalMinor, taxMinor, feesMinor, totalMinor, depositMinor].every(Number.isSafeInteger) ||
     totalMinor <= 0 ||
-    (plan.payment === "deposit" && depositMinor <= 0)
+    ((plan.payment === "deposit" || stay.paymentChoice === "deposit") && depositMinor <= 0)
   ) {
     fail(409, "rate_unavailable");
   }
@@ -291,6 +299,15 @@ export function quotePrice(
 export function effectiveDepositPercent(category: CategoryRow, plan: RatePlanRow): number {
   const room = Number(category.deposit_percent ?? 0);
   return room > 0 ? room : Number(plan.deposit_percent);
+}
+
+export function snapshotPayment(
+  plan: RatePlanRow,
+  paymentChoice?: PaymentChoice,
+): "pay_at_property" | "deposit" | "full_prepay" {
+  if (paymentChoice === "deposit") return "deposit";
+  if (paymentChoice === "full") return "full_prepay";
+  return plan.payment as "pay_at_property" | "deposit" | "full_prepay";
 }
 
 type DbLike = Pool | PoolClient;
@@ -568,14 +585,115 @@ async function assertRoomAvailable(
     `SELECT 1 FROM inventory_blocks
       WHERE room_id = $1 AND start_date < $3::date AND $2::date < end_date
      UNION ALL
-     SELECT 1 FROM reservations
-      WHERE room_id = $1 AND status IN ('pending', 'awaiting_payment', 'confirmed')
-        AND check_in < $3::date AND $2::date < check_out
-        AND id IS DISTINCT FROM $4
+     SELECT 1 FROM reservations r
+      WHERE r.status IN ('pending', 'awaiting_payment', 'confirmed')
+        AND r.check_in < $3::date AND $2::date < r.check_out
+        AND r.id IS DISTINCT FROM $4
+        AND (
+          r.room_id = $1
+          OR EXISTS (
+            SELECT 1 FROM reservation_room_assignments a
+             WHERE a.reservation_id = r.id AND a.room_id = $1
+          )
+        )
+     UNION ALL
+     SELECT 1 FROM inventory_holds h
+       JOIN inventory_hold_room_assignments a ON a.hold_id = h.id
+      WHERE a.room_id = $1 AND h.status = 'active' AND h.expires_at > now()
+        AND h.check_in < $3::date AND $2::date < h.check_out
      LIMIT 1`,
     [roomId, checkIn, checkOut, excludeReservationId ?? null],
   );
   if (conflict.rowCount) fail(409, "room_unavailable");
+}
+
+export interface ExactRoom {
+  id: string;
+  label: string;
+}
+
+/**
+ * Pick specific rooms that are free for the whole stay. Category-count
+ * availability alone can be satisfied by different rooms on different
+ * nights; a customer booking must bind the same physical room(s) from
+ * creation through check-in, so fragmentation is a sold-out result.
+ * Callers hold the category advisory lock, serializing assignment.
+ */
+async function selectExactRooms(
+  client: DbLike,
+  input: StayInput,
+  options: { excludeHoldId?: string; preferredRoomId?: string | null } = {},
+): Promise<ExactRoom[]> {
+  const result = await client.query<ExactRoom>(
+    `SELECT pr.id, pr.label
+       FROM physical_rooms pr
+      WHERE pr.category_id = $1 AND pr.active = true AND pr.status = 'in_service'
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_blocks b
+           WHERE b.room_id = pr.id AND b.start_date < $3::date AND $2::date < b.end_date
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM reservations r
+           WHERE r.status IN ('pending', 'awaiting_payment', 'confirmed')
+             AND r.check_in < $3::date AND $2::date < r.check_out
+             AND (
+               r.room_id = pr.id
+               OR EXISTS (
+                 SELECT 1 FROM reservation_room_assignments a
+                  WHERE a.reservation_id = r.id AND a.room_id = pr.id
+               )
+             )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_holds h
+           JOIN inventory_hold_room_assignments a ON a.hold_id = h.id
+           WHERE a.room_id = pr.id AND h.status = 'active' AND h.expires_at > now()
+             AND h.check_in < $3::date AND $2::date < h.check_out
+             AND h.id IS DISTINCT FROM $4
+        )
+      ORDER BY CASE WHEN pr.id = $5 THEN 0 ELSE 1 END, pr.label, pr.id
+      LIMIT $6`,
+    [
+      input.categoryId,
+      input.checkIn,
+      input.checkOut,
+      options.excludeHoldId ?? null,
+      options.preferredRoomId ?? null,
+      input.rooms,
+    ],
+  );
+  if (result.rows.length < input.rooms) fail(409, "sold_out");
+  if (options.preferredRoomId && !result.rows.some((room) => room.id === options.preferredRoomId)) {
+    fail(409, "room_unavailable");
+  }
+  return result.rows;
+}
+
+async function assignedRoomsForHold(client: DbLike, holdId: string): Promise<ExactRoom[]> {
+  const result = await client.query<ExactRoom>(
+    `SELECT pr.id, pr.label
+       FROM inventory_hold_room_assignments a
+       JOIN physical_rooms pr ON pr.id = a.room_id
+      WHERE a.hold_id = $1
+      ORDER BY pr.label, pr.id`,
+    [holdId],
+  );
+  return result.rows;
+}
+
+async function assignedRoomsForReservation(
+  client: DbLike,
+  reservationId: string,
+): Promise<ExactRoom[]> {
+  const result = await client.query<ExactRoom>(
+    `SELECT pr.id, pr.label
+       FROM reservation_room_assignments a
+       JOIN physical_rooms pr ON pr.id = a.room_id
+      WHERE a.reservation_id = $1
+      ORDER BY pr.label, pr.id`,
+    [reservationId],
+  );
+  return result.rows;
 }
 
 // --- Idempotency fingerprints --------------------------------------------------
@@ -832,6 +950,8 @@ export interface HoldResult {
   holdToken: string;
   expiresAt: string;
   price: PriceBreakdown;
+  roomIds: string[];
+  roomLabels: string[];
   created: boolean;
 }
 
@@ -853,7 +973,9 @@ const holdFingerprint = (input: CreateHoldInput): string =>
     rooms: input.rooms,
     adults: input.adults,
     children: input.children,
+    paymentChoice: input.paymentChoice ?? null,
     guestEmail: input.guestEmail,
+    guestUserId: input.guestUserId,
   });
 
 /** Replay lookup used before captcha/rate limits; null when no hold exists. */
@@ -874,11 +996,14 @@ export async function findHoldReplay(
   if (row.status !== "active" || new Date(row.expires_at).getTime() <= Date.now()) {
     fail(409, "hold_no_longer_active");
   }
+  const rooms = await assignedRoomsForHold(pool, row.id);
   return {
     holdId: row.id,
     holdToken: holdToken(secret, input.clientRequestId, fingerprint),
     expiresAt: new Date(row.expires_at).toISOString(),
     price: row.price,
+    roomIds: rooms.map((room) => room.id),
+    roomLabels: rooms.map((room) => room.label),
     created: false,
   };
 }
@@ -913,11 +1038,16 @@ export async function createHold(
       input.checkOut,
     );
     if (available < input.rooms) fail(409, "sold_out");
+    const exactRooms = await selectExactRooms(client, input);
     const snapshot = {
       name: quoted.plan.name,
       cancellation: quoted.plan.cancellation,
-      payment: quoted.plan.payment,
+      payment: snapshotPayment(quoted.plan, input.paymentChoice),
+      paymentChoice: input.paymentChoice ?? null,
       depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+      categoryId: input.categoryId,
+      roomIds: exactRooms.map((room) => room.id),
+      roomLabels: exactRooms.map((room) => room.label),
     };
     const inserted = await client.query<{ id: string; expires_at: Date }>(
       `INSERT INTO inventory_holds
@@ -947,11 +1077,19 @@ export async function createHold(
       ],
     );
     const row = inserted.rows[0] as { id: string; expires_at: Date };
+    for (const room of exactRooms) {
+      await client.query(
+        `INSERT INTO inventory_hold_room_assignments (hold_id, room_id) VALUES ($1, $2)`,
+        [row.id, room.id],
+      );
+    }
     await audit(client, input.guestUserId, "hold.created", row.id, {
       categoryId: input.categoryId,
       checkIn: input.checkIn,
       checkOut: input.checkOut,
       rooms: input.rooms,
+      roomIds: exactRooms.map((room) => room.id),
+      paymentChoice: input.paymentChoice ?? null,
     });
     await client.query("COMMIT");
     return {
@@ -959,6 +1097,8 @@ export async function createHold(
       holdToken: token,
       expiresAt: new Date(row.expires_at).toISOString(),
       price: quoted.price,
+      roomIds: exactRooms.map((room) => room.id),
+      roomLabels: exactRooms.map((room) => room.label),
       created: true,
     };
   } catch (error) {
@@ -986,11 +1126,14 @@ async function findHoldReplayInTx(
   if (row.status !== "active" || new Date(row.expires_at).getTime() <= Date.now()) {
     fail(409, "hold_no_longer_active");
   }
+  const rooms = await assignedRoomsForHold(client, row.id);
   return {
     holdId: row.id,
     holdToken: holdToken(secret, input.clientRequestId, fingerprint),
     expiresAt: new Date(row.expires_at).toISOString(),
     price: row.price,
+    roomIds: rooms.map((room) => room.id),
+    roomLabels: rooms.map((room) => room.label),
     created: false,
   };
 }
@@ -1083,6 +1226,11 @@ export interface ReservationResult {
   email: string;
   status: string;
   price: PriceBreakdown;
+  categoryId: string;
+  roomId: string | null;
+  roomIds: string[];
+  roomLabels: string[];
+  paymentChoice: PaymentChoice | null;
   created: boolean;
 }
 
@@ -1099,6 +1247,7 @@ const reservationFingerprint = (input: CreateReservationInput): string =>
     rooms: input.rooms,
     adults: input.adults,
     children: input.children,
+    paymentChoice: input.paymentChoice ?? null,
     guest: input.guest,
     notes: input.notes,
     holdId: input.holdId,
@@ -1110,19 +1259,32 @@ interface ExistingReservation {
   guest_email: string;
   status: string;
   price: PriceBreakdown;
+  category_id: string;
+  room_id: string | null;
+  rate_plan_snapshot: { paymentChoice?: PaymentChoice | null } | null;
   request_fingerprint: string | null;
 }
 
-function replayResult(row: ExistingReservation, fingerprint: string): ReservationResult {
+async function replayResult(
+  db: DbLike,
+  row: ExistingReservation,
+  fingerprint: string,
+): Promise<ReservationResult> {
   if (!row.request_fingerprint || row.request_fingerprint !== fingerprint) {
     fail(409, "idempotency_conflict");
   }
+  const rooms = await assignedRoomsForReservation(db, row.id);
   return {
     id: row.id,
     reference: row.reference,
     email: row.guest_email,
     status: row.status,
     price: row.price,
+    categoryId: row.category_id,
+    roomId: row.room_id,
+    roomIds: rooms.map((room) => room.id),
+    roomLabels: rooms.map((room) => room.label),
+    paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? null,
     created: false,
   };
 }
@@ -1133,12 +1295,13 @@ export async function findReservationReplay(
   input: CreateReservationInput,
 ): Promise<ReservationResult | null> {
   const existing = await pool.query<ExistingReservation>(
-    `SELECT id, reference, guest_email, status, price, request_fingerprint
+    `SELECT id, reference, guest_email, status, price, category_id, room_id,
+              rate_plan_snapshot, request_fingerprint
        FROM reservations WHERE client_request_id = $1`,
     [input.clientRequestId],
   );
   const row = existing.rows[0];
-  return row ? replayResult(row, reservationFingerprint(input)) : null;
+  return row ? replayResult(pool, row, reservationFingerprint(input)) : null;
 }
 
 const REFERENCE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -1203,7 +1366,10 @@ export async function createReservation(
   pool: Pool,
   input: CreateReservationInput,
 ): Promise<ReservationResult> {
-  if (input.source === "website" && (input.status !== "pending" || input.roomId)) {
+  if (
+    input.source === "website" &&
+    (input.status !== "pending" || input.roomId || !input.guestUserId)
+  ) {
     fail(400, "invalid_request");
   }
   if (input.roomId && input.rooms !== 1) fail(400, "invalid_rooms");
@@ -1215,12 +1381,13 @@ export async function createReservation(
       `reservation-request:${input.clientRequestId}`,
     ]);
     const existing = await client.query<ExistingReservation>(
-      `SELECT id, reference, guest_email, status, price, request_fingerprint
+      `SELECT id, reference, guest_email, status, price, category_id, room_id,
+              rate_plan_snapshot, request_fingerprint
          FROM reservations WHERE client_request_id = $1 FOR UPDATE`,
       [input.clientRequestId],
     );
     if (existing.rows[0]) {
-      const replay = replayResult(existing.rows[0], fingerprint);
+      const replay = await replayResult(client, existing.rows[0], fingerprint);
       await client.query("COMMIT");
       return replay;
     }
@@ -1234,8 +1401,18 @@ export async function createReservation(
     await pruneExpiredHolds(client, input.categoryId);
 
     let price: PriceBreakdown;
-    let snapshot: { name: unknown; cancellation: string; payment: string; depositPercent?: number };
+    let snapshot: {
+      name: unknown;
+      cancellation: string;
+      payment: string;
+      paymentChoice?: PaymentChoice | null;
+      depositPercent?: number;
+      categoryId?: string;
+      roomIds?: string[];
+      roomLabels?: string[];
+    };
     let roomName: unknown;
+    let exactRooms: ExactRoom[] = [];
     if (input.holdId) {
       const hold = await lockAndValidateHold(client, input);
       price = hold.price;
@@ -1258,8 +1435,10 @@ export async function createReservation(
       snapshot = {
         name: quoted.plan.name,
         cancellation: quoted.plan.cancellation,
-        payment: quoted.plan.payment,
+        payment: snapshotPayment(quoted.plan, input.paymentChoice),
+        paymentChoice: input.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        categoryId: input.categoryId,
       };
       roomName = quoted.category.name;
     }
@@ -1272,15 +1451,28 @@ export async function createReservation(
       input.holdId ? { excludeHoldId: input.holdId } : {},
     );
     if (available < input.rooms) fail(409, "sold_out");
-    if (input.roomId) {
-      await assertRoomAvailable(
-        client,
-        input.categoryId,
-        input.roomId,
-        input.checkIn,
-        input.checkOut,
-      );
+    if (input.holdId) {
+      exactRooms = await assignedRoomsForHold(client, input.holdId);
+      // Legacy holds created before exact assignments select now, still
+      // under the category lock and excluding their own category count.
+      if (exactRooms.length !== input.rooms) {
+        exactRooms = await selectExactRooms(client, input, {
+          excludeHoldId: input.holdId,
+          preferredRoomId: input.roomId,
+        });
+      }
+    } else {
+      exactRooms = await selectExactRooms(client, input, {
+        preferredRoomId: input.roomId,
+      });
     }
+    snapshot = {
+      ...snapshot,
+      categoryId: input.categoryId,
+      roomIds: exactRooms.map((room) => room.id),
+      roomLabels: exactRooms.map((room) => room.label),
+    };
+    const primaryRoomId = exactRooms[0]?.id ?? null;
 
     const nights = nightsBetween(input.checkIn, input.checkOut);
     let inserted: { id: string; reference: string } | null = null;
@@ -1301,7 +1493,7 @@ export async function createReservation(
           [
             reference,
             input.categoryId,
-            input.roomId,
+            primaryRoomId,
             input.ratePlanId,
             input.checkIn,
             input.checkOut,
@@ -1337,12 +1529,13 @@ export async function createReservation(
         // Unique violation: either the reference collided (retry) or a
         // concurrent duplicate won the client_request_id (replay/conflict).
         const winner = await client.query<ExistingReservation>(
-          `SELECT id, reference, guest_email, status, price, request_fingerprint
+          `SELECT id, reference, guest_email, status, price, category_id, room_id,
+                    rate_plan_snapshot, request_fingerprint
              FROM reservations WHERE client_request_id = $1`,
           [input.clientRequestId],
         );
         if (winner.rows[0]) {
-          const replay = replayResult(winner.rows[0], fingerprint);
+          const replay = await replayResult(client, winner.rows[0], fingerprint);
           await client.query("COMMIT");
           return replay;
         }
@@ -1350,6 +1543,12 @@ export async function createReservation(
     }
     if (!inserted) throw new BookingError(500, "reference_generation_failed");
     const reservation = inserted;
+    for (const room of exactRooms) {
+      await client.query(
+        `INSERT INTO reservation_room_assignments (reservation_id, room_id) VALUES ($1, $2)`,
+        [reservation.id, room.id],
+      );
+    }
 
     if (input.holdId) {
       await client.query(
@@ -1368,6 +1567,9 @@ export async function createReservation(
       source: input.source,
       status: input.status,
       holdId: input.holdId,
+      categoryId: input.categoryId,
+      roomIds: exactRooms.map((room) => room.id),
+      paymentChoice: input.paymentChoice ?? null,
     });
     await enqueueReservationEmails(
       client,
@@ -1401,6 +1603,11 @@ export async function createReservation(
       email: input.guest.email,
       status: input.status,
       price,
+      categoryId: input.categoryId,
+      roomId: primaryRoomId,
+      roomIds: exactRooms.map((room) => room.id),
+      roomLabels: exactRooms.map((room) => room.label),
+      paymentChoice: input.paymentChoice ?? null,
       created: true,
     };
   } catch (error) {
@@ -1416,7 +1623,16 @@ async function lockAndValidateHold(
   input: CreateReservationInput,
 ): Promise<{
   price: PriceBreakdown;
-  rate_plan_snapshot: { name: unknown; cancellation: string; payment: string };
+  rate_plan_snapshot: {
+    name: unknown;
+    cancellation: string;
+    payment: string;
+    paymentChoice?: PaymentChoice | null;
+    depositPercent?: number;
+    categoryId?: string;
+    roomIds?: string[];
+    roomLabels?: string[];
+  };
 }> {
   const result = await client.query<{
     category_id: string;
@@ -1431,10 +1647,20 @@ async function lockAndValidateHold(
     token_hash: string;
     expires_at: Date;
     price: PriceBreakdown;
-    rate_plan_snapshot: { name: unknown; cancellation: string; payment: string };
+    guest_user_id: string | null;
+    rate_plan_snapshot: {
+      name: unknown;
+      cancellation: string;
+      payment: string;
+      paymentChoice?: PaymentChoice | null;
+      depositPercent?: number;
+      categoryId?: string;
+      roomIds?: string[];
+      roomLabels?: string[];
+    };
   }>(
     `SELECT category_id, rate_plan_id, check_in::text, check_out::text, rooms,
-            adults, children, guest_email, status, token_hash, expires_at,
+            adults, children, guest_email, guest_user_id, status, token_hash, expires_at,
             price, rate_plan_snapshot
        FROM inventory_holds WHERE id = $1 FOR UPDATE`,
     [input.holdId],
@@ -1455,7 +1681,9 @@ async function lockAndValidateHold(
     hold.rooms !== input.rooms ||
     hold.adults !== input.adults ||
     hold.children !== input.children ||
-    hold.guest_email !== input.guest.email
+    hold.guest_email !== input.guest.email ||
+    hold.guest_user_id !== input.guestUserId ||
+    (hold.rate_plan_snapshot.paymentChoice ?? null) !== (input.paymentChoice ?? null)
   ) {
     fail(409, "hold_mismatch");
   }
@@ -1639,6 +1867,11 @@ interface StaffReservationRow {
   guest_requests: string;
   status: string;
   price: PriceBreakdown;
+  rate_plan_snapshot: {
+    paymentChoice?: PaymentChoice | null;
+    roomIds?: string[];
+    roomLabels?: string[];
+  } | null;
   source: string;
 }
 
@@ -1682,9 +1915,16 @@ async function roomFreeForReschedule(
   checkIn: string,
   checkOut: string,
 ): Promise<boolean> {
-  if (!row.room_id) return true;
+  const assigned = await assignedRoomsForReservation(db, row.id);
+  const roomIds = assigned.length
+    ? assigned.map((room) => room.id)
+    : row.room_id
+      ? [row.room_id]
+      : [];
   try {
-    await assertRoomAvailable(db, row.category_id, row.room_id, checkIn, checkOut, row.id);
+    for (const roomId of roomIds) {
+      await assertRoomAvailable(db, row.category_id, roomId, checkIn, checkOut, row.id);
+    }
     return true;
   } catch (error) {
     if (error instanceof BookingError && error.code === "room_unavailable") return false;
@@ -1754,6 +1994,7 @@ export async function rescheduleReservation(
         rooms: current.rooms,
         adults: current.adults,
         children: current.children,
+        paymentChoice: current.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
       { includeInactiveRate: true },
     );
@@ -1824,6 +2065,7 @@ export async function rescheduleReservation(
         rooms: row.rooms,
         adults: row.adults,
         children: row.children,
+        paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
       { lock: true, includeInactiveRate: true },
     );
@@ -1835,15 +2077,8 @@ export async function rescheduleReservation(
       { excludeReservationId: row.id },
     );
     if (availableRooms < row.rooms) fail(409, "sold_out");
-    if (row.room_id) {
-      await assertRoomAvailable(
-        client,
-        row.category_id,
-        row.room_id,
-        input.checkIn,
-        input.checkOut,
-        row.id,
-      );
+    if (!(await roomFreeForReschedule(client, row, input.checkIn, input.checkOut))) {
+      fail(409, "room_unavailable");
     }
     const nights = nightsBetween(input.checkIn, input.checkOut);
     try {
@@ -1895,8 +2130,12 @@ export async function rescheduleReservation(
       ratePlanSnapshot: {
         name: quoted.plan.name,
         cancellation: quoted.plan.cancellation,
-        payment: quoted.plan.payment,
+        payment: snapshotPayment(quoted.plan, row.rate_plan_snapshot?.paymentChoice ?? undefined),
+        paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        categoryId: row.category_id,
+        roomIds: row.rate_plan_snapshot?.roomIds ?? [],
+        roomLabels: row.rate_plan_snapshot?.roomLabels ?? [],
       },
       checkInTime: quoted.settings.check_in_time,
       checkOutTime: quoted.settings.check_out_time,

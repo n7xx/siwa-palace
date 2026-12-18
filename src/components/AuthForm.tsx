@@ -36,7 +36,7 @@ export function AuthForm({
   initialMode = "signin",
 }: {
   next: string;
-  initialMode?: "signin" | "forgot";
+  initialMode?: "signin" | "signup" | "forgot";
 }) {
   const ac = useGuestCopy();
   const navigate = useNavigate();

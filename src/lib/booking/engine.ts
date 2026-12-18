@@ -5,6 +5,7 @@ import type {
   PriceBreakdown,
   RatePlan,
   Reservation,
+  PaymentChoice,
   ReservationStatus,
   RoomCategory,
 } from "./types";
@@ -227,6 +228,7 @@ export interface QuoteInput {
   children: number;
   taxPercent: number;
   serviceFeeMinor: number;
+  paymentChoice?: PaymentChoice;
 }
 
 export type QuoteResult = { ok: true; price: PriceBreakdown } | { ok: false; error: string };
@@ -360,7 +362,7 @@ export function quote(input: QuoteInput): QuoteResult {
       (!Number.isFinite(category.depositPercent) ||
         category.depositPercent < 0 ||
         category.depositPercent > 100)) ||
-    (ratePlan.payment === "deposit" &&
+    ((ratePlan.payment === "deposit" || input.paymentChoice === "deposit") &&
       (!Number.isFinite(effectiveDepositPercent(category, ratePlan)) ||
         effectiveDepositPercent(category, ratePlan) <= 0 ||
         effectiveDepositPercent(category, ratePlan) > 100))
@@ -378,15 +380,19 @@ export function quote(input: QuoteInput): QuoteResult {
   const feesMinor = serviceFeeMinor * rooms;
   const totalMinor = subtotalMinor + taxMinor + feesMinor;
   const depositMinor =
-    ratePlan.payment === "full_prepay"
+    input.paymentChoice === "full"
       ? totalMinor
-      : ratePlan.payment === "deposit"
+      : input.paymentChoice === "deposit"
         ? Math.round((totalMinor * effectiveDepositPercent(category, ratePlan)) / 100)
-        : 0;
+        : ratePlan.payment === "full_prepay"
+          ? totalMinor
+          : ratePlan.payment === "deposit"
+            ? Math.round((totalMinor * effectiveDepositPercent(category, ratePlan)) / 100)
+            : 0;
   if (
     ![subtotalMinor, taxMinor, feesMinor, totalMinor, depositMinor].every(Number.isSafeInteger) ||
     totalMinor <= 0 ||
-    (ratePlan.payment === "deposit" && depositMinor <= 0)
+    ((ratePlan.payment === "deposit" || input.paymentChoice === "deposit") && depositMinor <= 0)
   )
     return { ok: false, error: "invalid_rate" };
   return {

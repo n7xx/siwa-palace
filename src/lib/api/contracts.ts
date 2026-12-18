@@ -284,6 +284,7 @@ export async function apiSubmitContact(input: ApiContactInput): Promise<void> {
 }
 
 export interface ApiStayInput {
+  paymentChoice?: "deposit" | "full";
   categoryId: string;
   ratePlanId: string;
   checkIn: string;
@@ -308,6 +309,11 @@ export interface ApiCreatedReservation {
   email: string;
   status: string;
   price: unknown;
+  categoryId: string;
+  roomId: string | null;
+  roomIds: string[];
+  roomLabels: string[];
+  paymentChoice: "deposit" | "full" | null;
   replay: boolean;
 }
 
@@ -319,6 +325,18 @@ function parseCreatedReservation(value: unknown): ApiCreatedReservation {
     email: requireString(value, "email"),
     status: requireString(value, "status"),
     price: value["price"],
+    categoryId: typeof value["categoryId"] === "string" ? value["categoryId"] : "",
+    roomId: typeof value["roomId"] === "string" ? value["roomId"] : null,
+    roomIds: Array.isArray(value["roomIds"])
+      ? value["roomIds"].filter((x): x is string => typeof x === "string")
+      : [],
+    roomLabels: Array.isArray(value["roomLabels"])
+      ? value["roomLabels"].filter((x): x is string => typeof x === "string")
+      : [],
+    paymentChoice:
+      value["paymentChoice"] === "deposit" || value["paymentChoice"] === "full"
+        ? value["paymentChoice"]
+        : null,
     replay: value["replay"] === true,
   };
 }

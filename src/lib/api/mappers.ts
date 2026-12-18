@@ -29,6 +29,14 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
     reference: str(row, "reference"),
     categoryId: str(row, "category_id"),
     roomId: typeof row["room_id"] === "string" ? row["room_id"] : null,
+    roomIds: Array.isArray(snapshot["roomIds"])
+      ? snapshot["roomIds"].filter((x): x is string => typeof x === "string")
+      : typeof row["room_id"] === "string"
+        ? [row["room_id"]]
+        : [],
+    roomLabels: Array.isArray(snapshot["roomLabels"])
+      ? snapshot["roomLabels"].filter((x): x is string => typeof x === "string")
+      : [],
     ratePlanId: str(row, "rate_plan_id"),
     checkIn: isoDate(row["check_in"]),
     checkOut: isoDate(row["check_out"]),
@@ -57,6 +65,17 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
           ? snapshot["payment"]
           : "pay_at_property",
       depositPercent: num(snapshot, "depositPercent"),
+      paymentChoice:
+        snapshot["paymentChoice"] === "deposit" || snapshot["paymentChoice"] === "full"
+          ? snapshot["paymentChoice"]
+          : null,
+      categoryId: str(row, "category_id"),
+      roomIds: Array.isArray(snapshot["roomIds"])
+        ? snapshot["roomIds"].filter((x): x is string => typeof x === "string")
+        : [],
+      roomLabels: Array.isArray(snapshot["roomLabels"])
+        ? snapshot["roomLabels"].filter((x): x is string => typeof x === "string")
+        : [],
     },
     createdAt: str(row, "created_at"),
     updatedAt: str(row, "updated_at"),
@@ -92,6 +111,8 @@ export function mapApiMyReservation(row: ApiMyReservation, accountEmail: string)
     reference: row.reference,
     categoryId: row.category_id,
     roomId: null,
+    roomIds: [],
+    roomLabels: [],
     ratePlanId: "",
     checkIn: row.check_in.slice(0, 10),
     checkOut: row.check_out.slice(0, 10),

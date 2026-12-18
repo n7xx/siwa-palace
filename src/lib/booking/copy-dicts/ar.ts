@@ -216,4 +216,18 @@ export const currencyCopy: Record<string, string> = {
   rate: "محول العملات",
   receipt: "إيصالات الدفع",
   invalid: "تعذر حفظ الدفع. حاول مرة أخرى.",
+  "bk.account.title": "الحجز يحتاج حساب",
+  "bk.account.body":
+    "سجل دخول أو اعمل حساب وأكد إيميلك الأول. الغرفة والمواعيد والسعر هيفضلوا محفوظين.",
+  "bk.account.signIn": "تسجيل الدخول",
+  "bk.account.create": "إنشاء حساب",
+  "bk.account.verifyTitle": "أكد إيميلك عشان تكمل الحجز",
+  "bk.account.verifyBody": "بعتنا رابط تأكيد إلى {email}. أكده وارجع هنا عشان تكمل حجزك.",
+  "bk.payChoice.title": "تحب تدفع قد إيه دلوقتي؟",
+  "bk.payChoice.deposit": "ادفع العربون دلوقتي",
+  "bk.payChoice.full": "ادفع المبلغ كله دلوقتي",
+  "bk.payChoice.depositNote": "الباقي يتدفع بعدين حسب شروط الحجز.",
+  "bk.payChoice.fullNote": "مش هيتبقى مبلغ تدفعه للحجز ده.",
+  "bk.exactRoom.note": "غرفتك بالضبط محجوزة ومثبتة للحجز ده.",
+  "bk.exactRoom.label": "الغرفة أو الغرف المثبتة",
 };
