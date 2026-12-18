@@ -2,8 +2,8 @@
 
 This describes the staging stack defined by `docker-compose.staging.yml`,
 the root `Dockerfile`, and `.env.staging.example`. The stack is live on
-the Hostinger VPS through Dokploy at `staging.siwapalace.com`, behind
-HTTP Basic Auth, and autodeploys from `main`. Production runs the same
+the Hostinger VPS through Dokploy at `staging.siwapalace.com`, behind a
+private access form, and autodeploys from `main`. Production runs the same
 topology from `docker-compose.production.yml` at `siwapalace.com` with
 manual deploys only. This file changes nothing by itself; DNS and
 deletions stay owner-gated.
@@ -142,7 +142,7 @@ the local override as the staging definition.
 ## Known limits
 
 - Verified live since 2026-12-16: Dokploy bring-up, Traefik domain
-  wiring with Let's Encrypt, Basic Auth gate (401 without credentials,
+  wiring with Let's Encrypt, private access gate (401 without credentials,
   200 with), autodeploy from `main`, and monitoring with down/recovery
   alerts. Production cutover completed 2026-12-18 with PremiumDNS kept.
 - Encrypted backups run on a schedule (03:15 Africa/Cairo) to Cloudflare
@@ -159,14 +159,16 @@ the local override as the staging definition.
 
 Staging can be password-protected without Cloudflare Access or a purchase.
 Set `STAGING_ACCESS_PASSWORD_SHA256` in Dokploy to the lowercase SHA-256 hex
-of an owner-chosen password, then redeploy. Browsers prompt for HTTP Basic
-Auth with username `staging`. The password itself is not stored in Git or the
+of an owner-chosen password, then redeploy. Browsers show a same-origin
+access form for username `staging` and that same password; success sets a
+signed HttpOnly Secure SameSite=Lax cookie for seven days. Automation may
+still send the same credentials as HTTP Basic Auth. The password itself is not stored in Git or the
 image and never reaches web/backend. Production (`APP_ENV` other than `staging`) is never gated.
 
 This protects SSR pages and same-origin APIs. Nitro serves bundled static
 assets before `src/server.ts`, so asset URLs remain fetchable; do not put
 secrets or private content in static assets. The sole exception is
-`POST /api/webhooks/resend`: Resend cannot present Basic credentials,
+`POST /api/webhooks/resend`: Resend cannot present staging credentials,
 and the backend verifies its Svix signature before processing events.
 
 Checks: set `STAGING_ACCESS_PASSWORD` (plaintext) only in check secret
@@ -211,4 +213,3 @@ Rules:
   `invalid_signature`, not 503 `webhook_not_configured` and not a Basic
   Auth challenge (the staging gate exempts exactly this POST; Svix
   signature verification is its protection).
-
