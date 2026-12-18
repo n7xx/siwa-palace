@@ -11,6 +11,16 @@ export interface AdminNotificationEvent {
 export interface AdminNotification extends AdminNotificationEvent {
   category: NotificationCategory;
   read: boolean;
+  /** Near-identical burst events collapsed into this entry. */
+  count?: number;
+}
+
+export interface AdminNotificationGroup {
+  key: string;
+  latest: AdminNotification;
+  items: AdminNotification[];
+  count: number;
+  unreadCount: number;
 }
 
 export interface NotificationPreferences {
@@ -105,6 +115,34 @@ export function shouldNotify(
   return { ...event, category, read: false };
 }
 
+export function notificationCount(item: AdminNotification): number {
+  return Math.max(1, Math.floor(item.count ?? 1));
+}
+
+export function unreadNotificationCount(items: AdminNotification[]): number {
+  return items.reduce((total, item) => total + (item.read ? 0 : notificationCount(item)), 0);
+}
+
+function notificationGroupKey(item: Pick<AdminNotification, "resource" | "action" | "subjectId">) {
+  return `${item.resource}|${item.action}|${item.subjectId ?? ""}`;
+}
+
+/** True when this is another copy of a burst already shown to staff. */
+export function isDuplicateNotification(
+  current: AdminNotification[],
+  incoming: AdminNotification,
+  windowMs = 2 * 60_000,
+): boolean {
+  const key = notificationGroupKey(incoming);
+  const at = Date.parse(incoming.at);
+  return current.some(
+    (item) =>
+      item.id !== incoming.id &&
+      notificationGroupKey(item) === key &&
+      Math.abs(Date.parse(item.at) - at) <= windowMs,
+  );
+}
+
 export function mergeNotifications(
   current: AdminNotification[],
   incoming: AdminNotification[],
@@ -112,9 +150,54 @@ export function mergeNotifications(
 ): AdminNotification[] {
   const byId = new Map(current.map((item) => [item.id, item]));
   for (const item of incoming) if (!byId.has(item.id)) byId.set(item.id, item);
-  return [...byId.values()]
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id))
-    .slice(0, limit);
+  const sorted = [...byId.values()].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id),
+  );
+  const collapsed: AdminNotification[] = [];
+  for (const item of sorted) {
+    const match = collapsed.find(
+      (candidate) =>
+        notificationGroupKey(candidate) === notificationGroupKey(item) &&
+        Math.abs(Date.parse(candidate.at) - Date.parse(item.at)) <= 2 * 60_000,
+    );
+    if (!match) {
+      collapsed.push({ ...item, count: notificationCount(item) });
+      continue;
+    }
+    match.count = notificationCount(match) + notificationCount(item);
+    match.read = match.read && item.read;
+  }
+  return collapsed.slice(0, limit);
+}
+
+/**
+ * Collapse the stored history for display. Older duplicates already in
+ * localStorage become one clear row with a count instead of a wall of
+ * identical generic entries.
+ */
+export function groupNotifications(items: AdminNotification[]): AdminNotificationGroup[] {
+  const groups = new Map<string, AdminNotificationGroup>();
+  const sorted = [...items].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id),
+  );
+  for (const item of sorted) {
+    const key = notificationGroupKey(item);
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, {
+        key,
+        latest: item,
+        items: [item],
+        count: notificationCount(item),
+        unreadCount: item.read ? 0 : notificationCount(item),
+      });
+      continue;
+    }
+    group.items.push(item);
+    group.count += notificationCount(item);
+    if (!item.read) group.unreadCount += notificationCount(item);
+  }
+  return [...groups.values()];
 }
 
 export function notificationTone(category: NotificationCategory): number[] {

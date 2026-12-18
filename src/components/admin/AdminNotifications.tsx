@@ -1,6 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, BellRing, CheckCheck, Trash2, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowUpRight,
+  Banknote,
+  Bell,
+  BellRing,
+  CalendarCheck2,
+  CheckCheck,
+  Globe2,
+  Mail,
+  Settings2,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
@@ -10,12 +24,15 @@ import {
   ADMIN_NOTIFICATION_COUNTS_EVENT,
   ADMIN_NOTIFICATION_ITEMS_KEY,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  groupNotifications,
+  isDuplicateNotification,
   markNotificationsReadForRoute,
   mergeNotifications,
   notificationRoute,
   notificationTone,
   parseNotificationPreferences,
   shouldNotify,
+  unreadNotificationCount,
   unreadNotificationCountsByRoute,
   type AdminNotification,
   type NotificationCategory,
@@ -27,6 +44,18 @@ import { createTabBadge, type TabBadgeController } from "@/lib/tab-badge";
 const PREF_KEY = "siwa-admin-notification-preferences";
 const ITEMS_KEY = ADMIN_NOTIFICATION_ITEMS_KEY;
 const CATEGORIES: NotificationCategory[] = ["bookings", "money", "messages", "website"];
+const CATEGORY_ICONS = {
+  bookings: CalendarCheck2,
+  money: Banknote,
+  messages: Mail,
+  website: Globe2,
+} satisfies Record<NotificationCategory, typeof Bell>;
+const CATEGORY_STYLES: Record<NotificationCategory, string> = {
+  bookings: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  money: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  messages: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  website: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+};
 
 function loadPreferences(): NotificationPreferences {
   try {
@@ -51,6 +80,7 @@ export function AdminNotifications() {
   const [items, setItems] = useState<AdminNotification[]>(loadItems);
   const [preferences, setPreferences] = useState<NotificationPreferences>(loadPreferences);
   const [soundReady, setSoundReady] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
   const itemsRef = useRef(items);
@@ -59,7 +89,7 @@ export function AdminNotifications() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const lastSoundAt = useRef(0);
-  const unread = items.filter((item) => !item.read).length;
+  const unread = unreadNotificationCount(items);
 
   useEffect(() => {
     localStorage.setItem(PREF_KEY, JSON.stringify(preferences));
@@ -221,7 +251,9 @@ export function AdminNotifications() {
                 );
                 seen.add(id);
                 if (!notification) continue;
+                const duplicate = isDuplicateNotification(itemsRef.current, notification);
                 setItems((current) => mergeNotifications(current, [notification]));
+                if (duplicate) continue;
                 const title = titleFor(notification);
                 toast(title, { description: copy(notification.category) });
                 void playSound(notification.category);
@@ -264,106 +296,280 @@ export function AdminNotifications() {
     }));
   };
 
-  const panel = useMemo(
-    () => (
-      <div className="absolute end-0 top-12 z-50 w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-4 shadow-xl">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{copy("title")}</h2>
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setItems((rows) => rows.map((row) => ({ ...row, read: true })))}
-            >
-              <CheckCheck /> {copy("markAllRead")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={copy("clear")}
-              onClick={() => setItems([])}
-            >
-              <Trash2 />
-            </Button>
-          </div>
-        </div>
-        <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pe-1">
-          {items.length ? (
-            items.map((item) => (
-              <Link
-                key={item.id}
-                to={notificationRoute(item.resource)}
-                onClick={() => {
-                  setItems((rows) =>
-                    rows.map((row) => (row.id === item.id ? { ...row, read: true } : row)),
-                  );
-                  setOpen(false);
-                }}
-                className={`block rounded-lg border p-3 text-sm ${item.read ? "border-border" : "border-primary/40 bg-primary/5"}`}
-              >
-                <span className="font-medium">{titleFor(item)}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {copy(item.category)} ·{" "}
-                  {formatDateTime(lang, item.at, { dateStyle: "medium", timeStyle: "short" })}
+  const groups = groupNotifications(items);
+  const resourceLabel = (resource: string) => {
+    switch (resource) {
+      case "reservations":
+        return copy("reservations");
+      case "payments":
+        return copy("payments");
+      case "tab_receipts":
+        return copy("tabReceipts");
+      case "contact_messages":
+        return copy("contactMessages");
+      case "email_outbox":
+        return copy("emailOutbox");
+      case "room_categories":
+      case "physical_rooms":
+        return copy("rooms");
+      case "rate_plans":
+        return copy("rates");
+      case "inventory_blocks":
+        return copy("inventory");
+      case "gallery_items":
+        return copy("gallery");
+      case "site_content":
+      case "faqs":
+        return copy("content");
+      case "user_roles":
+      case "invitations":
+        return copy("users");
+      case "storage_objects":
+        return copy("storage");
+      case "inventory_holds":
+        return copy("holds");
+      case "site_settings":
+      case "booking_settings":
+      case "notification_settings":
+        return copy("settings");
+      default:
+        return copy("system");
+    }
+  };
+  const cairoDay = (value: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(value);
+  const notificationTime = (value: string) => {
+    const date = new Date(value);
+    const time = formatDateTime(lang, date, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "Africa/Cairo",
+    });
+    if (cairoDay(date) === cairoDay(new Date())) return `${copy("today")} · ${time}`;
+    if (cairoDay(date) === cairoDay(new Date(Date.now() - 86_400_000)))
+      return `${copy("yesterday")} · ${time}`;
+    const sameYear = cairoDay(date).slice(0, 4) === cairoDay(new Date()).slice(0, 4);
+    const day = formatDateTime(lang, date, {
+      day: "numeric",
+      month: "short",
+      ...(sameYear ? {} : { year: "numeric" }),
+      timeZone: "Africa/Cairo",
+    });
+    return `${day} · ${time}`;
+  };
+
+  const panel = (
+    <div
+      role="dialog"
+      aria-label={copy("title")}
+      className="fixed inset-x-2 top-[4.25rem] z-[70] flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:start-auto sm:end-4 sm:w-[26rem] lg:end-8"
+    >
+      <div className="shrink-0 border-b border-border p-4 pb-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold leading-tight">{copy("title")}</h2>
+              {unread > 0 && (
+                <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">
+                  {unread > 99 ? "99+" : unread}
                 </span>
-              </Link>
-            ))
-          ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">{copy("empty")}</p>
-          )}
-        </div>
-        <fieldset className="mt-4 border-t border-border pt-3">
-          <legend className="text-sm font-medium">{copy("settings")}</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            {CATEGORIES.map((category) => (
-              <label key={category} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={preferences.categories[category]}
-                  onChange={(event) =>
-                    setPreferences((current) => ({
-                      ...current,
-                      categories: { ...current.categories, [category]: event.target.checked },
-                    }))
-                  }
-                />
-                {copy(category)}
-              </label>
-            ))}
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={preferences.sound}
-                onChange={(event) =>
-                  setPreferences((current) => ({ ...current, sound: event.target.checked }))
-                }
-              />
-              {preferences.sound ? copy("soundOn") : copy("soundOff")}
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={preferences.browser}
-                onChange={(event) => void toggleBrowser(event.target.checked)}
-              />
-              {copy("browser")}
-            </label>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {unread} {copy("unread")}
+            </p>
           </div>
           <Button
-            className="mt-3 w-full"
-            variant="outline"
-            onClick={async () => {
-              setPreferences((current) => ({ ...current, enabled: true, sound: true }));
-              await playSound("money", true);
-            }}
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            aria-label={copy("close")}
+            onClick={() => setOpen(false)}
           >
-            {soundReady ? <Volume2 /> : <VolumeX />}
-            {soundReady ? copy("testSound") : copy("enableSound")}
+            <X />
           </Button>
-        </fieldset>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+            disabled={unread === 0}
+            onClick={() => setItems((rows) => rows.map((row) => ({ ...row, read: true })))}
+          >
+            <CheckCheck className="shrink-0" /> {copy("markAllRead")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+            disabled={items.length === 0}
+            onClick={() => setItems([])}
+          >
+            <Trash2 className="shrink-0" /> {copy("clear")}
+          </Button>
+        </div>
       </div>
-    ),
-    [copy, items, lang, playSound, preferences, soundReady, titleFor],
+
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+        {groups.length ? (
+          groups.map((group) => {
+            const item = group.latest;
+            const Icon = CATEGORY_ICONS[item.category];
+            const groupIds = new Set(group.items.map((row) => row.id));
+            return (
+              <div
+                key={group.key}
+                className={`flex min-w-0 items-stretch gap-1 rounded-xl border p-2 transition-colors ${
+                  group.unreadCount
+                    ? "border-primary/40 bg-primary/5"
+                    : "border-border bg-background/40"
+                }`}
+              >
+                <Link
+                  to={notificationRoute(item.resource)}
+                  onClick={() => {
+                    setItems((rows) =>
+                      rows.map((row) => (groupIds.has(row.id) ? { ...row, read: true } : row)),
+                    );
+                    setOpen(false);
+                  }}
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span
+                    className={`grid size-10 shrink-0 place-items-center rounded-full ${CATEGORY_STYLES[item.category]}`}
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 break-words font-medium leading-snug">
+                        {titleFor(item)}
+                      </span>
+                      {group.count > 1 && (
+                        <span
+                          className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+                          aria-label={`${group.count} ${copy("updates")}`}
+                        >
+                          ×{group.count}
+                        </span>
+                      )}
+                      {group.unreadCount > 0 && (
+                        <span className="size-2 shrink-0 rounded-full bg-destructive" />
+                      )}
+                    </span>
+                    <span className="mt-1 block break-words text-xs leading-relaxed text-muted-foreground">
+                      {copy(item.category)} · {resourceLabel(item.resource)}
+                    </span>
+                    <time
+                      dateTime={item.at}
+                      title={formatDateTime(lang, item.at, {
+                        dateStyle: "full",
+                        timeStyle: "short",
+                        timeZone: "Africa/Cairo",
+                      })}
+                      className="mt-0.5 block break-words text-xs font-medium text-foreground/75"
+                    >
+                      {notificationTime(item.at)}
+                    </time>
+                  </span>
+                  <ArrowUpRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 self-start text-muted-foreground"
+                  aria-label={`${copy("dismiss")}: ${titleFor(item)}`}
+                  onClick={() => setItems((rows) => rows.filter((row) => !groupIds.has(row.id)))}
+                >
+                  <X />
+                </Button>
+              </div>
+            );
+          })
+        ) : (
+          <div className="grid place-items-center px-4 py-10 text-center">
+            <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
+              <Bell className="size-6" />
+            </span>
+            <p className="mt-3 text-sm text-muted-foreground">{copy("empty")}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t border-border p-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto min-h-9 w-full whitespace-normal px-2 py-2"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen((value) => !value)}
+        >
+          <Settings2 className="shrink-0" /> {copy("settings")}
+        </Button>
+        {settingsOpen && (
+          <fieldset className="mt-2 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl bg-muted/40 p-3">
+            <legend className="sr-only">{copy("settings")}</legend>
+            <div className="grid grid-cols-1 gap-2 text-sm min-[420px]:grid-cols-2">
+              {CATEGORIES.map((category) => (
+                <label key={category} className="flex min-w-0 items-start gap-2 leading-snug">
+                  <input
+                    className="mt-0.5 shrink-0"
+                    type="checkbox"
+                    checked={preferences.categories[category]}
+                    onChange={(event) =>
+                      setPreferences((current) => ({
+                        ...current,
+                        categories: { ...current.categories, [category]: event.target.checked },
+                      }))
+                    }
+                  />
+                  <span className="min-w-0 break-words">{copy(category)}</span>
+                </label>
+              ))}
+              <label className="flex min-w-0 items-start gap-2 leading-snug">
+                <input
+                  className="mt-0.5 shrink-0"
+                  type="checkbox"
+                  checked={preferences.sound}
+                  onChange={(event) =>
+                    setPreferences((current) => ({ ...current, sound: event.target.checked }))
+                  }
+                />
+                <span className="min-w-0 break-words">
+                  {preferences.sound ? copy("soundOn") : copy("soundOff")}
+                </span>
+              </label>
+              <label className="flex min-w-0 items-start gap-2 leading-snug">
+                <input
+                  className="mt-0.5 shrink-0"
+                  type="checkbox"
+                  checked={preferences.browser}
+                  onChange={(event) => void toggleBrowser(event.target.checked)}
+                />
+                <span className="min-w-0 break-words">{copy("browser")}</span>
+              </label>
+            </div>
+            <Button
+              className="mt-3 h-auto min-h-10 w-full whitespace-normal px-3 py-2 text-center leading-tight"
+              variant="outline"
+              onClick={async () => {
+                setPreferences((current) => ({ ...current, enabled: true, sound: true }));
+                await playSound("money", true);
+              }}
+            >
+              {soundReady ? <Volume2 className="shrink-0" /> : <VolumeX className="shrink-0" />}
+              {soundReady ? copy("testSound") : copy("enableSound")}
+            </Button>
+          </fieldset>
+        )}
+      </div>
+    </div>
   );
 
   return (
