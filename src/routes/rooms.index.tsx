@@ -19,7 +19,7 @@ import { ListedRoomCard } from "@/components/BookingProperty";
 import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { useI18n } from "@/lib/i18n";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 
 export const Route = createFileRoute("/rooms/")({
   head: () => ({
@@ -60,7 +60,7 @@ function StayPage() {
         title={l("rooms")}
         lead={l("roomNote")}
         image={{
-          src: photograph?.url ?? DEST.dusk.src,
+          src: galleryDisplayUrl(photograph) || DEST.dusk.src,
           srcSet: photograph ? undefined : DEST.dusk.srcSet,
           alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
         }}

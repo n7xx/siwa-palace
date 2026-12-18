@@ -15,7 +15,7 @@ import { ArrowUpRight, MessageCircle, Compass, CreditCard, Hotel } from "lucide-
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 import { FaqGroup } from "@/components/FaqGroup";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -127,7 +127,7 @@ function FaqPage() {
               {photo && (
                 <div className="mb-7 overflow-hidden rounded-lg">
                   <img
-                    src={photo.url}
+                    src={galleryDisplayUrl(photo)}
                     alt={importedText(photo.caption, lang)}
                     loading="lazy"
                     className="aspect-[16/9] w-full object-cover"

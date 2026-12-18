@@ -18,7 +18,7 @@ import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lu
 import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
@@ -92,12 +92,16 @@ function GalleryPage() {
   const all = useMemo<Item[]>(() => {
     const owner: Item[] = data.gallery
       .filter(
-        (g) => g.visible && isRenderableMediaUrl(g.url) && !g.isPlaceholder && g.type === "image",
+        (g) =>
+          g.visible &&
+          isRenderableMediaUrl(galleryDisplayUrl(g)) &&
+          !g.isPlaceholder &&
+          g.type === "image",
       )
       .sort((a, b) => a.order - b.order)
       .map((g) => ({
         id: g.id,
-        src: g.url,
+        src: galleryDisplayUrl(g),
         alt: importedText(g.caption, lang),
         caption: importedText(g.caption, lang),
         group: g.sample ? "reference" : "property",
@@ -214,7 +218,7 @@ function GalleryPage() {
         title={c("gal.title")}
         lead={hasOwner ? c("gal.lead") : c("gal.leadIllustrative").trim() || c("gal.awaiting")}
         image={{
-          src: photograph?.url ?? DEST.salt.src,
+          src: galleryDisplayUrl(photograph) || DEST.salt.src,
           srcSet: photograph ? undefined : DEST.salt.srcSet,
           alt: photograph ? importedText(photograph.caption, lang) : c("img.salt"),
         }}

@@ -20,6 +20,12 @@ export const MEDIA_SLOTS = {
 export type MediaSlot = (typeof MEDIA_SLOTS)[keyof typeof MEDIA_SLOTS];
 
 /** Resolve the first visible, non-placeholder gallery item for a slot. */
+/** Browser-loadable URL for a gallery item; never expose storage:// to img src. */
+export function galleryDisplayUrl(item: GalleryItem | undefined): string {
+  if (!item) return "";
+  return item.displayUrl || (item.url.startsWith("storage://") ? "" : item.url);
+}
+
 export function resolveMedia(data: StoreData, slot: MediaSlot): GalleryItem | undefined {
   return data.gallery
     .filter((g) => g.visible && g.category === slot && g.url && !g.isPlaceholder)

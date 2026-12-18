@@ -11,7 +11,7 @@ import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { ArrowUpRight, Leaf, Waves, Mountain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -58,7 +58,7 @@ function AboutPage() {
         title={c("about.title")}
         lead={c("about.lead")}
         image={{
-          src: story?.url ?? DEST.shali.src,
+          src: galleryDisplayUrl(story) || DEST.shali.src,
           srcSet: story ? undefined : DEST.shali.srcSet,
           alt: story ? importedText(story.caption, lang) : c("img.shali"),
         }}
@@ -70,7 +70,7 @@ function AboutPage() {
         <div className="md:col-span-5">
           {story ? (
             <img
-              src={story.url}
+              src={galleryDisplayUrl(story)}
               alt={story.alt}
               className="aspect-[4/5] w-full object-cover"
               loading="lazy"

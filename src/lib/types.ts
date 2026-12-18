@@ -52,6 +52,8 @@ export interface GalleryItem {
   sample?: boolean;
   id: string;
   url: string;
+  /** Short-lived signed URL for public rendering; url stays durable for saves. */
+  displayUrl?: string;
   type: "image" | "video";
   category: string;
   caption: Record<Lang, string>;

@@ -12,7 +12,7 @@ import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
-import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
 import {
   ArrowDown,
@@ -82,7 +82,9 @@ function HomePage() {
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
   const ownerImpressions = data.gallery
-    .filter((photo) => photo.visible && !photo.sample && photo.url && !photo.isPlaceholder)
+    .filter(
+      (photo) => photo.visible && !photo.sample && galleryDisplayUrl(photo) && !photo.isPlaceholder,
+    )
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
   const editorialImpressions = [
@@ -98,7 +100,7 @@ function HomePage() {
       {/* Hero */}
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
         <img
-          src={ownerHero?.url || DEST.hero.src}
+          src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
           srcSet={ownerHero ? undefined : DEST.hero.srcSet}
           sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
@@ -213,7 +215,7 @@ function HomePage() {
                 <figure>
                   <div className="aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
                     <img
-                      src={ownerWelcome.url}
+                      src={galleryDisplayUrl(ownerWelcome)}
                       alt={importedText(ownerWelcome.caption, lang)}
                       loading="lazy"
                       decoding="async"
@@ -459,7 +461,7 @@ function HomePage() {
                     aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
                   >
                     <img
-                      src={img.url}
+                      src={galleryDisplayUrl(img)}
                       alt={importedText(img.caption, lang)}
                       loading="lazy"
                       decoding="async"
@@ -571,7 +573,7 @@ function HomePage() {
         className="closing-section relative overflow-hidden bg-ink text-ink-foreground"
       >
         <img
-          src={ownerHero?.url || DEST.hero.src}
+          src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
           srcSet={ownerHero ? undefined : DEST.hero.srcSet}
           sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
