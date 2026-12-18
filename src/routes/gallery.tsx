@@ -126,6 +126,8 @@ function GalleryPage() {
       alt: c(d.caption),
       caption: c(d.caption),
       group: "oasis",
+      credit: d.credit,
+      ...(d.source ? { source: d.source } : {}),
     }));
     return [...roomPhotos, ...owner, ...references, ...dest].filter(
       (item, index, collection) =>

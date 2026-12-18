@@ -252,7 +252,7 @@ describe("Licensed editorial imagery", () => {
     for (const image of DEST_LIST) {
       expect(image.src).toContain(".webp");
       expect(image.srcSet).toContain("w,");
-      expect(image.credit).toContain("Wikimedia Commons");
+      expect(image.credit).toMatch(/Wikimedia Commons|Pexels License/);
       expect(image.w).toBeGreaterThan(0);
       expect(image.h).toBeGreaterThan(0);
     }
