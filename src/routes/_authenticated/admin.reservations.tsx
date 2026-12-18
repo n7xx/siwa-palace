@@ -380,6 +380,12 @@ function ReservationDetail({
     setRsError("");
   }, [res.id, res.checkIn, res.checkOut]);
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
+  // Reschedule failures render below the controls, away from the
+  // button that failed, so focus moves to the alert itself.
+  const failReschedule = (text: string) => {
+    setRsError(text);
+    requestAnimationFrame(() => document.getElementById("reschedule-error")?.focus());
+  };
   const runReschedule = async (confirm: boolean) => {
     setBusy(true);
     setRsError("");
@@ -396,7 +402,7 @@ function ReservationDetail({
       if (!confirm) {
         if (!r.available) {
           setPreview(null);
-          setRsError(rc("sold_out"));
+          failReschedule(rc("sold_out"));
         } else setPreview({ old: total(r.oldPrice), next: total(r.newPrice) });
       } else {
         setPreview(null);
@@ -404,7 +410,7 @@ function ReservationDetail({
         show(o("rescheduled"));
       }
     } catch {
-      setRsError(rc("server"));
+      failReschedule(rc("server"));
     } finally {
       setBusy(false);
     }
@@ -653,7 +659,12 @@ function ReservationDetail({
             </div>
           )}
           {rsError && (
-            <p role="alert" className="mt-2 text-sm text-destructive">
+            <p
+              id="reschedule-error"
+              tabIndex={-1}
+              role="alert"
+              className="mt-2 text-sm text-destructive outline-none"
+            >
               {rsError}
             </p>
           )}
