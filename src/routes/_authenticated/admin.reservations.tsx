@@ -11,13 +11,7 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import {
-  assignRoom,
-  canTransition,
-  isDepositReservation,
-  todayISO,
-  TRANSITIONS,
-} from "@/lib/booking/engine";
+import { canTransition, isDepositReservation, todayISO, TRANSITIONS } from "@/lib/booking/engine";
 import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
@@ -362,9 +356,11 @@ function ReservationsPage() {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
-                        {r.roomId
-                          ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
-                          : ""}
+                        {r.roomLabels?.length
+                          ? ` · ${r.roomLabels.join(", ")}`
+                          : r.roomId
+                            ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
+                            : ""}
                       </p>
                     </td>
                     <td>
@@ -670,10 +666,6 @@ function ReservationDetail({
     if (DANGEROUS.includes(to)) setPendingStatus(to);
     else void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
   };
-  const assign = () => {
-    const free = assignRoom(data, res);
-    if (free) void save((r) => ({ ...r, roomId: free }), free);
-  };
 
   const payable = ["pending", "awaiting_payment", "payment_failed", "confirmed"].includes(
     res.status,
@@ -797,8 +789,11 @@ function ReservationDetail({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{bc("adm.res.room")}</dt>
-          <dd>{room ? room.label : "—"}</dd>
+          <dt className="text-muted-foreground">{bc("bk.exactRoom.label")}</dt>
+          <dd>
+            {res.roomLabels?.length ? res.roomLabels.join(", ") : room ? room.label : "—"}{" "}
+            <span className="text-xs text-muted-foreground">({bc("bk.exactRoom.note")})</span>
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
@@ -867,21 +862,6 @@ function ReservationDetail({
       </div>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        {role.isAdmin &&
-          (!res.roomId ? (
-            <Button variant="ghost" disabled={busy} onClick={assign} className={btnPrimary}>
-              {bc("adm.res.assign")}
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void save((r) => ({ ...r, roomId: null }), bc("adm.res.unassign"))}
-              className={btnOutline}
-            >
-              {bc("adm.res.unassign")}
-            </Button>
-          ))}
         <label className="text-sm">
           {dc("assignee")}
           <select
