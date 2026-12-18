@@ -193,6 +193,21 @@ export const dict: Record<string, string> = {
   "adm.dash.cancellations": "Cancelaciones",
   "adm.dash.byStatus": "Reservas por estado",
   "common.money.devNote": "Todos los precios y pagos son solo en USD.",
+  "bk.account.title": "Se requiere una cuenta para reservar",
+  "bk.account.body":
+    "Inicia sesión o crea una cuenta y confirma primero tu correo. Tu habitación, fechas y precio se mantienen seleccionados.",
+  "bk.account.signIn": "Iniciar sesión",
+  "bk.account.create": "Crear cuenta",
+  "bk.account.verifyTitle": "Confirma tu correo para completar la reserva",
+  "bk.account.verifyBody":
+    "Enviamos un enlace de confirmación a {email}. Confírmalo y vuelve aquí para completar tu reserva.",
+  "bk.payChoice.title": "¿Cuánto quieres pagar ahora?",
+  "bk.payChoice.deposit": "Pagar el depósito ahora",
+  "bk.payChoice.full": "Pagar el importe completo ahora",
+  "bk.payChoice.depositNote": "El resto se pagará después según las condiciones de la reserva.",
+  "bk.payChoice.fullNote": "No quedará nada por pagar en esta reserva.",
+  "bk.exactRoom.note": "Tu habitación exacta queda bloqueada para esta reserva.",
+  "bk.exactRoom.label": "Habitación o habitaciones exactas",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -219,19 +234,4 @@ export const currencyCopy: Record<string, string> = {
   rate: "Conversor de divisas",
   receipt: "Recibos de pago",
   invalid: "No se pudo guardar el pago. Inténtalo de nuevo.",
-  "bk.account.title": "Se requiere una cuenta para reservar",
-  "bk.account.body":
-    "Inicia sesión o crea una cuenta y confirma primero tu correo. Tu habitación, fechas y precio se mantienen seleccionados.",
-  "bk.account.signIn": "Iniciar sesión",
-  "bk.account.create": "Crear cuenta",
-  "bk.account.verifyTitle": "Confirma tu correo para completar la reserva",
-  "bk.account.verifyBody":
-    "Enviamos un enlace de confirmación a {email}. Confírmalo y vuelve aquí para completar tu reserva.",
-  "bk.payChoice.title": "¿Cuánto quieres pagar ahora?",
-  "bk.payChoice.deposit": "Pagar el depósito ahora",
-  "bk.payChoice.full": "Pagar el importe completo ahora",
-  "bk.payChoice.depositNote": "El resto se pagará después según las condiciones de la reserva.",
-  "bk.payChoice.fullNote": "No quedará nada por pagar en esta reserva.",
-  "bk.exactRoom.note": "Tu habitación exacta queda bloqueada para esta reserva.",
-  "bk.exactRoom.label": "Habitación o habitaciones exactas",
 };

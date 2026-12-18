@@ -44,7 +44,15 @@ export function isBookingCopyLoaded(lang: Lang): boolean {
 }
 
 export function bookingText(lang: Lang, key: string): string {
-  return DATA[lang]?.dict[key] ?? enDict[key] ?? "";
+  // Checkout copy must never render blank because a key landed in the
+  // wrong bucket of a locale file (the bk.account/bk.payChoice keys were
+  // appended to currencyCopy, which this lookup never read). The dict is
+  // the canonical home; the other buckets are only a defensive fallback,
+  // then English, so a misplaced or untranslated key still shows text.
+  const localized =
+    DATA[lang]?.dict[key] ?? DATA[lang]?.currencyCopy[key] ?? DATA[lang]?.calendarCopy[key];
+  if (localized?.trim()) return localized;
+  return enDict[key] ?? enCurrency[key] ?? enCalendar[key] ?? "";
 }
 
 export function calendarText(lang: Lang, key: string): string {

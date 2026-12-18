@@ -195,6 +195,21 @@ export const dict: Record<string, string> = {
   "adm.dash.cancellations": "Stornierungen",
   "adm.dash.byStatus": "Reservierungen nach Status",
   "common.money.devNote": "Alle Preise und Zahlungen nur in USD.",
+  "bk.account.title": "Für die Buchung ist ein Konto erforderlich",
+  "bk.account.body":
+    "Melden Sie sich an oder erstellen Sie ein Konto und bestätigen Sie zuerst Ihre E-Mail. Zimmer, Daten und Preis bleiben ausgewählt.",
+  "bk.account.signIn": "Anmelden",
+  "bk.account.create": "Konto erstellen",
+  "bk.account.verifyTitle": "Bestätigen Sie Ihre E-Mail, um die Buchung abzuschließen",
+  "bk.account.verifyBody":
+    "Wir haben einen Bestätigungslink an {email} gesendet. Bestätigen Sie ihn und kehren Sie dann hierher zurück.",
+  "bk.payChoice.title": "Wie viel möchten Sie jetzt zahlen?",
+  "bk.payChoice.deposit": "Anzahlung jetzt zahlen",
+  "bk.payChoice.full": "Gesamtbetrag jetzt zahlen",
+  "bk.payChoice.depositNote": "Der Rest wird später gemäß den Buchungsbedingungen gezahlt.",
+  "bk.payChoice.fullNote": "Für diese Buchung bleibt nichts zu zahlen.",
+  "bk.exactRoom.note": "Ihr genaues Zimmer ist für diese Buchung fest reserviert.",
+  "bk.exactRoom.label": "Genaues Zimmer / genaue Zimmer",
 };
 
 export const calendarCopy: Record<string, string> = {
@@ -221,19 +236,4 @@ export const currencyCopy: Record<string, string> = {
   rate: "Währungsrechner",
   receipt: "Zahlungsbelege",
   invalid: "Zahlung nicht gespeichert. Bitte erneut versuchen.",
-  "bk.account.title": "Für die Buchung ist ein Konto erforderlich",
-  "bk.account.body":
-    "Melden Sie sich an oder erstellen Sie ein Konto und bestätigen Sie zuerst Ihre E-Mail. Zimmer, Daten und Preis bleiben ausgewählt.",
-  "bk.account.signIn": "Anmelden",
-  "bk.account.create": "Konto erstellen",
-  "bk.account.verifyTitle": "Bestätigen Sie Ihre E-Mail, um die Buchung abzuschließen",
-  "bk.account.verifyBody":
-    "Wir haben einen Bestätigungslink an {email} gesendet. Bestätigen Sie ihn und kehren Sie dann hierher zurück.",
-  "bk.payChoice.title": "Wie viel möchten Sie jetzt zahlen?",
-  "bk.payChoice.deposit": "Anzahlung jetzt zahlen",
-  "bk.payChoice.full": "Gesamtbetrag jetzt zahlen",
-  "bk.payChoice.depositNote": "Der Rest wird später gemäß den Buchungsbedingungen gezahlt.",
-  "bk.payChoice.fullNote": "Für diese Buchung bleibt nichts zu zahlen.",
-  "bk.exactRoom.note": "Ihr genaues Zimmer ist für diese Buchung fest reserviert.",
-  "bk.exactRoom.label": "Genaues Zimmer / genaue Zimmer",
 };
