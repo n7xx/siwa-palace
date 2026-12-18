@@ -731,9 +731,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.json.messages.length, 1);
 
   // Reservation ownership and staff transitions.
-  const staffRow = await built.pool.query(
-    `SELECT id FROM "user" WHERE email = 'staff@siwa.test'`,
-  );
+  const staffRow = await built.pool.query(`SELECT id FROM "user" WHERE email = 'staff@siwa.test'`);
   await built.pool.query(
     `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
        nights, rooms, adults, guest_name, guest_email, guest_user_id, price, rate_plan_snapshot)
