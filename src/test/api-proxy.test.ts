@@ -176,9 +176,19 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     // Health probes stay private to the container network by design.
     const publicRoutes = registered.filter(([, path]) => path.startsWith("/api/"));
     expect(publicRoutes.length).toBeGreaterThan(80);
-    const blocked = publicRoutes.filter(
-      ([method, path]) => !isAllowedApiRoute(method, path.replace(":id", "abc-123")),
-    );
+    // The staging dashboard login is intentionally proxy-allowed only in
+    // staging; scan the full backend surface under that environment.
+    const previousAppEnv = process.env["APP_ENV"];
+    let blocked: Array<[string, string]>;
+    try {
+      process.env["APP_ENV"] = "staging";
+      blocked = publicRoutes.filter(
+        ([method, path]) => !isAllowedApiRoute(method, path.replace(":id", "abc-123")),
+      );
+    } finally {
+      if (previousAppEnv === undefined) delete process.env["APP_ENV"];
+      else process.env["APP_ENV"] = previousAppEnv;
+    }
     expect(blocked).toEqual([]);
     expect(isAllowedApiRoute("DELETE", "/api/admin/contact-messages/abc-123")).toBe(true);
   });

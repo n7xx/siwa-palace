@@ -30,6 +30,7 @@ import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
+import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
 
@@ -410,6 +411,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
+  registerStagingDashboardRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
   registerAdminCrudRoutes(app, ctx);
   registerStorageRoutes(app, ctx);

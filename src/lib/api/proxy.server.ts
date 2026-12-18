@@ -332,6 +332,16 @@ export function resolveApiInternalUrl(raw: string | null | undefined): URL | nul
 
 /** Allowlist check on an already shape-validated pathname. */
 export function isAllowedApiRoute(method: string, pathname: string): boolean {
+  // Defense in depth for the staging-only dashboard login: production web
+  // tier refuses to proxy it at all, and the backend independently 404s
+  // outside APP_ENV=staging. Bracket access keeps this a runtime read.
+  if (
+    method === "POST" &&
+    pathname === "/api/auth/staging-dashboard/sign-in" &&
+    process.env["APP_ENV"] === "staging"
+  ) {
+    return true;
+  }
   if (EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
   if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
     return true;

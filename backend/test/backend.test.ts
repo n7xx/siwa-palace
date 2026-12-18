@@ -8,6 +8,7 @@ import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
 import { runMigrations } from "../src/db/index.js";
 import { hashToken } from "../src/identity.js";
+import { createHash } from "node:crypto";
 import { MockOutboxMailer, parseProviderEmailEvent } from "../src/email.js";
 
 const ORIGIN = "https://app.siwa.test";
@@ -941,4 +942,92 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
        ('bootstrap.claimed', 'invitation.created', 'invitation.accepted', 'admin.revoke_user_sessions')`,
   );
   assert.ok(auditRows.rows.length >= 4);
+});
+
+test("staging dashboard username login is staging-only and audited", async () => {
+  let r = await req("POST", "/api/auth/staging-dashboard/sign-in", {
+    body: { username: "staging", password: PW },
+  });
+  assert.equal(r.status, 404, "development/production-shaped app must not expose staging login");
+
+  const stagingApp = buildApp(
+    {
+      ...built.config,
+      appEnv: "staging",
+      appOrigin: "https://staging.siwapalace.com",
+      stagingAccessPasswordSha256: createHash("sha256").update(PW).digest("hex"),
+    },
+    { pool: built.pool, mailer: async () => undefined },
+  );
+  try {
+    r = await req("POST", "/api/auth/staging-dashboard/sign-in", {
+      app: stagingApp,
+      origin: "https://staging.siwapalace.com",
+      body: { username: "staging", password: "wrong-password" },
+    });
+    assert.equal(r.status, 401);
+    r = await req("POST", "/api/auth/staging-dashboard/sign-in", {
+      app: stagingApp,
+      origin: "https://staging.siwapalace.com",
+      body: { username: "staging", password: PW },
+    });
+    assert.equal(r.status, 200, `staging dashboard login: ${r.status}`);
+    assert.ok(r.cookies);
+    assert.match(r.setCookie, /HttpOnly/i);
+    assert.match(r.setCookie, /Secure/i);
+    assert.match(r.setCookie, /SameSite=Lax/i);
+    const cookie = r.cookies;
+    r = await req("GET", "/api/me", { app: stagingApp, cookie, origin: null });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.roles, ["admin"]);
+    r = await req("GET", "/api/admin/reservations", { app: stagingApp, cookie, origin: null });
+    assert.equal(r.status, 200);
+    r = await req("POST", "/api/auth/sign-out", {
+      app: stagingApp,
+      cookie,
+      origin: "https://staging.siwapalace.com",
+      body: {},
+    });
+    assert.equal(r.status, 200);
+    r = await req("GET", "/api/me", { app: stagingApp, cookie, origin: null });
+    assert.equal(r.json.user, null);
+
+    // Two attempts above plus eight more reach the 10-per-15-minutes cap;
+    // the next attempt is refused before credentials are checked.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      r = await req("POST", "/api/auth/staging-dashboard/sign-in", {
+        app: stagingApp,
+        origin: "https://staging.siwapalace.com",
+        body: { username: "staging", password: "wrong-password" },
+      });
+      assert.equal(r.status, 401);
+    }
+    r = await req("POST", "/api/auth/staging-dashboard/sign-in", {
+      app: stagingApp,
+      origin: "https://staging.siwapalace.com",
+      body: { username: "staging", password: PW },
+    });
+    assert.equal(r.status, 429);
+
+    const audits = await built.pool.query(
+      `SELECT action, detail FROM audit_events
+        WHERE action LIKE 'auth.staging_dashboard%'
+        ORDER BY id`,
+    );
+    const actions = audits.rows.map((row: { action: string }) => row.action);
+    assert.equal(actions.filter((a: string) => a === "auth.staging_dashboard_login").length, 1);
+    assert.equal(
+      actions.filter((a: string) => a === "auth.staging_dashboard_login_failed").length,
+      9,
+    );
+    assert.equal(actions.at(-1), "auth.staging_dashboard_rate_limited");
+    assert.equal(JSON.stringify(audits.rows).includes(PW), false);
+  } finally {
+    await stagingApp.app.close();
+    // This suite shares one database across sequential tests. This test runs
+    // after the guest lifecycle, so its bootstrapped admin remains and the
+    // database last-admin guard allows removing the dedicated staging admin.
+    await built.pool.query(`DELETE FROM "user" WHERE id = 'staging-dashboard-admin'`);
+    await built.pool.query(`DELETE FROM audit_events WHERE action LIKE 'auth.staging_dashboard%'`);
+  }
 });
