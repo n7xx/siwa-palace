@@ -17,6 +17,27 @@ export function titleWithTabBadge(baseTitle: string, count: number, latest?: str
   return detail ? `(${label}) 🔔 ${detail} · ${base}` : `(${label}) 🔔 ${base}`;
 }
 
+// LocalizedPageMetadata owns the localized base title and observes <head>.
+// It must compose that base with the active badge instead of resetting
+// document.title to the bare base, otherwise the two MutationObservers
+// fight and the bare title wins on staging.
+let activeTabBadge: { owner: symbol; count: number; latest: string } | null = null;
+
+export function titleWithActiveTabBadge(baseTitle: string): string {
+  return activeTabBadge
+    ? titleWithTabBadge(baseTitle, activeTabBadge.count, activeTabBadge.latest)
+    : stripTabBadge(baseTitle) || "Siwa Palace";
+}
+
+function baseTitleFrom(title: string, latest: string): string {
+  const stripped = stripTabBadge(title);
+  const detail = latest.trim();
+  if (detail && stripped.startsWith(`${detail} · `)) {
+    return stripped.slice(detail.length + 3).trim();
+  }
+  return stripped;
+}
+
 interface NavigatorWithBadge extends Omit<Navigator, "setAppBadge" | "clearAppBadge"> {
   setAppBadge?: (count?: number) => Promise<void>;
   clearAppBadge?: () => Promise<void>;
@@ -38,10 +59,23 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
   let latest = "";
   let disposed = false;
   let renderToken = 0;
+  const owner = Symbol("tab-badge");
   let baseTitle = stripTabBadge(doc.title) || "Siwa Palace";
-  const iconLinks = [...doc.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
-  const originalHrefs = new Map(iconLinks.map((link) => [link, link.getAttribute("href") ?? ""]));
+  const originalHrefs = new Map<HTMLLinkElement, string>();
+  let badgeHref: string | null = null;
   const faviconCache = new Map<string, Promise<string | null>>();
+
+  const currentIconLinks = () => {
+    const links = [...doc.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
+    for (const link of links) {
+      if (!originalHrefs.has(link)) {
+        const href = link.getAttribute("href") ?? "";
+        originalHrefs.set(link, href === badgeHref ? "/favicon.png" : href);
+      }
+    }
+    return links;
+  };
+  currentIconLinks();
 
   const expectedTitle = () => titleWithTabBadge(baseTitle, count, latest);
   const applyTitle = () => {
@@ -53,13 +87,30 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
     typeof MutationObserver === "undefined"
       ? null
       : new MutationObserver(() => {
-          if (disposed || doc.title === expectedTitle()) return;
-          baseTitle = stripTabBadge(doc.title) || baseTitle;
-          applyTitle();
+          if (disposed) return;
+          if (doc.title !== expectedTitle()) {
+            baseTitle = baseTitleFrom(doc.title, latest) || baseTitle;
+            applyTitle();
+          }
+          // TanStack HeadContent can replace/reset icon links on route or
+          // metadata updates. Reapply the generated badge to the live links,
+          // not only to the nodes captured when the controller mounted.
+          if (count > 0 && badgeHref) {
+            for (const link of currentIconLinks()) {
+              if (link.getAttribute("href") !== badgeHref) link.setAttribute("href", badgeHref);
+            }
+          } else {
+            currentIconLinks();
+          }
         });
-  const titleElement = doc.querySelector("title");
-  if (observer && titleElement) {
-    observer.observe(titleElement, { childList: true, characterData: true, subtree: true });
+  if (observer && doc.head) {
+    observer.observe(doc.head, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["href"],
+    });
   }
 
   const drawFavicon = (label: string): Promise<string | null> => {
@@ -108,7 +159,7 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
         context.fillText("S", 28, 35);
         finish();
       };
-      image.src = originalHrefs.values().next().value || "/favicon.png";
+      image.src = [...originalHrefs.values()].find(Boolean) || "/favicon.png";
     });
     faviconCache.set(label, pending);
     return pending;
@@ -116,12 +167,16 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
 
   const applyFavicon = async (label: string, token: number) => {
     if (!label) {
-      for (const link of iconLinks) link.setAttribute("href", originalHrefs.get(link) ?? "");
+      badgeHref = null;
+      for (const link of currentIconLinks()) {
+        link.setAttribute("href", originalHrefs.get(link) ?? "");
+      }
       return;
     }
     const href = await drawFavicon(label);
     if (disposed || token !== renderToken || !href) return;
-    for (const link of iconLinks) link.setAttribute("href", href);
+    badgeHref = href;
+    for (const link of currentIconLinks()) link.setAttribute("href", href);
   };
 
   return {
@@ -129,6 +184,7 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
       if (disposed) return;
       count = Math.max(0, Math.floor(nextCount) || 0);
       latest = count ? nextLatest : "";
+      activeTabBadge = { owner, count, latest };
       const token = ++renderToken;
       applyTitle();
       void applyFavicon(tabBadgeLabel(count), token);
@@ -143,9 +199,13 @@ export function createTabBadge(doc: Document = document): TabBadgeController {
     dispose() {
       disposed = true;
       renderToken += 1;
+      if (activeTabBadge?.owner === owner) activeTabBadge = null;
       observer?.disconnect();
       doc.title = baseTitle;
-      for (const link of iconLinks) link.setAttribute("href", originalHrefs.get(link) ?? "");
+      badgeHref = null;
+      for (const link of currentIconLinks()) {
+        link.setAttribute("href", originalHrefs.get(link) ?? "");
+      }
       try {
         void (navigator as NavigatorWithBadge).clearAppBadge?.().catch(() => undefined);
       } catch {

@@ -7,6 +7,7 @@ import { bookingCopy } from "@/lib/booking/copy";
 import { listingCopyFor } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { guestCopyFor, type GuestCopyKey } from "@/lib/guest-copy";
+import { titleWithActiveTabBadge } from "@/lib/tab-badge";
 
 /** Synchronize browser-visible metadata with the persisted interface preference. */
 export function LocalizedPageMetadata() {
@@ -62,7 +63,8 @@ export function LocalizedPageMetadata() {
       label = room ? listingCopyFor(lang, room.key) : copyFor(lang, "stay.title");
     const title = [label, interfaceCopy(lang, "Siwa Palace")].filter(Boolean).join(" — ");
     const synchronize = () => {
-      if (document.title !== title) document.title = title;
+      const visibleTitle = titleWithActiveTabBadge(title);
+      if (document.title !== visibleTitle) document.title = visibleTitle;
       for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
         const meta = document.querySelector(selector);
         if (meta && meta.getAttribute("content") !== title) meta.setAttribute("content", title);
