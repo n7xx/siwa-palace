@@ -136,8 +136,15 @@ function PaymentsPage() {
         <h2>{dc("ledger")}</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <div className="relative max-w-sm flex-1">
-            <Search size={16} className="absolute start-3 top-3 text-muted-foreground" />
+            <Search
+              aria-hidden
+              size={16}
+              className="absolute start-3 top-3 text-muted-foreground"
+            />
             <input
+              type="search"
+              autoComplete="off"
+              enterKeyHint="search"
               className={inputCls + " ps-9"}
               value={query}
               onChange={(e) => setQuery(e.target.value)}

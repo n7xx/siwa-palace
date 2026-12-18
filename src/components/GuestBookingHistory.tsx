@@ -116,6 +116,9 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
         <div className="relative mt-5">
           <Search aria-hidden className="absolute start-3.5 top-3.5 size-4 text-muted-foreground" />
           <input
+            type="search"
+            autoComplete="off"
+            enterKeyHint="search"
             aria-label={ac("searchBookings")}
             placeholder={ac("searchBookings")}
             value={search}
