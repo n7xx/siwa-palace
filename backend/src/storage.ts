@@ -112,6 +112,19 @@ export function parseStorageRef(value: unknown): string | null {
   return STORAGE_REF.exec(value)?.[1]?.toLowerCase() ?? null;
 }
 
+const SIGNED_DOWNLOAD_PATH =
+  /^(?:https?:\/\/[^/?#]+)?\/api\/storage\/objects\/([0-9a-fA-F-]{36})\/download(?:[?#].*)?$/;
+/**
+ * Object id inside a previously minted signed download URL, or null.
+ * Signed links expire in minutes, so one persisted by mistake (pasted
+ * into a gallery/category row) must be re-signed by the public
+ * projection instead of being served expired forever.
+ */
+export function parseSignedDownloadRef(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return SIGNED_DOWNLOAD_PATH.exec(value.trim())?.[1]?.toLowerCase() ?? null;
+}
+
 export interface StorageSweepOptions {
   /** Default true. Deletion additionally requires the config master switch. */
   dryRun?: boolean;
@@ -233,9 +246,14 @@ export class StorageService {
     return expected.length === given.length && timingSafeEqual(expected, given);
   }
 
-  /** Replace a storage:// reference with a fresh signed path; pass others through. */
+  /**
+   * Replace a storage:// reference (or a stale signed download URL that
+   * was persisted by mistake) with a fresh signed path; pass others
+   * through. Only called by public projections for rows already deemed
+   * public (visible gallery, active category photos).
+   */
   resolvePublicUrl(value: unknown): unknown {
-    const id = parseStorageRef(value);
+    const id = parseStorageRef(value) ?? parseSignedDownloadRef(value);
     return id ? this.signPath(id) : value;
   }
 
