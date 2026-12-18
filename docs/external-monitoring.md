@@ -16,10 +16,11 @@ Actions probe every 15 minutes (plus manual dispatch):
   `HEALTH_URLS` explicitly per environment, so the defaults only
   affect this probe and manual runs. The staging Basic Auth password
   is sent to the staging host only; the health check never sends it
-  elsewhere. The alert issue title still says staging (the workflow
-  file itself is unchanged); read the run log for which URL failed.
+  elsewhere. Read the run log for which URL failed.
 - On repeated failure it opens (or comments on) one deduplicated
-  `[uptime] Staging unreachable from off-VPS probe` issue and fails the
+  `[uptime] Production or staging unreachable from off-VPS probe`
+  issue (the deduplication search also matches the older staging-only
+  title, so a pre-existing alert is reused, not duplicated) and fails the
   run, so GitHub notifications carry the alert. The next successful
   probe closes the issue with a recovery note.
 - Permissions are `contents: read` plus `issues: write` only. The only
