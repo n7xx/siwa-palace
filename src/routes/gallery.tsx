@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -66,6 +67,7 @@ function GalleryPage() {
   const { data } = useStore();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<number | null>(null);
+  const [failedSrcs, setFailedSrcs] = useState<ReadonlySet<string>>(new Set());
   const lightboxRef = useRef<HTMLDivElement>(null);
   // The lightbox is a hand-rolled aria-modal dialog, so it must trap Tab
   // and return focus to the thumbnail on close like the Radix dialogs do.
@@ -73,7 +75,9 @@ function GalleryPage() {
 
   const all = useMemo<Item[]>(() => {
     const owner: Item[] = data.gallery
-      .filter((g) => g.visible && g.url && !g.isPlaceholder && g.type === "image")
+      .filter(
+        (g) => g.visible && isRenderableMediaUrl(g.url) && !g.isPlaceholder && g.type === "image",
+      )
       .sort((a, b) => a.order - b.order)
       .map((g) => ({
         id: g.id,
@@ -87,7 +91,7 @@ function GalleryPage() {
       .filter((room) => room.active)
       .flatMap((room) =>
         room.images
-          .filter((photo) => photo.url && !photo.isPlaceholder)
+          .filter((photo) => isRenderableMediaUrl(photo.url) && !photo.isPlaceholder)
           .map((photo) => ({
             id: `${room.id}-${photo.id}`,
             src: photo.url,
@@ -133,10 +137,13 @@ function GalleryPage() {
         collection.findIndex((other) => other.src === item.src) === index,
     );
   }, [data.gallery, data.rooms, lang, c]);
+  const visible = all.filter((item) => !failedSrcs.has(item.src));
   const items =
-    filter === "all" ? all : all.filter((i) => (filter === "rooms" ? i.room : i.group === filter));
-  const hasOwner = all.some((i) => i.group === "property");
-  const hasReferences = all.some((i) => i.group === "reference" && i.room);
+    filter === "all"
+      ? visible
+      : visible.filter((i) => (filter === "rooms" ? i.room : i.group === filter));
+  const hasOwner = visible.some((i) => i.group === "property");
+  const hasReferences = visible.some((i) => i.group === "reference" && i.room);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
 
   const step = useCallback(
@@ -207,7 +214,7 @@ function GalleryPage() {
           </div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Camera size={20} aria-hidden />
-            {all.length} · {c("nav.gallery")}
+            {visible.length} · {c("nav.gallery")}
           </p>
         </div>
         {hasReferences && (
@@ -265,6 +272,7 @@ function GalleryPage() {
                   // compete with the hero for bandwidth on slow links.
                   loading="lazy"
                   decoding="async"
+                  onError={() => setFailedSrcs((prev) => new Set(prev).add(it.src))}
                   className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
                 />
                 <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
@@ -350,6 +358,10 @@ function GalleryPage() {
             <img
               src={cur.src}
               alt={cur.alt}
+              onError={() => {
+                setFailedSrcs((prev) => new Set(prev).add(cur.src));
+                setOpen(null);
+              }}
               className="h-full min-h-0 max-h-full max-w-full object-contain"
             />
             <Button

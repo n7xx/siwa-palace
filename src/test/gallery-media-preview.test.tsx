@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
@@ -75,6 +75,17 @@ describe("GalleryMediaPreview", () => {
     const { container } = renderPreview(`storage://${objectId}`);
     await waitFor(() => expect(mocks.apiSignStorageObject).toHaveBeenCalled());
     await waitFor(() => expect(container.querySelector("img")).toBeNull());
+    expect(screen.getByText("Pool photo")).toBeTruthy();
+  });
+
+  it("shows placeholder for bare test text and failed image loads", async () => {
+    const first = renderPreview("test");
+    expect(first.container.querySelector("img")).toBeNull();
+    expect(screen.getByText("Pool photo")).toBeTruthy();
+    cleanup();
+    renderPreview("https://example.com/missing.jpg");
+    fireEvent.error(await screen.findByRole("img", { name: "Pool" }));
+    await waitFor(() => expect(screen.queryByRole("img", { name: "Pool" })).toBeNull());
     expect(screen.getByText("Pool photo")).toBeTruthy();
   });
 

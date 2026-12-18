@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiSignStorageObject, storageObjectIdFromRef } from "@/lib/api/contracts";
+import { isRenderableMediaUrl } from "@/lib/legacy-media";
 
 /**
  * Admin gallery preview. Persisted gallery rows keep the durable
@@ -40,7 +42,9 @@ export function GalleryMediaPreview({
   });
 
   const src = objectId !== null ? signed.data : url;
-  if (!src) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [src]);
+  if (!src || !isRenderableMediaUrl(src) || failedSrc === src) {
     return (
       <PlaceholderImage
         className={placeholderClassName}
@@ -49,7 +53,24 @@ export function GalleryMediaPreview({
     );
   }
   if (type === "video") {
-    return <video src={src} className={className} preload="metadata" muted />;
+    return (
+      <video
+        src={src}
+        className={className}
+        preload="metadata"
+        muted
+        onError={() => setFailedSrc(src)}
+      />
+    );
   }
-  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+    />
+  );
 }
