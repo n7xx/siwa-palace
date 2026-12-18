@@ -168,4 +168,25 @@ describe("accessible names for form fields", () => {
     expect(invite).toContain('id="invite-failure"');
     expect(invite).toContain('document.getElementById("invite-failure")?.focus()');
   });
+
+  it("moves focus to the admin room and reschedule failure alerts", () => {
+    const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
+    expect(rooms).toContain('id="room-error"');
+    expect(rooms).toContain('document.getElementById("room-error")?.focus()');
+    // Missing EN name and invalid numbers both route through fail();
+    // only fail() and the success path set the error text directly.
+    expect(rooms.match(/fail\(/g)).toHaveLength(2);
+    expect(rooms.match(/setError\(/g)).toHaveLength(2);
+    const reservations = readFileSync(
+      "src/routes/_authenticated/admin.reservations.tsx",
+      "utf8",
+    );
+    expect(reservations).toContain('id="reschedule-error"');
+    expect(reservations).toContain(
+      'document.getElementById("reschedule-error")?.focus()',
+    );
+    // Sold-out preview and server failure both route through
+    // failReschedule().
+    expect(reservations.match(/failReschedule\(rc\(/g)).toHaveLength(2);
+  });
 });
