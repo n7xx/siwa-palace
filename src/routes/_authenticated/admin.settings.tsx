@@ -162,6 +162,9 @@ function AdminSettings() {
           <label className="text-sm">
             {t("contact.phone")}
             <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
               className={inputCls}
               value={s.contact.phone}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, phone: e.target.value } })}
@@ -171,6 +174,7 @@ function AdminSettings() {
             {t("contact.email")}
             <input
               type="email"
+              autoComplete="off"
               className={inputCls}
               value={s.contact.email}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}
@@ -187,6 +191,10 @@ function AdminSettings() {
           <label className="text-sm">
             {t("contact.map")} URL
             <input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
               className={inputCls}
               value={s.contact.mapUrl}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}
