@@ -86,6 +86,7 @@ const EXACT_ROUTES = new Set([
   "POST /api/bootstrap/claim",
   "POST /api/invitations/accept",
   "POST /api/admin/invitations",
+  "POST /api/admin/invitations/resend-pending",
   "GET /api/admin/invitations",
   "POST /api/admin/translate",
   "POST /api/admin/roles/revoke",
@@ -131,6 +132,7 @@ for (const settings of ["booking-settings", "site-settings", "notification-setti
 /** Parameterized backend routes; ids are restricted to a safe charset. */
 const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
+  { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },

@@ -655,23 +655,21 @@ export interface ApiInvitationCreated {
    * could not send the invitation email; omitted after a successful send.
    */
   token?: string;
+  /** Manual-delivery link on this environment's own origin. */
+  inviteUrl?: string;
+  environment?: string;
+  origin?: string;
   delivery: ApiInvitationDelivery;
   expiresAt: string;
 }
 
-export async function apiCreateInvitation(
-  email: string,
-  role: ApiRole,
-): Promise<ApiInvitationCreated> {
-  const value = await apiJson<unknown>("/admin/invitations", { json: { email, role } });
+function parseInvitationCreated(value: unknown): ApiInvitationCreated {
   if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
     throw invalidResponse();
   }
   const deliveryRaw = value["delivery"];
   let delivery: ApiInvitationDelivery;
   if (deliveryRaw === undefined && typeof value["token"] === "string") {
-    // Rolling-deploy tolerance for a backend that predates direct email:
-    // a returned token is by definition the manual-delivery path.
     delivery = { status: "manual", reason: "not_configured" };
   } else if (isRecord(deliveryRaw) && deliveryRaw["status"] === "sent") {
     delivery = { status: "sent" };
@@ -688,11 +686,63 @@ export async function apiCreateInvitation(
     id: requireString(value, "id"),
     email: requireString(value, "email"),
     role: value["role"],
-    // Never surface a token after a successful email send, even if a
-    // misbehaving backend included one.
-    ...(delivery.status === "manual" ? { token: requireString(value, "token") } : {}),
+    ...(delivery.status === "manual"
+      ? {
+          token: requireString(value, "token"),
+          ...(typeof value["inviteUrl"] === "string" ? { inviteUrl: value["inviteUrl"] } : {}),
+        }
+      : {}),
+    ...(typeof value["environment"] === "string" ? { environment: value["environment"] } : {}),
+    ...(typeof value["origin"] === "string" ? { origin: value["origin"] } : {}),
     delivery,
     expiresAt: optionalString(value, "expiresAt"),
+  };
+}
+
+export async function apiCreateInvitation(
+  email: string,
+  role: ApiRole,
+): Promise<ApiInvitationCreated> {
+  const value = await apiJson<unknown>("/admin/invitations", { json: { email, role } });
+  return parseInvitationCreated(value);
+}
+
+export async function apiResendInvitation(id: string): Promise<ApiInvitationCreated> {
+  const value = await apiJson<unknown>(`/admin/invitations/${encodeURIComponent(id)}/resend`, {
+    method: "POST",
+    json: {},
+  });
+  return parseInvitationCreated(value);
+}
+
+export interface ApiPendingInvitationsResent {
+  environment?: string;
+  origin?: string;
+  totalPending: number;
+  resent: number;
+  sent: number;
+  manual: number;
+  remaining: number;
+  results: ApiInvitationCreated[];
+}
+
+export async function apiResendPendingInvitations(): Promise<ApiPendingInvitationsResent> {
+  const value = await apiJson<unknown>("/admin/invitations/resend-pending", {
+    method: "POST",
+    json: {},
+  });
+  if (!isRecord(value) || !Array.isArray(value["results"])) throw invalidResponse();
+  const num = (key: string) =>
+    typeof value[key] === "number" && Number.isFinite(value[key]) ? value[key] : 0;
+  return {
+    ...(typeof value["environment"] === "string" ? { environment: value["environment"] } : {}),
+    ...(typeof value["origin"] === "string" ? { origin: value["origin"] } : {}),
+    totalPending: num("totalPending"),
+    resent: num("resent"),
+    sent: num("sent"),
+    manual: num("manual"),
+    remaining: num("remaining"),
+    results: value["results"].map((row) => parseInvitationCreated(row)),
   };
 }
 

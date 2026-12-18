@@ -701,6 +701,13 @@ test("production compose is isolated, indexable-env, and fail-closed", () => {
   assert.match(prod, /APP_ENV: production/);
   assert.doesNotMatch(prod, /APP_ENV: staging|STAGING_ACCESS|staging\.siwapalace\.com/);
   assert.match(prod, /HEALTH_URLS:.*https:\/\/siwapalace\.com\//);
+  // Environment origins are pinned in compose, never copied across stacks:
+  // invitation/auth/email links must stay on their own domain.
+  assert.match(prod, /^      APP_ORIGIN: https:\/\/siwapalace\.com$/m);
+  assert.match(staging, /^      APP_ORIGIN: https:\/\/staging\.siwapalace\.com$/m);
+  assert.match(prod, /VITE_SITE_URL: https:\/\/siwapalace\.com/);
+  assert.match(staging, /VITE_SITE_URL: https:\/\/staging\.siwapalace\.com/);
+  assert.doesNotMatch(staging, /APP_ORIGIN: https:\/\/siwapalace\.com/);
   assert.match(prod, /BACKUP_TAG: siwa-palace-production/);
   for (const vol of ["db-data", "storage-data", "backup-data", "monitor-state"]) {
     assert.match(prod, new RegExp(`name: siwa-palace-production-${vol}`));

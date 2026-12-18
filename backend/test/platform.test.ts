@@ -1193,7 +1193,7 @@ test("DB roles: runtime DML-only, backup read-only, PUBLIC revoked", async () =>
 test("config: production role enforcement", () => {
   const base = {
     BETTER_AUTH_SECRET: "synthetic-test-secret-at-least-32-characters",
-    APP_ORIGIN: "https://app.example.com",
+    APP_ORIGIN: "https://siwapalace.com",
     NODE_ENV: "production",
   } as NodeJS.ProcessEnv;
   assert.throws(

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { UserPlus, Trash2 } from "lucide-react";
+import { UserPlus, Trash2, Send } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -19,6 +19,8 @@ import {
   apiReauth,
   apiDeleteUser,
   apiRevokeInvitation,
+  apiResendInvitation,
+  apiResendPendingInvitations,
   apiRevokeRole,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
@@ -61,6 +63,11 @@ function UsersPage() {
     id: string;
     email: string;
   } | null>(null);
+  const [confirmResendAll, setConfirmResendAll] = useState(false);
+  const [resendSummary, setResendSummary] = useState("");
+  const [manualInviteLinks, setManualInviteLinks] = useState<
+    Array<{ email: string; inviteUrl: string }>
+  >([]);
   const [inviteLink, setInviteLink] = useState("");
   const [inviteDelivery, setInviteDelivery] = useState<{
     status: "sent" | "manual";
@@ -149,7 +156,8 @@ function UsersPage() {
       setInviteDelivery({ status: created.delivery.status, email: created.email });
       if (created.delivery.status === "manual" && created.token) {
         setInviteLink(
-          `${window.location.origin}/auth/invite?token=${encodeURIComponent(created.token)}`,
+          created.inviteUrl ??
+            `${window.location.origin}/auth/invite?token=${encodeURIComponent(created.token)}`,
         );
         toast.success(dc("inviteEmailManual"));
       } else {
@@ -167,6 +175,58 @@ function UsersPage() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  };
+  const resendOneInvitation = async (id: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setInviteLink("");
+    setInviteDelivery(null);
+    setManualInviteLinks([]);
+    try {
+      const resent = await apiResendInvitation(id);
+      setInviteDelivery({ status: resent.delivery.status, email: resent.email });
+      if (resent.delivery.status === "manual" && resent.token) {
+        setInviteLink(
+          resent.inviteUrl ??
+            `${window.location.origin}/auth/invite?token=${encodeURIComponent(resent.token)}`,
+        );
+        toast.success(dc("inviteEmailManual"));
+      } else {
+        toast.success(`${dc("inviteResent")} ${resent.email}`);
+      }
+      await refresh();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "invite" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+  const resendAllPendingInvitations = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setManualInviteLinks([]);
+    try {
+      const result = await apiResendPendingInvitations();
+      setManualInviteLinks(
+        result.results
+          .filter((r) => r.delivery.status === "manual" && r.inviteUrl)
+          .map((r) => ({ email: r.email, inviteUrl: r.inviteUrl! })),
+      );
+      setResendSummary(
+        `${dc("invitesResent")}: ${result.resent} (${result.sent} sent, ${result.manual} manual)${result.origin ? ` · ${result.origin}` : ""}`,
+      );
+      toast.success(dc("invitesResent"));
+      await refresh();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "invite" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setConfirmResendAll(false);
     }
   };
   const invite = async (e: FormEvent) => {
@@ -396,16 +456,60 @@ function UsersPage() {
       )}
       {pending.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
+            <Button
+              type="button"
+              size="sm"
+              className="ms-auto"
+              disabled={busy}
+              onClick={() => setConfirmResendAll(true)}
+            >
+              <Send />
+              {dc("resendAllInvites")}
+            </Button>
+          </div>
+          {resendSummary && (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {resendSummary}
+            </p>
+          )}
+          {manualInviteLinks.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {manualInviteLinks.map((link) => (
+                <li key={link.email} className="text-sm">
+                  <span className="font-medium">{link.email}</span>
+                  <input
+                    readOnly
+                    value={link.inviteUrl}
+                    onFocus={(e) => e.target.select()}
+                    className={inputCls + " mt-1 font-mono text-xs"}
+                    dir="ltr"
+                    aria-label={`${dc("inviteManualLink")}: ${link.email}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card">
             {pending.map((i) => (
-              <li key={i.email} className="flex flex-wrap items-center gap-3 p-4 text-sm">
+              <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
                 <span className="font-medium">{i.email}</span>
                 <span className="text-muted-foreground">{dc(i.role)}</span>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  className="ms-auto"
+                  disabled={busy}
+                  onClick={() => void resendOneInvitation(i.id)}
+                >
+                  <Send />
+                  {dc("resendInvite")}
+                </Button>
+                <Button
                   variant="ghost"
                   size="sm"
-                  className="ms-auto text-destructive"
+                  className="text-destructive"
                   disabled={busy}
                   onClick={() => setPendingInviteRevoke({ id: i.id, email: i.email })}
                 >
@@ -522,6 +626,14 @@ function UsersPage() {
           </div>
         )}
       </section>
+      {confirmResendAll && (
+        <ConfirmDialog
+          message={dc("resendAllInvitesConfirm")}
+          busy={busy}
+          onCancel={() => setConfirmResendAll(false)}
+          onConfirm={() => void resendAllPendingInvitations()}
+        />
+      )}
       {pendingInviteRevoke && (
         <ConfirmDialog
           message={`${dc("revoke")} — ${pendingInviteRevoke.email}`}

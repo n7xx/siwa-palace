@@ -75,7 +75,7 @@ services:
       args:
         # Publishable values only; Vite inlines them into the browser
         # bundle. Never add a secret here.
-        VITE_SITE_URL: ${VITE_SITE_URL:-}
+        VITE_SITE_URL: https://staging.siwapalace.com
         VITE_API_BASE_PATH: ${VITE_API_BASE_PATH:-/api}
         # Cutover flag: set to "true" in Dokploy only when the staging
         # backend is migrated and ready to serve identity/data.
@@ -102,7 +102,7 @@ services:
       # One trusted Traefik hop in front of web; lets the proxy resolve
       # the real client IP for backend rate limits (proxy.server.ts).
       TRUST_FORWARDED_CLIENT_IP: "true"
-      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+      PUBLIC_SITE_URL: https://staging.siwapalace.com
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -148,7 +148,7 @@ services:
       # .env.staging.example. The API role is DML-only (migration 0005).
       DATABASE_URL: postgresql://siwa_runtime:${SIWA_RUNTIME_PASSWORD:?set SIWA_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in Dokploy or .env.staging}
-      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN to the staging https origin}
+      APP_ORIGIN: https://staging.siwapalace.com
       # Backend is reachable only from web on the app network; honor
       # the proxy-set client IP header for per-IP rate limits.
       TRUST_CLIENT_IP_HEADER: "true"

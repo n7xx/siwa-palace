@@ -14,6 +14,8 @@ import {
   apiListContactMessages,
   apiListLinkedAccounts,
   apiReauth,
+  apiResendInvitation,
+  apiResendPendingInvitations,
   apiRevokeAllSessions,
   apiRevokeRole,
   apiSignInEmail,
@@ -174,6 +176,45 @@ describe("admin contracts", () => {
     await expect(apiAcceptInvitation("raw-token")).resolves.toBe("staff");
     const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ token: "raw-token", accept: true });
+  });
+
+  it("resends one and all pending invitations on the environment origin", async () => {
+    const row = {
+      id: "i9",
+      email: "s@hotel.example",
+      role: "admin",
+      environment: "staging",
+      origin: "https://staging.siwapalace.com",
+      delivery: { status: "sent" },
+      expiresAt: "2027-01-01",
+    };
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/admin/invitations/resend-pending")
+        ? Response.json({
+            ok: true,
+            environment: "staging",
+            origin: "https://staging.siwapalace.com",
+            totalPending: 1,
+            resent: 1,
+            sent: 1,
+            manual: 0,
+            remaining: 0,
+            results: [row],
+          })
+        : Response.json(row),
+    );
+    await expect(apiResendInvitation("i9")).resolves.toMatchObject({
+      origin: "https://staging.siwapalace.com",
+      delivery: { status: "sent" },
+    });
+    await expect(apiResendPendingInvitations()).resolves.toMatchObject({
+      origin: "https://staging.siwapalace.com",
+      resent: 1,
+      sent: 1,
+      results: [{ id: "i9" }],
+    });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/admin/invitations/i9/resend");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/admin/invitations/resend-pending");
   });
 
   it("keeps the manual token fallback and rejects malformed delivery", async () => {

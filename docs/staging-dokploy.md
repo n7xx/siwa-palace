@@ -50,9 +50,13 @@ Services:
 All values arrive by compose variable interpolation; there is no
 `env_file`, so the same file works with Dokploy UI variables and with a
 local `--env-file`. `.env.staging.example` lists every variable with no
-values. Required secrets (`POSTGRES_*`, `BETTER_AUTH_SECRET`,
-`APP_ORIGIN`) use the `${VAR:?}` form: the stack refuses to start rather
-than boot with empty or default credentials.
+values. Required secrets (`POSTGRES_*`, `BETTER_AUTH_SECRET`) use the `${VAR:?}`
+form: the stack refuses to start rather than boot with empty or default
+credentials. Public origins are pinned in compose per environment
+(staging `https://staging.siwapalace.com`, production
+`https://siwapalace.com`) and the backend refuses a mismatched
+`APP_ENV`/`APP_ORIGIN` pair, so invitation/auth/email links can never be
+copied across environments.
 
 Rules:
 

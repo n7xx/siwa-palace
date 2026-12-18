@@ -584,6 +584,12 @@ export const dashboardData = {
   deleteUserTypeEmail: "Digita l’indirizzo e-mail per confermare",
   userDeleted: "Utente eliminato.",
   pendingInvites: "Inviti in attesa",
+  resendInvite: "Invia di nuovo l’invito",
+  resendAllInvites: "Invia di nuovo tutti gli inviti in attesa",
+  resendAllInvitesConfirm:
+    "Inviare un nuovo link di invito a ogni invitato in attesa su questo sito?",
+  inviteResent: "Invito inviato di nuovo a",
+  invitesResent: "Inviti in attesa inviati di nuovo",
   accessDenied: "Quest’area è riservata allo staff di Siwa Palace.",
   accessHint: "Chiedi a un amministratore di invitare la tua email, poi accedi di nuovo.",
   adminOnly: "Solo gli amministratori possono modificare questa sezione.",

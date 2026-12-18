@@ -87,6 +87,7 @@ test("config: email provider validation", () => {
       loadConfig({
         ...base,
         EMAIL_PROVIDER: "mock",
+        APP_ORIGIN: "https://siwapalace.com",
         NODE_ENV: "production",
         DATABASE_URL: "postgresql://siwa_runtime:pw@127.0.0.1:5432/siwa",
       }),
@@ -225,4 +226,36 @@ test("config: maintenance knobs are validated and bounded", () => {
   assert.equal(config.maintenance?.domainEventMaxBatchesPerTick, 4);
   assert.equal(config.maintenance?.storageSweepEnabled, false);
   assert.equal(config.maintenance?.storageSweepLimit, 50);
+});
+
+test("config: staging and production origins are pinned separately", () => {
+  const staging = loadConfig({
+    ...base,
+    APP_ENV: "staging",
+    APP_ORIGIN: "https://staging.siwapalace.com",
+  });
+  assert.equal(staging.appOrigin, "https://staging.siwapalace.com");
+  assert.throws(
+    () => loadConfig({ ...base, APP_ENV: "staging", APP_ORIGIN: "https://siwapalace.com" }),
+    /APP_ORIGIN must be https:\/\/staging\.siwapalace\.com when APP_ENV=staging/,
+  );
+  const production = loadConfig({
+    ...base,
+    APP_ENV: "production",
+    NODE_ENV: "production",
+    DATABASE_URL: "postgresql://siwa_runtime:secret@db:5432/siwa",
+    APP_ORIGIN: "https://siwapalace.com",
+  });
+  assert.equal(production.appOrigin, "https://siwapalace.com");
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        APP_ENV: "production",
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://siwa_runtime:secret@db:5432/siwa",
+        APP_ORIGIN: "https://staging.siwapalace.com",
+      }),
+    /APP_ORIGIN must be https:\/\/siwapalace\.com when APP_ENV=production/,
+  );
 });
