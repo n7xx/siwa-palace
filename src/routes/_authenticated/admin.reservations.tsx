@@ -195,7 +195,7 @@ function ReservationsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
       <PageHeader
         title={bc("adm.res.title")}
         description={dc("emptyHint")}
@@ -213,30 +213,34 @@ function ReservationsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={dc("allBookings")}
-          value={data.reservations.length}
+          value={<bdi className="tabular-nums">{formatNumber(lang, data.reservations.length)}</bdi>}
           icon={CalendarDays}
           tone="neutral"
         />
         <StatCard
           label={dc("pendingRequests")}
-          value={counts["pending"] ?? 0}
+          value={<bdi className="tabular-nums">{formatNumber(lang, counts["pending"] ?? 0)}</bdi>}
           icon={BellRing}
           tone="copper"
         />
-        <StatCard label={dc("confirmedUpcoming")} value={confirmedUpcoming} icon={CheckCircle2} />
+        <StatCard
+          label={dc("confirmedUpcoming")}
+          value={<bdi className="tabular-nums">{formatNumber(lang, confirmedUpcoming)}</bdi>}
+          icon={CheckCircle2}
+        />
         <StatCard
           label={bc("adm.dash.bookedValue")}
-          value={<span className="text-2xl">{price(bookedValue)}</span>}
+          value={<bdi className="text-2xl tabular-nums">{price(bookedValue)}</bdi>}
           icon={Wallet}
           tone="neutral"
         />
       </div>
 
       <div className="admin-card">
-        <div className="grid gap-3 border-b border-border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,320px)] lg:items-center">
+        <div className="grid gap-3 border-b border-border p-3 sm:p-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] xl:items-start">
           <Segmented
             label={bc("adm.res.filterStatus")}
             value={status}
@@ -257,7 +261,7 @@ function ReservationsPage() {
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className={inputCls + " ps-9"}
+              className={inputCls + " ps-9 text-start"}
             />
           </label>
         </div>
@@ -279,7 +283,14 @@ function ReservationsPage() {
           )
         ) : (
           <div className="admin-scroll overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
+            <table className="w-full min-w-[780px] table-fixed text-sm">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[24%]" />
+                <col className="w-[22%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>{bc("adm.res.guest")}</th>
@@ -303,24 +314,37 @@ function ReservationsPage() {
                       >
                         <Initials name={r.guest.name} />
                         <span className="min-w-0">
-                          <span className="block truncate font-medium">{r.guest.name}</span>
-                          <span className="block font-mono text-xs text-muted-foreground">
-                            {r.reference} · {r.source === "staff" ? dc("byStaff") : dc("website")}
+                          <bdi className="block truncate font-medium">{r.guest.name}</bdi>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <bdi dir="ltr" className="font-mono tabular-nums">
+                              {r.reference}
+                            </bdi>
+                            <span aria-hidden>·</span>
+                            <span>{r.source === "staff" ? dc("byStaff") : dc("website")}</span>
                           </span>
                         </span>
                       </button>
                     </td>
                     <td>
-                      <p className="whitespace-nowrap">
-                        {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
+                        <bdi className="whitespace-nowrap tabular-nums">
+                          {formatDate(r.checkIn, lang)}
+                        </bdi>
+                        <span aria-hidden className="inline-block rtl:rotate-180">
+                          →
+                        </span>
+                        <bdi className="whitespace-nowrap tabular-nums">
+                          {formatDate(r.checkOut, lang)}
+                        </bdi>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {bookingCount(lang, r.nights, "bk.results.nights")}
                       </p>
                     </td>
                     <td>
-                      <p className="truncate">
-                        {catName(r.categoryId)} × {r.rooms}
+                      <p className="truncate leading-5">
+                        <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
+                        <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
@@ -334,8 +358,10 @@ function ReservationsPage() {
                         {bc(`bk.status.${r.status}`)}
                       </Badge>
                     </td>
-                    <td className="text-end font-medium tabular-nums">
-                      {price(r.price.totalMinor)}
+                    <td className="text-end font-medium">
+                      <bdi className="whitespace-nowrap tabular-nums">
+                        {price(r.price.totalMinor)}
+                      </bdi>
                     </td>
                   </tr>
                 ))}
@@ -615,15 +641,27 @@ function ReservationDetail({
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.guest")}</dt>
-          <dd>
-            {res.guest.name} · {res.guest.email} · {res.guest.phone}
+          <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
+            <bdi>{res.guest.name}</bdi>
+            <span aria-hidden>·</span>
+            <bdi dir="ltr" className="break-all">
+              {res.guest.email}
+            </bdi>
+            <span aria-hidden>·</span>
+            <bdi dir="ltr" className="tabular-nums">
+              {res.guest.phone}
+            </bdi>
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.dates")}</dt>
-          <dd>
-            {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} (
-            {bookingCount(lang, res.nights, "bk.results.nights")})
+          <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
+            <bdi className="whitespace-nowrap tabular-nums">{formatDate(res.checkIn, lang)}</bdi>
+            <span aria-hidden className="inline-block rtl:rotate-180">
+              →
+            </span>
+            <bdi className="whitespace-nowrap tabular-nums">{formatDate(res.checkOut, lang)}</bdi>
+            <span>({bookingCount(lang, res.nights, "bk.results.nights")})</span>
           </dd>
         </div>
         <div>
@@ -640,19 +678,27 @@ function ReservationDetail({
         </div>
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
-          <dd>{price(res.price.totalMinor)}</dd>
+          <dd>
+            <bdi className="tabular-nums">{price(res.price.totalMinor)}</bdi>
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.paid")}</dt>
-          <dd>{price(financial.net)}</dd>
+          <dd>
+            <bdi className="tabular-nums">{price(financial.net)}</bdi>
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{dc("balance")}</dt>
-          <dd>{price(financial.outstanding)}</dd>
+          <dd>
+            <bdi className="tabular-nums">{price(financial.outstanding)}</bdi>
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{dc("refunds")}</dt>
-          <dd>{price(financial.refunded)}</dd>
+          <dd>
+            <bdi className="tabular-nums">{price(financial.refunded)}</bdi>
+          </dd>
         </div>
         {res.guest.requests && (
           <div className="sm:col-span-2">
@@ -736,7 +782,8 @@ function ReservationDetail({
                   setNewIn(e.target.value);
                   setPreview(null);
                 }}
-                className={inputCls + " mt-1"}
+                dir="ltr"
+                className={inputCls + " mt-1 text-left tabular-nums"}
               />
             </label>
             <label className="text-sm">
@@ -749,7 +796,8 @@ function ReservationDetail({
                   setNewOut(e.target.value);
                   setPreview(null);
                 }}
-                className={inputCls + " mt-1"}
+                dir="ltr"
+                className={inputCls + " mt-1 text-left tabular-nums"}
               />
             </label>
             <Button
@@ -766,8 +814,14 @@ function ReservationDetail({
           {preview && (
             <div className="mt-2 text-sm">
               <p>
-                {o("oldTotal")}: {price(preview.old)} → {o("newTotal")}:{" "}
-                <strong>{price(preview.next)}</strong>
+                {o("oldTotal")}: <bdi className="tabular-nums">{price(preview.old)}</bdi>{" "}
+                <span aria-hidden className="inline-block rtl:rotate-180">
+                  →
+                </span>{" "}
+                {o("newTotal")}:{" "}
+                <strong>
+                  <bdi className="tabular-nums">{price(preview.next)}</bdi>
+                </strong>
               </p>
               <p className="text-xs text-muted-foreground">{o("paymentsKept")}</p>
               <Button
@@ -798,10 +852,19 @@ function ReservationDetail({
           <h3 className="text-sm font-semibold">{o("tabTitle")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">{o("tabHint")}</p>
           <p className="mt-2 text-sm">
-            {o("tabDueNow")}: <strong>{price(tabRemainingMinor)}</strong>
-            {res.paymentDueAt
-              ? ` · ${o("tabDeadline")} ${formatDateTime(lang, res.paymentDueAt)}`
-              : ` · ${o("tabSetDeadline")}`}
+            {o("tabDueNow")}:{" "}
+            <strong>
+              <bdi className="tabular-nums">{price(tabRemainingMinor)}</bdi>
+            </strong>{" "}
+            <span aria-hidden>·</span>{" "}
+            {res.paymentDueAt ? (
+              <>
+                {o("tabDeadline")}{" "}
+                <bdi className="tabular-nums">{formatDateTime(lang, res.paymentDueAt)}</bdi>
+              </>
+            ) : (
+              o("tabSetDeadline")
+            )}
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {tabFields.map(([label, value]) => (
@@ -1074,7 +1137,7 @@ function ReservationDetail({
               · {h.actor ? staffName(h.actor) : dc("guest")}
               {h.action === "rescheduled" && h.data ? ` · ${describeReschedule(h.data, lang)}` : ""}
             </span>
-            <span>{formatDateTime(lang, h.at)}</span>
+            <bdi className="shrink-0 tabular-nums">{formatDateTime(lang, h.at)}</bdi>
           </li>
         ))}
       </ul>

@@ -1,0 +1,41 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { formatDate } from "@/lib/currency";
+import { formatMinor } from "@/lib/booking/copy";
+import { formatNumber, intlLocale } from "@/lib/locales";
+
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+
+describe("rates settings reservations RTL UI", () => {
+  it("uses Western digits with Arabic labels for dashboard numbers and dates", () => {
+    expect(intlLocale("ar")).toBe("ar-EG-u-nu-latn");
+    expect(formatNumber("ar", 1254)).toContain("1,254");
+    expect(formatMinor(125400, "ar", "EGP")).toContain("1,254.00");
+    expect(formatDate("2027-06-10", "ar")).toContain("10");
+    expect(formatDate("2027-06-10", "ar")).toContain("2027");
+  });
+
+  it("wraps reservation filters instead of overflowing horizontally", () => {
+    const ui = read("src/components/admin/DashboardUI.tsx");
+    expect(ui).toContain("flex flex-wrap gap-1");
+    expect(ui).not.toContain("flex gap-1 overflow-x-auto");
+    expect(ui).toContain("formatNumber(lang, o.count)");
+    const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(reservations).toContain("min-w-[780px] table-fixed");
+    expect(reservations).toContain('dir="ltr" className="font-mono tabular-nums"');
+    expect(reservations).toContain("rtl:rotate-180");
+  });
+
+  it("keeps rates and settings fields compact and direction-safe", () => {
+    const rates = read("src/routes/_authenticated/admin.rates.tsx");
+    expect(rates).toContain('className="admin-card p-4 sm:p-5"');
+    expect(rates).toContain('dir="ltr"');
+    expect(rates).toContain('{ui("Save")}');
+    expect(rates).not.toContain('bc("adm.rates.saved").replace');
+    const settings = read("src/routes/_authenticated/admin.settings.tsx");
+    expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-4"');
+    expect(settings).toContain('className="size-5 shrink-0 accent-primary"');
+    expect(settings).not.toContain("rounded-md border border-border bg-card p-5");
+  });
+});
