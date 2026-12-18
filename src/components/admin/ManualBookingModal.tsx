@@ -5,7 +5,7 @@ import { useBooking } from "@/lib/booking/db";
 import { availableRooms, isSellableRoom, quote } from "@/lib/booking/engine";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -215,7 +215,7 @@ export function ManualBookingModal({
           >
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {pick(c.name, lang) || c.id}
+                {pickAdminName(c.name, lang)}
               </option>
             ))}
           </select>
@@ -229,7 +229,7 @@ export function ManualBookingModal({
           >
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
-                {pick(p.name, lang) || p.id}
+                {pickAdminName(p.name, lang)}
               </option>
             ))}
           </select>

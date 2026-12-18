@@ -16,17 +16,21 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 const SUGGESTED: SiteLang[] = ["en", "ar", "fr", "de", "it", "es", "ru"];
 
 function Flag({ code }: { code: string }) {
-  const [src, setSrc] = useState(() => flagUrl(code));
+  const [loaded, setLoaded] = useState<{ code: string; src: string | undefined }>(() => ({
+    code,
+    src: flagUrl(code),
+  }));
+  const src = loaded.code === code ? loaded.src : flagUrl(code);
   useEffect(() => {
-    if (src) return;
+    if (flagUrl(code)) return;
     let live = true;
     void loadFlagUrl(code).then((url) => {
-      if (live) setSrc(url);
+      if (live) setLoaded({ code, src: url });
     });
     return () => {
       live = false;
     };
-  }, [code, src]);
+  }, [code]);
   if (!src) return <span className="size-[22px] shrink-0" aria-hidden />;
   return (
     <img
