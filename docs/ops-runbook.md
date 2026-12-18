@@ -29,12 +29,14 @@ secret values. Client 4xx log at warn without stack; 5xx log the error.
 
 ## Deploy and migrations
 
-Migrations are an explicit operator step, never automatic on boot:
-`docker compose -f docker-compose.staging.yml --profile tools run --rm migrate`
-(as `siwa_migrator`). The runner is checksum-guarded, advisory-locked,
-and fails on lock contention instead of queueing. Deploy order: backup,
-migrate, start backend, check `/readyz` (migrations count, pool), then
-web. Rollback is forward-fix or restore; there are no down migrations.
+Migrations run as the one-shot `migrate` service on every deploy (as
+`siwa_migrator`), and backend waits for
+`service_completed_successfully` before starting. The runner is
+checksum-guarded, advisory-locked, and fails on lock contention instead of
+queueing. Deploy order: backup, migrate, start backend, check `/readyz`
+(migrations count, pool), then web. A failed migration must fail the
+deploy visibly; never serve new code against an older schema. Rollback is
+forward-fix or restore; there are no down migrations.
 
 ## Backup
 
