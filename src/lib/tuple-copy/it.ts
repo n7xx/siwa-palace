@@ -751,7 +751,7 @@ export const reservationData = {
   receivedNote:
     "Lo staff verificherà la disponibilità e confermerà via email o telefono. Conserva il riferimento.",
   paymentNote:
-    "Il pagamento online non è ancora disponibile. L’importo dovuto si paga in struttura o come concordato.",
+    "La tua prenotazione è in attesa di pagamento e non è ancora confermata. Il nostro team invierà un link di pagamento Tab sicuro alla tua e-mail registrata e lo aggiungerà a Le mie prenotazioni. Paga entro la scadenza indicata. Dopo aver verificato il pagamento in Tab, confermeremo la prenotazione. Se il link non arriva, contatta l’hotel.",
   dueNow: "Richiesto prima dell’arrivo",
   lookupPrompt: "Inserisci l’email della prenotazione per vederla.",
   cancelled: "La prenotazione è stata annullata.",
