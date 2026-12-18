@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
+import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
@@ -567,7 +567,9 @@ function CheckoutPage() {
               {price.depositMinor > 0 && (
                 <>
                   <div className="flex justify-between text-copper">
-                    <dt>{bc("bk.review.deposit")}</dt>
+                    <dt>
+                      {bc("bk.review.deposit")} ({effectiveDepositPercent(cat, plan)}%)
+                    </dt>
                     <dd>{displayPrice(price.depositMinor)}</dd>
                   </div>
                   <div className="flex justify-between">
@@ -586,7 +588,7 @@ function CheckoutPage() {
                 ? bc("bk.rate.payAtProperty")
                 : plan.payment === "full_prepay"
                   ? bc("bk.rate.fullPrepay")
-                  : `${plan.depositPercent}% ${bc("bk.rate.deposit")}`}
+                  : `${effectiveDepositPercent(cat, plan)}% ${bc("bk.rate.deposit")}`}
             </p>
           </aside>
         </div>

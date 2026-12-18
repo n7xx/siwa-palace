@@ -231,6 +231,23 @@ export interface QuoteInput {
 
 export type QuoteResult = { ok: true; price: PriceBreakdown } | { ok: false; error: string };
 
+/** Room percentage wins; legacy rate-plan percentage is the fallback. */
+export function effectiveDepositPercent(category: RoomCategory, ratePlan: RatePlan): number {
+  return category.depositPercent && category.depositPercent > 0
+    ? category.depositPercent
+    : ratePlan.depositPercent;
+}
+
+export function isDepositReservation(
+  reservation: Pick<Reservation, "price" | "ratePlanSnapshot">,
+): boolean {
+  return (
+    reservation.ratePlanSnapshot.payment === "deposit" &&
+    reservation.price.depositMinor > 0 &&
+    reservation.price.depositMinor < reservation.price.totalMinor
+  );
+}
+
 /** Earliest sellable stay, using search inventory and pricing checks. */
 export function nearestAvailableStay(
   data: BookingData,
@@ -339,10 +356,14 @@ export function quote(input: QuoteInput): QuoteResult {
     return { ok: false, error: "invalid_rate" };
   if (
     !["pay_at_property", "deposit", "full_prepay"].includes(ratePlan.payment) ||
+    (category.depositPercent !== undefined &&
+      (!Number.isFinite(category.depositPercent) ||
+        category.depositPercent < 0 ||
+        category.depositPercent > 100)) ||
     (ratePlan.payment === "deposit" &&
-      (!Number.isFinite(ratePlan.depositPercent) ||
-        ratePlan.depositPercent <= 0 ||
-        ratePlan.depositPercent > 100))
+      (!Number.isFinite(effectiveDepositPercent(category, ratePlan)) ||
+        effectiveDepositPercent(category, ratePlan) <= 0 ||
+        effectiveDepositPercent(category, ratePlan) > 100))
   )
     return { ok: false, error: "invalid_rate" };
 
@@ -360,7 +381,7 @@ export function quote(input: QuoteInput): QuoteResult {
     ratePlan.payment === "full_prepay"
       ? totalMinor
       : ratePlan.payment === "deposit"
-        ? Math.round((totalMinor * ratePlan.depositPercent) / 100)
+        ? Math.round((totalMinor * effectiveDepositPercent(category, ratePlan)) / 100)
         : 0;
   if (
     ![subtotalMinor, taxMinor, feesMinor, totalMinor, depositMinor].every(Number.isSafeInteger) ||
