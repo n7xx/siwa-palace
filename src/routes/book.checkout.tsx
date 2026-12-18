@@ -119,7 +119,7 @@ function CheckoutPage() {
   // Field errors stay tied to their input (aria-invalid + describedby)
   // instead of only appearing in a detached summary list.
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<"name" | "email" | "phone", string>>
+    Partial<Record<"name" | "email" | "phone" | "requests", string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
@@ -127,18 +127,18 @@ function CheckoutPage() {
   const set = (k: keyof GuestInfo, v: string) => {
     setG((p) => ({ ...p, [k]: v }));
     // Editing a field clears its stale error; other errors stay.
-    if (k === "name" || k === "email" || k === "phone") {
+    if (k === "name" || k === "email" || k === "phone" || k === "requests") {
       setFieldErrors((prev) => (prev[k] ? { ...prev, [k]: undefined } : prev));
     }
   };
   const showFieldErrors = (
-    next: Partial<Record<"name" | "email" | "phone", string>>,
+    next: Partial<Record<"name" | "email" | "phone" | "requests", string>>,
     formErrors: string[] = [],
   ) => {
     setFieldErrors(next);
     setErrors(formErrors);
-    const first = (["name", "email", "phone"] as const).find((k) => next[k]);
-    if (first) document.getElementById(`g-${first}`)?.focus();
+    const first = (["name", "email", "phone", "requests"] as const).find((k) => next[k]);
+    if (first) document.getElementById(first === "requests" ? "g-req" : `g-${first}`)?.focus();
   };
 
   useEffect(() => {
@@ -220,11 +220,15 @@ function CheckoutPage() {
   const createReservation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return; // duplicate-submission guard (the server is idempotent too)
-    const nextFieldErrors: Partial<Record<"name" | "email" | "phone", string>> = {};
+    const nextFieldErrors: Partial<Record<"name" | "email" | "phone" | "requests", string>> = {};
     if (!g.name.trim()) nextFieldErrors.name = bc("bk.details.errName");
     if (!EMAIL_RE.test(g.email.trim())) nextFieldErrors.email = bc("bk.details.errEmail");
     if (g.phone && !PHONE_RE.test(g.phone.trim()))
       nextFieldErrors.phone = bc("bk.details.errPhone");
+    // Server caps requests at 1,000 chars; a restored draft can exceed it
+    // even though the textarea now stops typing there. Fail on the field
+    // before burning the single-use captcha on a doomed submit.
+    if (g.requests.trim().length > 1000) nextFieldErrors.requests = bc("bk.details.errRequests");
     const errs: string[] = [];
     if (captchaOffline) errs.push(rc("captcha_unavailable"));
     else if (!captchaToken) errs.push(rc("captcha"));
@@ -277,7 +281,8 @@ function CheckoutPage() {
         : { ok: false as const, error: "server" as const };
       if (!result.ok) {
         setSubmitting(false);
-        const nextFieldErrors: Partial<Record<"name" | "email" | "phone", string>> = {};
+        const nextFieldErrors: Partial<Record<"name" | "email" | "phone" | "requests", string>> =
+          {};
         if ("fields" in result && Array.isArray(result.fields)) {
           for (const field of result.fields as { path: string }[]) {
             if (field.path === "guest.name") nextFieldErrors.name = bc("bk.details.errName");
@@ -285,6 +290,8 @@ function CheckoutPage() {
               nextFieldErrors.email = bc("bk.details.errEmail");
             else if (field.path === "guest.phone")
               nextFieldErrors.phone = bc("bk.details.errPhone");
+            else if (field.path === "guest.requests")
+              nextFieldErrors.requests = bc("bk.details.errRequests");
           }
         }
         showFieldErrors(
@@ -355,6 +362,7 @@ function CheckoutPage() {
                 id="g-name"
                 autoComplete="name"
                 required
+                maxLength={120}
                 aria-invalid={!!fieldErrors.name}
                 aria-describedby={fieldErrors.name ? "g-name-error" : undefined}
                 value={g.name}
@@ -376,6 +384,7 @@ function CheckoutPage() {
                 type="email"
                 autoComplete="email"
                 required
+                maxLength={254}
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby={fieldErrors.email ? "g-email-error" : undefined}
                 value={g.email}
@@ -434,10 +443,18 @@ function CheckoutPage() {
               <textarea
                 id="g-req"
                 rows={3}
+                maxLength={1000}
+                aria-invalid={!!fieldErrors.requests}
+                aria-describedby={fieldErrors.requests ? "g-req-error" : undefined}
                 value={g.requests}
                 onChange={(e) => set("requests", e.target.value)}
-                className={field}
+                className={field + (fieldErrors.requests ? " border-destructive" : "")}
               />
+              {fieldErrors.requests && (
+                <p id="g-req-error" className="mt-1 text-sm text-destructive">
+                  {fieldErrors.requests}
+                </p>
+              )}
             </div>
             <p className="text-xs text-muted-foreground sm:col-span-2">
               {bc("bk.details.privacy")}
