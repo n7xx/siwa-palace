@@ -852,6 +852,24 @@ test("staff creation requires verified staff role; room assignment guarded", asy
     ip: nextIp(),
   });
   assert.equal(pending.status, 201);
+  // plan-flex is a deposit plan: staff cannot confirm before the deposit
+  // is settled in the ledger.
+  r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  const priced = await built.pool.query(
+    `SELECT (price->>'depositMinor')::bigint AS deposit FROM reservations WHERE id = $1`,
+    [pending.json.id],
+  );
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ($1, 'payment', $2, 'EGP', 'succeeded', $2, 1)`,
+    [pending.json.id, priced.rows[0].deposit],
+  );
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
     cookie: staffCookie,

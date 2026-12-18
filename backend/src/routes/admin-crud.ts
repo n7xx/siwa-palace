@@ -4,7 +4,15 @@ import { audit, deny, requireAdmin, requireStaff, type Identity } from "../ident
 import { parseStorageRef } from "../storage.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
-import { denyValidation, fieldDetail } from "../validation.js";
+import { denyValidation, fieldDetail, parseBooleanFilter } from "../validation.js";
+import {
+  PAYABLE_RESERVATION_STATUSES,
+  isConsistentConversion,
+  ledgerTotals,
+  paymentTransitionAllowed,
+  refundRateMatchesOriginal,
+  reservationTotalMinor,
+} from "../payments.js";
 import { todayUtc } from "../booking.js";
 
 /**
@@ -412,6 +420,58 @@ function toRow(resource: Resource, data: Record<string, unknown>): Record<string
   return row;
 }
 
+/** Filter columns backed by a boolean column: only true/false are valid. */
+const BOOLEAN_FILTER_COLUMNS = new Set(["active", "visible"]);
+
+/**
+ * Run a write and its audit row in one transaction: a failed audit insert
+ * rolls the write back instead of leaving an unaudited mutation behind.
+ */
+async function writeWithAudit<T>(
+  ctx: RouteContext,
+  work: (client: import("pg").PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await ctx.pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Stored rows do not round-trip through the create schemas as-is: bigint
+ * and numeric columns (nightly_rate_minor, deposit_percent) come back as
+ * strings and date columns as Date objects, which made every partial
+ * PATCH of a rate plan or inventory block fail validation unless the
+ * client resent those fields. Normalize only values taken from the stored
+ * row; values the client sent are still validated strictly.
+ */
+const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent"]);
+function normalizeExisting(field: string, value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (NUMERIC_EXISTING_FIELDS.has(field) && typeof value === "string") return Number(value);
+  if (field === "seasonalRates" && Array.isArray(value)) {
+    return value.map((season) =>
+      season !== null && typeof season === "object"
+        ? {
+            ...(season as Record<string, unknown>),
+            nightlyRateMinor: Number(
+              (season as Record<string, unknown>).nightlyRateMinor,
+            ),
+          }
+        : season,
+    );
+  }
+  return value;
+}
+
 export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext): void {
   for (const resource of RESOURCES) {
     const base = `/api/admin/${resource.path}`;
@@ -420,16 +480,23 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const identity = await readGuard(ctx, resource, req, reply);
       if (!identity) return;
       const { limit, offset } = pagination(req);
-      const query = req.query as Record<string, string | undefined>;
+      const query = req.query as Record<string, unknown>;
       const where: string[] = [];
       const params: unknown[] = [];
       for (const [param, column] of Object.entries(resource.filters ?? {})) {
-        if (query[param] !== undefined) {
-          params.push(
-            query[param] === "true" ? true : query[param] === "false" ? false : query[param],
-          );
-          where.push(`${column} = $${params.length}`);
+        if (query[param] === undefined) continue;
+        if (BOOLEAN_FILTER_COLUMNS.has(column)) {
+          const parsed = parseBooleanFilter(query[param]);
+          if (parsed === null || parsed === undefined) {
+            return deny(reply, 400, "invalid_filter", fieldDetail(param, "invalid_boolean"));
+          }
+          params.push(parsed);
+        } else if (typeof query[param] === "string") {
+          params.push(query[param]);
+        } else {
+          return deny(reply, 400, "invalid_filter", fieldDetail(param, "invalid_type"));
         }
+        where.push(`${column} = $${params.length}`);
       }
       params.push(limit, offset);
       const rows = await ctx.pool.query(
@@ -466,14 +533,17 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         }
         const row = { ...toRow(resource, data), ...(resource.insertExtra?.(identity, data) ?? {}) };
         const columns = Object.keys(row);
-        const inserted = await ctx.pool.query(
-          `INSERT INTO ${resource.table} (${columns.join(", ")})
-           VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
-          columns.map((column) => row[column]),
-        );
-        const item = inserted.rows[0] as { id: string };
-        await audit(ctx.pool, identity.userId, `${resource.auditName}.created`, item.id, {
-          fields: Object.keys(data),
+        const item = await writeWithAudit(ctx, async (client) => {
+          const inserted = await client.query(
+            `INSERT INTO ${resource.table} (${columns.join(", ")})
+             VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
+            columns.map((column) => row[column]),
+          );
+          const created = inserted.rows[0] as { id: string };
+          await audit(client, identity.userId, `${resource.auditName}.created`, created.id, {
+            fields: Object.keys(data),
+          });
+          return created;
         });
         return reply.code(201).send({ item });
       } catch (error) {
@@ -491,11 +561,21 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       if (!existing.rows[0]) return deny(reply, 404, "not_found");
       // Partial update: validate the merged shape so cross-field rules
       // (nights, seasons, dates) still hold, then write only sent fields.
+      if (
+        req.body !== null &&
+        req.body !== undefined &&
+        (typeof req.body !== "object" || Array.isArray(req.body))
+      ) {
+        return deny(reply, 400, "invalid_body");
+      }
       const sent = (req.body ?? {}) as Record<string, unknown>;
       const merged: Record<string, unknown> = {};
       for (const field of Object.keys(resource.columns)) {
         const column = resource.columns[field] as string;
-        merged[field] = sent[field] !== undefined ? sent[field] : existing.rows[0][column];
+        merged[field] =
+          sent[field] !== undefined
+            ? sent[field]
+            : normalizeExisting(field, existing.rows[0][column]);
       }
       if (resource.path === "gallery-items") {
         // Dashboard patches always carry url; stored rows may instead
@@ -539,17 +619,20 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         const columns = Object.keys(row);
         if (!columns.length) return { item: existing.rows[0] };
         const hasUpdatedAt = "updated_at" in existing.rows[0];
-        const updated = await ctx.pool.query(
-          `UPDATE ${resource.table}
-              SET ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")}
-                  ${hasUpdatedAt ? ", updated_at = now()" : ""}
-            WHERE id = $1 RETURNING *`,
-          [id, ...columns.map((column) => row[column])],
-        );
-        await audit(ctx.pool, identity.userId, `${resource.auditName}.updated`, id, {
-          fields: Object.keys(sent),
+        const item = await writeWithAudit(ctx, async (client) => {
+          const updated = await client.query(
+            `UPDATE ${resource.table}
+                SET ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")}
+                    ${hasUpdatedAt ? ", updated_at = now()" : ""}
+              WHERE id = $1 RETURNING *`,
+            [id, ...columns.map((column) => row[column])],
+          );
+          await audit(client, identity.userId, `${resource.auditName}.updated`, id, {
+            fields: Object.keys(sent),
+          });
+          return updated.rows[0];
         });
-        return { item: updated.rows[0] };
+        return { item };
       } catch (error) {
         const mapped = pgErrorStatus(error);
         if (mapped) return deny(reply, mapped.status, mapped.code);
@@ -562,12 +645,17 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       if (!identity) return;
       const { id } = req.params as { id: string };
       try {
-        const deleted = await ctx.pool.query(
-          `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
-          [id],
-        );
+        const deleted = await writeWithAudit(ctx, async (client) => {
+          const result = await client.query(
+            `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
+            [id],
+          );
+          if (result.rowCount) {
+            await audit(client, identity.userId, `${resource.auditName}.deleted`, id);
+          }
+          return result;
+        });
         if (!deleted.rowCount) return deny(reply, 404, "not_found");
-        await audit(ctx.pool, identity.userId, `${resource.auditName}.deleted`, id);
         return reply.code(204).send();
       } catch (error) {
         const mapped = pgErrorStatus(error);
@@ -706,17 +794,20 @@ function registerSettingsRoutes(app: FastifyInstance, ctx: RouteContext): void {
       const columns = Object.keys(row);
       if (!columns.length) return deny(reply, 400, "invalid_body");
       try {
-        const updated = await ctx.pool.query(
-          `UPDATE ${settings.table}
-              SET ${columns.map((column, i) => `${column} = $${i + 1}`).join(", ")},
-                  updated_at = now()
-            WHERE id = true RETURNING *`,
-          columns.map((column) => row[column]),
-        );
-        await audit(ctx.pool, identity.userId, `${settings.table}.updated`, null, {
-          fields: Object.keys(parsed.data),
+        const item = await writeWithAudit(ctx, async (client) => {
+          const updated = await client.query(
+            `UPDATE ${settings.table}
+                SET ${columns.map((column, i) => `${column} = $${i + 1}`).join(", ")},
+                    updated_at = now()
+              WHERE id = true RETURNING *`,
+            columns.map((column) => row[column]),
+          );
+          await audit(client, identity.userId, `${settings.table}.updated`, null, {
+            fields: Object.keys(parsed.data),
+          });
+          return updated.rows[0];
         });
-        return { item: updated.rows[0] };
+        return { item };
       } catch (error) {
         const mapped = pgErrorStatus(error);
         if (mapped) return deny(reply, mapped.status, mapped.code);
@@ -762,16 +853,37 @@ const paymentPatchSchema = z
 /**
  * Payments are financial records: create/read/status-update only, never
  * delete. Reads are staff-visible (front desk needs balances); recording
- * and status changes stay admin-only. Refunds must reference a succeeded
- * payment on the same reservation and cannot exceed its un-refunded
- * remainder.
+ * and status changes stay admin-only.
+ *
+ * Ledger invariants enforced here, all inside one transaction that locks
+ * the reservation row (then the original payment) so concurrent records
+ * cannot race past a ceiling, with the audit row in the same transaction:
+ * - conversion: baseAmountMinor must agree with amountMinor/exchangeRate
+ *   (EGP exact), so the EGP ledger cannot be inflated by a copied amount;
+ * - new money (payment kind) only on a payable reservation status, never
+ *   on cancelled/expired/refunded/refund_pending, and settled + pending
+ *   base never exceeds the reservation total;
+ * - refunds reference a succeeded payment on the same reservation in the
+ *   same currency at the original rate, and cumulative refunds are capped
+ *   per original in both amount and base minor. Refunds stay allowed on
+ *   cancelled/expired reservations: that is how money taken before a
+ *   cancellation is returned. The ceiling, not the status, bounds them;
+ * - a non-empty externalReference is an idempotency key: an exact retry
+ *   returns the original record, reuse with different facts conflicts.
+ *   The TAB: prefix is reserved for the Tab verification route;
+ * - status patches follow PAYMENT_STATUS_TRANSITIONS and re-check the
+ *   ceilings/status a transition would newly settle into, so PATCH cannot
+ *   bypass what POST would refuse.
  */
 function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/payments", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = pagination(req);
-    const query = req.query as { reservationId?: string };
+    const query = req.query as { reservationId?: unknown };
+    if (query.reservationId !== undefined && typeof query.reservationId !== "string") {
+      return deny(reply, 400, "invalid_filter", fieldDetail("reservationId", "invalid_type"));
+    }
     const rows = query.reservationId
       ? await ctx.pool.query(
           `SELECT * FROM payments WHERE reservation_id = $1
@@ -807,23 +919,77 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     ) {
       return deny(reply, 400, "invalid_payment_status");
     }
+    if (!isConsistentConversion(data)) {
+      return deny(reply, 400, "invalid_payment_conversion");
+    }
+    const externalReference = data.externalReference?.trim() ? data.externalReference.trim() : null;
+    if (externalReference && /^TAB:/i.test(externalReference)) {
+      return deny(reply, 400, "external_reference_reserved");
+    }
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
-      const reservation = await client.query(`SELECT id FROM reservations WHERE id = $1`, [
-        data.reservationId,
-      ]);
-      if (!reservation.rowCount) {
+      if (externalReference) {
+        await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+          `payment-external:${externalReference}`,
+        ]);
+        const prior = await client.query(
+          `SELECT * FROM payments WHERE external_reference = $1 FOR UPDATE`,
+          [externalReference],
+        );
+        const existing = prior.rows[0] as Record<string, unknown> | undefined;
+        if (existing) {
+          const same =
+            existing.reservation_id === data.reservationId &&
+            existing.kind === data.kind &&
+            Number(existing.amount_minor) === data.amountMinor &&
+            existing.currency === data.currency &&
+            Number(existing.base_amount_minor) === data.baseAmountMinor &&
+            existing.status === status &&
+            (existing.original_payment_id ?? null) === (data.originalPaymentId ?? null);
+          await client.query(same ? "COMMIT" : "ROLLBACK");
+          if (!same) return deny(reply, 409, "external_reference_conflict");
+          return reply.code(200).send({ item: existing, replay: true });
+        }
+      }
+      const reservation = await client.query<{ status: string; price: unknown }>(
+        `SELECT status, price FROM reservations WHERE id = $1 FOR UPDATE`,
+        [data.reservationId],
+      );
+      const reservationRow = reservation.rows[0];
+      if (!reservationRow) {
         await client.query("ROLLBACK");
         return deny(reply, 404, "reservation_not_found");
       }
-      if (data.kind === "refund") {
+      if (data.kind === "payment") {
+        if (!(PAYABLE_RESERVATION_STATUSES as readonly string[]).includes(reservationRow.status)) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "reservation_not_payable");
+        }
+        if (status !== "failed") {
+          const totalMinor = reservationTotalMinor(reservationRow.price);
+          if (totalMinor === null) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "reservation_price_invalid");
+          }
+          const totals = await ledgerTotals(client, data.reservationId);
+          // Settled net plus other pending reservations of headroom plus
+          // this record must stay within the total, whichever status this
+          // record itself settles into now or later via PATCH.
+          if (totals.netBase + totals.pendingBase + data.baseAmountMinor > totalMinor) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "payment_amount_exceeds_total");
+          }
+        }
+      } else {
         const original = await client.query<{
           reservation_id: string;
           kind: string;
           status: string;
           amount_minor: string;
+          base_amount_minor: string;
           currency: string;
+          exchange_rate: string;
         }>(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [data.originalPaymentId]);
         const row = original.rows[0];
         if (
@@ -836,13 +1002,23 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
           await client.query("ROLLBACK");
           return deny(reply, 409, "invalid_refund_original");
         }
-        const refunded = await client.query<{ total: string }>(
-          `SELECT COALESCE(sum(amount_minor), 0)::text AS total FROM payments
+        if (!refundRateMatchesOriginal(data.exchangeRate, Number(row.exchange_rate))) {
+          await client.query("ROLLBACK");
+          return deny(reply, 400, "invalid_payment_conversion");
+        }
+        const refunded = await client.query<{ amount: string; base: string }>(
+          `SELECT COALESCE(sum(amount_minor), 0)::text AS amount,
+                  COALESCE(sum(base_amount_minor), 0)::text AS base
+             FROM payments
             WHERE original_payment_id = $1 AND kind = 'refund'
               AND status IN ('refund_pending', 'refund_completed')`,
           [data.originalPaymentId],
         );
-        if (Number(refunded.rows[0]?.total ?? 0) + data.amountMinor > Number(row.amount_minor)) {
+        if (
+          Number(refunded.rows[0]?.amount ?? 0) + data.amountMinor > Number(row.amount_minor) ||
+          Number(refunded.rows[0]?.base ?? 0) + data.baseAmountMinor >
+            Number(row.base_amount_minor)
+        ) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "refund_exceeds_payment");
         }
@@ -864,22 +1040,32 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
           data.exchangeRate,
           data.originalPaymentId ?? null,
           data.note,
-          data.externalReference ?? null,
+          externalReference,
           identity.userId,
         ],
       );
       await audit(client, identity.userId, `payment.${data.kind}_recorded`, inserted.rows[0].id, {
         reservationId: data.reservationId,
         amountMinor: data.amountMinor,
+        baseAmountMinor: data.baseAmountMinor,
         currency: data.currency,
         status,
+        ...(externalReference ? { externalReference } : {}),
       });
       await client.query("COMMIT");
       return reply.code(201).send({ item: inserted.rows[0] });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       const mapped = pgErrorStatus(error);
-      if (mapped) return deny(reply, mapped.status, mapped.code);
+      if (mapped) {
+        return deny(
+          reply,
+          mapped.status,
+          (error as { code?: string }).code === "23505"
+            ? "external_reference_conflict"
+            : mapped.code,
+        );
+      }
       throw error;
     } finally {
       client.release();
@@ -892,27 +1078,135 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
     const { id } = req.params as { id: string };
     const parsed = paymentPatchSchema.safeParse(req.body ?? {});
     if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
-    const existing = await ctx.pool.query<{ kind: string; status: string }>(
-      `SELECT kind, status FROM payments WHERE id = $1`,
-      [id],
-    );
-    if (!existing.rows[0]) return deny(reply, 404, "not_found");
-    const kind = existing.rows[0].kind;
-    if (
-      (kind === "payment" && !["succeeded", "pending", "failed"].includes(parsed.data.status)) ||
-      (kind === "refund" && !["refund_pending", "refund_completed"].includes(parsed.data.status))
-    ) {
-      return deny(reply, 400, "invalid_payment_status");
+    const next = parsed.data.status;
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const probe = await client.query<{ reservation_id: string }>(
+        `SELECT reservation_id FROM payments WHERE id = $1`,
+        [id],
+      );
+      if (!probe.rows[0]) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "not_found");
+      }
+      // Lock order matches POST: reservation row, then payment row.
+      const reservation = await client.query<{ status: string; price: unknown }>(
+        `SELECT status, price FROM reservations WHERE id = $1 FOR UPDATE`,
+        [probe.rows[0].reservation_id],
+      );
+      const existing = await client.query<{
+        kind: string;
+        status: string;
+        amount_minor: string;
+        base_amount_minor: string;
+        original_payment_id: string | null;
+      }>(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [id]);
+      const row = existing.rows[0];
+      if (!row || !reservation.rows[0]) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "not_found");
+      }
+      if (
+        (row.kind === "payment" && !["succeeded", "pending", "failed"].includes(next)) ||
+        (row.kind === "refund" && !["refund_pending", "refund_completed"].includes(next))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 400, "invalid_payment_status");
+      }
+      if (!paymentTransitionAllowed(row.status, next)) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "invalid_payment_transition");
+      }
+      if (row.status !== next) {
+        const reservationId = probe.rows[0].reservation_id;
+        const baseAmountMinor = Number(row.base_amount_minor);
+        if (row.kind === "payment" && (next === "succeeded" || next === "pending")) {
+          if (
+            !(PAYABLE_RESERVATION_STATUSES as readonly string[]).includes(
+              reservation.rows[0].status,
+            )
+          ) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "reservation_not_payable");
+          }
+          const totalMinor = reservationTotalMinor(reservation.rows[0].price);
+          if (totalMinor === null) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "reservation_price_invalid");
+          }
+          const totals = await ledgerTotals(client, reservationId);
+          // This row is currently failed (not counted) when moving to
+          // pending, or pending (counted in pendingBase) when settling.
+          const reserved =
+            totals.netBase +
+            totals.pendingBase -
+            (row.status === "pending" ? baseAmountMinor : 0);
+          if (reserved + baseAmountMinor > totalMinor) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "payment_amount_exceeds_total");
+          }
+        }
+        if (row.kind === "payment" && row.status === "succeeded" && next === "failed") {
+          const refunds = await client.query(
+            `SELECT 1 FROM payments
+              WHERE original_payment_id = $1 AND kind = 'refund'
+                AND status IN ('refund_pending', 'refund_completed') LIMIT 1`,
+            [id],
+          );
+          if (refunds.rowCount) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "payment_has_refunds");
+          }
+        }
+        if (row.kind === "refund" && next === "refund_completed") {
+          const original = await client.query<{
+            status: string;
+            amount_minor: string;
+            base_amount_minor: string;
+          }>(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [row.original_payment_id]);
+          const originalRow = original.rows[0];
+          if (!originalRow || originalRow.status !== "succeeded") {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "invalid_refund_original");
+          }
+          const others = await client.query<{ amount: string; base: string }>(
+            `SELECT COALESCE(sum(amount_minor), 0)::text AS amount,
+                    COALESCE(sum(base_amount_minor), 0)::text AS base
+               FROM payments
+              WHERE original_payment_id = $1 AND kind = 'refund' AND id <> $2
+                AND status IN ('refund_pending', 'refund_completed')`,
+            [row.original_payment_id, id],
+          );
+          if (
+            Number(others.rows[0]?.amount ?? 0) + Number(row.amount_minor) >
+              Number(originalRow.amount_minor) ||
+            Number(others.rows[0]?.base ?? 0) + baseAmountMinor >
+              Number(originalRow.base_amount_minor)
+          ) {
+            await client.query("ROLLBACK");
+            return deny(reply, 409, "refund_exceeds_payment");
+          }
+        }
+      }
+      const updated = await client.query(
+        `UPDATE payments SET status = $2, note = COALESCE($3, note) WHERE id = $1 RETURNING *`,
+        [id, next, parsed.data.note ?? null],
+      );
+      await audit(client, identity.userId, "payment.updated", id, {
+        from: row.status,
+        to: next,
+      });
+      await client.query("COMMIT");
+      return { item: updated.rows[0] };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code);
+      throw error;
+    } finally {
+      client.release();
     }
-    const updated = await ctx.pool.query(
-      `UPDATE payments SET status = $2, note = COALESCE($3, note) WHERE id = $1 RETURNING *`,
-      [id, parsed.data.status, parsed.data.note ?? null],
-    );
-    await audit(ctx.pool, identity.userId, "payment.updated", id, {
-      from: existing.rows[0].status,
-      to: parsed.data.status,
-    });
-    return { item: updated.rows[0] };
   });
 }
 
@@ -1011,15 +1305,20 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         params.push(parsed.data.roomId);
         sets.push(`room_id = $${params.length}`);
       }
-      const updated = await ctx.pool.query(
-        `UPDATE reservations SET ${sets.join(", ")}, updated_at = now()
-          WHERE id = $1 RETURNING *`,
-        params,
-      );
-      if (!updated.rowCount) return deny(reply, 404, "reservation_not_found");
-      await audit(ctx.pool, identity.userId, "reservation.updated", id, {
-        fields: Object.keys(parsed.data),
+      const updated = await writeWithAudit(ctx, async (client) => {
+        const result = await client.query(
+          `UPDATE reservations SET ${sets.join(", ")}, updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          params,
+        );
+        if (result.rowCount) {
+          await audit(client, identity.userId, "reservation.updated", id, {
+            fields: Object.keys(parsed.data),
+          });
+        }
+        return result;
       });
+      if (!updated.rowCount) return deny(reply, 404, "reservation_not_found");
       return { item: updated.rows[0] };
     } catch (error) {
       const mapped = pgErrorStatus(error);

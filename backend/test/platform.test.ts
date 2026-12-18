@@ -523,6 +523,368 @@ test("payments: recording, refund ceiling, no delete", async () => {
   assert.equal(r.json.item.assigned_to, staffId);
 });
 
+test("payment ledger invariants, status gates, uuid/boolean filters, partial patch", async () => {
+  const insertReservation = async (
+    id: string,
+    status: string,
+    price: string,
+    snapshot: string,
+  ) => {
+    await built.pool.query(
+      `INSERT INTO reservations (id, reference, category_id, rate_plan_id,
+         check_in, check_out, nights, rooms, adults, guest_name, guest_email,
+         status, price, rate_plan_snapshot)
+       VALUES ($1, $2, $3, $4, '2027-05-01', '2027-05-03', 2, 1, 2,
+         'Guest', 'guest@platform.test', $5, $6, $7)`,
+      [id, `SP-${id.replace("res-", "").toUpperCase().padEnd(6, "0").slice(0, 6)}`, categoryId, planId, status, price, snapshot],
+    );
+  };
+  const pay = (body: Record<string, unknown>) =>
+    req("POST", "/api/admin/payments", { cookie: adminCookie, body });
+
+  await insertReservation(
+    "res-ledger",
+    "pending",
+    '{"totalMinor":200000,"depositMinor":50000}',
+    '{"payment":"deposit"}',
+  );
+  // Deposit plan cannot be confirmed before the deposit is settled.
+  let r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  // Over-total and conversion-inconsistent records are refused.
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 200001,
+    currency: "EGP",
+    baseAmountMinor: 200001,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_amount_exceeds_total");
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 200000,
+    currency: "EGP",
+    baseAmountMinor: 100000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_payment_conversion");
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 1000,
+    currency: "USD",
+    baseAmountMinor: 1000,
+    exchangeRate: 0.02,
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_payment_conversion");
+  // Consistent USD deposit settles the due amount; confirmation opens.
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 1000,
+    currency: "USD",
+    baseAmountMinor: 50000,
+    exchangeRate: 0.02,
+  });
+  assert.equal(r.status, 201, r.body);
+  const usdPaymentId = r.json.item.id;
+  r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 200, r.body);
+
+  // externalReference is an idempotency key for duplicate retries.
+  const cashBody = {
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 10000,
+    currency: "EGP",
+    baseAmountMinor: 10000,
+    exchangeRate: 1,
+    externalReference: "CASH-LEDGER-1",
+  };
+  r = await pay(cashBody);
+  assert.equal(r.status, 201, r.body);
+  const cashId = r.json.item.id;
+  r = await pay(cashBody);
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.replay, true);
+  assert.equal(r.json.item.id, cashId);
+  r = await pay({ ...cashBody, amountMinor: 10001, baseAmountMinor: 10001 });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "external_reference_conflict");
+  r = await pay({ ...cashBody, externalReference: "TAB:FORGED" });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "external_reference_reserved");
+
+  // Pending payments reserve headroom; PATCH cannot settle past the total
+  // or downgrade settled money back to pending.
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 150000,
+    currency: "EGP",
+    baseAmountMinor: 150000,
+    exchangeRate: 1,
+    status: "pending",
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_amount_exceeds_total");
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 140000,
+    currency: "EGP",
+    baseAmountMinor: 140000,
+    exchangeRate: 1,
+    status: "pending",
+  });
+  assert.equal(r.status, 201, r.body);
+  const pendingId = r.json.item.id;
+  r = await req("PATCH", `/api/admin/payments/${pendingId}`, {
+    cookie: adminCookie,
+    body: { status: "succeeded" },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("PATCH", `/api/admin/payments/${pendingId}`, {
+    cookie: adminCookie,
+    body: { status: "pending" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "invalid_payment_transition");
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "payment",
+    amountMinor: 1,
+    currency: "EGP",
+    baseAmountMinor: 1,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 409, "fully settled reservation takes no more money");
+
+  // Refund ceilings bind in base minor too, not only in payment currency.
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "refund",
+    amountMinor: 1000,
+    currency: "USD",
+    baseAmountMinor: 50001,
+    exchangeRate: 0.02,
+    originalPaymentId: usdPaymentId,
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "refund_exceeds_payment");
+  r = await pay({
+    reservationId: "res-ledger",
+    kind: "refund",
+    amountMinor: 500,
+    currency: "USD",
+    baseAmountMinor: 25000,
+    exchangeRate: 0.02,
+    originalPaymentId: usdPaymentId,
+  });
+  assert.equal(r.status, 201, r.body);
+  // A payment with refunds cannot be erased by patching it to failed.
+  r = await req("PATCH", `/api/admin/payments/${usdPaymentId}`, {
+    cookie: adminCookie,
+    body: { status: "failed" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_has_refunds");
+
+  // New money is refused on cancelled/expired stays, but a refund of money
+  // taken before cancellation still goes through within its ceiling.
+  await insertReservation(
+    "res-cancelled",
+    "cancelled",
+    '{"totalMinor":100000}',
+    '{"payment":"pay_at_property"}',
+  );
+  r = await pay({
+    reservationId: "res-cancelled",
+    kind: "payment",
+    amountMinor: 50000,
+    currency: "EGP",
+    baseAmountMinor: 50000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "reservation_not_payable");
+  const seeded = await built.pool.query<{ id: string }>(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ('res-cancelled', 'payment', 50000, 'EGP', 'succeeded', 50000, 1)
+     RETURNING id`,
+  );
+  r = await pay({
+    reservationId: "res-cancelled",
+    kind: "refund",
+    amountMinor: 50000,
+    currency: "EGP",
+    baseAmountMinor: 50000,
+    exchangeRate: 1,
+    originalPaymentId: seeded.rows[0]?.id,
+  });
+  assert.equal(r.status, 201, r.body);
+  await insertReservation(
+    "res-expired",
+    "expired",
+    '{"totalMinor":100000}',
+    '{"payment":"pay_at_property"}',
+  );
+  r = await pay({
+    reservationId: "res-expired",
+    kind: "payment",
+    amountMinor: 1000,
+    currency: "EGP",
+    baseAmountMinor: 1000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "reservation_not_payable");
+
+  // refund_pending/refunded require a real refund ledger.
+  await insertReservation(
+    "res-refund",
+    "confirmed",
+    '{"totalMinor":100000}',
+    '{"payment":"pay_at_property"}',
+  );
+  r = await req("PATCH", "/api/admin/reservations/res-refund/status", {
+    cookie: staffCookie,
+    body: { status: "refund_pending" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "refund_ledger_required");
+  r = await pay({
+    reservationId: "res-refund",
+    kind: "payment",
+    amountMinor: 100000,
+    currency: "EGP",
+    baseAmountMinor: 100000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 201, r.body);
+  const refundOriginalId = r.json.item.id;
+  r = await req("PATCH", "/api/admin/reservations/res-refund/status", {
+    cookie: staffCookie,
+    body: { status: "refund_pending" },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("PATCH", "/api/admin/reservations/res-refund/status", {
+    cookie: staffCookie,
+    body: { status: "refunded" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "refund_not_completed");
+  r = await pay({
+    reservationId: "res-refund",
+    kind: "refund",
+    amountMinor: 40000,
+    currency: "EGP",
+    baseAmountMinor: 40000,
+    exchangeRate: 1,
+    status: "refund_pending",
+    originalPaymentId: refundOriginalId,
+  });
+  assert.equal(r.status, 201, r.body);
+  const refundId = r.json.item.id;
+  r = await req("PATCH", "/api/admin/reservations/res-refund/status", {
+    cookie: staffCookie,
+    body: { status: "refunded" },
+  });
+  assert.equal(r.status, 409, "pending refund is not a completed refund");
+  r = await req("PATCH", `/api/admin/payments/${refundId}`, {
+    cookie: adminCookie,
+    body: { status: "refund_completed" },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("PATCH", `/api/admin/payments/${refundId}`, {
+    cookie: adminCookie,
+    body: { status: "refund_pending" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "invalid_payment_transition");
+  r = await req("PATCH", "/api/admin/reservations/res-refund/status", {
+    cookie: staffCookie,
+    body: { status: "refunded" },
+  });
+  assert.equal(r.status, 200, r.body);
+
+  // Malformed boolean filters and UUID params are 400, never 500.
+  r = await req("GET", "/api/admin/rate-plans?active=yes", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_filter");
+  r = await req("GET", "/api/admin/rate-plans?active=true&active=false", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 400);
+  r = await req("GET", "/api/admin/rate-plans?active=true", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  r = await req("GET", "/api/admin/gallery-items?visible=banana", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 400);
+  r = await req("PATCH", "/api/admin/contact-messages/not-a-uuid/status", {
+    cookie: staffCookie,
+    body: { status: "read" },
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_id");
+  r = await req("DELETE", "/api/admin/contact-messages/not-a-uuid", { cookie: staffCookie });
+  assert.equal(r.status, 400);
+  r = await req("POST", "/api/admin/invitations/not-a-uuid/revoke", {
+    cookie: adminCookie,
+    body: {},
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_id");
+
+  // Partial PATCH: stored bigint/numeric/date values must not break the
+  // merged validation when the client sends only one field.
+  r = await req("PATCH", `/api/admin/rate-plans/${planId}`, {
+    cookie: adminCookie,
+    body: { active: false },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.active, false);
+  r = await req("PATCH", `/api/admin/rate-plans/${planId}`, {
+    cookie: adminCookie,
+    body: { active: true },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: { roomId, startDate: "2027-04-01", endDate: "2027-04-03", reason: "hold" },
+  });
+  assert.equal(r.status, 201, r.body);
+  const blockId = r.json.item.id;
+  r = await req("PATCH", `/api/admin/inventory-blocks/${blockId}`, {
+    cookie: staffCookie,
+    body: { reason: "paint" },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.reason, "paint");
+});
+
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.alloc(64, 7),
