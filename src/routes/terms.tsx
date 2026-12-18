@@ -15,7 +15,8 @@ export const Route = createFileRoute("/terms")({
       { title: "Terms of Stay | Siwa Palace Ecolodges Houses" },
       {
         name: "description",
-        content: "Terms for requesting and confirming a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
+        content:
+          "Terms for requesting and confirming a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
       },
       ...pageSocialMetadata(
         "Terms of Stay",
