@@ -1,33 +1,64 @@
-import { describe, expect, it } from "vitest";
-import { readGoogleAnswer, translateWithGoogle } from "@/lib/google-translate";
+import { describe, expect, it, vi } from "vitest";
+import { translateWithGoogle } from "@/lib/google-translate";
 import { reconnectDelayMs } from "@/lib/backend/realtime";
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
-describe("dashboard translation uses ordinary Google Translate", () => {
-  it("reads both answer shapes", () => {
-    expect(readGoogleAnswer(["Chambre"])).toBe("Chambre");
-    expect(readGoogleAnswer([["Chambre", "en"]])).toBe("Chambre");
-    expect(readGoogleAnswer({})).toBe("");
-  });
-  it("asks Google once per language and keeps every answer", async () => {
-    const asked: string[] = [];
-    const fake = (async (url: string) => {
-      const tl = new URL(url).searchParams.get("tl")!;
-      asked.push(tl);
-      return reply(200, [`text-${tl}`]);
-    }) as typeof fetch;
-    const r = await translateWithGoogle("غرفة", "ar", ["fr", "ja", "fi"], fake);
-    expect(asked.sort()).toEqual(["fi", "fr", "ja"]);
-    expect(r.translations).toEqual({ fr: "text-fr", ja: "text-ja", fi: "text-fi" });
+describe("dashboard translation goes through the same-origin proxy", () => {
+  it("posts once to /api/admin/translate and keeps every answer", async () => {
+    const fake = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe("/api/admin/translate");
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(String(init?.body))).toEqual({
+        text: "غرفة",
+        source: "ar",
+        targets: ["fr", "ja"],
+      });
+      return reply(200, {
+        translations: { fr: "Chambre", ja: "部屋" },
+        failed: [],
+        rateLimited: false,
+      });
+    }) as unknown as typeof fetch;
+    const r = await translateWithGoogle("غرفة", "ar", ["fr", "ja"], fake);
+    expect(r.translations).toEqual({ fr: "Chambre", ja: "部屋" });
     expect(r.failed).toEqual([]);
   });
-  it("a busy Google leaves the remaining languages empty instead of guessing", async () => {
-    const fake = (async () => reply(429, null)) as typeof fetch;
+
+  it("keeps a partial answer and names the languages that stayed empty", async () => {
+    const fake = (async () =>
+      reply(200, {
+        translations: { fr: "Chambre" },
+        failed: ["ja"],
+        rateLimited: true,
+      })) as typeof fetch;
     const r = await translateWithGoogle("غرفة", "ar", ["fr", "ja"], fake);
+    expect(r.translations).toEqual({ fr: "Chambre" });
+    expect(r.failed).toEqual(["ja"]);
     expect(r.rateLimited).toBe(true);
-    expect(r.translations).toEqual({});
-    expect(r.failed.sort()).toEqual(["fr", "ja"]);
+  });
+
+  it("retries once after a network failure", async () => {
+    let calls = 0;
+    const fake = (async () => {
+      calls++;
+      if (calls === 1) throw new Error("offline");
+      return reply(200, { translations: { fr: "Chambre" }, failed: [], rateLimited: false });
+    }) as typeof fetch;
+    const r = await translateWithGoogle("غرفة", "ar", ["fr"], fake);
+    expect(calls).toBe(2);
+    expect(r.translations["fr"]).toBe("Chambre");
+  });
+
+  it("never calls Google directly from the browser", async () => {
+    const urls: string[] = [];
+    const fake = (async (url: string) => {
+      urls.push(url);
+      return reply(500, null);
+    }) as typeof fetch;
+    const r = await translateWithGoogle("غرفة", "ar", ["fr"], fake);
+    expect(urls.every((url) => url.startsWith("/api/"))).toBe(true);
+    expect(r.failed).toEqual(["fr"]);
   });
 });
 

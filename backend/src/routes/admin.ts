@@ -17,6 +17,7 @@ import { parsePagination } from "../pagination.js";
 import { fieldDetail, isUuid } from "../validation.js";
 import { confirmationDueMinor, ledgerTotals } from "../payments.js";
 import { renderBrandedEmail } from "../email-design.js";
+import { isTranslateLang, translateText, type TranslateLang } from "../translate.js";
 
 const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
 
@@ -61,7 +62,40 @@ function queuePagination(query: { limit?: string; offset?: string }): {
 // Reservation state machine: shared with the booking service
 // (RESERVATION_TRANSITIONS in ../booking.ts, ported from the old schema).
 
+const translateSchema = z
+  .object({
+    text: z.string().trim().min(1).max(20_000),
+    source: z.string().refine(isTranslateLang),
+    targets: z.array(z.string().refine(isTranslateLang)).min(1).max(42),
+  })
+  .strict();
+
 export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  /**
+   * Automatic translation of owner-entered text into every other website
+   * language. Staff/admin only: the browser CSP blocks calling Google
+   * directly, so the backend proxies it (see ../translate.ts). The text
+   * is never stored or audited; only the translations return.
+   */
+  app.post("/api/admin/translate", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = translateSchema.safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_translation_request");
+    const targets = [...new Set(parsed.data.targets)].filter(
+      (code) => code !== parsed.data.source,
+    ) as TranslateLang[];
+    if (!targets.length) return deny(reply, 400, "invalid_translation_request");
+    const allowed = await consumeRateLimit(ctx.pool, `translate:${identity.userId}`, 60, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const result = await translateText(
+      parsed.data.text,
+      parsed.data.source as TranslateLang,
+      targets,
+    );
+    return reply.send(result);
+  });
+
   app.post("/api/admin/invitations", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

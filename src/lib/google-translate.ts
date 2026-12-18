@@ -1,30 +1,31 @@
 /**
- * Ordinary Google Translate (no AI), called straight from the owner's browser.
- * The service needs no key; requests come from each owner's own connection, so there is
- * nothing to configure on the hosting server.
+ * Automatic translation of owner-entered dashboard text.
+ *
+ * The browser CSP pins connect-src to this origin plus Turnstile, so
+ * calling Google Translate straight from the dashboard was blocked and
+ * every field reported "Automatic translation failed". The dashboard now
+ * posts to the same-origin backend proxy (`POST /api/admin/translate`,
+ * staff/admin only), which calls ordinary Google Translate server-side
+ * with an endpoint fallback and a retry. One client retry covers a
+ * transient proxy or network failure before the field reports an error.
  */
-const ENDPOINT = "https://clients5.google.com/translate_a/t";
-const PARALLEL = 6;
-
 export type GoogleTranslateResult = {
   translations: Record<string, string>;
-  /** Languages Google did not answer for. */
+  /** Languages no endpoint answered for. */
   failed: string[];
   rateLimited: boolean;
 };
 
-export function googleTranslateUrl(text: string, source: string, target: string): string {
-  const params = new URLSearchParams({ client: "dict-chrome-ex", sl: source, tl: target, q: text });
-  return `${ENDPOINT}?${params.toString()}`;
-}
-
-/** The service answers `["text"]` for a known source, or `[["text","xx"]]` when detecting. */
-export function readGoogleAnswer(body: unknown): string {
-  if (!Array.isArray(body) || body.length === 0) return "";
-  const first = body[0];
-  if (typeof first === "string") return first.trim();
-  if (Array.isArray(first) && typeof first[0] === "string") return first[0].trim();
-  return "";
+function readResult(body: unknown, targets: string[]): GoogleTranslateResult | null {
+  if (!body || typeof body !== "object") return null;
+  const record = body as Record<string, unknown>;
+  if (!record["translations"] || typeof record["translations"] !== "object") return null;
+  const translations: Record<string, string> = {};
+  for (const [code, value] of Object.entries(record["translations"] as Record<string, unknown>)) {
+    if (typeof value === "string" && value.trim()) translations[code] = value.trim();
+  }
+  const failed = targets.filter((code) => !translations[code]);
+  return { translations, failed, rateLimited: record["rateLimited"] === true };
 }
 
 export async function translateWithGoogle(
@@ -33,29 +34,26 @@ export async function translateWithGoogle(
   targets: string[],
   fetcher: typeof fetch = fetch,
 ): Promise<GoogleTranslateResult> {
-  const result: GoogleTranslateResult = { translations: {}, failed: [], rateLimited: false };
-  const queue = [...targets];
-  const worker = async () => {
-    for (let target = queue.shift(); target; target = queue.shift()) {
-      if (result.rateLimited) {
-        result.failed.push(target);
-        continue;
+  let rateLimited = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetcher("/api/admin/translate", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, source, targets }),
+      });
+      if (res.status === 429) rateLimited = true;
+      if (res.ok) {
+        const result = readResult(await res.json().catch(() => null), targets);
+        // A partial answer is still useful: keep what arrived and let the
+        // field name the languages that stayed empty.
+        if (result) return result;
       }
-      try {
-        const res = await fetcher(googleTranslateUrl(text, source, target));
-        if (res.status === 429) {
-          result.rateLimited = true;
-          result.failed.push(target);
-          continue;
-        }
-        const value = res.ok ? readGoogleAnswer(await res.json()) : "";
-        if (value) result.translations[target] = value;
-        else result.failed.push(target);
-      } catch {
-        result.failed.push(target);
-      }
+    } catch {
+      // Network blip: one retry, then report every language as failed.
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, queue.length) }, worker));
-  return result;
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 600));
+  }
+  return { translations: {}, failed: [...targets], rateLimited };
 }

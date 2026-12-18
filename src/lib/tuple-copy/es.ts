@@ -794,9 +794,9 @@ export const reservationData = {
     "Tu solicitud queda registrada en el hotel y nuestro equipo la confirma. No se cobra en línea.",
   received: "Solicitud de reserva recibida",
   receivedNote:
-    "El equipo revisará la disponibilidad y confirmará por correo o teléfono. Guarda tu referencia.",
+    "El equipo revisará la disponibilidad y confirmará por correo o teléfono. Guarda tu referencia. Le responderemos en menos de 30 minutos.",
   paymentNote:
-    "Tu reserva está pendiente de pago y aún no está confirmada. Nuestro equipo enviará un enlace seguro de pago de Tab a tu correo registrado y lo añadirá a Mis reservas. Paga antes de la fecha límite indicada. Tras verificar el pago en Tab, confirmaremos tu reserva. Si no recibes el enlace, contacta con el hotel.",
+    "Tu reserva está pendiente de pago y aún no está confirmada. Nuestro equipo enviará un enlace seguro de pago de Tab a tu correo registrado y lo añadirá a Mis reservas. Paga antes de la fecha límite indicada. Tras verificar el pago en Tab, confirmaremos tu reserva. Si no recibes el enlace, contacta con el hotel. Le responderemos en menos de 30 minutos.",
   dueNow: "Solicitado antes de llegar",
   lookupPrompt: "Introduce el correo de la reserva para verla.",
   cancelled: "Tu reserva ha sido cancelada.",
