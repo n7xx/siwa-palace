@@ -14,6 +14,7 @@ import {
   reservationTotalMinor,
 } from "../payments.js";
 import { todayUtc } from "../booking.js";
+import { AUDIT_RETENTION_DAYS, auditCsv, auditWhere, parseAuditFilters } from "../audit-logs.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -1399,12 +1400,57 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   app.get("/api/admin/audit-events", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    const query = req.query as Record<string, unknown>;
+    const filters = parseAuditFilters(query);
+    const where = auditWhere(filters);
+    const base = `FROM audit_events a LEFT JOIN "user" u ON u.id = a.actor_id ${where.sql}`;
+    const select = `SELECT a.id::text AS id, a.actor_id, u.email AS actor_email, u.name AS actor_name,
+      a.action, split_part(a.action, '.', 1) AS entity, a.subject_id, a.detail, a.created_at ${base}`;
+    if (query.format === "csv") {
+      const rows = await ctx.pool.query(`${select} ORDER BY a.id DESC LIMIT 5000`, where.values);
+      await audit(ctx.pool, identity.userId, "audit.exported", null, {
+        rows: rows.rows.length,
+        filters,
+      });
+      return reply
+        .header("content-type", "text/csv; charset=utf-8")
+        .header("content-disposition", 'attachment; filename="siwa-palace-audit-logs.csv"')
+        .send(auditCsv(rows.rows));
+    }
     const { limit, offset } = pagination(req);
-    const rows = await ctx.pool.query(
-      `SELECT id::text AS id, actor_id, action, subject_id, detail, created_at
-         FROM audit_events ORDER BY id DESC LIMIT $1 OFFSET $2`,
-      [limit, offset],
-    );
-    return { items: rows.rows, limit, offset };
+    const [rows, total, actors, actions, entities, oldest] = await Promise.all([
+      ctx.pool.query(
+        `${select} ORDER BY a.id DESC LIMIT $${where.values.length + 1} OFFSET $${where.values.length + 2}`,
+        [...where.values, limit, offset],
+      ),
+      ctx.pool.query(`SELECT count(*)::int AS total ${base}`, where.values),
+      ctx.pool.query(
+        `SELECT DISTINCT coalesce(u.email, a.actor_id) AS value FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE coalesce(u.email,a.actor_id) IS NOT NULL ORDER BY 1 LIMIT 200`,
+      ),
+      ctx.pool.query(`SELECT DISTINCT action AS value FROM audit_events ORDER BY 1 LIMIT 300`),
+      ctx.pool.query(
+        `SELECT DISTINCT split_part(action,'.',1) AS value FROM audit_events ORDER BY 1 LIMIT 200`,
+      ),
+      ctx.pool.query(
+        `SELECT min(created_at) AS oldest, max(created_at) AS newest FROM audit_events`,
+      ),
+    ]);
+    return {
+      items: rows.rows,
+      limit,
+      offset,
+      total: total.rows[0]?.total ?? 0,
+      facets: {
+        actors: actors.rows.map((r) => r.value),
+        actions: actions.rows.map((r) => r.value),
+        entities: entities.rows.map((r) => r.value),
+      },
+      retention: {
+        days: AUDIT_RETENTION_DAYS,
+        immutable: true,
+        oldest: oldest.rows[0]?.oldest ?? null,
+        newest: oldest.rows[0]?.newest ?? null,
+      },
+    };
   });
 }

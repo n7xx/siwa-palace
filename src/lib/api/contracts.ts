@@ -1,3 +1,4 @@
+import { auditQuery, type AuditLogFilters, type AuditLogRow } from "@/lib/audit-logs";
 import { ApiError, apiFetch, apiJson } from "./client";
 import {
   invalidApiResponse as invalidResponse,
@@ -1170,4 +1171,62 @@ export async function apiRetryEmailOutbox(id: string): Promise<ApiEmailOutboxRow
   });
   if (!isRecord(value)) throw invalidResponse();
   return parseEmailOutboxRow(value["row"]);
+}
+
+export interface ApiAuditLogs {
+  items: AuditLogRow[];
+  total: number;
+  limit: number;
+  offset: number;
+  facets: { actors: string[]; actions: string[]; entities: string[] };
+  retention: { days: number; immutable: boolean; oldest: string | null; newest: string | null };
+}
+export async function apiAuditLogs(
+  filters: AuditLogFilters,
+  limit = 50,
+  offset = 0,
+): Promise<ApiAuditLogs> {
+  const v = await apiJson<unknown>(`/admin/audit-events?${auditQuery(filters, limit, offset)}`);
+  if (!isRecord(v) || !Array.isArray(v["items"])) throw invalidResponse();
+  const strings = (x: unknown) =>
+    Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : [];
+  const facets = isRecord(v["facets"]) ? v["facets"] : {};
+  const retention = isRecord(v["retention"]) ? v["retention"] : {};
+  return {
+    items: v["items"].map((row) => {
+      if (!isRecord(row)) throw invalidResponse();
+      return {
+        id: requireString(row, "id"),
+        actorId: typeof row["actor_id"] === "string" ? row["actor_id"] : null,
+        actorEmail: typeof row["actor_email"] === "string" ? row["actor_email"] : null,
+        actorName: typeof row["actor_name"] === "string" ? row["actor_name"] : null,
+        action: requireString(row, "action"),
+        entity: optionalString(row, "entity"),
+        subjectId: typeof row["subject_id"] === "string" ? row["subject_id"] : null,
+        detail: isRecord(row["detail"]) ? row["detail"] : {},
+        createdAt: requireString(row, "created_at"),
+      };
+    }),
+    total: typeof v["total"] === "number" ? v["total"] : 0,
+    limit,
+    offset,
+    facets: {
+      actors: strings(facets["actors"]),
+      actions: strings(facets["actions"]),
+      entities: strings(facets["entities"]),
+    },
+    retention: {
+      days: typeof retention["days"] === "number" ? retention["days"] : 2555,
+      immutable: retention["immutable"] !== false,
+      oldest: typeof retention["oldest"] === "string" ? retention["oldest"] : null,
+      newest: typeof retention["newest"] === "string" ? retention["newest"] : null,
+    },
+  };
+}
+export async function apiExportAuditLogs(filters: AuditLogFilters): Promise<Blob> {
+  const res = await fetch(`/api/admin/audit-events?${auditQuery(filters, 100, 0, "csv")}`, {
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw new ApiError(res.status, "audit_export_failed", "audit_export_failed");
+  return res.blob();
 }

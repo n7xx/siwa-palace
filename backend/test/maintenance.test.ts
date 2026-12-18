@@ -67,6 +67,7 @@ const maintenanceConfig: MaintenanceConfig = {
   enabled: true,
   intervalMs: 60_000,
   domainEventRetentionDays: 30,
+  auditRetentionDays: 2555,
   domainEventBatchSize: 2,
   domainEventMaxBatchesPerTick: 10,
   storageSweepEnabled: true,

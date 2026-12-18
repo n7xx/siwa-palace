@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   Inbox,
   Mail,
+  ScrollText,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -80,6 +81,7 @@ const NAV = [
   { to: "/admin/users", key: "dash.users", icon: Users, group: "tools" },
   { to: "/admin/emails", key: "ops.emails", icon: Mail, group: "tools" },
   { to: "/admin/integrations", key: "admin.integrations", icon: Plug, group: "tools" },
+  { to: "/admin/audit", key: "dash.auditLogs", icon: ScrollText, group: "tools" },
 ] as const;
 /** Staff only see operations pages; admin-only pages show a notice even when opened by direct link. */
 function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
@@ -186,6 +188,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
     "/admin/users",
     "/admin/emails",
     "/admin/integrations",
+    "/admin/audit",
   ].includes(pathname);
   const needsStore = ["/admin", "/admin/rooms", "/admin/gallery", "/admin/settings"].includes(
     pathname,
