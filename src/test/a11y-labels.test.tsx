@@ -155,4 +155,17 @@ describe("accessible names for form fields", () => {
     expect(security.match(/fail\(caught\);/g)).toHaveLength(4);
     expect(security.match(/setError\(errorText\(caught\)\);/g)).toHaveLength(1);
   });
+
+  it("moves focus to the account and invite failure alerts", () => {
+    const account = readFileSync("src/routes/_authenticated/account.tsx", "utf8");
+    expect(account).toContain('id="account-error"');
+    expect(account).toContain('document.getElementById("account-error")?.focus()');
+    // Profile invalid, profile save failure, and sign-out failure all
+    // route through fail(); only fail() itself sets the error text.
+    expect(account.match(/fail\(ac\(/g)).toHaveLength(3);
+    expect(account.match(/setError\(text\);/g)).toHaveLength(1);
+    const invite = readFileSync("src/routes/auth.invite.tsx", "utf8");
+    expect(invite).toContain('id="invite-failure"');
+    expect(invite).toContain('document.getElementById("invite-failure")?.focus()');
+  });
 });

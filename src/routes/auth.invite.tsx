@@ -51,6 +51,7 @@ function InvitePage() {
       await navigate({ href: "/admin", replace: true });
     } catch {
       setFailed(true);
+      requestAnimationFrame(() => document.getElementById("invite-failure")?.focus());
     } finally {
       setBusy(false);
     }
@@ -94,7 +95,12 @@ function InvitePage() {
           </>
         )}
         {failed && (
-          <p role="alert" className="mt-4 text-sm text-destructive">
+          <p
+            id="invite-failure"
+            tabIndex={-1}
+            role="alert"
+            className="mt-4 text-sm text-destructive outline-none"
+          >
             {dc("failed")}
           </p>
         )}

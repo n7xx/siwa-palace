@@ -93,13 +93,20 @@ function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  // Failures render in one alert below the form, far from the button
+  // that failed, so focus moves to the alert itself instead of staying
+  // on submit.
+  const fail = (text: string) => {
+    setError(text);
+    requestAnimationFrame(() => document.getElementById("account-error")?.focus());
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage("");
     setError("");
     const validated = profileSchema.safeParse(form);
     if (!validated.success) {
-      setError(ac("invalid"));
+      fail(ac("invalid"));
       return;
     }
     setBusy(true);
@@ -108,7 +115,7 @@ function AccountPage() {
       queryClient.setQueryData(guestProfileOptions(guestUser.id).queryKey, saved);
       setMessage(ac("saved"));
     } catch {
-      setError(ac("error"));
+      fail(ac("error"));
     } finally {
       setBusy(false);
     }
@@ -119,7 +126,7 @@ function AccountPage() {
     try {
       await signOut();
     } catch {
-      setError(ac("error"));
+      fail(ac("error"));
     } finally {
       setBusy(false);
     }
@@ -318,7 +325,12 @@ function AccountPage() {
       <div className="mx-auto max-w-6xl px-5 pb-10 lg:px-8 lg:pb-14">
         <div className="border-t border-border pt-6">
           {error && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
+            <p
+              id="account-error"
+              tabIndex={-1}
+              role="alert"
+              className="mb-4 text-sm text-destructive outline-none"
+            >
               {error}
             </p>
           )}
