@@ -2,6 +2,8 @@ import type { ComponentType, ReactNode } from "react";
 import type { ReservationStatus } from "@/lib/booking/types";
 import { retryLiveNow, useLiveState } from "@/lib/backend/realtime";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { useI18n } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 
 type Icon = ComponentType<{ size?: number; className?: string }>;
 
@@ -60,15 +62,15 @@ export function StatCard({
   progress?: number;
 }) {
   return (
-    <div className="admin-card group relative overflow-hidden p-5">
+    <div className="admin-card group relative overflow-hidden p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-[13px] font-medium text-muted-foreground">{label}</p>
-        <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
-          <I size={18} />
+        <p className="min-w-0 text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
+          <I size={17} />
         </span>
       </div>
-      <p className="mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">
-        {value}
+      <p className="mt-2 min-w-0 text-[1.75rem] font-semibold leading-tight tracking-tight tabular-nums">
+        <bdi className="block truncate">{value}</bdi>
       </p>
       {progress !== undefined && (
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -224,11 +226,12 @@ export function Segmented<T extends string>({
   options: { value: T; label: string; count?: number }[];
   label: string;
 }) {
+  const { lang } = useI18n();
   return (
     <div
       role="group"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1"
+      className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1"
     >
       {options.map((o) => (
         <button
@@ -236,14 +239,14 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors ${value === o.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+          className={`flex min-h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors ${value === o.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
         >
           {o.label}
           {o.count !== undefined && (
             <span
               className={`rounded-full px-1.5 text-[11px] tabular-nums ${value === o.value ? "bg-primary-foreground/20" : "bg-secondary"}`}
             >
-              {o.count}
+              <bdi>{formatNumber(lang, o.count)}</bdi>
             </span>
           )}
         </button>

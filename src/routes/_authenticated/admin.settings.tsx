@@ -79,22 +79,25 @@ function AdminSettings() {
   const num = (v: string) => (v === "" ? 0 : Number(v));
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto w-full max-w-5xl space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
 
-      <section className="mt-6 rounded-md border border-border bg-card p-5">
+      <section className="admin-card p-4 sm:p-5">
         <h2 className="font-semibold">{t("admin.demoRates")}</h2>
         <p className="mt-1 text-xs text-muted-foreground">{t("common.demoRatesNote")}</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {CURRENCIES.map((c) => (
-            <label key={c} className="text-sm">
-              {c}
+            <label key={c} className="block space-y-1.5 text-sm">
+              <span dir="ltr" className="font-medium tracking-wide">
+                {c}
+              </span>
               <input
                 type="number"
                 step="0.0001"
                 inputMode="decimal"
                 min={0}
-                className={inputCls}
+                dir="ltr"
+                className={inputCls + " text-left tabular-nums"}
                 value={s.demoRates[c]}
                 onChange={(e) =>
                   setS({ ...s, demoRates: { ...s.demoRates, [c]: num(e.target.value) } })
@@ -105,9 +108,9 @@ function AdminSettings() {
         </div>
       </section>
 
-      <section className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-md border border-border bg-card p-5">
-          <label className="text-sm font-medium">
+      <section className="admin-card p-4 sm:p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.taxPercent")}
             <input
               type="number"
@@ -115,14 +118,13 @@ function AdminSettings() {
               max={100}
               step="0.01"
               inputMode="decimal"
-              className={`${inputCls} mt-1`}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
             />
           </label>
-        </div>
-        <div className="rounded-md border border-border bg-card p-5">
-          <label className="text-sm font-medium">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.depositPercent")}
             <input
               type="number"
@@ -130,71 +132,73 @@ function AdminSettings() {
               max={100}
               step="0.01"
               inputMode="decimal"
-              className={`${inputCls} mt-1`}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.depositPercent}
               onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
             />
           </label>
-        </div>
-        <div className="rounded-md border border-border bg-card p-5">
-          <label className="text-sm font-medium">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkInTime")}
             <input
               type="time"
-              className={`${inputCls} mt-1`}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.checkInTime}
               onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
             />
           </label>
-        </div>
-        <div className="rounded-md border border-border bg-card p-5">
-          <label className="text-sm font-medium">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkOutTime")}
             <input
               type="time"
-              className={`${inputCls} mt-1`}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
               value={s.checkOutTime}
               onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
             />
           </label>
         </div>
-        <label className="flex items-center gap-2 rounded-md border border-border bg-card p-5 text-sm">
+        <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
+          <span>{t("common.children")}</span>
           <input
             type="checkbox"
+            className="size-5 shrink-0 accent-primary"
             checked={s.childrenEnabled}
             onChange={(e) => setS({ ...s, childrenEnabled: e.target.checked })}
           />
-          {t("common.children")}
         </label>
       </section>
 
-      <section className="mt-4 rounded-md border border-border bg-card p-5">
+      <section className="admin-card p-4 sm:p-5">
         <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm">
             {t("contact.phone")}
             <input
               type="tel"
               inputMode="tel"
               autoComplete="off"
               maxLength={40}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left"}
               value={s.contact.phone}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, phone: e.target.value } })}
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {t("contact.email")}
             <input
               type="email"
               autoComplete="off"
               maxLength={254}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left"}
               value={s.contact.email}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {t("contact.address")}
             <input
               autoComplete="off"
@@ -204,7 +208,7 @@ function AdminSettings() {
               onChange={(e) => setS({ ...s, contact: { ...s.contact, address: e.target.value } })}
             />
           </label>
-          <label className="text-sm">
+          <label className="block space-y-1.5 text-sm">
             {t("contact.map")} URL
             <input
               type="url"
@@ -212,7 +216,8 @@ function AdminSettings() {
               autoComplete="off"
               spellCheck={false}
               maxLength={2048}
-              className={inputCls}
+              dir="ltr"
+              className={inputCls + " text-left"}
               value={s.contact.mapUrl}
               onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}
             />
@@ -220,7 +225,7 @@ function AdminSettings() {
         </div>
       </section>
 
-      <section className="mt-4 rounded-md border border-border bg-card p-5">
+      <section className="admin-card p-4 sm:p-5">
         <LocalizedField
           label={t("admin.cancellationPolicy")}
           multiline
@@ -229,7 +234,7 @@ function AdminSettings() {
         />
       </section>
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 pt-1">
         <Button variant="ghost" className={btnPrimary} disabled={saving} onClick={save}>
           {t("common.save")}
         </Button>
