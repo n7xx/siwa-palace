@@ -1253,6 +1253,8 @@ export async function apiVoidTabReceipt(id: string, reason: string): Promise<voi
     json: { reason },
   });
   if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+}
+
 export interface ApiAuditLogs {
   items: AuditLogRow[];
   total: number;
