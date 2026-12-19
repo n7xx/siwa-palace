@@ -353,13 +353,13 @@ function AdminGallery() {
                 <span className="w-8 shrink-0 text-sm tabular-nums text-muted-foreground">
                   #{index + 1}
                 </span>
-                <div className="min-w-48 flex-1">
+                <div
+                  className="min-w-48 flex-1"
+                  title={`${dc("galleryCategorySlug")}: ${category.slug}`}
+                >
                   <p className="text-sm font-medium">{categoryName(category)}</p>
                   <p className="text-xs text-muted-foreground">
-                    <span dir="ltr" className="font-mono">
-                      {category.slug}
-                    </span>{" "}
-                    · {itemCountLabel(itemsIn(category.id).length)} ·{" "}
+                    {itemCountLabel(itemsIn(category.id).length)} ·{" "}
                     {category.active ? dc("galleryCategoryActive") : dc("galleryCategoryInactive")}
                   </p>
                   {pick(category.description, lang) && (
