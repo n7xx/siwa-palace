@@ -8,25 +8,34 @@ export const INDEPENDENT_MIN_PASSWORD_LENGTH = 12;
 export function minPasswordLength(independentApi: boolean): number {
   return independentApi ? INDEPENDENT_MIN_PASSWORD_LENGTH : LEGACY_MIN_PASSWORD_LENGTH;
 }
-export function safeReturnPath(value: unknown): string {
+/**
+ * The validated return target only when the caller actually supplied one.
+ * Absent or invalid input stays undefined so post-sign-in defaults can
+ * tell "no next was requested" apart from an explicit next=/account.
+ */
+export function explicitReturnPath(value: unknown): string | undefined {
   if (
     typeof value !== "string" ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
     /[\\\s]/.test(value)
   )
-    return "/account";
+    return undefined;
   try {
     const parsed = new URL(value, "https://siwa.invalid");
     if (
       parsed.origin !== "https://siwa.invalid" ||
       ["/auth", "/auth/callback", "/reset-password"].includes(parsed.pathname)
     )
-      return "/account";
+      return undefined;
     return parsed.pathname + parsed.search + parsed.hash;
   } catch {
-    return "/account";
+    return undefined;
   }
+}
+
+export function safeReturnPath(value: unknown): string {
+  return explicitReturnPath(value) ?? "/account";
 }
 
 export function journeyStep(path: string): 1 | 2 | 3 | 4 {
@@ -36,13 +45,14 @@ export function journeyStep(path: string): 1 | 2 | 3 | 4 {
   return 1;
 }
 /**
- * Where to land after sign-in. An explicit destination (for example a
- * checkout the owner/admin came from) always wins, including for staff.
- * Only the generic defaults send staff to the dashboard; the dashboard
- * remains reachable through its explicit navigation entry.
+ * Where to land after sign-in. An explicit safe next always wins, for
+ * staff too: an admin sent to sign in from checkout must return to that
+ * checkout, not be diverted to the dashboard. Only when no next was
+ * requested do defaults apply (staff to the dashboard, guests to their
+ * account).
  */
 export function postSignInPath(target: unknown, isStaff: boolean): string {
-  const path = safeReturnPath(target);
-  if (!isStaff) return path;
-  return path === "/" || path === "/account" ? "/admin" : path;
+  const explicit = explicitReturnPath(target);
+  if (explicit) return explicit;
+  return isStaff ? "/admin" : "/account";
 }

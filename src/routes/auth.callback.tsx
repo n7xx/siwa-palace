@@ -4,14 +4,17 @@ import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
-import { postSignInPath, safeReturnPath, AUTH_RETURN_KEY } from "@/lib/auth-rules";
+import { explicitReturnPath, postSignInPath, AUTH_RETURN_KEY } from "@/lib/auth-rules";
 
 export const Route = createFileRoute("/auth/callback")({
-  validateSearch: (search: Record<string, unknown>): { next?: string; error?: string } => ({
-    ...(typeof search["next"] === "string" ? { next: safeReturnPath(search["next"]) } : {}),
-    // Provider failures land here with ?error= instead of a session.
-    ...(typeof search["error"] === "string" ? { error: search["error"].slice(0, 80) } : {}),
-  }),
+  validateSearch: (search: Record<string, unknown>): { next?: string; error?: string } => {
+    const next = explicitReturnPath(search["next"]);
+    return {
+      ...(next ? { next } : {}),
+      // Provider failures land here with ?error= instead of a session.
+      ...(typeof search["error"] === "string" ? { error: search["error"].slice(0, 80) } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Completing sign-in — Siwa Palace" },
@@ -38,6 +41,7 @@ function CallbackPage() {
   const navigatedRef = useRef(false);
   const returnTarget =
     next ?? (typeof window === "undefined" ? null : sessionStorage.getItem(AUTH_RETURN_KEY));
+  const explicitNext = explicitReturnPath(returnTarget);
 
   useEffect(() => {
     if (error || navigatedRef.current) return;
@@ -86,7 +90,7 @@ function CallbackPage() {
         </p>
         {failed && (
           <Button asChild variant="outline" className="mt-6">
-            <Link to="/auth" search={{ next: safeReturnPath(returnTarget) }}>
+            <Link to="/auth" search={explicitNext ? { next: explicitNext } : {}}>
               {ac("back")}
             </Link>
           </Button>

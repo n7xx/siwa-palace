@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
  * bundles must not render or ship this form, and the backend endpoint plus
  * the /api proxy both refuse it outside APP_ENV=staging.
  */
-export function StagingDashboardLogin({ next }: { next: string }) {
+export function StagingDashboardLogin({ next }: { next?: string }) {
   const ac = useGuestCopy();
   const navigate = useNavigate();
   const { refreshIdentity } = useGuestAuth();
@@ -32,7 +32,7 @@ export function StagingDashboardLogin({ next }: { next: string }) {
           {ac("error")}
         </p>
         <Button asChild variant="outline" className="mt-6">
-          <Link to="/auth" search={{ next }}>
+          <Link to="/auth" search={next ? { next } : {}}>
             {ac("signIn")}
           </Link>
         </Button>

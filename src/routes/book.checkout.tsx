@@ -21,7 +21,7 @@ import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { guestProfileOptions } from "@/lib/guest-profile.functions";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiCreateReservation } from "@/lib/api/contracts";
+import { apiCreateReservation, apiSendVerificationEmail } from "@/lib/api/contracts";
 import { ApiError } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
 import {
@@ -142,6 +142,9 @@ function CheckoutPage() {
     Partial<Record<"name" | "email" | "phone" | "requests", string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [verificationResent, setVerificationResent] = useState(false);
+  const [verificationResendError, setVerificationResendError] = useState(false);
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>("deposit");
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
   const guestDraftKey = draftKey(s, user?.id ?? null);
@@ -366,6 +369,26 @@ function CheckoutPage() {
   // the visitor is signed in with a verified email, so nobody fills the
   // whole form only to be told to sign in at submit time.
   const accountReady = !!user && user.emailVerified;
+  const checkoutNext = `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`;
+  const resendVerification = async () => {
+    if (!user || resendingVerification) return;
+    setResendingVerification(true);
+    setVerificationResent(false);
+    setVerificationResendError(false);
+    try {
+      // The verification link returns to this exact checkout (explicit
+      // next), so verifying never loses the chosen room or dates.
+      await apiSendVerificationEmail(
+        user.email,
+        `${window.location.origin}/auth/callback?next=${encodeURIComponent(checkoutNext)}`,
+      );
+      setVerificationResent(true);
+    } catch {
+      setVerificationResendError(true);
+    } finally {
+      setResendingVerification(false);
+    }
+  };
   const field =
     "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
   const label = "text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
@@ -396,13 +419,36 @@ function CheckoutPage() {
                 ? bc("bk.account.verifyBody").replace("{email}", user.email)
                 : bc("bk.account.body")}
             </p>
+            {user && !user.emailVerified && (
+              <div className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={resendingVerification}
+                  onClick={() => void resendVerification()}
+                  className="h-auto min-h-11 whitespace-normal"
+                >
+                  {ac(resendingVerification ? "busy" : "resend")}
+                </Button>
+                {verificationResent && (
+                  <p role="status" className="mt-2 text-sm text-muted-foreground">
+                    {ac("confirmNote")}
+                  </p>
+                )}
+                {verificationResendError && (
+                  <p role="alert" className="mt-2 text-sm text-destructive">
+                    {ac("error")}
+                  </p>
+                )}
+              </div>
+            )}
             {!user && (
               <div className="mt-4 flex flex-wrap gap-3 [&_a]:min-w-36 [&_a]:whitespace-normal [&_a]:text-center">
                 <Button asChild variant="hospitality" className="h-auto min-h-11 whitespace-normal">
                   <Link
                     to="/auth"
                     search={{
-                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                      next: checkoutNext,
                     }}
                   >
                     {bc("bk.account.signIn")}
@@ -413,7 +459,7 @@ function CheckoutPage() {
                     to="/auth"
                     search={{
                       mode: "signup",
-                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                      next: checkoutNext,
                     }}
                   >
                     {bc("bk.account.create")}

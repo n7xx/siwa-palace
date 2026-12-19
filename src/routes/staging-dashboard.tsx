@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { StagingDashboardLogin } from "@/components/StagingDashboardLogin";
-import { safeReturnPath } from "@/lib/auth-rules";
+import { explicitReturnPath } from "@/lib/auth-rules";
 
 // Staging-only internal sign-in, kept off the guest /auth page. The
 // build-time gate below is inlined by Vite: in a production build the
@@ -14,9 +14,10 @@ const isStagingBuild =
   import.meta.env.VITE_SITE_URL === "https://staging.siwapalace.com";
 
 export const Route = createFileRoute("/staging-dashboard")({
-  validateSearch: (search: Record<string, unknown>): { next: string } => ({
-    next: safeReturnPath(search["next"]),
-  }),
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = explicitReturnPath(search["next"]);
+    return next ? { next } : {};
+  },
   beforeLoad: () => {
     if (!isStagingBuild) throw notFound();
   },
@@ -41,7 +42,7 @@ function StagingDashboardPage() {
   const { next } = Route.useSearch();
   return (
     <PageShell footerBookingCta={false}>
-      <StagingDashboardLogin next={next} />
+      <StagingDashboardLogin {...(next ? { next } : {})} />
     </PageShell>
   );
 }

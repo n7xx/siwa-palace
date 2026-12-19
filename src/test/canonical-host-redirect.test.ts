@@ -64,6 +64,12 @@ describe("Google sign-in started from www", () => {
     );
   });
 
+  it("restarts plain when no explicit next was requested", () => {
+    expect(canonicalSocialSignInRedirect("https://www.siwapalace.com/auth")).toBe(
+      "https://siwapalace.com/auth",
+    );
+  });
+
   it("proceeds in place on the apex, staging and local hosts", () => {
     for (const url of [
       "https://siwapalace.com/auth",
