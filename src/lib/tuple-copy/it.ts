@@ -313,7 +313,7 @@ export const siteData = {
   "stay.sleeps": "Ospiti",
   "stay.from": "Da",
   "stay.perNight": "a notte",
-  "stay.rateNote": "Tutti i prezzi e pagamenti sono solo in USD.",
+  "stay.rateNote": "Tutti i prezzi e pagamenti sono solo in USD. Nessuna carta viene addebitata su questo sito web; se è richiesto un pagamento anticipato, l’hotel invia un link di pagamento Tab. La tariffa scelta mostra quanto è dovuto prima dell’arrivo e quanto resta eventualmente da pagare in hotel.",
   "stay.request": "Richiedi questa camera",
   "stay.details": "Vedi camera",
   "stay.amenities": "In camera",
