@@ -92,9 +92,7 @@ describe("Instinct batch 3 public content", () => {
 
   it("#63 gallery notice uses the theme secondary foreground pairing", () => {
     const gallery = source("src/routes/gallery.tsx");
-    expect(gallery).toContain(
-      "photo-disclosure-strip",
-    );
+    expect(gallery).toContain("photo-disclosure-strip");
     expect(gallery).not.toContain('c("room.photoNote")');
   });
 });
