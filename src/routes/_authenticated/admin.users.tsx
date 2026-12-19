@@ -50,10 +50,10 @@ import {
   type ApiAccountStatus,
   type ApiTeamProfile,
   type ApiTeamProfileInput,
-  type BoundReauthGrant,
   type ReauthAction,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
+import { apiJson } from "@/lib/api/client";
 import {
   deleteConfirmationIdentifiers,
   matchesDeleteConfirmation,
@@ -88,6 +88,245 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 });
 
 type Role = "admin" | "staff" | "viewer";
+
+// ---------- Users search / sort (Instinct 69) ----------
+
+export type UsersSortField = "name" | "email" | "status" | "role" | "created";
+export type UsersSortDirection = "asc" | "desc";
+
+/** The fields search and sort read, shared by team, guests and invites. */
+export interface UsersSearchSortRecord {
+  name?: string | null;
+  fullName?: string | null;
+  email?: string | null;
+  username?: string | null;
+  phone?: string | null;
+  jobTitle?: string | null;
+  department?: string | null;
+  accountStatus?: string | null;
+  roles?: readonly string[] | null;
+  role?: string | null;
+  createdAt?: string | null;
+  created_at?: string | null;
+}
+
+/**
+ * Case and accent insensitive search text. Arabic vowel marks and
+ * tatweel are dropped so a plain typed name still matches a decorated
+ * stored one.
+ */
+export function normalizeUsersSearchText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Every whitespace separated token must match some searchable field
+ * (name, email, username, phone, job title, department). Phone tokens
+ * also match on digits only, so spacing and a leading + do not matter.
+ */
+export function userMatchesSearch(record: UsersSearchSortRecord, query: string): boolean {
+  const normalizedQuery = normalizeUsersSearchText(query);
+  if (!normalizedQuery) return true;
+  const fields = [
+    record.fullName,
+    record.name,
+    record.email,
+    record.username,
+    record.phone,
+    record.jobTitle,
+    record.department,
+  ]
+    .filter((field): field is string => Boolean(field))
+    .map(normalizeUsersSearchText);
+  const phoneDigits = (record.phone ?? "").replace(/\D/g, "");
+  return normalizedQuery.split(" ").every((token) => {
+    if (fields.some((field) => field.includes(token))) return true;
+    const tokenDigits = token.replace(/\D/g, "");
+    return tokenDigits.length >= 3 && phoneDigits.includes(tokenDigits);
+  });
+}
+
+const STATUS_SORT_RANK: Record<string, number> = {
+  active: 0,
+  must_change_password: 1,
+  unverified: 2,
+  disabled: 3,
+};
+const ROLE_SORT_RANK: Record<string, number> = { admin: 0, staff: 1, viewer: 2, guest: 3 };
+
+function usersSortName(record: UsersSearchSortRecord): string {
+  return (record.fullName || record.name || record.username || record.email || "").trim();
+}
+
+/**
+ * Comparator for the users sort control. Records missing the sorted
+ * value (for example a pending invite sorted by status, or a profile
+ * with no created date) always land last, in both directions. Ties
+ * fall back to name, then email, so the order is deterministic.
+ */
+export function compareUsersForSort(
+  a: UsersSearchSortRecord,
+  b: UsersSearchSortRecord,
+  field: UsersSortField,
+  direction: UsersSortDirection,
+  locale: string,
+): number {
+  const sign = direction === "desc" ? -1 : 1;
+  const text = (x: string, y: string) =>
+    x.localeCompare(y, locale, { sensitivity: "base", numeric: true });
+  let primary = 0;
+  if (field === "name" || field === "email") {
+    const aValue = field === "name" ? usersSortName(a) : (a.email || a.username || "").trim();
+    const bValue = field === "name" ? usersSortName(b) : (b.email || b.username || "").trim();
+    if (!aValue && !bValue) primary = 0;
+    else if (!aValue) return 1;
+    else if (!bValue) return -1;
+    else primary = text(aValue, bValue);
+  } else if (field === "status" || field === "role") {
+    const rank = (record: UsersSearchSortRecord): number | null => {
+      if (field === "status") {
+        return record.accountStatus != null && record.accountStatus in STATUS_SORT_RANK
+          ? STATUS_SORT_RANK[record.accountStatus]!
+          : null;
+      }
+      const roles = record.roles?.length ? record.roles : record.role ? [record.role] : [];
+      if (!roles.length) return null;
+      return Math.min(...roles.map((role) => ROLE_SORT_RANK[role] ?? ROLE_SORT_RANK["guest"]!));
+    };
+    const aRank = rank(a);
+    const bRank = rank(b);
+    if (aRank === null && bRank === null) primary = 0;
+    else if (aRank === null) return 1;
+    else if (bRank === null) return -1;
+    else primary = aRank - bRank;
+  } else {
+    const time = (record: UsersSearchSortRecord): number | null => {
+      const raw = record.createdAt || record.created_at;
+      const parsed = raw ? Date.parse(raw) : Number.NaN;
+      return Number.isNaN(parsed) ? null : parsed;
+    };
+    const aTime = time(a);
+    const bTime = time(b);
+    if (aTime === null && bTime === null) primary = 0;
+    else if (aTime === null) return 1;
+    else if (bTime === null) return -1;
+    else primary = aTime - bTime;
+  }
+  if (primary !== 0) return primary * sign;
+  return text(usersSortName(a), usersSortName(b)) || text(a.email ?? "", b.email ?? "");
+}
+
+/**
+ * Whether the edit-profile form holds an actual change against the
+ * snapshot taken when it opened (Instinct 90). Whitespace-only edits
+ * do not count; an uploaded or replaced avatar changes avatarUrl, so
+ * it counts like every other field.
+ */
+export function profileFormIsDirty(
+  initial: ApiTeamProfileInput,
+  current: ApiTeamProfileInput,
+): boolean {
+  return (Object.keys(initial) as Array<keyof ApiTeamProfileInput>).some(
+    (field) => initial[field].trim() !== current[field].trim(),
+  );
+}
+
+// ---------- Email change (Instinct 68) ----------
+//
+// Assumed backend contract, built in parallel:
+//   POST /api/admin/users/:id/email-change { email }
+//   header x-reauth-grant, bound to action "change_email" + subjectId
+//   response { ok, pendingEmail, expiresAt }
+// The shared contracts module does not know the change_email action
+// yet (its ReauthAction union and grant parser would reject it), and
+// this change may not edit contracts or the proxy allowlist, so the
+// three calls live here with the same shape checking the contracts
+// helpers do. When the parallel work lands, these should fold into
+// src/lib/api/contracts.ts and the proxy must allowlist the route.
+
+export interface EmailChangeResult {
+  pendingEmail: string;
+  expiresAt: string;
+}
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A reauth grant for change_email. The binding is enforced by the
+ * server when the grant is spent; here a response that names a
+ * different action or subject is refused instead of being spent.
+ */
+export function parseChangeEmailGrant(value: unknown, subjectId: string): string {
+  if (!isRecordValue(value) || typeof value["grant"] !== "string" || !value["grant"]) {
+    throw new Error("invalid_response");
+  }
+  const action = value["action"];
+  const subject = value["subjectId"];
+  if ((action != null && action !== "change_email") || (subject != null && subject !== subjectId)) {
+    throw new Error("invalid_response");
+  }
+  return value["grant"];
+}
+
+export async function apiMintChangeEmailGrant(
+  password: string,
+  subjectId: string,
+): Promise<string> {
+  const value = await apiJson<unknown>("/reauth", {
+    json: { password, purpose: "admin", action: "change_email", subjectId },
+  });
+  return parseChangeEmailGrant(value, subjectId);
+}
+
+export async function apiStartChangeEmailGoogleReauth(subjectId: string): Promise<string> {
+  const value = await apiJson<unknown>("/reauth/google/start", {
+    json: { purpose: "admin", action: "change_email", subjectId },
+  });
+  if (!isRecordValue(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
+    throw new Error("invalid_response");
+  }
+  return value["challenge"];
+}
+
+export async function apiCompleteChangeEmailGoogleReauth(
+  challenge: string,
+  subjectId: string,
+): Promise<string> {
+  const value = await apiJson<unknown>("/reauth/google/complete", { json: { challenge } });
+  return parseChangeEmailGrant(value, subjectId);
+}
+
+export async function apiRequestEmailChange(
+  userId: string,
+  email: string,
+  grant: string,
+): Promise<EmailChangeResult> {
+  const value = await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}/email-change`, {
+    method: "POST",
+    json: { email },
+    headers: { "x-reauth-grant": grant },
+  });
+  if (
+    !isRecordValue(value) ||
+    value["ok"] !== true ||
+    typeof value["pendingEmail"] !== "string" ||
+    !value["pendingEmail"] ||
+    typeof value["expiresAt"] !== "string" ||
+    !value["expiresAt"]
+  ) {
+    throw new Error("invalid_response");
+  }
+  return { pendingEmail: value["pendingEmail"], expiresAt: value["expiresAt"] };
+}
+
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
   | { challenge: string; kind: "delete"; userId: string; label: string; identifiers: string[] }
@@ -95,7 +334,20 @@ type GoogleReauthAction =
   | { challenge: string; kind: "enable"; userId: string; email: string }
   | { challenge: string; kind: "revoke"; userId: string; role: Role }
   | { challenge: string; kind: "create" }
-  | { challenge: string; kind: "reset"; userId: string; identifier: string };
+  | { challenge: string; kind: "reset"; userId: string; identifier: string }
+  | {
+      challenge: string;
+      kind: "email_change";
+      userId: string;
+      email: string;
+      profileForm: ApiTeamProfileInput;
+    };
+/** Bound grant as held by this page, including the parallel change_email action. */
+type LocalBoundReauthGrant = {
+  grant: string;
+  action: ReauthAction | "change_email" | null;
+  subjectId: string | null;
+};
 const CREATE_DRAFT_KEY = "siwa-create-team-user-draft";
 
 function TemporaryPasswordField({
@@ -201,15 +453,18 @@ function UsersPage() {
     disabled: boolean;
   } | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | ApiAccountStatus>("all");
+  const [userSearch, setUserSearch] = useState("");
+  const [userSortField, setUserSortField] = useState<UsersSortField>("name");
+  const [userSortDirection, setUserSortDirection] = useState<UsersSortDirection>("asc");
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [googleGrant, setGoogleGrant] = useState<BoundReauthGrant | null>(null);
+  const [googleGrant, setGoogleGrant] = useState<LocalBoundReauthGrant | null>(null);
   const [googleGrantExpiresAt, setGoogleGrantExpiresAt] = useState(0);
   const [googleReauthExpired, setGoogleReauthExpired] = useState(false);
   // A Google grant only counts for the exact operation it was confirmed
   // for; the server enforces the same binding when the grant is spent.
-  const boundGoogleGrant = (action: ReauthAction, subjectId?: string): string =>
+  const boundGoogleGrant = (action: ReauthAction | "change_email", subjectId?: string): string =>
     googleGrant &&
     googleGrant.action === action &&
     (googleGrant.subjectId ?? null) === (subjectId ?? null)
@@ -226,6 +481,28 @@ function UsersPage() {
     bio: "",
   });
   const [avatarPreview, setAvatarPreview] = useState("");
+  // Snapshot of the profile form as opened (or as last saved): Save
+  // stays disabled until the form actually differs from it.
+  const [initialProfileForm, setInitialProfileForm] = useState<ApiTeamProfileInput>({
+    fullName: "",
+    phone: "",
+    country: "",
+    avatarUrl: "",
+    jobTitle: "",
+    department: "",
+    bio: "",
+  });
+  const [newEmail, setNewEmail] = useState("");
+  const [emailChangePassword, setEmailChangePassword] = useState("");
+  const [emailChangeResult, setEmailChangeResult] = useState<EmailChangeResult | null>(null);
+  const [emailChangeReauthExpired, setEmailChangeReauthExpired] = useState(false);
+  // Google email-change return waiting for the team list to load so
+  // the editor can reopen on the same profile with the typed email.
+  const [pendingEmailChangeRestore, setPendingEmailChangeRestore] = useState<{
+    userId: string;
+    email: string;
+    profileForm: ApiTeamProfileInput;
+  } | null>(null);
   const [createMode, setCreateMode] = useState<"username" | "email">("username");
   const [createName, setCreateName] = useState("");
   const [createIdentifier, setCreateIdentifier] = useState("");
@@ -261,9 +538,13 @@ function UsersPage() {
         profiles: users.map((u) => ({
           id: u.id,
           email: u.email,
+          username: u.username,
           full_name: u.fullName || u.name,
+          name: u.name,
           phone: u.phone,
           country: u.country,
+          jobTitle: u.jobTitle,
+          department: u.department,
           created_at: u.createdAt,
           accountStatus: u.accountStatus,
           disabledAt: u.disabledAt,
@@ -287,6 +568,35 @@ function UsersPage() {
   )?.providers;
   const showReauthPassword = reauthPasswordFieldVisible(selfProviders);
 
+  /**
+   * Open the profile editor on a fresh snapshot, so Save starts
+   * disabled. A restored draft (Google email-change return) replaces
+   * the form values but not the snapshot, keeping unsaved edits dirty.
+   */
+  const applyProfileEditor = (profile: ApiTeamProfile, draftForm?: ApiTeamProfileInput) => {
+    const snapshot: ApiTeamProfileInput = {
+      fullName: profile.fullName || profile.name,
+      phone: profile.phone,
+      country: profile.country,
+      avatarUrl: profile.avatarUrl,
+      jobTitle: profile.jobTitle,
+      department: profile.department,
+      bio: profile.bio,
+    };
+    setEditingProfile(profile);
+    setInitialProfileForm(snapshot);
+    setProfileForm(draftForm ?? snapshot);
+    setAvatarPreview(
+      draftForm && draftForm.avatarUrl !== snapshot.avatarUrl
+        ? draftForm.avatarUrl
+        : profile.avatarDisplayUrl,
+    );
+    setNewEmail("");
+    setEmailChangePassword("");
+    setEmailChangeResult(null);
+    setErrors((prev) => clearFieldErrors(prev, ["newEmail", "emailChangePassword"]));
+  };
+
   const bookingsByEmail = useMemo(() => {
     const m = new Map<string, number>();
     for (const r of booking.reservations) m.set(r.guest.email, (m.get(r.guest.email) ?? 0) + 1);
@@ -295,9 +605,16 @@ function UsersPage() {
 
   useEffect(() => {
     const raw = sessionStorage.getItem(GOOGLE_REAUTH_KEY);
-    if (!raw || !role.isAdmin) return;
+    // Email change can be a staff member editing their own profile;
+    // every other bound action stays admin-only, checked below.
+    if (!raw || !role.isDashboardUser) return;
     let cancelled = false;
     let actionKind: GoogleReauthAction["kind"] | undefined;
+    let emailChangeRestore: {
+      userId: string;
+      email: string;
+      profileForm: ApiTeamProfileInput;
+    } | null = null;
     const restoreCreateDraft = () => {
       // Restore the non-secret create draft; the temporary password
       // was never stored and must be typed again after Google.
@@ -327,23 +644,41 @@ function UsersPage() {
       try {
         const action = JSON.parse(raw) as GoogleReauthAction;
         actionKind = action.kind;
+        if (action.kind === "email_change") {
+          emailChangeRestore = {
+            userId: action.userId,
+            email: action.email,
+            profileForm: action.profileForm,
+          };
+        }
         if (!action.challenge || (action.kind !== "create" && !action.userId))
           throw new Error("invalid_google_reauth");
-        const grant = await apiCompleteGoogleReauth(action.challenge);
+        if (action.kind !== "email_change" && !role.isAdmin)
+          throw new Error("invalid_google_reauth");
+        const grant: LocalBoundReauthGrant =
+          action.kind === "email_change"
+            ? {
+                grant: await apiCompleteChangeEmailGoogleReauth(action.challenge, action.userId),
+                action: "change_email",
+                subjectId: action.userId,
+              }
+            : await apiCompleteGoogleReauth(action.challenge);
         if (cancelled) return;
         sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
-        const expectedAction: ReauthAction =
-          action.kind === "delete"
-            ? "delete_user"
-            : action.kind === "revoke"
-              ? "revoke_role"
-              : action.kind === "reset"
-                ? "reset_password"
-                : action.kind === "disable"
-                  ? "disable_user"
-                  : action.kind === "enable"
-                    ? "enable_user"
-                    : "create_user";
+        const expectedAction: ReauthAction | "change_email" =
+          action.kind === "email_change"
+            ? "change_email"
+            : action.kind === "delete"
+              ? "delete_user"
+              : action.kind === "revoke"
+                ? "revoke_role"
+                : action.kind === "reset"
+                  ? "reset_password"
+                  : action.kind === "disable"
+                    ? "disable_user"
+                    : action.kind === "enable"
+                      ? "enable_user"
+                      : "create_user";
         const expectedSubject = action.kind === "create" ? null : action.userId;
         if (grant.action !== expectedAction || (grant.subjectId ?? null) !== expectedSubject) {
           throw new Error("google_reauth_required");
@@ -369,6 +704,8 @@ function UsersPage() {
           setPendingRevoke({ userId: action.userId, role: action.role });
         } else if (action.kind === "reset") {
           setPendingReset({ userId: action.userId, identifier: action.identifier });
+        } else if (action.kind === "email_change") {
+          setPendingEmailChangeRestore(emailChangeRestore);
         } else {
           restoreCreateDraft();
           document.getElementById("create-team-password")?.focus();
@@ -385,6 +722,14 @@ function UsersPage() {
           setGoogleGrantExpiresAt(0);
           setGoogleReauthExpired(true);
           toast.error(dc("googleReauthExpired"));
+        } else if (actionKind === "email_change" && emailChangeRestore) {
+          // Same for email change: reopen the editor with the typed
+          // new email and profile draft so confirming again is one tap.
+          setPendingEmailChangeRestore(emailChangeRestore);
+          setGoogleGrant(null);
+          setGoogleGrantExpiresAt(0);
+          setEmailChangeReauthExpired(true);
+          toast.error(dc("googleReauthExpiredGeneric"));
         } else {
           showSaveErrorToast(error, lang, { context: "delete-user" });
         }
@@ -393,17 +738,30 @@ function UsersPage() {
     return () => {
       cancelled = true;
     };
-    // dc changes identity with language only; completing once on admin return is intentional.
+    // dc changes identity with language only; completing once on return is intentional.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role.isAdmin]);
+  }, [role.isAdmin, role.isDashboardUser]);
+
+  // Reopen the profile editor once the team list has loaded after a
+  // Google email-change return, restoring the typed new email.
+  useEffect(() => {
+    if (!pendingEmailChangeRestore || !q.data || !role.canWrite) return;
+    const profile = q.data.teamProfiles.find((p) => p.id === pendingEmailChangeRestore.userId);
+    if (!profile) return;
+    applyProfileEditor(profile, pendingEmailChangeRestore.profileForm);
+    setNewEmail(pendingEmailChangeRestore.email);
+    setPendingEmailChangeRestore(null);
+    window.setTimeout(() => document.getElementById("profile-new-email")?.focus(), 0);
+  }, [pendingEmailChangeRestore, q.data, role.canWrite]);
 
   useEffect(() => {
     if (!googleGrant || !googleGrantExpiresAt) return;
     const timer = window.setTimeout(
       () => {
+        if (googleGrant.action === "change_email") setEmailChangeReauthExpired(true);
+        else setGoogleReauthExpired(true);
         setGoogleGrant(null);
         setGoogleGrantExpiresAt(0);
-        setGoogleReauthExpired(true);
       },
       Math.max(0, googleGrantExpiresAt - Date.now()),
     );
@@ -547,7 +905,13 @@ function UsersPage() {
       | { kind: "enable"; userId: string; email: string }
       | { kind: "revoke"; userId: string; role: Role }
       | { kind: "create" }
-      | { kind: "reset"; userId: string; identifier: string },
+      | { kind: "reset"; userId: string; identifier: string }
+      | {
+          kind: "email_change";
+          userId: string;
+          email: string;
+          profileForm: ApiTeamProfileInput;
+        },
   ) => {
     if (action.kind === "create") {
       sessionStorage.setItem(
@@ -567,19 +931,22 @@ function UsersPage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const challenge = await apiStartGoogleReauth(
-        action.kind === "delete"
-          ? { action: "delete_user", subjectId: action.userId }
-          : action.kind === "revoke"
-            ? { action: "revoke_role", subjectId: action.userId }
-            : action.kind === "reset"
-              ? { action: "reset_password", subjectId: action.userId }
-              : action.kind === "disable"
-                ? { action: "disable_user", subjectId: action.userId }
-                : action.kind === "enable"
-                  ? { action: "enable_user", subjectId: action.userId }
-                  : { action: "create_user" },
-      );
+      const challenge =
+        action.kind === "email_change"
+          ? await apiStartChangeEmailGoogleReauth(action.userId)
+          : await apiStartGoogleReauth(
+              action.kind === "delete"
+                ? { action: "delete_user", subjectId: action.userId }
+                : action.kind === "revoke"
+                  ? { action: "revoke_role", subjectId: action.userId }
+                  : action.kind === "reset"
+                    ? { action: "reset_password", subjectId: action.userId }
+                    : action.kind === "disable"
+                      ? { action: "disable_user", subjectId: action.userId }
+                      : action.kind === "enable"
+                        ? { action: "enable_user", subjectId: action.userId }
+                        : { action: "create_user" },
+            );
       const stored: GoogleReauthAction = { ...action, challenge };
       sessionStorage.setItem(GOOGLE_REAUTH_KEY, JSON.stringify(stored));
       const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/admin/users")}`;
@@ -590,6 +957,9 @@ function UsersPage() {
       if (action.kind === "create") {
         setGoogleReauthExpired(true);
         toast.error(dc("googleReauthExpired"));
+      } else if (action.kind === "email_change") {
+        setEmailChangeReauthExpired(true);
+        toast.error(dc("googleReauthExpiredGeneric"));
       } else {
         showSaveErrorToast(error, lang, { context: "delete-user" });
       }
@@ -662,6 +1032,12 @@ function UsersPage() {
       setErrors((prev) =>
         clearFieldErrors(prev, ["create", "createIdentifier", "password", "email", "username"]),
       );
+      // A leftover search, status filter or sort must not hide the
+      // new user or move it away from the highlighted first card.
+      setUserSearch("");
+      setStatusFilter("all");
+      setUserSortField("name");
+      setUserSortDirection("asc");
       const createdIdentifier = created.username ? `@${created.username}` : created.email;
       setCreatedUser({
         id: created.id,
@@ -751,31 +1127,103 @@ function UsersPage() {
   };
 
   const openProfileEditor = (profile: ApiTeamProfile) => {
-    setEditingProfile(profile);
-    setProfileForm({
-      fullName: profile.fullName || profile.name,
-      phone: profile.phone,
-      country: profile.country,
-      avatarUrl: profile.avatarUrl,
-      jobTitle: profile.jobTitle,
-      department: profile.department,
-      bio: profile.bio,
-    });
-    setAvatarPreview(profile.avatarDisplayUrl);
+    setEmailChangeReauthExpired(false);
+    applyProfileEditor(profile);
   };
+
+  const profileDirty = profileFormIsDirty(initialProfileForm, profileForm);
 
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editingProfile || busyRef.current) return;
+    if (!editingProfile || busyRef.current || !profileDirty) return;
     busyRef.current = true;
     setBusy(true);
     try {
       await apiUpdateTeamProfile(editingProfile.id, profileForm);
+      // The saved values become the new snapshot, so the form is
+      // clean again before it closes.
+      setInitialProfileForm(profileForm);
       setEditingProfile(null);
+      setNewEmail("");
+      setEmailChangePassword("");
+      setEmailChangeResult(null);
       toast.success(dc("profileSaved"));
       await refresh();
     } catch (error) {
       showSaveErrorToast(error, lang, { context: "users" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const newEmailNormalized = newEmail.trim().toLowerCase();
+  const newEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmailNormalized);
+  const newEmailSameAsCurrent =
+    Boolean(editingProfile?.email) &&
+    newEmailNormalized === editingProfile!.email.trim().toLowerCase();
+
+  const requestEmailChange = async () => {
+    if (!editingProfile || busyRef.current) return;
+    if (!newEmailValid) {
+      setErrors((prev) => ({ ...prev, newEmail: dc("emailChangeInvalid") }));
+      document.getElementById("profile-new-email")?.focus();
+      return;
+    }
+    if (newEmailSameAsCurrent) {
+      setErrors((prev) => ({ ...prev, newEmail: dc("emailChangeSame") }));
+      document.getElementById("profile-new-email")?.focus();
+      return;
+    }
+    if (!boundGoogleGrant("change_email", editingProfile.id) && !emailChangePassword) {
+      if (showReauthPassword) {
+        setErrors((prev) => ({
+          ...prev,
+          emailChangePassword: clientSaveError(lang, "reauth_required", "password").fieldErrors[
+            "password"
+          ]!,
+        }));
+        document.getElementById("profile-email-reauth-password")?.focus();
+      }
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant =
+        boundGoogleGrant("change_email", editingProfile.id) ||
+        (await apiMintChangeEmailGrant(emailChangePassword, editingProfile.id));
+      const result = await apiRequestEmailChange(editingProfile.id, newEmailNormalized, grant);
+      setEmailChangeResult(result);
+      setNewEmail("");
+      setEmailChangePassword("");
+      setGoogleGrant(null);
+      setGoogleGrantExpiresAt(0);
+      setEmailChangeReauthExpired(false);
+      setErrors((prev) => clearFieldErrors(prev, ["newEmail", "emailChangePassword"]));
+      toast.success(dc("emailChangeSent"));
+      await refresh();
+    } catch (error) {
+      if (isExpiredReauthError(error)) {
+        setGoogleGrant(null);
+        setGoogleGrantExpiresAt(0);
+        setEmailChangeReauthExpired(true);
+        toast.error(dc("googleReauthExpiredGeneric"));
+        return;
+      }
+      const info = saveErrorInfo(error, lang, { context: "users" });
+      const emailMessage = info.fieldErrors["email"];
+      if (
+        showReauthPassword &&
+        (info.code.includes("reauth") || info.status === 401 || info.status === 403)
+      ) {
+        setErrors((prev) => ({ ...prev, emailChangePassword: info.message }));
+      } else if (emailMessage) {
+        setErrors((prev) => ({ ...prev, newEmail: emailMessage }));
+        document.getElementById("profile-new-email")?.focus();
+      } else {
+        showSaveErrorToast(error, lang, { context: "users" });
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -940,22 +1388,53 @@ function UsersPage() {
   );
 
   const data = q.data;
-  const teamAll = [...(data?.teamProfiles ?? [])].sort((a, b) =>
-    a.id === createdUser?.id ? -1 : b.id === createdUser?.id ? 1 : 0,
-  );
+  const teamAll = data?.teamProfiles ?? [];
   const guestsAll = data
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
     : [];
   const pendingAll = data ? data.invites.filter((i) => !i.accepted_at) : [];
+  // Search, status filter and sort apply together to every list.
+  // Guests carry no team role and pending invites only an email, role
+  // and created date, so those fields simply do not match or rank
+  // last instead of hiding the controls.
+  const searchQuery = userSearch.trim();
+  const sortUsers = <T extends UsersSearchSortRecord>(rows: T[]): T[] =>
+    [...rows].sort((a, b) => compareUsersForSort(a, b, userSortField, userSortDirection, lang));
+  const teamSorted = sortUsers(
+    teamAll.filter(
+      (profile) =>
+        (statusFilter === "all" || profile.accountStatus === statusFilter) &&
+        userMatchesSearch(profile, searchQuery),
+    ),
+  );
+  // In the default view a just-created user stays the highlighted
+  // first card; any search, status filter or sort change the admin
+  // makes afterwards applies purely.
   const team =
-    statusFilter === "all"
-      ? teamAll
-      : teamAll.filter((profile) => profile.accountStatus === statusFilter);
-  const guests =
-    statusFilter === "all" ? guestsAll : guestsAll.filter((p) => p.accountStatus === statusFilter);
+    createdUser &&
+    !searchQuery &&
+    statusFilter === "all" &&
+    userSortField === "name" &&
+    userSortDirection === "asc"
+      ? [...teamSorted].sort((a, b) =>
+          a.id === createdUser?.id ? -1 : b.id === createdUser?.id ? 1 : 0,
+        )
+      : teamSorted;
+  const guests = sortUsers(
+    guestsAll
+      .filter(
+        (p) =>
+          (statusFilter === "all" || p.accountStatus === statusFilter) &&
+          userMatchesSearch({ ...p, fullName: p.full_name }, searchQuery),
+      )
+      .map((p) => ({ ...p, fullName: p.full_name })),
+  );
   // Pending invitations are not accounts yet, so they only list under
-  // the unfiltered view.
-  const pending = statusFilter === "all" ? pendingAll : [];
+  // the unfiltered status view; search and sort still apply there.
+  const pending =
+    statusFilter === "all"
+      ? sortUsers(pendingAll.filter((i) => userMatchesSearch(i, searchQuery)))
+      : [];
   const usernameIssue =
     createMode === "username" && createIdentifier ? teamUsernameIssue(createIdentifier) : null;
   const usernameIssueMessage = usernameIssue
@@ -1597,6 +2076,53 @@ function UsersPage() {
       )}
       <div className="mt-8 flex flex-wrap items-end gap-3">
         <label className="text-sm">
+          {dc("usersSearch")}
+          <input
+            id="users-search"
+            type="search"
+            value={userSearch}
+            placeholder={dc("usersSearchPlaceholder")}
+            aria-label={dc("usersSearch")}
+            onChange={(e) => setUserSearch(e.target.value)}
+            className={inputCls + " mt-1 min-w-64"}
+            autoComplete="off"
+          />
+        </label>
+        {userSearch && (
+          <Button type="button" variant="outline" onClick={() => setUserSearch("")}>
+            {dc("usersSearchClear")}
+          </Button>
+        )}
+        <label className="text-sm">
+          {dc("usersSort")}
+          <select
+            id="users-sort"
+            value={userSortField}
+            aria-label={dc("usersSort")}
+            onChange={(e) => setUserSortField(e.target.value as UsersSortField)}
+            className={inputCls + " mt-1 min-w-44"}
+          >
+            <option value="name">{dc("usersSortName")}</option>
+            <option value="email">{dc("usersSortEmail")}</option>
+            <option value="status">{dc("usersSortStatus")}</option>
+            <option value="role">{dc("usersSortRole")}</option>
+            <option value="created">{dc("usersSortCreated")}</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          {dc("usersSortDirection")}
+          <select
+            id="users-sort-direction"
+            value={userSortDirection}
+            aria-label={dc("usersSortDirection")}
+            onChange={(e) => setUserSortDirection(e.target.value as UsersSortDirection)}
+            className={inputCls + " mt-1 min-w-40"}
+          >
+            <option value="asc">{dc("usersSortAscending")}</option>
+            <option value="desc">{dc("usersSortDescending")}</option>
+          </select>
+        </label>
+        <label className="text-sm">
           {dc("accountStatus")}
           <select
             id="account-status-filter"
@@ -1617,11 +2143,11 @@ function UsersPage() {
             )}
           </select>
         </label>
-        <p className="pb-2 text-sm text-muted-foreground" role="status">
-          {team.length + guests.length + pending.length}
+        <p className="pb-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+          {dc("usersResultsLabel")}: {team.length + guests.length + pending.length}
         </p>
       </div>
-      {pending.length > 0 && (
+      {pendingAll.length > 0 && statusFilter === "all" && (
         <section className="mt-8">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
@@ -1657,6 +2183,11 @@ function UsersPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {pending.length === 0 && (
+            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+              {dc("usersSearchNoResults")}
+            </p>
           )}
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card">
             {pending.map((i) => (
@@ -1922,7 +2453,7 @@ function UsersPage() {
         </div>
         {!q.isLoading && team.length === 0 && (
           <p className="mt-4 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            {dc("noAccountsForStatus")}
+            {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
           </p>
         )}
         {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
@@ -1998,18 +2529,157 @@ function UsersPage() {
               onChange={(e) => setProfileForm((form) => ({ ...form, bio: e.target.value }))}
             />
           </label>
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" disabled={busy}>
+          <div className="grid gap-3 rounded-md border border-border p-4 sm:col-span-2 sm:grid-cols-2">
+            <h3 className="text-base font-semibold sm:col-span-2">{dc("emailChangeTitle")}</h3>
+            {editingProfile.email && (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                {dc("currentEmail")}: <span dir="ltr">{editingProfile.email}</span>
+              </p>
+            )}
+            <label className="text-sm">
+              {dc("newEmail")}
+              <input
+                id="profile-new-email"
+                type="email"
+                maxLength={254}
+                value={newEmail}
+                aria-invalid={errors["newEmail"] ? true : undefined}
+                aria-describedby={`profile-new-email-hint${errors["newEmail"] ? " profile-new-email-error" : ""}`}
+                onChange={(e) => {
+                  setNewEmail(e.target.value);
+                  setEmailChangeResult(null);
+                  setErrors((prev) => clearFieldErrors(prev, ["newEmail"]));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void requestEmailChange();
+                  }
+                }}
+                className={inputCls + " mt-1"}
+                autoComplete="off"
+                dir="ltr"
+              />
+              <span
+                id="profile-new-email-hint"
+                className="mt-1 block text-xs text-muted-foreground"
+              >
+                {dc("newEmailHint")}
+              </span>
+              <FieldError id="profile-new-email-error" message={errors["newEmail"]} />
+            </label>
+            {showReauthPassword && (
+              <label className="text-sm">
+                {dc("passwordConfirm")}
+                <input
+                  id="profile-email-reauth-password"
+                  type="password"
+                  maxLength={128}
+                  value={emailChangePassword}
+                  aria-invalid={errors["emailChangePassword"] ? true : undefined}
+                  aria-describedby={
+                    errors["emailChangePassword"] ? "profile-email-reauth-error" : undefined
+                  }
+                  onChange={(e) => {
+                    setEmailChangePassword(e.target.value);
+                    setErrors((prev) => clearFieldErrors(prev, ["emailChangePassword"]));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void requestEmailChange();
+                    }
+                  }}
+                  className={inputCls + " mt-1"}
+                  autoComplete="current-password"
+                />
+                <FieldError
+                  id="profile-email-reauth-error"
+                  message={errors["emailChangePassword"]}
+                />
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !newEmailValid || newEmailSameAsCurrent}
+                onClick={() =>
+                  void startGoogleReauth({
+                    kind: "email_change",
+                    userId: editingProfile.id,
+                    email: newEmailNormalized,
+                    profileForm,
+                  })
+                }
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+              <Button
+                type="button"
+                disabled={
+                  busy ||
+                  !newEmailValid ||
+                  newEmailSameAsCurrent ||
+                  (!boundGoogleGrant("change_email", editingProfile.id) &&
+                    (!showReauthPassword || !emailChangePassword))
+                }
+                onClick={() => void requestEmailChange()}
+              >
+                <Send /> {dc("requestEmailChange")}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                {boundGoogleGrant("change_email", editingProfile.id)
+                  ? dc("googleConfirmed")
+                  : dc("googleConfirmHint")}
+              </p>
+            </div>
+            {emailChangeReauthExpired && (
+              <p role="alert" className="text-sm text-destructive sm:col-span-2">
+                {dc("googleReauthExpiredGeneric")}
+              </p>
+            )}
+            {emailChangeResult && (
+              <p
+                role="status"
+                className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
+              >
+                {dc("emailChangePending")} <span dir="ltr">{emailChangeResult.pendingEmail}</span>
+                {" · "}
+                {dc("emailChangeExpires")}{" "}
+                {Number.isNaN(Date.parse(emailChangeResult.expiresAt))
+                  ? emailChangeResult.expiresAt
+                  : new Date(emailChangeResult.expiresAt).toLocaleString(lang)}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <Button
+              type="submit"
+              disabled={busy || !profileDirty}
+              aria-describedby={!profileDirty ? "profile-no-changes" : undefined}
+            >
               {dc("saveProfile")}
             </Button>
             <Button
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => setEditingProfile(null)}
+              onClick={() => {
+                setEditingProfile(null);
+                setNewEmail("");
+                setEmailChangePassword("");
+                setEmailChangeResult(null);
+                if (boundGoogleGrant("change_email", editingProfile.id)) setGoogleGrant(null);
+              }}
             >
               {dc("cancel")}
             </Button>
+            {!profileDirty && (
+              <p id="profile-no-changes" className="text-xs text-muted-foreground">
+                {dc("profileNoChanges")}
+              </p>
+            )}
           </div>
         </form>
       )}
@@ -2018,7 +2688,13 @@ function UsersPage() {
           <h2 className="text-lg font-semibold">{dc("guests")}</h2>
           {data && guests.length === 0 ? (
             <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-              {dc(statusFilter === "all" ? "noGuests" : "noAccountsForStatus")}
+              {dc(
+                searchQuery
+                  ? "usersSearchNoResults"
+                  : statusFilter === "all"
+                    ? "noGuests"
+                    : "noAccountsForStatus",
+              )}
             </p>
           ) : (
             <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
