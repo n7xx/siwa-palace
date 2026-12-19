@@ -7,6 +7,7 @@ import {
   apiStartGoogleReauth,
   apiUpdateTeamProfile,
 } from "@/lib/api/contracts";
+import { reauthPasswordFieldVisible } from "@/lib/reauth-methods";
 
 const usersPage = readFileSync("src/routes/_authenticated/admin.users.tsx", "utf8");
 const adminLayout = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
@@ -73,6 +74,16 @@ describe("Google reauth and team profiles", () => {
       bio: "Bio",
     });
     expect(updated.avatarDisplayUrl).toContain("/download?");
+  });
+
+  it("hides the password field only for Google-only admins", () => {
+    expect(reauthPasswordFieldVisible(["google"])).toBe(false);
+    expect(reauthPasswordFieldVisible(["credential"])).toBe(true);
+    expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(true);
+    expect(reauthPasswordFieldVisible(undefined)).toBe(true);
+    expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
+    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(2);
+    expect(usersPage).toContain("(!googleGrant && !showReauthPassword)");
   });
 
   it("offers Google confirmation and profile editing in the dashboard", () => {
