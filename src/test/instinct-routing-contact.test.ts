@@ -52,6 +52,12 @@ describe("Instinct #9 direct routing", () => {
     expect(body).not.toBe("Not found");
   });
 
+  it("never returns a raw 404 body, including source-map probes", () => {
+    const server = readFileSync("src/server.ts", "utf8");
+    expect(server).not.toContain('new Response("Not found"');
+    expect(server).toContain("renderErrorPage(404)");
+  });
+
   it("preserves styled 404s, API 404s and HEAD semantics", async () => {
     const styled = new Response(renderErrorPage(404), {
       status: 404,

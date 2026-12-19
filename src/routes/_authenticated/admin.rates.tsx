@@ -653,8 +653,11 @@ function PlanModal({
   const averageRateMinor = otherRates.length
     ? otherRates.reduce((a, b) => a + b, 0) / otherRates.length
     : 0;
-  const isUnusuallyHigh =
-    averageRateMinor > 0 && Number.isFinite(base) && base * 100 > averageRateMinor * 10;
+  const highestCandidateMinor = Math.max(
+    Number.isFinite(base) ? base * 100 : 0,
+    ...parsedSeasons.map((x) => x.nightlyRateMinor).filter(Number.isFinite),
+  );
+  const isUnusuallyHigh = averageRateMinor > 0 && highestCandidateMinor > averageRateMinor * 10;
   const dirty = !formValuesEqual(
     { p, usd, seasons },
     {
@@ -895,16 +898,22 @@ function PlanModal({
                   dir="ltr"
                   className={inputCls + " text-left tabular-nums"}
                   value={x.usd}
-                  onChange={(e) =>
-                    setSeasons(seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)))
-                  }
+                  onChange={(e) => {
+                    setConfirmHighRate(false);
+                    setSeasons(
+                      seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
+                    );
+                  }}
                 />
               </label>
               <Button
                 variant="ghost"
                 className={btnOutline}
                 aria-label={o("remove")}
-                onClick={() => setSeasons(seasons.filter((_, j) => j !== i))}
+                onClick={() => {
+                  setConfirmHighRate(false);
+                  setSeasons(seasons.filter((_, j) => j !== i));
+                }}
               >
                 {o("remove")}
               </Button>
@@ -915,7 +924,10 @@ function PlanModal({
             variant="ghost"
             className={btnOutline + " mt-3"}
             disabled={seasons.length >= 50}
-            onClick={() => setSeasons([...seasons, { start: "", end: "", usd: "" }])}
+            onClick={() => {
+              setConfirmHighRate(false);
+              setSeasons([...seasons, { start: "", end: "", usd: "" }]);
+            }}
           >
             {o("addSeason")}
           </Button>
@@ -923,7 +935,7 @@ function PlanModal({
         {confirmHighRate && isUnusuallyHigh && (
           <p role="alert" className="rounded-lg bg-copper/15 px-3 py-2 text-sm text-foreground">
             {dc("rateTooHighConfirm")
-              .replace("{price}", `$${formatNumber(lang, base)}`)
+              .replace("{price}", `$${formatNumber(lang, highestCandidateMinor / 100)}`)
               .replace("{average}", `$${formatNumber(lang, Math.round(averageRateMinor / 100))}`)}
           </p>
         )}

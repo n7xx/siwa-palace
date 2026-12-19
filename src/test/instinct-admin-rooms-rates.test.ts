@@ -31,6 +31,9 @@ describe("instinct batch 5 admin rooms/rates", () => {
     expect(rates()).toContain("averageRateMinor * 10");
     expect(rates()).toContain('dc("rateTooHighConfirm")');
     expect(rooms()).toContain("editing.baseRateUSD > 100_000");
+    // Seasonal nightly rates get the same 10x-average confirmation.
+    expect(rates()).toContain("highestCandidateMinor");
+    expect(rates()).toContain("...parsedSeasons.map((x) => x.nightlyRateMinor)");
   });
 
   it("#29 hides hex identifiers and labels delete/remove actions with words", () => {
