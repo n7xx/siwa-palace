@@ -26,6 +26,7 @@ describe("Instinct #74-#78 residual fixes", () => {
       "src/routes/rooms.index.tsx",
       "src/routes/about.tsx",
       "src/routes/contact.tsx",
+      "src/routes/destination.tsx",
     ]) {
       expect(read(page)).toContain("illustrative-strip");
       expect(read(page)).not.toContain("bg-secondary px-5 py-3");
