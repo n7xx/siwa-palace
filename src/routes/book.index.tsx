@@ -484,7 +484,7 @@ function BookPage() {
                 {bc("bk.results.title")} · {bookingCount(lang, nights, "bk.results.nights")}
               </h2>
               {showFilters && (
-                <div className="flex flex-wrap items-end gap-3">
+                <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     {bc("bk.results.category")}
                     <select
@@ -500,8 +500,10 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs leading-snug text-muted-foreground">
-                    <span className="whitespace-normal">{bc("bk.results.maxPrice")}</span>
+                  <label className="flex min-w-0 max-w-full flex-1 flex-col gap-1 text-xs leading-snug text-muted-foreground sm:flex-none">
+                    <span className="whitespace-normal">
+                      {bc("bk.results.maxPrice")} ({currency})
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -510,7 +512,7 @@ function BookPage() {
                       placeholder={currency}
                       value={maxPrice || ""}
                       onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className={field + " !mt-0 w-48 min-w-40 max-w-full"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48"}
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">

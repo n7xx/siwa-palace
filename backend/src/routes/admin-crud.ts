@@ -138,7 +138,10 @@ const ratePlanSchema = z
     archived: z.boolean().default(false),
   })
   .strict()
-  .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
+  .refine((value) => value.maxNights >= value.minNights, {
+    message: "maxNights must be >= minNights",
+    path: ["maxNights"],
+  })
   .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
   .refine((value) => !value.archived || !value.active, "archived plan cannot be active");
 // Deposit percent has one source: the room category (Room deposit in
