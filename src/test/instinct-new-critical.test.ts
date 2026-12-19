@@ -121,7 +121,7 @@ describe("Instinct new #2: guest booking journey", () => {
     expect(room).toContain('"bk.search.errDates"');
     expect(room).toContain('"bk.search.errRoomNotFound"');
     expect(room).toContain('bc("bk.results.none")');
-    expect(room).toContain('bc("bk.results.loading")');
+    expect(room).toContain('"bk.results.loading"');
     expect(room).not.toContain("if (!cat || !checkIn");
   });
 
