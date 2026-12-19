@@ -45,7 +45,13 @@ function AuthPage() {
   const role = useStaffRole();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user?.emailVerified && !role.loading) {
+    if (
+      !loading &&
+      user &&
+      !user.mustChangePassword &&
+      (user.emailVerified || role.isStaff) &&
+      !role.loading
+    ) {
       sessionStorage.removeItem(AUTH_RETURN_KEY);
       void navigate({ href: postSignInPath(next, role.isStaff), replace: true });
     }

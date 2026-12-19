@@ -24,6 +24,8 @@ import {
   apiRevokeRole,
   apiListTeamProfiles,
   apiUpdateTeamProfile,
+  apiCreateTeamUser,
+  apiResetTeamPassword,
   apiUploadStorageObject,
   apiStartGoogleReauth,
   apiCompleteGoogleReauth,
@@ -60,7 +62,10 @@ type Role = "admin" | "staff";
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
   | { challenge: string; kind: "delete"; userId: string; email: string }
-  | { challenge: string; kind: "revoke"; userId: string; role: Role };
+  | { challenge: string; kind: "revoke"; userId: string; role: Role }
+  | { challenge: string; kind: "create" }
+  | { challenge: string; kind: "reset"; userId: string; identifier: string };
+const CREATE_DRAFT_KEY = "siwa-create-team-user-draft";
 
 function UsersPage() {
   const { lang } = useI18n();
@@ -105,6 +110,20 @@ function UsersPage() {
     bio: "",
   });
   const [avatarPreview, setAvatarPreview] = useState("");
+  const [createMode, setCreateMode] = useState<"username" | "email">("username");
+  const [createName, setCreateName] = useState("");
+  const [createIdentifier, setCreateIdentifier] = useState("");
+  const [createRole, setCreateRole] = useState<Role>("staff");
+  const [createPassword, setCreatePassword] = useState("");
+  const [createMustChange, setCreateMustChange] = useState(true);
+  const [createJobTitle, setCreateJobTitle] = useState("");
+  const [createDepartment, setCreateDepartment] = useState("");
+  const [createReauthPassword, setCreateReauthPassword] = useState("");
+  const [pendingReset, setPendingReset] = useState<{ userId: string; identifier: string } | null>(
+    null,
+  );
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetMustChange, setResetMustChange] = useState(true);
   const gc = useGuestCopy();
 
   const q = useQuery({
@@ -158,7 +177,8 @@ function UsersPage() {
     void (async () => {
       try {
         const action = JSON.parse(raw) as GoogleReauthAction;
-        if (!action.challenge || !action.userId) throw new Error("invalid_google_reauth");
+        if (!action.challenge || (action.kind !== "create" && !action.userId))
+          throw new Error("invalid_google_reauth");
         const grant = await apiCompleteGoogleReauth(action.challenge);
         if (cancelled) return;
         sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
@@ -167,8 +187,35 @@ function UsersPage() {
         if (action.kind === "delete") {
           setPendingDelete({ userId: action.userId, email: action.email });
           setDeleteConfirm(action.email);
-        } else {
+        } else if (action.kind === "revoke") {
           setPendingRevoke({ userId: action.userId, role: action.role });
+        } else if (action.kind === "reset") {
+          setPendingReset({ userId: action.userId, identifier: action.identifier });
+        } else {
+          // Restore the non-secret create draft; the temporary password
+          // was never stored and must be typed again after Google.
+          try {
+            const draft = JSON.parse(sessionStorage.getItem(CREATE_DRAFT_KEY) ?? "{}") as {
+              mode?: "username" | "email";
+              name?: string;
+              identifier?: string;
+              role?: Role;
+              mustChange?: boolean;
+              jobTitle?: string;
+              department?: string;
+            };
+            if (draft.mode) setCreateMode(draft.mode);
+            if (draft.name) setCreateName(draft.name);
+            if (draft.identifier) setCreateIdentifier(draft.identifier);
+            if (draft.role) setCreateRole(draft.role);
+            if (typeof draft.mustChange === "boolean") setCreateMustChange(draft.mustChange);
+            if (draft.jobTitle) setCreateJobTitle(draft.jobTitle);
+            if (draft.department) setCreateDepartment(draft.department);
+          } catch {
+            /* a malformed draft simply starts blank */
+          }
+          sessionStorage.removeItem(CREATE_DRAFT_KEY);
+          document.getElementById("create-team-password")?.focus();
         }
         toast.success(dc("googleConfirmed"));
       } catch (error) {
@@ -311,8 +358,24 @@ function UsersPage() {
   const startGoogleReauth = async (
     action:
       | { kind: "delete"; userId: string; email: string }
-      | { kind: "revoke"; userId: string; role: Role },
+      | { kind: "revoke"; userId: string; role: Role }
+      | { kind: "create" }
+      | { kind: "reset"; userId: string; identifier: string },
   ) => {
+    if (action.kind === "create") {
+      sessionStorage.setItem(
+        CREATE_DRAFT_KEY,
+        JSON.stringify({
+          mode: createMode,
+          name: createName,
+          identifier: createIdentifier,
+          role: createRole,
+          mustChange: createMustChange,
+          jobTitle: createJobTitle,
+          department: createDepartment,
+        }),
+      );
+    }
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -326,6 +389,83 @@ function UsersPage() {
     } catch (error) {
       sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
       showSaveErrorToast(error, lang, { context: "delete-user" });
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const createTeamUser = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busyRef.current) return;
+    const identifier = createIdentifier.trim().toLowerCase();
+    const identifierOk =
+      createMode === "email"
+        ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)
+        : /^[a-z][a-z0-9._-]{2,31}$/.test(identifier);
+    if (!createName.trim() || !identifierOk || createPassword.length < 12) {
+      setErrors((prev) => ({
+        ...prev,
+        create: dc("createTeamUserHint"),
+      }));
+      return;
+    }
+    if (!googleGrant && !createReauthPassword) {
+      setErrors((prev) => ({ ...prev, create: dc("passwordConfirm") }));
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant = googleGrant || (await apiReauth(createReauthPassword, "admin"));
+      await apiCreateTeamUser(
+        {
+          name: createName.trim(),
+          role: createRole,
+          ...(createMode === "username" ? { username: identifier } : { email: identifier }),
+          password: createPassword,
+          mustChangePassword: createMustChange,
+          jobTitle: createJobTitle.trim(),
+          department: createDepartment.trim(),
+        },
+        grant,
+      );
+      setCreateName("");
+      setCreateIdentifier("");
+      setCreatePassword("");
+      setCreateReauthPassword("");
+      setCreateJobTitle("");
+      setCreateDepartment("");
+      setGoogleGrant("");
+      setErrors((prev) => ({ ...prev, create: "" }));
+      toast.success(dc("userCreated"));
+      await refresh();
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, { context: "users" });
+      setErrors((prev) => ({ ...prev, create: info.message, ...info.fieldErrors }));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const confirmResetPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingReset || busyRef.current) return;
+    if (resetPassword.length < 12 || (!googleGrant && !reauthPassword)) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+      await apiResetTeamPassword(pendingReset.userId, resetPassword, resetMustChange, grant);
+      setPendingReset(null);
+      setResetPassword("");
+      setReauthPassword("");
+      setGoogleGrant("");
+      toast.success(dc("passwordResetDone"));
+      await refresh();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "users" });
+    } finally {
       busyRef.current = false;
       setBusy(false);
     }
@@ -437,6 +577,155 @@ function UsersPage() {
   return (
     <div className="max-w-6xl">
       <h1 className="font-display text-3xl font-semibold">{dc("users")}</h1>
+      {role.isAdmin && (
+        <form
+          onSubmit={createTeamUser}
+          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+        >
+          <h2 className="text-lg font-semibold sm:col-span-2">{dc("createTeamUser")}</h2>
+          <p className="text-xs text-muted-foreground sm:col-span-2">{dc("createTeamUserHint")}</p>
+          <div
+            className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 sm:col-span-2"
+            role="group"
+          >
+            {(["username", "email"] as const).map((mode) => (
+              <Button
+                key={mode}
+                type="button"
+                aria-pressed={createMode === mode}
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setCreateMode(mode)}
+                className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${createMode === mode ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
+              >
+                {dc(mode === "username" ? "usernameLogin" : "emailLogin")}
+              </Button>
+            ))}
+          </div>
+          <label className="text-sm">
+            {dc("fullName")}
+            <input
+              id="create-team-name"
+              required
+              maxLength={120}
+              value={createName}
+              onChange={(e) => setCreateName(e.target.value)}
+              className={inputCls + " mt-1"}
+              autoComplete="off"
+            />
+          </label>
+          <label className="text-sm">
+            {dc(createMode === "username" ? "username" : "saveFieldEmail")}
+            <input
+              id="create-team-identifier"
+              required
+              type={createMode === "email" ? "email" : "text"}
+              maxLength={createMode === "email" ? 254 : 32}
+              value={createIdentifier}
+              aria-invalid={errors["username"] || errors["email"] ? true : undefined}
+              onChange={(e) => setCreateIdentifier(e.target.value)}
+              className={inputCls + " mt-1"}
+              autoComplete="off"
+              dir="ltr"
+            />
+            {createMode === "username" && (
+              <span className="mt-1 block text-xs text-muted-foreground">{dc("usernameHint")}</span>
+            )}
+            <FieldError
+              id="create-team-identifier-error"
+              message={errors["username"] || errors["email"]}
+            />
+          </label>
+          <label className="text-sm">
+            {dc("role")}
+            <select
+              value={createRole}
+              onChange={(e) => setCreateRole(e.target.value as Role)}
+              className={inputCls + " mt-1"}
+            >
+              <option value="staff">{dc("staff")}</option>
+              <option value="admin">{dc("admin")}</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            {dc("temporaryPassword")}
+            <input
+              id="create-team-password"
+              type="password"
+              required
+              minLength={12}
+              maxLength={128}
+              value={createPassword}
+              aria-invalid={errors["password"] ? true : undefined}
+              onChange={(e) => setCreatePassword(e.target.value)}
+              className={inputCls + " mt-1"}
+              autoComplete="new-password"
+            />
+            <FieldError id="create-team-password-error" message={errors["password"]} />
+          </label>
+          <label className="text-sm">
+            {dc("jobTitle")}
+            <input
+              maxLength={120}
+              value={createJobTitle}
+              onChange={(e) => setCreateJobTitle(e.target.value)}
+              className={inputCls + " mt-1"}
+            />
+          </label>
+          <label className="text-sm">
+            {dc("department")}
+            <input
+              maxLength={120}
+              value={createDepartment}
+              onChange={(e) => setCreateDepartment(e.target.value)}
+              className={inputCls + " mt-1"}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={createMustChange}
+              onChange={(e) => setCreateMustChange(e.target.checked)}
+            />
+            {dc("mustChangePassword")}
+          </label>
+          {showReauthPassword && (
+            <label className="text-sm">
+              {dc("passwordConfirm")}
+              <input
+                type="password"
+                required={!googleGrant}
+                maxLength={128}
+                value={createReauthPassword}
+                onChange={(e) => setCreateReauthPassword(e.target.value)}
+                className={inputCls + " mt-1"}
+                autoComplete="current-password"
+              />
+            </label>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void startGoogleReauth({ kind: "create" })}
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
+            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+              <UserPlus /> {dc("createUser")}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+          </p>
+          {errors["create"] && (
+            <p role="alert" className="text-sm text-destructive sm:col-span-2">
+              {errors["create"]}
+            </p>
+          )}
+        </form>
+      )}
       {role.isAdmin && (
         <form
           onSubmit={invite}
@@ -645,6 +934,85 @@ function UsersPage() {
           </div>
         </form>
       )}
+      {pendingReset && (
+        <form
+          onSubmit={confirmResetPassword}
+          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+        >
+          <h2 className="text-lg font-semibold sm:col-span-2">
+            {dc("resetPassword")}: <span dir="ltr">{pendingReset.identifier}</span>
+          </h2>
+          <label className="text-sm">
+            {dc("temporaryPassword")}
+            <input
+              type="password"
+              required
+              minLength={12}
+              maxLength={128}
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              className={inputCls + " mt-1"}
+              autoComplete="new-password"
+            />
+          </label>
+          {showReauthPassword && (
+            <label className="text-sm">
+              {dc("passwordConfirm")}
+              <input
+                type="password"
+                required={!googleGrant}
+                maxLength={128}
+                value={reauthPassword}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                className={inputCls + " mt-1"}
+                autoComplete="current-password"
+              />
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={resetMustChange}
+              onChange={(e) => setResetMustChange(e.target.checked)}
+            />
+            {dc("mustChangePassword")}
+          </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void startGoogleReauth({
+                  kind: "reset",
+                  userId: pendingReset.userId,
+                  identifier: pendingReset.identifier,
+                })
+              }
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
+            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+              {dc("resetPassword")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setPendingReset(null);
+                setResetPassword("");
+                setGoogleGrant("");
+              }}
+            >
+              {dc("cancel")}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+          </p>
+        </form>
+      )}
       {pending.length > 0 && (
         <section className="mt-8">
           <div className="flex flex-wrap items-center gap-3">
@@ -745,7 +1113,7 @@ function UsersPage() {
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate font-semibold">{displayName}</h3>
                     <p className="truncate text-sm text-muted-foreground" dir="ltr">
-                      {profile.email}
+                      {profile.username ? `@${profile.username}` : profile.email}
                     </p>
                     <p className="mt-1 text-sm">
                       {[profile.jobTitle, profile.department].filter(Boolean).join(" · ") || "—"}
@@ -802,7 +1170,12 @@ function UsersPage() {
                     <dt className="text-xs text-muted-foreground">{dc("signInMethods")}</dt>
                     <dd>
                       {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
-                      {profile.emailVerified ? dc("emailVerified") : dc("emailNotVerified")}
+                      {profile.credentialKind === "username"
+                        ? dc("usernameLogin")
+                        : profile.emailVerified
+                          ? dc("emailVerified")
+                          : dc("emailNotVerified")}
+                      {profile.mustChangePassword ? ` · ${dc("mustChangePasswordPending")}` : ""}
                     </dd>
                   </div>
                 </dl>
@@ -818,6 +1191,24 @@ function UsersPage() {
                       <Pencil /> {dc("editProfile")}
                     </Button>
                   )}
+                  {role.isAdmin && profile.credentialKind && profile.id !== role.userId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setPendingReset({
+                          userId: profile.id,
+                          identifier: profile.username ?? profile.email,
+                        });
+                        setResetPassword("");
+                        setGoogleGrant("");
+                      }}
+                    >
+                      {dc("resetPassword")}
+                    </Button>
+                  )}
                   {role.isAdmin && profile.id !== role.userId && (
                     <Button
                       type="button"
@@ -826,7 +1217,10 @@ function UsersPage() {
                       className="text-destructive"
                       disabled={busy}
                       onClick={() => {
-                        setPendingDelete({ userId: profile.id, email: profile.email });
+                        setPendingDelete({
+                          userId: profile.id,
+                          email: profile.username ?? profile.email,
+                        });
                         setDeleteConfirm("");
                         setGoogleGrant("");
                       }}
@@ -890,6 +1284,7 @@ function UsersPage() {
               <input
                 className={inputCls + " mt-1"}
                 maxLength={maxLength}
+                disabled={!role.isAdmin && (field === "jobTitle" || field === "department")}
                 value={profileForm[field]}
                 onChange={(e) => {
                   setProfileForm((form) => ({ ...form, [field]: e.target.value }));

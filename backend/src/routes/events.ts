@@ -34,7 +34,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
     }
     const identity = await currentIdentity(ctx.auth, ctx.pool, req);
     if (!identity) return deny(reply, 401, "unauthenticated");
-    if (!identity.emailVerified) return deny(reply, 403, "email_unverified");
+    if (identity.mustChangePassword) return deny(reply, 403, "password_change_required");
+    if (!identity.dashboardVerified) return deny(reply, 403, "email_unverified");
     const isAdmin = identity.roles.includes("admin");
     if (!isAdmin && !identity.roles.includes("staff")) {
       return deny(reply, 403, "staff_required");
@@ -48,7 +49,13 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
         clientKey: clientIp(req),
         revalidate: async () => {
           const fresh = await currentIdentity(ctx.auth, ctx.pool, req);
-          if (!fresh || fresh.userId !== identity.userId || !fresh.emailVerified) return false;
+          if (
+            !fresh ||
+            fresh.userId !== identity.userId ||
+            fresh.mustChangePassword ||
+            !fresh.dashboardVerified
+          )
+            return false;
           return isAdmin
             ? fresh.roles.includes("admin")
             : fresh.roles.includes("staff") || fresh.roles.includes("admin");

@@ -23,11 +23,14 @@ import { Button } from "@/components/ui/button";
 import { SocialProviderLogo } from "@/components/SocialProviderLogo";
 import { appleSignInEnabled, independentApiEnabled } from "@/lib/api/config";
 import {
+  apiChangePassword,
   apiRequestPasswordReset,
   apiSendVerificationEmail,
   apiSignInEmail,
+  apiSignInTeam,
   apiSignUpEmail,
   apiSocialSignInUrl,
+  fetchApiMe,
 } from "@/lib/api/contracts";
 import { useGuestAuth } from "@/lib/auth-context";
 import { canonicalSocialSignInRedirect } from "@/lib/canonical-host";
@@ -41,7 +44,7 @@ export function AuthForm({
 }) {
   const ac = useGuestCopy();
   const navigate = useNavigate();
-  const { refreshIdentity } = useGuestAuth();
+  const { user: sessionUser, refreshIdentity } = useGuestAuth();
   const apiMode = independentApiEnabled();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [name, setName] = useState("");
@@ -56,6 +59,10 @@ export function AuthForm({
   const [sent, setSent] = useState<"confirm" | "reset" | null>(null);
   const [stagingUsername, setStagingUsername] = useState("");
   const [stagingPassword, setStagingPassword] = useState("");
+  const [mustChange, setMustChange] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
   // Build-time gate: production bundles must not ship this staging login.
   const showStagingDashboardLogin =
     import.meta.env.VITE_APP_ENV === "staging" ||
@@ -77,9 +84,14 @@ export function AuthForm({
     }
     setError("");
     const address = email.trim();
+    const identifierOk =
+      mode === "signin"
+        ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ||
+          /^[a-zA-Z][a-zA-Z0-9._-]{2,31}$/.test(address)
+        : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
     const invalid: typeof fieldErrors = {
       ...(mode === "signup" && (!name.trim() || name.trim().length > 120) ? { name: true } : {}),
-      ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? { email: true } : {}),
+      ...(!identifierOk ? { email: true } : {}),
       ...(mode !== "forgot" &&
       (!passwordSchema.safeParse(password).success ||
         (mode === "signup" && password.length < minPasswordLength(true)))
@@ -121,15 +133,27 @@ export function AuthForm({
         });
       } else {
         try {
-          const user = await apiSignInEmail(address, password);
+          const user = address.includes("@")
+            ? await apiSignInEmail(address, password)
+            : await apiSignInTeam(address, password);
           await refreshIdentity();
-          if (!user.emailVerified) {
+          const me = await fetchApiMe().catch(() => null);
+          if (me?.user.mustChangePassword || user.mustChangePassword) {
+            setCurrentPassword(password);
+            setPassword("");
+            setMustChange(true);
+            return;
+          }
+          const isStaff = (me?.roles.length ?? 0) > 0;
+          // Admin-created team accounts enter the dashboard before mailbox
+          // verification; customers still confirm their email first.
+          if (!user.emailVerified && !isStaff && !me?.user.credentialKind) {
             setSent("confirm");
             return;
           }
           sessionStorage.removeItem(AUTH_RETURN_KEY);
           await navigate({
-            href: postSignInPath(next, await fetchIsStaff(user.id)),
+            href: postSignInPath(next, isStaff || (await fetchIsStaff(user.id))),
             replace: true,
           });
         } catch {
@@ -138,6 +162,38 @@ export function AuthForm({
       }
     } catch {
       setError(ac("error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const changePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (
+      newPassword.length < minPasswordLength(true) ||
+      newPassword !== repeatPassword ||
+      newPassword === currentPassword
+    ) {
+      setError(ac("invalid"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await apiChangePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setRepeatPassword("");
+      setMustChange(false);
+      const me = await fetchApiMe().catch(() => null);
+      await refreshIdentity();
+      sessionStorage.removeItem(AUTH_RETURN_KEY);
+      await navigate({
+        href: postSignInPath(next, (me?.roles.length ?? 0) > 0),
+        replace: true,
+      });
+    } catch {
+      setError(ac("wrong"));
     } finally {
       setBusy(false);
     }
@@ -222,13 +278,15 @@ export function AuthForm({
         <p className="mb-2 text-xs font-medium text-copper">{ac("welcome")}</p>
         <h1 className="font-display text-4xl leading-tight">
           {ac(
-            sent
-              ? "checkEmail"
-              : mode === "forgot"
-                ? "reset"
-                : mode === "signup"
-                  ? "signUp"
-                  : "signIn",
+            mustChange || sessionUser?.mustChangePassword
+              ? "changePasswordTitle"
+              : sent
+                ? "checkEmail"
+                : mode === "forgot"
+                  ? "reset"
+                  : mode === "signup"
+                    ? "signUp"
+                    : "signIn",
           )}
         </h1>
       </div>
@@ -241,7 +299,7 @@ export function AuthForm({
           {ac("backendPending")}
         </p>
       )}
-      {!sent && mode !== "forgot" && (
+      {!sent && !mustChange && !sessionUser?.mustChangePassword && mode !== "forgot" && (
         <div
           className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1"
           role="group"
@@ -262,7 +320,71 @@ export function AuthForm({
           ))}
         </div>
       )}
-      {sent ? (
+      {mustChange || sessionUser?.mustChangePassword ? (
+        <form onSubmit={changePassword} className="mt-8 space-y-4" noValidate>
+          <p role="status" className="text-sm leading-relaxed text-muted-foreground">
+            {ac("changePasswordHint")}
+          </p>
+          <div>
+            <label htmlFor="auth-current-password" className="text-xs font-medium">
+              {ac("currentPassword")}
+            </label>
+            <input
+              id="auth-current-password"
+              type="password"
+              autoComplete="current-password"
+              maxLength={128}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className={`${inputClass} mt-1.5 ps-3`}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="auth-new-password" className="text-xs font-medium">
+              {ac("newPassword")}
+            </label>
+            <input
+              id="auth-new-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={minPasswordLength(true)}
+              maxLength={128}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={`${inputClass} mt-1.5 ps-3`}
+              aria-describedby="auth-new-password-hint"
+              required
+            />
+            <p id="auth-new-password-hint" className="mt-2 text-xs text-muted-foreground">
+              {ac("passwordHint12")}
+            </p>
+          </div>
+          <div>
+            <label htmlFor="auth-repeat-password" className="text-xs font-medium">
+              {ac("repeat")}
+            </label>
+            <input
+              id="auth-repeat-password"
+              type="password"
+              autoComplete="new-password"
+              maxLength={128}
+              value={repeatPassword}
+              onChange={(e) => setRepeatPassword(e.target.value)}
+              className={`${inputClass} mt-1.5 ps-3`}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            disabled={busy || offline}
+            variant="hospitality"
+            className="h-auto min-h-12 w-full whitespace-normal px-5"
+          >
+            {ac(busy ? "busy" : "savePassword")}
+          </Button>
+        </form>
+      ) : sent ? (
         <div className="mt-8 space-y-5">
           <CheckCircle2 aria-hidden className="size-10 text-primary" />
           <p role="status" className="text-sm leading-relaxed text-muted-foreground">
@@ -392,7 +514,7 @@ export function AuthForm({
             )}
             <div>
               <label htmlFor="auth-email" className="text-xs font-medium">
-                {ac("email")}
+                {ac(mode === "signin" ? "emailOrUsername" : "email")}
               </label>
               <div className="relative mt-1.5">
                 <Mail
@@ -401,8 +523,8 @@ export function AuthForm({
                 />
                 <input
                   id="auth-email"
-                  type="email"
-                  autoComplete="email"
+                  type={mode === "signin" ? "text" : "email"}
+                  autoComplete={mode === "signin" ? "username" : "email"}
                   maxLength={254}
                   value={email}
                   onChange={(e) => {

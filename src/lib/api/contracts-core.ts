@@ -16,6 +16,9 @@ export interface ApiUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  username?: string | null;
+  credentialKind?: "username" | "email" | null;
+  mustChangePassword?: boolean;
 }
 
 export interface ApiProfile {
@@ -93,6 +96,11 @@ export function parseApiMe(value: unknown): ApiMe | null {
       id: requireApiString(user, "id"),
       email: requireApiString(user, "email"),
       emailVerified: user["emailVerified"] === true,
+      ...(typeof user["username"] === "string" ? { username: user["username"] } : {}),
+      ...(user["credentialKind"] === "username" || user["credentialKind"] === "email"
+        ? { credentialKind: user["credentialKind"] }
+        : {}),
+      ...(user["mustChangePassword"] === true ? { mustChangePassword: true } : {}),
     },
     roles,
     providers,

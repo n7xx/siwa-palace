@@ -81,6 +81,8 @@ const ACTIVITY_KEYS: Record<string, DashboardKey> = {
   "invitation.rejected": "activityInvitationRejected",
   "role.revoked": "activityRoleRevoked",
   "admin.delete_user": "activityUserDeleted",
+  "team_user.created": "activityTeamUserCreated",
+  "team_user.password_reset": "activityTeamPasswordReset",
   "admin.revoke_user_sessions": "activityUserSessionsRevoked",
   "security.revoke_all_sessions": "activityAllSessionsRevoked",
   "bootstrap.claimed": "activityAdminClaimed",

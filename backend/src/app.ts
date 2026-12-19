@@ -33,6 +33,7 @@ import { registerPublicRoutes } from "./routes/public.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
 import { registerSupportChatRoutes } from "./routes/support-chat.js";
+import { registerTeamCredentialRoutes } from "./routes/team-credentials.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
 
 export interface BuildAppOptions {
@@ -349,6 +350,24 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
       if (!AUTH_ROUTES.has(`${req.method} ${pathname}`)) {
         return deny(reply, 404, "not_found");
       }
+      // Reserved .invalid addresses are internal team identifiers only.
+      // Public sign-up must never squat one, and mail-bearing flows must
+      // never try to deliver to one.
+      if (
+        pathname === "/api/auth/sign-up/email" ||
+        pathname === "/api/auth/request-password-reset" ||
+        pathname === "/api/auth/send-verification-email"
+      ) {
+        const email =
+          req.body && typeof req.body === "object"
+            ? String((req.body as { email?: unknown }).email ?? "")
+            : "";
+        if (email.trim().toLowerCase().endsWith(".invalid")) {
+          return pathname === "/api/auth/sign-up/email"
+            ? deny(reply, 400, "invalid_email")
+            : reply.code(200).send({ status: true });
+        }
+      }
       const headers = fromNodeHeaders(req.headers);
       for (const name of [
         "x-forwarded-for",
@@ -417,6 +436,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerAdminCrudRoutes(app, ctx);
   registerStorageRoutes(app, ctx);
   registerSupportChatRoutes(app, ctx);
+  registerTeamCredentialRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerWebhookRoutes(app, { ...ctx, emailOutbox });
   registerOpsRoutes(app, {

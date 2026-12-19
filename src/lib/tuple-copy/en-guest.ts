@@ -13,6 +13,11 @@ export const guestData = {
   password: "Password",
   passwordHint: "At least 8 characters",
   passwordHint12: "At least 12 characters",
+  emailOrUsername: "Email or username",
+  currentPassword: "Current password",
+  changePasswordTitle: "Choose your own password",
+  changePasswordHint:
+    "This account was created with a temporary password. Set your own password to continue to the dashboard.",
   showPassword: "Show password",
   hidePassword: "Hide password",
   forgot: "Forgot your password?",
