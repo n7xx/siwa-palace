@@ -341,6 +341,8 @@ export function LocalizedField({
         {showAllLangs && (
           <select
             aria-label={d("moreLanguages")}
+              aria-describedby={missing.length > 0 ? `${fieldId}-missing-languages` : undefined}
+              title={missing.length > 0 ? d("translationMissingHint") : undefined}
             value={isExtraLang(edit) ? edit : ""}
             onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
             className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
@@ -357,6 +359,17 @@ export function LocalizedField({
           </select>
         )}
       </div>
+      {missing.length > 0 && (
+        <p
+          id={`${fieldId}-missing-languages`}
+          className="mb-3 flex items-start gap-1.5 text-xs leading-5 text-destructive"
+        >
+          <span className="mt-0.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold">
+            {d("translationMissing")}
+          </span>
+          <span>{d("translationMissingHint")}</span>
+        </p>
+      )}
       {multiline ? (
         <textarea rows={4} {...fieldProps} className={`${inputCls} min-h-28 resize-y leading-6`} />
       ) : (

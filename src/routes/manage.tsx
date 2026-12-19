@@ -215,7 +215,7 @@ function ManagePage() {
           <details className="mt-5 max-w-md border-t border-border pt-5">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary">
               <Info className="size-4 shrink-0 text-copper" aria-hidden />
-              {bc("bk.manage.payments")}
+              {bc("bk.manage.paymentDetails")}
             </summary>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               {rc("paymentNote")}
@@ -233,6 +233,9 @@ function ManagePage() {
           </Button>
         </aside>
         <div className="order-1 min-w-0 lg:order-none">
+          <p className="mb-5 text-sm leading-relaxed text-muted-foreground lg:hidden">
+            {bc("bk.manage.lookupShort")}
+          </p>
           <form onSubmit={(e) => void lookup(e)} className="grid gap-5 border-t border-copper pt-6">
             <div>
               <label className={label} htmlFor="m-ref">

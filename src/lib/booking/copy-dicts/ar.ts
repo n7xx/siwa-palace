@@ -116,6 +116,8 @@ export const dict: Record<string, string> = {
   "bk.manage.title": "إدارة حجزك",
   "bk.manage.lookup":
     "اكتب رقم الحجز مع الإيميل اللي استخدمته في الحجز، أو مع آخر 4 أرقام من موبايل الحجز. والرابط اللي في إيميل التأكيد بيفتح حجزك على طول.",
+  "bk.manage.lookupShort": "هتحتاج رقم الحجز والإيميل.",
+  "bk.manage.paymentDetails": "تفاصيل الدفع",
   "bk.manage.reference": "المرجع (مثال: SP-ABC123)",
   "bk.manage.email": "البريد المستخدم عند الحجز",
   "bk.manage.find": "ابحث عن الحجز",
