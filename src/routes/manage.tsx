@@ -90,6 +90,10 @@ function ManagePage() {
   const [newCheckIn, setNewCheckIn] = useState("");
   const [newCheckOut, setNewCheckOut] = useState("");
   const [preview, setPreview] = useState<ApiGuestDateChangePreview | null>(null);
+  const [checkedUnavailableDates, setCheckedUnavailableDates] = useState<{
+    checkIn: string;
+    checkOut: string;
+  } | null>(null);
   const [changeError, setChangeError] = useState("");
   const cancelRequestId = useRef<string | null>(null);
   const dateRequestId = useRef<string | null>(null);
@@ -103,6 +107,7 @@ function ManagePage() {
     setConfirmCancelOpen(false);
     setChangeOpen(false);
     setPreview(null);
+    setCheckedUnavailableDates(null);
     setChangeError("");
     cancelRequestId.current = null;
     dateRequestId.current = null;
@@ -179,19 +184,31 @@ function ManagePage() {
   const res = view?.reservation ?? null;
   const payments = view?.payments ?? [];
 
+  const isUnavailableQuoteError = (error: unknown): boolean =>
+    error instanceof ApiError &&
+    error.code !== undefined &&
+    [
+      "category_unavailable",
+      "rate_unavailable",
+      "occupancy",
+      "sold_out",
+      "room_unavailable",
+      "stay_length",
+    ].includes(error.code);
+
   const requestErrorText = (error: unknown): string => {
     if (error instanceof ApiError) {
       if (error.code === "rate_limited") return rc("rate_limited");
       if (error.code === "change_request_pending") return bc("bk.manage.requestPendingConflict");
       if (error.code === "dates_unchanged") return bc("bk.manage.datesUnchanged");
-      if (error.code === "invalid_dates" || error.code === "stay_length")
-        return bc("bk.search.errDates");
+      if (error.code === "invalid_dates") return bc("bk.search.errDates");
       if (
         error.code === "category_unavailable" ||
         error.code === "rate_unavailable" ||
         error.code === "occupancy" ||
         error.code === "sold_out" ||
-        error.code === "room_unavailable"
+        error.code === "room_unavailable" ||
+        error.code === "stay_length"
       )
         return bc("bk.manage.previewUnavailable");
       if (error.code === "already_cancelled") return bc("bk.manage.cancelled");
@@ -222,30 +239,43 @@ function ManagePage() {
     if (!newCheckIn || !newCheckOut || newCheckOut <= newCheckIn) {
       setChangeError(bc("bk.search.errDates"));
       setPreview(null);
+      setCheckedUnavailableDates(null);
       return;
     }
     if (newCheckIn < todayISO()) {
       setChangeError(bc("bk.search.errPastCheckIn"));
       setPreview(null);
+      setCheckedUnavailableDates(null);
       return;
     }
     if (nightsBetween(newCheckIn, newCheckOut) > 60) {
       setChangeError(bc("bk.search.errStayTooLong"));
       setPreview(null);
+      setCheckedUnavailableDates(null);
       return;
     }
     if (newCheckIn === res.checkIn && newCheckOut === res.checkOut) {
       setChangeError(bc("bk.manage.datesUnchanged"));
       setPreview(null);
+      setCheckedUnavailableDates(null);
       return;
     }
     setBusy(true);
     setChangeError("");
     try {
       setPreview(await apiPreviewDateChange(res.reference, proof, newCheckIn, newCheckOut));
+      setCheckedUnavailableDates(null);
       dateRequestId.current = null;
     } catch (error) {
       setPreview(null);
+      // The unavailable message promises the guest can still ask
+      // management to review these exact dates. Keep that promise by
+      // enabling send for the checked pair; editing either date clears
+      // it below and forces a fresh check.
+      setCheckedUnavailableDates(
+        isUnavailableQuoteError(error) ? { checkIn: newCheckIn, checkOut: newCheckOut } : null,
+      );
+      if (isUnavailableQuoteError(error)) dateRequestId.current = null;
       setChangeError(requestErrorText(error));
     } finally {
       setBusy(false);
@@ -254,7 +284,11 @@ function ManagePage() {
 
   const sendDateChangeRequest = async () => {
     if (!res || !proof || "phoneLast4" in proof || busy) return;
-    if (!preview || preview.checkIn !== newCheckIn || preview.checkOut !== newCheckOut) {
+    const previewMatches = preview?.checkIn === newCheckIn && preview?.checkOut === newCheckOut;
+    const unavailableCheckMatches =
+      checkedUnavailableDates?.checkIn === newCheckIn &&
+      checkedUnavailableDates?.checkOut === newCheckOut;
+    if (!previewMatches && !unavailableCheckMatches) {
       setChangeError(bc("bk.manage.previewFirst"));
       return;
     }
@@ -272,6 +306,7 @@ function ManagePage() {
       setNotice(bc(result.replay ? "bk.manage.dateChangeAlready" : "bk.manage.dateChangeReceived"));
       setChangeOpen(false);
       setPreview(null);
+      setCheckedUnavailableDates(null);
     } catch (error) {
       setChangeError(requestErrorText(error));
     } finally {
@@ -631,6 +666,7 @@ function ManagePage() {
                         onChange={(e) => {
                           setNewCheckIn(e.target.value);
                           setPreview(null);
+                          setCheckedUnavailableDates(null);
                           setChangeError("");
                         }}
                         className="public-form-field"
@@ -648,6 +684,7 @@ function ManagePage() {
                         onChange={(e) => {
                           setNewCheckOut(e.target.value);
                           setPreview(null);
+                          setCheckedUnavailableDates(null);
                           setChangeError("");
                         }}
                         className="public-form-field"
@@ -692,9 +729,11 @@ function ManagePage() {
                       variant="hospitality"
                       disabled={
                         busy ||
-                        !preview ||
-                        preview.checkIn !== newCheckIn ||
-                        preview.checkOut !== newCheckOut
+                        !(
+                          (preview?.checkIn === newCheckIn && preview?.checkOut === newCheckOut) ||
+                          (checkedUnavailableDates?.checkIn === newCheckIn &&
+                            checkedUnavailableDates?.checkOut === newCheckOut)
+                        )
                       }
                       onClick={() => void sendDateChangeRequest()}
                       className="h-auto min-h-11 whitespace-normal"
