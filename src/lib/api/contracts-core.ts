@@ -95,9 +95,12 @@ export function parseApiMe(value: unknown): ApiMe | null {
 }
 
 /** Current identity from the server session, or null when signed out. */
-export async function fetchApiMe(): Promise<ApiMe | null> {
+export async function fetchApiMe(timeoutMs: number | unknown = 8_000): Promise<ApiMe | null> {
+  // Also used directly as a React Query queryFn, which passes a context
+  // object instead of a timeout; only a numeric argument bounds the call.
+  const boundedTimeoutMs = typeof timeoutMs === "number" ? timeoutMs : 8_000;
   try {
-    return parseApiMe(await apiJson<unknown>("/me"));
+    return parseApiMe(await apiJson<unknown>("/me", { timeoutMs: boundedTimeoutMs }));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;

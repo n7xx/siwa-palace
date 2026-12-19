@@ -115,6 +115,7 @@ export async function apiSocialSignInUrl(
   return parseProviderUrl(
     await apiJson<unknown>("/auth/sign-in/social", {
       json: { provider, callbackURL, errorCallbackURL, disableRedirect: true },
+      timeoutMs: 10_000,
     }),
   );
 }

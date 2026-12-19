@@ -22,7 +22,7 @@ interface GuestAuth {
   recovering: boolean;
   signOut: () => Promise<void>;
   /** Re-read identity after a sign-in or invitation acceptance. */
-  refreshIdentity: () => Promise<GuestUser | null>;
+  refreshIdentity: (timeoutMs?: number) => Promise<GuestUser | null>;
 }
 const AuthContext = stableContext<GuestAuth | undefined>("GuestAuth", undefined);
 
@@ -71,23 +71,26 @@ export function GuestAuthProvider({
     [queryClient],
   );
 
-  const refreshIdentity = useCallback(async (): Promise<GuestUser | null> => {
-    const run = ++generationRef.current;
-    if (apiMode) {
-      try {
-        const me = await fetchApiMe();
-        if (run !== generationRef.current) return userRef.current;
-        return applyIdentity(me?.user ?? null, me?.roles ?? []);
-      } catch {
-        // Backend unreachable: keep the last known identity rather than
-        // signing the user out locally; protected routes re-check.
-        if (run === generationRef.current) setLoading(false);
-        return userRef.current;
+  const refreshIdentity = useCallback(
+    async (timeoutMs?: number): Promise<GuestUser | null> => {
+      const run = ++generationRef.current;
+      if (apiMode) {
+        try {
+          const me = await fetchApiMe(timeoutMs);
+          if (run !== generationRef.current) return userRef.current;
+          return applyIdentity(me?.user ?? null, me?.roles ?? []);
+        } catch {
+          // Backend unreachable: keep the last known identity rather than
+          // signing the user out locally; protected routes re-check.
+          if (run === generationRef.current) setLoading(false);
+          return userRef.current;
+        }
       }
-    }
-    if (run === generationRef.current) applyIdentity(null, []);
-    return null;
-  }, [apiMode, applyIdentity]);
+      if (run === generationRef.current) applyIdentity(null, []);
+      return null;
+    },
+    [apiMode, applyIdentity],
+  );
 
   useEffect(() => {
     if (apiMode) {

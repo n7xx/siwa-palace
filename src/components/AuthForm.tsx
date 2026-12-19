@@ -153,16 +153,15 @@ export function AuthForm({
       sessionStorage.setItem(AUTH_RETURN_KEY, next);
       // Better Auth social sign-in: the backend returns the provider
       // URL; an unconfigured provider errors instead of redirecting.
-      const url = await apiSocialSignInUrl(
-        provider,
-        `${window.location.origin}/auth/callback`,
-        `${window.location.origin}/auth/callback?error=provider`,
-      );
+      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+      const url = await apiSocialSignInUrl(provider, callback, `${callback}&error=provider`);
       window.location.assign(url);
+      // Keep the button busy until the browser leaves for the provider;
+      // resetting it here made a slow redirect look like a hung sign-in
+      // and allowed duplicate OAuth starts.
       return;
     } catch {
       setError(ac("error"));
-    } finally {
       setBusy(false);
     }
   };
