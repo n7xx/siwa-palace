@@ -444,11 +444,51 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 200);
   assert.equal(r.json.role, "staff");
+  // Re-accepting by the same account heals an accepted-but-guest state:
+  // delete the granted role, accept again, and the role must come back.
+  const staffUserRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'staff@siwa.test'`,
+  );
+  await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [staffUserRow.rows[0].id]);
   r = await req("POST", "/api/invitations/accept", {
     cookie: staffCookie,
     body: { token: inviteToken, accept: true },
   });
-  assert.equal(r.status, 409, "invitation is single-use");
+  assert.equal(r.status, 200, "same-account re-accept restores the role");
+  assert.equal(r.json.role, "staff");
+  r = await req("GET", "/api/me", { cookie: staffCookie, origin: null });
+  assert.deepEqual(r.json.roles, ["staff"]);
+
+  // Regression: a pre-existing verified guest invited to admin with a
+  // legacy unbound invitation row must become admin on acceptance,
+  // never stay a guest.
+  await signup("existing-guest@siwa.test");
+  await verifyEmail("existing-guest@siwa.test");
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: adminCookie,
+    body: { email: "existing-guest@siwa.test", role: "admin" },
+  });
+  assert.equal(r.status, 201);
+  const guestInviteToken = r.json.token;
+  await built.pool.query(`UPDATE invitations SET intended_user_id = NULL WHERE id = $1`, [
+    r.json.id,
+  ]);
+  const guestCookie = await signin("existing-guest@siwa.test");
+  r = await req("GET", "/api/me", { cookie: guestCookie, origin: null });
+  assert.deepEqual(r.json.roles, [], "starts as guest");
+  r = await req("POST", "/api/invitations/accept", {
+    cookie: guestCookie,
+    body: { token: guestInviteToken, accept: true },
+  });
+  assert.equal(r.status, 200, `pre-existing guest accepts admin invite: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.role, "admin");
+  r = await req("GET", "/api/me", { cookie: guestCookie, origin: null });
+  assert.deepEqual(r.json.roles, ["admin"], "invited guest is now admin");
+  // Restore single-admin state for the last-admin protection checks below.
+  await built.pool.query(
+    `DELETE FROM user_roles WHERE role = 'admin'
+      AND user_id = (SELECT id FROM "user" WHERE email = 'existing-guest@siwa.test')`,
+  );
 
   // Staff can read staff queues, cannot administer invitations.
   r = await req("GET", "/api/admin/contact-messages", { cookie: staffCookie, origin: null });

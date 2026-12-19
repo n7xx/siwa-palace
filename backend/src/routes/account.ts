@@ -366,6 +366,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         status: string;
         expires_at: Date;
         intended_user_id: string | null;
+        accepted_by: string | null;
         invited_by: string;
         created_at: Date;
       }>(`SELECT * FROM invitations WHERE token_hash = $1 FOR UPDATE`, [hashToken(body.token)]);
@@ -377,8 +378,14 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       };
       if (!row) return reject(404, "invitation_not_found");
       if (row.status === "suspended") return reject(409, "invitation_suspended");
-      if (row.status !== "pending") return reject(409, "invitation_not_pending");
-      if (new Date(row.expires_at).getTime() <= Date.now()) {
+      // An invitation this same account already accepted is recoverable:
+      // re-asserting the role below heals any accepted-but-guest state
+      // instead of leaving the account stuck as a guest forever.
+      const alreadyAcceptedByMe = row.status === "accepted" && row.accepted_by === identity.userId;
+      if (row.status !== "pending" && !alreadyAcceptedByMe) {
+        return reject(409, "invitation_not_pending");
+      }
+      if (!alreadyAcceptedByMe && new Date(row.expires_at).getTime() <= Date.now()) {
         await client.query(
           `UPDATE invitations SET status = 'expired', updated_at = now() WHERE id = $1`,
           [row.id],
@@ -396,24 +403,42 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       ]);
       const me = userRow.rows[0];
       if (!me?.email_verified) return reject(403, "email_unverified");
-      if (me.email !== row.email) return reject(403, "invitation_email_mismatch");
+      // Email identity is case-insensitive: invitations are stored
+      // lowercased, while provider accounts may keep mixed case. A
+      // strict comparison silently left invited admins as guests.
+      const normalizeEmail = (value: string) => value.trim().toLowerCase();
+      if (normalizeEmail(me.email) !== normalizeEmail(row.email)) {
+        return reject(403, "invitation_email_mismatch");
+      }
       if (row.intended_user_id && row.intended_user_id !== identity.userId) {
         return reject(403, "invitation_bound_to_other_user");
       }
-      if (!row.intended_user_id && new Date(me.created_at) < new Date(row.created_at)) {
-        return reject(403, "preexisting_account_not_bound");
-      }
+      // A pre-existing verified account with the invited email is exactly
+      // who the invitation targets; the single-use token plus verified
+      // email match is the proof. Never reject it for predating the
+      // invitation, or existing guests can never become admin/staff.
       await client.query(
         `INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING`,
         [identity.userId, row.role, row.invited_by],
       );
+      const granted = await client.query(
+        `SELECT 1 FROM user_roles WHERE user_id = $1 AND role = $2`,
+        [identity.userId, row.role],
+      );
+      if (!granted.rows[0]) throw new Error("invitation_role_grant_failed");
       await client.query(
         `UPDATE invitations SET status = 'accepted', accepted_by = $1,
            accepted_at = now(), updated_at = now() WHERE id = $2`,
         [identity.userId, row.id],
       );
-      await audit(client, identity.userId, "invitation.accepted", row.id, { role: row.role });
+      await audit(
+        client,
+        identity.userId,
+        alreadyAcceptedByMe ? "invitation.role_restored" : "invitation.accepted",
+        row.id,
+        { role: row.role },
+      );
       await client.query("COMMIT");
       return { ok: true, role: row.role };
     } catch (error) {
