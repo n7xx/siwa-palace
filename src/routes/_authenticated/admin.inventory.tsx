@@ -277,10 +277,29 @@ function InventoryPage() {
   ).length;
   const fmt = (d: string) => formatDate(d, lang);
   const sortedBlocks = [...data.blocks].sort((a, b) => a.start.localeCompare(b.start));
+  const openNewBlock = () =>
+    setEditBlock({
+      id: makeId("block"),
+      scope: data.rooms.length ? "room" : "all",
+      roomId: data.rooms[0]?.id ?? null,
+      categoryId: null,
+      start: "",
+      end: "",
+      reason: "",
+    });
 
   return (
     <div className="space-y-6">
-      <PageHeader title={bc("adm.inv.title")} description={dc("liveHint")} />
+      <PageHeader
+        title={bc("adm.inv.title")}
+        description={dc("liveHint")}
+        actions={
+          <Button size="sm" onClick={openNewBlock}>
+            <CalendarOff />
+            {dc("closeRooms")}
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -304,6 +323,63 @@ function InventoryPage() {
           tone={closedToday ? "copper" : "neutral"}
         />
       </div>
+
+      <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
+        <Panel
+          title={dc("roomClosures")}
+          icon={CalendarOff}
+          bodyClassName="p-2"
+          action={
+            <Button size="sm" onClick={openNewBlock}>
+              <CalendarOff />
+              {dc("closeRooms")}
+            </Button>
+          }
+        >
+          <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">{dc("roomClosuresHint")}</p>
+          {sortedBlocks.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{dc("noBlocks")}</p>
+          ) : (
+            <ul>
+              {sortedBlocks.map((b) => {
+                const r = data.rooms.find((x) => x.id === b.roomId);
+                const phase =
+                  b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
+                return (
+                  <li
+                    key={b.id}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
+                      <CalendarOff size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">
+                        {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
+                        {fmt(b.end)}
+                      </p>
+                      {b.reason && (
+                        <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
+                      )}
+                    </div>
+                    <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                      disabled={busy}
+                      onClick={() => setPendingDeleteBlock(b)}
+                    >
+                      <X size={16} />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+      </section>
 
       <Panel
         title={bc("adm.inv.categories")}
@@ -556,73 +632,6 @@ function InventoryPage() {
         )}
       </Panel>
 
-      <Panel
-        title={bc("adm.inv.blocks")}
-        icon={CalendarOff}
-        bodyClassName="p-2"
-        action={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setEditBlock({
-                id: makeId("block"),
-                scope: data.rooms.length ? "room" : "all",
-                roomId: data.rooms[0]?.id ?? null,
-                categoryId: null,
-                start: "",
-                end: "",
-                reason: "",
-              })
-            }
-          >
-            <Plus />
-            {bc("adm.inv.addBlock")}
-          </Button>
-        }
-      >
-        {sortedBlocks.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">{dc("noBlocks")}</p>
-        ) : (
-          <ul>
-            {sortedBlocks.map((b) => {
-              const r = data.rooms.find((x) => x.id === b.roomId);
-              const phase = b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
-              return (
-                <li
-                  key={b.id}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
-                >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                    <CalendarOff size={16} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
-                      {fmt(b.end)}
-                    </p>
-                    {b.reason && (
-                      <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
-                    )}
-                  </div>
-                  <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                    disabled={busy}
-                    onClick={() => setPendingDeleteBlock(b)}
-                  >
-                    <X size={16} />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
-
       {editCat && (
         <CategoryModal
           cat={editCat}
@@ -646,7 +655,7 @@ function InventoryPage() {
       )}
       {pendingDeleteBlock && (
         <ConfirmDialog
-          message={`${bc("adm.inv.blocks")} — ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
+          message={`${dc("roomClosures")} — ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
           busy={busy}
           onCancel={() => setPendingDeleteBlock(null)}
           onConfirm={() => void deleteBlock(pendingDeleteBlock)}
@@ -1053,7 +1062,7 @@ function BlockModal({
     }
   };
   return (
-    <Modal title={bc("adm.inv.addBlock")} onClose={onClose}>
+    <Modal title={dc("closeRooms")} onClose={onClose}>
       <div className="space-y-4">
         <label className="block text-sm">
           {dc("closureScope")}

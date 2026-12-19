@@ -926,6 +926,10 @@ export const dashboardData = {
   discountEnd: "Fin de la remise (dernière nuit remisée)",
   discountHint:
     "La remise s'applique uniquement aux nuits de la date de début à la date de fin incluse. Mettez 0 % pour la retirer.",
+  roomClosures: "Fermetures de chambres",
+  closeRooms: "Fermer des chambres",
+  roomClosuresHint:
+    "Fermez une chambre, un type entier ou toutes les chambres pour des dates exactes. Les dates fermées ne peuvent pas être réservées.",
   closureScope: "Fermer",
   closureRoom: "Une chambre",
   closureCategory: "Tout le type de chambre",

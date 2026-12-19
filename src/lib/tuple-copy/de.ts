@@ -930,6 +930,10 @@ export const dashboardData = {
   discountEnd: "Rabattende (letzte rabattierte Nacht)",
   discountHint:
     "Der Rabatt gilt nur für Nächte vom Startdatum bis einschließlich Enddatum. 0 % entfernt ihn.",
+  roomClosures: "Zimmerschließungen",
+  closeRooms: "Zimmer schließen",
+  roomClosuresHint:
+    "Schließen Sie ein Zimmer, eine ganze Zimmerart oder alle Zimmer für genaue Daten. Geschlossene Daten sind nicht buchbar.",
   closureScope: "Schließen",
   closureRoom: "Ein Zimmer",
   closureCategory: "Ganzer Zimmertyp",

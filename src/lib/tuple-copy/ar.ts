@@ -880,6 +880,10 @@ export const dashboardData = {
   discountEnd: "نهاية الخصم (آخر ليلة عليها خصم)",
   discountHint:
     "الخصم بيطبق بس على الليالي من تاريخ البداية لحد تاريخ النهاية شامل. حط 0% عشان تلغيه.",
+  roomClosures: "غلق الغرف",
+  closeRooms: "اقفل غرف",
+  roomClosuresHint:
+    "اقفل غرفة واحدة أو نوع غرفة بالكامل أو كل الغرف في تواريخ محددة. الأيام المقفولة مش هتتقبل في الحجز.",
   closureScope: "إغلاق",
   closureRoom: "غرفة واحدة",
   closureCategory: "نوع غرفة بالكامل",

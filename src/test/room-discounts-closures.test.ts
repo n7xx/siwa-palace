@@ -17,6 +17,7 @@ import { applySiteChanges, connectedSiteData } from "@/lib/dashboard-data";
 import { seedData } from "@/lib/store";
 import { saveErrorInfo } from "@/lib/save-errors";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
+import { dashboardCopyFor } from "@/lib/dashboard-copy";
 
 const L = (en: string) => ({ en, ar: en, fr: en, de: en, it: en, es: en, ru: en });
 const today = todayISO();
@@ -205,5 +206,39 @@ describe("migration 0027 guards", () => {
     expect(sql).toContain("room_categories_discount_window");
     expect(sql).toContain("inventory_blocks_scope_shape");
     expect(sql).toContain("scope = 'all'");
+  });
+});
+
+describe("room closures are easy to find", () => {
+  beforeAll(async () => {
+    await loadAllTupleCopy();
+  });
+
+  it("has a dedicated dashboard navigation entry to the closures section", () => {
+    const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
+    expect(admin).toContain('hash: "room-closures"');
+    expect(admin).toContain('key: "dash.roomClosures"');
+    expect(admin).toContain("icon: CalendarOff");
+    expect(admin).toContain("includeHash: true");
+  });
+
+  it("puts the closures section before room types with a clear action and hint", () => {
+    const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
+    expect(inventory.indexOf('id="room-closures"')).toBeGreaterThan(-1);
+    expect(inventory.indexOf('id="room-closures"')).toBeLessThan(
+      inventory.indexOf('title={bc("adm.inv.categories")}'),
+    );
+    expect(inventory).toContain('title={dc("roomClosures")}');
+    expect(inventory).toContain('dc("closeRooms")');
+    expect(inventory).toContain('dc("roomClosuresHint")');
+    expect(inventory).not.toContain('bc("adm.inv.blocks")');
+    expect(inventory).not.toContain('bc("adm.inv.addBlock")');
+  });
+
+  it("names the feature plainly in Arabic and English", () => {
+    expect(dashboardCopyFor("ar", "roomClosures")).toBe("غلق الغرف");
+    expect(dashboardCopyFor("ar", "closeRooms")).toBe("اقفل غرف");
+    expect(dashboardCopyFor("en", "roomClosures")).toBe("Room closures");
+    expect(dashboardCopyFor("en", "closeRooms")).toBe("Close rooms");
   });
 });

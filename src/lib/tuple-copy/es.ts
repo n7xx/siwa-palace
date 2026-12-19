@@ -916,6 +916,10 @@ export const dashboardData = {
   discountEnd: "Fin del descuento (última noche con descuento)",
   discountHint:
     "El descuento se aplica solo a las noches desde la fecha de inicio hasta la de fin, inclusive. Pon 0% para quitarlo.",
+  roomClosures: "Cierres de habitaciones",
+  closeRooms: "Cerrar habitaciones",
+  roomClosuresHint:
+    "Cierra una habitación, un tipo completo o todas las habitaciones en fechas exactas. Las fechas cerradas no se pueden reservar.",
   closureScope: "Cerrar",
   closureRoom: "Una habitación",
   closureCategory: "Todo el tipo de habitación",
