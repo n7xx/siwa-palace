@@ -29,6 +29,8 @@ import {
   isPublicBookableCategory,
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
+import { PriceSummary } from "@/components/booking/PriceSummary";
+import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -175,7 +177,7 @@ function GuestStepper({
 
 function BookPage() {
   const ui = useInterfaceCopy();
-  const { price, convert, currency } = usePriceDisplay();
+  const { convert, currency } = usePriceDisplay();
   const s = Route.useSearch();
   const navigate = useNavigate();
   const bc = useBc();
@@ -579,7 +581,20 @@ function BookPage() {
                       className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
                     >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <div className="group relative min-h-52 overflow-hidden bg-secondary">
+                        <RoomPhotoLink
+                          to="/book/room/$categoryId"
+                          params={{ categoryId: cat.id }}
+                          search={{
+                            checkIn: f.checkIn,
+                            checkOut: f.checkOut,
+                            adults: f.adults,
+                            children: f.children,
+                            rooms: f.rooms,
+                          }}
+                          name={pick(cat.name, lang)}
+                          hasRealPhoto={!!realPhoto}
+                          className="group relative min-h-52 overflow-hidden bg-secondary"
+                        >
                           {photo && (
                             <img
                               src={photo}
@@ -593,7 +608,7 @@ function BookPage() {
                               {siteCopy("room.photoBadge")}
                             </span>
                           )}
-                        </div>
+                        </RoomPhotoLink>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -623,39 +638,12 @@ function BookPage() {
                           <div className="flex flex-col items-start justify-between gap-5 border-t border-border pt-4 lg:items-end lg:border-t-0 lg:border-s lg:ps-5 lg:pt-0">
                             {cheapest.ok && (
                               <div className="lg:text-end">
-                                <p className="text-xs leading-relaxed text-muted-foreground">
-                                  {bc("bk.results.from")}{" "}
-                                  {price(averageNightlyMinor(cheapest.price, nights, f.rooms))}{" "}
-                                  {bc("bk.results.perNight")}
-                                </p>
-                                {(cheapest.price.discountMinor ?? 0) > 0 && (
-                                  <p className="mt-2 text-sm text-muted-foreground">
-                                    {bc("bk.discount.original")}{" "}
-                                    <s>{price(cheapest.price.originalSubtotalMinor ?? 0)}</s>{" "}
-                                    <span className="font-semibold text-copper">
-                                      {bc("bk.discount.youSave")}{" "}
-                                      {price(cheapest.price.discountMinor ?? 0)}
-                                    </span>
-                                  </p>
-                                )}
-                                <p className="mt-2 font-display text-3xl">
-                                  {price(cheapest.price.totalMinor)}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {bc("bk.results.total")} ·{" "}
-                                  {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
-                                  {bookingCount(lang, f.rooms, "bk.search.rooms")}
-                                </p>
-                                {(cheapest.price.taxMinor > 0 || cheapest.price.feesMinor > 0) && (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {bc("bk.review.subtotal")}:{" "}
-                                    {price(cheapest.price.subtotalMinor)}
-                                    {cheapest.price.taxMinor > 0 &&
-                                      ` · ${bc("bk.review.tax")} (${cheapest.price.taxPercent}%): ${price(cheapest.price.taxMinor)}`}
-                                    {cheapest.price.feesMinor > 0 &&
-                                      ` · ${bc("bk.review.fees")}: ${price(cheapest.price.feesMinor)}`}
-                                  </p>
-                                )}
+                                <PriceSummary
+                                  price={cheapest.price}
+                                  nights={nights}
+                                  rooms={f.rooms}
+                                  from
+                                />
                               </div>
                             )}
                             <Button

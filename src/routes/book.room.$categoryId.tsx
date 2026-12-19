@@ -15,11 +15,11 @@ import {
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
 import {
-  averageNightlyMinor,
   isPublicBookableCategory,
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
 import { BOOKING_LINK_LIMITS, validateBookSearch } from "./book";
+import { PriceSummary } from "@/components/booking/PriceSummary";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { Button } from "@/components/ui/button";
 import { DiscountBadge } from "@/components/DiscountBadge";
@@ -101,7 +101,23 @@ function RatePage() {
 
   const nights = nightsBetween(checkIn, checkOut);
   const available = categoryAvailability(data, cat.id, checkIn, checkOut);
-  const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && isPublicBookablePlan(p));
+  const quotedPlans = data.ratePlans
+    .filter((p) => p.categoryId === cat.id && isPublicBookablePlan(p))
+    .flatMap((plan) => {
+      const q = quote({
+        category: cat,
+        ratePlan: plan,
+        checkIn,
+        checkOut,
+        rooms,
+        adults,
+        children,
+        taxPercent: data.settings.taxPercent,
+        serviceFeeMinor: data.settings.serviceFeeMinor,
+      });
+      return q.ok ? [{ plan, price: q.price }] : [];
+    })
+    .sort((a, b) => a.price.totalMinor - b.price.totalMinor);
 
   return (
     <PageShell>
@@ -144,20 +160,7 @@ function RatePage() {
           </p>
         ) : (
           <ul className="mt-8 space-y-5">
-            {plans.map((plan) => {
-              const q = quote({
-                category: cat,
-                ratePlan: plan,
-                checkIn,
-                checkOut,
-                rooms,
-                adults,
-                children,
-                taxPercent: data.settings.taxPercent,
-                serviceFeeMinor: data.settings.serviceFeeMinor,
-              });
-              if (!q.ok) return null;
-              const p = q.price;
+            {quotedPlans.map(({ plan, price: p }) => {
               return (
                 <li key={plan.id} className="rounded-xl border border-border bg-card p-6 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -184,27 +187,12 @@ function RatePage() {
                         originalNightlyMinor={plan.nightlyRateMinor}
                         className="mb-2"
                       />
-                      {(p.discountMinor ?? 0) > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          {bc("bk.discount.original")} <s>{price(p.originalSubtotalMinor ?? 0)}</s>{" "}
-                          ·{" "}
-                          <span className="font-semibold text-copper">
-                            {bc("bk.discount.youSave")} {price(p.discountMinor ?? 0)}
-                          </span>
-                        </p>
-                      )}
-                      <p className="font-display text-2xl">{price(p.totalMinor)}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {bc("bk.results.from")} {price(averageNightlyMinor(p, nights, rooms))}{" "}
-                        {bc("bk.results.perNight")} · {bc("bk.results.total")}{" "}
-                        {bookingCount(lang, nights, "bk.results.nights")}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {bc("bk.review.subtotal")}: {price(p.subtotalMinor)}
-                        {p.taxMinor > 0 &&
-                          ` · ${bc("bk.review.tax")} (${p.taxPercent}%): ${price(p.taxMinor)}`}
-                        {p.feesMinor > 0 && ` · ${bc("bk.review.fees")}: ${price(p.feesMinor)}`}
-                      </p>
+                      <PriceSummary
+                        price={p}
+                        nights={nights}
+                        rooms={rooms}
+                        totalClassName="font-display text-2xl"
+                      />
                       {p.depositMinor > 0 && (
                         <>
                           <p className="mt-1 text-sm font-medium text-copper">

@@ -10,6 +10,8 @@ import { bookingCount, formatMinor } from "@/lib/booking/copy";
 import { loadBookingCopy } from "@/lib/booking/copy-loader";
 import { validateBookSearch } from "@/routes/book";
 import { validateCheckoutSearch } from "@/routes/book.checkout";
+import { addCalendarDays, quote, todayISO } from "@/lib/booking/engine";
+import type { RatePlan, RoomCategory } from "@/lib/booking/types";
 import type { L7 } from "@/lib/booking/types";
 
 const name = (en: string, ar = ""): L7 =>
@@ -108,10 +110,115 @@ describe("Instinct batch 1: booking search and pricing", () => {
     expect(book).not.toContain("EGP");
   });
 
-  it("#1 room page uses the same nightly figure as search", () => {
+  it("#1 both pages render the one shared PriceSummary from the same quote", () => {
+    const book = readFileSync("src/routes/book.index.tsx", "utf8");
     const room = readFileSync("src/routes/book.room.$categoryId.tsx", "utf8");
-    expect(room).toContain("averageNightlyMinor(p, nights, rooms)");
+    const summary = readFileSync("src/components/booking/PriceSummary.tsx", "utf8");
+    // Search shows the cheapest plan ("from"); the room page lists plans
+    // cheapest-first so its first total is that same "from" total.
+    expect(book).toContain("<PriceSummary");
+    expect(book).toContain("price={cheapest.price}");
+    expect(book).toContain("rooms={f.rooms}");
+    expect(room).toContain("<PriceSummary");
+    expect(room).toContain("price={p}");
+    expect(room).toContain("rooms={rooms}");
+    expect(room).toContain(".sort((a, b) => a.price.totalMinor - b.price.totalMinor)");
     expect(room).not.toContain("price(plan.nightlyRateMinor)");
     expect(room).toContain("isPublicBookableCategory");
+    // Neither page hand-rolls its own nightly/total block any more.
+    expect(book).not.toContain("bk.results.perNight");
+    expect(room).not.toContain("bk.results.perNight");
+    // Nightly is labelled the pre-tax average it is, never a bare rate.
+    expect(summary).toContain("averageNightlyMinor(p, nights, rooms)");
+    expect(summary).toContain('bc("bk.results.avgPerNightPreTax")');
+    // Subtotal and taxes always show (even at zero tax, as on checkout);
+    // fees show when charged; the total is captioned with nights AND
+    // rooms so a per-room nightly is never read against a multi-room total.
+    expect(summary).toContain('bc("bk.review.subtotal")');
+    expect(summary).toContain("price(p.taxMinor)");
+    expect(summary).not.toContain("taxMinor > 0");
+    expect(summary).toContain("p.feesMinor > 0");
+    expect(summary).toContain('bookingCount(lang, nights, "bk.results.nights")');
+    expect(summary).toContain('bookingCount(lang, rooms, "bk.search.rooms")');
+    expect(summary).toContain("price(p.totalMinor)");
+    // The average-before-taxes label exists in every booking language.
+    for (const lang of ["ar", "de", "en", "es", "fr", "it", "ru"]) {
+      const dict = readFileSync(`src/lib/booking/copy-dicts/${lang}.ts`, "utf8");
+      expect(dict).toContain('"bk.results.avgPerNightPreTax"');
+    }
+  });
+
+  it("#1 quote math: seasonal + partial discount + tax + fees, 2 rooms", () => {
+    const checkIn = addCalendarDays(todayISO(), 30);
+    const category: RoomCategory = {
+      id: "cat-1",
+      name: name("Double"),
+      description: name(""),
+      maxOccupancy: 2,
+      beds: "",
+      amenities: [],
+      photos: [],
+      discountPercent: 10,
+      discountStartDate: checkIn,
+      discountEndDate: checkIn,
+      active: true,
+    };
+    const ratePlan: RatePlan = {
+      id: "plan-1",
+      categoryId: "cat-1",
+      name: name("Flexible"),
+      nightlyRateMinor: 10000,
+      cancellation: "flexible",
+      payment: "pay_at_property",
+      depositPercent: 0,
+      active: true,
+      seasonalRates: [
+        {
+          start: addCalendarDays(checkIn, 1),
+          end: addCalendarDays(checkIn, 2),
+          nightlyRateMinor: 20000,
+        },
+      ],
+    };
+    const q = quote({
+      category,
+      ratePlan,
+      checkIn,
+      checkOut: addCalendarDays(checkIn, 3),
+      rooms: 2,
+      adults: 2,
+      children: 0,
+      taxPercent: 14,
+      serviceFeeMinor: 500,
+    });
+    if (!q.ok) throw new Error(q.error);
+    // Nights 9000 (discounted) + 20000 (seasonal) + 10000, x2 rooms.
+    expect(q.price.subtotalMinor).toBe(78000);
+    expect(q.price.originalSubtotalMinor).toBe(80000);
+    expect(q.price.discountMinor).toBe(2000);
+    expect(q.price.taxMinor).toBe(10920);
+    expect(q.price.feesMinor).toBe(1000);
+    expect(q.price.totalMinor).toBe(89920);
+    expect(q.price.subtotalMinor + q.price.taxMinor + q.price.feesMinor).toBe(q.price.totalMinor);
+    // Pre-tax nightly average per room; the total is for both rooms.
+    expect(averageNightlyMinor(q.price, 3, 2)).toBe(13000);
+    // Zero tax/fees: total is the subtotal and the tax line still shows $0.
+    const free = quote({
+      category: { ...category, discountPercent: 0 },
+      ratePlan: { ...ratePlan, seasonalRates: [] },
+      checkIn,
+      checkOut: addCalendarDays(checkIn, 3),
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      taxPercent: 0,
+      serviceFeeMinor: 0,
+    });
+    if (!free.ok) throw new Error(free.error);
+    expect(free.price.taxMinor).toBe(0);
+    expect(free.price.totalMinor).toBe(free.price.subtotalMinor);
+    // Rounded average need not multiply back; the exact subtotal beside
+    // it is authoritative, which is why the label says "average".
+    expect(averageNightlyMinor({ subtotalMinor: 10000 }, 3, 1)).toBe(3333);
   });
 });
