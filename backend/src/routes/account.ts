@@ -11,8 +11,8 @@ import {
   hashToken,
   newToken,
   requireAccountVerified,
-  requireAdmin,
   requireAuth,
+  requireStaff,
   requireVerified,
   safeHashEqual,
 } from "../identity.js";
@@ -46,7 +46,31 @@ const reauthActionSchema = z.enum([
   "reset_password",
   "disable_user",
   "enable_user",
+  "change_email",
 ]);
+
+/**
+ * Operation-binding shape shared by password and Google reauth.
+ * Admin actions bind under purpose 'admin'; change_email additionally
+ * binds under 'sensitive' so a staff member can confirm changing
+ * their own email (the handler pins subjectId to the caller there).
+ * create_user is the only subjectless binding.
+ */
+function validReauthBinding(v: {
+  purpose: string;
+  action?: string | undefined;
+  subjectId?: string | undefined;
+}): boolean {
+  if (v.action === undefined) return v.subjectId === undefined;
+  if (v.action === "create_user") {
+    return v.purpose === "admin" && v.subjectId === undefined;
+  }
+  if (v.subjectId === undefined) return false;
+  if (v.action === "change_email") {
+    return v.purpose === "admin" || v.purpose === "sensitive";
+  }
+  return v.purpose === "admin";
+}
 
 const reauthSchema = z
   .object({
@@ -59,13 +83,7 @@ const reauthSchema = z
     subjectId: z.string().min(1).max(128).optional(),
   })
   .strict()
-  .refine(
-    (v) =>
-      v.action === undefined ||
-      (v.purpose === "admin" &&
-        (v.action === "create_user" ? v.subjectId === undefined : v.subjectId !== undefined)),
-    { message: "invalid_reauth_binding" },
-  );
+  .refine(validReauthBinding, { message: "invalid_reauth_binding" });
 
 export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Session probe: anonymous visitors get 200 with a null user instead
@@ -308,6 +326,16 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (parsed.data.purpose === "admin" && !identity.roles.includes("admin")) {
       return deny(reply, 403, "admin_required");
     }
+    // A sensitive change_email grant is self-service only, and only
+    // team accounts have an edit-profile email to change.
+    if (parsed.data.action === "change_email" && parsed.data.purpose === "sensitive") {
+      if (!identity.roles.includes("staff") && !identity.roles.includes("admin")) {
+        return deny(reply, 403, "staff_required");
+      }
+      if (parsed.data.subjectId !== identity.userId) {
+        return deny(reply, 403, "invalid_reauth_binding");
+      }
+    }
     const allowed = await consumeRateLimit(ctx.pool, `reauth:${identity.userId}`, 10, 600);
     if (!allowed) return deny(reply, 429, "rate_limited");
     try {
@@ -357,23 +385,30 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
    * before minting the existing single-use admin grant.
    */
   app.post("/api/reauth/google/start", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    // Staff may start Google reauth only to change their own email
+    // (purpose 'sensitive', action 'change_email', subject = self);
+    // every admin-purpose challenge still requires the admin role.
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = z
       .object({
-        purpose: z.literal("admin"),
+        purpose: z.enum(["admin", "sensitive"]),
         action: reauthActionSchema.optional(),
         subjectId: z.string().min(1).max(128).optional(),
       })
       .strict()
-      .refine(
-        (v) =>
-          v.action === undefined ||
-          (v.action === "create_user" ? v.subjectId === undefined : v.subjectId !== undefined),
-        { message: "invalid_reauth_binding" },
-      )
+      .refine(validReauthBinding, { message: "invalid_reauth_binding" })
       .safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
+    if (parsed.data.purpose === "admin" && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "admin_required");
+    }
+    if (
+      parsed.data.purpose === "sensitive" &&
+      (parsed.data.action !== "change_email" || parsed.data.subjectId !== identity.userId)
+    ) {
+      return deny(reply, 403, "invalid_reauth_binding");
+    }
     const allowed = await consumeRateLimit(ctx.pool, `reauth-google:${identity.userId}`, 10, 600);
     if (!allowed) return deny(reply, 429, "rate_limited");
     const google = await ctx.pool.query(
@@ -387,10 +422,11 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       `INSERT INTO google_reauth_challenges
          (user_id, token_hash, purpose, provider_id, action, subject_id,
           session_id_at_start, expires_at)
-       VALUES ($1, $2, 'admin', 'google', $3, $4, $5, now() + ($6 || ' seconds')::interval)`,
+       VALUES ($1, $2, $3, 'google', $4, $5, $6, now() + ($7 || ' seconds')::interval)`,
       [
         identity.userId,
         hashToken(token),
+        parsed.data.purpose,
         parsed.data.action ?? null,
         parsed.data.subjectId ?? null,
         identity.sessionId,
@@ -398,14 +434,14 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       ],
     );
     await audit(ctx.pool, identity.userId, "reauth.google_started", identity.userId, {
-      purpose: "admin",
+      purpose: parsed.data.purpose,
       action: parsed.data.action ?? null,
       subjectId: parsed.data.subjectId ?? null,
     });
     return {
       challenge: token,
       expiresIn: ttl,
-      purpose: "admin",
+      purpose: parsed.data.purpose,
       providerId: "google",
       action: parsed.data.action ?? null,
       subjectId: parsed.data.subjectId ?? null,
@@ -413,7 +449,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   });
 
   app.post("/api/reauth/google/complete", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = z
       .object({ challenge: z.string().min(32).max(256) })
@@ -434,12 +470,13 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         id: string;
         session_id_at_start: string;
         created_at: Date;
+        purpose: string;
         action: string | null;
         subject_id: string | null;
       }>(
-        `SELECT id, session_id_at_start, created_at, action, subject_id
+        `SELECT id, session_id_at_start, created_at, purpose, action, subject_id
            FROM google_reauth_challenges
-          WHERE token_hash = $1 AND user_id = $2 AND purpose = 'admin'
+          WHERE token_hash = $1 AND user_id = $2 AND purpose IN ('admin', 'sensitive')
             AND provider_id = 'google' AND used_at IS NULL AND expires_at > now()
           FOR UPDATE`,
         [hashToken(parsed.data.challenge), identity.userId],
@@ -451,7 +488,22 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         identity.sessionCreatedAt.getTime() > new Date(row.created_at).getTime();
       if (!freshGoogleSession) {
         await audit(client, identity.userId, "reauth.failed", identity.userId, {
-          purpose: "admin",
+          purpose: row?.purpose ?? "admin",
+          providerId: "google",
+        });
+        await client.query("COMMIT");
+        return deny(reply, 403, "google_reauth_required");
+      }
+      // Roles may have changed since start: an admin-purpose
+      // challenge needs a current admin, a sensitive one is only
+      // ever change_email on oneself.
+      const bindingAuthorized =
+        row.purpose === "admin"
+          ? identity.roles.includes("admin")
+          : row.action === "change_email" && row.subject_id === identity.userId;
+      if (!bindingAuthorized) {
+        await audit(client, identity.userId, "reauth.failed", identity.userId, {
+          purpose: row.purpose,
           providerId: "google",
         });
         await client.query("COMMIT");
@@ -464,7 +516,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       );
       if (!google.rowCount) {
         await audit(client, identity.userId, "reauth.failed", identity.userId, {
-          purpose: "admin",
+          purpose: row?.purpose ?? "admin",
           providerId: "google",
         });
         await client.query("COMMIT");
@@ -474,28 +526,31 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         row.id,
       ]);
       const token = newToken();
+      const grantTtl =
+        row.purpose === "sensitive" ? REAUTH_TTL_SECONDS : PRIVILEGED_REAUTH_TTL_SECONDS;
       await client.query(
         `INSERT INTO reauth_grants
            (user_id, token_hash, purpose, provider_id, action, subject_id, expires_at)
-         VALUES ($1, $2, 'admin', 'google', $3, $4, now() + ($5 || ' seconds')::interval)`,
+         VALUES ($1, $2, $3, 'google', $4, $5, now() + ($6 || ' seconds')::interval)`,
         [
           identity.userId,
           hashToken(token),
+          row.purpose,
           row.action,
           row.subject_id,
-          String(PRIVILEGED_REAUTH_TTL_SECONDS),
+          String(grantTtl),
         ],
       );
       await audit(client, identity.userId, "reauth.google_completed", identity.userId, {
-        purpose: "admin",
+        purpose: row.purpose,
         action: row.action,
         subjectId: row.subject_id,
       });
       await client.query("COMMIT");
       return {
         grant: token,
-        expiresIn: PRIVILEGED_REAUTH_TTL_SECONDS,
-        purpose: "admin",
+        expiresIn: grantTtl,
+        purpose: row.purpose,
         providerId: "google",
         action: row.action,
         subjectId: row.subject_id,

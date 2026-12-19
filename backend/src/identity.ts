@@ -333,9 +333,20 @@ export async function requireAdmin(
   );
 }
 
-/** Admin operations a reauth grant can be bound to (0034). */
+/**
+ * Operations a reauth grant can be bound to (0034; change_email in
+ * 0036). change_email is the one bound action a non-admin may mint,
+ * with purpose 'sensitive' and only for their own account; an admin
+ * mints it with purpose 'admin' for any team account.
+ */
 export type ReauthAction =
-  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
+  | "delete_user"
+  | "revoke_role"
+  | "create_user"
+  | "reset_password"
+  | "disable_user"
+  | "enable_user"
+  | "change_email";
 
 export interface ReauthBinding {
   action: ReauthAction;
@@ -354,7 +365,7 @@ export interface ReauthBinding {
  * leak into an unrelated endpoint either.
  */
 export async function consumeReauthGrant(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   rawToken: string,
   purpose: string,

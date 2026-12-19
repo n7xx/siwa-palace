@@ -295,7 +295,13 @@ export type ReauthPurpose = "sensitive" | "admin" | "link";
 
 /** Admin operation a reauth grant is bound to (backend 0034). */
 export type ReauthAction =
-  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
+  | "delete_user"
+  | "revoke_role"
+  | "create_user"
+  | "reset_password"
+  | "disable_user"
+  | "enable_user"
+  | "change_email";
 
 export interface ReauthBinding {
   action: ReauthAction;
@@ -316,6 +322,7 @@ const REAUTH_ACTIONS: readonly string[] = [
   "reset_password",
   "disable_user",
   "enable_user",
+  "change_email",
 ];
 
 function parseBoundGrant(value: unknown): BoundReauthGrant {
@@ -362,10 +369,13 @@ export async function apiReauth(
  * the grant it mints on completion, are bound to that action and subject
  * on the server, so the confirmation cannot be spent anywhere else.
  */
-export async function apiStartGoogleReauth(binding: ReauthBinding): Promise<string> {
+export async function apiStartGoogleReauth(
+  binding: ReauthBinding,
+  purpose: "admin" | "sensitive" = "admin",
+): Promise<string> {
   const value = await apiJson<unknown>("/reauth/google/start", {
     json: {
-      purpose: "admin",
+      purpose,
       action: binding.action,
       ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
     },
@@ -1416,6 +1426,13 @@ export interface ApiAdminUser {
   jobTitle: string;
   department: string;
   bio: string;
+  /**
+   * Unverified email change awaiting confirmation from the new
+   * mailbox (Instinct #68); null when none is pending. Redacted
+   * server-side for non-admins viewing someone else.
+   */
+  pendingEmail?: string | null;
+  pendingEmailExpiresAt?: string | null;
 }
 
 export type ApiTeamProfile = ApiAdminUser;
@@ -1465,6 +1482,9 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
     jobTitle: optionalString(row, "job_title"),
     department: optionalString(row, "department"),
     bio: optionalString(row, "bio"),
+    pendingEmail: typeof row["pending_email"] === "string" ? row["pending_email"] : null,
+    pendingEmailExpiresAt:
+      typeof row["pending_email_expires_at"] === "string" ? row["pending_email_expires_at"] : null,
   };
 }
 
@@ -1619,6 +1639,69 @@ export async function apiUpdateTeamProfile(
   });
   if (!isRecord(value) || !isRecord(value["item"])) throw invalidResponse();
   return parseApiAdminUser(value["item"]);
+}
+
+export interface ApiEmailChangeRequest {
+  ok: true;
+  status: "pending_verification";
+  /** The NEW address, not yet applied; verification mail went there. */
+  email: string;
+  expiresAt: string;
+}
+
+/**
+ * Request a verified email change for a team account (Instinct #68).
+ * Admin: any team account, grant bound change_email+subject minted
+ * with purpose "admin". Staff: own account only, purpose "sensitive"
+ * (password via apiReauth or Google via apiStartGoogleReauth with
+ * purpose "sensitive"). The account email does not change until the
+ * new mailbox confirms; username-only accounts are refused with
+ * username_account_no_email.
+ */
+export async function apiRequestEmailChange(
+  userId: string,
+  email: string,
+  grant: string,
+): Promise<ApiEmailChangeRequest> {
+  const value = await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}/email-change`, {
+    method: "POST",
+    json: { email },
+    headers: { "x-reauth-grant": grant },
+  });
+  if (!isRecord(value) || value["status"] !== "pending_verification") throw invalidResponse();
+  return {
+    ok: true,
+    status: "pending_verification",
+    email: requireString(value, "email"),
+    expiresAt: requireString(value, "expiresAt"),
+  };
+}
+
+export interface ApiEmailChangeConfirmation {
+  ok: true;
+  email: string;
+  emailVerified: true;
+  /** Target sessions revoked by the change; sign in with the new email. */
+  sessionsRevoked: number;
+}
+
+/**
+ * Confirm an email change from the /auth/email-change landing page.
+ * No session is required (token proves the new mailbox); a session
+ * for a different account is refused server-side.
+ */
+export async function apiConfirmEmailChange(token: string): Promise<ApiEmailChangeConfirmation> {
+  const value = await apiJson<unknown>("/email-change/confirm", {
+    method: "POST",
+    json: { token },
+  });
+  if (!isRecord(value) || value["emailVerified"] !== true) throw invalidResponse();
+  return {
+    ok: true,
+    email: requireString(value, "email"),
+    emailVerified: true,
+    sessionsRevoked: typeof value["sessionsRevoked"] === "number" ? value["sessionsRevoked"] : 0,
+  };
 }
 
 export interface ApiAdminInvitation {

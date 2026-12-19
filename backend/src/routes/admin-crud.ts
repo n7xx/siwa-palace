@@ -2051,6 +2051,12 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
            CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
            u.email_verified, u.image, u.created_at, u.updated_at, u.disabled_at,
            tc.username, tc.credential_kind,
+           (SELECT ecr.new_email FROM email_change_requests ecr
+             WHERE ecr.user_id = u.id AND ecr.status = 'pending'
+               AND ecr.expires_at > now()) AS pending_email,
+           (SELECT ecr.expires_at FROM email_change_requests ecr
+             WHERE ecr.user_id = u.id AND ecr.status = 'pending'
+               AND ecr.expires_at > now()) AS pending_email_expires_at,
            COALESCE(tc.must_change_password, false) AS must_change_password,
            COALESCE(p.full_name, '') AS full_name,
            COALESCE(p.phone, '') AS phone,
@@ -2122,6 +2128,10 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
           ...presented,
           providers: privileged ? row.providers : [],
           credential_kind: privileged ? row.credential_kind : null,
+          // A pending (unverified) future sign-in email is the
+          // account owner's and admins' business, like providers.
+          pending_email: privileged ? row.pending_email : null,
+          pending_email_expires_at: privileged ? row.pending_email_expires_at : null,
           email_verified: privileged ? row.email_verified : false,
           // A pending forced password change is the account owner's and
           // admins' business, not the whole team's. The derived status

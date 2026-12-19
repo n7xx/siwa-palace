@@ -175,6 +175,24 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   usedAt: tsOpt("used_at"),
 });
 
+// Pending verified email changes (0036, Instinct #68): only the token
+// hash is stored; the account email changes solely on confirmation
+// from the new mailbox.
+export const emailChangeRequests = pgTable("email_change_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  requestedBy: text("requested_by").references(() => user.id, { onDelete: "set null" }),
+  previousEmail: text("previous_email").notNull(),
+  newEmail: text("new_email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  status: text("status").notNull().default("pending"),
+  createdAt: ts("created_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  confirmedAt: tsOpt("confirmed_at"),
+});
+
 export const auditEvents = pgTable("audit_events", {
   id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
   actorId: text("actor_id"),
@@ -518,6 +536,7 @@ export const schema = {
   invitations,
   reauthGrants,
   googleReauthChallenges,
+  emailChangeRequests,
   auditEvents,
   roomCategories,
   physicalRooms,

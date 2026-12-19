@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { Auth } from "../auth.js";
+import type { Auth, Mailer } from "../auth.js";
 import type { BackendConfig } from "../config.js";
 import type { Db } from "../db/index.js";
 import type { OutboxMailer } from "../email.js";
@@ -18,6 +18,17 @@ export interface RouteContext {
   events: EventHub;
   /** Direct provider mailer for token-bearing mail that must never enter the outbox. */
   outboxMailer: OutboxMailer;
+  /**
+   * Direct auth mailer (verify/reset/change-email). Token URLs go to
+   * the recipient only; any outbox record it writes carries no token.
+   */
+  authMailer: Mailer;
+  /**
+   * False when no real provider is configured and authMailer only
+   * records intent. Flows that must actually deliver a token (email
+   * change) refuse up front instead of pretending mail was sent.
+   */
+  authMailerConfigured: boolean;
   captchaVerifier?: CaptchaVerifier;
   /** Official dummy-token mode; only ever set on explicit staging. */
   captchaTestMode?: boolean;
