@@ -9,7 +9,10 @@ const contractsCore = readFileSync("src/lib/api/contracts-core.ts", "utf8");
 describe("production Google sign-in callback", () => {
   it("preserves the return target through the provider callback", () => {
     expect(authForm).toContain("/auth/callback?next=${encodeURIComponent(next)}");
-    expect(authForm).toContain("${callback}&error=provider");
+    // Error callback appends with & when next is present, ? when absent.
+    expect(authForm).toContain(
+      'const errorCallback = `${callback}${next ? "&" : "?"}error=provider`;',
+    );
   });
 
   it("does not wait behind a second identity refresh when SSR identity exists", () => {
