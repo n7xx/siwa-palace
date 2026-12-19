@@ -245,7 +245,8 @@ export const dict: Record<string, string> = {
   "adm.dash.outstanding": "Soldes restants",
   "adm.dash.cancellations": "Annulations",
   "adm.dash.byStatus": "Réservations par statut",
-  "common.money.devNote": "Tous les prix et paiements sont uniquement en USD. Aucune carte n’est débitée sur ce site ; si un paiement anticipé est requis, l’hôtel envoie un lien de paiement Tab. Le tarif choisi indique ce qui est dû avant l’arrivée et ce qui reste éventuellement à payer à l’hôtel.",
+  "common.money.devNote":
+    "Tous les prix et paiements sont uniquement en USD. Aucune carte n’est débitée sur ce site ; si un paiement anticipé est requis, l’hôtel envoie un lien de paiement Tab. Le tarif choisi indique ce qui est dû avant l’arrivée et ce qui reste éventuellement à payer à l’hôtel.",
   "bk.account.title": "Un compte est requis pour réserver",
   "bk.account.body":
     "Connectez-vous ou créez un compte et confirmez d’abord votre e-mail. Votre chambre, vos dates et le prix restent sélectionnés.",

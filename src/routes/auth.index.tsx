@@ -24,8 +24,7 @@ export const Route = createFileRoute("/auth/")({
       { title: "Guest sign-in — Siwa Palace" },
       {
         name: "description",
-        content:
-          "Sign in or create your private Siwa Palace guest account with Google or email.",
+        content: "Sign in or create your private Siwa Palace guest account with Google or email.",
       },
       { property: "og:title", content: "Guest sign-in — Siwa Palace" },
       { property: "og:description", content: "Your Siwa Palace guest account and saved details." },
