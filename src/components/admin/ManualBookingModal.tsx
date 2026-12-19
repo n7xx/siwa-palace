@@ -56,7 +56,7 @@ export function ManualBookingModal({
     rooms: 1,
     adults: 2,
     children: 0,
-    status: "confirmed" as "pending" | "confirmed",
+    status: "pending" as "pending" | "confirmed",
     source: "whatsapp" as (typeof SOURCES)[number],
     externalReference: "",
     commission: "",
@@ -134,12 +134,10 @@ export function ManualBookingModal({
           : 0;
   const commissionMinor = Math.round(Number(f.commission || 0) * 100);
   const otaSource = f.source === "booking_com" || f.source === "expedia";
-  const externalConfirmBlocked =
-    otaSource && f.status === "confirmed" && totalMinor > 0 && paidMinor < totalMinor;
-  const externalConfirmMessage = o("externalConfirmBlocked").replace(
-    "{amount}",
-    price(Math.max(0, totalMinor - paidMinor)),
-  );
+  const balanceMinor = Math.max(0, totalMinor - paidMinor);
+  const confirmUnavailable = totalMinor > 0 && balanceMinor > 0;
+  const confirmBlocked = f.status === "confirmed" && confirmUnavailable;
+  const confirmBlockedMessage = o("confirmBlockedBalance").replace("{amount}", price(balanceMinor));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -148,8 +146,8 @@ export function ManualBookingModal({
       setError(rc("unavailable"));
       return;
     }
-    if (externalConfirmBlocked) {
-      setError(externalConfirmMessage);
+    if (confirmBlocked) {
+      setError(confirmBlockedMessage);
       return;
     }
     const invalidGuest = {
@@ -503,8 +501,11 @@ export function ManualBookingModal({
             onChange={(e) => set("status", e.target.value as typeof f.status)}
             className={inputCls + " mt-1"}
           >
-            <option value="confirmed">{o("kind_confirmed")}</option>
             <option value="pending">{o("kind_request_received")}</option>
+            <option value="confirmed" disabled={confirmUnavailable}>
+              {o("kind_confirmed")}
+              {confirmUnavailable ? ` · ${price(balanceMinor)}` : ""}
+            </option>
           </select>
         </label>
         <label className="text-sm">
@@ -601,12 +602,12 @@ export function ManualBookingModal({
             </span>
           </div>
         )}
-        {externalConfirmBlocked && (
+        {confirmUnavailable && (
           <p
-            role="alert"
+            role={confirmBlocked ? "alert" : "status"}
             className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200 sm:col-span-2"
           >
-            {externalConfirmMessage}
+            {confirmBlockedMessage}
           </p>
         )}
         {error && (
@@ -623,11 +624,7 @@ export function ManualBookingModal({
             type="submit"
             variant="ghost"
             disabled={
-              busy ||
-              externalConfirmBlocked ||
-              !f.checkIn ||
-              !f.checkOut ||
-              freeRooms.length < f.rooms
+              busy || confirmBlocked || !f.checkIn || !f.checkOut || freeRooms.length < f.rooms
             }
             className={btnPrimary}
           >

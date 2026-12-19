@@ -767,7 +767,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "il totale della prenotazione non è valido o è zero. Correggi tariffa e prezzo prima di registrare il pagamento.",
   saveErrorPaymentRequired:
-    "il pagamento è richiesto prima di confermare questa prenotazione. Registra e verifica prima il pagamento richiesto.",
+    "Il saldo completo deve essere saldato prima di confermare questa prenotazione. Registra e verifica il pagamento finché il saldo è zero.",
   saveErrorRefundLedger:
     "è richiesto un rimborso completato registrato prima di usare questo stato. Registra prima il rimborso.",
   saveErrorStorageObject:
@@ -984,8 +984,11 @@ export const opsData = {
   payUnpaid: "Ancora nulla",
   payDeposit: "Caparra pagata",
   payFull: "Pagato per intero",
-  externalConfirmBlocked:
-    "Prenotazione esterna: la conferma si apre solo con saldo zero. Ancora dovuto: {amount}.",
+  confirmBlockedBalance: "La conferma si apre solo con saldo zero. Ancora dovuto: {amount}.",
+  confirmedBalanceWarning:
+    "Prenotazione confermata esistente con saldo dovuto: {amount}. Non è stata modificata automaticamente; incassa il saldo o controllala.",
+  confirmedBalanceReview: "Confermata con saldo",
+  noStatusChange: "Nessun cambio di stato disponibile",
   payCustom: "Importo personalizzato",
   amountReceived: "Importo ricevuto (USD)",
   paymentMethod: "Metodo di pagamento",
@@ -1123,7 +1126,7 @@ export const opsData = {
   tabAmount: "Importo Tab",
   tabCurrency: "Valuta (solo USD)",
   tabEgpEquivalent: "Importo USD",
-  tabVerify: "Verifica il pagamento Tab e conferma se il dovuto è coperto",
+  tabVerify: "Verifica il pagamento Tab; conferma solo con saldo zero",
   tabStaffNote:
     "Lo staff può preparare e inviare il link Tab. Un amministratore registra il pagamento verificato.",
   tabIncomplete: "Completa riferimento Tab, importi e ogni verifica.",
@@ -1157,7 +1160,7 @@ export const opsData = {
     "Copia riferimento e importo addebitato esattamente come li mostra Tab. Un amministratore registra poi il pagamento in Siwa Palace.",
   tabWhatHappensTitle: "Cosa succede dopo l’invio",
   tabWhatHappensBody:
-    "Siwa Palace registra pagamento e audit, accoda e-mail di pagamento e conferma, e conferma solo quando il dovuto è coperto. Un pagamento parziale resta in attesa. Lo stesso riferimento Tab non può essere registrato due volte.",
+    "Siwa Palace registra il pagamento e la cronologia di audit, accoda l’e-mail di pagamento e conferma solo quando il totale completo è saldato e il saldo è zero. Una caparra o un pagamento parziale resta in Pagamento in attesa. Lo stesso riferimento Tab non può essere registrato due volte.",
   tabVerifyReady: "Tutto è completo. Puoi registrare il pagamento verificato.",
   tabVerifyBlockedTitle: "Prima che il pulsante funzioni, completa:",
   tabNeedDeadline: "passa la prenotazione ad attesa di pagamento per fissare la scadenza",

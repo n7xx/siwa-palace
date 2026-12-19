@@ -15,13 +15,18 @@ export function reservationFinance(data: BookingData, reservation: Reservation) 
     .filter((p) => p.kind === "refund" && p.status === "refund_pending")
     .reduce((sum, p) => sum + paymentBaseMinor(p), 0);
   const net = collected - refunded;
+  // Confirmation uses settled net: a pending refund already reserves money,
+  // matching the backend ledger gate.
+  const settledNet = net - pendingRefund;
   const active = BLOCKING_STATUSES.includes(reservation.status);
   return {
     collected,
     refunded,
     pendingRefund,
     net,
-    outstanding: active ? Math.max(0, reservation.price.totalMinor - net) : 0,
+    settledNet,
+    balanceMinor: Math.max(0, reservation.price.totalMinor - settledNet),
+    outstanding: active ? Math.max(0, reservation.price.totalMinor - settledNet) : 0,
     refundAvailable: Math.max(0, net - pendingRefund),
     booked: active ? reservation.price.totalMinor : 0,
     tax: active ? reservation.price.taxMinor : 0,
@@ -56,6 +61,8 @@ export function financeSummary(data: BookingData) {
       refunded: 0,
       pendingRefund: 0,
       net: 0,
+      settledNet: 0,
+      balanceMinor: 0,
       outstanding: 0,
       refundAvailable: 0,
       booked: 0,

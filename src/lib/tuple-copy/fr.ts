@@ -775,7 +775,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "le total de la réservation est invalide ou nul. Corrigez le tarif et le prix avant d’enregistrer le paiement.",
   saveErrorPaymentRequired:
-    "le paiement est requis avant de confirmer cette réservation. Enregistrez et vérifiez d’abord le paiement requis.",
+    "Le solde complet doit être réglé avant de confirmer cette réservation. Enregistrez et vérifiez le paiement jusqu’à ce que le solde soit nul.",
   saveErrorRefundLedger:
     "un remboursement terminé doit être enregistré avant d’utiliser ce statut. Enregistrez d’abord le remboursement.",
   saveErrorStorageObject:
@@ -993,8 +993,12 @@ export const opsData = {
   payUnpaid: "Rien pour le moment",
   payDeposit: "Acompte payé",
   payFull: "Payé en totalité",
-  externalConfirmBlocked:
-    "Réservation externe : la confirmation ne s’ouvre que lorsque le solde est nul. Reste dû : {amount}.",
+  confirmBlockedBalance:
+    "La confirmation ne s’ouvre que lorsque le solde est nul. Reste dû : {amount}.",
+  confirmedBalanceWarning:
+    "Réservation confirmée existante avec un solde dû : {amount}. Elle n’a pas été modifiée automatiquement ; encaissez le solde ou vérifiez-la.",
+  confirmedBalanceReview: "Confirmée avec solde",
+  noStatusChange: "Aucun changement de statut disponible",
   payCustom: "Montant personnalisé",
   amountReceived: "Montant reçu (USD)",
   paymentMethod: "Moyen de paiement",
@@ -1132,7 +1136,7 @@ export const opsData = {
   tabAmount: "Montant Tab",
   tabCurrency: "Devise (USD uniquement)",
   tabEgpEquivalent: "Montant USD",
-  tabVerify: "Vérifier le paiement Tab et confirmer si le dû est couvert",
+  tabVerify: "Vérifier le paiement Tab ; confirmer seulement avec un solde nul",
   tabStaffNote:
     "Le personnel peut préparer et envoyer le lien Tab. Un administrateur enregistre le paiement vérifié.",
   tabIncomplete: "Complétez la référence Tab, les montants et chaque vérification.",
@@ -1167,7 +1171,7 @@ export const opsData = {
     "Copiez la référence et le montant débité exactement comme Tab les affiche. Un administrateur enregistre ensuite le paiement dans Siwa Palace.",
   tabWhatHappensTitle: "Ce qui se passe après l’envoi",
   tabWhatHappensBody:
-    "Siwa Palace enregistre le paiement et l’audit, met les e-mails de paiement et de confirmation en file, et confirme seulement quand le dû est couvert. Un paiement partiel reste en attente. La même référence Tab ne peut pas être enregistrée deux fois.",
+    "Siwa Palace enregistre le paiement et l’historique d’audit, met l’e-mail de paiement en file et confirme seulement lorsque le total complet est réglé et le solde est nul. Un acompte ou un paiement partiel reste en Paiement en attente. La même référence Tab ne peut pas être enregistrée deux fois.",
   tabVerifyReady: "Tout est complet. Vous pouvez enregistrer le paiement vérifié.",
   tabVerifyBlockedTitle: "Avant d’activer le bouton, complétez :",
   tabNeedDeadline: "passer la réservation en attente de paiement pour fixer le délai",

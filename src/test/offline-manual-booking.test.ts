@@ -31,19 +31,34 @@ describe("offline manual booking", () => {
     );
   });
 
-  it("blocks confirming an external OTA booking until the balance is zero", () => {
+  it("blocks confirming every booking until the balance is zero, from the list too", () => {
     const modal = read("src/components/admin/ManualBookingModal.tsx");
-    const detail = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(modal).toContain("externalConfirmBlocked");
-    expect(modal).toContain('o("externalConfirmBlocked")');
-    expect(detail).toContain('sourceChannel === "booking_com" || sourceChannel === "expedia"');
-    expect(detail).toContain("financial.outstanding > 0");
-    expect(detail).toContain('id="external-confirm-blocked"');
-    expect(detail).toContain("disabled={busy || blocked}");
+    const page = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(modal).toContain("confirmBlocked");
+    expect(modal).toContain('o("confirmBlockedBalance")');
+    expect(modal).toContain("disabled={confirmUnavailable}");
+    expect(modal).not.toContain("otaSource && f.status");
+    // External status menu on every list row, outside reservation details.
+    expect(page).toContain("changeListStatus(r, to)");
+    expect(page).toContain("transitions.map((to)");
+    expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain("disabled={blocked}");
+    expect(page).toContain('o("confirmBlockedBalance")');
+    expect(page).toContain('o("noStatusChange")');
+    // Existing confirmed rows with a balance are reported, not rewritten.
+    expect(page).toContain("confirmedBalanceReservations");
+    expect(page).toContain('o("confirmedBalanceWarning")');
+    expect(page).toContain('id="confirm-blocked-balance"');
+    expect(page).toContain("disabled={busy || blocked}");
     const statusRoute = read("backend/src/routes/admin.ts");
-    expect(statusRoute).toContain("row.source_channel");
+    expect(statusRoute).toContain("confirmationDueMinor(row.price)");
+    expect(statusRoute).not.toContain("row.source_channel");
+    expect(statusRoute).toContain("const dueMinor = totalMinor");
     const create = read("backend/src/booking.ts");
     expect(create).toContain('fail(409, "payment_required_before_confirmation")');
+    expect(create).not.toContain(
+      'sourceChannel === "booking_com" || sourceChannel === "expedia") &&\n      (input.initialPayment',
+    );
   });
 
   it("maps structured channel, external reference, and commission", () => {

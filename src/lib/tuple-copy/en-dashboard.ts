@@ -375,7 +375,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "the reservation total is invalid or zero. Correct the room rate and reservation price before recording payment.",
   saveErrorPaymentRequired:
-    "payment is required before this reservation can be confirmed. Record and verify the required payment first.",
+    "the full balance must be settled before this reservation can be confirmed. Record and verify payment until the balance is zero.",
   saveErrorRefundLedger:
     "a completed refund record is required before this status can be used. Record the refund first.",
   saveErrorStorageObject:

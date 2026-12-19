@@ -112,42 +112,14 @@ export function reservationTotalMinor(price: unknown): number | null {
   return Number.isSafeInteger(total) && total > 0 ? total : null;
 }
 
-/** External OTA channels whose stays must be fully settled to confirm. */
-export const EXTERNAL_OTA_CHANNELS = ["booking_com", "expedia"] as const;
-
-export function isExternalOtaChannel(sourceChannel: unknown): boolean {
-  return (EXTERNAL_OTA_CHANNELS as readonly unknown[]).includes(sourceChannel);
-}
-
 /**
- * Amount that must be settled before staff may confirm: the full total for
- * external OTA stays (Booking.com / Expedia balance must be zero, whatever
- * the rate-plan snapshot says), full total for full_prepay, the deposit for
- * deposit plans, nothing for pay_at_property (confirming a pay-at-property
- * request before any ledger entry is the normal workflow). Legacy rows
- * without a snapshot payment kind fall back to a positive frozen deposit,
- * else zero.
+ * Amount that must be settled before any reservation may be confirmed:
+ * the full total, for every channel and rate-plan snapshot. A deposit,
+ * pay-at-property plan, or partial payment never opens confirmation while
+ * a balance remains.
  */
-export function confirmationDueMinor(
-  price: unknown,
-  snapshot: unknown,
-  sourceChannel?: unknown,
-): number | null {
-  const total = reservationTotalMinor(price);
-  if (isExternalOtaChannel(sourceChannel)) return total;
-  const deposit = Number((price as { depositMinor?: unknown } | null)?.depositMinor ?? 0);
-  const payment = (snapshot as { payment?: unknown } | null)?.payment;
-  if (payment === "pay_at_property") return 0;
-  if (payment === "full_prepay") return total;
-  if (payment === "deposit") {
-    return Number.isSafeInteger(deposit) && deposit > 0 && total !== null && deposit <= total
-      ? deposit
-      : null;
-  }
-  if (Number.isSafeInteger(deposit) && deposit > 0) {
-    return total !== null && deposit <= total ? deposit : null;
-  }
-  return 0;
+export function confirmationDueMinor(price: unknown): number | null {
+  return reservationTotalMinor(price);
 }
 
 /**

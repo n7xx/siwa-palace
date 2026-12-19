@@ -60,24 +60,13 @@ test("conversion: USD exact only, non-USD and copied base rejected", () => {
   assert.equal(refundRateMatchesOriginal(1, 1), true);
 });
 
-test("confirmation due: pay_at_property free, deposit/full gated, legacy fallback", () => {
+test("confirmation due is always the full total, every plan and channel", () => {
   const price = { totalMinor: 200000, depositMinor: 50000 };
-  assert.equal(confirmationDueMinor(price, { payment: "pay_at_property" }), 0);
-  assert.equal(confirmationDueMinor(price, { payment: "deposit" }), 50000);
-  assert.equal(confirmationDueMinor(price, { payment: "full_prepay" }), 200000);
-  assert.equal(confirmationDueMinor(price, {}), 50000);
-  assert.equal(confirmationDueMinor({ totalMinor: 200000 }, {}), 0);
-  assert.equal(confirmationDueMinor({ totalMinor: 0 }, { payment: "full_prepay" }), null);
-  assert.equal(
-    confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }, { payment: "deposit" }),
-    null,
-  );
-  // External OTA stays need a zero balance whatever the snapshot says;
-  // other offline channels keep the deposit workflow.
-  assert.equal(confirmationDueMinor(price, { payment: "pay_at_property" }, "booking_com"), 200000);
-  assert.equal(confirmationDueMinor(price, { payment: "deposit" }, "expedia"), 200000);
-  assert.equal(confirmationDueMinor(price, { payment: "deposit" }, "whatsapp"), 50000);
-  assert.equal(confirmationDueMinor({ totalMinor: 0 }, {}, "booking_com"), null);
+  assert.equal(confirmationDueMinor(price), 200000);
+  assert.equal(confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }), 200000);
+  assert.equal(confirmationDueMinor({ totalMinor: 200000 }), 200000);
+  assert.equal(confirmationDueMinor({ totalMinor: 0 }), null);
+  assert.equal(confirmationDueMinor({}), null);
   assert.equal(reservationTotalMinor({ totalMinor: "200000" }), 200000);
   assert.equal(reservationTotalMinor({}), null);
   assert.equal(reservationTotalMinor(null), null);

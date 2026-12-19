@@ -778,7 +778,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "die Reservierungssumme ist ungültig oder null. Korrigieren Sie Zimmertarif und Reservierungspreis vor der Zahlung.",
   saveErrorPaymentRequired:
-    "vor der Bestätigung dieser Reservierung ist Zahlung erforderlich. Zeichnen Sie zuerst die erforderliche Zahlung auf und prüfen Sie sie.",
+    "Der gesamte Restbetrag muss beglichen sein, bevor diese Reservierung bestätigt werden kann. Zahlung aufzeichnen und prüfen, bis der Restbetrag null ist.",
   saveErrorRefundLedger:
     "vor Verwendung dieses Status ist eine abgeschlossene Rückerstattung erforderlich. Zeichnen Sie zuerst die Rückerstattung auf.",
   saveErrorStorageObject:
@@ -995,8 +995,11 @@ export const opsData = {
   payUnpaid: "Noch nichts",
   payDeposit: "Anzahlung bezahlt",
   payFull: "Vollständig bezahlt",
-  externalConfirmBlocked:
-    "Externe Buchung: Bestätigung ist erst bei null Restbetrag möglich. Noch offen: {amount}.",
+  confirmBlockedBalance: "Bestätigung ist erst bei null Restbetrag möglich. Noch offen: {amount}.",
+  confirmedBalanceWarning:
+    "Bestehende bestätigte Reservierung mit offenem Restbetrag: {amount}. Sie wurde nicht automatisch geändert; Restbetrag einziehen oder prüfen.",
+  confirmedBalanceReview: "Bestätigt mit Restbetrag",
+  noStatusChange: "Keine Statusänderung verfügbar",
   payCustom: "Eigener Betrag",
   amountReceived: "Erhaltener Betrag (USD)",
   paymentMethod: "Zahlungsart",
@@ -1132,7 +1135,7 @@ export const opsData = {
   tabAmount: "Tab-Betrag",
   tabCurrency: "Währung (nur USD)",
   tabEgpEquivalent: "USD-Betrag",
-  tabVerify: "Tab-Zahlung prüfen und bestätigen, wenn der fällige Betrag gedeckt ist",
+  tabVerify: "Tab-Zahlung prüfen; Bestätigung nur bei null Restbetrag",
   tabStaffNote:
     "Mitarbeiter können den Tab-Link vorbereiten und senden. Ein Admin trägt die geprüfte Zahlung ein.",
   tabIncomplete: "Vervollständigen Sie Tab-Referenz, Beträge und jede Prüfung.",
@@ -1167,7 +1170,7 @@ export const opsData = {
     "Referenz und belasteten Betrag genau wie in Tab kopieren. Ein Admin trägt die Zahlung dann in Siwa Palace ein.",
   tabWhatHappensTitle: "Was nach dem Absenden passiert",
   tabWhatHappensBody:
-    "Siwa Palace speichert Zahlung und Audit, stellt Zahlungs- und Bestätigungs-E-Mails in die Warteschlange und bestätigt nur bei gedecktem Fälligkeitsbetrag. Teilzahlung bleibt ausstehend. Dieselbe Tab-Referenz kann nicht zweimal eingetragen werden.",
+    "Siwa Palace zeichnet Zahlung und Auditverlauf auf, stellt die Zahlungs-E-Mail in die Warteschlange und bestätigt nur, wenn der Gesamtbetrag beglichen und der Restbetrag null ist. Eine Anzahlung oder Teilzahlung bleibt in Zahlung ausstehend. Dieselbe Tab-Referenz kann nicht zweimal aufgezeichnet werden.",
   tabVerifyReady: "Alles ist vollständig. Die geprüfte Zahlung kann jetzt eingetragen werden.",
   tabVerifyBlockedTitle: "Vor Aktivierung des Buttons abschließen:",
   tabNeedDeadline: "Reservierung auf Zahlung ausstehend setzen, damit die Frist steht",

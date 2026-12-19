@@ -68,6 +68,7 @@ import {
   Download,
   Plus,
   Search,
+  TriangleAlert,
   Wallet,
   X,
 } from "lucide-react";
@@ -122,13 +123,19 @@ function ReservationsPage() {
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const statusBusyRef = useRef(false);
+  const [pendingListStatus, setPendingListStatus] = useState<{
+    reservation: Reservation;
+    to: ReservationStatus;
+  } | null>(null);
   const o = useOpsCopy();
   const { msg, show } = useToast();
 
   const depositPaidReservations = useMemo(
     () =>
       data.reservations.filter((r) =>
-        isDepositBalanceReservation(r, reservationFinance(data, r).net),
+        isDepositBalanceReservation(r, reservationFinance(data, r).settledNet),
       ),
     [data],
   );
@@ -139,13 +146,24 @@ function ReservationsPage() {
   const depositAwaitingReservations = useMemo(
     () =>
       data.reservations.filter((r) =>
-        isDepositAwaitingReservation(r, reservationFinance(data, r).net),
+        isDepositAwaitingReservation(r, reservationFinance(data, r).settledNet),
       ),
     [data],
   );
   const depositAwaitingIds = useMemo(
     () => new Set(depositAwaitingReservations.map((r) => r.id)),
     [depositAwaitingReservations],
+  );
+  const confirmedBalanceReservations = useMemo(
+    () =>
+      data.reservations.filter(
+        (r) => r.status === "confirmed" && reservationFinance(data, r).balanceMinor > 0,
+      ),
+    [data],
+  );
+  const confirmedBalanceIds = useMemo(
+    () => new Set(confirmedBalanceReservations.map((r) => r.id)),
+    [confirmedBalanceReservations],
   );
   const list = useMemo(
     () =>
@@ -155,7 +173,9 @@ function ReservationsPage() {
             ? depositPaidIds.has(r.id)
             : status === "awaiting-deposit"
               ? depositAwaitingIds.has(r.id)
-              : !status || r.status === status,
+              : status === "confirmed-balance"
+                ? confirmedBalanceIds.has(r.id)
+                : !status || r.status === status,
         )
         .filter((r) => {
           const needle = q.trim().toLowerCase();
@@ -170,7 +190,7 @@ function ReservationsPage() {
           );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [data.reservations, depositPaidIds, depositAwaitingIds, q, status],
+    [data.reservations, depositPaidIds, depositAwaitingIds, confirmedBalanceIds, q, status],
   );
 
   const exportCsv = () => {
@@ -235,20 +255,25 @@ function ReservationsPage() {
     .reduce((sum, r) => sum + r.price.totalMinor, 0);
   const depositCount = depositPaidReservations.length;
   const depositPaidTotal = depositPaidReservations.reduce(
-    (sum, r) => sum + reservationFinance(data, r).net,
+    (sum, r) => sum + reservationFinance(data, r).settledNet,
     0,
   );
   const depositBalanceTotal = depositPaidReservations.reduce(
-    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).net),
+    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).settledNet),
     0,
   );
   const awaitingDepositCount = depositAwaitingReservations.length;
   const awaitingDepositStillDue = depositAwaitingReservations.reduce(
-    (sum, r) => sum + Math.max(0, r.price.depositMinor - reservationFinance(data, r).net),
+    (sum, r) => sum + Math.max(0, r.price.depositMinor - reservationFinance(data, r).settledNet),
     0,
   );
   const awaitingDepositBalanceTotal = depositAwaitingReservations.reduce(
-    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).net),
+    (sum, r) => sum + Math.max(0, r.price.totalMinor - reservationFinance(data, r).settledNet),
+    0,
+  );
+  const confirmedBalanceCount = confirmedBalanceReservations.length;
+  const confirmedBalanceTotal = confirmedBalanceReservations.reduce(
+    (sum, r) => sum + reservationFinance(data, r).balanceMinor,
     0,
   );
   const tabs = [
@@ -259,6 +284,16 @@ function ReservationsPage() {
       count: awaitingDepositCount,
       tone: "attention" as const,
     },
+    ...(confirmedBalanceCount
+      ? [
+          {
+            value: "confirmed-balance",
+            label: o("confirmedBalanceReview"),
+            count: confirmedBalanceCount,
+            tone: "attention" as const,
+          },
+        ]
+      : []),
     {
       value: "deposits",
       label: bc("adm.res.deposits"),
@@ -274,6 +309,33 @@ function ReservationsPage() {
   const catName = (id: string) => {
     const c = data.categories.find((x) => x.id === id);
     return c ? pickAdminName(c.name, lang, dc("roomTypes")) : dc("roomTypes");
+  };
+  const saveListStatus = async (reservation: Reservation, to: ReservationStatus) => {
+    if (statusBusyRef.current) return;
+    if (to === "confirmed" && reservationFinance(data, reservation).balanceMinor > 0) return;
+    statusBusyRef.current = true;
+    setStatusBusyId(reservation.id);
+    const result = await update((d) => ({
+      ...d,
+      reservations: d.reservations.map((r) => (r.id === reservation.id ? { ...r, status: to } : r)),
+    }));
+    statusBusyRef.current = false;
+    setStatusBusyId(null);
+    if (result.ok) show(bc(`bk.status.${to}`));
+    else showSaveErrorToast(result.error, lang, { context: "reservation" });
+  };
+  const changeListStatus = (reservation: Reservation, to: ReservationStatus) => {
+    if (!canTransition(reservation.status, to) || statusBusyRef.current) return;
+    if (to === "confirmed" && reservationFinance(data, reservation).balanceMinor > 0) return;
+    const dangerous: ReservationStatus[] = [
+      "cancelled",
+      "expired",
+      "payment_failed",
+      "refund_pending",
+      "refunded",
+    ];
+    if (dangerous.includes(to)) setPendingListStatus({ reservation, to });
+    else void saveListStatus(reservation, to);
   };
 
   return (
@@ -379,6 +441,32 @@ function ReservationsPage() {
             </span>
           </div>
         )}
+        {confirmedBalanceCount > 0 && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm sm:px-4"
+          >
+            <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
+              <TriangleAlert aria-hidden size={16} />
+              {o("confirmedBalanceReview")}:{" "}
+              <bdi className="tabular-nums">{formatNumber(lang, confirmedBalanceCount)}</bdi>
+            </span>
+            <span>
+              {bc("bk.review.balance")}:{" "}
+              <bdi className="font-medium tabular-nums">{price(confirmedBalanceTotal)}</bdi>
+            </span>
+            {status !== "confirmed-balance" && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-9 px-3 py-1 text-xs"
+                onClick={() => setStatus("confirmed-balance")}
+              >
+                {o("confirmedBalanceReview")}
+              </Button>
+            )}
+          </div>
+        )}
         {list.length === 0 ? (
           data.reservations.length === 0 ? (
             <EmptyState
@@ -406,13 +494,13 @@ function ReservationsPage() {
           )
         ) : (
           <div className="admin-scroll overflow-x-auto">
-            <table className="w-full min-w-[780px] table-fixed text-sm">
+            <table className="w-full min-w-[900px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[30%]" />
-                <col className="w-[24%]" />
-                <col className="w-[22%]" />
-                <col className="w-[13%]" />
-                <col className="w-[11%]" />
+                <col className="w-[27%]" />
+                <col className="w-[20%]" />
+                <col className="w-[18%]" />
+                <col className="w-[21%]" />
+                <col className="w-[14%]" />
               </colgroup>
               <thead>
                 <tr>
@@ -424,121 +512,200 @@ function ReservationsPage() {
                 </tr>
               </thead>
               <tbody>
-                {list.map((r) => (
-                  <tr key={r.id} className="cursor-pointer" onClick={() => setDetail(r.id)}>
-                    <td>
-                      <button
-                        type="button"
-                        className="flex items-center gap-3 text-start"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDetail(r.id);
-                        }}
-                      >
-                        <Initials name={r.guest.name} />
-                        <span className="min-w-0">
-                          <bdi className="block truncate font-medium">{r.guest.name}</bdi>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                            <bdi dir="ltr" className="font-mono tabular-nums">
-                              {r.reference}
-                            </bdi>
-                            <span aria-hidden>·</span>
-                            <span>
-                              {o(
-                                `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
+                {list.map((r) => {
+                  const finance = reservationFinance(data, r);
+                  const balanceMinor = finance.balanceMinor;
+                  const transitions = TRANSITIONS[r.status];
+                  const confirmBlocked = transitions.includes("confirmed") && balanceMinor > 0;
+                  const confirmBlockedMessage = o("confirmBlockedBalance").replace(
+                    "{amount}",
+                    price(balanceMinor),
+                  );
+                  const existingConfirmedBalance = r.status === "confirmed" && balanceMinor > 0;
+                  const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
+                    "{amount}",
+                    price(balanceMinor),
+                  );
+                  const statusReasonId = `reservation-status-reason-${r.id}`;
+                  return (
+                    <tr key={r.id} className="cursor-pointer" onClick={() => setDetail(r.id)}>
+                      <td>
+                        <button
+                          type="button"
+                          className="flex items-center gap-3 text-start"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDetail(r.id);
+                          }}
+                        >
+                          <Initials name={r.guest.name} />
+                          <span className="min-w-0">
+                            <bdi className="block truncate font-medium">{r.guest.name}</bdi>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                              <bdi dir="ltr" className="font-mono tabular-nums">
+                                {r.reference}
+                              </bdi>
+                              <span aria-hidden>·</span>
+                              <span>
+                                {o(
+                                  `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
+                                )}
+                              </span>
+                              {r.externalReference && (
+                                <>
+                                  <span aria-hidden>·</span>
+                                  <bdi dir="ltr" className="font-mono tabular-nums">
+                                    {r.externalReference}
+                                  </bdi>
+                                </>
                               )}
                             </span>
-                            {r.externalReference && (
-                              <>
-                                <span aria-hidden>·</span>
-                                <bdi dir="ltr" className="font-mono tabular-nums">
-                                  {r.externalReference}
-                                </bdi>
-                              </>
-                            )}
                           </span>
+                        </button>
+                      </td>
+                      <td>
+                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
+                          <bdi className="whitespace-nowrap tabular-nums">
+                            {formatDate(r.checkIn, lang)}
+                          </bdi>
+                          <span aria-hidden className="inline-block rtl:rotate-180">
+                            →
+                          </span>
+                          <bdi className="whitespace-nowrap tabular-nums">
+                            {formatDate(r.checkOut, lang)}
+                          </bdi>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {bookingCount(lang, r.nights, "bk.results.nights")}
+                        </p>
+                      </td>
+                      <td>
+                        <p className="truncate leading-5">
+                          <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
+                          <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
+                          {r.roomLabels?.length
+                            ? ` · ${r.roomLabels.join(", ")}`
+                            : r.roomId
+                              ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
+                              : ""}
+                        </p>
+                      </td>
+                      <td>
+                        <Badge tone={statusTone(r.status)} dot>
+                          {bc(`bk.status.${r.status}`)}
+                        </Badge>
+                        <label className="mt-2 block" onClick={(e) => e.stopPropagation()}>
+                          <span className="sr-only">
+                            {bc("adm.res.transition")} {r.reference}
+                          </span>
+                          <select
+                            aria-label={`${bc("adm.res.transition")} ${r.reference}`}
+                            aria-describedby={
+                              confirmBlocked || existingConfirmedBalance
+                                ? statusReasonId
+                                : undefined
+                            }
+                            value=""
+                            disabled={statusBusyId === r.id || transitions.length === 0}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              const to = e.target.value as ReservationStatus;
+                              if (to) changeListStatus(r, to);
+                            }}
+                            className={inputCls + " min-h-10 px-2 py-1.5 text-xs sm:text-sm"}
+                          >
+                            <option value="">
+                              {transitions.length ? bc("adm.res.transition") : o("noStatusChange")}
+                            </option>
+                            {transitions.map((to) => {
+                              const blocked = to === "confirmed" && balanceMinor > 0;
+                              return (
+                                <option key={to} value={to} disabled={blocked}>
+                                  {bc(`bk.status.${to}`)}
+                                  {blocked ? ` · ${price(balanceMinor)}` : ""}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        {(confirmBlocked || existingConfirmedBalance) && (
+                          <p
+                            id={statusReasonId}
+                            role={existingConfirmedBalance ? "alert" : "note"}
+                            className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
+                          >
+                            {existingConfirmedBalance
+                              ? existingConfirmedMessage
+                              : confirmBlockedMessage}
+                          </p>
+                        )}
+                      </td>
+                      <td className="text-end">
+                        <span className="block text-xs text-muted-foreground">
+                          {bc("adm.res.total")}
                         </span>
-                      </button>
-                    </td>
-                    <td>
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
-                        <bdi className="whitespace-nowrap tabular-nums">
-                          {formatDate(r.checkIn, lang)}
+                        <bdi className="whitespace-nowrap font-medium tabular-nums">
+                          {price(r.price.totalMinor)}
                         </bdi>
-                        <span aria-hidden className="inline-block rtl:rotate-180">
-                          →
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {bc("adm.res.paid")}:{" "}
+                          <bdi className="font-medium tabular-nums text-foreground">
+                            {price(finance.settledNet)}
+                          </bdi>
                         </span>
-                        <bdi className="whitespace-nowrap tabular-nums">
-                          {formatDate(r.checkOut, lang)}
-                        </bdi>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {bookingCount(lang, r.nights, "bk.results.nights")}
-                      </p>
-                    </td>
-                    <td>
-                      <p className="truncate leading-5">
-                        <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
-                        <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
-                        {r.roomLabels?.length
-                          ? ` · ${r.roomLabels.join(", ")}`
-                          : r.roomId
-                            ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
-                            : ""}
-                      </p>
-                    </td>
-                    <td>
-                      <Badge tone={statusTone(r.status)} dot>
-                        {bc(`bk.status.${r.status}`)}
-                      </Badge>
-                    </td>
-                    <td className="text-end font-medium">
-                      <bdi className="whitespace-nowrap tabular-nums">
-                        {price(r.price.totalMinor)}
-                      </bdi>
-                      {(isDepositReservation(r) ||
-                        r.sourceChannel === "booking_com" ||
-                        r.sourceChannel === "expedia") &&
-                        (() => {
-                          const paid = reservationFinance(data, r).net;
-                          const depositPaid = paid >= r.price.depositMinor;
-                          return (
-                            <span className="mt-1 block text-xs font-medium text-copper">
-                              {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
-                                ? o(`src_${r.sourceChannel}`)
-                                : bc("bk.review.deposit")}
-                              {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
-                                ? ""
-                                : `${r.ratePlanSnapshot.depositPercent ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%` : ""}: ${price(r.price.depositMinor)}`}
-                              <span className="block text-muted-foreground">
-                                {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
-                                  ? bc("adm.res.paid")
-                                  : bc(
-                                      depositPaid
-                                        ? "adm.res.depositPaid"
-                                        : "adm.res.depositPending",
-                                    )}
-                                {": "}
-                                {price(paid)}
-                                {" · "}
-                                {bc("bk.review.balance")}:{" "}
-                                {price(Math.max(0, r.price.totalMinor - paid))}
-                              </span>
+                        <span
+                          className={`block text-xs font-semibold ${
+                            balanceMinor > 0
+                              ? "text-amber-700 dark:text-amber-300"
+                              : "text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          {bc("bk.review.balance")}:{" "}
+                          <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
+                        </span>
+                        {isDepositReservation(r) && (
+                          <span className="mt-1 block text-xs font-medium text-copper">
+                            {bc("bk.review.deposit")}
+                            {r.ratePlanSnapshot.depositPercent
+                              ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
+                              : ""}
+                            {": "}
+                            <bdi className="tabular-nums">{price(r.price.depositMinor)}</bdi>
+                            <span className="block text-muted-foreground">
+                              {bc(
+                                finance.settledNet >= r.price.depositMinor
+                                  ? "adm.res.depositPaid"
+                                  : "adm.res.depositPending",
+                              )}
                             </span>
-                          );
-                        })()}
-                    </td>
-                  </tr>
-                ))}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
+      {pendingListStatus && (
+        <ConfirmDialog
+          message={`${bc(`bk.status.${pendingListStatus.to}`)} — ${pendingListStatus.reservation.reference}`}
+          busy={statusBusyId === pendingListStatus.reservation.id}
+          onCancel={() => setPendingListStatus(null)}
+          onConfirm={() => {
+            const pending = pendingListStatus;
+            setPendingListStatus(null);
+            void saveListStatus(pending.reservation, pending.to);
+          }}
+        />
+      )}
       {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
       {creating && (
         <ManualBookingModal
@@ -662,14 +829,18 @@ function ReservationDetail({
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
   const sourceChannel = res.sourceChannel ?? (res.source === "staff" ? "other" : "website");
-  const isExternalOta = sourceChannel === "booking_com" || sourceChannel === "expedia";
-  const externalConfirmBlocked = isExternalOta && financial.outstanding > 0;
-  const externalConfirmMessage = o("externalConfirmBlocked").replace(
+  const confirmBlocked = financial.balanceMinor > 0;
+  const confirmBlockedMessage = o("confirmBlockedBalance").replace(
     "{amount}",
-    price(financial.outstanding),
+    price(financial.balanceMinor),
+  );
+  const existingConfirmedBalance = res.status === "confirmed" && financial.balanceMinor > 0;
+  const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
+    "{amount}",
+    price(financial.balanceMinor),
   );
   const tabDueMinor = res.price.depositMinor > 0 ? res.price.depositMinor : res.price.totalMinor;
-  const tabRemainingMinor = Math.max(0, tabDueMinor - financial.net);
+  const tabRemainingMinor = Math.max(0, tabDueMinor - financial.settledNet);
   const tabDescription =
     `Siwa Palace ${res.reference} ${cat ? pick(cat.name, "en") || cat.id : ""} ${res.checkIn} to ${res.checkOut}`.trim();
   const tabFields: Array<{ label: string; value: string; display: string }> = [
@@ -848,7 +1019,7 @@ function ReservationDetail({
   ];
   const setStatus = (to: ReservationStatus) => {
     if (!canTransition(res.status, to) || busyRef.current) return;
-    if (to === "confirmed" && externalConfirmBlocked) return;
+    if (to === "confirmed" && confirmBlocked) return;
     if (DANGEROUS.includes(to)) setPendingStatus(to);
     else void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
   };
@@ -956,14 +1127,14 @@ function ReservationDetail({
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
             {bc("adm.res.paid")}
           </p>
-          <p className="mt-1.5 font-semibold tabular-nums">{price(financial.net)}</p>
+          <p className="mt-1.5 font-semibold tabular-nums">{price(financial.settledNet)}</p>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{dc("balance")}</p>
           <p
-            className={`mt-1.5 font-semibold tabular-nums ${financial.outstanding > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+            className={`mt-1.5 font-semibold tabular-nums ${financial.balanceMinor > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
           >
-            {price(financial.outstanding)}
+            {price(financial.balanceMinor)}
           </p>
         </div>
       </section>
@@ -1056,13 +1227,13 @@ function ReservationDetail({
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.paid")}</dt>
           <dd>
-            <bdi className="tabular-nums">{price(financial.net)}</bdi>
+            <bdi className="tabular-nums">{price(financial.settledNet)}</bdi>
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{dc("balance")}</dt>
           <dd>
-            <bdi className="tabular-nums">{price(financial.outstanding)}</bdi>
+            <bdi className="tabular-nums">{price(financial.balanceMinor)}</bdi>
           </dd>
         </div>
         <div>
@@ -1099,14 +1270,14 @@ function ReservationDetail({
             {bc("adm.res.transition")}:
           </span>
           {TRANSITIONS[res.status].map((to) => {
-            const blocked = to === "confirmed" && externalConfirmBlocked;
+            const blocked = to === "confirmed" && confirmBlocked;
             return (
               <Button
                 variant="ghost"
                 key={to}
                 disabled={busy || blocked}
-                aria-describedby={blocked ? "external-confirm-blocked" : undefined}
-                title={blocked ? externalConfirmMessage : undefined}
+                aria-describedby={blocked ? "confirm-blocked-balance" : undefined}
+                title={blocked ? confirmBlockedMessage : undefined}
                 onClick={() => setStatus(to)}
                 className={btnOutline}
               >
@@ -1118,13 +1289,21 @@ function ReservationDetail({
             <span className="text-xs text-muted-foreground">—</span>
           )}
         </div>
-        {externalConfirmBlocked && TRANSITIONS[res.status].includes("confirmed") && (
+        {confirmBlocked && TRANSITIONS[res.status].includes("confirmed") && (
           <p
-            id="external-confirm-blocked"
+            id="confirm-blocked-balance"
             role="alert"
             className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
           >
-            {externalConfirmMessage}
+            {confirmBlockedMessage}
+          </p>
+        )}
+        {existingConfirmedBalance && (
+          <p
+            role="alert"
+            className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
+          >
+            {existingConfirmedMessage}
           </p>
         )}
       </section>
@@ -1739,7 +1918,7 @@ function ReservationDetail({
                   disabled={!payable}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder={(financial.outstanding / 100).toFixed(2)}
+                  placeholder={(financial.balanceMinor / 100).toFixed(2)}
                   className={inputCls + " mt-1"}
                   aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
                   aria-describedby={fieldErrors["amountMinor"] ? "payment-amount-error" : undefined}
