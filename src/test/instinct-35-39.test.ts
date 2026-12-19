@@ -30,7 +30,7 @@ describe("instinct 35-39", () => {
   it("#38 category save closes modal, confirms, recovered refresh is named", () => {
     const inv = src("src/routes/_authenticated/admin.inventory.tsx");
     expect(inv).toContain("if (r?.ok) setEditCat(null)");
-    expect(inv).toContain('r.recovered ? dc("categorySavedRefresh") : o("saved")');
+    expect(inv).toContain('r.recovered ? dc("categorySavedRefresh") : (success ?? o("saved"))');
   });
   it("#39 primary languages only by default, missing warning after save/open", () => {
     const ui = src("src/components/admin/AdminUI.tsx");

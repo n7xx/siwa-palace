@@ -63,7 +63,8 @@ describe("Instinct #25-29", () => {
     const auth = source("src/routes/auth.index.tsx");
     expect(auth).toContain("postSignInPath(next, role.isStaff)");
     expect(auth).not.toContain("Apple or email");
-    expect(postSignInPath("/account", true)).toBe("/admin");
+    expect(postSignInPath("/account", true)).toBe("/account");
+    expect(postSignInPath(undefined, true)).toBe("/admin");
     expect(postSignInPath("/book/checkout?x=1", false)).toBe("/book/checkout?x=1");
   });
 });

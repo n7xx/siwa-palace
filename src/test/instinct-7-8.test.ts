@@ -50,9 +50,13 @@ describe("Instinct #7/#8 strict", () => {
     const book = readFileSync("src/routes/book.index.tsx", "utf8");
     const room = readFileSync("src/routes/book.room.$categoryId.tsx", "utf8");
     const checkout = readFileSync("src/routes/book.checkout.tsx", "utf8");
-    expect(book).toContain("requestedNights <= BOOKING_LINK_LIMITS.nights");
+    expect(book).toContain("validateStaySearch(f, todayISO())");
     expect(book).toContain('invalidLink === "guests"');
-    expect(room).toContain("requestedNights > BOOKING_LINK_LIMITS.nights");
+    expect(room).toContain("validateStaySearch({ checkIn, checkOut, adults, children, rooms }");
+    const validation = readFileSync("src/lib/booking/search-validation.ts", "utf8");
+    expect(validation).toContain("nightsBetween(checkIn, checkOut) > 60");
+    expect(validation).toContain('"bk.search.errPastCheckIn"');
+    expect(validation).toContain('"bk.search.errCheckoutOrder"');
     expect(room).toContain('role="alert"');
     expect(checkout).toContain("validateSearch: validateCheckoutSearch");
     expect(checkout).toContain('q.error === "past_dates"');

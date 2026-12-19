@@ -84,7 +84,7 @@ function RatePage() {
             </p>
           ) : (
             <p className="text-muted-foreground">
-              {bc(!ready ? "bk.results.loading" : "bk.results.none")}
+              {bc(!ready ? "bk.results.loading" : "bk.search.errRoomNotFound")}
             </p>
           )}
           <Link

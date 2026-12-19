@@ -16,7 +16,7 @@ describe("Instinct #74-#78 residual fixes", () => {
     const book = read("src/routes/book.index.tsx");
     expect(book).toContain('bc("bk.results.maxPrice")');
     expect(book).toContain("min-w-0 flex-1 flex-col");
-    expect(book).toContain("w-full min-w-40 sm:w-48");
+    expect(book).toContain("w-full min-w-0 max-w-full sm:w-48 sm:min-w-40");
     expect(book).not.toContain('placeholder={bc("bk.results.maxPrice")');
   });
 

@@ -57,7 +57,9 @@ describe("Instinct 79-82", () => {
     expect(gallery).toContain(
       "disabled={busy || formValuesEqual(editingCategory, categoryInitial)}",
     );
-    expect(gallery).toContain("disabled={busy || formValuesEqual(editing, editingInitial)}");
+    expect(gallery).toContain(
+      "disabled={busy || uploading || formValuesEqual(editing, editingInitial)}",
+    );
     expect(gallery).toContain('toast.show(t("admin.settingsSaved"))');
 
     const rates = read("src/routes/_authenticated/admin.rates.tsx");
@@ -78,13 +80,13 @@ describe("Instinct 79-82", () => {
     expect(form).toContain("aria-invalid={!!changeFieldErrors.new}");
     for (const data of guestLocales) {
       expect(data.changePasswordTitle.trim()).toBeTruthy();
-      expect(data.changePasswordHint).toContain("12");
+      expect(data.changePasswordRequirements).toMatch(/12|١٢/);
       expect(data.passwordMismatch.trim()).toBeTruthy();
       expect(data.passwordSameAsTemporary.trim()).toBeTruthy();
     }
     expect(arGuest.changePasswordTitle).toContain("مؤقتة");
     expect(enGuest.changePasswordTitle.toLowerCase()).toContain("temporary");
-    expect(enGuest.changePasswordHint).toContain("at least 12 characters");
-    expect(enGuest.changePasswordHint).toContain("different from the temporary one");
+    expect(enGuest.changePasswordRequirements).toContain("At least 12 characters");
+    expect(enGuest.changePasswordRequirements).toContain("different from the temporary password");
   });
 });

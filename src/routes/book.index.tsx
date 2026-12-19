@@ -31,7 +31,6 @@ import {
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
 import { PriceSummary } from "@/components/booking/PriceSummary";
-import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -511,7 +510,7 @@ function BookPage() {
                   </label>
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
                     <span className="break-words whitespace-normal">
-                      {bc("bk.results.maxPrice")} ({currency})
+                      {bc("bk.results.maxPrice")}
                     </span>
                     <input
                       type="number"
@@ -524,7 +523,7 @@ function BookPage() {
                         const next = Number(e.target.value);
                         setMaxPrice(Number.isFinite(next) && next > 0 ? next : 0);
                       }}
-                      className={field + " !mt-0 w-full min-w-40 max-w-full sm:w-48 sm:min-w-40"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48 sm:min-w-40"}
                     />
                   </label>
                   <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
@@ -581,20 +580,7 @@ function BookPage() {
                       className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
                     >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <RoomPhotoLink
-                          to="/book/room/$categoryId"
-                          params={{ categoryId: cat.id }}
-                          search={{
-                            checkIn: f.checkIn,
-                            checkOut: f.checkOut,
-                            adults: f.adults,
-                            children: f.children,
-                            rooms: f.rooms,
-                          }}
-                          name={pick(cat.name, lang)}
-                          hasRealPhoto={!!realPhoto}
-                          className="group relative min-h-52 overflow-hidden bg-secondary"
-                        >
+                        <div className="group relative min-h-52 overflow-hidden bg-secondary">
                           {photo && (
                             <img
                               src={photo}
@@ -608,7 +594,7 @@ function BookPage() {
                               {siteCopy("room.photoBadge")}
                             </span>
                           )}
-                        </RoomPhotoLink>
+                        </div>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">

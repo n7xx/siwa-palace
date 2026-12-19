@@ -33,7 +33,8 @@ describe("Instinct 81-83 strict gaps", () => {
     expect(form).toContain('"changePasswordTitle"');
     expect(form).toContain('ac("changePasswordHint")');
     expect(form).toContain('ac("changePasswordRequirements")');
-    expect(form).toContain('aria-describedby="auth-new-password-hint"');
+    expect(form).toContain('"auth-new-password-hint auth-error"');
+    expect(form).toContain('id="auth-new-password-hint"');
     for (const data of guestLocales) {
       expect(data.changePasswordTitle.trim()).toBeTruthy();
       expect(data.changePasswordRequirements).toMatch(/12|١٢/);

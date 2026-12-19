@@ -117,8 +117,9 @@ describe("Instinct new #2: guest booking journey", () => {
 
   it("room page separates date errors from availability and loading", () => {
     const room = readFileSync("src/routes/book.room.$categoryId.tsx", "utf8");
-    expect(room).toContain("const badDates =");
-    expect(room).toContain('bc("bk.search.errDates")');
+    expect(room).toContain("const issues = validateStaySearch");
+    expect(room).toContain('"bk.search.errDates"');
+    expect(room).toContain('"bk.search.errRoomNotFound"');
     expect(room).toContain('bc("bk.results.none")');
     expect(room).toContain('bc("bk.results.loading")');
     expect(room).not.toContain("if (!cat || !checkIn");
