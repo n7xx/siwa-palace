@@ -484,13 +484,13 @@ function BookPage() {
                 {bc("bk.results.title")} · {bookingCount(lang, nights, "bk.results.nights")}
               </h2>
               {showFilters && (
-                <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.category")}
+                <div className="grid w-full min-w-0 grid-cols-1 items-end gap-3 sm:w-auto sm:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)] lg:flex lg:flex-wrap">
+                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                    <span className="break-words">{bc("bk.results.category")}</span>
                     <select
                       value={catFilter}
                       onChange={(e) => setCatFilter(e.target.value)}
-                      className={field + " !mt-0 w-auto max-w-full"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full lg:w-auto"}
                     >
                       <option value="">{bc("bk.results.allCategories")}</option>
                       {publicCategories.map((c) => (
@@ -500,8 +500,8 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex min-w-0 max-w-full flex-1 flex-col gap-1 text-xs leading-snug text-muted-foreground sm:flex-none">
-                    <span className="whitespace-normal">
+                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                    <span className="break-words">
                       {bc("bk.results.maxPrice")} ({currency})
                     </span>
                     <input
@@ -511,16 +511,19 @@ function BookPage() {
                       inputMode="decimal"
                       placeholder={currency}
                       value={maxPrice || ""}
-                      onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48"}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setMaxPrice(Number.isFinite(next) && next > 0 ? next : 0);
+                      }}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48 sm:min-w-40"}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.sort")}
+                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                    <span className="break-words">{bc("bk.results.sort")}</span>
                     <select
                       value={sort}
                       onChange={(e) => setSort(e.target.value as typeof sort)}
-                      className={field + " !mt-0 w-auto max-w-full"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full lg:w-auto"}
                     >
                       <option value="priceAsc">{bc("bk.results.sortPriceAsc")}</option>
                       <option value="priceDesc">{bc("bk.results.sortPriceDesc")}</option>
