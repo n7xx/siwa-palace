@@ -8,7 +8,13 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useBooking } from "@/lib/booking/db";
 import { useI18n } from "@/lib/i18n";
-import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
+import { clientSaveError, saveErrorInfo, showSaveErrorToast } from "@/lib/save-errors";
+import {
+  clearFieldErrors,
+  teamPasswordAcceptable,
+  teamPasswordStrength,
+  teamProfileIdentifier,
+} from "@/lib/team-user-form";
 import { inviteSchema } from "@/lib/staff-rules";
 import { Button } from "@/components/ui/button";
 import { AdminDataGate, ConfirmDialog, FieldError, inputCls } from "@/components/admin/AdminUI";
@@ -66,6 +72,73 @@ type GoogleReauthAction =
   | { challenge: string; kind: "create" }
   | { challenge: string; kind: "reset"; userId: string; identifier: string };
 const CREATE_DRAFT_KEY = "siwa-create-team-user-draft";
+
+function TemporaryPasswordField({
+  id,
+  value,
+  identifier,
+  error,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  identifier: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  const dc = useDashboardCopy();
+  const strength = teamPasswordStrength(value, [identifier]);
+  const filled = strength === "strong" ? 3 : strength === "fair" ? 2 : value ? 1 : 0;
+  const strengthLabel =
+    strength === "strong"
+      ? dc("passwordStrengthStrong")
+      : strength === "fair"
+        ? dc("passwordStrengthFair")
+        : dc("passwordStrengthWeak");
+  return (
+    <label className="text-sm">
+      {dc("temporaryPassword")}
+      <input
+        id={id}
+        type="password"
+        required
+        minLength={12}
+        maxLength={128}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
+        onChange={(e) => onChange(e.target.value)}
+        className={inputCls + " mt-1"}
+        autoComplete="new-password"
+      />
+      <span id={`${id}-hint`} className="mt-1 block text-xs text-muted-foreground">
+        {dc("temporaryPasswordHint")}
+      </span>
+      {value && (
+        <span className="mt-2 flex items-center gap-2">
+          <span
+            role="meter"
+            aria-label={strengthLabel}
+            aria-valuemin={0}
+            aria-valuemax={3}
+            aria-valuenow={filled}
+            className="flex flex-1 gap-1"
+          >
+            {[1, 2, 3].map((segment) => (
+              <span
+                key={segment}
+                aria-hidden
+                className={`h-1.5 flex-1 rounded-full ${segment <= filled ? (strength === "weak" ? "bg-destructive" : strength === "fair" ? "bg-amber-500" : "bg-emerald-600") : "bg-muted"}`}
+              />
+            ))}
+          </span>
+          <span className="text-xs text-muted-foreground">{strengthLabel}</span>
+        </span>
+      )}
+      <FieldError id={`${id}-error`} message={error} />
+    </label>
+  );
+}
 
 function UsersPage() {
   const { lang } = useI18n();
@@ -276,14 +349,19 @@ function UsersPage() {
       } else {
         toast.success(dc("inviteEmailSent"));
       }
+      setErrors((prev) => clearFieldErrors(prev, ["inviteEmail"]));
       await refresh();
       return true;
     } catch (error) {
-      const info = showSaveErrorToast(error, lang, {
-        context: "invite",
-        fieldPath: "email",
-      });
-      setErrors((prev) => ({ ...prev, email: info.fieldErrors["email"] ?? info.message }));
+      const info = saveErrorInfo(error, lang, { context: "invite", fieldPath: "email" });
+      const fieldMessage = info.fieldErrors["email"];
+      if (fieldMessage) {
+        // One message, under the invite field only: no toast copy and
+        // no leak into the create-user identifier field.
+        setErrors((prev) => ({ ...prev, inviteEmail: fieldMessage }));
+      } else {
+        showSaveErrorToast(error, lang, { context: "invite", fieldPath: "email" });
+      }
       return false;
     } finally {
       busyRef.current = false;
@@ -347,11 +425,11 @@ function UsersPage() {
     const parsed = inviteSchema.safeParse({ email, role: newRole });
     if (!parsed.success) {
       const info = clientSaveError(lang, "invalid_invitation", "email", "invite");
-      setErrors((prev) => ({ ...prev, email: info.fieldErrors["email"]! }));
+      setErrors((prev) => ({ ...prev, inviteEmail: info.fieldErrors["email"]! }));
       document.getElementById("invite-email")?.focus();
       return;
     }
-    setErrors((prev) => ({ ...prev, email: "" }));
+    setErrors((prev) => clearFieldErrors(prev, ["inviteEmail"]));
     if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
   };
 
@@ -402,11 +480,16 @@ function UsersPage() {
       createMode === "email"
         ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)
         : /^[a-z][a-z0-9._-]{2,31}$/.test(identifier);
-    if (!createName.trim() || !identifierOk || createPassword.length < 12) {
+    if (!createName.trim() || !identifierOk) {
       setErrors((prev) => ({
         ...prev,
         create: dc("createTeamUserHint"),
       }));
+      return;
+    }
+    if (!teamPasswordAcceptable(createPassword, [identifier])) {
+      setErrors((prev) => ({ ...prev, password: dc("temporaryPasswordHint") }));
+      document.getElementById("create-team-password")?.focus();
       return;
     }
     if (!googleGrant && !createReauthPassword) {
@@ -436,12 +519,32 @@ function UsersPage() {
       setCreateJobTitle("");
       setCreateDepartment("");
       setGoogleGrant("");
-      setErrors((prev) => ({ ...prev, create: "" }));
+      setErrors((prev) =>
+        clearFieldErrors(prev, ["create", "createIdentifier", "password", "email", "username"]),
+      );
       toast.success(dc("userCreated"));
       await refresh();
     } catch (error) {
-      const info = showSaveErrorToast(error, lang, { context: "users" });
-      setErrors((prev) => ({ ...prev, create: info.message, ...info.fieldErrors }));
+      const info = saveErrorInfo(error, lang, { context: "users" });
+      const identifierMessage = info.fieldErrors["email"] ?? info.fieldErrors["username"];
+      const passwordMessage = info.fieldErrors["password"];
+      if (identifierMessage || passwordMessage) {
+        // Exactly one copy of the refusal, under its field. Editing
+        // the field clears it; no toast and no form-level duplicate.
+        setErrors((prev) => {
+          const next = clearFieldErrors(prev, ["create"]);
+          return {
+            ...next,
+            ...(identifierMessage ? { createIdentifier: identifierMessage } : {}),
+            ...(passwordMessage ? { password: passwordMessage } : {}),
+          };
+        });
+        document
+          .getElementById(identifierMessage ? "create-team-identifier" : "create-team-password")
+          ?.focus();
+      } else {
+        showSaveErrorToast(error, lang, { context: "users" });
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -451,7 +554,12 @@ function UsersPage() {
   const confirmResetPassword = async (e: FormEvent) => {
     e.preventDefault();
     if (!pendingReset || busyRef.current) return;
-    if (resetPassword.length < 12 || (!googleGrant && !reauthPassword)) return;
+    if (!teamPasswordAcceptable(resetPassword, [pendingReset.identifier])) {
+      setErrors((prev) => ({ ...prev, resetPassword: dc("temporaryPasswordHint") }));
+      document.getElementById("reset-team-password")?.focus();
+      return;
+    }
+    if (!googleGrant && !reauthPassword) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -461,10 +569,16 @@ function UsersPage() {
       setResetPassword("");
       setReauthPassword("");
       setGoogleGrant("");
+      setErrors((prev) => clearFieldErrors(prev, ["resetPassword"]));
       toast.success(dc("passwordResetDone"));
       await refresh();
     } catch (error) {
-      showSaveErrorToast(error, lang, { context: "users-avatar", fieldPath: "file" });
+      const info = saveErrorInfo(error, lang, { context: "users" });
+      if (info.fieldErrors["password"]) {
+        setErrors((prev) => ({ ...prev, resetPassword: info.fieldErrors["password"] }));
+      } else {
+        showSaveErrorToast(error, lang, { context: "users" });
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -595,7 +709,12 @@ function UsersPage() {
                 aria-pressed={createMode === mode}
                 variant="ghost"
                 disabled={busy}
-                onClick={() => setCreateMode(mode)}
+                onClick={() => {
+                  setCreateMode(mode);
+                  setErrors((prev) =>
+                    clearFieldErrors(prev, ["createIdentifier", "create", "email", "username"]),
+                  );
+                }}
                 className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${createMode === mode ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
               >
                 {dc(mode === "username" ? "usernameLogin" : "emailLogin")}
@@ -609,7 +728,10 @@ function UsersPage() {
               required
               maxLength={120}
               value={createName}
-              onChange={(e) => setCreateName(e.target.value)}
+              onChange={(e) => {
+                setCreateName(e.target.value);
+                setErrors((prev) => clearFieldErrors(prev, ["create"]));
+              }}
               className={inputCls + " mt-1"}
               autoComplete="off"
             />
@@ -622,8 +744,16 @@ function UsersPage() {
               type={createMode === "email" ? "email" : "text"}
               maxLength={createMode === "email" ? 254 : 32}
               value={createIdentifier}
-              aria-invalid={errors["username"] || errors["email"] ? true : undefined}
-              onChange={(e) => setCreateIdentifier(e.target.value)}
+              aria-invalid={errors["createIdentifier"] ? true : undefined}
+              aria-describedby={
+                errors["createIdentifier"] ? "create-team-identifier-error" : undefined
+              }
+              onChange={(e) => {
+                setCreateIdentifier(e.target.value);
+                setErrors((prev) =>
+                  clearFieldErrors(prev, ["createIdentifier", "create", "email", "username"]),
+                );
+              }}
               className={inputCls + " mt-1"}
               autoComplete="off"
               dir="ltr"
@@ -631,10 +761,7 @@ function UsersPage() {
             {createMode === "username" && (
               <span className="mt-1 block text-xs text-muted-foreground">{dc("usernameHint")}</span>
             )}
-            <FieldError
-              id="create-team-identifier-error"
-              message={errors["username"] || errors["email"]}
-            />
+            <FieldError id="create-team-identifier-error" message={errors["createIdentifier"]} />
           </label>
           <label className="text-sm">
             {dc("role")}
@@ -648,22 +775,16 @@ function UsersPage() {
               <option value="admin">{dc("admin")}</option>
             </select>
           </label>
-          <label className="text-sm">
-            {dc("temporaryPassword")}
-            <input
-              id="create-team-password"
-              type="password"
-              required
-              minLength={12}
-              maxLength={128}
-              value={createPassword}
-              aria-invalid={errors["password"] ? true : undefined}
-              onChange={(e) => setCreatePassword(e.target.value)}
-              className={inputCls + " mt-1"}
-              autoComplete="new-password"
-            />
-            <FieldError id="create-team-password-error" message={errors["password"]} />
-          </label>
+          <TemporaryPasswordField
+            id="create-team-password"
+            value={createPassword}
+            identifier={createIdentifier}
+            error={errors["password"]}
+            onChange={(value) => {
+              setCreatePassword(value);
+              setErrors((prev) => clearFieldErrors(prev, ["password", "create"]));
+            }}
+          />
           <label className="text-sm">
             {dc("jobTitle")}
             <input
@@ -713,7 +834,14 @@ function UsersPage() {
             >
               <ShieldCheck /> {dc("googleConfirm")}
             </Button>
-            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+            <Button
+              type="submit"
+              disabled={
+                busy ||
+                (!googleGrant && !showReauthPassword) ||
+                !teamPasswordAcceptable(createPassword, [createIdentifier])
+              }
+            >
               <UserPlus /> {dc("createUser")}
             </Button>
           </div>
@@ -740,13 +868,16 @@ function UsersPage() {
               required
               maxLength={254}
               value={email}
-              aria-invalid={errors["email"] ? true : undefined}
-              aria-describedby={errors["email"] ? "invite-email-error" : undefined}
-              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={errors["inviteEmail"] ? true : undefined}
+              aria-describedby={errors["inviteEmail"] ? "invite-email-error" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors((prev) => clearFieldErrors(prev, ["inviteEmail"]));
+              }}
               className={inputCls + " mt-1"}
               autoComplete="off"
             />
-            <FieldError id="invite-email-error" message={errors["email"]} />
+            <FieldError id="invite-email-error" message={errors["inviteEmail"]} />
           </label>
           <label className="text-sm">
             {dc("role")}
@@ -957,19 +1088,16 @@ function UsersPage() {
           <h2 className="text-lg font-semibold sm:col-span-2">
             {dc("resetPassword")}: <span dir="ltr">{pendingReset.identifier}</span>
           </h2>
-          <label className="text-sm">
-            {dc("temporaryPassword")}
-            <input
-              type="password"
-              required
-              minLength={12}
-              maxLength={128}
-              value={resetPassword}
-              onChange={(e) => setResetPassword(e.target.value)}
-              className={inputCls + " mt-1"}
-              autoComplete="new-password"
-            />
-          </label>
+          <TemporaryPasswordField
+            id="reset-team-password"
+            value={resetPassword}
+            identifier={pendingReset.identifier}
+            error={errors["resetPassword"]}
+            onChange={(value) => {
+              setResetPassword(value);
+              setErrors((prev) => clearFieldErrors(prev, ["resetPassword"]));
+            }}
+          />
           {showReauthPassword && (
             <label className="text-sm">
               {dc("passwordConfirm")}
@@ -1007,7 +1135,14 @@ function UsersPage() {
             >
               <ShieldCheck /> {dc("googleConfirm")}
             </Button>
-            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+            <Button
+              type="submit"
+              disabled={
+                busy ||
+                (!googleGrant && !showReauthPassword) ||
+                !teamPasswordAcceptable(resetPassword, [pendingReset.identifier])
+              }
+            >
               {dc("resetPassword")}
             </Button>
             <Button
@@ -1100,7 +1235,8 @@ function UsersPage() {
         <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {team.map((profile) => {
-            const displayName = profile.fullName || profile.name || profile.email;
+            const identifier = teamProfileIdentifier(profile);
+            const displayName = profile.fullName || profile.name || identifier;
             const initials = displayName
               .split(/\s+/)
               .filter(Boolean)
@@ -1143,7 +1279,7 @@ function UsersPage() {
                           {role.isAdmin && (
                             <button
                               type="button"
-                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${profile.email}`}
+                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${identifier}`}
                               disabled={busy}
                               className="text-destructive"
                               onClick={() =>
@@ -1258,7 +1394,7 @@ function UsersPage() {
           className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
         >
           <h2 className="text-lg font-semibold sm:col-span-2">
-            {dc("editProfile")}: {editingProfile.email}
+            {dc("editProfile")}: {teamProfileIdentifier(editingProfile)}
           </h2>
           <div className="flex items-center gap-4 sm:col-span-2">
             {avatarPreview ? (

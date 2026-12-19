@@ -609,6 +609,11 @@ export const dashboardData = {
   usernameLogin: "Имя пользователя + пароль",
   emailLogin: "E-mail + пароль",
   temporaryPassword: "Временный пароль",
+  temporaryPasswordHint:
+    "От 12 до 128 символов, минимум два типа из: строчные, заглавные, цифры, символы. Не распространённый пароль и не имя пользователя или e-mail.",
+  passwordStrengthWeak: "Слабый",
+  passwordStrengthFair: "Средний",
+  passwordStrengthStrong: "Сильный",
   mustChangePassword: "Требовать новый пароль при первом входе",
   createUser: "Создать пользователя",
   userCreated: "Сотрудник создан.",

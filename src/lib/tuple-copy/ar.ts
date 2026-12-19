@@ -596,6 +596,11 @@ export const dashboardData = {
   usernameLogin: "اسم مستخدم + كلمة مرور",
   emailLogin: "إيميل + كلمة مرور",
   temporaryPassword: "كلمة مرور مؤقتة",
+  temporaryPasswordHint:
+    "من 12 إلى 128 حرفًا، وفيها نوعان على الأقل من: حروف صغيرة، حروف كبيرة، أرقام، رموز. مش كلمة شائعة ومش اسم المستخدم أو الإيميل.",
+  passwordStrengthWeak: "ضعيفة",
+  passwordStrengthFair: "متوسطة",
+  passwordStrengthStrong: "قوية",
   mustChangePassword: "طلب كلمة مرور جديدة عند أول دخول",
   createUser: "إنشاء المستخدم",
   userCreated: "تم إنشاء مستخدم الفريق.",
