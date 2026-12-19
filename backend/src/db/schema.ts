@@ -102,6 +102,9 @@ export const profiles = pgTable("profiles", {
   phone: text("phone").notNull().default(""),
   country: text("country").notNull().default(""),
   avatarUrl: text("avatar_url").notNull().default(""),
+  jobTitle: text("job_title").notNull().default(""),
+  department: text("department").notNull().default(""),
+  bio: text("bio").notNull().default(""),
   preferredLanguage: text("preferred_language").notNull().default("en"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
@@ -136,6 +139,20 @@ export const reauthGrants = pgTable("reauth_grants", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id"),
+  createdAt: ts("created_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: tsOpt("used_at"),
+});
+
+export const googleReauthChallenges = pgTable("google_reauth_challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  purpose: text("purpose").notNull(),
+  providerId: text("provider_id").notNull(),
+  sessionIdAtStart: text("session_id_at_start").notNull(),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: tsOpt("used_at"),
@@ -383,6 +400,7 @@ export const schema = {
   profiles,
   invitations,
   reauthGrants,
+  googleReauthChallenges,
   auditEvents,
   roomCategories,
   physicalRooms,

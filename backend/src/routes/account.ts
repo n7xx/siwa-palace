@@ -10,6 +10,7 @@ import {
   deny,
   hashToken,
   newToken,
+  requireAdmin,
   requireAuth,
   requireVerified,
   safeHashEqual,
@@ -23,6 +24,9 @@ const profileSchema = z
     phone: z.string().trim().max(30).optional(),
     country: z.string().trim().max(80).optional(),
     avatarUrl: z.string().trim().max(2048).optional(),
+    jobTitle: z.string().trim().max(120).optional(),
+    department: z.string().trim().max(120).optional(),
+    bio: z.string().trim().max(1000).optional(),
   })
   .strict();
 
@@ -42,7 +46,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await currentIdentity(ctx.auth, ctx.pool, req);
     if (!identity) return { user: null, roles: [], providers: [], profile: null };
     const profile = await ctx.pool.query(
-      `SELECT full_name, phone, country, avatar_url FROM profiles WHERE id = $1`,
+      `SELECT full_name, phone, country, avatar_url, job_title, department, bio FROM profiles WHERE id = $1`,
       [identity.userId],
     );
     const accounts = await ctx.pool.query<{ provider_id: string }>(
@@ -67,7 +71,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_profile");
     const current = await ctx.pool.query(
-      `SELECT full_name, phone, country, avatar_url FROM profiles WHERE id = $1`,
+      `SELECT full_name, phone, country, avatar_url, job_title, department, bio FROM profiles WHERE id = $1`,
       [identity.userId],
     );
     const next = {
@@ -75,15 +79,30 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       phone: parsed.data.phone ?? current.rows[0]?.phone ?? "",
       country: parsed.data.country ?? current.rows[0]?.country ?? "",
       avatar_url: parsed.data.avatarUrl ?? current.rows[0]?.avatar_url ?? "",
+      job_title: parsed.data.jobTitle ?? current.rows[0]?.job_title ?? "",
+      department: parsed.data.department ?? current.rows[0]?.department ?? "",
+      bio: parsed.data.bio ?? current.rows[0]?.bio ?? "",
     };
     await ctx.pool.query(
-      `INSERT INTO profiles (id, email, full_name, phone, country, avatar_url)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO profiles
+         (id, email, full_name, phone, country, avatar_url, job_title, department, bio)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO UPDATE SET
          full_name = EXCLUDED.full_name, phone = EXCLUDED.phone,
          country = EXCLUDED.country, avatar_url = EXCLUDED.avatar_url,
-         updated_at = now()`,
-      [identity.userId, identity.email, next.full_name, next.phone, next.country, next.avatar_url],
+         job_title = EXCLUDED.job_title, department = EXCLUDED.department,
+         bio = EXCLUDED.bio, updated_at = now()`,
+      [
+        identity.userId,
+        identity.email,
+        next.full_name,
+        next.phone,
+        next.country,
+        next.avatar_url,
+        next.job_title,
+        next.department,
+        next.bio,
+      ],
     );
     return { ok: true, profile: next };
   });
@@ -258,6 +277,127 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       ],
     );
     return { grant: token, expiresIn: ttl, purpose: parsed.data.purpose };
+  });
+
+  /**
+   * Google reauthentication for admins who have no local password.
+   * Start binds a hashed, expiring challenge to the current admin and
+   * session. The browser then completes a fresh Google OAuth sign-in and
+   * calls complete from the resulting session. Completion requires the
+   * same verified admin, a linked Google account, a different session
+   * created after the challenge, and consumes the challenge atomically
+   * before minting the existing single-use admin grant.
+   */
+  app.post("/api/reauth/google/start", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = z
+      .object({ purpose: z.literal("admin") })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
+    const allowed = await consumeRateLimit(ctx.pool, `reauth-google:${identity.userId}`, 10, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const google = await ctx.pool.query(
+      `SELECT 1 FROM account WHERE user_id = $1 AND provider_id = 'google'`,
+      [identity.userId],
+    );
+    if (!google.rowCount) return deny(reply, 409, "google_account_not_linked");
+    const token = newToken();
+    const ttl = 5 * 60;
+    await ctx.pool.query(
+      `INSERT INTO google_reauth_challenges
+         (user_id, token_hash, purpose, provider_id, session_id_at_start, expires_at)
+       VALUES ($1, $2, 'admin', 'google', $3, now() + ($4 || ' seconds')::interval)`,
+      [identity.userId, hashToken(token), identity.sessionId, String(ttl)],
+    );
+    await audit(ctx.pool, identity.userId, "reauth.google_started", identity.userId, {
+      purpose: "admin",
+    });
+    return { challenge: token, expiresIn: ttl, purpose: "admin", providerId: "google" };
+  });
+
+  app.post("/api/reauth/google/complete", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = z
+      .object({ challenge: z.string().min(32).max(256) })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `reauth-google-complete:${identity.userId}`,
+      10,
+      600,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const challenge = await client.query<{
+        id: string;
+        session_id_at_start: string;
+        created_at: Date;
+      }>(
+        `SELECT id, session_id_at_start, created_at
+           FROM google_reauth_challenges
+          WHERE token_hash = $1 AND user_id = $2 AND purpose = 'admin'
+            AND provider_id = 'google' AND used_at IS NULL AND expires_at > now()
+          FOR UPDATE`,
+        [hashToken(parsed.data.challenge), identity.userId],
+      );
+      const row = challenge.rows[0];
+      const freshGoogleSession =
+        row &&
+        row.session_id_at_start !== identity.sessionId &&
+        identity.sessionCreatedAt.getTime() > new Date(row.created_at).getTime();
+      if (!freshGoogleSession) {
+        await audit(client, identity.userId, "reauth.failed", identity.userId, {
+          purpose: "admin",
+          providerId: "google",
+        });
+        await client.query("COMMIT");
+        return deny(reply, 403, "google_reauth_required");
+      }
+      const google = await client.query(
+        `SELECT 1 FROM account
+          WHERE user_id = $1 AND provider_id = 'google' AND updated_at > $2`,
+        [identity.userId, row.created_at],
+      );
+      if (!google.rowCount) {
+        await audit(client, identity.userId, "reauth.failed", identity.userId, {
+          purpose: "admin",
+          providerId: "google",
+        });
+        await client.query("COMMIT");
+        return deny(reply, 403, "google_reauth_required");
+      }
+      await client.query(`UPDATE google_reauth_challenges SET used_at = now() WHERE id = $1`, [
+        row.id,
+      ]);
+      const token = newToken();
+      await client.query(
+        `INSERT INTO reauth_grants (user_id, token_hash, purpose, provider_id, expires_at)
+         VALUES ($1, $2, 'admin', 'google', now() + ($3 || ' seconds')::interval)`,
+        [identity.userId, hashToken(token), String(PRIVILEGED_REAUTH_TTL_SECONDS)],
+      );
+      await audit(client, identity.userId, "reauth.google_completed", identity.userId, {
+        purpose: "admin",
+      });
+      await client.query("COMMIT");
+      return {
+        grant: token,
+        expiresIn: PRIVILEGED_REAUTH_TTL_SECONDS,
+        purpose: "admin",
+        providerId: "google",
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   app.post("/api/me/revoke-all-sessions", async (req, reply) => {

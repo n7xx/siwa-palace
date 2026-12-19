@@ -94,7 +94,7 @@ const NAV = [
   { to: "/admin/rooms", key: "admin.rooms", icon: Hotel, group: "website" },
   { to: "/admin/gallery", key: "admin.gallery", icon: Images, group: "website" },
   { to: "/admin/settings", key: "admin.settings", icon: Settings, group: "tools" },
-  { to: "/admin/users", key: "dash.users", icon: Users, group: "tools" },
+  { to: "/admin/users", key: "dash.users", icon: Users, group: "tools", staff: true },
   { to: "/admin/emails", key: "ops.emails", icon: Mail, group: "tools" },
   { to: "/admin/integrations", key: "admin.integrations", icon: Plug, group: "tools" },
   { to: "/admin/audit", key: "dash.auditLogs", icon: ScrollText, group: "tools" },

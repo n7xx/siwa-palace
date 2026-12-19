@@ -580,6 +580,33 @@ export const dashboardData = {
   revoke: "Rolle entfernen",
   deleteUser: "Benutzer löschen",
   passwordConfirm: "Mit Ihrem Passwort bestätigen",
+  googleConfirm: "Mit Google bestätigen",
+  googleConfirmHint:
+    "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
+  googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  teamProfiles: "Teamprofile",
+  teamProfilesHint:
+    "Ein Profil für jeden Admin und Mitarbeiter. Admins können alle bearbeiten; Mitarbeiter nur ihr eigenes Profil.",
+  editProfile: "Profil bearbeiten",
+  profileDetails: "Profildetails",
+  fullName: "Vollständiger Name",
+  phone: "Telefon",
+  country: "Land",
+  jobTitle: "Position",
+  department: "Abteilung",
+  bio: "Bio",
+  avatar: "Profilfoto",
+  avatarUrl: "Profilfoto-URL",
+  permissions: "Berechtigungen",
+  signInMethods: "Anmeldemethoden",
+  emailVerified: "E-Mail bestätigt",
+  emailNotVerified: "E-Mail nicht bestätigt",
+  adminPermissions:
+    "Vollständiges Dashboard, Benutzer, Rollen, Inhalte, Preise, Zahlungen und Einstellungen",
+  staffPermissions:
+    "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil",
+  saveProfile: "Profil speichern",
+  profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",
   deleteUserWarning:
     "Dieses Konto endgültig löschen? Sitzungen, Rollen und Profil werden entfernt. Reservierungen bleiben ohne Kontoverknüpfung erhalten. Das kann nicht rückgängig gemacht werden.",

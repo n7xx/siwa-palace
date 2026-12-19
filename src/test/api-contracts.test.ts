@@ -56,7 +56,15 @@ describe("parseApiMe / fetchApiMe", () => {
     user: { id: "u1", email: "guest@example.com", emailVerified: true },
     roles: ["staff"],
     providers: ["credential", "google"],
-    profile: { full_name: "Guest", phone: "", country: "EG", avatar_url: "" },
+    profile: {
+      full_name: "Guest",
+      phone: "",
+      country: "EG",
+      avatar_url: "",
+      job_title: "",
+      department: "",
+      bio: "",
+    },
   };
 
   it("parses a well-formed identity", () => {

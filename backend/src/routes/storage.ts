@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { clientIp, consumeRateLimit, deny, requireAdmin } from "../identity.js";
+import { clientIp, consumeRateLimit, deny, requireAdmin, requireStaff } from "../identity.js";
 import {
   MAX_SIGNED_URL_TTL_SECONDS,
   MAX_VIDEO_BYTES,
@@ -26,15 +26,16 @@ function storageFailure(reply: Parameters<typeof deny>[0], error: unknown) {
 }
 
 /**
- * Storage authorization: upload/list/sign/delete are admin-only (staff manage
- * reservations, blocks, and messages; media is an admin surface). Downloads
+ * Storage authorization: list/sign/delete are admin-only. Staff may upload
+ * an image for their own team-profile avatar; video and media management
+ * remain admin-only. Downloads
  * require a valid short-lived signature and nothing else, so a signed URL
  * works in an <img> tag but expires within 5 minutes and cannot be extended.
  */
 export function registerStorageRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.post("/api/admin/storage/objects", { bodyLimit: MAX_VIDEO_BYTES }, async (req, reply) => {
     const body = req.body as Readable | undefined;
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) {
       body?.destroy();
       return;
@@ -46,6 +47,17 @@ export function registerStorageRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
     if (!body || typeof body.pipe !== "function") {
       return deny(reply, 415, "unsupported_media_type");
+    }
+    const declaredForStaff = String(req.headers["content-type"] ?? "")
+      .split(";")[0]
+      ?.trim()
+      .toLowerCase();
+    if (
+      !identity.roles.includes("admin") &&
+      !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(declaredForStaff ?? "")
+    ) {
+      body.destroy();
+      return deny(reply, 403, "admin_required");
     }
     const query = req.query as { filename?: string };
     const declaredType = String(req.headers["content-type"] ?? "")

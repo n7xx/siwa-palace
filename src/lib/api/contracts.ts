@@ -274,6 +274,26 @@ export async function apiReauth(
   return value["grant"];
 }
 
+export async function apiStartGoogleReauth(): Promise<string> {
+  const value = await apiJson<unknown>("/reauth/google/start", {
+    json: { purpose: "admin" },
+  });
+  if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
+    throw invalidResponse();
+  }
+  return value["challenge"];
+}
+
+export async function apiCompleteGoogleReauth(challenge: string): Promise<string> {
+  const value = await apiJson<unknown>("/reauth/google/complete", {
+    json: { challenge },
+  });
+  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
+    throw invalidResponse();
+  }
+  return value["grant"];
+}
+
 export async function apiRevokeAllSessions(grant: string): Promise<void> {
   await apiJson<unknown>("/me/revoke-all-sessions", {
     method: "POST",
@@ -1136,6 +1156,51 @@ export interface ApiAdminUser {
   emailVerified: boolean;
   createdAt: string;
   roles: ApiRole[];
+  providers: string[];
+  fullName: string;
+  phone: string;
+  country: string;
+  avatarUrl: string;
+  avatarDisplayUrl: string;
+  jobTitle: string;
+  department: string;
+  bio: string;
+}
+
+export type ApiTeamProfile = ApiAdminUser;
+
+export interface ApiTeamProfileInput {
+  fullName: string;
+  phone: string;
+  country: string;
+  avatarUrl: string;
+  jobTitle: string;
+  department: string;
+  bio: string;
+}
+
+function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
+  return {
+    id: requireString(row, "id"),
+    name: optionalString(row, "name"),
+    email: optionalString(row, "email"),
+    emailVerified: row["email_verified"] === true,
+    createdAt: optionalString(row, "created_at"),
+    roles: Array.isArray(row["roles"])
+      ? row["roles"].filter((r): r is ApiRole => r === "admin" || r === "staff")
+      : [],
+    providers: Array.isArray(row["providers"])
+      ? row["providers"].filter((provider): provider is string => typeof provider === "string")
+      : [],
+    fullName: optionalString(row, "full_name"),
+    phone: optionalString(row, "phone"),
+    country: optionalString(row, "country"),
+    avatarUrl: optionalString(row, "avatar_url"),
+    avatarDisplayUrl: optionalString(row, "avatar_display_url"),
+    jobTitle: optionalString(row, "job_title"),
+    department: optionalString(row, "department"),
+    bio: optionalString(row, "bio"),
+  };
 }
 
 /** Permanently delete a user account (admin + reauth grant). */
@@ -1151,16 +1216,28 @@ export async function apiDeleteUser(
 
 export async function apiListUsers(): Promise<ApiAdminUser[]> {
   const rows = await apiListAll("/admin/users");
-  return rows.map((row) => ({
-    id: requireString(row, "id"),
-    name: optionalString(row, "name"),
-    email: optionalString(row, "email"),
-    emailVerified: row["email_verified"] === true,
-    createdAt: optionalString(row, "created_at"),
-    roles: Array.isArray(row["roles"])
-      ? row["roles"].filter((r): r is ApiRole => r === "admin" || r === "staff")
-      : [],
-  }));
+  return rows.map(parseApiAdminUser);
+}
+
+export async function apiListTeamProfiles(): Promise<ApiTeamProfile[]> {
+  const value = await apiJson<unknown>("/admin/team-profiles");
+  if (!isRecord(value) || !Array.isArray(value["items"])) throw invalidResponse();
+  return value["items"].map((row) => {
+    if (!isRecord(row)) throw invalidResponse();
+    return parseApiAdminUser(row);
+  });
+}
+
+export async function apiUpdateTeamProfile(
+  userId: string,
+  input: ApiTeamProfileInput,
+): Promise<ApiTeamProfile> {
+  const value = await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}/profile`, {
+    method: "PATCH",
+    json: input,
+  });
+  if (!isRecord(value) || !isRecord(value["item"])) throw invalidResponse();
+  return parseApiAdminUser(value["item"]);
 }
 
 export interface ApiAdminInvitation {

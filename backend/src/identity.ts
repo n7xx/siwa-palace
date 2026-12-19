@@ -13,6 +13,7 @@ export interface Identity {
   emailVerified: boolean;
   roles: Role[];
   sessionId: string;
+  sessionCreatedAt: Date;
 }
 
 /**
@@ -118,6 +119,7 @@ export async function currentIdentity(
     emailVerified: result.user.emailVerified,
     roles: roles.rows.map((r) => r.role),
     sessionId: result.session.id,
+    sessionCreatedAt: new Date(result.session.createdAt),
   };
 }
 

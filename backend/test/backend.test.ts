@@ -124,10 +124,11 @@ before(async () => {
     "0020_tab_payment_link_delivery.sql",
     "0021_offline_manual_booking.sql",
     "0022_room_allocation_guard.sql",
+    "0023_team_profiles_google_reauth.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 22);
+  assert.equal(second.alreadyApplied.length, 23);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -167,6 +168,9 @@ interface TestJson {
   fields: Array<{ path: string; code: string }>;
   gallery: unknown[];
   grant: string;
+  challenge: string;
+  items: Array<Record<string, unknown>>;
+  item: Record<string, unknown>;
   messages: unknown[];
   migrationsApplied: number;
   pool: { total: number; idle: number; waiting: number };
@@ -255,7 +259,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 22);
+  assert.equal(r.json.migrationsApplied, 23);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -975,6 +979,110 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     "delete-me",
   ]);
   assert.equal(goneRoles.rowCount, 0);
+
+  // Google reauth: an admin with a linked Google account needs no local
+  // password. The old session and a fresh session without a Google account
+  // update both fail; fresh session + updated Google account mints one grant.
+  await built.pool.query(
+    `INSERT INTO account (id, account_id, provider_id, user_id)
+     VALUES ('google-admin-account', 'google-admin-subject', 'google', $1)
+     ON CONFLICT (user_id, provider_id) DO UPDATE SET updated_at = now() - interval '1 hour'`,
+    [adminId],
+  );
+  r = await req("POST", "/api/reauth/google/start", {
+    cookie: adminCookie,
+    body: { purpose: "admin" },
+  });
+  assert.equal(r.status, 200);
+  const googleChallenge = r.json.challenge;
+  assert.ok(googleChallenge);
+  r = await req("POST", "/api/reauth/google/complete", {
+    cookie: adminCookie,
+    body: { challenge: googleChallenge },
+  });
+  assert.equal(r.status, 403, "the pre-challenge session cannot complete Google reauth");
+  const freshAdminCookie = await signin("admin@siwa.test");
+  r = await req("POST", "/api/reauth/google/complete", {
+    cookie: freshAdminCookie,
+    body: { challenge: googleChallenge },
+  });
+  assert.equal(r.status, 403, "a fresh non-Google session cannot complete Google reauth");
+  await built.pool.query(
+    `UPDATE account SET updated_at = now() WHERE user_id = $1 AND provider_id = 'google'`,
+    [adminId],
+  );
+  r = await req("POST", "/api/reauth/google/complete", {
+    cookie: freshAdminCookie,
+    body: { challenge: googleChallenge },
+  });
+  assert.equal(r.status, 200);
+  const googleGrant = r.json.grant;
+  assert.ok(googleGrant);
+  r = await req("POST", "/api/reauth/google/complete", {
+    cookie: freshAdminCookie,
+    body: { challenge: googleChallenge },
+  });
+  assert.equal(r.status, 403, "Google challenge is single-use");
+  await built.pool.query(
+    'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
+    ["delete-google", "Delete Google", "delete-google@siwa.test"],
+  );
+  await built.pool.query("INSERT INTO user_roles (user_id, role) VALUES ($1,$2)", [
+    "delete-google",
+    "admin",
+  ]);
+  del = await req("DELETE", "/api/admin/users/delete-google", {
+    cookie: freshAdminCookie,
+    headers: { "x-reauth-grant": googleGrant },
+  });
+  assert.equal(del.status, 200, "Google grant deletes another admin without a password");
+
+  // Team profiles: staff can view the directory and edit only themselves;
+  // admins can edit every staff/admin profile. Guests are not team profiles.
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff') ON CONFLICT DO NOTHING`,
+    [staffRow.rows[0].id],
+  );
+  staffCookie = await signin("staff@siwa.test");
+  r = await req("GET", "/api/admin/team-profiles", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.items.some((item) => item.id === adminId));
+  assert.ok(r.json.items.some((item) => item.id === staffRow.rows[0].id));
+  r = await req("PATCH", `/api/admin/users/${staffRow.rows[0].id}/profile`, {
+    cookie: staffCookie,
+    body: {
+      fullName: "Staff Profile",
+      phone: "+201000000000",
+      country: "Egypt",
+      avatarUrl: "https://example.invalid/staff.jpg",
+      jobTitle: "Front desk",
+      department: "Reception",
+      bio: "Synthetic staff profile",
+    },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.item.job_title, "Front desk");
+  assert.equal(r.json.item.avatar_display_url, "https://example.invalid/staff.jpg");
+  r = await req("PATCH", `/api/admin/users/${adminId}/profile`, {
+    cookie: staffCookie,
+    body: { jobTitle: "Not allowed" },
+  });
+  assert.equal(r.status, 403, "staff cannot edit another profile");
+  r = await req("PATCH", `/api/admin/users/${staffRow.rows[0].id}/profile`, {
+    cookie: freshAdminCookie,
+    body: { department: "Guest relations" },
+  });
+  assert.equal(r.status, 200, "admin can edit a staff profile");
+  assert.equal(r.json.item.department, "Guest relations");
+  await built.pool.query(
+    'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
+    ["guest-profile", "Guest Profile", "guest-profile@siwa.test"],
+  );
+  r = await req("PATCH", "/api/admin/users/guest-profile/profile", {
+    cookie: freshAdminCookie,
+    body: { jobTitle: "Guest" },
+  });
+  assert.equal(r.status, 404, "guest accounts are not team profiles");
 
   // Audit trail exists for privileged actions.
   const auditRows = await built.pool.query(

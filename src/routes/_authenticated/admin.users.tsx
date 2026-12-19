@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useRef, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { UserPlus, Trash2, Send } from "lucide-react";
+import { UserPlus, Trash2, Send, Pencil, ShieldCheck, Upload } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -22,6 +22,14 @@ import {
   apiResendInvitation,
   apiResendPendingInvitations,
   apiRevokeRole,
+  apiListTeamProfiles,
+  apiUpdateTeamProfile,
+  apiUploadStorageObject,
+  apiStartGoogleReauth,
+  apiCompleteGoogleReauth,
+  apiSocialSignInUrl,
+  type ApiTeamProfile,
+  type ApiTeamProfileInput,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
 
@@ -48,6 +56,10 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 });
 
 type Role = "admin" | "staff";
+const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
+type GoogleReauthAction =
+  | { challenge: string; kind: "delete"; userId: string; email: string }
+  | { challenge: string; kind: "revoke"; userId: string; role: Role };
 
 function UsersPage() {
   const { lang } = useI18n();
@@ -80,35 +92,50 @@ function UsersPage() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [googleGrant, setGoogleGrant] = useState("");
+  const [editingProfile, setEditingProfile] = useState<ApiTeamProfile | null>(null);
+  const [profileForm, setProfileForm] = useState<ApiTeamProfileInput>({
+    fullName: "",
+    phone: "",
+    country: "",
+    avatarUrl: "",
+    jobTitle: "",
+    department: "",
+    bio: "",
+  });
+  const [avatarPreview, setAvatarPreview] = useState("");
   const gc = useGuestCopy();
 
   const q = useQuery({
-    queryKey: ["admin-users", "api"],
-    enabled: role.isAdmin,
+    queryKey: ["admin-users", "api", role.isAdmin],
+    enabled: role.isStaff,
     queryFn: async () => {
-      {
-        const [users, invitations] = await Promise.all([apiListUsers(), apiListInvitations()]);
-        return {
-          profiles: users.map((u) => ({
-            id: u.id,
-            email: u.email,
-            full_name: u.name,
-            phone: "",
-            country: "",
-            created_at: u.createdAt,
-          })),
-          roles: users.flatMap((u) =>
-            u.roles.map((r) => ({ id: `${u.id}:${r}`, user_id: u.id, role: r })),
-          ),
-          invites: invitations.map((i) => ({
-            id: i.id,
-            email: i.email,
-            role: i.role,
-            created_at: i.createdAt,
-            accepted_at: i.status === "pending" ? null : i.createdAt,
-          })),
-        };
-      }
+      const [teamProfiles, users, invitations] = await Promise.all([
+        apiListTeamProfiles(),
+        role.isAdmin ? apiListUsers() : Promise.resolve([]),
+        role.isAdmin ? apiListInvitations() : Promise.resolve([]),
+      ]);
+      return {
+        teamProfiles,
+        profiles: users.map((u) => ({
+          id: u.id,
+          email: u.email,
+          full_name: u.fullName || u.name,
+          phone: u.phone,
+          country: u.country,
+          created_at: u.createdAt,
+        })),
+        roles: users.flatMap((u) =>
+          u.roles.map((r) => ({ id: `${u.id}:${r}`, user_id: u.id, role: r })),
+        ),
+        invites: invitations.map((i) => ({
+          id: i.id,
+          email: i.email,
+          role: i.role,
+          created_at: i.createdAt,
+          accepted_at: i.status === "pending" ? null : i.createdAt,
+        })),
+      };
     },
   });
 
@@ -118,7 +145,40 @@ function UsersPage() {
     return m;
   }, [booking.reservations]);
 
-  if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("adminOnly")}</p>;
+  useEffect(() => {
+    const raw = sessionStorage.getItem(GOOGLE_REAUTH_KEY);
+    if (!raw || !role.isAdmin) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const action = JSON.parse(raw) as GoogleReauthAction;
+        if (!action.challenge || !action.userId) throw new Error("invalid_google_reauth");
+        const grant = await apiCompleteGoogleReauth(action.challenge);
+        if (cancelled) return;
+        sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
+        setGoogleGrant(grant);
+        setReauthPassword("");
+        if (action.kind === "delete") {
+          setPendingDelete({ userId: action.userId, email: action.email });
+          setDeleteConfirm(action.email);
+        } else {
+          setPendingRevoke({ userId: action.userId, role: action.role });
+        }
+        toast.success(dc("googleConfirmed"));
+      } catch (error) {
+        if (cancelled) return;
+        sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
+        showSaveErrorToast(error, lang, { context: "delete-user" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // dc changes identity with language only; completing once on admin return is intentional.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role.isAdmin]);
+
+  if (!role.isStaff) return <p className="text-sm text-muted-foreground">{dc("adminOnly")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
   const run = async (fn: () => PromiseLike<{ error: unknown }>, context = "users") => {
     if (busyRef.current) return false;
@@ -242,6 +302,77 @@ function UsersPage() {
     if (await createInvitation(parsed.data.email, parsed.data.role)) setEmail("");
   };
 
+  const startGoogleReauth = async (
+    action:
+      | { kind: "delete"; userId: string; email: string }
+      | { kind: "revoke"; userId: string; role: Role },
+  ) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const challenge = await apiStartGoogleReauth();
+      const stored: GoogleReauthAction = { ...action, challenge };
+      sessionStorage.setItem(GOOGLE_REAUTH_KEY, JSON.stringify(stored));
+      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/admin/users")}`;
+      const url = await apiSocialSignInUrl("google", callback, `${callback}&error=provider`);
+      window.location.assign(url);
+    } catch (error) {
+      sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
+      showSaveErrorToast(error, lang, { context: "delete-user" });
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const openProfileEditor = (profile: ApiTeamProfile) => {
+    setEditingProfile(profile);
+    setProfileForm({
+      fullName: profile.fullName || profile.name,
+      phone: profile.phone,
+      country: profile.country,
+      avatarUrl: profile.avatarUrl,
+      jobTitle: profile.jobTitle,
+      department: profile.department,
+      bio: profile.bio,
+    });
+    setAvatarPreview(profile.avatarDisplayUrl);
+  };
+
+  const saveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingProfile || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await apiUpdateTeamProfile(editingProfile.id, profileForm);
+      setEditingProfile(null);
+      toast.success(dc("profileSaved"));
+      await refresh();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "users" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const uploadAvatar = async (file: File | undefined) => {
+    if (!file || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const uploaded = await apiUploadStorageObject(file);
+      setProfileForm((form) => ({ ...form, avatarUrl: uploaded.ref }));
+      setAvatarPreview(uploaded.signedUrl);
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "users" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const confirmDelete = async (e: FormEvent) => {
     e.preventDefault();
     if (!pendingDelete) return;
@@ -253,7 +384,7 @@ function UsersPage() {
       document.getElementById("delete-confirm-email")?.focus();
       return;
     }
-    if (!reauthPassword) {
+    if (!googleGrant && !reauthPassword) {
       setErrors((prev) => ({
         ...prev,
         password: clientSaveError(lang, "reauth_required", "password").fieldErrors["password"]!,
@@ -264,11 +395,12 @@ function UsersPage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const grant = await apiReauth(reauthPassword, "admin");
+      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
       await apiDeleteUser(pendingDelete.userId, grant);
       setPendingDelete(null);
       setDeleteConfirm("");
       setReauthPassword("");
+      setGoogleGrant("");
       toast.success(dc("userDeleted"));
       await refresh();
     } catch (error) {
@@ -287,74 +419,76 @@ function UsersPage() {
   };
 
   const data = q.data;
-  const team = data ? data.profiles.filter((p) => data.roles.some((r) => r.user_id === p.id)) : [];
+  const team = data?.teamProfiles ?? [];
   const guests = data
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
     : [];
   const pending = data ? data.invites.filter((i) => !i.accepted_at) : [];
 
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-6xl">
       <h1 className="font-display text-3xl font-semibold">{dc("users")}</h1>
-      <form
-        onSubmit={invite}
-        className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_160px_auto] sm:items-end"
-      >
-        <label className="text-sm">
-          {dc("invite")}
-          <input
-            id="invite-email"
-            type="email"
-            required
-            maxLength={254}
-            value={email}
-            aria-invalid={errors["email"] ? true : undefined}
-            aria-describedby={errors["email"] ? "invite-email-error" : undefined}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputCls + " mt-1"}
-            autoComplete="off"
-          />
-          <FieldError id="invite-email-error" message={errors["email"]} />
-        </label>
-        <label className="text-sm">
-          {dc("role")}
-          <select
-            value={newRole}
-            onChange={(e) => setNewRole(e.target.value as Role)}
-            className={inputCls + " mt-1"}
-          >
-            <option value="staff">{dc("staff")}</option>
-            <option value="admin">{dc("admin")}</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={busy}>
-          <UserPlus />
-          {dc("invite")}
-        </Button>
-        <p className="text-xs text-muted-foreground sm:col-span-3">{dc("inviteHint")}</p>
-        {inviteDelivery?.status === "sent" && (
-          <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
-            {dc("inviteEmailSent")} <span dir="ltr">{inviteDelivery.email}</span>
-          </p>
-        )}
-        {inviteDelivery?.status === "manual" && inviteLink && (
-          <>
+      {role.isAdmin && (
+        <form
+          onSubmit={invite}
+          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_160px_auto] sm:items-end"
+        >
+          <label className="text-sm">
+            {dc("invite")}
+            <input
+              id="invite-email"
+              type="email"
+              required
+              maxLength={254}
+              value={email}
+              aria-invalid={errors["email"] ? true : undefined}
+              aria-describedby={errors["email"] ? "invite-email-error" : undefined}
+              onChange={(e) => setEmail(e.target.value)}
+              className={inputCls + " mt-1"}
+              autoComplete="off"
+            />
+            <FieldError id="invite-email-error" message={errors["email"]} />
+          </label>
+          <label className="text-sm">
+            {dc("role")}
+            <select
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value as Role)}
+              className={inputCls + " mt-1"}
+            >
+              <option value="staff">{dc("staff")}</option>
+              <option value="admin">{dc("admin")}</option>
+            </select>
+          </label>
+          <Button type="submit" disabled={busy}>
+            <UserPlus />
+            {dc("invite")}
+          </Button>
+          <p className="text-xs text-muted-foreground sm:col-span-3">{dc("inviteHint")}</p>
+          {inviteDelivery?.status === "sent" && (
             <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
-              {dc("inviteEmailManual")} <span dir="ltr">{inviteDelivery.email}</span>
+              {dc("inviteEmailSent")} <span dir="ltr">{inviteDelivery.email}</span>
             </p>
-            <label className="text-sm sm:col-span-3">
-              {dc("inviteManualLink")}
-              <input
-                readOnly
-                value={inviteLink}
-                onFocus={(e) => e.target.select()}
-                className={inputCls + " mt-1 font-mono text-xs"}
-                dir="ltr"
-              />
-            </label>
-          </>
-        )}
-      </form>
+          )}
+          {inviteDelivery?.status === "manual" && inviteLink && (
+            <>
+              <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
+                {dc("inviteEmailManual")} <span dir="ltr">{inviteDelivery.email}</span>
+              </p>
+              <label className="text-sm sm:col-span-3">
+                {dc("inviteManualLink")}
+                <input
+                  readOnly
+                  value={inviteLink}
+                  onFocus={(e) => e.target.select()}
+                  className={inputCls + " mt-1 font-mono text-xs"}
+                  dir="ltr"
+                />
+              </label>
+            </>
+          )}
+        </form>
+      )}
       {q.isLoading && <AdminDataGate state="loading" />}
       {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
       {pendingRevoke && (
@@ -363,13 +497,14 @@ function UsersPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const grant = await apiReauth(reauthPassword, "admin");
+              const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
               await apiRevokeRole(pendingRevoke.userId, pendingRevoke.role, grant);
               return { error: null };
             }, "revoke-role").then((ok) => {
               if (ok) {
                 setPendingRevoke(null);
                 setReauthPassword("");
+                setGoogleGrant("");
               }
             });
           }}
@@ -378,7 +513,7 @@ function UsersPage() {
             {gc("password")}
             <input
               type="password"
-              required
+              required={!googleGrant}
               autoComplete="current-password"
               maxLength={128}
               value={reauthPassword}
@@ -389,9 +524,26 @@ function UsersPage() {
             />
             <FieldError id="reauth-password-error" message={errors["password"]} />
           </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void startGoogleReauth({
+                kind: "revoke",
+                userId: pendingRevoke.userId,
+                role: pendingRevoke.role,
+              })
+            }
+          >
+            <ShieldCheck /> {dc("googleConfirm")}
+          </Button>
           <Button type="submit" variant="destructive" disabled={busy}>
             {dc("revoke")} {dc(pendingRevoke.role)}
           </Button>
+          <p className="w-full text-xs text-muted-foreground">
+            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+          </p>
         </form>
       )}
       {pendingDelete && (
@@ -427,11 +579,30 @@ function UsersPage() {
               aria-invalid={errors["password"] ? true : undefined}
               aria-describedby={errors["password"] ? "delete-password-error" : undefined}
               onChange={(e) => setReauthPassword(e.target.value)}
-              required
+              required={!googleGrant}
             />
             <FieldError id="delete-password-error" message={errors["password"]} />
           </label>
-          <div className="flex gap-2">
+          <p className="text-xs text-muted-foreground">
+            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                busy || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()
+              }
+              onClick={() =>
+                void startGoogleReauth({
+                  kind: "delete",
+                  userId: pendingDelete.userId,
+                  email: pendingDelete.email,
+                })
+              }
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
             <Button
               type="submit"
               variant="destructive"
@@ -447,6 +618,7 @@ function UsersPage() {
               onClick={() => {
                 setPendingDelete(null);
                 setDeleteConfirm("");
+                setGoogleGrant("");
               }}
             >
               {dc("cancel")}
@@ -522,39 +694,245 @@ function UsersPage() {
         </section>
       )}
       <section className="mt-8">
-        <h2 className="text-lg font-semibold">{dc("workspace")}</h2>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full min-w-[560px] text-sm">
-            <tbody>
-              {team.map((p) => {
-                const roles = data!.roles.filter((r) => r.user_id === p.id);
-                return (
-                  <tr key={p.id} className="border-t border-border first:border-0">
-                    <td className="p-4">
-                      <span className="font-medium">{p.full_name || p.email}</span>
-                      <span className="block text-xs text-muted-foreground">{p.email}</span>
-                    </td>
-                    <td className="p-4">
-                      {roles.map((r) => (
+        <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {team.map((profile) => {
+            const displayName = profile.fullName || profile.name || profile.email;
+            const initials = displayName
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part[0]?.toUpperCase())
+              .join("");
+            const canEdit = role.isAdmin || profile.id === role.userId;
+            return (
+              <article key={profile.id} className="rounded-lg border border-border bg-card p-5">
+                <div className="flex items-start gap-4">
+                  {profile.avatarDisplayUrl ? (
+                    <img
+                      src={profile.avatarDisplayUrl}
+                      alt={displayName}
+                      className="h-16 w-16 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-secondary text-lg font-semibold"
+                    >
+                      {initials || "SP"}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-semibold">{displayName}</h3>
+                    <p className="truncate text-sm text-muted-foreground" dir="ltr">
+                      {profile.email}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {[profile.jobTitle, profile.department].filter(Boolean).join(" · ") || "—"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {profile.roles.map((profileRole) => (
                         <span
-                          key={r.id}
-                          className="me-2 inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
+                          key={profileRole}
+                          className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
                         >
-                          {dc(r.role)}
-                          <button
-                            type="button"
-                            aria-label={`${dc("revoke")} ${dc(r.role)}: ${p.email}`}
-                            disabled={busy}
-                            className="text-destructive"
-                            onClick={() => setPendingRevoke({ userId: p.id, role: r.role })}
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          {dc(profileRole)}
+                          {role.isAdmin && (
+                            <button
+                              type="button"
+                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${profile.email}`}
+                              disabled={busy}
+                              className="text-destructive"
+                              onClick={() =>
+                                setPendingRevoke({ userId: profile.id, role: profileRole })
+                              }
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </span>
                       ))}
-                    </td>
-                    <td className="px-4 py-3">
-                      {p.id !== role.userId && (
+                    </div>
+                  </div>
+                </div>
+                <dl className="mt-4 grid gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{dc("phone")}</dt>
+                    <dd dir="ltr">{profile.phone || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{dc("country")}</dt>
+                    <dd>{profile.country || "—"}</dd>
+                  </div>
+                  {profile.bio && (
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{dc("bio")}</dt>
+                      <dd className="whitespace-pre-wrap">{profile.bio}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{dc("permissions")}</dt>
+                    <dd>
+                      {profile.roles.includes("admin")
+                        ? dc("adminPermissions")
+                        : dc("staffPermissions")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{dc("signInMethods")}</dt>
+                    <dd>
+                      {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
+                      {profile.emailVerified ? dc("emailVerified") : dc("emailNotVerified")}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => openProfileEditor(profile)}
+                    >
+                      <Pencil /> {dc("editProfile")}
+                    </Button>
+                  )}
+                  {role.isAdmin && profile.id !== role.userId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive"
+                      disabled={busy}
+                      onClick={() => {
+                        setPendingDelete({ userId: profile.id, email: profile.email });
+                        setDeleteConfirm("");
+                        setGoogleGrant("");
+                      }}
+                    >
+                      {dc("deleteUser")}
+                    </Button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
+      </section>
+      {editingProfile && (
+        <form
+          onSubmit={saveProfile}
+          className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+        >
+          <h2 className="text-lg font-semibold sm:col-span-2">
+            {dc("editProfile")}: {editingProfile.email}
+          </h2>
+          <div className="flex items-center gap-4 sm:col-span-2">
+            {avatarPreview ? (
+              <img
+                src={avatarPreview}
+                alt={dc("avatar")}
+                className="h-20 w-20 rounded-full object-cover"
+              />
+            ) : (
+              <span className="grid h-20 w-20 place-items-center rounded-full bg-secondary font-semibold">
+                SP
+              </span>
+            )}
+            <label className="text-sm">
+              {dc("avatar")}
+              <span className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2">
+                <Upload size={16} /> {dc("upload")}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => void uploadAvatar(e.target.files?.[0])}
+              />
+            </label>
+          </div>
+          {(
+            [
+              ["fullName", dc("fullName"), 120],
+              ["phone", dc("phone"), 30],
+              ["country", dc("country"), 80],
+              ["jobTitle", dc("jobTitle"), 120],
+              ["department", dc("department"), 120],
+              ["avatarUrl", dc("avatarUrl"), 2048],
+            ] as const
+          ).map(([field, label, maxLength]) => (
+            <label key={field} className="text-sm">
+              {label}
+              <input
+                className={inputCls + " mt-1"}
+                maxLength={maxLength}
+                value={profileForm[field]}
+                onChange={(e) => {
+                  setProfileForm((form) => ({ ...form, [field]: e.target.value }));
+                  if (field === "avatarUrl") setAvatarPreview(e.target.value);
+                }}
+              />
+            </label>
+          ))}
+          <label className="text-sm sm:col-span-2">
+            {dc("bio")}
+            <textarea
+              className={inputCls + " mt-1 min-h-24"}
+              maxLength={1000}
+              value={profileForm.bio}
+              onChange={(e) => setProfileForm((form) => ({ ...form, bio: e.target.value }))}
+            />
+          </label>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button type="submit" disabled={busy}>
+              {dc("saveProfile")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setEditingProfile(null)}
+            >
+              {dc("cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
+      {role.isAdmin && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">{dc("guests")}</h2>
+          {data && guests.length === 0 ? (
+            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+              {dc("noGuests")}
+            </p>
+          ) : (
+            <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
+              <table className="w-full min-w-[640px] text-sm">
+                <tbody>
+                  {guests.map((p) => (
+                    <tr key={p.id} className="border-t border-border first:border-0">
+                      <td className="p-4">
+                        <span className="font-medium">{p.full_name || "—"}</span>
+                        <span className="block text-xs text-muted-foreground">{p.email}</span>
+                      </td>
+                      <td className="p-4 text-muted-foreground">
+                        {p.phone || "—"} · {p.country || "—"}
+                      </td>
+                      <td className="p-4 tabular-nums">{bookingsByEmail.get(p.email) ?? 0}</td>
+                      <td className="p-4 text-end">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || !p.email}
+                          onClick={() => void createInvitation(p.email, "staff")}
+                        >
+                          {dc("staff")}
+                        </Button>{" "}
                         <Button
                           type="button"
                           size="sm"
@@ -567,65 +945,15 @@ function UsersPage() {
                         >
                           {dc("deleteUser")}
                         </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
-        </div>
-      </section>
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold">{dc("guests")}</h2>
-        {data && guests.length === 0 ? (
-          <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            {dc("noGuests")}
-          </p>
-        ) : (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
-            <table className="w-full min-w-[640px] text-sm">
-              <tbody>
-                {guests.map((p) => (
-                  <tr key={p.id} className="border-t border-border first:border-0">
-                    <td className="p-4">
-                      <span className="font-medium">{p.full_name || "—"}</span>
-                      <span className="block text-xs text-muted-foreground">{p.email}</span>
-                    </td>
-                    <td className="p-4 text-muted-foreground">
-                      {p.phone || "—"} · {p.country || "—"}
-                    </td>
-                    <td className="p-4 tabular-nums">{bookingsByEmail.get(p.email) ?? 0}</td>
-                    <td className="p-4 text-end">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || !p.email}
-                        onClick={() => void createInvitation(p.email, "staff")}
-                      >
-                        {dc("staff")}
-                      </Button>{" "}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive"
-                        onClick={() => {
-                          setPendingDelete({ userId: p.id, email: p.email });
-                          setDeleteConfirm("");
-                        }}
-                      >
-                        {dc("deleteUser")}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {confirmResendAll && (
         <ConfirmDialog
           message={dc("resendAllInvitesConfirm")}

@@ -23,6 +23,9 @@ export interface ApiProfile {
   phone: string;
   country: string;
   avatar_url: string;
+  job_title?: string;
+  department?: string;
+  bio?: string;
 }
 
 export interface ApiMe {
@@ -80,6 +83,9 @@ export function parseApiMe(value: unknown): ApiMe | null {
       phone: optionalApiString(p, "phone"),
       country: optionalApiString(p, "country"),
       avatar_url: optionalApiString(p, "avatar_url"),
+      job_title: optionalApiString(p, "job_title"),
+      department: optionalApiString(p, "department"),
+      bio: optionalApiString(p, "bio"),
     };
   }
   return {

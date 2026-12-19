@@ -1492,19 +1492,169 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
   });
 
+  const teamProfileSelect = `
+    SELECT u.id, u.name, u.email, u.email_verified, u.image, u.created_at, u.updated_at,
+           COALESCE(p.full_name, '') AS full_name,
+           COALESCE(p.phone, '') AS phone,
+           COALESCE(p.country, '') AS country,
+           COALESCE(p.avatar_url, '') AS avatar_url,
+           COALESCE(p.job_title, '') AS job_title,
+           COALESCE(p.department, '') AS department,
+           COALESCE(p.bio, '') AS bio,
+           COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+             FILTER (WHERE r.role IS NOT NULL), '{}') AS roles,
+           COALESCE(array_agg(DISTINCT a.provider_id ORDER BY a.provider_id)
+             FILTER (WHERE a.provider_id IS NOT NULL), '{}') AS providers
+      FROM "user" u
+      LEFT JOIN profiles p ON p.id = u.id
+      LEFT JOIN user_roles r ON r.user_id = u.id
+      LEFT JOIN account a ON a.user_id = u.id`;
+
   app.get("/api/admin/users", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = pagination(req);
     const rows = await ctx.pool.query(
-      `SELECT u.id, u.name, u.email, u.email_verified, u.created_at,
-              COALESCE(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')
-                AS roles
-         FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
-        GROUP BY u.id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
+      `${teamProfileSelect}
+        GROUP BY u.id, p.id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
-    return { items: rows.rows, limit, offset };
+    return {
+      items: rows.rows.map((row) => ({
+        ...row,
+        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
+      })),
+      limit,
+      offset,
+    };
+  });
+
+  // Every staff/admin profile. Staff may view the team directory; only an
+  // admin may edit another person, while staff may edit their own profile.
+  app.get("/api/admin/team-profiles", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const rows = await ctx.pool.query(
+      `${teamProfileSelect}
+        WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
+        GROUP BY u.id, p.id
+        ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 ELSE 1 END,
+                 lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
+        LIMIT 500`,
+    );
+    return {
+      items: rows.rows.map((row) => ({
+        ...row,
+        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
+      })),
+    };
+  });
+
+  app.patch("/api/admin/users/:id/profile", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!identity.roles.includes("admin") && id !== identity.userId) {
+      return deny(reply, 403, "profile_edit_forbidden");
+    }
+    const parsed = z
+      .object({
+        fullName: z.string().trim().max(120).optional(),
+        phone: z.string().trim().max(30).optional(),
+        country: z.string().trim().max(80).optional(),
+        avatarUrl: z
+          .string()
+          .trim()
+          .max(2048)
+          .refine(
+            (value) => value === "" || parseStorageRef(value) !== null || /^https:\/\//.test(value),
+            "avatar must be empty, a storage:// reference, or an https URL",
+          )
+          .optional(),
+        jobTitle: z.string().trim().max(120).optional(),
+        department: z.string().trim().max(120).optional(),
+        bio: z.string().trim().max(1000).optional(),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) return deny(reply, 400, "invalid_profile");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const target = await client.query<{ email: string; name: string }>(
+        `SELECT u.email, u.name FROM "user" u
+          WHERE u.id = $1
+            AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
+          FOR UPDATE OF u`,
+        [id],
+      );
+      if (!target.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "team_profile_not_found");
+      }
+      const current = await client.query(
+        `SELECT full_name, phone, country, avatar_url, job_title, department, bio
+           FROM profiles WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const next = {
+        full_name: parsed.data.fullName ?? current.rows[0]?.full_name ?? target.rows[0]?.name ?? "",
+        phone: parsed.data.phone ?? current.rows[0]?.phone ?? "",
+        country: parsed.data.country ?? current.rows[0]?.country ?? "",
+        avatar_url: parsed.data.avatarUrl ?? current.rows[0]?.avatar_url ?? "",
+        job_title: parsed.data.jobTitle ?? current.rows[0]?.job_title ?? "",
+        department: parsed.data.department ?? current.rows[0]?.department ?? "",
+        bio: parsed.data.bio ?? current.rows[0]?.bio ?? "",
+      };
+      await client.query(
+        `INSERT INTO profiles
+           (id, email, full_name, phone, country, avatar_url, job_title, department, bio)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (id) DO UPDATE SET
+           email = EXCLUDED.email, full_name = EXCLUDED.full_name, phone = EXCLUDED.phone,
+           country = EXCLUDED.country, avatar_url = EXCLUDED.avatar_url,
+           job_title = EXCLUDED.job_title, department = EXCLUDED.department,
+           bio = EXCLUDED.bio, updated_at = now()`,
+        [
+          id,
+          target.rows[0]?.email,
+          next.full_name,
+          next.phone,
+          next.country,
+          next.avatar_url,
+          next.job_title,
+          next.department,
+          next.bio,
+        ],
+      );
+      if (next.full_name) {
+        await client.query(`UPDATE "user" SET name = $2, updated_at = now() WHERE id = $1`, [
+          id,
+          next.full_name,
+        ]);
+      }
+      await audit(client, identity.userId, "team_profile.updated", id, {
+        fields: Object.keys(parsed.data),
+        self: id === identity.userId,
+      });
+      const saved = await client.query(`${teamProfileSelect} WHERE u.id = $1 GROUP BY u.id, p.id`, [
+        id,
+      ]);
+      await client.query("COMMIT");
+      return {
+        item: {
+          ...saved.rows[0],
+          avatar_display_url: ctx.storage.resolvePublicUrl(
+            saved.rows[0].avatar_url || saved.rows[0].image || "",
+          ),
+        },
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   app.get("/api/admin/invitations", async (req, reply) => {
