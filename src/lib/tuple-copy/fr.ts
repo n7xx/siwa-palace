@@ -993,6 +993,8 @@ export const opsData = {
   payUnpaid: "Rien pour le moment",
   payDeposit: "Acompte payé",
   payFull: "Payé en totalité",
+  externalConfirmBlocked:
+    "Réservation externe : la confirmation ne s’ouvre que lorsque le solde est nul. Reste dû : {amount}.",
   payCustom: "Montant personnalisé",
   amountReceived: "Montant reçu (USD)",
   paymentMethod: "Moyen de paiement",

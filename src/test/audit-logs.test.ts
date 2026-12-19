@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { auditChanges, auditQuery, emptyAuditFilters, redactAudit } from "@/lib/audit-logs";
+import {
+  auditChanges,
+  auditDetailLines,
+  auditQuery,
+  emptyAuditFilters,
+  formatAuditValue,
+  plainAuditAction,
+  plainAuditEntity,
+  redactAudit,
+} from "@/lib/audit-logs";
 describe("audit logs", () => {
   it("extracts before after and redacts secrets", () => {
     expect(
@@ -45,6 +54,45 @@ describe("audit logs", () => {
     const migration = readFileSync("backend/migrations/0014_audit_logs.sql", "utf8");
     expect(migration).toContain("prune_audit_events");
     expect(migration).toContain("retention_days < 365");
+  });
+  it("details are plain Egyptian Arabic lines, never JSON or raw codes", () => {
+    const lines = auditDetailLines(
+      {
+        reference: "SP-ABC123",
+        sourceChannel: "booking_com",
+        status: "pending",
+        initialPaidMinor: 57250,
+        balanceMinor: 171750,
+        confirmed: false,
+        changes: { status: { old: "awaiting_payment", new: "confirmed" } },
+        allocations: [{ reservationId: "res-1", amountMinor: 10000 }],
+        token: "secret-value",
+        holdId: null,
+      },
+      "ar",
+    );
+    const text = lines.map((line) => `${line.label}: ${line.value}`).join("\n");
+    expect(text).toContain("قناة الحجز: Booking.com");
+    expect(text).toContain("الحالة: قيد الانتظار");
+    expect(text).toContain("الباقي المستحق:");
+    expect(text).toContain("الحالة قبل التغيير: مستني الدفع");
+    expect(text).toContain("الحالة بعد التغيير: مؤكد");
+    expect(text).toContain("الحجز اتأكد: لأ");
+    expect(text).toContain("مخفي لحماية الخصوصية");
+    expect(text).toContain("معرف الحجز المؤقت: مش متسجل");
+    expect(text).not.toContain("secret-value");
+    expect(text).not.toMatch(/[{}[\]"]/);
+    expect(text).not.toContain("booking_com");
+    expect(text).not.toContain("balanceMinor");
+    expect(plainAuditAction("reservation.status_changed", "ar")).toBe("حالة الحجز اتغيرت");
+    expect(plainAuditEntity("reservation", "ar")).toBe("حجز");
+    expect(formatAuditValue({ status: "confirmed" }, "ar")).toBe("الحالة: مؤكد");
+    expect(auditDetailLines({}, "ar")).toEqual([
+      { label: "التفاصيل", value: "مفيش تفاصيل إضافية متسجلة." },
+    ]);
+    const page = readFileSync("src/routes/_authenticated/admin.audit.tsx", "utf8");
+    expect(page).not.toContain("JSON.stringify");
+    expect(page).toContain("auditDetailLines(row.detail, lang)");
   });
   it("page and nav exist", () => {
     expect(readFileSync("src/routes/_authenticated/admin.audit.tsx", "utf8")).toContain(

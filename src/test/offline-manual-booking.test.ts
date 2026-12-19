@@ -31,6 +31,21 @@ describe("offline manual booking", () => {
     );
   });
 
+  it("blocks confirming an external OTA booking until the balance is zero", () => {
+    const modal = read("src/components/admin/ManualBookingModal.tsx");
+    const detail = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(modal).toContain("externalConfirmBlocked");
+    expect(modal).toContain('o("externalConfirmBlocked")');
+    expect(detail).toContain('sourceChannel === "booking_com" || sourceChannel === "expedia"');
+    expect(detail).toContain("financial.outstanding > 0");
+    expect(detail).toContain('id="external-confirm-blocked"');
+    expect(detail).toContain("disabled={busy || blocked}");
+    const statusRoute = read("backend/src/routes/admin.ts");
+    expect(statusRoute).toContain("row.source_channel");
+    const create = read("backend/src/booking.ts");
+    expect(create).toContain('fail(409, "payment_required_before_confirmation")');
+  });
+
   it("maps structured channel, external reference, and commission", () => {
     const reservation = mapApiAdminReservation({
       id: "res-offline",

@@ -134,12 +134,22 @@ export function ManualBookingModal({
           : 0;
   const commissionMinor = Math.round(Number(f.commission || 0) * 100);
   const otaSource = f.source === "booking_com" || f.source === "expedia";
+  const externalConfirmBlocked =
+    otaSource && f.status === "confirmed" && totalMinor > 0 && paidMinor < totalMinor;
+  const externalConfirmMessage = o("externalConfirmBlocked").replace(
+    "{amount}",
+    price(Math.max(0, totalMinor - paidMinor)),
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (!cat || !plan) {
       setError(rc("unavailable"));
+      return;
+    }
+    if (externalConfirmBlocked) {
+      setError(externalConfirmMessage);
       return;
     }
     const invalidGuest = {
@@ -591,6 +601,14 @@ export function ManualBookingModal({
             </span>
           </div>
         )}
+        {externalConfirmBlocked && (
+          <p
+            role="alert"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200 sm:col-span-2"
+          >
+            {externalConfirmMessage}
+          </p>
+        )}
         {error && (
           <p
             id="manual-booking-error"
@@ -604,7 +622,13 @@ export function ManualBookingModal({
           <Button
             type="submit"
             variant="ghost"
-            disabled={busy || !f.checkIn || !f.checkOut || freeRooms.length < f.rooms}
+            disabled={
+              busy ||
+              externalConfirmBlocked ||
+              !f.checkIn ||
+              !f.checkOut ||
+              freeRooms.length < f.rooms
+            }
             className={btnPrimary}
           >
             {o("create")}

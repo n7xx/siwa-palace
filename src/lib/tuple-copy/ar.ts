@@ -944,6 +944,7 @@ export const opsData = {
   payUnpaid: "لسه ما دفعش",
   payDeposit: "دفع العربون",
   payFull: "دفع كله",
+  externalConfirmBlocked: "حجز خارجي: التأكيد هيفتح بس لما الباقي يبقى صفر. لسه مستحق: {amount}.",
   payCustom: "مبلغ مخصص",
   amountReceived: "المبلغ المستلم (USD)",
   paymentMethod: "طريقة الدفع",

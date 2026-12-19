@@ -499,19 +499,28 @@ function ReservationsPage() {
                       <bdi className="whitespace-nowrap tabular-nums">
                         {price(r.price.totalMinor)}
                       </bdi>
-                      {isDepositReservation(r) &&
+                      {(isDepositReservation(r) ||
+                        r.sourceChannel === "booking_com" ||
+                        r.sourceChannel === "expedia") &&
                         (() => {
                           const paid = reservationFinance(data, r).net;
                           const depositPaid = paid >= r.price.depositMinor;
                           return (
                             <span className="mt-1 block text-xs font-medium text-copper">
-                              {bc("bk.review.deposit")}
-                              {r.ratePlanSnapshot.depositPercent
-                                ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
-                                : ""}
-                              : {price(r.price.depositMinor)}
+                              {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
+                                ? o(`src_${r.sourceChannel}`)
+                                : bc("bk.review.deposit")}
+                              {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
+                                ? ""
+                                : `${r.ratePlanSnapshot.depositPercent ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%` : ""}: ${price(r.price.depositMinor)}`}
                               <span className="block text-muted-foreground">
-                                {bc(depositPaid ? "adm.res.depositPaid" : "adm.res.depositPending")}
+                                {r.sourceChannel === "booking_com" || r.sourceChannel === "expedia"
+                                  ? bc("adm.res.paid")
+                                  : bc(
+                                      depositPaid
+                                        ? "adm.res.depositPaid"
+                                        : "adm.res.depositPending",
+                                    )}
                                 {": "}
                                 {price(paid)}
                                 {" · "}
@@ -652,6 +661,13 @@ function ReservationDetail({
   const payments = data.payments.filter((p) => p.reservationId === res.id);
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
+  const sourceChannel = res.sourceChannel ?? (res.source === "staff" ? "other" : "website");
+  const isExternalOta = sourceChannel === "booking_com" || sourceChannel === "expedia";
+  const externalConfirmBlocked = isExternalOta && financial.outstanding > 0;
+  const externalConfirmMessage = o("externalConfirmBlocked").replace(
+    "{amount}",
+    price(financial.outstanding),
+  );
   const tabDueMinor = res.price.depositMinor > 0 ? res.price.depositMinor : res.price.totalMinor;
   const tabRemainingMinor = Math.max(0, tabDueMinor - financial.net);
   const tabDescription =
@@ -832,6 +848,7 @@ function ReservationDetail({
   ];
   const setStatus = (to: ReservationStatus) => {
     if (!canTransition(res.status, to) || busyRef.current) return;
+    if (to === "confirmed" && externalConfirmBlocked) return;
     if (DANGEROUS.includes(to)) setPendingStatus(to);
     else void save((r) => ({ ...r, status: to }), bc(`bk.status.${to}`));
   };
@@ -910,7 +927,47 @@ function ReservationDetail({
 
   return (
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+      <section
+        aria-label={bc("adm.res.detail")}
+        className="mb-3 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-muted/30 p-3 text-sm lg:grid-cols-4"
+      >
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            {bc("adm.res.filterStatus")}
+          </p>
+          <p className="mt-1.5">
+            <Badge tone={statusTone(res.status)} dot>
+              {bc(`bk.status.${res.status}`)}
+            </Badge>
+          </p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{o("source")}</p>
+          <p className="mt-1.5 font-medium">
+            {o(`src_${sourceChannel}`)}
+            {res.externalReference ? (
+              <bdi dir="ltr" className="ms-1.5 font-mono text-xs tabular-nums">
+                {res.externalReference}
+              </bdi>
+            ) : null}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            {bc("adm.res.paid")}
+          </p>
+          <p className="mt-1.5 font-semibold tabular-nums">{price(financial.net)}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{dc("balance")}</p>
+          <p
+            className={`mt-1.5 font-semibold tabular-nums ${financial.outstanding > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+          >
+            {price(financial.outstanding)}
+          </p>
+        </div>
+      </section>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:bg-card [&>div]:p-3 [&_dd]:mt-1 [&_dd]:font-medium [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wide">
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.guest")}</dt>
           <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
@@ -1036,25 +1093,41 @@ function ReservationDetail({
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">
-          {bc("adm.res.transition")}:
-        </span>
-        {TRANSITIONS[res.status].map((to) => (
-          <Button
-            variant="ghost"
-            key={to}
-            disabled={busy}
-            onClick={() => setStatus(to)}
-            className={btnOutline}
+      <section className="mt-4 rounded-2xl border border-border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {bc("adm.res.transition")}:
+          </span>
+          {TRANSITIONS[res.status].map((to) => {
+            const blocked = to === "confirmed" && externalConfirmBlocked;
+            return (
+              <Button
+                variant="ghost"
+                key={to}
+                disabled={busy || blocked}
+                aria-describedby={blocked ? "external-confirm-blocked" : undefined}
+                title={blocked ? externalConfirmMessage : undefined}
+                onClick={() => setStatus(to)}
+                className={btnOutline}
+              >
+                {bc(`bk.status.${to}`)}
+              </Button>
+            );
+          })}
+          {TRANSITIONS[res.status].length === 0 && (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+        </div>
+        {externalConfirmBlocked && TRANSITIONS[res.status].includes("confirmed") && (
+          <p
+            id="external-confirm-blocked"
+            role="alert"
+            className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
           >
-            {bc(`bk.status.${to}`)}
-          </Button>
-        ))}
-        {TRANSITIONS[res.status].length === 0 && (
-          <span className="text-xs text-muted-foreground">—</span>
+            {externalConfirmMessage}
+          </p>
         )}
-      </div>
+      </section>
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-sm">

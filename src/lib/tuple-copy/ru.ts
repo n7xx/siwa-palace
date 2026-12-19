@@ -974,6 +974,8 @@ export const opsData = {
   payUnpaid: "Пока ничего",
   payDeposit: "Депозит оплачен",
   payFull: "Оплачено полностью",
+  externalConfirmBlocked:
+    "Внешнее бронирование: подтверждение доступно только при нулевом остатке. Осталось: {amount}.",
   payCustom: "Своя сумма",
   amountReceived: "Полученная сумма (USD)",
   paymentMethod: "Способ оплаты",

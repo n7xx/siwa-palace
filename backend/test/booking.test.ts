@@ -1055,6 +1055,53 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     initialPayment: { amountMinor: 229000, method: "other", note: "OTA virtual card" },
     notes: "",
   };
+  // An external OTA stay cannot be entered already confirmed while a
+  // balance is outstanding, and its status button stays blocked on the
+  // server until the balance reaches zero.
+  r = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...otaBody,
+      clientRequestId: randomUUID(),
+      checkIn: day(314),
+      checkOut: day(316),
+      externalReference: "BDC-UNPAID",
+      initialPayment: { amountMinor: 57250, method: "other", note: "OTA deposit" },
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  const otaPending = await req("POST", "/api/admin/reservations", {
+    body: {
+      ...otaBody,
+      clientRequestId: randomUUID(),
+      checkIn: day(314),
+      checkOut: day(316),
+      status: "pending",
+      externalReference: "BDC-UNPAID",
+      initialPayment: { amountMinor: 57250, method: "other", note: "OTA deposit" },
+    },
+    cookie: staffCookie,
+  });
+  assert.equal(otaPending.status, 201, JSON.stringify(otaPending.json));
+  assert.equal(otaPending.json.balanceMinor, 171750);
+  r = await req("PATCH", `/api/admin/reservations/${otaPending.json.id}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ($1, 'payment', 171750, 'USD', 'succeeded', 171750, 1)`,
+    [otaPending.json.id],
+  );
+  r = await req("PATCH", `/api/admin/reservations/${otaPending.json.id}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
   r = await req("POST", "/api/admin/reservations", { body: otaBody, cookie: staffCookie });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   assert.equal(r.json.sourceChannel, "booking_com");

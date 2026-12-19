@@ -777,11 +777,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         guest_language: string;
         payment_due_at: Date | null;
         source: string;
+        source_channel: string;
       }>(
         `SELECT status, reference, category_id, check_in::text AS check_in,
                 check_out::text AS check_out, nights, rooms, adults, children,
                 guest_name, guest_email, guest_language, price,
-                rate_plan_snapshot, payment_due_at, source
+                rate_plan_snapshot, payment_due_at, source, source_channel
            FROM reservations WHERE id = $1 FOR UPDATE`,
         [id],
       );
@@ -816,14 +817,20 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       }
       // Ledger gates: staff status changes must not outrun the money.
       // Confirming a deposit/full-prepay stay requires the due amount
-      // settled (pay_at_property confirms with no ledger, as before);
+      // settled, and an external OTA stay (Booking.com / Expedia) requires
+      // a zero balance; pay_at_property website stays confirm with no
+      // ledger, as before.
       // refund_pending requires collected money; refunded requires a
       // completed refund and none still pending (a partial refund may
       // close the stay, e.g. a retained cancellation fee).
       if (next === "confirmed" || next === "refund_pending" || next === "refunded") {
         const totals = await ledgerTotals(client, id);
         if (next === "confirmed") {
-          const dueMinor = confirmationDueMinor(row.price, row.rate_plan_snapshot);
+          const dueMinor = confirmationDueMinor(
+            row.price,
+            row.rate_plan_snapshot,
+            row.source_channel,
+          );
           if (dueMinor === null) {
             await client.query("ROLLBACK");
             return deny(reply, 409, "reservation_price_invalid");
