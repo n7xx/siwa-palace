@@ -32,6 +32,7 @@ import {
   type ApiTeamProfileInput,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
+import { reauthPasswordFieldVisible } from "@/lib/reauth-methods";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => ({
@@ -138,6 +139,11 @@ function UsersPage() {
       };
     },
   });
+
+  const selfProviders = q.data?.teamProfiles.find(
+    (profile) => profile.id === role.userId,
+  )?.providers;
+  const showReauthPassword = reauthPasswordFieldVisible(selfProviders);
 
   const bookingsByEmail = useMemo(() => {
     const m = new Map<string, number>();
@@ -385,10 +391,12 @@ function UsersPage() {
       return;
     }
     if (!googleGrant && !reauthPassword) {
-      setErrors((prev) => ({
-        ...prev,
-        password: clientSaveError(lang, "reauth_required", "password").fieldErrors["password"]!,
-      }));
+      if (showReauthPassword) {
+        setErrors((prev) => ({
+          ...prev,
+          password: clientSaveError(lang, "reauth_required", "password").fieldErrors["password"]!,
+        }));
+      }
       return;
     }
     if (busyRef.current) return;
@@ -408,7 +416,8 @@ function UsersPage() {
       setErrors((prev) => ({
         ...prev,
         ...info.fieldErrors,
-        ...(info.code.includes("reauth") || info.status === 401 || info.status === 403
+        ...(showReauthPassword &&
+        (info.code.includes("reauth") || info.status === 401 || info.status === 403)
           ? { password: info.message }
           : {}),
       }));
@@ -509,21 +518,23 @@ function UsersPage() {
             });
           }}
         >
-          <label className="text-sm">
-            {gc("password")}
-            <input
-              type="password"
-              required={!googleGrant}
-              autoComplete="current-password"
-              maxLength={128}
-              value={reauthPassword}
-              aria-invalid={errors["password"] ? true : undefined}
-              aria-describedby={errors["password"] ? "reauth-password-error" : undefined}
-              onChange={(e) => setReauthPassword(e.target.value)}
-              className={inputCls + " mt-1"}
-            />
-            <FieldError id="reauth-password-error" message={errors["password"]} />
-          </label>
+          {showReauthPassword && (
+            <label className="text-sm">
+              {gc("password")}
+              <input
+                type="password"
+                required={!googleGrant}
+                autoComplete="current-password"
+                maxLength={128}
+                value={reauthPassword}
+                aria-invalid={errors["password"] ? true : undefined}
+                aria-describedby={errors["password"] ? "reauth-password-error" : undefined}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                className={inputCls + " mt-1"}
+              />
+              <FieldError id="reauth-password-error" message={errors["password"]} />
+            </label>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -538,7 +549,11 @@ function UsersPage() {
           >
             <ShieldCheck /> {dc("googleConfirm")}
           </Button>
-          <Button type="submit" variant="destructive" disabled={busy}>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={busy || (!googleGrant && !showReauthPassword)}
+          >
             {dc("revoke")} {dc(pendingRevoke.role)}
           </Button>
           <p className="w-full text-xs text-muted-foreground">
@@ -568,21 +583,23 @@ function UsersPage() {
             />
             <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
           </label>
-          <label className="text-sm">
-            {dc("passwordConfirm")}
-            <input
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
-              value={reauthPassword}
-              aria-invalid={errors["password"] ? true : undefined}
-              aria-describedby={errors["password"] ? "delete-password-error" : undefined}
-              onChange={(e) => setReauthPassword(e.target.value)}
-              required={!googleGrant}
-            />
-            <FieldError id="delete-password-error" message={errors["password"]} />
-          </label>
+          {showReauthPassword && (
+            <label className="text-sm">
+              {dc("passwordConfirm")}
+              <input
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                value={reauthPassword}
+                aria-invalid={errors["password"] ? true : undefined}
+                aria-describedby={errors["password"] ? "delete-password-error" : undefined}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                required={!googleGrant}
+              />
+              <FieldError id="delete-password-error" message={errors["password"]} />
+            </label>
+          )}
           <p className="text-xs text-muted-foreground">
             {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
           </p>
@@ -607,7 +624,9 @@ function UsersPage() {
               type="submit"
               variant="destructive"
               disabled={
-                busy || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()
+                busy ||
+                deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase() ||
+                (!googleGrant && !showReauthPassword)
               }
             >
               {dc("deleteUser")}
@@ -941,6 +960,8 @@ function UsersPage() {
                           onClick={() => {
                             setPendingDelete({ userId: p.id, email: p.email });
                             setDeleteConfirm("");
+                            setGoogleGrant("");
+                            setReauthPassword("");
                           }}
                         >
                           {dc("deleteUser")}
