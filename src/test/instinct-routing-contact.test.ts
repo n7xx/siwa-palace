@@ -4,7 +4,12 @@ import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
-import { normalizeRawNotFoundResponse, renderErrorPage } from "@/lib/error-page";
+import {
+  isKnownAdminPath,
+  normalizeRawNotFoundResponse,
+  recoverKnownAdminDeepLink,
+  renderErrorPage,
+} from "@/lib/error-page";
 import { fetchApiSiteData } from "@/lib/api/public-data";
 import { connectedSiteData } from "@/lib/dashboard-data";
 import { seedBookingData } from "./fixtures/booking-fixture";
@@ -57,6 +62,65 @@ describe("Instinct #9 direct routing", () => {
     const server = readFileSync("src/server.ts", "utf8");
     expect(server).not.toContain('new Response("Not found"');
     expect(server).toContain("renderErrorPage(404)");
+  });
+
+  it("matches every known admin page for direct entry", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const path of [
+      "/admin",
+      "/admin/audit",
+      "/admin/deposits",
+      "/admin/emails",
+      "/admin/gallery",
+      "/admin/integrations",
+      "/admin/inventory",
+      "/admin/messages",
+      "/admin/payments",
+      "/admin/rates",
+      "/admin/reservations",
+      "/admin/rooms",
+      "/admin/settings",
+      "/admin/support",
+      "/admin/users",
+    ]) {
+      expect(isKnownAdminPath(path)).toBe(true);
+      expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
+    }
+    expect(isKnownAdminPath("/admin/nope")).toBe(false);
+  });
+
+  it("recovers a known admin deep link from an SSR 404 without masking true 404s", async () => {
+    const shell = new Response("<html>dashboard</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+    const recovered = await recoverKnownAdminDeepLink(
+      new Response("Not found", { status: 404 }),
+      new Request("https://siwapalace.com/admin/rates", { headers: { accept: "text/html" } }),
+      async (request) => {
+        expect(new URL(request.url).pathname).toBe("/admin");
+        return shell;
+      },
+    );
+    expect(recovered).toBe(shell);
+
+    const unknown = new Response("Not found", { status: 404 });
+    await expect(
+      recoverKnownAdminDeepLink(
+        unknown,
+        new Request("https://siwapalace.com/admin/nope"),
+        async () => shell,
+      ),
+    ).resolves.toBe(unknown);
+
+    const api = new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    await expect(
+      recoverKnownAdminDeepLink(
+        api,
+        new Request("https://siwapalace.com/api/nope"),
+        async () => shell,
+      ),
+    ).resolves.toBe(api);
   });
 
   it("preserves styled 404s, API 404s and HEAD semantics", async () => {

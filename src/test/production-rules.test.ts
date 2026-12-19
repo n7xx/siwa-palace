@@ -26,7 +26,7 @@ const valid = {
   guest: {
     name: "Ann",
     email: "ANN@Example.com ",
-    phone: "+20 100",
+    phone: "+20 1001234567",
     country: "EG",
     arrivalTime: "14:30",
     requests: "",
@@ -52,6 +52,12 @@ describe("Public booking request validation", () => {
   it("rejects letters in the phone number", () => {
     expect(
       reservationRequestSchema.safeParse({ ...valid, guest: { ...valid.guest, phone: "call me" } })
+        .success,
+    ).toBe(false);
+  });
+  it("rejects a short phone fragment", () => {
+    expect(
+      reservationRequestSchema.safeParse({ ...valid, guest: { ...valid.guest, phone: "+20 123" } })
         .success,
     ).toBe(false);
   });

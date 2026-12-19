@@ -31,6 +31,7 @@ import {
   clearGuestDrafts,
 } from "@/lib/booking/guest-draft";
 import { PhoneInput } from "@/components/PhoneInput";
+import { isValidPhone } from "@/lib/phone";
 import {
   checkoutRequestId,
   clearCheckoutRequestId,
@@ -66,7 +67,6 @@ export const Route = createFileRoute("/book/checkout")({
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^[+()\-.\s\d]{5,25}$/;
 
 function CheckoutPage() {
   const { price: displayPrice } = usePriceDisplay();
@@ -246,8 +246,7 @@ function CheckoutPage() {
     const nextFieldErrors: Partial<Record<"name" | "email" | "phone" | "requests", string>> = {};
     if (!g.name.trim()) nextFieldErrors.name = bc("bk.details.errName");
     if (!EMAIL_RE.test(g.email.trim())) nextFieldErrors.email = bc("bk.details.errEmail");
-    if (g.phone && !PHONE_RE.test(g.phone.trim()))
-      nextFieldErrors.phone = bc("bk.details.errPhone");
+    if (!isValidPhone(g.phone)) nextFieldErrors.phone = bc("bk.details.errPhone");
     // Server caps requests at 1,000 chars; a restored draft can exceed it
     // even though the textarea now stops typing there. Fail on the field
     // before burning the single-use captcha on a doomed submit.

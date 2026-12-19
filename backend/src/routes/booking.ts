@@ -35,6 +35,7 @@ import type { GuestProof } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
 import { denyValidation, fieldDetail } from "../validation.js";
+import { isValidPhone } from "../phone.js";
 
 /**
  * Booking API boundary. Public creation mirrors the previous server rules:
@@ -105,7 +106,7 @@ const guestSchema = z
       .string()
       .trim()
       .max(30)
-      .regex(/^[+()\-. \d]*$/)
+      .refine(isValidPhone, "Enter a valid phone number.")
       .default(""),
     country: z.string().trim().max(80).default(""),
     arrivalTime: z
@@ -216,12 +217,7 @@ const guestDetailsSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z
-      .string()
-      .trim()
-      .max(30)
-      .regex(/^[+()\-. \d]*$/)
-      .optional(),
+    phone: z.string().trim().max(30).refine(isValidPhone, "Enter a valid phone number.").optional(),
     country: z.string().trim().max(80).optional(),
     arrivalTime: z
       .string()
