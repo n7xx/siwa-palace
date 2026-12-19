@@ -18,6 +18,7 @@ export function emptyBookingData(): BookingData {
       taxPercent: 14,
       serviceFeeMinor: 0,
       holdMinutes: 30,
+      offlinePendingHoldHours: 24,
       checkInTime: "14:00",
       checkOutTime: "12:00",
       contactEmail: "",

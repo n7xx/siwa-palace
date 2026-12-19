@@ -2341,3 +2341,170 @@ test("critical booking: account required, exact room frozen, deposit or full cho
     [depositReservation.roomIds[0]],
   );
 });
+
+test("Instinct #76/#98: offline pay-at-property confirms with balance; pending hold expires", async () => {
+  const staffCookie = await signupVerified("hold-staff@siwa.test");
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role)
+     SELECT id, 'staff' FROM "user" WHERE email = 'hold-staff@siwa.test'
+     ON CONFLICT DO NOTHING`,
+  );
+  const offlineGuest = {
+    name: "Offline Hold Guest",
+    email: "",
+    phone: "+201000000000",
+    country: "EG",
+    arrivalTime: "",
+    requests: "",
+  };
+  const createOffline = (body: Record<string, unknown>) =>
+    req("POST", "/api/admin/reservations", { body, cookie: staffCookie });
+
+  // Pay-at-property offline booking may start confirmed unpaid, and the
+  // confirmation with a balance is explicit in the audit detail.
+  let r = await createOffline({
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(400),
+    checkOut: day(402),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "confirmed",
+    sourceChannel: "whatsapp",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "Synthetic pay at property",
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed");
+  assert.equal(r.json.paidMinor, 0);
+  assert.ok(r.json.balanceMinor > 0);
+  assert.equal(r.json.paymentDueAt, null, "confirmed bookings carry no hold deadline");
+  let auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.created'`,
+    [r.json.id],
+  );
+  assert.equal(auditRows.rows[0].detail.paymentPolicy, "pay_at_property");
+  assert.equal(auditRows.rows[0].detail.confirmedWithOutstandingBalance, true);
+  assert.equal(auditRows.rows[0].detail.outstandingMinor, r.json.balanceMinor);
+
+  // Full-prepay and deposit policies still refuse confirmation with a
+  // balance, on create and later from pending.
+  r = await createOffline({
+    ...stay(410, 2, { ratePlanId: "plan-nonref" }),
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-b1",
+    status: "confirmed",
+    sourceChannel: "phone",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "",
+  });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+
+  // Pending offline booking is a temporary hold: the deadline comes from
+  // booking settings, the room stays blocked until it passes, then the
+  // expiry cancels it, audits it, and frees the exact room.
+  await built.pool.query(`UPDATE booking_settings SET offline_pending_hold_hours = 2`);
+  const before = Date.now();
+  const pending = await createOffline({
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(420),
+    checkOut: day(422),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "pending",
+    sourceChannel: "messenger",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "Synthetic pending hold",
+  });
+  await built.pool.query(`UPDATE booking_settings SET offline_pending_hold_hours = 24`);
+  assert.equal(pending.status, 201, JSON.stringify(pending.json));
+  const dueMs = new Date(pending.json.paymentDueAt).getTime();
+  assert.ok(dueMs >= before + 2 * 3_600_000 - 60_000, "deadline uses the settings hours");
+  assert.ok(dueMs <= Date.now() + 2 * 3_600_000 + 60_000, "deadline uses the settings hours");
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.created'`,
+    [pending.json.id],
+  );
+  assert.equal(auditRows.rows[0].detail.offlinePendingHoldHours, 2);
+  assert.equal(auditRows.rows[0].detail.offlineHoldExpiresAt, pending.json.paymentDueAt);
+
+  const competing = {
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(420),
+    checkOut: day(422),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "pending",
+    sourceChannel: "whatsapp",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "",
+  };
+  r = await createOffline(competing);
+  assert.equal(r.status, 409, "pending hold still blocks its room");
+
+  await built.pool.query(
+    `UPDATE reservations SET payment_due_at = now() - interval '1 minute' WHERE id = $1`,
+    [pending.json.id],
+  );
+  assert.equal(await expireAwaitingPaymentReservations(built.pool, 10), 1);
+  const expiredRow = await built.pool.query(
+    `SELECT status, payment_due_at FROM reservations WHERE id = $1`,
+    [pending.json.id],
+  );
+  assert.equal(expiredRow.rows[0].status, "expired");
+  assert.equal(expiredRow.rows[0].payment_due_at, null);
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.offline_hold_expired'`,
+    [pending.json.id],
+  );
+  assert.equal(auditRows.rowCount, 1);
+  assert.equal(auditRows.rows[0].detail.from, "pending");
+  assert.equal(auditRows.rows[0].detail.to, "expired");
+
+  // The freed room can be booked again, and that pending offline booking
+  // can then be confirmed with its balance under pay-at-property.
+  r = await createOffline({ ...competing, clientRequestId: randomUUID() });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const rebookedId = r.json.id;
+  r = await req("PATCH", `/api/admin/reservations/${rebookedId}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.paymentDueAt, null, "confirmation clears the hold deadline");
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.status_changed'`,
+    [rebookedId],
+  );
+  assert.equal(auditRows.rows[0].detail.paymentPolicy, "pay_at_property");
+  assert.equal(auditRows.rows[0].detail.confirmedWithOutstandingBalance, true);
+  assert.ok(auditRows.rows[0].detail.outstandingMinor > 0);
+});

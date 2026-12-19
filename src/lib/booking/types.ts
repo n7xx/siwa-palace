@@ -239,6 +239,8 @@ export interface BookingSettings {
   taxPercent: number;
   serviceFeeMinor: number;
   holdMinutes: number;
+  /** Hours an offline pending reservation holds its room before auto-expiry. */
+  offlinePendingHoldHours: number;
   checkInTime: string;
   checkOutTime: string;
   contactEmail: string;

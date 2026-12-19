@@ -784,6 +784,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Los precios y pagos son solo en USD.",
   saveErrorTimeInvalid: "introduce una hora válida.",
   saveErrorHoldRange: "introduce un tiempo de bloqueo de 1 a 1440 minutos.",
+  saveErrorOfflinePendingHoldRange: "introduce una retención offline de 1 a 168 horas.",
   saveErrorMoneyNegative: "introduce un importe de cero o más.",
   saveErrorCategoryNameRequired:
     "introduce el nombre del tipo de habitación en inglés antes de guardar. Los demás idiomas pueden traducirse desde él.",
@@ -882,6 +883,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Porcentaje de impuesto",
   saveFieldServiceFee: "Tarifa de servicio",
   saveFieldHoldMinutes: "Minutos de bloqueo",
+  saveFieldOfflinePendingHoldHours: "Horas de retención offline pendiente",
   saveFieldContactEmail: "Correo de contacto",
   saveFieldContactPhone: "Teléfono de contacto",
   saveFieldCheckInTime: "Hora de entrada",
@@ -1177,10 +1179,19 @@ export const opsData = {
   payUnpaid: "Nada todavía",
   payDeposit: "Depósito pagado",
   payFull: "Pagado por completo",
-  confirmBlockedBalance: "La confirmación solo se abre con saldo cero. Pendiente: {amount}.",
+  confirmBlockedBalance:
+    "Esta política de pago exige saldo cero antes de confirmar. Pendiente: {amount}.",
   confirmedBalanceWarning:
     "Reserva confirmada existente con saldo pendiente: {amount}. No se cambió automáticamente; cobra el saldo o revísala.",
   confirmedBalanceReview: "Confirmada con saldo",
+  confirmPayAtPropertyBalance:
+    "Pago en el alojamiento: esta reserva offline puede confirmarse con {amount} pendiente de pago al llegar.",
+  offlineHoldHint:
+    "Las reservas offline pendientes retienen la habitación {hours} horas. Si no se confirman, se cancelan automáticamente y la habitación queda libre.",
+  offlineHoldUntil:
+    "Reserva temporal hasta {time}. Si no se confirma antes, se cancela automáticamente y la habitación queda libre.",
+  offlineHoldEnded:
+    "La reserva temporal terminó a las {time}. Se cancelará automáticamente; confírmala ahora solo si el huésped aún la quiere.",
   noStatusChange: "No hay cambio de estado disponible",
   payCustom: "Importe personalizado",
   amountReceived: "Importe recibido (USD)",

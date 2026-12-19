@@ -22,10 +22,19 @@ export const opsData = {
   payUnpaid: "Nothing yet",
   payDeposit: "Deposit paid",
   payFull: "Paid in full",
-  confirmBlockedBalance: "Confirmation opens only when the balance is zero. Still due: {amount}.",
+  confirmBlockedBalance:
+    "This payment policy needs a zero balance before confirmation. Still due: {amount}.",
   confirmedBalanceWarning:
     "Existing confirmed reservation with a balance still due: {amount}. It was not changed automatically; collect the balance or review it.",
   confirmedBalanceReview: "Confirmed with balance",
+  confirmPayAtPropertyBalance:
+    "Pay-at-property policy: this offline booking can be confirmed with {amount} still due at the property.",
+  offlineHoldHint:
+    "Pending offline bookings hold the room for {hours} hours. If not confirmed by then, the booking is cancelled automatically and the room is freed.",
+  offlineHoldUntil:
+    "Temporary hold until {time}. If it is not confirmed by then, it is cancelled automatically and the room is freed.",
+  offlineHoldEnded:
+    "Temporary hold ended at {time}. It will be cancelled automatically and the room freed; confirm it now only if the guest still wants it.",
   noStatusChange: "No status change available",
   payCustom: "Custom amount",
   amountReceived: "Amount received (USD)",

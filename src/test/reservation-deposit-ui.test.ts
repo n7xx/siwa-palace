@@ -11,7 +11,7 @@ describe("reservation and collect-balance card hierarchy", () => {
     expect(page).toContain('bc("adm.res.filterStatus")');
     expect(page).toContain('className="grid grid-cols-2 gap-2 text-start"');
     expect(page).toContain('bc("bk.review.balance")');
-    expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');
   });
 
   it("gives amount and method room, then note and submit full width", () => {

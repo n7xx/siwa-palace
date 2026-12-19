@@ -31,34 +31,66 @@ describe("offline manual booking", () => {
     );
   });
 
-  it("blocks confirming every booking until the balance is zero, from the list too", () => {
+  it("confirms with a balance only for offline pay-at-property, from the list too", () => {
     const modal = read("src/components/admin/ManualBookingModal.tsx");
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
+    // Form: deposit/full-prepay stay blocked with a clear message, while a
+    // pay-at-property policy can start confirmed with the balance due.
     expect(modal).toContain("confirmBlocked");
     expect(modal).toContain('o("confirmBlockedBalance")');
+    expect(modal).toContain('o("confirmPayAtPropertyBalance")');
+    expect(modal).toContain("canConfirmWithBalance");
     expect(modal).toContain("disabled={confirmUnavailable}");
     expect(modal).not.toContain("otaSource && f.status");
+    // Pending offline bookings show their temporary-hold window.
+    expect(modal).toContain('o("offlineHoldHint")');
+    expect(modal).toContain('o("offlineHoldUntil")');
+    expect(modal).toContain("offlinePendingHoldHours");
     // External status menu on every list row, outside reservation details.
     expect(page).toContain("changeListStatus(r, to)");
     expect(page).toContain("transitions.map((to)");
-    expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain("confirmBlockedByBalance");
+    expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');
     expect(page).toContain("disabled={blocked}");
     expect(page).toContain('o("confirmBlockedBalance")');
+    expect(page).toContain('o("confirmPayAtPropertyBalance")');
+    expect(page).toContain('"offlineHoldUntil"');
+    expect(page).toContain('"offlineHoldEnded"');
     expect(page).toContain('o("noStatusChange")');
-    // Existing confirmed rows with a balance are reported, not rewritten.
+    // Existing confirmed rows outside the pay-at-property exception are
+    // reported, not rewritten.
     expect(page).toContain("confirmedBalanceReservations");
     expect(page).toContain('o("confirmedBalanceWarning")');
     expect(page).toContain('id="confirm-blocked-balance"');
     expect(page).toContain("disabled={busy || blocked}");
+    // Backend enforces the same rule on create and on status change, and
+    // audits a confirmation that still carries a balance.
     const statusRoute = read("backend/src/routes/admin.ts");
     expect(statusRoute).toContain("confirmationDueMinor(row.price)");
-    expect(statusRoute).not.toContain("row.source_channel");
-    expect(statusRoute).toContain("const dueMinor = totalMinor");
+    expect(statusRoute).toContain("confirmWithBalanceAllowed(");
+    expect(statusRoute).toContain("confirmedWithOutstandingBalance");
     const create = read("backend/src/booking.ts");
     expect(create).toContain('fail(409, "payment_required_before_confirmation")');
+    expect(create).toContain("confirmWithBalanceAllowed(input.source, snapshot.payment)");
+    expect(create).toContain("confirmedWithOutstandingBalance: confirmedWithBalance");
     expect(create).not.toContain(
       'sourceChannel === "booking_com" || sourceChannel === "expedia") &&\n      (input.initialPayment',
     );
+  });
+
+  it("keeps the offline pending hold migration and expiry wiring", () => {
+    const migration = read("backend/migrations/0031_offline_pending_hold.sql");
+    expect(migration).toContain("offline_pending_hold_hours integer NOT NULL DEFAULT 24");
+    expect(migration).toContain("BETWEEN 1 AND 168");
+    expect(migration).toContain("source = 'staff' AND status = 'pending'");
+    const booking = read("backend/src/booking.ts");
+    expect(booking).toContain("reservation.offline_hold_expired");
+    expect(booking).toContain(
+      "offlinePendingHoldHours(quoted.settings.offline_pending_hold_hours)",
+    );
+    const rates = read("src/routes/_authenticated/admin.rates.tsx");
+    expect(rates).toContain('bc("adm.rates.offlineHold")');
+    expect(rates).toContain("offlinePendingHoldHours");
   });
 
   it("maps structured channel, external reference, and commission", () => {

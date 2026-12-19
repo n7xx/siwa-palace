@@ -193,6 +193,10 @@ const FIELD_LABELS: Record<string, [string, string]> = {
   customerDataFields: ["بيانات العميل اللي اتعدلت", "Customer fields changed"],
   paymentDueHours: ["مهلة الدفع بالساعات", "Payment deadline in hours"],
   paymentDueAt: ["آخر معاد للدفع", "Payment deadline"],
+  paymentPolicy: ["سياسة الدفع", "Payment policy"],
+  confirmedWithOutstandingBalance: ["اتأكد ولسه عليه باقي", "Confirmed with a balance still due"],
+  offlineHoldExpiresAt: ["الحجز المؤقت يخلص في", "Temporary hold expires at"],
+  offlinePendingHoldHours: ["مدة الحجز الأوفلاين المؤقت بالساعات", "Offline pending hold in hours"],
   receivedOn: ["تاريخ استلام الفلوس", "Money received on"],
   allocations: ["توزيع المبلغ", "Allocations"],
   recipient: ["اللي اتبعت له الإيميل", "Email recipient"],
@@ -474,6 +478,10 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   "reservation.payment_deadline_expired": [
     "مهلة الدفع خلصت والحجز انتهى",
     "Payment deadline expired",
+  ],
+  "reservation.offline_hold_expired": [
+    "الحجز الأوفلاين المؤقت خلص واتلغى تلقائيا",
+    "Offline temporary hold expired and was cancelled automatically",
   ],
   guest_cancel: ["الضيف لغى الحجز", "Guest cancelled the reservation"],
   "hold.created": ["اتعمل حجز مؤقت", "Temporary hold created"],

@@ -786,6 +786,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Prezzi e pagamenti sono solo in USD.",
   saveErrorTimeInvalid: "inserisci un orario valido.",
   saveErrorHoldRange: "inserisci un tempo di blocco da 1 a 1440 minuti.",
+  saveErrorOfflinePendingHoldRange: "inserisci un blocco offline da 1 a 168 ore.",
   saveErrorMoneyNegative: "inserisci un importo pari o superiore a zero.",
   saveErrorCategoryNameRequired:
     "inserisci il nome del tipo di camera in inglese prima di salvare. Le altre lingue possono essere tradotte da questo.",
@@ -884,6 +885,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Percentuale tassa",
   saveFieldServiceFee: "Costo del servizio",
   saveFieldHoldMinutes: "Minuti di blocco",
+  saveFieldOfflinePendingHoldHours: "Ore di blocco offline in attesa",
   saveFieldContactEmail: "E-mail di contatto",
   saveFieldContactPhone: "Telefono di contatto",
   saveFieldCheckInTime: "Ora di check-in",
@@ -1181,10 +1183,19 @@ export const opsData = {
   payUnpaid: "Ancora nulla",
   payDeposit: "Caparra pagata",
   payFull: "Pagato per intero",
-  confirmBlockedBalance: "La conferma si apre solo con saldo zero. Ancora dovuto: {amount}.",
+  confirmBlockedBalance:
+    "Questa politica di pagamento richiede saldo zero prima della conferma. Ancora dovuto: {amount}.",
   confirmedBalanceWarning:
     "Prenotazione confermata esistente con saldo dovuto: {amount}. Non è stata modificata automaticamente; incassa il saldo o controllala.",
   confirmedBalanceReview: "Confermata con saldo",
+  confirmPayAtPropertyBalance:
+    "Pagamento in struttura: questa prenotazione offline può essere confermata con {amount} ancora dovuto in struttura.",
+  offlineHoldHint:
+    "Le prenotazioni offline in attesa tengono la camera per {hours} ore. Se non confermate, vengono annullate automaticamente e la camera si libera.",
+  offlineHoldUntil:
+    "Blocco temporaneo fino alle {time}. Se non confermata entro allora, viene annullata automaticamente e la camera si libera.",
+  offlineHoldEnded:
+    "Il blocco temporaneo è terminato alle {time}. Verrà annullata automaticamente; confermala ora solo se l’ospite la vuole ancora.",
   noStatusChange: "Nessun cambio di stato disponibile",
   payCustom: "Importo personalizzato",
   amountReceived: "Importo ricevuto (USD)",

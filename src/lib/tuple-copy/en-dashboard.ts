@@ -355,6 +355,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "payments and prices are USD only.",
   saveErrorTimeInvalid: "enter a valid time.",
   saveErrorHoldRange: "enter a hold time from 1 to 1440 minutes.",
+  saveErrorOfflinePendingHoldRange: "enter an offline pending hold from 1 to 168 hours.",
   saveErrorMoneyNegative: "enter an amount of zero or above.",
   saveErrorCategoryNameRequired:
     "enter the room-type name in English before saving. Other languages can be translated from it.",
@@ -450,6 +451,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Tax percentage",
   saveFieldServiceFee: "Service fee",
   saveFieldHoldMinutes: "Hold minutes",
+  saveFieldOfflinePendingHoldHours: "Offline pending hold hours",
   saveFieldContactEmail: "Contact email",
   saveFieldContactPhone: "Contact phone",
   saveFieldCheckInTime: "Check-in time",

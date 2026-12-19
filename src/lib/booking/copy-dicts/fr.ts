@@ -218,6 +218,7 @@ export const dict: Record<string, string> = {
   "adm.rates.tax": "Taxe %",
   "adm.rates.fee": "Frais de service (USD)",
   "adm.rates.hold": "Durée de blocage (minutes)",
+  "adm.rates.offlineHold": "Blocage hors ligne en attente (heures)",
   "adm.rates.saved": "Paramètres enregistrés.",
   "adm.pay.title": "Paiements",
   "adm.pay.empty": "Aucune transaction financière",

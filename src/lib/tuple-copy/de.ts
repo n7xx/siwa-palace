@@ -794,6 +794,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Preise und Zahlungen nur in USD.",
   saveErrorTimeInvalid: "geben Sie eine gültige Uhrzeit ein.",
   saveErrorHoldRange: "geben Sie eine Haltezeit von 1 bis 1440 Minuten ein.",
+  saveErrorOfflinePendingHoldRange: "geben Sie eine Offline-Haltefrist von 1 bis 168 Stunden ein.",
   saveErrorMoneyNegative: "geben Sie einen Betrag von null oder mehr ein.",
   saveErrorCategoryNameRequired:
     "geben Sie den Zimmertypnamen auf Englisch ein, bevor Sie speichern. Andere Sprachen können daraus übersetzt werden.",
@@ -895,6 +896,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Steuerprozentsatz",
   saveFieldServiceFee: "Servicegebühr",
   saveFieldHoldMinutes: "Halteminuten",
+  saveFieldOfflinePendingHoldHours: "Offline-Haltefrist in Stunden",
   saveFieldContactEmail: "Kontakt-E-Mail",
   saveFieldContactPhone: "Kontakttelefon",
   saveFieldCheckInTime: "Check-in-Zeit",
@@ -1194,10 +1196,19 @@ export const opsData = {
   payUnpaid: "Noch nichts",
   payDeposit: "Anzahlung bezahlt",
   payFull: "Vollständig bezahlt",
-  confirmBlockedBalance: "Bestätigung ist erst bei null Restbetrag möglich. Noch offen: {amount}.",
+  confirmBlockedBalance:
+    "Diese Zahlungsregel verlangt einen Nullsaldo vor der Bestätigung. Noch offen: {amount}.",
   confirmedBalanceWarning:
     "Bestehende bestätigte Reservierung mit offenem Restbetrag: {amount}. Sie wurde nicht automatisch geändert; Restbetrag einziehen oder prüfen.",
   confirmedBalanceReview: "Bestätigt mit Restbetrag",
+  confirmPayAtPropertyBalance:
+    "Zahlung vor Ort: Diese Offline-Buchung kann mit {amount} Restbetrag vor Ort bestätigt werden.",
+  offlineHoldHint:
+    "Offene Offline-Buchungen halten das Zimmer {hours} Stunden. Ohne Bestätigung werden sie automatisch storniert und das Zimmer wird frei.",
+  offlineHoldUntil:
+    "Vorübergehend gehalten bis {time}. Ohne Bestätigung bis dahin wird automatisch storniert und das Zimmer frei.",
+  offlineHoldEnded:
+    "Die Haltefrist endete um {time}. Die Buchung wird automatisch storniert; jetzt nur bestätigen, wenn der Gast sie noch möchte.",
   noStatusChange: "Keine Statusänderung verfügbar",
   payCustom: "Eigener Betrag",
   amountReceived: "Erhaltener Betrag (USD)",

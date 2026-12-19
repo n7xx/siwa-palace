@@ -405,6 +405,7 @@ export interface ApiCreatedReservation {
   commissionMinor: number;
   paidMinor: number;
   balanceMinor: number;
+  paymentDueAt: string | null;
   replay: boolean;
 }
 
@@ -434,6 +435,7 @@ function parseCreatedReservation(value: unknown): ApiCreatedReservation {
     commissionMinor: typeof value["commissionMinor"] === "number" ? value["commissionMinor"] : 0,
     paidMinor: typeof value["paidMinor"] === "number" ? value["paidMinor"] : 0,
     balanceMinor: typeof value["balanceMinor"] === "number" ? value["balanceMinor"] : 0,
+    paymentDueAt: typeof value["paymentDueAt"] === "string" ? value["paymentDueAt"] : null,
     replay: value["replay"] === true,
   };
 }

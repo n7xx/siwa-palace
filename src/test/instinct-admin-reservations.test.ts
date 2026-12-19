@@ -32,7 +32,7 @@ describe("Instinct admin reservations batch", () => {
     if (!pending) throw new Error("missing pending fixture");
     expect(reservationFinance(data, pending).balanceMinor).toBeGreaterThan(0);
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');
   });
 
   it("archives only finished reservations with no payments, never deletes", () => {
