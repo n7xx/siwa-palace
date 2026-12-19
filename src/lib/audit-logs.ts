@@ -207,6 +207,9 @@ const FIELD_LABELS: Record<string, [string, string]> = {
   sessionsRevoked: ["جلسات اتقفلت", "Sessions revoked"],
   userId: ["معرف المستخدم", "User ID"],
   invitedEmail: ["إيميل الدعوة", "Invited email"],
+  origin: ["مصدر رابط الدعوة", "Invitation link origin"],
+  environment: ["بيئة التشغيل", "Environment"],
+  providerMessageId: ["معرف رسالة مزود الإيميل", "Email provider message ID"],
   expiresAt: ["تاريخ الانتهاء", "Expires at"],
   createdAt: ["تاريخ الإنشاء", "Created at"],
   updatedAt: ["تاريخ آخر تحديث", "Updated at"],
@@ -274,6 +277,13 @@ const TOKEN_LABELS_AR: Record<string, string> = {
   current: "الحالي",
   from: "من",
   to: "إلى",
+  origin: "مصدر الرابط",
+  environment: "بيئة التشغيل",
+  provider: "مزود الإيميل",
+  message: "الرسالة",
+  invitation: "الدعوة",
+  sent: "المرسلة",
+  resent: "المرسلة تاني",
 };
 
 function humanizeKey(key: string, lang: string): string {
@@ -339,6 +349,8 @@ const VALUE_LABELS: Record<string, [string, string]> = {
   read: ["اتقرت", "Read"],
   archived: ["في الأرشيف", "Archived"],
   USD: ["دولار أمريكي", "US dollars"],
+  staging: ["بيئة التجربة", "Staging"],
+  production: ["التشغيل الحقيقي", "Production"],
 };
 
 function formatPlainValue(key: string, value: unknown, lang: string): string {
@@ -356,6 +368,8 @@ function formatPlainValue(key: string, value: unknown, lang: string): string {
   }
   if (typeof value === "string") {
     if (value === "[redacted]") return ar ? "مخفي لحماية الخصوصية" : "Hidden for privacy";
+    if (value === "staff" && ["role", "roles", "actorRole"].includes(key))
+      return ar ? "موظف" : "Staff member";
     const known = VALUE_LABELS[value];
     if (known) return ar ? known[0] : known[1];
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -480,6 +494,7 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   "contact_message.status_changed": ["حالة رسالة التواصل اتغيرت", "Contact message status changed"],
   "contact_message.deleted": ["رسالة التواصل اتحذفت", "Contact message deleted"],
   "invitation.created": ["اتبعتت دعوة انضمام", "Invitation sent"],
+  "invitation.email_sent": ["اتبعت إيميل الدعوة", "Invitation email sent"],
   "invitation.resent": ["اتبعتت الدعوة تاني", "Invitation resent"],
   "invitation.email_resent": ["اتبعت إيميل الدعوة تاني", "Invitation email resent"],
   "invitation.accepted": ["الدعوة اتقبلت", "Invitation accepted"],

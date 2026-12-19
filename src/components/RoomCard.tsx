@@ -10,6 +10,8 @@ import { useBc } from "@/lib/booking/copy";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { Button } from "@/components/ui/button";
 import { DiscountBadge } from "./DiscountBadge";
+import { headlineNightlyRateMinor } from "@/lib/booking/engine";
+import type { RoomCategory } from "@/lib/booking/types";
 
 export function RoomCard({ room }: { room: Room }) {
   const ui = useInterfaceCopy();
@@ -19,6 +21,12 @@ export function RoomCard({ room }: { room: Room }) {
   const { data } = useStore();
   const img = room.images.find((i) => i.url && !i.isPlaceholder);
   const reference = roomReferencePhotos(room.category)[0];
+  const originalNightlyMinor =
+    room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined;
+  const headlineNightlyMinor =
+    originalNightlyMinor === undefined
+      ? undefined
+      : headlineNightlyRateMinor(room as unknown as RoomCategory, originalNightlyMinor);
   return (
     <article className="room-card flex flex-col">
       <Link
@@ -73,15 +81,16 @@ export function RoomCard({ room }: { room: Room }) {
         <div className="mt-auto pt-6">
           <DiscountBadge
             category={room}
-            originalNightlyMinor={
-              room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
-            }
+            originalNightlyMinor={originalNightlyMinor}
+            showPrices={false}
             className="mb-4 self-start"
           />
           {room.baseRateUSD > 0 ? (
             <p className="mb-4 text-sm">
               {c("stay.from")}{" "}
-              <span className="font-display text-2xl">{formatMoney(room.baseRateUSD, lang)}</span>{" "}
+              <span className="font-display text-2xl">
+                {formatMoney((headlineNightlyMinor ?? 0) / 100, lang)}
+              </span>{" "}
               {c("stay.perNight")}
             </p>
           ) : (

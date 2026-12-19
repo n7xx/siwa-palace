@@ -16,17 +16,20 @@ export function DiscountBadge({
   category,
   originalNightlyMinor,
   className = "",
+  showPrices = true,
 }: {
   category: Pick<RoomCategory, "discountPercent" | "discountStartDate" | "discountEndDate">;
   originalNightlyMinor?: number | undefined;
   className?: string;
+  showPrices?: boolean;
 }) {
   const bc = useBc();
   const { lang } = useI18n();
   const { price } = usePriceDisplay();
   const discount = advertisedDiscount(category as RoomCategory);
   if (!discount) return null;
-  const showPrices = originalNightlyMinor !== undefined && originalNightlyMinor > 0;
+  const pricesVisible =
+    showPrices && originalNightlyMinor !== undefined && originalNightlyMinor > 0;
   return (
     <span
       data-testid="discount-badge"
@@ -39,7 +42,7 @@ export function DiscountBadge({
       <span className="font-medium opacity-90">
         {bc("bk.discount.until")} {formatDate(discount.end, lang)}
       </span>
-      {showPrices && (
+      {pricesVisible && (
         <span className="inline-flex items-baseline gap-1.5">
           <s className="font-medium opacity-80" aria-label={bc("bk.discount.original")}>
             {price(originalNightlyMinor)}
