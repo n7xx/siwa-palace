@@ -992,7 +992,8 @@ export const dashboardData = {
   galleryCategoryAssign: "تعيين التصنيف",
   saveFieldSlug: "المعرّف الثابت",
   saveErrorGalleryCategoryNotFound: "التصنيف المختار مبقاش موجود. حدّث الصفحة واختار تصنيف تاني.",
-  saveErrorGalleryCategorySlugDuplicate: "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
+  saveErrorGalleryCategorySlugDuplicate:
+    "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
   saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
   saveErrorGalleryCategorySlugImmutable:
     "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",
