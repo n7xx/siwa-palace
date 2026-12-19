@@ -473,11 +473,10 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 201);
   const guestInviteToken = r.json.token;
-  await built.pool.query(
-    `UPDATE invitations SET intended_user_id = NULL WHERE id = $1`,
-    [r.json.id],
-  );
-  const guestCookie = await signin("Existing-Guest@Siwa.Test");
+  await built.pool.query(`UPDATE invitations SET intended_user_id = NULL WHERE id = $1`, [
+    r.json.id,
+  ]);
+  const guestCookie = await signin("existing-guest@siwa.test");
   r = await req("GET", "/api/me", { cookie: guestCookie, origin: null });
   assert.deepEqual(r.json.roles, [], "starts as guest");
   r = await req("POST", "/api/invitations/accept", {
