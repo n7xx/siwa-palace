@@ -29,6 +29,7 @@ const STAFF_RESOURCES = [
   "payments",
   "audit_events",
   "contact_messages",
+  "support_inbox",
   "email_outbox",
   "notification_settings",
   "user_roles",
@@ -36,7 +37,7 @@ const STAFF_RESOURCES = [
   "storage_objects",
 ] as const;
 
-const CUSTOMER_RESOURCES = ["tab_payment_link"] as const;
+const CUSTOMER_RESOURCES = ["tab_payment_link", "support_chat"] as const;
 
 /**
  * Shared SSE connections, multiplexed by stream URL. Every hook used to

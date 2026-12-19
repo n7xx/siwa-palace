@@ -23,6 +23,7 @@ import {
   Mail,
   ScrollText,
   PiggyBank,
+  MessageCircle,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -49,7 +50,9 @@ import {
   type AdminNotification,
 } from "@/lib/admin-notifications";
 import { notificationCopy } from "@/lib/admin-notification-copy";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiStaffSupportUnreadCount } from "@/lib/api/support-chat";
+import { supportChatCopy } from "@/lib/support-chat-copy";
 import brandLogo from "@/assets/siwa-logo-128.webp";
 import adminCss from "@/admin.css?url";
 
@@ -91,6 +94,13 @@ const NAV = [
     staff: true,
   },
   { to: "/admin/messages", key: "ops.messages", icon: Inbox, group: "operations", staff: true },
+  {
+    to: "/admin/support",
+    key: "support.inbox",
+    icon: MessageCircle,
+    group: "operations",
+    staff: true,
+  },
   { to: "/admin/rooms", key: "admin.rooms", icon: Hotel, group: "website" },
   { to: "/admin/gallery", key: "admin.gallery", icon: Images, group: "website" },
   { to: "/admin/settings", key: "admin.settings", icon: Settings, group: "tools" },
@@ -225,16 +235,32 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const rawNotificationCounts = useSidebarNotificationCounts();
+  // Support-chat unread is server state per staff member, not just bell
+  // events: seed the sidebar badge from the API so it is right on load.
+  const supportUnreadQuery = useQuery({
+    queryKey: ["support-chat", "admin", "unread"],
+    queryFn: apiStaffSupportUnreadCount,
+    refetchInterval: 60_000,
+  });
   // The tab being viewed is already clear, even before the bell state syncs.
-  const notificationCounts = { ...rawNotificationCounts, [pathname]: 0 };
+  const notificationCounts = {
+    ...rawNotificationCounts,
+    "/admin/support": Math.max(
+      rawNotificationCounts["/admin/support"] ?? 0,
+      supportUnreadQuery.data ?? 0,
+    ),
+    [pathname]: 0,
+  };
   const label = (key: string) =>
-    key.startsWith("ops.")
-      ? o(key.slice(4) as "messages")
-      : key.startsWith("adm.")
-        ? bookingCopy(lang, key)
-        : key.startsWith("dash.")
-          ? dc(key.slice(5) as "users")
-          : t(key);
+    key === "support.inbox"
+      ? supportChatCopy(lang, "inbox")
+      : key.startsWith("ops.")
+        ? o(key.slice(4) as "messages")
+        : key.startsWith("adm.")
+          ? bookingCopy(lang, key)
+          : key.startsWith("dash.")
+            ? dc(key.slice(5) as "users")
+            : t(key);
   const nav = NAV.filter((n) => isAdmin || ("staff" in n && n.staff));
   const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
   // Sections backed by the booking/site stores must not paint zeroed
@@ -243,6 +269,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
   // emails, integrations) carry their own loading/error states.
   const needsBooking = ![
     "/admin/messages",
+    "/admin/support",
     "/admin/users",
     "/admin/emails",
     "/admin/integrations",
@@ -492,6 +519,9 @@ function useDashboardLive() {
   useTableChanges(["contact_messages"], () => {
     void qc.invalidateQueries({ queryKey: ["contact-messages"] });
     void qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
+  });
+  useTableChanges(["support_inbox"], () => {
+    void qc.invalidateQueries({ queryKey: ["support-chat", "admin"] });
   });
   useTableChanges(["email_outbox"], () => {
     void qc.invalidateQueries({ queryKey: ["email-outbox"] });

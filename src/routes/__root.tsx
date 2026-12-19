@@ -25,7 +25,7 @@ import { I18nProvider } from "../lib/i18n";
 import { StoreProvider } from "../lib/store-context";
 import { ThemeProvider } from "../lib/theme";
 import { BookingProvider } from "../lib/booking/db";
-import { GuestAuthProvider } from "@/lib/auth-context";
+import { GuestAuthProvider, useGuestAuth } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
 import { getSsrIdentity } from "@/lib/api/identity.functions";
 
@@ -218,6 +218,23 @@ function DeferredToaster() {
   );
 }
 
+// Support chat is for verified customers only; staff answer from the
+// dashboard inbox. The widget chunk loads lazily and only for an eligible
+// session, so anonymous visitors never download it.
+const LazySupportChatWidget = lazy(() =>
+  import("@/components/SupportChatWidget").then((m) => ({ default: m.SupportChatWidget })),
+);
+
+function SupportChatGate() {
+  const { user, roles, loading } = useGuestAuth();
+  if (loading || !user?.emailVerified || roles.length > 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazySupportChatWidget />
+    </Suspense>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const { identity } = Route.useLoaderData();
@@ -231,6 +248,7 @@ function RootComponent() {
             <StoreProvider>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
+              <SupportChatGate />
               <DeferredToaster />
             </StoreProvider>
           </BookingProvider>

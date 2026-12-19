@@ -391,6 +391,51 @@ export const payments = pgTable("payments", {
   createdAt: ts("created_at"),
 });
 
+// Text-only support chat (0024): one conversation per verified customer,
+// per-user read cursors so staff unread counts stay individual.
+export const supportConversations = pgTable("support_conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  customerUserId: text("customer_user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("open"),
+  lastMessageAt: tsOpt("last_message_at"),
+  lastMessageSeq: bigint("last_message_seq", { mode: "number" }).notNull().default(0),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const supportMessages = pgTable("support_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity().unique(),
+  conversationId: uuid("conversation_id")
+    .notNull()
+    .references(() => supportConversations.id, { onDelete: "cascade" }),
+  senderUserId: text("sender_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  senderRole: text("sender_role").notNull(),
+  body: text("body").notNull(),
+  clientRequestId: uuid("client_request_id"),
+  createdAt: ts("created_at"),
+});
+
+export const supportConversationReads = pgTable(
+  "support_conversation_reads",
+  {
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => supportConversations.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lastReadSeq: bigint("last_read_seq", { mode: "number" }).notNull().default(0),
+    updatedAt: ts("updated_at"),
+  },
+  (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
+);
+
 export const schema = {
   user,
   session,
@@ -415,4 +460,7 @@ export const schema = {
   domainEvents,
   inventoryBlocks,
   payments,
+  supportConversations,
+  supportMessages,
+  supportConversationReads,
 };

@@ -1,0 +1,192 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
+import {
+  apiGetMySupportChat,
+  apiListSupportConversations,
+  apiSendMySupportMessage,
+  apiSendStaffSupportMessage,
+} from "@/lib/api/support-chat";
+import { isAllowedApiRoute } from "@/lib/api/proxy.server";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  notificationCategory,
+  notificationRoute,
+  shouldNotify,
+} from "@/lib/admin-notifications";
+import { supportChatCopy } from "@/lib/support-chat-copy";
+
+function mockFetch(handler: (url: string, init: RequestInit) => Response) {
+  const fetchMock = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) =>
+    handler(String(input), init),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const message = {
+  id: "m1",
+  seq: 3,
+  conversationId: "c1",
+  senderRole: "staff",
+  body: "Hello",
+  createdAt: "2026-12-19T10:00:00.000Z",
+};
+
+describe("support chat contracts", () => {
+  it("parses the customer thread and unread count", async () => {
+    mockFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            conversation: {
+              id: "c1",
+              status: "open",
+              lastMessageAt: "2026-12-19T10:00:00.000Z",
+              lastMessageSeq: 3,
+              createdAt: "2026-12-19T09:00:00.000Z",
+              updatedAt: "2026-12-19T10:00:00.000Z",
+            },
+            messages: [message],
+            unreadCount: 1,
+            hasMore: false,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    const thread = await apiGetMySupportChat();
+    expect(thread.unreadCount).toBe(1);
+    expect(thread.messages[0]?.body).toBe("Hello");
+    expect(thread.conversation?.status).toBe("open");
+  });
+
+  it("rejects malformed message rows instead of trusting them", async () => {
+    mockFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            conversation: null,
+            messages: [{ ...message, senderRole: "system" }],
+            unreadCount: 0,
+            hasMore: false,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    await expect(apiGetMySupportChat()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("sends text only with an idempotency request id", async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    mockFetch((url, init) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ message, conversationId: "c1", replay: false }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    await apiSendMySupportMessage("hi", "req-1");
+    await apiSendStaffSupportMessage("c 1", "reply", "req-2");
+    expect(calls).toEqual([
+      { url: "/api/me/support-chat/messages", body: { body: "hi", clientRequestId: "req-1" } },
+      {
+        url: "/api/admin/support-chat/conversations/c%201/messages",
+        body: { body: "reply", clientRequestId: "req-2" },
+      },
+    ]);
+  });
+
+  it("parses the staff inbox list with per-staff unread", async () => {
+    mockFetch(
+      () =>
+        new Response(
+          JSON.stringify({
+            conversations: [
+              {
+                id: "c1",
+                status: "open",
+                customerEmail: "guest@example.com",
+                customerName: "Guest",
+                lastMessageAt: "2026-12-19T10:00:00.000Z",
+                lastMessageSeq: 3,
+                lastMessageBody: "Hello",
+                lastMessageSenderRole: "customer",
+                unreadCount: 2,
+                createdAt: "2026-12-19T09:00:00.000Z",
+                updatedAt: "2026-12-19T10:00:00.000Z",
+              },
+            ],
+            total: 1,
+            hasMore: false,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    const result = await apiListSupportConversations({ status: "open" });
+    expect(result.conversations[0]?.unreadCount).toBe(2);
+    expect(result.conversations[0]?.customerEmail).toBe("guest@example.com");
+  });
+});
+
+describe("support chat proxy allowlist", () => {
+  it("allows exactly the registered support routes", () => {
+    expect(isAllowedApiRoute("GET", "/api/me/support-chat")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/me/support-chat/unread-count")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/me/support-chat/messages")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/me/support-chat/read")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/support-chat/conversations")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/support-chat/unread-count")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/support-chat/conversations/abc-123/messages")).toBe(
+      true,
+    );
+    expect(
+      isAllowedApiRoute("POST", "/api/admin/support-chat/conversations/abc-123/messages"),
+    ).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/support-chat/conversations/abc-123/read")).toBe(
+      true,
+    );
+    expect(isAllowedApiRoute("PATCH", "/api/admin/support-chat/conversations/abc-123/status")).toBe(
+      true,
+    );
+    expect(isAllowedApiRoute("DELETE", "/api/me/support-chat")).toBe(false);
+    expect(isAllowedApiRoute("DELETE", "/api/admin/support-chat/conversations/abc-123")).toBe(
+      false,
+    );
+  });
+});
+
+describe("support chat staff notifications", () => {
+  const now = Date.parse("2026-12-19T10:00:00Z");
+  const event = (action: string) => ({
+    id: "42",
+    resource: "support_inbox",
+    action,
+    subjectId: "c1",
+    at: "2026-12-19T09:59:30Z",
+  });
+
+  it("routes customer messages to the support inbox as messages", () => {
+    expect(notificationCategory("support_inbox")).toBe("messages");
+    expect(notificationRoute("support_inbox")).toBe("/admin/support");
+    expect(
+      shouldNotify(event("created"), DEFAULT_NOTIFICATION_PREFERENCES, new Set(), now)?.category,
+    ).toBe("messages");
+  });
+
+  it("does not notify staff about their own replies, reads, or status sync", () => {
+    for (const action of ["updated", "seen"]) {
+      expect(
+        shouldNotify(event(action), DEFAULT_NOTIFICATION_PREFERENCES, new Set(), now),
+      ).toBeNull();
+    }
+  });
+
+  it("has Arabic and English copy with English fallback", () => {
+    expect(supportChatCopy("ar", "title")).toBe("شات الدعم");
+    expect(supportChatCopy("en", "title")).toBe("Support chat");
+    expect(supportChatCopy("fr", "title")).toBe("Support chat");
+  });
+});

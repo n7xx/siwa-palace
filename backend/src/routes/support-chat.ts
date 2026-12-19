@@ -1,0 +1,698 @@
+import type { FastifyInstance } from "fastify";
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import {
+  audit,
+  clientIp,
+  consumeRateLimit,
+  deny,
+  requireStaff,
+  requireVerified,
+  type Identity,
+} from "../identity.js";
+import { parsePagination } from "../pagination.js";
+import { denyValidation, isUuid } from "../validation.js";
+import type { RouteContext } from "./context.js";
+
+/**
+ * Text-only support chat: one conversation per verified customer account,
+ * answered by any verified staff/admin from the dashboard inbox.
+ *
+ * Boundaries:
+ * - Customer routes never take a conversation id; the conversation is
+ *   resolved from the session user, so there is no id to tamper with.
+ * - Staff routes require a verified staff/admin session on every request.
+ * - Bodies are plain text (strict schema, no attachment fields), trimmed,
+ *   1..2000 chars, no control characters besides newline/tab.
+ * - Sends are idempotent per (sender, clientRequestId) and rate limited
+ *   per user and per client IP; reads are rate limited too.
+ * - Realtime invalidation rides domain_events with no message content:
+ *   staff audience resource `support_inbox`, customer audience (recipient
+ *   bound) resource `support_chat`. Polling the GET routes is the fallback.
+ */
+
+export const SUPPORT_MESSAGE_MAX_CHARS = 2000;
+// Control characters other than \n and \t have no place in a text message
+// and can smuggle terminal/log escapes into staff tooling.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+export const supportMessageSchema = z
+  .object({
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SUPPORT_MESSAGE_MAX_CHARS)
+      .refine((value) => !CONTROL_CHARS.test(value), { message: "control_characters" }),
+    clientRequestId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const readSchema = z
+  .object({ upToSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional() })
+  .strict();
+
+const statusSchema = z.object({ status: z.enum(["open", "closed"]) }).strict();
+
+interface ConversationRow {
+  id: string;
+  customer_user_id: string;
+  status: "open" | "closed";
+  last_message_at: Date | null;
+  last_message_seq: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+interface MessageRow {
+  id: string;
+  seq: string;
+  conversation_id: string;
+  sender_user_id: string;
+  sender_role: "customer" | "staff";
+  body: string;
+  created_at: Date;
+}
+
+function publicConversation(row: ConversationRow) {
+  return {
+    id: row.id,
+    status: row.status,
+    lastMessageAt: row.last_message_at,
+    lastMessageSeq: Number(row.last_message_seq),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function publicMessage(row: MessageRow) {
+  return {
+    id: row.id,
+    seq: Number(row.seq),
+    conversationId: row.conversation_id,
+    senderRole: row.sender_role,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+async function emitEvent(
+  client: PoolClient,
+  audience: "staff" | "customer",
+  resource: "support_inbox" | "support_chat",
+  action: "created" | "updated" | "seen",
+  conversationId: string,
+  recipientUserId?: string,
+): Promise<void> {
+  const inserted = await client.query<{ id: string }>(
+    `INSERT INTO domain_events (audience, resource, action, subject_id, recipient_user_id)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id`,
+    [audience, resource, action, conversationId, recipientUserId ?? null],
+  );
+  await client.query(`SELECT pg_notify('siwa_domain_events', $1)`, [inserted.rows[0]?.id]);
+}
+
+async function unreadCount(
+  db: Pick<PoolClient, "query">,
+  conversationId: string,
+  userId: string,
+  counterRole: "customer" | "staff",
+): Promise<number> {
+  const result = await db.query<{ count: string }>(
+    `SELECT count(*)::text AS count
+       FROM support_messages m
+      WHERE m.conversation_id = $1
+        AND m.sender_role = $3
+        AND m.seq > COALESCE(
+          (SELECT last_read_seq FROM support_conversation_reads
+            WHERE conversation_id = $1 AND user_id = $2), 0)`,
+    [conversationId, userId, counterRole],
+  );
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+async function listMessages(
+  db: Pick<PoolClient, "query">,
+  conversationId: string,
+  limit: number,
+  beforeSeq?: number,
+): Promise<{ messages: ReturnType<typeof publicMessage>[]; hasMore: boolean }> {
+  const rows = await db.query<MessageRow>(
+    `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+       FROM support_messages
+      WHERE conversation_id = $1 AND ($3::bigint IS NULL OR seq < $3)
+      ORDER BY seq DESC LIMIT $2`,
+    [conversationId, limit + 1, beforeSeq ?? null],
+  );
+  const hasMore = rows.rows.length > limit;
+  const page = rows.rows.slice(0, limit).reverse();
+  return { messages: page.map(publicMessage), hasMore };
+}
+
+function parseBeforeSeq(value: unknown): number | undefined | null {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) return null;
+  return parsed;
+}
+
+/**
+ * Insert one message inside an open transaction. The conversation row is
+ * locked by the caller, so last_message_seq updates cannot interleave.
+ * Returns the stored row and whether this call was an idempotent replay.
+ */
+async function insertMessage(
+  client: PoolClient,
+  conversation: ConversationRow,
+  identity: Identity,
+  senderRole: "customer" | "staff",
+  body: string,
+  clientRequestId?: string,
+): Promise<{ message: MessageRow; replay: boolean }> {
+  if (clientRequestId) {
+    const existing = await client.query<MessageRow>(
+      `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+         FROM support_messages
+        WHERE sender_user_id = $1 AND client_request_id = $2`,
+      [identity.userId, clientRequestId],
+    );
+    const found = existing.rows[0];
+    if (found) {
+      if (found.conversation_id !== conversation.id) {
+        // Same request id reused against another conversation is a client
+        // bug; never leak or move the original message.
+        throw Object.assign(new Error("client_request_id_reused"), { statusCode: 409 });
+      }
+      return { message: found, replay: true };
+    }
+  }
+  const inserted = await client.query<MessageRow>(
+    `INSERT INTO support_messages
+       (conversation_id, sender_user_id, sender_role, body, client_request_id)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at`,
+    [conversation.id, identity.userId, senderRole, body, clientRequestId ?? null],
+  );
+  const message = inserted.rows[0] as MessageRow;
+  await client.query(
+    `UPDATE support_conversations
+        SET status = 'open', last_message_at = $2, last_message_seq = $3, updated_at = now()
+      WHERE id = $1`,
+    [conversation.id, message.created_at, message.seq],
+  );
+  // The sender has by definition read up to their own message.
+  await client.query(
+    `INSERT INTO support_conversation_reads (conversation_id, user_id, last_read_seq)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (conversation_id, user_id) DO UPDATE
+       SET last_read_seq = GREATEST(support_conversation_reads.last_read_seq, EXCLUDED.last_read_seq),
+           updated_at = now()`,
+    [conversation.id, identity.userId, message.seq],
+  );
+  return { message, replay: false };
+}
+
+async function markRead(
+  client: PoolClient,
+  conversation: ConversationRow,
+  userId: string,
+  upToSeq?: number,
+): Promise<{ lastReadSeq: number; advanced: boolean }> {
+  const before = await client.query<{ last_read_seq: string }>(
+    `SELECT last_read_seq::text AS last_read_seq FROM support_conversation_reads
+      WHERE conversation_id = $1 AND user_id = $2`,
+    [conversation.id, userId],
+  );
+  const previous = Number(before.rows[0]?.last_read_seq ?? 0);
+  const target = Math.min(
+    upToSeq ?? Number(conversation.last_message_seq),
+    Number(conversation.last_message_seq),
+  );
+  await client.query(
+    `INSERT INTO support_conversation_reads (conversation_id, user_id, last_read_seq)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (conversation_id, user_id) DO UPDATE
+       SET last_read_seq = GREATEST(support_conversation_reads.last_read_seq, EXCLUDED.last_read_seq),
+           updated_at = now()`,
+    [conversation.id, userId, target],
+  );
+  const row = await client.query<{ last_read_seq: string }>(
+    `SELECT last_read_seq::text AS last_read_seq FROM support_conversation_reads
+      WHERE conversation_id = $1 AND user_id = $2`,
+    [conversation.id, userId],
+  );
+  const lastReadSeq = Number(row.rows[0]?.last_read_seq ?? target);
+  return { lastReadSeq, advanced: lastReadSeq > previous };
+}
+
+export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContext): void {
+  // ---------- Verified customer ----------
+  app.get("/api/me/support-chat", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const query = req.query as { limit?: string; beforeSeq?: string };
+    const beforeSeq = parseBeforeSeq(query.beforeSeq);
+    if (beforeSeq === null) return deny(reply, 400, "invalid_cursor");
+    const { limit } = parsePagination(query, 50);
+    const found = await ctx.pool.query<ConversationRow>(
+      `SELECT id, customer_user_id, status, last_message_at,
+              last_message_seq::text AS last_message_seq, created_at, updated_at
+         FROM support_conversations WHERE customer_user_id = $1`,
+      [identity.userId],
+    );
+    const conversation = found.rows[0];
+    if (!conversation) {
+      return { conversation: null, messages: [], unreadCount: 0, hasMore: false };
+    }
+    const [page, unread] = await Promise.all([
+      listMessages(ctx.pool, conversation.id, limit, beforeSeq),
+      unreadCount(ctx.pool, conversation.id, identity.userId, "staff"),
+    ]);
+    return {
+      conversation: publicConversation(conversation),
+      messages: page.messages,
+      unreadCount: unread,
+      hasMore: page.hasMore,
+    };
+  });
+
+  app.get("/api/me/support-chat/unread-count", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const result = await ctx.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM support_conversations c
+         JOIN support_messages m ON m.conversation_id = c.id AND m.sender_role = 'staff'
+        WHERE c.customer_user_id = $1
+          AND m.seq > COALESCE(
+            (SELECT last_read_seq FROM support_conversation_reads
+              WHERE conversation_id = c.id AND user_id = $1), 0)`,
+      [identity.userId],
+    );
+    return { unreadCount: Number(result.rows[0]?.count ?? 0) };
+  });
+
+  app.post("/api/me/support-chat/messages", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = supportMessageSchema.safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_support_message", parsed.error);
+    const [userAllowed, ipAllowed] = await Promise.all([
+      consumeRateLimit(ctx.pool, `support-chat:customer:${identity.userId}`, 30, 300),
+      consumeRateLimit(ctx.pool, `support-chat:customer-ip:${clientIp(req)}`, 60, 300),
+    ]);
+    if (!userAllowed || !ipAllowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO support_conversations (customer_user_id) VALUES ($1)
+         ON CONFLICT (customer_user_id) DO NOTHING`,
+        [identity.userId],
+      );
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE customer_user_id = $1 FOR UPDATE`,
+        [identity.userId],
+      );
+      const conversation = found.rows[0] as ConversationRow;
+      const { message, replay } = await insertMessage(
+        client,
+        conversation,
+        identity,
+        "customer",
+        parsed.data.body,
+        parsed.data.clientRequestId,
+      );
+      if (!replay) {
+        // Staff get a notifiable created event; the customer's other tabs
+        // get a quiet updated event so they refetch without a badge bump.
+        await emitEvent(client, "staff", "support_inbox", "created", conversation.id);
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "updated",
+          conversation.id,
+          identity.userId,
+        );
+      }
+      await client.query("COMMIT");
+      return reply.code(replay ? 200 : 201).send({
+        message: publicMessage(message),
+        conversationId: conversation.id,
+        replay,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { statusCode?: number }).statusCode === 409) {
+        return deny(reply, 409, "client_request_id_reused");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/me/support-chat/read", async (req, reply) => {
+    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = readSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_read_request", parsed.error);
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `support-chat-read:${identity.userId}`,
+      120,
+      60,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE customer_user_id = $1 FOR UPDATE`,
+        [identity.userId],
+      );
+      const conversation = found.rows[0];
+      if (!conversation) {
+        await client.query("COMMIT");
+        return { ok: true, unreadCount: 0, lastReadSeq: 0 };
+      }
+      const { lastReadSeq, advanced } = await markRead(
+        client,
+        conversation,
+        identity.userId,
+        parsed.data.upToSeq,
+      );
+      if (advanced) {
+        await emitEvent(client, "staff", "support_inbox", "seen", conversation.id);
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "seen",
+          conversation.id,
+          identity.userId,
+        );
+      }
+      const unread = await unreadCount(client, conversation.id, identity.userId, "staff");
+      await client.query("COMMIT");
+      return { ok: true, unreadCount: unread, lastReadSeq };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  // ---------- Staff / admin inbox ----------
+  app.get("/api/admin/support-chat/conversations", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const query = req.query as { limit?: string; offset?: string; status?: string };
+    if (query.status !== undefined && query.status !== "open" && query.status !== "closed") {
+      return deny(reply, 400, "invalid_status_filter");
+    }
+    const { limit, offset } = parsePagination(query, 50);
+    const total = await ctx.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM support_conversations
+        WHERE ($1::text IS NULL OR status = $1)`,
+      [query.status ?? null],
+    );
+    const rows = await ctx.pool.query(
+      `SELECT c.id, c.status, c.last_message_at, c.last_message_seq::text AS last_message_seq,
+              c.created_at, c.updated_at,
+              u.email AS customer_email,
+              COALESCE(NULLIF(p.full_name, ''), '') AS customer_name,
+              last.body AS last_message_body,
+              last.sender_role AS last_message_sender_role,
+              (SELECT count(*)::int FROM support_messages m
+                WHERE m.conversation_id = c.id AND m.sender_role = 'customer'
+                  AND m.seq > COALESCE(
+                    (SELECT last_read_seq FROM support_conversation_reads
+                      WHERE conversation_id = c.id AND user_id = $3), 0)) AS unread_count
+         FROM support_conversations c
+         JOIN "user" u ON u.id = c.customer_user_id
+         LEFT JOIN profiles p ON p.id = c.customer_user_id
+         LEFT JOIN support_messages last
+           ON last.conversation_id = c.id AND last.seq = c.last_message_seq
+        WHERE ($1::text IS NULL OR c.status = $1)
+        ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC, c.id DESC
+        LIMIT $2 OFFSET $4`,
+      [query.status ?? null, limit, identity.userId, offset],
+    );
+    const totalCount = Number(total.rows[0]?.count ?? 0);
+    return {
+      conversations: rows.rows.map((row) => ({
+        id: row.id,
+        status: row.status,
+        customerEmail: row.customer_email,
+        customerName: row.customer_name,
+        lastMessageAt: row.last_message_at,
+        lastMessageSeq: Number(row.last_message_seq),
+        lastMessageBody: row.last_message_body ?? "",
+        lastMessageSenderRole: row.last_message_sender_role ?? null,
+        unreadCount: Number(row.unread_count ?? 0),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+      limit,
+      offset,
+      total: totalCount,
+      hasMore: offset + rows.rows.length < totalCount,
+    };
+  });
+
+  app.get("/api/admin/support-chat/unread-count", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const result = await ctx.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM support_messages m
+        WHERE m.sender_role = 'customer'
+          AND m.seq > COALESCE(
+            (SELECT last_read_seq FROM support_conversation_reads
+              WHERE conversation_id = m.conversation_id AND user_id = $1), 0)`,
+      [identity.userId],
+    );
+    return { unreadCount: Number(result.rows[0]?.count ?? 0) };
+  });
+
+  app.get("/api/admin/support-chat/conversations/:id/messages", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");
+    const query = req.query as { limit?: string; beforeSeq?: string };
+    const beforeSeq = parseBeforeSeq(query.beforeSeq);
+    if (beforeSeq === null) return deny(reply, 400, "invalid_cursor");
+    const { limit } = parsePagination(query, 50);
+    const found = await ctx.pool.query(
+      `SELECT c.id, c.customer_user_id, c.status, c.last_message_at,
+              c.last_message_seq::text AS last_message_seq, c.created_at, c.updated_at,
+              u.email AS customer_email,
+              COALESCE(NULLIF(p.full_name, ''), '') AS customer_name
+         FROM support_conversations c
+         JOIN "user" u ON u.id = c.customer_user_id
+         LEFT JOIN profiles p ON p.id = c.customer_user_id
+        WHERE c.id = $1`,
+      [id],
+    );
+    const conversation = found.rows[0];
+    if (!conversation) return deny(reply, 404, "support_conversation_not_found");
+    const [page, unread] = await Promise.all([
+      listMessages(ctx.pool, id, limit, beforeSeq),
+      unreadCount(ctx.pool, id, identity.userId, "customer"),
+    ]);
+    return {
+      conversation: {
+        ...publicConversation(conversation as ConversationRow),
+        customerEmail: conversation.customer_email,
+        customerName: conversation.customer_name,
+      },
+      messages: page.messages,
+      unreadCount: unread,
+      hasMore: page.hasMore,
+    };
+  });
+
+  app.post("/api/admin/support-chat/conversations/:id/messages", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");
+    const parsed = supportMessageSchema.safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_support_message", parsed.error);
+    const [userAllowed, ipAllowed] = await Promise.all([
+      consumeRateLimit(ctx.pool, `support-chat:staff:${identity.userId}`, 120, 300),
+      consumeRateLimit(ctx.pool, `support-chat:staff-ip:${clientIp(req)}`, 120, 300),
+    ]);
+    if (!userAllowed || !ipAllowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const conversation = found.rows[0];
+      if (!conversation) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "support_conversation_not_found");
+      }
+      if (conversation.customer_user_id === identity.userId) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "support_self_reply_forbidden");
+      }
+      const { message, replay } = await insertMessage(
+        client,
+        conversation,
+        identity,
+        "staff",
+        parsed.data.body,
+        parsed.data.clientRequestId,
+      );
+      if (!replay) {
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "created",
+          conversation.id,
+          conversation.customer_user_id,
+        );
+        await emitEvent(client, "staff", "support_inbox", "updated", conversation.id);
+        await audit(client, identity.userId, "support_chat.staff_reply", conversation.id, {
+          messageSeq: Number(message.seq),
+        });
+      }
+      await client.query("COMMIT");
+      return reply.code(replay ? 200 : 201).send({
+        message: publicMessage(message),
+        conversationId: conversation.id,
+        replay,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { statusCode?: number }).statusCode === 409) {
+        return deny(reply, 409, "client_request_id_reused");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/admin/support-chat/conversations/:id/read", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");
+    const parsed = readSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_read_request", parsed.error);
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `support-chat-read:${identity.userId}`,
+      240,
+      60,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const conversation = found.rows[0];
+      if (!conversation) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "support_conversation_not_found");
+      }
+      const { lastReadSeq, advanced } = await markRead(
+        client,
+        conversation,
+        identity.userId,
+        parsed.data.upToSeq,
+      );
+      if (advanced) {
+        await emitEvent(client, "staff", "support_inbox", "seen", conversation.id);
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "seen",
+          conversation.id,
+          conversation.customer_user_id,
+        );
+      }
+      const unread = await unreadCount(client, conversation.id, identity.userId, "customer");
+      await client.query("COMMIT");
+      return { ok: true, unreadCount: unread, lastReadSeq };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.patch("/api/admin/support-chat/conversations/:id/status", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");
+    const parsed = statusSchema.safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_status", parsed.error);
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const conversation = found.rows[0];
+      if (!conversation) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "support_conversation_not_found");
+      }
+      if (conversation.status !== parsed.data.status) {
+        await client.query(
+          `UPDATE support_conversations SET status = $2, updated_at = now() WHERE id = $1`,
+          [id, parsed.data.status],
+        );
+        await emitEvent(client, "staff", "support_inbox", "updated", id);
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "updated",
+          id,
+          conversation.customer_user_id,
+        );
+        await audit(client, identity.userId, "support_chat.status_changed", id, {
+          from: conversation.status,
+          to: parsed.data.status,
+        });
+      }
+      await client.query("COMMIT");
+      return { ok: true, status: parsed.data.status };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}

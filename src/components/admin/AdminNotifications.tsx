@@ -357,6 +357,8 @@ export function AdminNotifications() {
         return copy("tabReceipts");
       case "contact_messages":
         return copy("contactMessages");
+      case "support_inbox":
+        return copy("supportChat");
       case "email_outbox":
         return copy("emailOutbox");
       case "tab_payment_link_delivery":

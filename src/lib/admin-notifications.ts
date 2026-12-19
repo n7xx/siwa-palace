@@ -42,6 +42,7 @@ const ROUTES: Record<string, string> = {
   payments: "/admin/payments",
   tab_receipts: "/admin/payments",
   contact_messages: "/admin/messages",
+  support_inbox: "/admin/support",
   email_outbox: "/admin/emails",
   tab_payment_link_delivery: "/admin/reservations",
   room_categories: "/admin/rooms",
@@ -68,7 +69,12 @@ export function notificationCategory(resource: string): NotificationCategory | n
     resource === "tab_payment_link_delivery"
   )
     return "money";
-  if (resource === "contact_messages" || resource === "email_outbox") return "messages";
+  if (
+    resource === "contact_messages" ||
+    resource === "email_outbox" ||
+    resource === "support_inbox"
+  )
+    return "messages";
   // Occupancy and audit rows are derived duplicates of an underlying change;
   // every other current or future dashboard resource must surface, so a new
   // table cannot silently bypass staff/admin notifications and the tab badge.
@@ -114,6 +120,7 @@ export function shouldNotify(
   now = Date.now(),
 ): AdminNotification | null {
   if (!preferences.enabled || seenIds.has(event.id)) return null;
+  if (event.resource === "support_inbox" && event.action !== "created") return null;
   const category = notificationCategory(event.resource);
   if (!category || !preferences.categories[category]) return null;
   const at = Date.parse(event.at);
