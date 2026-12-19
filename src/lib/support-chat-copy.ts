@@ -36,7 +36,10 @@ export type SupportChatCopyKey =
   | "replyPlaceholder"
   | "back"
   | "customer"
-  | "statusUpdated";
+  | "statusUpdated"
+  | "entryHint"
+  | "signInToChat"
+  | "staffInbox";
 
 const en: Record<SupportChatCopyKey, string> = {
   title: "Support chat",
@@ -69,6 +72,9 @@ const en: Record<SupportChatCopyKey, string> = {
   back: "Back to conversations",
   customer: "Customer",
   statusUpdated: "Conversation status updated.",
+  entryHint: "Message us here and the Siwa Palace team will reply in this chat.",
+  signInToChat: "Sign in and open the chat",
+  staffInbox: "Open support inbox",
 };
 
 const ar: Record<SupportChatCopyKey, string> = {
@@ -102,6 +108,9 @@ const ar: Record<SupportChatCopyKey, string> = {
   back: "ارجع للمحادثات",
   customer: "العميل",
   statusUpdated: "اتحدثت حالة المحادثة.",
+  entryHint: "كلمنا هنا وفريق سيوة بالاس هيرد عليك في نفس الشات.",
+  signInToChat: "سجل دخولك وافتح الشات",
+  staffInbox: "افتح صندوق شات الدعم",
 };
 
 export function supportChatCopy(lang: SiteLang, key: SupportChatCopyKey): string {
