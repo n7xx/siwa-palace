@@ -1,5 +1,6 @@
 import { useI18n } from "../i18n";
-import { formatCount, localize, intlLocale, type SiteLang } from "@/lib/locales";
+import { formatCount, localize, type SiteLang } from "@/lib/locales";
+import { formatMoney } from "@/lib/currency";
 import { bookingText, englishBookingDict } from "./copy-loader";
 
 export const en: Record<string, string> = englishBookingDict;
@@ -21,19 +22,10 @@ export function useBc(): (key: string) => string {
  * Intl produces and that renders scrambled inside RTL text.
  */
 export function formatMinor(minor: number, lang: SiteLang, _currency = "USD"): string {
-  if (lang === "ar") {
-    const amount = new Intl.NumberFormat(intlLocale(lang), {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(minor / 100);
-    return `${amount} دولار أمريكي`;
-  }
-  return new Intl.NumberFormat(intlLocale(lang), {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
+  // One renderer for every price in the app: formatMoney owns the
+  // Arabic form and the locale, so cards, checkout, dashboard and
+  // audit lines can never drift into different price formats.
+  return formatMoney(minor / 100, lang);
 }
 
 /** Count label with CLDR plural form (1 night / 2 nights, ليلة / ليلتان / 3 ليالٍ). */

@@ -102,12 +102,20 @@ export function RoomCard({ room }: { room: Room }) {
             </p>
           )}
           <Button asChild variant="hospitality" className="h-12 w-full">
-            <Link to="/book" search={{ roomId: room.id }}>
+            <Link
+              to="/book"
+              search={{ roomId: room.id }}
+              aria-label={`${c("stay.request")}: ${pick(room.name, lang) || c(`room.${room.category}`)}`}
+            >
               {c("stay.request")} <ArrowUpRight aria-hidden />
             </Link>
           </Button>
           <Button asChild variant="link" className="mt-2 w-full">
-            <Link to="/rooms/$roomId" params={{ roomId: room.id }}>
+            <Link
+              to="/rooms/$roomId"
+              params={{ roomId: room.id }}
+              aria-label={`${c("stay.details")}: ${pick(room.name, lang) || c(`room.${room.category}`)}`}
+            >
               {c("stay.details")}
             </Link>
           </Button>

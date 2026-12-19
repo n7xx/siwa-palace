@@ -139,20 +139,24 @@ function PaymentsPage() {
             ].map((s) => (
               <div key={s.label} className="rounded-lg border border-border bg-card p-5">
                 <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="mt-3 text-xl font-semibold tabular-nums">{price(s.amount)}</p>
+                <p className="mt-3 text-xl font-semibold tabular-nums">
+                  <bdi className="tabular-nums">{price(s.amount)}</bdi>
+                </p>
               </div>
             ))}
           </div>
           <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted-foreground">
             <p>
               {dc("pendingRefund")}:{" "}
-              <span className="font-medium text-foreground">{price(finance.pendingRefund)}</span>
+              <span className="font-medium text-foreground">
+                <bdi className="tabular-nums">{price(finance.pendingRefund)}</bdi>
+              </span>
             </p>
             <p>
-              {dc("tax")}: {price(finance.tax)}
+              {dc("tax")}: <bdi className="tabular-nums">{price(finance.tax)}</bdi>
             </p>
             <p>
-              {dc("fees")}: {price(finance.fees)}
+              {dc("fees")}: <bdi className="tabular-nums">{price(finance.fees)}</bdi>
             </p>
           </div>
           <section className="mt-10">
@@ -234,7 +238,9 @@ function PaymentsPage() {
                         <td>{formatDateTime(lang, p.createdAt, { dateStyle: "medium" })}</td>
                         <td className="text-end tabular-nums">
                           {p.kind === "refund" ? "−" : ""}
-                          {formatMinor(p.amountMinor, lang, "USD")}
+                          <bdi className="tabular-nums">
+                            {formatMinor(p.amountMinor, lang, "USD")}
+                          </bdi>
                         </td>
                       </tr>
                     );

@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "نقل لأسفل",
   Remove: "إزالة",
   "Search…": "بحث…",
+  "Previous slide": "الشريحة اللي قبلها",
+  "Next slide": "الشريحة اللي بعدها",
   "Search rooms": "البحث عن غرف",
   ID: "المعرّف",
   Key: "المفتاح",
@@ -623,6 +625,17 @@ export const dashboardData = {
   usernameHint:
     "من 3 إلى 32 حرفًا: حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية وشرطة عادية. لا يمكن تغييره لاحقًا.",
   mustChangePasswordPending: "تغيير كلمة المرور معلق",
+  mustChangePasswordExplain:
+    "الأدمن ادّاك كلمة مرور مؤقتة لأول دخول. الداشبورد هتفضل مقفولة لحد ما تبدلها بكلمة مرور خاصة بيك. هتحتاج المؤقتة مرة كمان، وبعدها هتقف ومش هتشتغل. لو مش معاك، اطلب من أدمن يعملك إعادة تعيين.",
+  mustChangePasswordAction: "اختر كلمة المرور الجديدة",
+  ratePriceRequired: "اكتب سعر الليلة. ما ينفعش يبقى فاضي أو صفر.",
+  ratePriceInvalid: "اكتب سعر صحيح أكبر من صفر، برقمين عشريين بالكتير. مثال: 120 أو 120.50.",
+  ratePriceTooHigh: "سعر الليلة ما يقدرش يزيد عن 100,000 دولار أمريكي.",
+  seasonalRatePriceRequired: "اكتب سعر الليلة في الموسم ده. ما ينفعش يبقى فاضي أو صفر.",
+  seasonalRatePriceInvalid:
+    "اكتب سعر موسمي صحيح أكبر من صفر، برقمين عشريين بالكتير. مثال: 120 أو 120.50.",
+  seasonalDatesInvalid: "اختار تاريخ بداية ونهاية، والنهاية تكون بعد البداية.",
+  seasonalDatesOverlap: "التواريخ دي بتتداخل مع موسم تاني. غيّرها عشان المواسم ما تتداخلش.",
   activityTeamUserCreated: "تم إنشاء مستخدم فريق",
   activityTeamPasswordReset: "تمت إعادة تعيين كلمة مرور فريق",
   inviteEmailSent: "اتبعت إيميل الدعوة إلى",
@@ -1191,6 +1204,9 @@ export const guestData = {
   searchCountry: "ابحث عن دولة",
   noCountries: "لم يتم العثور على دول.",
   chooseCountry: "اختر دولة",
+  stagingDashboardTitle: "داشبورد بيئة التجربة",
+  stagingDashboardHint: "دخول داخلي لبيئة التجربة بس. الضيوف بيسجلوا دخولهم من صفحة الحساب.",
+  username: "اسم المستخدم",
   backendPending: "الحسابات غير متاحة حالياً. حاول مرة تانية بعد شوية، أو تواصل مع الفندق للحجز.",
 };
 

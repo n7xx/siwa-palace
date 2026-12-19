@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Sposta giù",
   Remove: "Rimuovi",
   "Search…": "Cerca…",
+  "Previous slide": "Diapositiva precedente",
+  "Next slide": "Diapositiva successiva",
   "Search rooms": "Cerca camere",
   ID: "Identificativo",
   Key: "Chiave",
@@ -642,6 +644,20 @@ export const dashboardData = {
   usernameHint:
     "Da 3 a 32 caratteri: minuscole, numeri, punto, trattino o underscore. Non potrà essere modificato.",
   mustChangePasswordPending: "Cambio password in sospeso",
+  mustChangePasswordExplain:
+    "Un amministratore ti ha dato una password temporanea per il primo accesso. La dashboard resta bloccata finché non la sostituisci con la tua password. Ti servirà la password temporanea ancora una volta, poi smetterà di funzionare. Se non ce l’hai più, chiedi a un amministratore di reimpostarla.",
+  mustChangePasswordAction: "Scegli la mia nuova password",
+  ratePriceRequired: "Inserisci il prezzo per notte. Non può essere vuoto o zero.",
+  ratePriceInvalid:
+    "Inserisci un prezzo valido sopra lo zero, con al massimo due decimali. Per esempio: 120 o 120.50.",
+  ratePriceTooHigh: "Il prezzo per notte non può superare 100.000 dollari statunitensi.",
+  seasonalRatePriceRequired:
+    "Inserisci il prezzo stagionale per notte. Non può essere vuoto o zero.",
+  seasonalRatePriceInvalid:
+    "Inserisci un prezzo stagionale valido sopra lo zero, con al massimo due decimali. Per esempio: 120 o 120.50.",
+  seasonalDatesInvalid: "Scegli una data di inizio e una di fine, con la fine dopo l’inizio.",
+  seasonalDatesOverlap:
+    "Queste date si sovrappongono a un’altra stagione. Modificale in modo che le stagioni non si sovrappongano.",
   activityTeamUserCreated: "Membro creato",
   activityTeamPasswordReset: "Password del membro reimpostata",
   inviteEmailSent: "Email di invito inviata a",
@@ -1266,6 +1282,10 @@ export const guestData = {
   searchCountry: "Cerca paese",
   noCountries: "Nessun paese trovato.",
   chooseCountry: "Seleziona un paese",
+  stagingDashboardTitle: "Dashboard di staging",
+  stagingDashboardHint:
+    "Accesso interno di staging. Gli ospiti accedono dalla pagina dell’account.",
+  username: "Nome utente",
   backendPending:
     "Gli account non sono disponibili al momento. Riprova più tardi o contatta l’hotel per prenotare.",
 };

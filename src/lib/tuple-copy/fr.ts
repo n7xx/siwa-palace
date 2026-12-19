@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Descendre",
   Remove: "Retirer",
   "Search…": "Rechercher…",
+  "Previous slide": "Diapositive précédente",
+  "Next slide": "Diapositive suivante",
   "Search rooms": "Rechercher des chambres",
   ID: "Identifiant",
   Key: "Clé",
@@ -648,6 +650,20 @@ export const dashboardData = {
   usernameHint:
     "3 à 32 caractères : minuscules, chiffres, point, tiret ou underscore. Il ne pourra pas être modifié.",
   mustChangePasswordPending: "Changement de mot de passe en attente",
+  mustChangePasswordExplain:
+    "Un administrateur vous a donné un mot de passe temporaire pour votre première connexion. Le tableau de bord reste verrouillé jusqu’à ce que vous le remplaciez par votre propre mot de passe. Vous aurez besoin du mot de passe temporaire une dernière fois, puis il cessera de fonctionner. Si vous ne l’avez plus, demandez à un administrateur de le réinitialiser.",
+  mustChangePasswordAction: "Choisir mon nouveau mot de passe",
+  ratePriceRequired: "Saisissez le prix par nuit. Il ne peut pas être vide ni égal à zéro.",
+  ratePriceInvalid:
+    "Saisissez un prix valide supérieur à zéro, avec au plus deux décimales. Par exemple : 120 ou 120.50.",
+  ratePriceTooHigh: "Le prix par nuit ne peut pas dépasser 100 000 dollars américains.",
+  seasonalRatePriceRequired:
+    "Saisissez le prix saisonnier par nuit. Il ne peut pas être vide ni égal à zéro.",
+  seasonalRatePriceInvalid:
+    "Saisissez un prix saisonnier valide supérieur à zéro, avec au plus deux décimales. Par exemple : 120 ou 120.50.",
+  seasonalDatesInvalid: "Choisissez une date de début et une date de fin, la fin après le début.",
+  seasonalDatesOverlap:
+    "Ces dates chevauchent une autre saison. Modifiez-les pour que les saisons ne se chevauchent pas.",
   activityTeamUserCreated: "Membre créé",
   activityTeamPasswordReset: "Mot de passe du membre réinitialisé",
   inviteEmailSent: "E-mail d’invitation envoyé à",
@@ -1277,6 +1293,10 @@ export const guestData = {
   searchCountry: "Rechercher un pays",
   noCountries: "Aucun pays trouvé.",
   chooseCountry: "Choisir un pays",
+  stagingDashboardTitle: "Tableau de bord de préproduction",
+  stagingDashboardHint:
+    "Accès interne à la préproduction uniquement. Les clients se connectent depuis la page du compte.",
+  username: "Nom d’utilisateur",
   backendPending:
     "Les comptes sont indisponibles pour le moment. Réessayez plus tard ou contactez l’hôtel pour réserver.",
 };

@@ -45,9 +45,13 @@ export function DiscountBadge({
       {pricesVisible && (
         <span className="inline-flex items-baseline gap-1.5">
           <s className="font-medium opacity-80" aria-label={bc("bk.discount.original")}>
-            {price(originalNightlyMinor)}
+            <bdi className="tabular-nums">{price(originalNightlyMinor)}</bdi>
           </s>
-          <span>{price(discountedRateMinor(originalNightlyMinor, discount.percent))}</span>
+          <span>
+            <bdi className="tabular-nums">
+              {price(discountedRateMinor(originalNightlyMinor, discount.percent))}
+            </bdi>
+          </span>
         </span>
       )}
     </span>

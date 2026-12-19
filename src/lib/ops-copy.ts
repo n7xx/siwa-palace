@@ -8,7 +8,11 @@ registerEnglishTuple("opsData", englishOpsData);
 export const OPS_COPY = englishOpsData;
 export type OpsKey = keyof typeof OPS_COPY;
 
+export function opsCopyFor(lang: Parameters<typeof localize>[0], key: OpsKey): string {
+  return localize(lang, (base) => tupleCopyFor(base, "opsData", key));
+}
+
 export function useOpsCopy() {
   const { lang } = useI18n();
-  return (key: OpsKey) => localize(lang, (base) => tupleCopyFor(base, "opsData", key));
+  return (key: OpsKey) => opsCopyFor(lang, key);
 }

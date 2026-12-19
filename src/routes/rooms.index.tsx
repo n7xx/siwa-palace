@@ -53,7 +53,11 @@ function StayPage() {
   const hasRates = rooms.some((r) => r.baseRateUSD > 0);
 
   return (
-    <PageShell overlay>
+    // The closing section carries the page's booking link, so the
+    // footer banner stays off here: one primary Request a stay (the
+    // header) plus contextual per-room links, not the same button
+    // repeated in the header, cards, closing section and footer.
+    <PageShell overlay footerBookingCta={false}>
       <PageIntro
         eyebrow={l("name")}
         title={l("rooms")}
@@ -111,7 +115,11 @@ function StayPage() {
                       </Link>
                     </Button>
                     <Button asChild variant="link" className="mt-2 w-full">
-                      <Link to="/book" search={{ guests: i + 1, preference: category }}>
+                      <Link
+                        to="/book"
+                        search={{ guests: i + 1, preference: category }}
+                        aria-label={`${c("nav.enquire")}: ${c(`room.${category}`)}`}
+                      >
                         {c("nav.enquire")}
                       </Link>
                     </Button>
@@ -124,21 +132,9 @@ function StayPage() {
       )}
       {rooms.length > 0 && (
         <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-6 border-b border-border pb-8 sm:flex sm:flex-wrap sm:justify-between">
-            <div className="min-w-0">
-              <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
-              <h2 className="mt-3 font-display text-4xl sm:text-5xl">{c("stay.roomsTitle")}</h2>
-            </div>
-            <Button
-              asChild
-              variant="hospitality"
-              className="hidden h-auto min-h-12 shrink-0 whitespace-normal px-5 py-3 sm:inline-flex"
-            >
-              <Link to="/book">
-                {c("nav.enquire")}
-                <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
-              </Link>
-            </Button>
+          <div className="border-b border-border pb-8">
+            <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
+            <h2 className="mt-3 font-display text-4xl sm:text-5xl">{c("stay.roomsTitle")}</h2>
           </div>
           <div className="mt-9 grid gap-6 md:grid-cols-2">
             {rooms.map((r) =>
@@ -175,9 +171,9 @@ function StayPage() {
               </li>
             ))}
           </ol>
-          <Button asChild variant="hospitality" className="mt-8 h-12">
+          <Button asChild variant="link" className="mt-8 h-12 px-0">
             <Link to="/book">
-              {c("nav.enquire")} <ArrowUpRight aria-hidden />
+              {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
         </div>

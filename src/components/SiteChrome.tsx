@@ -584,7 +584,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             to="/image-sources"
             className="font-medium text-footer-accent underline-offset-4 hover:underline"
           >
-            {c("footer.imageSources") || "Image sources"}
+            {c("footer.imageSources")}
           </Link>
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-footer-border py-5 text-xs text-footer-muted">

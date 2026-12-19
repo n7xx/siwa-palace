@@ -208,6 +208,19 @@ export const dashboardData = {
   usernameHint:
     "3 to 32 characters: lowercase letters, numbers, dot, dash or underscore. It cannot be changed later.",
   mustChangePasswordPending: "Password change pending",
+  mustChangePasswordExplain:
+    "An admin gave you a temporary password for your first sign-in. The dashboard stays locked until you replace it with your own password. You will need the temporary password once more, then it stops working. If you no longer have it, ask an admin to reset it for you.",
+  mustChangePasswordAction: "Choose my new password",
+  ratePriceRequired: "Enter the nightly price. It cannot be empty or zero.",
+  ratePriceInvalid:
+    "Enter a valid price above zero, with at most two decimal places. For example: 120 or 120.50.",
+  ratePriceTooHigh: "The nightly price cannot be more than 100,000 US dollars.",
+  seasonalRatePriceRequired: "Enter the seasonal nightly price. It cannot be empty or zero.",
+  seasonalRatePriceInvalid:
+    "Enter a valid seasonal price above zero, with at most two decimal places. For example: 120 or 120.50.",
+  seasonalDatesInvalid: "Choose a start and end date, with the end after the start.",
+  seasonalDatesOverlap:
+    "These dates overlap another season. Change them so the seasons do not overlap.",
   activityTeamUserCreated: "Team user created",
   activityTeamPasswordReset: "Team password reset",
   inviteEmailSent: "Invitation email sent to",

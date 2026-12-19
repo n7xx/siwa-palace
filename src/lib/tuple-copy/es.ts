@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Bajar",
   Remove: "Quitar",
   "Search…": "Buscar…",
+  "Previous slide": "Diapositiva anterior",
+  "Next slide": "Diapositiva siguiente",
   "Search rooms": "Buscar habitaciones",
   ID: "Identificador",
   Key: "Clave",
@@ -644,6 +646,20 @@ export const dashboardData = {
   usernameHint:
     "De 3 a 32 caracteres: minúsculas, números, punto, guion o guion bajo. No podrá cambiarse después.",
   mustChangePasswordPending: "Cambio de contraseña pendiente",
+  mustChangePasswordExplain:
+    "Un administrador te dio una contraseña temporal para tu primer inicio de sesión. El panel permanece bloqueado hasta que la reemplaces por tu propia contraseña. Necesitarás la contraseña temporal una vez más y después dejará de funcionar. Si ya no la tienes, pide a un administrador que la restablezca.",
+  mustChangePasswordAction: "Elegir mi nueva contraseña",
+  ratePriceRequired: "Escribe el precio por noche. No puede estar vacío ni ser cero.",
+  ratePriceInvalid:
+    "Escribe un precio válido mayor que cero, con dos decimales como máximo. Por ejemplo: 120 o 120.50.",
+  ratePriceTooHigh: "El precio por noche no puede superar los 100.000 dólares estadounidenses.",
+  seasonalRatePriceRequired:
+    "Escribe el precio de temporada por noche. No puede estar vacío ni ser cero.",
+  seasonalRatePriceInvalid:
+    "Escribe un precio de temporada válido mayor que cero, con dos decimales como máximo. Por ejemplo: 120 o 120.50.",
+  seasonalDatesInvalid: "Elige una fecha de inicio y una de fin, con el fin después del inicio.",
+  seasonalDatesOverlap:
+    "Estas fechas se solapan con otra temporada. Cámbialas para que las temporadas no se solapen.",
   activityTeamUserCreated: "Miembro creado",
   activityTeamPasswordReset: "Contraseña del miembro restablecida",
   inviteEmailSent: "Correo de invitación enviado a",
@@ -1262,6 +1278,10 @@ export const guestData = {
   searchCountry: "Buscar país",
   noCountries: "No se encontraron países.",
   chooseCountry: "Selecciona un país",
+  stagingDashboardTitle: "Panel de staging",
+  stagingDashboardHint:
+    "Acceso interno de staging. Los huéspedes inician sesión desde la página de la cuenta.",
+  username: "Nombre de usuario",
   backendPending:
     "Las cuentas no están disponibles ahora. Inténtalo más tarde o contacta con el hotel para reservar.",
 };

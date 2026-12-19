@@ -190,10 +190,13 @@ function AdminLayout() {
         <div className="max-w-md text-center">
           <ShieldAlert className="mx-auto text-copper" size={32} aria-hidden />
           <h1 className="mt-4 font-display text-3xl">{dc("mustChangePasswordPending")}</h1>
-          <div className="mt-6 flex justify-center gap-3">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {dc("mustChangePasswordExplain")}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button asChild>
               <Link to="/auth" search={{ next: "/admin" }}>
-                {dc("resetPassword")}
+                {dc("mustChangePasswordAction")}
               </Link>
             </Button>
             <Button variant="ghost" onClick={() => setConfirmSignOut(true)}>

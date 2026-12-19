@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Nach unten",
   Remove: "Entfernen",
   "Search…": "Suchen…",
+  "Previous slide": "Vorherige Folie",
+  "Next slide": "Nächste Folie",
   "Search rooms": "Zimmer suchen",
   ID: "Kennung",
   Key: "Schlüssel",
@@ -644,6 +646,21 @@ export const dashboardData = {
   usernameHint:
     "3 bis 32 Zeichen: Kleinbuchstaben, Zahlen, Punkt, Bindestrich oder Unterstrich. Später nicht änderbar.",
   mustChangePasswordPending: "Passwortänderung ausstehend",
+  mustChangePasswordExplain:
+    "Ein Admin hat Ihnen für die erste Anmeldung ein temporäres Passwort gegeben. Das Dashboard bleibt gesperrt, bis Sie es durch Ihr eigenes Passwort ersetzen. Sie brauchen das temporäre Passwort noch einmal, danach funktioniert es nicht mehr. Wenn Sie es nicht mehr haben, bitten Sie einen Admin, es zurückzusetzen.",
+  mustChangePasswordAction: "Mein neues Passwort wählen",
+  ratePriceRequired: "Geben Sie den Preis pro Nacht ein. Er darf nicht leer oder null sein.",
+  ratePriceInvalid:
+    "Geben Sie einen gültigen Preis über null mit höchstens zwei Dezimalstellen ein. Zum Beispiel: 120 oder 120.50.",
+  ratePriceTooHigh: "Der Preis pro Nacht darf höchstens 100.000 US-Dollar betragen.",
+  seasonalRatePriceRequired:
+    "Geben Sie den saisonalen Preis pro Nacht ein. Er darf nicht leer oder null sein.",
+  seasonalRatePriceInvalid:
+    "Geben Sie einen gültigen saisonalen Preis über null mit höchstens zwei Dezimalstellen ein. Zum Beispiel: 120 oder 120.50.",
+  seasonalDatesInvalid:
+    "Wählen Sie ein Start- und ein Enddatum, wobei das Ende nach dem Start liegt.",
+  seasonalDatesOverlap:
+    "Diese Daten überschneiden sich mit einer anderen Saison. Ändern Sie sie, damit sich die Saisons nicht überschneiden.",
   activityTeamUserCreated: "Teammitglied erstellt",
   activityTeamPasswordReset: "Team-Passwort zurückgesetzt",
   inviteEmailSent: "Einladungs-E-Mail gesendet an",
@@ -1279,6 +1296,9 @@ export const guestData = {
   searchCountry: "Land suchen",
   noCountries: "Keine Länder gefunden.",
   chooseCountry: "Land auswählen",
+  stagingDashboardTitle: "Staging-Dashboard",
+  stagingDashboardHint: "Nur interner Staging-Zugang. Gäste melden sich über die Kontoseite an.",
+  username: "Benutzername",
   backendPending:
     "Konten sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut oder kontaktieren Sie das Hotel für eine Buchung.",
 };

@@ -323,8 +323,12 @@ export function ListedRoomCard({ room }: { room: Room }) {
               variant="hospitality"
               className="h-auto min-h-12 w-full justify-between whitespace-normal px-4 py-3"
             >
-              <Link to="/book">
-                {c("nav.enquire")}
+              <Link
+                to="/book"
+                search={{ roomId: room.id }}
+                aria-label={`${c("stay.request")}: ${importedText(room.name, lang)}`}
+              >
+                {c("stay.request")}
                 <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
               </Link>
             </Button>
@@ -333,7 +337,11 @@ export function ListedRoomCard({ room }: { room: Room }) {
               variant="ghost"
               className="h-auto min-h-10 w-full justify-between whitespace-normal px-4 py-2 text-primary"
             >
-              <Link to="/rooms/$roomId" params={{ roomId: room.id }}>
+              <Link
+                to="/rooms/$roomId"
+                params={{ roomId: room.id }}
+                aria-label={`${c("stay.details")}: ${importedText(room.name, lang)}`}
+              >
                 {c("stay.details")}
                 <ArrowUpRight aria-hidden className="shrink-0 rtl:-scale-x-100" />
               </Link>

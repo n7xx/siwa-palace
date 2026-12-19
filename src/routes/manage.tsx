@@ -528,7 +528,9 @@ function ManagePage() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground">{bc("bk.review.total")}</dt>
-                  <dd className="font-semibold">{price(res.price.totalMinor)}</dd>
+                  <dd className="font-semibold">
+                    <bdi className="tabular-nums">{price(res.price.totalMinor)}</bdi>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">{bc("bk.review.terms")}</dt>
@@ -552,7 +554,11 @@ function ManagePage() {
                       <span>
                         {dc(p.kind)} · {dc(paymentStatusKey(p.status))}
                       </span>
-                      <span>{formatMinor(p.amountMinor, lang, "USD")}</span>
+                      <span>
+                        <bdi className="tabular-nums">
+                          {formatMinor(p.amountMinor, lang, "USD")}
+                        </bdi>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -701,11 +707,13 @@ function ManagePage() {
                         )}
                       </p>
                       <p>
-                        {bc("bk.manage.priceWas")}: {price(preview.oldTotalMinor)} ·{" "}
-                        {bc("bk.manage.priceWillBe")}: {price(preview.newTotalMinor)} ·{" "}
+                        {bc("bk.manage.priceWas")}:{" "}
+                        <bdi className="tabular-nums">{price(preview.oldTotalMinor)}</bdi> ·{" "}
+                        {bc("bk.manage.priceWillBe")}:{" "}
+                        <bdi className="tabular-nums">{price(preview.newTotalMinor)}</bdi> ·{" "}
                         {bc("bk.manage.priceDifference")}:{" "}
                         {preview.priceDifferenceMinor > 0 ? "+" : ""}
-                        {price(preview.priceDifferenceMinor)}
+                        <bdi className="tabular-nums">{price(preview.priceDifferenceMinor)}</bdi>
                       </p>
                     </div>
                   )}

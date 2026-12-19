@@ -850,6 +850,17 @@ h3 {
     bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 }
+/* Focused form fields and anchors scroll clear of the compact support
+   button (48px) and, on mobile, the bottom dock beneath it, so the
+   floating entry never sits on top of the field being edited. */
+html {
+  scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+}
 
 /* Mobile app dock: fixed tracks, a lifted booking action, and safe-area clearance. */
 .mobile-bottom-nav {

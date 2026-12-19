@@ -242,7 +242,10 @@ describe("support chat entry points", () => {
     expect(entry).toContain('to="/admin/support"');
     expect(widget).toContain("SUPPORT_CHAT_OPEN_EVENT");
     expect(widget).toContain('params.get("support") === "open"');
-    expect(widget).not.toContain('className="hidden sm:inline">{copy("title")}');
+    // Compact on small screens (#83): icon-only below sm with the full
+    // accessible name, labelled pill from sm up.
+    expect(widget).toContain('className="hidden sm:inline">{copy("title")}');
+    expect(widget).toContain("support-compact");
     expect(SUPPORT_CHAT_OPEN_EVENT).toBe("siwa:open-support-chat");
   });
 

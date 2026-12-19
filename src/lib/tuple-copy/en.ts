@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Move down",
   Remove: "Remove",
   "Search…": "Search…",
+  "Previous slide": "Previous slide",
+  "Next slide": "Next slide",
   "Search rooms": "Search rooms",
   ID: "Identifier",
   Key: "Key",

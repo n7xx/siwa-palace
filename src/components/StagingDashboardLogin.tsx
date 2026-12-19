@@ -74,14 +74,12 @@ export function StagingDashboardLogin({ next }: { next?: string }) {
         noValidate
       >
         <div>
-          <h1 className="font-display text-2xl">Staging Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Internal staging access only. Guests sign in from the account page.
-          </p>
+          <h1 className="font-display text-2xl">{ac("stagingDashboardTitle")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{ac("stagingDashboardHint")}</p>
         </div>
         <div>
           <label htmlFor="staging-dashboard-username" className="text-xs font-medium">
-            Username
+            {ac("username")}
           </label>
           <input
             id="staging-dashboard-username"
@@ -95,7 +93,7 @@ export function StagingDashboardLogin({ next }: { next?: string }) {
         </div>
         <div>
           <label htmlFor="staging-dashboard-password" className="text-xs font-medium">
-            Password
+            {ac("password")}
           </label>
           <input
             id="staging-dashboard-password"

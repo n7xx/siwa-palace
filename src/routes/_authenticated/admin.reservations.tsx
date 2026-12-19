@@ -734,7 +734,14 @@ function ReservationsPage() {
                                 return (
                                   <option key={to} value={to} disabled={blocked}>
                                     {bc(`bk.status.${to}`)}
-                                    {blocked ? ` · ${price(balanceMinor)}` : ""}
+                                    {blocked ? (
+                                      <>
+                                        {" "}
+                                        · <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
+                                      </>
+                                    ) : (
+                                      ""
+                                    )}
                                   </option>
                                 );
                               })}
@@ -1306,7 +1313,9 @@ function ReservationDetail({
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
             {bc("adm.res.paid")}
           </p>
-          <p className="mt-1.5 font-semibold tabular-nums">{price(financial.settledNet)}</p>
+          <p className="mt-1.5 font-semibold tabular-nums">
+            <bdi className="tabular-nums">{price(financial.settledNet)}</bdi>
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{dc("balance")}</p>
@@ -2093,7 +2102,9 @@ function ReservationDetail({
                 {p.externalReference ? ` · ${p.externalReference}` : ""}
                 {p.note ? ` · ${p.note}` : ""}
               </span>
-              <span>{formatMinor(p.amountMinor, lang, "USD")}</span>
+              <span>
+                <bdi className="tabular-nums">{formatMinor(p.amountMinor, lang, "USD")}</bdi>
+              </span>
             </li>
           ))}
         </ul>

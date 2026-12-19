@@ -71,6 +71,9 @@ export const guestData = {
   searchCountry: "Search country",
   noCountries: "No countries found.",
   chooseCountry: "Select a country",
+  stagingDashboardTitle: "Staging dashboard",
+  stagingDashboardHint: "Internal staging access only. Guests sign in from the account page.",
+  username: "Username",
   backendPending:
     "Accounts are not available right now. Please try again later, or contact the hotel to book.",
 };

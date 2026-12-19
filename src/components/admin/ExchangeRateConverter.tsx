@@ -29,13 +29,23 @@ export function ExchangeRateConverter({
   const [to, setTo] = useState<Currency>("EGP");
   const value = Number(amount);
   const valid = amount.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 1e12;
-  const format = (n: number, currency: Currency) =>
-    new Intl.NumberFormat(localeFor(lang), {
+  const format = (n: number, currency: Currency) => {
+    // Arabic names the currency in words (the same form formatMoney
+    // uses for USD) instead of Intl's bidi-marked symbol form.
+    if (lang === "ar") {
+      const amount = new Intl.NumberFormat(localeFor(lang), {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(n);
+      return `${amount} ${ui(currency)}`;
+    }
+    return new Intl.NumberFormat(localeFor(lang), {
       style: "currency",
       currency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(n);
+  };
   const inputClass =
     "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground";
   return (
@@ -126,10 +136,15 @@ export function ExchangeRateConverter({
               data-testid="exchange-result"
               className="break-words text-xl font-semibold tabular-nums"
             >
-              {format(value, from)} ≈ {format(convertCurrency(value, from, to, snapshot.rates), to)}
+              <bdi>
+                {format(value, from)} ≈{" "}
+                {format(convertCurrency(value, from, to, snapshot.rates), to)}
+              </bdi>
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {format(1, from)} ≈ {format(convertCurrency(1, from, to, snapshot.rates), to)}
+              <bdi>
+                {format(1, from)} ≈ {format(convertCurrency(1, from, to, snapshot.rates), to)}
+              </bdi>
             </p>
           </>
         ) : (

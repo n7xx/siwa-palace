@@ -30,7 +30,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
         </h3>
         <p className="mt-4 text-xs text-muted-foreground">{dc("net")}</p>
         <p className="mt-1 break-words text-xl font-semibold tabular-nums">
-          {formatMinor(row.net, lang, "USD")}
+          <bdi className="tabular-nums">{formatMinor(row.net, lang, "USD")}</bdi>
         </p>
         <dl className="mt-4 space-y-2 text-xs">
           {(
@@ -42,7 +42,9 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
           ).map(([key, value]) => (
             <div key={key} className="flex flex-wrap justify-between gap-2">
               <dt className="text-muted-foreground">{dc(key)}</dt>
-              <dd className="tabular-nums">{formatMinor(value, lang, "USD")}</dd>
+              <dd className="tabular-nums">
+                <bdi className="tabular-nums">{formatMinor(value, lang, "USD")}</bdi>
+              </dd>
             </div>
           ))}
         </dl>

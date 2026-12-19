@@ -642,7 +642,14 @@ export function ManualBookingModal({
             <option value="pending">{o("kind_request_received")}</option>
             <option value="confirmed" disabled={confirmUnavailable}>
               {o("kind_confirmed")}
-              {confirmUnavailable ? ` · ${price(balanceMinor)}` : ""}
+              {confirmUnavailable ? (
+                <>
+                  {" "}
+                  · <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
+                </>
+              ) : (
+                ""
+              )}
             </option>
           </select>
         </label>
@@ -656,11 +663,25 @@ export function ManualBookingModal({
             <option value="unpaid">{o("payUnpaid")}</option>
             <option value="deposit" disabled={depositMinor <= 0 || depositMinor >= totalMinor}>
               {o("payDeposit")}
-              {depositMinor > 0 && depositMinor < totalMinor ? ` · ${price(depositMinor)}` : ""}
+              {depositMinor > 0 && depositMinor < totalMinor ? (
+                <>
+                  {" "}
+                  · <bdi className="tabular-nums">{price(depositMinor)}</bdi>
+                </>
+              ) : (
+                ""
+              )}
             </option>
             <option value="full">
               {o("payFull")}
-              {totalMinor > 0 ? ` · ${price(totalMinor)}` : ""}
+              {totalMinor > 0 ? (
+                <>
+                  {" "}
+                  · <bdi className="tabular-nums">{price(totalMinor)}</bdi>
+                </>
+              ) : (
+                ""
+              )}
             </option>
             <option value="custom">{o("payCustom")}</option>
           </select>
@@ -730,13 +751,22 @@ export function ManualBookingModal({
         {q?.ok && (
           <div className="grid gap-1 rounded-xl border border-border bg-muted/40 p-3 text-sm sm:col-span-2 sm:grid-cols-3">
             <span>
-              {o("total")}: <strong>{price(totalMinor)}</strong>
+              {o("total")}:{" "}
+              <strong>
+                <bdi className="tabular-nums">{price(totalMinor)}</bdi>
+              </strong>
             </span>
             <span>
-              {o("paidAfter")}: <strong>{price(Math.min(paidMinor, totalMinor))}</strong>
+              {o("paidAfter")}:{" "}
+              <strong>
+                <bdi className="tabular-nums">{price(Math.min(paidMinor, totalMinor))}</bdi>
+              </strong>
             </span>
             <span>
-              {o("balanceAfter")}: <strong>{price(Math.max(0, totalMinor - paidMinor))}</strong>
+              {o("balanceAfter")}:{" "}
+              <strong>
+                <bdi className="tabular-nums">{price(Math.max(0, totalMinor - paidMinor))}</bdi>
+              </strong>
             </span>
           </div>
         )}
