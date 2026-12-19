@@ -1764,7 +1764,15 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
     if (!rows.rows[0]) return deny(reply, 404, "reservation_not_found");
-    return { item: rows.rows[0] };
+    // #59: same viewer redaction as the list; guest contact details are
+    // half of the public cancellation proof.
+    const viewerOnly =
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin");
+    return {
+      item: viewerOnly ? { ...rows.rows[0], guest_email: "", guest_phone: "" } : rows.rows[0],
+    };
   });
 
   // Soft archive only: there is deliberately no DELETE route for a

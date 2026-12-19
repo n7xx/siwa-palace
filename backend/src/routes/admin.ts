@@ -750,8 +750,23 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       ),
     ]);
     const total = counted.rows[0]?.total ?? 0;
+    // #59: a viewer-only account must not receive the guest contact
+    // details or the Tab payment link. Reference + guest email is the
+    // public cancellation proof, so handing both to a read-only role
+    // would let it cancel other guests' bookings outside the dashboard.
+    const viewerOnly =
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin");
     return {
-      reservations: rows.rows,
+      reservations: viewerOnly
+        ? rows.rows.map((row) => ({
+            ...row,
+            guest_email: "",
+            guest_phone: "",
+            tab_payment_link_url: null,
+          }))
+        : rows.rows,
       limit,
       offset,
       total,

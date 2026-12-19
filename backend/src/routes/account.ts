@@ -82,6 +82,15 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.patch("/api/me/profile", async (req, reply) => {
     const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    // #59: viewer is read-only, including the team profile it would
+    // otherwise edit through this self-service route.
+    if (
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin")
+    ) {
+      return deny(reply, 403, "viewer_read_only");
+    }
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_profile");
     const current = await ctx.pool.query(

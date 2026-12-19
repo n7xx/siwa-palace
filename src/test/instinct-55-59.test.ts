@@ -4,6 +4,11 @@ import { adminPageAccess, canSeeAdminNavItem } from "@/lib/admin-access";
 import { ApiError } from "@/lib/api/client";
 import { loadErrorKind, loadErrorMessage } from "@/lib/load-errors";
 import { loadTupleCopy } from "@/lib/tuple-copy";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  shouldNotify,
+  visibleNotifications,
+} from "@/lib/admin-notifications";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -48,6 +53,35 @@ describe("Instinct #56 forbidden pages are explicit, never blank", () => {
     expect(shell).toContain('dc("forbiddenTitle")');
     expect(shell).toContain('dc("forbiddenHint")');
     expect(shell).toContain('dc("backToOverview")');
+  });
+});
+
+describe("Instinct #56 notifications never route to forbidden pages", () => {
+  it("staff/viewer get no notification for admin-only resources", () => {
+    const event = {
+      id: "1",
+      resource: "rate_plans",
+      action: "updated",
+      subjectId: null,
+      at: new Date().toISOString(),
+    };
+    for (const roles of [["staff"], ["viewer"]] as const) {
+      expect(
+        shouldNotify(event, DEFAULT_NOTIFICATION_PREFERENCES, new Set(), Date.now(), roles),
+      ).toBeNull();
+    }
+    expect(
+      shouldNotify(event, DEFAULT_NOTIFICATION_PREFERENCES, new Set(), Date.now(), ["admin"]),
+    ).not.toBeNull();
+    const stored = [
+      { ...event, category: "website" as const, read: false },
+      { ...event, id: "2", resource: "reservations", category: "bookings" as const, read: false },
+    ];
+    expect(visibleNotifications(stored, ["staff"]).map((n) => n.id)).toEqual(["2"]);
+  });
+
+  it("overview readiness rows link only for admin", () => {
+    expect(read("src/routes/_authenticated/admin.index.tsx")).toContain("role.isAdmin ? (");
   });
 });
 
@@ -147,6 +181,14 @@ describe("Instinct #59 viewer role is read-only end to end", () => {
         expect(guarded, `${file} ${route[1]} ${route[2]}`).toBe(true);
       }
     }
+  });
+
+  it("viewer reads are redacted and self profile edit is refused", () => {
+    const admin = read("backend/src/routes/admin.ts");
+    expect(admin).toContain('guest_email: ""');
+    expect(admin).toContain("tab_payment_link_url: null");
+    expect(read("backend/src/routes/admin-crud.ts")).toContain('guest_phone: ""');
+    expect(read("backend/src/routes/account.ts")).toContain('deny(reply, 403, "viewer_read_only")');
   });
 
   it("viewer writes are refused with the specific viewer_read_only code", () => {

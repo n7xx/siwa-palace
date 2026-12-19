@@ -35,6 +35,7 @@ import {
   shouldNotify,
   unreadNotificationCount,
   unreadNotificationCountsByRoute,
+  visibleNotifications,
   type AdminNotification,
   type NotificationCategory,
   type NotificationPreferences,
@@ -45,6 +46,7 @@ import {
   type NotificationPanelPosition,
 } from "@/lib/admin-notification-panel";
 import { createTabBadge, type TabBadgeController } from "@/lib/tab-badge";
+import { useStaffRole } from "@/lib/backend/roles";
 
 const PREF_KEY = "siwa-admin-notification-preferences";
 const ITEMS_KEY = ADMIN_NOTIFICATION_ITEMS_KEY;
@@ -80,6 +82,9 @@ function loadItems(): AdminNotification[] {
 
 export function AdminNotifications() {
   const { lang, dir } = useI18n();
+  const role = useStaffRole();
+  const rolesRef = useRef(role.roles);
+  rolesRef.current = role.roles;
   const copy = useCallback((key: NotificationCopyKey) => notificationCopy(lang, key), [lang]);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AdminNotification[]>(loadItems);
@@ -101,6 +106,15 @@ export function AdminNotifications() {
   useEffect(() => {
     localStorage.setItem(PREF_KEY, JSON.stringify(preferences));
   }, [preferences]);
+  // A previous admin session on this browser must not leak its stored
+  // notifications (or their forbidden links) to staff/viewer (#56).
+  useEffect(() => {
+    if (role.loading) return;
+    setItems((rows) => {
+      const visible = visibleNotifications(rows, role.roles);
+      return visible.length === rows.length ? rows : visible;
+    });
+  }, [role.loading, role.roles]);
   useEffect(() => {
     setOpen(false);
     // Opening a dashboard tab clears its sidebar badge (and only its own).
@@ -283,6 +297,8 @@ export function AdminNotifications() {
                   },
                   preferencesRef.current,
                   seen,
+                  Date.now(),
+                  rolesRef.current,
                 );
                 seen.add(id);
                 if (!notification) continue;
