@@ -646,6 +646,14 @@ export const dashboardData = {
   googleConfirmHint:
     "Aucun mot de passe local n’est nécessaire. Confirmez le même compte Google, puis terminez l’action ici.",
   googleConfirmed: "Google confirmé. Terminez l’action dans les 2 minutes.",
+  googleReauthExpired:
+    "La confirmation a expiré. Confirmez de nouveau avec Google pour terminer la création.",
+  usernameErrorSpaces: "Les espaces sont interdits dans le nom d’utilisateur.",
+  usernameErrorLength: "Le nom d’utilisateur doit contenir de 3 à 32 caractères.",
+  usernameErrorStart: "Le nom d’utilisateur doit commencer par une lettre anglaise minuscule.",
+  usernameErrorCharacters:
+    "Utilisez uniquement des lettres anglaises minuscules, des chiffres, des points, des tirets bas et des tirets.",
+  usernameErrorReserved: "Ce nom d’utilisateur est réservé. Choisissez-en un autre.",
   teamProfiles: "Profils de l’équipe",
   teamProfilesHint:
     "Un profil pour chaque administrateur et membre du personnel. Les administrateurs peuvent tout modifier; le personnel peut modifier son propre profil.",

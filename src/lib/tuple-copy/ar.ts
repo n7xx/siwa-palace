@@ -619,6 +619,12 @@ export const dashboardData = {
   googleConfirm: "أكد باستخدام Google",
   googleConfirmHint: "مش محتاج كلمة مرور محلية. أكد نفس حساب Google وبعدين كمل الإجراء هنا.",
   googleConfirmed: "تم تأكيد Google. كمل الإجراء خلال دقيقتين.",
+  googleReauthExpired: "التأكيد انتهى. أكد بجوجل تاني عشان تكمل إنشاء المستخدم.",
+  usernameErrorSpaces: "ممنوع المسافات في اسم المستخدم.",
+  usernameErrorLength: "اسم المستخدم لازم يكون من 3 إلى 32 حرف.",
+  usernameErrorStart: "اسم المستخدم لازم يبدأ بحرف إنجليزي صغير.",
+  usernameErrorCharacters: "استخدم حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية وشرطة بس.",
+  usernameErrorReserved: "اسم المستخدم ده محجوز، اختار اسم تاني.",
   teamProfiles: "بروفايلات الفريق",
   teamProfilesHint: "بروفايل لكل مدير وموظف. المدير يقدر يعدل الكل، والموظف يقدر يعدل بروفايله بس.",
   editProfile: "تعديل البروفايل",
@@ -986,8 +992,7 @@ export const dashboardData = {
   galleryCategoryAssign: "تعيين التصنيف",
   saveFieldSlug: "المعرّف الثابت",
   saveErrorGalleryCategoryNotFound: "التصنيف المختار مبقاش موجود. حدّث الصفحة واختار تصنيف تاني.",
-  saveErrorGalleryCategorySlugDuplicate:
-    "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
+  saveErrorGalleryCategorySlugDuplicate: "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
   saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
   saveErrorGalleryCategorySlugImmutable:
     "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",

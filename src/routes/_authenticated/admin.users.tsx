@@ -35,6 +35,11 @@ import {
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { reauthPasswordFieldVisible } from "@/lib/reauth-methods";
+import {
+  GOOGLE_REAUTH_GRANT_MS,
+  isExpiredReauthError,
+  teamUsernameIssue,
+} from "@/lib/team-user-create";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => ({
@@ -99,6 +104,8 @@ function UsersPage() {
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [googleGrant, setGoogleGrant] = useState("");
+  const [googleGrantExpiresAt, setGoogleGrantExpiresAt] = useState(0);
+  const [googleReauthExpired, setGoogleReauthExpired] = useState(false);
   const [editingProfile, setEditingProfile] = useState<ApiTeamProfile | null>(null);
   const [profileForm, setProfileForm] = useState<ApiTeamProfileInput>({
     fullName: "",
@@ -183,6 +190,8 @@ function UsersPage() {
         if (cancelled) return;
         sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
         setGoogleGrant(grant);
+        setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
+        setGoogleReauthExpired(false);
         setReauthPassword("");
         if (action.kind === "delete") {
           setPendingDelete({ userId: action.userId, email: action.email });
@@ -230,6 +239,19 @@ function UsersPage() {
     // dc changes identity with language only; completing once on admin return is intentional.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role.isAdmin]);
+
+  useEffect(() => {
+    if (!googleGrant || !googleGrantExpiresAt) return;
+    const timer = window.setTimeout(
+      () => {
+        setGoogleGrant("");
+        setGoogleGrantExpiresAt(0);
+        setGoogleReauthExpired(true);
+      },
+      Math.max(0, googleGrantExpiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [googleGrant, googleGrantExpiresAt]);
 
   if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("forbiddenTitle")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
@@ -397,16 +419,26 @@ function UsersPage() {
   const createTeamUser = async (e: FormEvent) => {
     e.preventDefault();
     if (busyRef.current) return;
-    const identifier = createIdentifier.trim().toLowerCase();
+    const identifier =
+      createMode === "email" ? createIdentifier.trim().toLowerCase() : createIdentifier;
     const identifierOk =
       createMode === "email"
         ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)
-        : /^[a-z][a-z0-9._-]{2,31}$/.test(identifier);
+        : !teamUsernameIssue(identifier);
     if (!createName.trim() || !identifierOk || createPassword.length < 12) {
+      if (createMode === "username" && !identifierOk) {
+        document.getElementById("create-team-identifier")?.focus();
+      }
       setErrors((prev) => ({
         ...prev,
         create: dc("createTeamUserHint"),
       }));
+      return;
+    }
+    if (googleGrant && googleGrantExpiresAt && Date.now() >= googleGrantExpiresAt) {
+      setGoogleGrant("");
+      setGoogleGrantExpiresAt(0);
+      setGoogleReauthExpired(true);
       return;
     }
     if (!googleGrant && !createReauthPassword) {
@@ -436,10 +468,19 @@ function UsersPage() {
       setCreateJobTitle("");
       setCreateDepartment("");
       setGoogleGrant("");
+      setGoogleGrantExpiresAt(0);
+      setGoogleReauthExpired(false);
       setErrors((prev) => ({ ...prev, create: "" }));
       toast.success(dc("userCreated"));
       await refresh();
     } catch (error) {
+      if (googleGrant && isExpiredReauthError(error)) {
+        setGoogleGrant("");
+        setGoogleGrantExpiresAt(0);
+        setGoogleReauthExpired(true);
+        setErrors((prev) => ({ ...prev, create: dc("googleReauthExpired") }));
+        return;
+      }
       const info = showSaveErrorToast(error, lang, { context: "users" });
       setErrors((prev) => ({ ...prev, create: info.message, ...info.fieldErrors }));
     } finally {
@@ -573,6 +614,25 @@ function UsersPage() {
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
     : [];
   const pending = data ? data.invites.filter((i) => !i.accepted_at) : [];
+  const usernameIssue =
+    createMode === "username" && createIdentifier ? teamUsernameIssue(createIdentifier) : null;
+  const usernameIssueMessage = usernameIssue
+    ? dc(
+        usernameIssue === "spaces"
+          ? "usernameErrorSpaces"
+          : usernameIssue === "length"
+            ? "usernameErrorLength"
+            : usernameIssue === "start"
+              ? "usernameErrorStart"
+              : usernameIssue === "reserved"
+                ? "usernameErrorReserved"
+                : "usernameErrorCharacters",
+      )
+    : undefined;
+  const createIdentifierValid =
+    createMode === "email"
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(createIdentifier.trim().toLowerCase())
+      : Boolean(createIdentifier) && !usernameIssue;
 
   return (
     <div className="max-w-6xl">
@@ -595,7 +655,10 @@ function UsersPage() {
                 aria-pressed={createMode === mode}
                 variant="ghost"
                 disabled={busy}
-                onClick={() => setCreateMode(mode)}
+                onClick={() => {
+                  setCreateMode(mode);
+                  setErrors((prev) => ({ ...prev, username: "", email: "" }));
+                }}
                 className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${createMode === mode ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
               >
                 {dc(mode === "username" ? "usernameLogin" : "emailLogin")}
@@ -622,8 +685,18 @@ function UsersPage() {
               type={createMode === "email" ? "email" : "text"}
               maxLength={createMode === "email" ? 254 : 32}
               value={createIdentifier}
-              aria-invalid={errors["username"] || errors["email"] ? true : undefined}
-              onChange={(e) => setCreateIdentifier(e.target.value)}
+              aria-invalid={
+                usernameIssueMessage || errors["username"] || errors["email"] ? true : undefined
+              }
+              aria-describedby={
+                usernameIssueMessage || errors["username"] || errors["email"]
+                  ? "create-team-identifier-error"
+                  : undefined
+              }
+              onChange={(e) => {
+                setCreateIdentifier(e.target.value);
+                setErrors((prev) => ({ ...prev, username: "", email: "" }));
+              }}
               className={inputCls + " mt-1"}
               autoComplete="off"
               dir="ltr"
@@ -633,7 +706,7 @@ function UsersPage() {
             )}
             <FieldError
               id="create-team-identifier-error"
-              message={errors["username"] || errors["email"]}
+              message={usernameIssueMessage || errors["username"] || errors["email"]}
             />
           </label>
           <label className="text-sm">
@@ -713,13 +786,38 @@ function UsersPage() {
             >
               <ShieldCheck /> {dc("googleConfirm")}
             </Button>
-            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+            <Button
+              type="submit"
+              disabled={
+                busy ||
+                !createName.trim() ||
+                !createIdentifierValid ||
+                createPassword.length < 12 ||
+                (!googleGrant && !showReauthPassword)
+              }
+            >
               <UserPlus /> {dc("createUser")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
             {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
           </p>
+          {googleReauthExpired && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2"
+            >
+              <span>{dc("googleReauthExpired")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void startGoogleReauth({ kind: "create" })}
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+            </div>
+          )}
           {errors["create"] && (
             <p role="alert" className="text-sm text-destructive sm:col-span-2">
               {errors["create"]}
@@ -1007,7 +1105,16 @@ function UsersPage() {
             >
               <ShieldCheck /> {dc("googleConfirm")}
             </Button>
-            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
+            <Button
+              type="submit"
+              disabled={
+                busy ||
+                !createName.trim() ||
+                !createIdentifierValid ||
+                createPassword.length < 12 ||
+                (!googleGrant && !showReauthPassword)
+              }
+            >
               {dc("resetPassword")}
             </Button>
             <Button
@@ -1026,6 +1133,22 @@ function UsersPage() {
           <p className="text-xs text-muted-foreground sm:col-span-2">
             {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
           </p>
+          {googleReauthExpired && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2"
+            >
+              <span>{dc("googleReauthExpired")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void startGoogleReauth({ kind: "create" })}
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+            </div>
+          )}
         </form>
       )}
       {pending.length > 0 && (
