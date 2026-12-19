@@ -4,11 +4,11 @@ import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
-import { postSignInPath, safeReturnPath, AUTH_RETURN_KEY } from "@/lib/auth-rules";
+import { explicitReturnPath, postSignInPath, AUTH_RETURN_KEY } from "@/lib/auth-rules";
 
 export const Route = createFileRoute("/auth/callback")({
   validateSearch: (search: Record<string, unknown>): { next?: string; error?: string } => ({
-    ...(typeof search["next"] === "string" ? { next: safeReturnPath(search["next"]) } : {}),
+    ...(explicitReturnPath(search["next"]) ? { next: explicitReturnPath(search["next"]) } : {}),
     // Provider failures land here with ?error= instead of a session.
     ...(typeof search["error"] === "string" ? { error: search["error"].slice(0, 80) } : {}),
   }),
@@ -84,7 +84,7 @@ function CallbackPage() {
         <p role={failed ? "alert" : "status"}>{ac(failed ? "error" : "busy")}</p>
         {failed && (
           <Button asChild variant="outline" className="mt-6">
-            <Link to="/auth" search={{ next: safeReturnPath(returnTarget) }}>
+            <Link to="/auth" search={{ next: explicitReturnPath(returnTarget) }}>
               {ac("back")}
             </Link>
           </Button>

@@ -38,7 +38,8 @@ export function AuthForm({
   next,
   initialMode = "signin",
 }: {
-  next: string;
+  // Explicit return target only; undefined keeps post-sign-in defaults.
+  next?: string;
   initialMode?: "signin" | "signup" | "forgot";
 }) {
   const ac = useGuestCopy();
@@ -105,12 +106,14 @@ export function AuthForm({
         await apiRequestPasswordReset(address, `${window.location.origin}/reset-password`);
         setSent("reset");
       } else if (mode === "signup") {
-        sessionStorage.setItem(AUTH_RETURN_KEY, next);
+        if (next) sessionStorage.setItem(AUTH_RETURN_KEY, next);
         const user = await apiSignUpEmail(
           name.trim(),
           address,
           password,
-          `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+          next
+            ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+            : `${window.location.origin}/auth/callback`,
         );
         await refreshIdentity();
         if (!user.emailVerified) {
@@ -210,11 +213,16 @@ export function AuthForm({
         window.location.assign(canonicalRedirect);
         return;
       }
-      sessionStorage.setItem(AUTH_RETURN_KEY, next);
+      if (next) sessionStorage.setItem(AUTH_RETURN_KEY, next);
       // Better Auth social sign-in: the backend returns the provider
       // URL; an unconfigured provider errors instead of redirecting.
-      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-      const url = await apiSocialSignInUrl(provider, callback, `${callback}&error=provider`);
+      // Without an explicit next the callback carries none, so staff
+      // still default to the dashboard instead of an invented /account.
+      const callback = next
+        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+        : `${window.location.origin}/auth/callback`;
+      const errorCallback = `${callback}${next ? "&" : "?"}error=provider`;
+      const url = await apiSocialSignInUrl(provider, callback, errorCallback);
       window.location.assign(url);
       // Keep the button busy until the browser leaves for the provider;
       // resetting it here made a slow redirect look like a hung sign-in
@@ -232,7 +240,9 @@ export function AuthForm({
     try {
       await apiSendVerificationEmail(
         email.trim(),
-        `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        next
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+          : `${window.location.origin}/auth/callback`,
       );
     } catch {
       setError(ac("error"));

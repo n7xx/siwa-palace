@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { StagingDashboardLogin } from "@/components/StagingDashboardLogin";
-import { safeReturnPath } from "@/lib/auth-rules";
+import { explicitReturnPath } from "@/lib/auth-rules";
 
 export const Route = createFileRoute("/staging-dashboard")({
-  validateSearch: (search: Record<string, unknown>): { next: string } => ({
-    next: safeReturnPath(search["next"]),
+  validateSearch: (search: Record<string, unknown>): { next?: string } => ({
+    next: explicitReturnPath(search["next"]),
   }),
   head: () => ({
     meta: [

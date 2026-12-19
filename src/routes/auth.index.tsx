@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { PageShell, BrandLogo } from "@/components/SiteChrome";
 import { AuthForm } from "@/components/AuthForm";
 import { useGuestAuth } from "@/lib/auth-context";
-import { AUTH_RETURN_KEY, postSignInPath, safeReturnPath } from "@/lib/auth-rules";
+import { AUTH_RETURN_KEY, explicitReturnPath, postSignInPath } from "@/lib/auth-rules";
 import { useStaffRole } from "@/lib/backend/roles";
 import { GuestPropertyBackdrop } from "@/components/GuestPropertyBackdrop";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ interface AuthSearch {
 }
 export const Route = createFileRoute("/auth/")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
-    next: safeReturnPath(search["next"]),
+    next: explicitReturnPath(search["next"]),
     mode: search["mode"] === "forgot" || search["mode"] === "signup" ? search["mode"] : "signin",
   }),
   head: () => ({
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/auth/")({
 function AuthPage() {
   const c = useCopy();
   const search = Route.useSearch();
-  const next = search.next ?? "/account";
+  const next = search.next;
   const mode = search.mode ?? "signin";
   const { user, loading } = useGuestAuth();
   const role = useStaffRole();
