@@ -109,8 +109,10 @@ describe("accessible names for form fields", () => {
     const search = readFileSync("src/routes/book.index.tsx", "utf8");
     expect(search).toContain('id="book-search-errors"');
     expect(search).toContain("invalid={datesError}");
-    expect(search).toContain('document.getElementById("b-in")?.focus()');
-    expect(search).toContain('document.getElementById("b-guests")?.focus()');
+    // Focus lands on the first invalid field, whichever reason failed.
+    expect(search).toContain('first.field === "checkIn" ? "b-in"');
+    expect(search).toContain('first.field === "checkOut" ? "b-out" : "b-guests"');
+    expect(search).toContain("aria-invalid={guestsError || undefined}");
   });
 
   it("ties reset password field errors to their inputs and focuses the first invalid field", () => {
