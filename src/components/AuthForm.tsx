@@ -30,6 +30,7 @@ import {
   apiSocialSignInUrl,
 } from "@/lib/api/contracts";
 import { useGuestAuth } from "@/lib/auth-context";
+import { canonicalSocialSignInRedirect } from "@/lib/canonical-host";
 
 export function AuthForm({
   next,
@@ -150,6 +151,16 @@ export function AuthForm({
     setBusy(true);
     setError("");
     try {
+      // Defense in depth for a stale www tab: the server redirects www
+      // page loads to the apex, but a page opened before that deploy
+      // would still call the API with the untrusted www Origin and a
+      // www callbackURL, which Better Auth rejects. Restart sign-in on
+      // the canonical apex instead, carrying `next` in the query.
+      const canonicalRedirect = canonicalSocialSignInRedirect(window.location.href, next);
+      if (canonicalRedirect) {
+        window.location.assign(canonicalRedirect);
+        return;
+      }
       sessionStorage.setItem(AUTH_RETURN_KEY, next);
       // Better Auth social sign-in: the backend returns the provider
       // URL; an unconfigured provider errors instead of redirecting.
