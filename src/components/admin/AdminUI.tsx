@@ -76,12 +76,15 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  confirmLabel,
 }: {
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** While the confirmed action runs: no double-confirm, no dismiss. */
   busy?: boolean;
+  /** Verb on the confirm button, e.g. Deactivate or Archive. */
+  confirmLabel?: string | undefined;
 }) {
   const { t } = useI18n();
   return (
@@ -116,7 +119,7 @@ export function ConfirmDialog({
               className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
             >
               {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
-              {t("common.confirm")}
+              {confirmLabel ?? t("common.confirm")}
             </Button>
           </div>
         </div>
@@ -195,6 +198,7 @@ export function LocalizedField({
   multiline = false,
   error,
   errorLang,
+  maxLength,
 }: {
   label: string;
   value: Record<Lang, string>;
@@ -204,6 +208,8 @@ export function LocalizedField({
   error?: string | undefined;
   /** Language tab the refusal blames; the field switches to it and focuses. */
   errorLang?: SiteLang | undefined;
+  /** Per-language character cap, enforced with a visible counter. */
+  maxLength?: number | undefined;
 }) {
   const { lang } = useI18n();
   const d = useDashboardCopy();
@@ -221,6 +227,10 @@ export function LocalizedField({
   const [status, setStatus] = useState<{ kind: "busy" | "done" | "error"; text: string } | null>(
     null,
   );
+  // Only the primary languages (Arabic, English, the dashboard language)
+  // show by default; the other site languages live behind one toggle so
+  // adding a category or rate plan does not open a 43-language editor.
+  const [showAllLangs, setShowAllLangs] = useState(false);
   const latest = useRef(value);
   latest.current = value;
   const focusText = useRef("");
@@ -274,9 +284,17 @@ export function LocalizedField({
       const now = (latest.current as LocalizedText)[edit]?.trim() ?? "";
       if (now && now !== focusText.current.trim()) void run(edit, false);
     },
+    ...(maxLength ? { maxLength } : {}),
     onChange: (e: { target: { value: string } }) =>
-      onChange({ ...value, [edit]: e.target.value } as Record<Lang, string>),
+      onChange({
+        ...value,
+        [edit]: maxLength ? e.target.value.slice(0, maxLength) : e.target.value,
+      } as Record<Lang, string>),
   };
+  const primaryLangs = LANGUAGES.filter(
+    (l) => l.code === "ar" || l.code === "en" || l.code === lang || l.code === edit,
+  );
+  const visibleLangs = showAllLangs ? LANGUAGES : primaryLangs;
   return (
     <section className="min-w-0 rounded-xl border border-border bg-card/40 p-3 sm:p-4">
       <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -292,42 +310,67 @@ export function LocalizedField({
         role="group"
         aria-label={languageName(edit)}
       >
-        {LANGUAGES.map((l) => (
+        {visibleLangs.map((l) => (
           <Button
             variant="ghost"
             type="button"
             key={l.code}
             aria-pressed={edit === l.code}
+            aria-label={
+              missing.includes(l.code)
+                ? `${languageName(l.code)}: ${d("translationMissingHint")}`
+                : languageName(l.code)
+            }
             onClick={() => setEdit(l.code)}
             className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
-            title={languageName(l.code)}
+            title={missing.includes(l.code) ? d("translationMissingHint") : languageName(l.code)}
           >
             {languageName(l.code)}
-            {missing.includes(l.code) ? " !" : ""}
+            {missing.includes(l.code) ? (
+              <span className="ms-1.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                {d("translationMissing")}
+              </span>
+            ) : null}
           </Button>
         ))}
-        <select
-          aria-label={d("moreLanguages")}
-          value={isExtraLang(edit) ? edit : ""}
-          onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
-          className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
+        <Button
+          variant="ghost"
+          type="button"
+          aria-expanded={showAllLangs}
+          onClick={() => setShowAllLangs((v) => !v)}
+          className="h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full bg-secondary px-3 py-1 text-xs hover:bg-secondary/80"
         >
-          <option value="">
-            {d("moreLanguages")} ({formatNumber(lang, extras.length)})
-          </option>
-          {extras.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-              {missing.includes(l.code) ? " !" : ""}
+          {showAllLangs ? d("hideExtraLanguages") : d("showAllLanguages")}
+        </Button>
+        {showAllLangs && (
+          <select
+            aria-label={d("moreLanguages")}
+            value={isExtraLang(edit) ? edit : ""}
+            onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
+            className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
+          >
+            <option value="">
+              {d("moreLanguages")} ({formatNumber(lang, extras.length)})
             </option>
-          ))}
-        </select>
+            {extras.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+                {missing.includes(l.code) ? ` (${d("translationMissing")})` : ""}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {multiline ? (
         <textarea rows={4} {...fieldProps} className={`${inputCls} min-h-28 resize-y leading-6`} />
       ) : (
         <input {...fieldProps} />
       )}
+      {maxLength ? (
+        <p className="mt-1 text-end text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+          {formatNumber(lang, (rec[edit] ?? "").length)} / {formatNumber(lang, maxLength)}
+        </p>
+      ) : null}
       <FieldError id={errorId} message={error} />
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
@@ -349,7 +392,7 @@ export function LocalizedField({
           {d("autoTranslate")}
         </Button>
       </div>
-      {(status !== null || missing.length > 0) && (
+      {(status !== null || ((showAllLangs || error) && missing.length > 0)) && (
         <div className="mt-3 space-y-1 rounded-lg bg-background/70 px-3 py-2">
           {status && (
             <p
@@ -359,7 +402,7 @@ export function LocalizedField({
               {status.text}
             </p>
           )}
-          {missing.length > 0 && status?.kind !== "busy" && (
+          {(showAllLangs || error) && missing.length > 0 && status?.kind !== "busy" && (
             <p className="break-words text-xs leading-5 text-destructive">
               {d("stillEmpty")} {dashboardCount(lang, missing.length, "languagesCount")}:{" "}
               {missing.slice(0, 6).map(languageName).join(", ")}
@@ -372,27 +415,59 @@ export function LocalizedField({
   );
 }
 
-export function Toast({ message }: { message: string }) {
+export function Toast({
+  message,
+  actionLabel,
+  onAction,
+}: {
+  message: string;
+  actionLabel?: string | undefined;
+  onAction?: (() => void) | undefined;
+}) {
   if (!message) return null;
   return (
     <div
-      className="fixed bottom-4 end-4 z-[70] rounded-sm bg-ink px-4 py-2.5 text-sm text-background shadow-lg"
+      className="fixed bottom-4 end-4 z-[70] flex items-center gap-3 rounded-sm bg-ink px-4 py-2.5 text-sm text-background shadow-lg"
       role="status"
     >
-      {message}
+      <span>{message}</span>
+      {actionLabel && onAction && (
+        <Button
+          variant="ghost"
+          type="button"
+          onClick={onAction}
+          className="h-auto min-h-8 shrink-0 rounded-sm px-2 py-1 text-sm font-semibold text-background underline underline-offset-2 hover:bg-background/15 hover:text-background"
+        >
+          {actionLabel}
+        </Button>
+      )}
     </div>
   );
 }
 
 export function useToast() {
   const [msg, setMsg] = useState("");
+  const [action, setAction] = useState<{ label: string; run: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = (m: string) => {
+  const show = (m: string, act?: { label: string; run: () => void }) => {
     if (timer.current) clearTimeout(timer.current);
     setMsg(m);
-    timer.current = setTimeout(() => setMsg(""), 2500);
+    setAction(act ?? null);
+    timer.current = setTimeout(
+      () => {
+        setMsg("");
+        setAction(null);
+      },
+      act ? 8000 : 2500,
+    );
   };
-  return { msg, show };
+  const runAction = () => {
+    const act = action;
+    setMsg("");
+    setAction(null);
+    act?.run();
+  };
+  return { msg, show, actionLabel: action?.label, runAction };
 }
 
 export function emptyL(): Record<Lang, string> {

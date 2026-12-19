@@ -126,7 +126,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     const plans = await ctx.pool.query(
       `SELECT id, category_id, name, nightly_rate_minor, cancellation, payment,
               deposit_percent, min_nights, max_nights, seasonal_rates
-         FROM rate_plans WHERE active = true ORDER BY id LIMIT $1`,
+         FROM rate_plans WHERE active = true AND archived = false ORDER BY id LIMIT $1`,
       [PUBLIC_RATE_PLAN_LIMIT],
     );
     const settings = await ctx.pool.query(

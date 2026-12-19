@@ -3,6 +3,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -59,6 +60,8 @@ function AdminGallery() {
   const toast = useToast();
   const dc = useDashboardCopy();
   const [editing, setEditing] = useState<GalleryItem | null>(null);
+  const [editingInitial, setEditingInitial] = useState<GalleryItem | null>(null);
+  const [categoryInitial, setCategoryInitial] = useState<GalleryCategory | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
   const [editingCategory, setEditingCategory] = useState<GalleryCategory | null>(null);
@@ -177,7 +180,7 @@ function AdminGallery() {
       null;
     const assigned =
       categoryId === undefined ? fallback : (categories.find((c) => c.id === categoryId) ?? null);
-    setEditing({
+    const blank: GalleryItem = {
       id: crypto.randomUUID(),
       url: "",
       type: "image",
@@ -188,7 +191,9 @@ function AdminGallery() {
       visible: true,
       order: items.reduce((max, item) => Math.max(max, item.order), 0) + 1,
       isPlaceholder: true,
-    });
+    };
+    setEditing(structuredClone(blank));
+    setEditingInitial(blank);
     setIsNew(true);
     setFieldErrors({});
   };
@@ -197,11 +202,11 @@ function AdminGallery() {
     // Normalize a legacy slug-only assignment to its category id so the
     // select shows the real group and saving persists the id.
     const resolved = categoryOf(item);
-    setEditing(
-      resolved
-        ? { ...structuredClone(item), categoryId: resolved.id, category: resolved.slug }
-        : structuredClone(item),
-    );
+    const initial = resolved
+      ? { ...structuredClone(item), categoryId: resolved.id, category: resolved.slug }
+      : structuredClone(item);
+    setEditing(structuredClone(initial));
+    setEditingInitial(initial);
     setIsNew(false);
     setFieldErrors({});
   };
@@ -237,14 +242,16 @@ function AdminGallery() {
   };
 
   const openNewCategory = () => {
-    setEditingCategory({
+    const blankCategory: GalleryCategory = {
       id: crypto.randomUUID(),
       slug: "",
       name: emptyL(),
       description: emptyL(),
       active: true,
       order: categories.reduce((max, c) => Math.max(max, c.order), 0) + 1,
-    });
+    };
+    setEditingCategory(structuredClone(blankCategory));
+    setCategoryInitial(blankCategory);
     setCategoryIsNew(true);
     setCategorySlugTouched(false);
     setCategoryFieldErrors({});
@@ -403,6 +410,7 @@ function AdminGallery() {
                     aria-label={`${t("common.edit")}: ${categoryName(category)}`}
                     onClick={() => {
                       setEditingCategory(structuredClone(category));
+                      setCategoryInitial(structuredClone(category));
                       setCategoryIsNew(false);
                       setCategorySlugTouched(true);
                       setCategoryFieldErrors({});
@@ -689,7 +697,12 @@ function AdminGallery() {
               >
                 {t("common.cancel")}
               </Button>
-              <Button variant="ghost" className={btnPrimary} disabled={busy} onClick={saveCategory}>
+              <Button
+                variant="ghost"
+                className={btnPrimary}
+                disabled={busy || formValuesEqual(editingCategory, categoryInitial)}
+                onClick={saveCategory}
+              >
                 {t("common.save")}
               </Button>
             </div>
@@ -829,7 +842,12 @@ function AdminGallery() {
               <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="ghost" className={btnPrimary} disabled={busy} onClick={save}>
+              <Button
+                variant="ghost"
+                className={btnPrimary}
+                disabled={busy || formValuesEqual(editing, editingInitial)}
+                onClick={save}
+              >
                 {t("common.save")}
               </Button>
             </div>

@@ -5,9 +5,9 @@ const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
 const visibility = readFileSync("src/components/admin/BookingVisibilityNote.tsx", "utf8");
 
 describe("website rooms inventory UI", () => {
-  it("shows a readable room name and only a short reference", () => {
+  it("shows a readable room name and no hex reference (Instinct #29)", () => {
     expect(rooms).toContain("pickAdminName(r.name, lang");
-    expect(rooms).toContain("shortId(r.id)");
+    expect(rooms).not.toContain("shortId(r.id)");
     expect(rooms).not.toContain('<td className="px-3 py-2 font-mono text-xs">{r.id}</td>');
   });
 

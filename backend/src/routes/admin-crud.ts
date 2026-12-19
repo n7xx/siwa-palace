@@ -32,6 +32,13 @@ import { GALLERY_CATEGORY_SLUG_PATTERN, slugifyGalleryCategory } from "../galler
 const localized = z
   .record(z.string().min(2).max(16), z.string().max(4000))
   .refine((value) => Object.keys(value).length <= 50, "too many locales");
+/** Localized owner text with a per-language length cap (name 60, description 300, policy 1000). */
+const localizedMax = (max: number) =>
+  z
+    .record(z.string().min(2).max(16), z.string().max(max))
+    .refine((value) => Object.keys(value).length <= 50, "too many locales");
+/** Hard ceiling for one night: 100,000 USD in minor units. A typo can no longer publish a 999,999 USD plan. */
+export const MAX_NIGHTLY_RATE_MINOR = 100_000 * 100;
 const shortText = (max: number) => z.string().trim().max(max);
 const idText = z.string().trim().min(1).max(128);
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -52,13 +59,13 @@ const realDate = dateText.refine((value) => {
 
 const roomCategorySchema = z
   .object({
-    name: localized
+    name: localizedMax(60)
       .default({})
       .refine(
         (value) => Object.values(value).some((name) => name.trim().length > 0),
         "category name is required",
       ),
-    description: localized.default({}),
+    description: localizedMax(300).default({}),
     maxOccupancy: z.number().int().min(1).max(20).default(2),
     beds: shortText(200).default(""),
     amenities: z.array(shortText(120)).max(100).default([]),
@@ -101,7 +108,7 @@ const seasonalRate = z
   .object({
     start: dateText,
     end: dateText,
-    nightlyRateMinor: z.number().int().positive().max(1_000_000_000_000),
+    nightlyRateMinor: z.number().int().positive().max(MAX_NIGHTLY_RATE_MINOR),
   })
   .strict()
   .refine((value) => value.end > value.start, "season end must be after start");
@@ -109,8 +116,8 @@ const seasonalRate = z
 const ratePlanSchema = z
   .object({
     categoryId: idText,
-    name: localized.default({}),
-    nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+    name: localizedMax(60).default({}),
+    nightlyRateMinor: z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).default(0),
     cancellation: z.enum(["flexible", "non_refundable"]).default("flexible"),
     payment: z.enum(["pay_at_property", "deposit", "full_prepay"]).default("pay_at_property"),
     depositPercent: z.number().min(0).max(100).default(0),
@@ -118,14 +125,17 @@ const ratePlanSchema = z
     maxNights: z.number().int().min(1).max(60).default(60),
     seasonalRates: z.array(seasonalRate).max(50).default([]),
     active: z.boolean().default(true),
+    // Soft archive: hidden from booking and the working list, restorable,
+    // never a hard delete (reservations reference the plan).
+    archived: z.boolean().default(false),
   })
   .strict()
   .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
   .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
-  .refine(
-    (value) => value.payment !== "deposit" || value.depositPercent > 0,
-    "deposit plan needs a deposit percent",
-  );
+  .refine((value) => !value.archived || !value.active, "archived plan cannot be active");
+// Deposit percent has one source: the room category (Room deposit in
+// Rates). A deposit plan may carry 0 here when its category sets the
+// percent; the rate-plans conflict check verifies one of them is set.
 
 const inventoryBlockSchema = z
   .object({
@@ -384,9 +394,20 @@ const RESOURCES: Resource[] = [
       maxNights: "max_nights",
       seasonalRates: "seasonal_rates",
       active: "active",
+      archived: "archived",
     },
-    filters: { categoryId: "category_id", active: "active" },
+    filters: { categoryId: "category_id", active: "active", archived: "archived" },
     orderBy: "id",
+    conflictCheck: async (ctx, data) => {
+      if (data.payment !== "deposit") return null;
+      if (typeof data.depositPercent === "number" && data.depositPercent > 0) return null;
+      const category = await ctx.pool.query(
+        `SELECT deposit_percent FROM room_categories WHERE id = $1`,
+        [data.categoryId],
+      );
+      const roomDeposit = Number(category.rows[0]?.deposit_percent ?? 0);
+      return roomDeposit > 0 ? null : { code: "deposit_required", path: "depositPercent" };
+    },
   },
   {
     path: "inventory-blocks",
@@ -1039,7 +1060,7 @@ const siteSettingsSchema = z
       .max(2048)
       .refine((value) => value === "" || /^https:\/\//.test(value), "https only")
       .optional(),
-    cancellationPolicy: localized.optional(),
+    cancellationPolicy: localizedMax(1000).optional(),
   })
   .strict();
 

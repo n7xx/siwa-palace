@@ -213,6 +213,7 @@ export const ratePlans = pgTable("rate_plans", {
   maxNights: integer("max_nights").notNull().default(60),
   seasonalRates: jsonb("seasonal_rates").notNull().default([]),
   active: boolean("active").notNull().default(true),
+  archived: boolean("archived").notNull().default(false),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });

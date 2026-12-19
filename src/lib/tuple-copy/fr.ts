@@ -999,6 +999,40 @@ export const dashboardData = {
     "une autre catégorie de galerie utilise déjà ce nom. Choisissez un autre nom.",
   saveErrorGalleryCategorySlugImmutable:
     "le slug d’une catégorie de galerie ne peut pas changer après sa création. Créez plutôt une nouvelle catégorie.",
+  unnamedRoom: "Chambre sans nom",
+  translationMissing: "Manquante",
+  translationMissingHint: "Traduction manquante. Sélectionnez pour modifier.",
+  showAllLanguages: "Afficher toutes les langues",
+  hideExtraLanguages: "Masquer les langues supplémentaires",
+  archiveRatePlan: "Archiver le plan tarifaire",
+  restoreRatePlan: "Restaurer le plan tarifaire",
+  archivedRatePlans: "Plans tarifaires archivés",
+  ratePlanArchived:
+    "Plan tarifaire archivé. Il est masqué pour les réservations et peut être restauré.",
+  ratePlanRestored: "Plan tarifaire restauré.",
+  archiveRatePlanConfirm:
+    "Archiver « {name} » ? Il disparaîtra de la page de réservation et de cette liste. Rien n’est supprimé ; vous pouvez le restaurer depuis Plans tarifaires archivés.",
+  deactivateRatePlanConfirm:
+    "Désactiver « {name} » ? {rooms} chambre(s) de ce type ne seront plus réservables à ce prix jusqu’à sa réactivation.",
+  deactivateRatePlanLastConfirm:
+    "Désactiver « {name} » ? C’est le seul plan actif de ce type de chambre, donc {rooms} chambre(s) disparaîtront de la page de réservation jusqu’à sa réactivation.",
+  ratePlanDeactivated: "Plan tarifaire désactivé.",
+  ratePlanActivated: "Plan tarifaire activé.",
+  undo: "Annuler",
+  depositExample: "Exemple : {percent}% de {price} = {amount} à payer avant l’arrivée.",
+  depositSingleSourceHint:
+    "Le pourcentage d’acompte est défini par type de chambre dans Tarifs et politiques (Acompte de chambre). C’est la seule valeur utilisée pour les réservations.",
+  depositSetInRoomDeposit:
+    "Définissez le pourcentage d’acompte dans la section Acompte de chambre ci-dessus. Le plan utilise la même valeur.",
+  rateTooHighConfirm:
+    "Ce tarif par nuit ({price}) dépasse dix fois la moyenne de vos autres plans ({average}). L’enregistrer quand même ?",
+  saveErrorRateTooHigh: "le tarif par nuit ne peut pas dépasser 100 000 USD.",
+  saveErrorMinNights: "le séjour minimum doit être d’au moins 1 nuit et de 60 nuits au maximum.",
+  saveErrorMaxNights:
+    "le séjour maximum doit être entre 1 et 60 nuits et au moins égal au séjour minimum.",
+  categorySavedRefresh: "Enregistré. La liste devait être actualisée et a été rechargée pour vous.",
+  savedCheckList:
+    "Ceci est peut-être déjà enregistré. La liste a été actualisée ; vérifiez-la avant d’enregistrer à nouveau.",
 };
 
 export const guestData = {
