@@ -534,6 +534,14 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
                 </a>
               </li>
             )}
+            {ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557") && (
+              <li>
+                <a href={ct.mapUrl} target="_blank" rel="noreferrer" className={footerLink}>
+                  <MapPin aria-hidden className="size-4 shrink-0 text-footer-accent" />
+                  {c("contact.map")}
+                </a>
+              </li>
+            )}
             {ct.email && (
               <li>
                 <a href={`mailto:${ct.email}`} className={`${footerLink} break-all`}>

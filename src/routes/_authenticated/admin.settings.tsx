@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
-import { useI18n } from "@/lib/i18n";
+import { pickAdminName, useI18n } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 import { useStore } from "@/lib/store-context";
 import type { Settings } from "@/lib/types";
 import {
@@ -186,9 +187,21 @@ function AdminSettings() {
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
-        <p className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
-          {dc("depositSingleSourceHint")}
-        </p>
+        <div className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
+          <p>{dc("depositSingleSourceHint")}</p>
+          {data.categories.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium text-foreground">
+              {data.categories.map((category) => (
+                <li key={category.id}>
+                  {pickAdminName(category.name, lang) || dc("unnamedRoom")}:{" "}
+                  <bdi className="tabular-nums">
+                    {formatNumber(lang, category.depositPercent ?? 0)}%
+                  </bdi>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
           <span>{t("common.children")}</span>
           <input
