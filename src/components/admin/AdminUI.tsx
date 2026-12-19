@@ -234,6 +234,19 @@ export function LocalizedField({
   const languageName = (code: string) =>
     new Intl.DisplayNames([intlLocale(lang)], { type: "language" }).of(code) ?? code;
   const missing = missingSiteLangs(rec);
+  // Existing (or auto-translated) values above the cap stay whole and
+  // visible: never silently truncated here, and the backend refuses
+  // them on save. Name the offending languages up front instead.
+  const overLimitLangs = maxLength
+    ? Object.entries(rec)
+        .filter(([, text]) => typeof text === "string" && text.length > maxLength)
+        .map(([code]) => code)
+    : [];
+  const overLimitError =
+    maxLength && overLimitLangs.length
+      ? `${label} (${overLimitLangs.map(languageName).join(", ")}): ${d("saveErrorTooLong")} ${formatNumber(lang, maxLength)}`
+      : undefined;
+  const shownError = error ?? overLimitError;
   const extras = ALL_LANGUAGES.filter((l) => l.machine);
   const dir = ALL_LANGUAGES.find((l) => l.code === edit)?.dir ?? "ltr";
 
@@ -268,8 +281,8 @@ export function LocalizedField({
     // edited after switching language tabs, so the accessible name
     // carries both; the label element still focuses the field.
     "aria-label": `${label} (${languageName(edit)})`,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-invalid": shownError ? true : undefined,
+    "aria-describedby": shownError ? errorId : undefined,
     dir,
     className: inputCls,
     value: rec[edit] ?? "",
@@ -281,11 +294,12 @@ export function LocalizedField({
       if (now && now !== focusText.current.trim()) void run(edit, false);
     },
     ...(maxLength ? { maxLength } : {}),
+    // No slice(): an existing over-limit value must not lose its tail
+    // the moment the admin edits it. The maxLength attribute stops
+    // fresh typing past the cap; anything still over is flagged above
+    // and refused by the backend until shortened deliberately.
     onChange: (e: { target: { value: string } }) =>
-      onChange({
-        ...value,
-        [edit]: maxLength ? e.target.value.slice(0, maxLength) : e.target.value,
-      } as Record<Lang, string>),
+      onChange({ ...value, [edit]: e.target.value } as Record<Lang, string>),
   };
   const primaryLangs = LANGUAGES.filter(
     (l) => l.code === "ar" || l.code === "en" || l.code === lang || l.code === edit,
@@ -363,11 +377,14 @@ export function LocalizedField({
         <input {...fieldProps} />
       )}
       {maxLength ? (
-        <p className="mt-1 text-end text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+        <p
+          className={`mt-1 text-end text-[11px] tabular-nums ${(rec[edit] ?? "").length > maxLength ? "font-semibold text-destructive" : "text-muted-foreground"}`}
+          aria-hidden
+        >
           {formatNumber(lang, (rec[edit] ?? "").length)} / {formatNumber(lang, maxLength)}
         </p>
       ) : null}
-      <FieldError id={errorId} message={error} />
+      <FieldError id={errorId} message={shownError} />
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
           {d("translateNote")}

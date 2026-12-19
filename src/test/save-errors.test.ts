@@ -159,9 +159,12 @@ describe("dashboard save surfaces", () => {
     expect(inventory).toContain("errorLang={nameError.lang as never}");
     expect(inventory).toContain('id="inventory-room-label-error"');
     const adminUi = read("src/components/admin/AdminUI.tsx");
-    expect(adminUi).toContain('"aria-invalid": error ? true : undefined');
-    expect(adminUi).toContain('"aria-describedby": error ? errorId : undefined');
-    expect(adminUi).toContain("<FieldError id={errorId} message={error} />");
+    // shownError is the server refusal, or the local over-limit flag
+    // (Instinct #53) when there is no server refusal yet.
+    expect(adminUi).toContain("const shownError = error ?? overLimitError;");
+    expect(adminUi).toContain('"aria-invalid": shownError ? true : undefined');
+    expect(adminUi).toContain('"aria-describedby": shownError ? errorId : undefined');
+    expect(adminUi).toContain("<FieldError id={errorId} message={shownError} />");
   });
 });
 
