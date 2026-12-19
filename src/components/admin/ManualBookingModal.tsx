@@ -378,6 +378,11 @@ export function ManualBookingModal({
               </dd>
             </div>
           </dl>
+          {created.balanceMinor > 0 && (
+            <p className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+              {o("confirmBlockedBalance").replace("{amount}", price(created.balanceMinor))}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

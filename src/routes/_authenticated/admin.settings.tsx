@@ -4,7 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
 import { pickAdminName, useI18n } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 import { useStore } from "@/lib/store-context";
+import { useBooking } from "@/lib/booking/db";
 import type { Settings } from "@/lib/types";
 import {
   FieldError,
@@ -44,6 +46,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
 function AdminSettings() {
   const { t, lang } = useI18n();
   const { data, update } = useStore();
+  const { data: bookingData } = useBooking();
   const toast = useToast();
   // Dirty-aware sync: realtime refetches refresh untouched fields only.
   const [s, setS, dirty, markClean] = useSyncedForm<Settings>(data.settings);
@@ -188,11 +191,14 @@ function AdminSettings() {
         </div>
         <div className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
           <p>{dc("depositSingleSourceHint")}</p>
-          {data.rooms.length > 0 && (
+          {bookingData.categories.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium text-foreground">
-              {data.rooms.map((room) => (
-                <li key={room.id}>
-                  {pickAdminName(room.name, lang, room.category)}: {room.depositPercent ?? 0}%
+              {bookingData.categories.map((category) => (
+                <li key={category.id}>
+                  {pickAdminName(category.name, lang) || dc("unnamedRoom")}:{" "}
+                  <bdi className="tabular-nums">
+                    {formatNumber(lang, category.depositPercent ?? 0)}%
+                  </bdi>
                 </li>
               ))}
             </ul>
