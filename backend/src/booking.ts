@@ -2,6 +2,7 @@ import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { audit, hashToken, safeHashEqual } from "./identity.js";
 import { phoneLast4Matches } from "./manage-link.js";
+import { isTestMarkedName } from "./public-inventory.js";
 
 /**
  * Booking domain service: server-side pricing, category availability, holds,
@@ -422,7 +423,7 @@ export interface QuotedStay {
 export async function quoteStay(
   db: DbLike,
   stay: StayInput,
-  options: { lock?: boolean; includeInactiveRate?: boolean } = {},
+  options: { lock?: boolean; includeInactiveRate?: boolean; publicOnly?: boolean } = {},
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
   const category = await db.query<CategoryRow>(
@@ -433,6 +434,11 @@ export async function quoteStay(
     [stay.categoryId],
   );
   if (!category.rows[0]) fail(409, "category_unavailable");
+  // Public paths never sell test-marked inventory, even by direct id;
+  // staff offline bookings and reschedules keep working on real rows.
+  if (options.publicOnly && isTestMarkedName(category.rows[0]?.name)) {
+    fail(409, "category_unavailable");
+  }
   const plan = await db.query<RatePlanRow>(
     `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
             deposit_percent::text, min_nights, max_nights, seasonal_rates, active
@@ -441,6 +447,9 @@ export async function quoteStay(
     [stay.ratePlanId, stay.categoryId],
   );
   if (!plan.rows[0]) fail(409, "rate_unavailable");
+  if (options.publicOnly && isTestMarkedName(plan.rows[0]?.name)) {
+    fail(409, "rate_unavailable");
+  }
   const settings = await db.query<BookingSettingsRow>(
     `SELECT tax_percent::text, service_fee_minor::text, hold_minutes,
             check_in_time, check_out_time, contact_email, contact_phone
@@ -1137,7 +1146,7 @@ export async function createHold(
     }
     await lockReservationCategory(client, input.categoryId);
     await pruneExpiredHolds(client, input.categoryId);
-    const quoted = await quoteStay(client, input, { lock: true });
+    const quoted = await quoteStay(client, input, { lock: true, publicOnly: true });
     const available = await availableRoomsForStay(
       client,
       input.categoryId,
@@ -1632,12 +1641,18 @@ export async function createReservation(
         [input.categoryId],
       );
       if (!category.rows[0]) fail(409, "category_unavailable");
+      if (input.source === "website" && isTestMarkedName(category.rows[0]?.name)) {
+        fail(409, "category_unavailable");
+      }
       roomName = category.rows[0]?.name;
       if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
         fail(409, "occupancy");
       }
     } else {
-      const quoted = await quoteStay(client, input, { lock: true });
+      const quoted = await quoteStay(client, input, {
+        lock: true,
+        publicOnly: input.source === "website",
+      });
       price = quoted.price;
       snapshot = {
         name: quoted.plan.name,

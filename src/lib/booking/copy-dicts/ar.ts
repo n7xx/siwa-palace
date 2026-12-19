@@ -16,6 +16,7 @@ export const dict: Record<string, string> = {
   "bk.search.errGuests": "تحقق من عدد الضيوف والغرف.",
   "bk.results.title": "الإقامات المتاحة",
   "bk.results.none": "لا توجد غرف مطابقة لهذه التواريخ والضيوف. جرّب تواريخ مختلفة.",
+  "bk.results.loading": "بنراجع التوفر…",
   "bk.results.noInventory": "مفيش غرف متاحة للحجز أونلاين لسه. تواصل مع الفندق لمعرفة التوفر.",
   "bk.results.nights": "ليالٍ",
   "bk.results.nights.one": "ليلة",

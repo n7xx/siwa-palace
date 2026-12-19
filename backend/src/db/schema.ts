@@ -59,7 +59,13 @@ export const account = pgTable(
     scope: text("scope"),
     password: text("password"),
     createdAt: ts("created_at"),
-    updatedAt: ts("updated_at"),
+    // Better Auth updates account tokens on OAuth sign-in without
+    // setting updatedAt itself; stamp it here so Google reauth can
+    // prove the account row moved after the challenge started.
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
     unique("account_provider_account_unique").on(t.providerId, t.accountId),
@@ -139,6 +145,10 @@ export const reauthGrants = pgTable("reauth_grants", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id"),
+  // Operation binding (0031): the one admin action + subject this
+  // grant may be spent on; NULL for generic sensitive/link grants.
+  action: text("action"),
+  subjectId: text("subject_id"),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: tsOpt("used_at"),
@@ -152,6 +162,8 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id").notNull(),
+  action: text("action"),
+  subjectId: text("subject_id"),
   sessionIdAtStart: text("session_id_at_start").notNull(),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

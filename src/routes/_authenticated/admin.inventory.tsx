@@ -107,9 +107,9 @@ function InventoryPage() {
       setBusy(false);
     }
   };
-  const finish = (r: SaveResult | null, context: string, modal = false) => {
+  const finish = (r: SaveResult | null, context: string, modal = false, success?: string) => {
     if (!r) return r;
-    if (r.ok) show(r.recovered ? dc("categorySavedRefresh") : o("saved"));
+    if (r.ok) show(r.recovered ? dc("categorySavedRefresh") : (success ?? o("saved")));
     // Modal saves render the refusal under its field; only a refusal
     // with no known field also gets the one exact toast.
     else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
@@ -192,6 +192,7 @@ function InventoryPage() {
           }`
         : `${dc("closureRoom")}: ${data.rooms.find((x) => x.id === b.roomId)?.label ?? b.roomId}`;
   const saveBlock = async (b: InventoryBlock, modal = false) => {
+    const isEdit = data.blocks.some((x) => x.id === b.id);
     const r = finish(
       await guarded(async () => {
         const covered = (block: InventoryBlock) =>
@@ -202,6 +203,7 @@ function InventoryPage() {
         if (
           data.blocks.some(
             (x) =>
+              x.id !== b.id &&
               x.start < b.end &&
               b.start < x.end &&
               [...covered(x)].some((roomId) => nextCovered.has(roomId)),
@@ -215,10 +217,16 @@ function InventoryPage() {
           );
           return { ok: false, reason: error.code, error };
         }
-        return update((d) => ({ ...d, blocks: [...d.blocks, b] }));
+        return update((d) => ({
+          ...d,
+          blocks: d.blocks.some((x) => x.id === b.id)
+            ? d.blocks.map((x) => (x.id === b.id ? b : x))
+            : [...d.blocks, b],
+        }));
       }),
       "inventory-block",
       modal,
+      isEdit ? dc("blockUpdated") : undefined,
     );
     if (r?.ok) setEditBlock(null);
     return r;
@@ -267,6 +275,8 @@ function InventoryPage() {
     const r = finish(
       await guarded(() => update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }))),
       "inventory-block-delete",
+      false,
+      dc("blockOpened"),
     );
     if (r?.ok) setPendingDeleteBlock(null);
   };
@@ -370,16 +380,27 @@ function InventoryPage() {
                     </div>
                     <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
                     {canWrite && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                        disabled={busy}
-                        onClick={() => setPendingDeleteBlock(b)}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                          disabled={busy}
+                          onClick={() => setEditBlock({ ...b })}
+                        >
+                          <Pencil size={16} />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                          disabled={busy}
+                          onClick={() => setPendingDeleteBlock(b)}
+                        >
+                          <DoorOpen size={16} />
+                          {dc("openBlockDays")}
+                        </Button>
+                      </>
                     )}
                   </li>
                 );
@@ -683,7 +704,7 @@ function InventoryPage() {
       )}
       {pendingDeleteBlock && (
         <ConfirmDialog
-          message={`${dc("roomClosures")} — ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
+          message={`${dc("reopenBlockConfirm")} ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
           busy={busy}
           onCancel={() => setPendingDeleteBlock(null)}
           onConfirm={() => void deleteBlock(pendingDeleteBlock)}
@@ -1097,7 +1118,10 @@ function BlockModal({
     }
   };
   return (
-    <Modal title={dc("closeRooms")} onClose={onClose}>
+    <Modal
+      title={data.blocks.some((x) => x.id === block.id) ? dc("editBlock") : dc("closeRooms")}
+      onClose={onClose}
+    >
       <div className="space-y-4">
         <label className="block text-sm">
           {dc("closureScope")}

@@ -303,6 +303,15 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
     ...(Object.keys(socialProviders).length ? { socialProviders } : {}),
     databaseHooks: {
       account: {
+        update: {
+          // Better Auth refreshes OAuth tokens on sign-in without
+          // setting updatedAt, and the drizzle adapter only stamps it
+          // through the schema $onUpdate. Stamp explicitly here too:
+          // Google reauth completion proves a fresh Google sign-in by
+          // account.updated_at moving past the challenge start, and
+          // without this the grant could never be minted in real life.
+          before: async () => ({ data: { updatedAt: new Date() } }),
+        },
         create: {
           // Second line of defense (U04): a provider account row for a user
           // who already has any login method is a link and must consume a

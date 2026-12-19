@@ -320,9 +320,24 @@ export async function requireAdmin(
   );
 }
 
+/** Admin operations a reauth grant can be bound to (0031). */
+export type ReauthAction = "delete_user" | "revoke_role" | "create_user" | "reset_password";
+
+export interface ReauthBinding {
+  action: ReauthAction;
+  /** Target user id; null only for create_user, which has no target yet. */
+  subjectId?: string | null;
+}
+
 /**
  * Atomically consume a hashed single-use reauth grant bound to user, purpose,
  * optional provider, and max age. Returns false on any mismatch.
+ *
+ * Operation binding: when `binding` is given the grant must carry exactly
+ * that action and subject, so a confirmation for deleting one user cannot
+ * be spent on another user or another admin action. When it is omitted
+ * only generic (unbound) grants are accepted, so a bound grant cannot
+ * leak into an unrelated endpoint either.
  */
 export async function consumeReauthGrant(
   pool: Pool,
@@ -331,6 +346,7 @@ export async function consumeReauthGrant(
   purpose: string,
   maxAgeSeconds: number,
   providerId?: string,
+  binding?: ReauthBinding,
 ): Promise<boolean> {
   if (!rawToken) return false;
   const result = await pool.query(
@@ -339,8 +355,18 @@ export async function consumeReauthGrant(
         AND used_at IS NULL AND expires_at > now()
         AND created_at > now() - ($4 || ' seconds')::interval
         AND ($5::text IS NULL OR provider_id = $5)
+        AND action IS NOT DISTINCT FROM $6::text
+        AND subject_id IS NOT DISTINCT FROM $7::text
       RETURNING id`,
-    [hashToken(rawToken), userId, purpose, String(maxAgeSeconds), providerId ?? null],
+    [
+      hashToken(rawToken),
+      userId,
+      purpose,
+      String(maxAgeSeconds),
+      providerId ?? null,
+      binding?.action ?? null,
+      binding?.subjectId ?? null,
+    ],
   );
   return result.rowCount === 1;
 }

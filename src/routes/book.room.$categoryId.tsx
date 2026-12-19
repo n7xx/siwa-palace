@@ -57,7 +57,7 @@ function RatePage() {
   const bc = useBc();
   const ac = useGuestCopy();
   const { lang } = useI18n();
-  const { data: raw } = useBooking();
+  const { data: raw, ready } = useBooking();
   const data = pruneHolds(raw);
 
   // Public page only: test/sample inventory is never offered to visitors
@@ -69,11 +69,21 @@ function RatePage() {
   const children = s.children ?? 0;
   const rooms = s.rooms ?? 1;
 
-  if (!cat || !checkIn || !checkOut || checkOut <= checkIn || checkIn < todayISO()) {
+  // Date problems and room availability are different failures and say
+  // so: a valid stay on a room that is not offered must never read as a
+  // date-range error, and a bad range never reads as sold out.
+  const badDates = !checkIn || !checkOut || checkOut <= checkIn || checkIn < todayISO();
+  if (badDates || !cat) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
+          <p className="text-muted-foreground" role={badDates ? "alert" : undefined}>
+            {badDates
+              ? bc("bk.search.errDates")
+              : !ready
+                ? bc("bk.results.loading")
+                : bc("bk.results.none")}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
@@ -124,7 +134,7 @@ function RatePage() {
           }
         />
 
-        {available < rooms ? (
+        {available < rooms || plans.length === 0 ? (
           <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
             {bc("bk.results.none")}
           </p>

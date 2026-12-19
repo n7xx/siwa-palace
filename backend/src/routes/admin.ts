@@ -548,6 +548,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "revoke_role", subjectId: parsed.data.userId },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
@@ -660,6 +662,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "delete_user", subjectId: id },
       ))
     )
       return deny(reply, 403, "admin_reauth_required");

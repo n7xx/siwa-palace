@@ -29,6 +29,7 @@ import {
   requireVerified,
 } from "../identity.js";
 import { verifyManageToken } from "../manage-link.js";
+import { isTestMarkedName } from "../public-inventory.js";
 import type { GuestProof } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
@@ -323,7 +324,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (!parsed.success) return denyValidation(reply, 400, "invalid_quote_request", parsed.error);
     try {
       const stay: StayInput = parsed.data;
-      const quoted = await quoteStay(ctx.pool, stay);
+      const quoted = await quoteStay(ctx.pool, stay, { publicOnly: true });
       const availableRooms = await availableRoomsForStay(
         ctx.pool,
         stay.categoryId,
@@ -379,7 +380,19 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       query.categoryId ?? null,
       PUBLIC_CATEGORY_LIMIT,
     );
-    return { from, to, availability };
+    // Same server-side test filter as /public/rooms: availability for a
+    // test-marked category never reaches a visitor.
+    const names = await ctx.pool.query<{ id: string; name: unknown }>(
+      `SELECT id, name FROM room_categories WHERE active = true`,
+    );
+    const testCategoryIds = new Set(
+      names.rows.filter((row) => isTestMarkedName(row.name)).map((row) => row.id),
+    );
+    return {
+      from,
+      to,
+      availability: availability.filter((entry) => !testCategoryIds.has(entry.categoryId)),
+    };
   });
 
   app.post("/api/public/holds", async (req, reply) => {

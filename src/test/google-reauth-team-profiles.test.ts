@@ -29,11 +29,27 @@ describe("Google reauth and team profiles", () => {
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ challenge: "challenge-1" }), { status: 200 }),
       )
-      .mockResolvedValueOnce(new Response(JSON.stringify({ grant: "grant-1" }), { status: 200 }));
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ grant: "grant-1", action: "delete_user", subjectId: "user-9" }),
+          { status: 200 },
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
-    await expect(apiStartGoogleReauth()).resolves.toBe("challenge-1");
-    await expect(apiCompleteGoogleReauth("challenge-1")).resolves.toBe("grant-1");
+    await expect(
+      apiStartGoogleReauth({ action: "delete_user", subjectId: "user-9" }),
+    ).resolves.toBe("challenge-1");
+    await expect(apiCompleteGoogleReauth("challenge-1")).resolves.toEqual({
+      grant: "grant-1",
+      action: "delete_user",
+      subjectId: "user-9",
+    });
     expect(fetchMock.mock.calls[0]?.[0]).toContain("/reauth/google/start");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      purpose: "admin",
+      action: "delete_user",
+      subjectId: "user-9",
+    });
     expect(fetchMock.mock.calls[1]?.[0]).toContain("/reauth/google/complete");
   });
 
@@ -84,12 +100,14 @@ describe("Google reauth and team profiles", () => {
     expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
     // Delete, revoke-sessions, create-user and reset-password dialogs.
     expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(4);
-    expect(usersPage).toContain("(!googleGrant && !showReauthPassword)");
+    expect(usersPage).toContain("!showReauthPassword");
     // The delete form must not look like a login form to password
     // managers: no autofill of the actor's own email/password pair.
     expect(usersPage).toContain('name="delete-user-confirmation"');
     expect(usersPage).toContain('autoComplete="off"');
-    expect(usersPage).toContain("placeholder={pendingDelete.email}");
+    expect(usersPage).toContain(
+      "placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}",
+    );
   });
 
   it("offers Google confirmation and profile editing in the dashboard", () => {

@@ -293,24 +293,79 @@ async function apiMyReservationsPage(
 
 export type ReauthPurpose = "sensitive" | "admin" | "link";
 
+/** Admin operation a reauth grant is bound to (backend 0031). */
+export type ReauthAction = "delete_user" | "revoke_role" | "create_user" | "reset_password";
+
+export interface ReauthBinding {
+  action: ReauthAction;
+  /** Target user id; omitted only for create_user. */
+  subjectId?: string;
+}
+
+export interface BoundReauthGrant {
+  grant: string;
+  action: ReauthAction | null;
+  subjectId: string | null;
+}
+
+const REAUTH_ACTIONS: readonly string[] = [
+  "delete_user",
+  "revoke_role",
+  "create_user",
+  "reset_password",
+];
+
+function parseBoundGrant(value: unknown): BoundReauthGrant {
+  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
+    throw invalidResponse();
+  }
+  const action = value["action"];
+  const subjectId = value["subjectId"];
+  if (
+    (action !== null && action !== undefined && !REAUTH_ACTIONS.includes(String(action))) ||
+    (subjectId !== null && subjectId !== undefined && typeof subjectId !== "string")
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    grant: value["grant"],
+    action: (action as ReauthAction | null | undefined) ?? null,
+    subjectId: (subjectId as string | null | undefined) ?? null,
+  };
+}
+
 /** Exchange the account password for a hashed, single-use reauth grant. */
 export async function apiReauth(
   password: string,
   purpose: ReauthPurpose,
   providerId?: "google" | "apple",
+  binding?: ReauthBinding,
 ): Promise<string> {
   const value = await apiJson<unknown>("/reauth", {
-    json: { password, purpose, ...(providerId ? { providerId } : {}) },
+    json: {
+      password,
+      purpose,
+      ...(providerId ? { providerId } : {}),
+      ...(binding
+        ? { action: binding.action, ...(binding.subjectId ? { subjectId: binding.subjectId } : {}) }
+        : {}),
+    },
   });
-  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
-    throw invalidResponse();
-  }
-  return value["grant"];
+  return parseBoundGrant(value).grant;
 }
 
-export async function apiStartGoogleReauth(): Promise<string> {
+/**
+ * Start Google reauth for one exact admin operation. The challenge, and
+ * the grant it mints on completion, are bound to that action and subject
+ * on the server, so the confirmation cannot be spent anywhere else.
+ */
+export async function apiStartGoogleReauth(binding: ReauthBinding): Promise<string> {
   const value = await apiJson<unknown>("/reauth/google/start", {
-    json: { purpose: "admin" },
+    json: {
+      purpose: "admin",
+      action: binding.action,
+      ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
+    },
   });
   if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
     throw invalidResponse();
@@ -318,14 +373,11 @@ export async function apiStartGoogleReauth(): Promise<string> {
   return value["challenge"];
 }
 
-export async function apiCompleteGoogleReauth(challenge: string): Promise<string> {
+export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundReauthGrant> {
   const value = await apiJson<unknown>("/reauth/google/complete", {
     json: { challenge },
   });
-  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
-    throw invalidResponse();
-  }
-  return value["grant"];
+  return parseBoundGrant(value);
 }
 
 export async function apiRevokeAllSessions(grant: string): Promise<void> {

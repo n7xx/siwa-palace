@@ -644,7 +644,7 @@ export const dashboardData = {
   cancel: "إلغاء",
   deleteUserWarning:
     "حذف الحساب ده نهائيا؟ الجلسات والأدوار والملف الشخصي هيتمسحوا. الحجوزات هتفضل من غير ربط بالحساب. الخطوة دي مش هينفع التراجع عنها.",
-  deleteUserTypeEmail: "اكتب البريد الإلكتروني للتأكيد",
+  deleteUserTypeEmail: "اكتب اسم المستخدم أو البريد الإلكتروني للتأكيد",
   userDeleted: "اتحذف المستخدم.",
   pendingInvites: "دعوات معلقة",
   resendInvite: "ابعت الدعوة تاني",
@@ -761,7 +761,7 @@ export const dashboardData = {
   saveErrorGalleryUrlRequired: "ضيف رابط صورة أو فيديو، أو ارفع ملف، قبل الحفظ.",
   saveErrorInviteEmail: "اكتب بريد موظف صحيح قبل إرسال الدعوة.",
   saveErrorDeleteConfirmEmail:
-    "اكتب البريد الإلكتروني بالضبط زي ما هو ظاهر للمستخدم ده قبل حذف الحساب.",
+    "اكتب اسم المستخدم أو البريد الإلكتروني بالضبط زي ما هو ظاهر للمستخدم ده قبل حذف الحساب.",
   saveErrorReauth: "تأكيد كلمة المرور ناقص أو غلط. اكتب كلمة مرورك الحالية وحاول تاني.",
   saveErrorLastAdmin:
     "ده آخر حساب Admin، فمش ممكن إزالته أو حذفه. ادي صلاحية Admin لحساب تاني الأول.",
@@ -924,6 +924,11 @@ export const dashboardData = {
   activate: "تفعيل",
   deactivate: "إيقاف",
   deleteBlock: "حذف تواريخ الإغلاق",
+  openBlockDays: "افتح الأيام",
+  editBlock: "عدل الإغلاق",
+  reopenBlockConfirm: "تفتح الأيام دي؟ الغرف هترجع متاحة للحجز في الفترة دي.",
+  blockOpened: "الأيام اتفتحت. الغرف رجعت متاحة للحجز.",
+  blockUpdated: "الإغلاق اتعدل.",
   discountPercent: "نسبة الخصم % (0 = مفيش خصم)",
   discountStart: "بداية الخصم (أول ليلة عليها خصم)",
   discountEnd: "نهاية الخصم (آخر ليلة عليها خصم)",

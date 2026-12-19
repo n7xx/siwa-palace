@@ -25,13 +25,24 @@ export function isTestMarkedName(name: Record<string, string> | null | undefined
 }
 
 export function isPublicBookableCategory(
-  category: Pick<RoomCategory, "active" | "sample" | "name">,
+  category: Pick<RoomCategory, "name"> & { active?: boolean; sample?: boolean },
 ): boolean {
-  return category.active && !category.sample && !isTestMarkedName(category.name);
+  // The public projection only carries active categories and omits the
+  // active/sample flags, so a missing flag means "already filtered by
+  // the server", never "hide this room". Only an explicit false/true
+  // from staff-shaped data excludes a record.
+  return category.active !== false && category.sample !== true && !isTestMarkedName(category.name);
 }
 
-export function isPublicBookablePlan(plan: Pick<RatePlan, "active" | "sample" | "name">): boolean {
-  return plan.active && !plan.sample && !isTestMarkedName(plan.name);
+export function isPublicBookablePlan(
+  plan: Pick<RatePlan, "name"> & { active?: boolean; sample?: boolean; archived?: boolean },
+): boolean {
+  return (
+    plan.active !== false &&
+    plan.sample !== true &&
+    plan.archived !== true &&
+    !isTestMarkedName(plan.name)
+  );
 }
 
 /**
