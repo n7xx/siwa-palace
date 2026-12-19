@@ -33,7 +33,7 @@ export const dict: Record<string, string> = {
   "bk.results.sortPriceDesc": "Precio descendente",
   "bk.results.sortCapacity": "Capacidad",
   "bk.results.select": "Seleccionar",
-  "bk.results.seeAvailability": "Ver disponibilidad",
+  "bk.results.seeAvailability": "Calendario de disponibilidad",
   "bk.results.sample": "Datos de ejemplo",
   "bk.results.from": "Desde",
   "bk.search.rooms.one": "habitación",

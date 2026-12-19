@@ -104,7 +104,6 @@ function StayPage() {
                         {c(`room.${category}`)}
                       </Link>
                     </h3>
-                    <div className="my-5" />
                     <Button asChild variant="hospitality" className="mt-auto h-12 w-full">
                       <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>
                         {c("room.viewPhotos")}

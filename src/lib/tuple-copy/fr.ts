@@ -159,7 +159,7 @@ export const siteData = {
   "footer.preferences": "Vos préférences",
   "room.photoNote":
     "Les photos des chambres sont en attente de téléversement par le propriétaire. Des images provisoires sont affichées en attendant et ne montrent pas les chambres.",
-  "room.photoBadge": "Provisoire · photos du propriétaire attendues",
+  "room.photoBadge": "Photo illustrative",
   "room.refAlt1":
     "Photo illustrative temporaire : un lit double avec éclairage de chevet chaud, ce n'est pas Siwa Palace",
   "room.refAlt2":
@@ -305,7 +305,7 @@ export const siteData = {
     "Protection solaire, chaussures confortables, maillot pour sources et lacs salés, et des espèces — la carte est peu acceptée.",
   "stay.title": "Chambres",
   "stay.lead":
-    "Les chambres, prix et disponibilités ci-dessous sont les options actuellement publiées dans le système de réservation. Les détails de votre réservation indiquent les conditions applicables.",
+    "Chambres, prix et disponibilités de l'hôtel.",
   "stay.roomsTitle": "Chambres",
   "stay.howTitle": "Comment réserver",
   "stay.how1": "Choisissez dates, voyageurs et préférences de chambre.",
