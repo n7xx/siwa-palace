@@ -49,7 +49,7 @@ function ownerSegment(lang: SiteLang, segment: string): string {
   const bed = normalized.match(/^(\d+)?\s*(single|double|king|queen|twin|bunk|sofa)(?:\s+beds?)?$/);
   if (bed) {
     const count = bed[1] ? Number(bed[1]) : undefined;
-    const type = bed[2];
+    const type = bed[2]!;
     if (count === undefined) {
       return interfaceCopy(
         lang,
