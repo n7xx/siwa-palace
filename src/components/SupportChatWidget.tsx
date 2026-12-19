@@ -10,11 +10,15 @@ import {
   apiMarkMySupportChatRead,
   apiMySupportUnreadCount,
   apiSendMySupportMessage,
+  apiGetGuestSupportChat,
+  apiMarkGuestSupportChatRead,
+  apiSendGuestSupportMessage,
   type ApiSupportMessage,
 } from "@/lib/api/support-chat";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { useSupportChatCopy } from "@/lib/support-chat-copy";
 import { SUPPORT_CHAT_OPEN_EVENT } from "@/lib/support-chat-entry";
+import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
 
 const UNREAD_KEY = ["support-chat", "me", "unread"] as const;
 const THREAD_KEY = ["support-chat", "me", "thread"] as const;
@@ -26,7 +30,7 @@ const THREAD_KEY = ["support-chat", "me", "thread"] as const;
  * customer SSE stream (support_chat) with the shared polling fallback;
  * a bounded 60s unread poll covers a silently dead stream.
  */
-export function SupportChatWidget() {
+export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
   const copy = useSupportChatCopy();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -35,11 +39,28 @@ export function SupportChatWidget() {
   const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
   const [sendError, setSendError] = useState("");
   const pendingRequest = useRef<{ body: string; id: string } | null>(null);
+  const [guestToken, setGuestToken] = useState(() => {
+    try {
+      return localStorage.getItem("siwapalace.supportGuestToken") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaConfig = useCaptchaConfig();
   const previousUnread = useRef<number | null>(null);
 
   const unreadQuery = useQuery({
-    queryKey: UNREAD_KEY,
-    queryFn: apiMySupportUnreadCount,
+    queryKey: [...UNREAD_KEY, guest ? "guest" : "customer", guestToken],
+    queryFn: async () =>
+      guest
+        ? guestToken
+          ? (await apiGetGuestSupportChat(guestToken, { limit: 1 })).unreadCount
+          : 0
+        : apiMySupportUnreadCount(),
     refetchInterval: 60_000,
   });
   const unread = unreadQuery.data ?? 0;
@@ -64,8 +85,13 @@ export function SupportChatWidget() {
   }, []);
 
   const threadQuery = useQuery({
-    queryKey: THREAD_KEY,
-    queryFn: () => apiGetMySupportChat({ limit: 50 }),
+    queryKey: [...THREAD_KEY, guest ? "guest" : "customer", guestToken],
+    queryFn: () =>
+      guest && guestToken
+        ? apiGetGuestSupportChat(guestToken, { limit: 50 })
+        : guest
+          ? Promise.resolve({ conversation: null, messages: [], unreadCount: 0, hasMore: false })
+          : apiGetMySupportChat({ limit: 50 }),
     enabled: open,
     refetchInterval: open ? 30_000 : false,
   });
@@ -101,14 +127,32 @@ export function SupportChatWidget() {
         void qc.invalidateQueries({ queryKey: THREAD_KEY });
       })
       .catch(() => undefined);
-  }, [open, threadUnread, qc]);
+  }, [open, threadUnread, qc, guest, guestToken]);
 
   const sendMutation = useMutation({
     mutationFn: (body: string) => {
       if (pendingRequest.current?.body !== body) {
         pendingRequest.current = { body, id: crypto.randomUUID() };
       }
-      return apiSendMySupportMessage(body, pendingRequest.current.id);
+      if (!guest) return apiSendMySupportMessage(body, pendingRequest.current.id);
+      return apiSendGuestSupportMessage({
+        body,
+        clientRequestId: pendingRequest.current.id,
+        token: guestToken || undefined,
+        name: guestName.trim() || undefined,
+        email: guestEmail.trim() || undefined,
+        captchaToken: guestToken ? undefined : captchaToken || undefined,
+      }).then((result) => {
+        if (result.guestToken) {
+          setGuestToken(result.guestToken);
+          try {
+            localStorage.setItem("siwapalace.supportGuestToken", result.guestToken);
+          } catch {
+            /* ignore */
+          }
+        }
+        return result.message;
+      });
     },
   });
 
@@ -123,7 +167,10 @@ export function SupportChatWidget() {
     if (!first || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const page = await apiGetMySupportChat({ limit: 50, beforeSeq: first.seq });
+      const page =
+        guest && guestToken
+          ? await apiGetGuestSupportChat(guestToken, { limit: 50, beforeSeq: first.seq })
+          : await apiGetMySupportChat({ limit: 50, beforeSeq: first.seq });
       setOlderHasMore(page.hasMore);
       setOlder((current) => {
         const seen = new Set(current.map((m) => m.id));
@@ -145,6 +192,10 @@ export function SupportChatWidget() {
       await qc.invalidateQueries({ queryKey: UNREAD_KEY });
       return true;
     } catch (error) {
+      if (guest && !guestToken) {
+        setCaptchaToken("");
+        setCaptchaReset((v) => v + 1);
+      }
       setSendError(
         error instanceof ApiError && error.status === 429 ? copy("rateLimited") : copy("sendError"),
       );
@@ -197,18 +248,49 @@ export function SupportChatWidget() {
               </div>
             </div>
           ) : (
-            <SupportChatThread
-              messages={messages}
-              ownRole="customer"
-              onSend={handleSend}
-              sending={sendMutation.isPending}
-              sendError={sendError}
-              hasOlder={olderHasMore ?? threadQuery.data?.hasMore ?? false}
-              onLoadOlder={() => void loadOlder()}
-              loadingOlder={loadingOlder}
-              placeholder={copy("placeholder")}
-              autoFocus
-            />
+            <div className="flex min-h-0 flex-1 flex-col">
+              {guest && !guestToken && (
+                <div className="grid gap-2 border-b border-border p-3">
+                  <input
+                    aria-label={copy("guestName")}
+                    placeholder={copy("guestName")}
+                    maxLength={100}
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
+                  />
+                  <input
+                    aria-label={copy("guestEmail")}
+                    placeholder={copy("guestEmail")}
+                    type="email"
+                    maxLength={254}
+                    value={guestEmail}
+                    onChange={(e) => setGuestEmail(e.target.value)}
+                    className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
+                  />
+                  {captchaConfig.data?.siteKey ? (
+                    <Captcha
+                      siteKey={captchaConfig.data.siteKey}
+                      action="contact"
+                      resetKey={captchaReset}
+                      onToken={setCaptchaToken}
+                    />
+                  ) : null}
+                </div>
+              )}
+              <SupportChatThread
+                messages={messages}
+                ownRole="customer"
+                onSend={handleSend}
+                sending={sendMutation.isPending}
+                sendError={sendError}
+                hasOlder={olderHasMore ?? threadQuery.data?.hasMore ?? false}
+                onLoadOlder={() => void loadOlder()}
+                loadingOlder={loadingOlder}
+                placeholder={copy("placeholder")}
+                autoFocus
+              />
+            </div>
           )}
         </section>
       )}

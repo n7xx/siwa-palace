@@ -157,6 +157,9 @@ describe("support chat proxy allowlist", () => {
     expect(isAllowedApiRoute("PATCH", "/api/admin/support-chat/conversations/abc-123/status")).toBe(
       true,
     );
+    expect(isAllowedApiRoute("GET", "/api/support-chat/guest")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/support-chat/guest/messages")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/support-chat/guest/read")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/me/support-chat")).toBe(false);
     expect(isAllowedApiRoute("DELETE", "/api/admin/support-chat/conversations/abc-123")).toBe(
       false,
@@ -206,11 +209,11 @@ describe("support chat entry points", () => {
       "customer",
     );
     expect(supportChatEntryKind({ loading: false, user: null, roles: [], pathname: "/" })).toBe(
-      "signin",
+      "guest",
     );
     expect(
       supportChatEntryKind({ loading: false, user: unverified, roles: [], pathname: "/contact" }),
-    ).toBe("signin");
+    ).toBe("guest");
     expect(
       supportChatEntryKind({ loading: false, user: verified, roles: ["staff"], pathname: "/" }),
     ).toBe("staff");
