@@ -26,8 +26,10 @@ describe("email field limits match the server cap", () => {
   it("every email input stops typing at 254", () => {
     for (const path of surfaces) {
       const source = readFileSync(join(process.cwd(), path), "utf8");
-      const emails = source.match(/type="email"/g) ?? [];
-      const caps = source.match(/maxLength=\{254\}/g) ?? [];
+      // Identifier fields switch between email and username, so their
+      // email type and 254 cap appear inside ternaries.
+      const emails = source.match(/type="email"|type=\{[^}]*"email"/g) ?? [];
+      const caps = source.match(/maxLength=\{254\}|\? 254 :/g) ?? [];
       expect(emails.length, path).toBeGreaterThan(0);
       expect(caps.length, path).toBe(emails.length);
     }

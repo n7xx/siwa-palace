@@ -54,6 +54,7 @@ only on staging.
 | Own profile and own reservations                                   | no        | yes      | yes           | yes               |
 | Website booking (verified mailbox required)                        | no        | yes      | verified only | verified only     |
 | Dashboard, reservations, messages, deposits                        | no        | no       | yes           | yes               |
+| Support chat (own conversation / staff inbox)                      | no        | verified | inbox         | inbox             |
 | Offline/manual booking, status, notes, assignee (team only)        | no        | no       | yes           | yes               |
 | Customer-supplied guest details / reschedule apply                 | no        | no       | no            | yes               |
 | Catalog reads (categories, rooms, rate plans)                      | no        | no       | yes           | yes               |
