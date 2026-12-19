@@ -484,6 +484,11 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.json.role, "admin");
   r = await req("GET", "/api/me", { cookie: guestCookie, origin: null });
   assert.deepEqual(r.json.roles, ["admin"], "invited guest is now admin");
+  // Restore single-admin state for the last-admin protection checks below.
+  await built.pool.query(
+    `DELETE FROM user_roles WHERE role = 'admin'
+      AND user_id = (SELECT id FROM "user" WHERE email = 'existing-guest@siwa.test')`,
+  );
 
   // Staff can read staff queues, cannot administer invitations.
   r = await req("GET", "/api/admin/contact-messages", { cookie: staffCookie, origin: null });
