@@ -260,17 +260,15 @@ function RatesPage() {
                   />
                   <span aria-hidden>%</span>
                 </span>
-                {examplePlan && pct > 0 && (
-                  <span className="block text-xs text-muted-foreground">
-                    {dc("depositExample")
-                      .replace("{percent}", formatNumber(lang, pct))
-                      .replace("{price}", price(examplePlan.nightlyRateMinor))
-                      .replace(
-                        "{amount}",
-                        price(Math.round((examplePlan.nightlyRateMinor * pct) / 100)),
-                      )}
-                  </span>
-                )}
+                <span className="block text-xs text-muted-foreground">
+                  {dc("depositExample")
+                    .replace("{percent}", formatNumber(lang, pct))
+                    .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
+                    .replace(
+                      "{amount}",
+                      price(Math.round(((examplePlan?.nightlyRateMinor ?? 10000) * pct) / 100)),
+                    )}
+                </span>
               </label>
             );
           })}

@@ -318,11 +318,11 @@ export function LocalizedField({
                 : languageName(l.code)
             }
             onClick={() => setEdit(l.code)}
-            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
+            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) && (showAllLangs || error) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
             title={missing.includes(l.code) ? d("translationMissingHint") : languageName(l.code)}
           >
             {languageName(l.code)}
-            {missing.includes(l.code) ? (
+            {missing.includes(l.code) && (showAllLangs || error) ? (
               <span className="ms-1.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold">
                 {d("translationMissing")}
               </span>
