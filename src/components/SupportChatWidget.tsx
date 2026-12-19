@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/support-chat";
 import { useTableChanges } from "@/lib/backend/realtime";
 import { useSupportChatCopy } from "@/lib/support-chat-copy";
+import { SUPPORT_CHAT_OPEN_EVENT } from "@/lib/support-chat-entry";
 
 const UNREAD_KEY = ["support-chat", "me", "unread"] as const;
 const THREAD_KEY = ["support-chat", "me", "thread"] as const;
@@ -42,6 +43,25 @@ export function SupportChatWidget() {
     refetchInterval: 60_000,
   });
   const unread = unreadQuery.data ?? 0;
+
+  // The Contact page card and the post-sign-in return (?support=open)
+  // open this same floating chat instead of a second thread surface.
+  useEffect(() => {
+    const openChat = () => setOpen(true);
+    window.addEventListener(SUPPORT_CHAT_OPEN_EVENT, openChat);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("support") === "open") {
+      openChat();
+      params.delete("support");
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      );
+    }
+    return () => window.removeEventListener(SUPPORT_CHAT_OPEN_EVENT, openChat);
+  }, []);
 
   const threadQuery = useQuery({
     queryKey: THREAD_KEY,
@@ -201,7 +221,7 @@ export function SupportChatWidget() {
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X aria-hidden /> : <MessageCircle aria-hidden />}
-        <span className="hidden sm:inline">{copy("title")}</span>
+        <span>{copy("title")}</span>
         {unread > 0 && (
           <span
             aria-hidden

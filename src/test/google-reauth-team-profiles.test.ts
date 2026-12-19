@@ -76,15 +76,20 @@ describe("Google reauth and team profiles", () => {
     expect(updated.avatarDisplayUrl).toContain("/download?");
   });
 
-  it("hides the password field only for Google-only admins", () => {
+  it("hides the password field whenever Google confirmation is available", () => {
     expect(reauthPasswordFieldVisible(["google"])).toBe(false);
     expect(reauthPasswordFieldVisible(["credential"])).toBe(true);
-    expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(true);
+    expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(false);
     expect(reauthPasswordFieldVisible(undefined)).toBe(true);
     expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
     // Delete, revoke-sessions, create-user and reset-password dialogs.
     expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(4);
     expect(usersPage).toContain("(!googleGrant && !showReauthPassword)");
+    // The delete form must not look like a login form to password
+    // managers: no autofill of the actor's own email/password pair.
+    expect(usersPage).toContain('name="delete-user-confirmation"');
+    expect(usersPage).toContain('autoComplete="off"');
+    expect(usersPage).toContain("placeholder={pendingDelete.email}");
   });
 
   it("offers Google confirmation and profile editing in the dashboard", () => {

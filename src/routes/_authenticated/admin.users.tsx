@@ -852,6 +852,8 @@ function UsersPage() {
       )}
       {pendingDelete && (
         <form
+          key={pendingDelete.userId}
+          autoComplete="off"
           onSubmit={confirmDelete}
           className="mt-6 grid gap-3 rounded-lg border border-destructive/50 bg-card p-5"
         >
@@ -863,6 +865,17 @@ function UsersPage() {
             {dc("deleteUserTypeEmail")}
             <input
               id="delete-confirm-email"
+              name="delete-user-confirmation"
+              type="text"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
+              dir="ltr"
+              placeholder={pendingDelete.email}
               className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
               value={deleteConfirm}
               aria-invalid={errors["deleteConfirm"] ? true : undefined}

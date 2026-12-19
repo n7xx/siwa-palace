@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { ApiError } from "@/lib/api/client";
 import {
   apiGetMySupportChat,
@@ -14,6 +15,11 @@ import {
   shouldNotify,
 } from "@/lib/admin-notifications";
 import { supportChatCopy } from "@/lib/support-chat-copy";
+import {
+  SUPPORT_CHAT_OPEN_EVENT,
+  SUPPORT_CHAT_RETURN_PATH,
+  supportChatEntryKind,
+} from "@/lib/support-chat-entry";
 
 function mockFetch(handler: (url: string, init: RequestInit) => Response) {
   const fetchMock = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) =>
@@ -188,5 +194,61 @@ describe("support chat staff notifications", () => {
     expect(supportChatCopy("ar", "title")).toBe("شات الدعم");
     expect(supportChatCopy("en", "title")).toBe("Support chat");
     expect(supportChatCopy("fr", "title")).toBe("Support chat");
+  });
+});
+
+describe("support chat entry points", () => {
+  const verified = { emailVerified: true };
+  const unverified = { emailVerified: false };
+
+  it("shows an obvious entry to everyone outside admin and auth", () => {
+    expect(supportChatEntryKind({ loading: false, user: verified, roles: [], pathname: "/" })).toBe(
+      "customer",
+    );
+    expect(supportChatEntryKind({ loading: false, user: null, roles: [], pathname: "/" })).toBe(
+      "signin",
+    );
+    expect(
+      supportChatEntryKind({ loading: false, user: unverified, roles: [], pathname: "/contact" }),
+    ).toBe("signin");
+    expect(
+      supportChatEntryKind({ loading: false, user: verified, roles: ["staff"], pathname: "/" }),
+    ).toBe("staff");
+    expect(
+      supportChatEntryKind({
+        loading: false,
+        user: verified,
+        roles: ["admin"],
+        pathname: "/admin",
+      }),
+    ).toBe("hidden");
+    expect(supportChatEntryKind({ loading: false, user: null, roles: [], pathname: "/auth" })).toBe(
+      "hidden",
+    );
+    expect(supportChatEntryKind({ loading: true, user: null, roles: [], pathname: "/" })).toBe(
+      "hidden",
+    );
+  });
+
+  it("returns signed-in visitors to Contact and opens the same chat", () => {
+    expect(SUPPORT_CHAT_RETURN_PATH).toBe("/contact?support=open");
+    const entry = readFileSync("src/components/SupportChatEntry.tsx", "utf8");
+    const contact = readFileSync("src/routes/contact.tsx", "utf8");
+    const root = readFileSync("src/routes/__root.tsx", "utf8");
+    const widget = readFileSync("src/components/SupportChatWidget.tsx", "utf8");
+    expect(contact).toContain('<SupportChatEntry variant="contact" />');
+    expect(root).toContain("<SupportChatEntry />");
+    expect(entry).toContain("requestSupportChatOpen");
+    expect(entry).toContain('to="/admin/support"');
+    expect(widget).toContain("SUPPORT_CHAT_OPEN_EVENT");
+    expect(widget).toContain('params.get("support") === "open"');
+    expect(widget).not.toContain('className="hidden sm:inline">{copy("title")}');
+    expect(SUPPORT_CHAT_OPEN_EVENT).toBe("siwa:open-support-chat");
+  });
+
+  it("labels the entry in Arabic and English", () => {
+    expect(supportChatCopy("ar", "signInToChat")).toContain("افتح الشات");
+    expect(supportChatCopy("en", "signInToChat")).toContain("open the chat");
+    expect(supportChatCopy("ar", "entryHint")).toContain("هيرد عليك");
   });
 });

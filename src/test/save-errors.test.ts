@@ -164,3 +164,27 @@ describe("dashboard save surfaces", () => {
     expect(adminUi).toContain("<FieldError id={errorId} message={error} />");
   });
 });
+
+describe("exact conflict causes", () => {
+  it("never calls an unknown 409 a database constraint", () => {
+    const info = saveErrorInfo({ code: "some_new_conflict", status: 409 }, "ar");
+    expect(info.message).not.toContain("بيكسر قاعدة");
+    expect(info.message).toContain("some_new_conflict");
+  });
+
+  it("names Google reauth and discount-window causes exactly", () => {
+    expect(
+      saveErrorInfo({ code: "google_account_not_linked", status: 409 }, "ar").message,
+    ).not.toContain("بيكسر قاعدة");
+    const discount = saveErrorInfo(
+      {
+        code: "invalid_discount_window",
+        status: 409,
+        fields: [{ path: "discountPercent", code: "invalid" }],
+      },
+      "ar",
+    );
+    expect(discount.message).not.toContain("بيكسر قاعدة");
+    expect(discount.fieldErrors["discountPercent"]).toBeTruthy();
+  });
+});

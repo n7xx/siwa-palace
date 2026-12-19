@@ -224,7 +224,7 @@ function DepositBalanceRow({
   };
 
   return (
-    <li className="grid gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(420px,560px)] xl:items-center">
+    <li className="grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(440px,540px)] xl:items-start">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
           <Initials name={reservation.guest.name} />
@@ -268,21 +268,25 @@ function DepositBalanceRow({
             {reservation.roomLabels?.length ? ` · ${reservation.roomLabels.join(", ")}` : ""}
           </span>
         </div>
-        <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
-          <div>
-            <dt className="text-xs text-muted-foreground">{bc("adm.res.total")}</dt>
+        <dl className="mt-4 grid grid-cols-1 gap-2 text-sm min-[420px]:grid-cols-3">
+          <div className="rounded-xl bg-muted/35 px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-muted-foreground">
+              {bc("adm.res.total")}
+            </dt>
             <dd className="mt-1 font-semibold tabular-nums">
               {formatMinor(reservation.price.totalMinor, lang)}
             </dd>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{bc("adm.dep.collected")}</dt>
+          <div className="rounded-xl bg-muted/35 px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-muted-foreground">
+              {bc("adm.dep.collected")}
+            </dt>
             <dd className="mt-1 font-semibold tabular-nums text-primary">
               {formatMinor(paidMinor, lang)}
             </dd>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{bc("adm.dep.remaining")}</dt>
+          <div className="rounded-xl border border-copper/30 bg-copper/10 px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-copper">{bc("adm.dep.remaining")}</dt>
             <dd className="mt-1 font-semibold tabular-nums text-copper">
               {formatMinor(remainingMinor, lang)}
             </dd>
@@ -291,9 +295,9 @@ function DepositBalanceRow({
       </div>
       <form
         onSubmit={(event) => void collect(event)}
-        className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-[minmax(120px,1fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto] sm:items-end"
+        className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
       >
-        <label className="text-sm">
+        <label className="text-xs font-semibold text-muted-foreground">
           {dc("amount")} (USD)
           <input
             type="number"
@@ -304,17 +308,23 @@ function DepositBalanceRow({
             required
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            className={inputCls + " mt-1"}
+            className={
+              inputCls +
+              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium tabular-nums shadow-sm sm:text-sm"
+            }
           />
         </label>
-        <label className="text-sm">
+        <label className="text-xs font-semibold text-muted-foreground">
           {dc("method")}
           <select
             value={method}
             onChange={(event) =>
               setMethod(event.target.value as Exclude<PaymentMethod, "online_gateway">)
             }
-            className={inputCls + " mt-1"}
+            className={
+              inputCls +
+              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium shadow-sm sm:text-sm"
+            }
           >
             {PAYMENT_METHODS.map((item) => (
               <option key={item} value={item}>
@@ -323,16 +333,22 @@ function DepositBalanceRow({
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
           {dc("note")}
           <input
             value={note}
             maxLength={500}
             onChange={(event) => setNote(event.target.value)}
-            className={inputCls + " mt-1"}
+            className={
+              inputCls + " mt-1.5 min-h-11 bg-background px-3 text-base shadow-sm sm:text-sm"
+            }
           />
         </label>
-        <Button type="submit" disabled={busy} className="min-h-10">
+        <Button
+          type="submit"
+          disabled={busy}
+          className="min-h-11 w-full text-sm font-semibold sm:col-span-2"
+        >
           <Wallet />
           {bc(busy ? "adm.dep.collecting" : "adm.dep.collect")}
         </Button>

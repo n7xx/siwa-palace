@@ -654,6 +654,27 @@ function pgErrorStatus(
   if (constraint === "room_allocation_no_overlap") {
     return { status: 409, code: "inventory_block_overlap" };
   }
+  if (constraint === "room_categories_discount_window") {
+    return {
+      status: 409,
+      code: "invalid_discount_window",
+      fields: fieldDetail("discountPercent", "invalid"),
+    };
+  }
+  if (constraint === "inventory_blocks_scope_shape") {
+    return {
+      status: 409,
+      code: "invalid_closure_scope",
+      fields: fieldDetail("scope", "invalid"),
+    };
+  }
+  if (constraint === "room_categories_deposit_percent_range") {
+    return {
+      status: 409,
+      code: "invalid_deposit_percent",
+      fields: fieldDetail("depositPercent", "invalid"),
+    };
+  }
   if (code === "23514" || code === "23P01") return { status: 409, code: "conflict_constraint" };
   if (code === "22P02") return { status: 400, code: "invalid_id" };
   if (/invalid_seasons|overlapping_seasons/.test(message)) {
