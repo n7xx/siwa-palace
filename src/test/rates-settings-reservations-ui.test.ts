@@ -22,7 +22,8 @@ describe("rates settings reservations RTL UI", () => {
     expect(ui).not.toContain("flex gap-1 overflow-x-auto");
     expect(ui).toContain("formatNumber(lang, o.count)");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(reservations).toContain("min-w-[980px] table-fixed");
+    expect(reservations).not.toContain("min-w-[980px]");
+    expect(reservations).toContain("reservation-row group");
     expect(reservations).toContain('dir="ltr" className="font-mono tabular-nums"');
     expect(reservations).toContain("rtl:rotate-180");
   });
