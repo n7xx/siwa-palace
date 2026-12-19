@@ -572,7 +572,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           </Button>
         </div>
         <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
-{c("footer.imagery")}{" "}
+          {c("footer.imagery")}{" "}
           <Link
             to="/image-sources"
             className="font-medium text-footer-accent underline-offset-4 hover:underline"
