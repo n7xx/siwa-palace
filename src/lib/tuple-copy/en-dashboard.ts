@@ -189,6 +189,11 @@ export const dashboardData = {
   usernameLogin: "Username + password",
   emailLogin: "Email + password",
   temporaryPassword: "Temporary password",
+  temporaryPasswordHint:
+    "12 to 128 characters, with at least two of: lowercase, uppercase, numbers, symbols. Not a common password and not the username or email.",
+  passwordStrengthWeak: "Weak",
+  passwordStrengthFair: "Fair",
+  passwordStrengthStrong: "Strong",
   mustChangePassword: "Require a new password at first sign-in",
   createUser: "Create user",
   userCreated: "Team user created.",
