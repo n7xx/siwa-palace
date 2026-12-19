@@ -301,8 +301,7 @@ export const siteData = {
   "prac.packBody":
     "Protezione solare, scarpe comode, costume per sorgenti e laghi salati e contanti: le carte sono poco accettate.",
   "stay.title": "Camere",
-  "stay.lead":
-    "Camere, prezzi e disponibilità dell'hotel.",
+  "stay.lead": "Camere, prezzi e disponibilità dell'hotel.",
   "stay.roomsTitle": "Camere",
   "stay.howTitle": "Come prenotare",
   "stay.how1": "Scegli date, ospiti ed eventuali preferenze.",

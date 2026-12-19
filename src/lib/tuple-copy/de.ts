@@ -302,8 +302,7 @@ export const siteData = {
   "prac.packBody":
     "Sonnenschutz, bequeme Schuhe, Badesachen für Quellen und Salzseen sowie Bargeld — Kartenzahlung ist begrenzt.",
   "stay.title": "Zimmer",
-  "stay.lead":
-    "Zimmer, Preise und Verfügbarkeit des Hotels.",
+  "stay.lead": "Zimmer, Preise und Verfügbarkeit des Hotels.",
   "stay.roomsTitle": "Zimmer",
   "stay.howTitle": "So funktioniert die Buchung",
   "stay.how1": "Wählen Sie Daten, Gästezahl und Zimmerwunsch.",

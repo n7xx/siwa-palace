@@ -304,8 +304,7 @@ export const siteData = {
   "prac.packBody":
     "Protection solaire, chaussures confortables, maillot pour sources et lacs salés, et des espèces — la carte est peu acceptée.",
   "stay.title": "Chambres",
-  "stay.lead":
-    "Chambres, prix et disponibilités de l'hôtel.",
+  "stay.lead": "Chambres, prix et disponibilités de l'hôtel.",
   "stay.roomsTitle": "Chambres",
   "stay.howTitle": "Comment réserver",
   "stay.how1": "Choisissez dates, voyageurs et préférences de chambre.",

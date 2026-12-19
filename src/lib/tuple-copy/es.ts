@@ -303,8 +303,7 @@ export const siteData = {
   "prac.packBody":
     "Protección solar, calzado cómodo, bañador para manantiales y lagos salados y efectivo: el pago con tarjeta es limitado.",
   "stay.title": "Habitaciones",
-  "stay.lead":
-    "Habitaciones, precios y disponibilidad del hotel.",
+  "stay.lead": "Habitaciones, precios y disponibilidad del hotel.",
   "stay.roomsTitle": "Habitaciones",
   "stay.howTitle": "Cómo reservar",
   "stay.how1": "Elige fechas, huéspedes y preferencias de habitación.",
