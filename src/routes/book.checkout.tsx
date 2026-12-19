@@ -36,6 +36,7 @@ import {
   stayFingerprint,
 } from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
+import { DiscountBadge } from "@/components/DiscountBadge";
 
 interface CheckoutSearch {
   categoryId?: string;
@@ -643,20 +644,55 @@ function CheckoutPage() {
                 </dd>
               </div>
             </dl>
+            <DiscountBadge category={cat} className="mt-4" />
+            {(price.discountMinor ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">{bc("bk.discount.applies")}</p>
+            )}
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
                 {bc("bk.review.nightly")}
               </p>
               <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                 {price.nightly.map((n) => (
-                  <li key={formatDate(n.date, lang)} className="flex justify-between">
+                  <li key={formatDate(n.date, lang)} className="flex justify-between gap-3">
                     <span>{formatDate(n.date, lang)}</span>
-                    <span>{displayPrice(n.rateMinor * rooms)}</span>
+                    <span className="inline-flex items-baseline gap-2">
+                      {n.originalRateMinor !== undefined && (
+                        <s className="text-muted-foreground/70">
+                          {displayPrice(n.originalRateMinor * rooms)}
+                        </s>
+                      )}
+                      <span
+                        className={
+                          n.originalRateMinor !== undefined
+                            ? "font-semibold text-copper"
+                            : undefined
+                        }
+                      >
+                        {displayPrice(n.rateMinor * rooms)}
+                      </span>
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
             <dl className="mt-4 space-y-1.5 border-t border-border pt-4 text-sm">
+              {(price.discountMinor ?? 0) > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">{bc("bk.discount.original")}</dt>
+                    <dd>
+                      <s>{displayPrice(price.originalSubtotalMinor ?? 0)}</s>
+                    </dd>
+                  </div>
+                  <div className="flex justify-between font-medium text-copper">
+                    <dt>
+                      {price.discountPercent}% {bc("bk.discount.off")}
+                    </dt>
+                    <dd>-{displayPrice(price.discountMinor ?? 0)}</dd>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">{bc("bk.review.subtotal")}</dt>
                 <dd>{displayPrice(price.subtotalMinor)}</dd>

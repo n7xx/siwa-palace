@@ -1,6 +1,8 @@
 import type {
   BookingData,
   Hold,
+  InventoryBlock,
+  PhysicalRoom,
   ISODate,
   PriceBreakdown,
   RatePlan,
@@ -104,6 +106,61 @@ export function nightlyRateFor(ratePlan: RatePlan, date: ISODate): number {
   return season ? season.nightlyRateMinor : ratePlan.nightlyRateMinor;
 }
 
+/**
+ * Category discount for one night: the percent applies only when the
+ * night's own date lies inside the exact inclusive window
+ * [discountStartDate, discountEndDate]. Zero outside it.
+ */
+export function discountPercentForNight(category: RoomCategory, date: ISODate): number {
+  const percent = category.discountPercent ?? 0;
+  if (
+    percent <= 0 ||
+    percent > 100 ||
+    !category.discountStartDate ||
+    !category.discountEndDate ||
+    category.discountEndDate < category.discountStartDate
+  )
+    return 0;
+  return category.discountStartDate <= date && date <= category.discountEndDate ? percent : 0;
+}
+
+export function discountedRateMinor(originalRateMinor: number, percent: number): number {
+  return Math.round((originalRateMinor * (100 - percent)) / 100);
+}
+
+/**
+ * The discount to advertise on the website: configured and not yet ended
+ * (today is Cairo business date). Null when there is nothing truthful to
+ * show, so a finished discount never keeps a badge.
+ */
+export function advertisedDiscount(
+  category: RoomCategory,
+  today: ISODate = todayISO(),
+): { percent: number; start: ISODate; end: ISODate } | null {
+  const percent = category.discountPercent ?? 0;
+  if (
+    percent <= 0 ||
+    percent > 100 ||
+    !category.discountStartDate ||
+    !category.discountEndDate ||
+    category.discountEndDate < category.discountStartDate ||
+    category.discountEndDate < today
+  )
+    return null;
+  return { percent, start: category.discountStartDate, end: category.discountEndDate };
+}
+
+/** Does a manual closure cover this physical room? */
+export function closureCoversRoom(
+  block: InventoryBlock,
+  room: Pick<PhysicalRoom, "id" | "categoryId">,
+): boolean {
+  const scope = block.scope ?? "room";
+  if (scope === "all") return true;
+  if (scope === "category") return block.categoryId === room.categoryId;
+  return block.roomId === room.id;
+}
+
 /** Statuses that block inventory. */
 export const BLOCKING_STATUSES: ReservationStatus[] = ["pending", "awaiting_payment", "confirmed"];
 
@@ -141,7 +198,7 @@ export function availableRooms(
   return rooms
     .filter((room) => {
       const blockedByBlock = data.blocks.some(
-        (b) => b.roomId === room.id && rangesOverlap(b.start, b.end, checkIn, checkOut),
+        (b) => closureCoversRoom(b, room) && rangesOverlap(b.start, b.end, checkIn, checkOut),
       );
       if (blockedByBlock) return false;
       const blockedByReservation = data.reservations.some(
@@ -191,14 +248,16 @@ export function categoryAvailability(
       )
       .reduce((s, h) => s + h.rooms, 0);
     const blockedRooms = new Set(
-      data.blocks
+      data.rooms
         .filter(
-          (b) =>
-            data.rooms.some(
-              (r) => r.id === b.roomId && r.categoryId === categoryId && isSellableRoom(r),
-            ) && rangesOverlap(b.start, b.end, night, next),
+          (r) =>
+            r.categoryId === categoryId &&
+            isSellableRoom(r) &&
+            data.blocks.some(
+              (b) => closureCoversRoom(b, r) && rangesOverlap(b.start, b.end, night, next),
+            ),
         )
-        .map((b) => b.roomId),
+        .map((r) => r.id),
     );
     // An assigned reservation and a maintenance block on the same room consume one room, not two.
     const overlapCount = new Set(
@@ -425,6 +484,14 @@ export function quote(input: QuoteInput): QuoteResult {
       (!Number.isFinite(category.depositPercent) ||
         category.depositPercent < 0 ||
         category.depositPercent > 100)) ||
+    (category.discountPercent !== undefined &&
+      (!Number.isFinite(category.discountPercent) ||
+        category.discountPercent < 0 ||
+        category.discountPercent > 100 ||
+        (category.discountPercent > 0 &&
+          (!category.discountStartDate ||
+            !category.discountEndDate ||
+            category.discountEndDate < category.discountStartDate)))) ||
     ((ratePlan.payment === "deposit" || input.paymentChoice === "deposit") &&
       (!Number.isFinite(effectiveDepositPercent(category, ratePlan)) ||
         effectiveDepositPercent(category, ratePlan) <= 0 ||
@@ -432,13 +499,31 @@ export function quote(input: QuoteInput): QuoteResult {
   )
     return { ok: false, error: "invalid_rate" };
 
-  const nightly = eachNight(checkIn, checkOut).map((date) => ({
-    date,
-    rateMinor: nightlyRateFor(ratePlan, date),
-  }));
-  if (!nightly.every((n) => Number.isSafeInteger(n.rateMinor) && n.rateMinor > 0))
+  const nightly = eachNight(checkIn, checkOut).map((date) => {
+    const originalRateMinor = nightlyRateFor(ratePlan, date);
+    const percent = discountPercentForNight(category, date);
+    return percent > 0
+      ? {
+          date,
+          rateMinor: discountedRateMinor(originalRateMinor, percent),
+          originalRateMinor,
+          discountPercent: percent,
+        }
+      : { date, rateMinor: originalRateMinor };
+  });
+  if (
+    !nightly.every(
+      (n) =>
+        Number.isSafeInteger(n.rateMinor) &&
+        n.rateMinor >= 0 &&
+        (n.originalRateMinor ?? n.rateMinor) > 0,
+    )
+  )
     return { ok: false, error: "invalid_rate" };
+  const originalSubtotalMinor =
+    nightly.reduce((s, n) => s + (n.originalRateMinor ?? n.rateMinor), 0) * rooms;
   const subtotalMinor = nightly.reduce((s, n) => s + n.rateMinor, 0) * rooms;
+  const discountMinor = originalSubtotalMinor - subtotalMinor;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * rooms;
   const totalMinor = subtotalMinor + taxMinor + feesMinor;
@@ -463,6 +548,15 @@ export function quote(input: QuoteInput): QuoteResult {
     price: {
       currency: "USD",
       nightly,
+      ...(discountMinor > 0
+        ? {
+            originalSubtotalMinor,
+            discountMinor,
+            discountPercent: category.discountPercent ?? 0,
+            discountStartDate: category.discountStartDate as ISODate,
+            discountEndDate: category.discountEndDate as ISODate,
+          }
+        : {}),
       subtotalMinor,
       taxPercent,
       taxMinor,
@@ -557,7 +651,7 @@ export function closedUntil(
     let free = today;
     for (let guard = 0; guard < 1000; guard++) {
       const covering = data.blocks.find(
-        (b) => b.roomId === room.id && b.start <= free && b.end > free,
+        (b) => closureCoversRoom(b, room) && b.start <= free && b.end > free,
       );
       if (!covering) break;
       free = covering.end;

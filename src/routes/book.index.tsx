@@ -25,6 +25,7 @@ import {
 } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { RoomPhotoLink } from "@/components/RoomPhotoLink";
+import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { useCopy } from "@/lib/site-copy";
@@ -552,6 +553,7 @@ function BookPage() {
                               <h3 className="font-display text-2xl lg:text-3xl">
                                 {pick(cat.name, lang)}
                               </h3>
+                              <DiscountBadge category={cat} />
                               {cat.sample && (
                                 <span className="rounded-md border border-primary/20 bg-secondary/45 px-2 py-1 text-[10px] font-medium uppercase text-primary">
                                   {bc("bk.results.sample")}
@@ -584,6 +586,16 @@ function BookPage() {
                                   {price(Math.round(cheapest.price.totalMinor / nights))}{" "}
                                   {bc("bk.results.perNight")}
                                 </p>
+                                {(cheapest.price.discountMinor ?? 0) > 0 && (
+                                  <p className="mt-2 text-sm text-muted-foreground">
+                                    {bc("bk.discount.original")}{" "}
+                                    <s>{price(cheapest.price.originalSubtotalMinor ?? 0)}</s>{" "}
+                                    <span className="font-semibold text-copper">
+                                      {bc("bk.discount.youSave")}{" "}
+                                      {price(cheapest.price.discountMinor ?? 0)}
+                                    </span>
+                                  </p>
+                                )}
                                 <p className="mt-2 font-display text-3xl">
                                   {price(cheapest.price.totalMinor)}
                                 </p>

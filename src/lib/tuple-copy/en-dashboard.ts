@@ -311,7 +311,7 @@ export const dashboardData = {
   saveErrorConstraint:
     "this change breaks a data rule, such as dates, amounts, or linked records. Check the highlighted values and linked records, then retry.",
   saveErrorInventoryOverlap:
-    "these closed dates overlap an existing block for the same room. Change the dates or delete the existing block first.",
+    "these closed dates overlap an existing closure covering the same rooms, or a guest hold. Change the dates or delete the existing closure first.",
   saveErrorInvalidSeasons:
     "a seasonal price has invalid or overlapping dates, or a zero price. Give every season a start before its end, no overlaps, and a price above zero.",
   saveErrorRateRequired:
@@ -520,6 +520,40 @@ export const dashboardData = {
   activate: "Activate",
   deactivate: "Deactivate",
   deleteBlock: "Delete closed dates",
+  discountPercent: "Discount % (0 = no discount)",
+  discountStart: "Discount starts (first discounted night)",
+  discountEnd: "Discount ends (last discounted night)",
+  discountHint:
+    "The discount applies only to nights from the start date through the end date, inclusive. Set 0% to remove it.",
+  closureScope: "Close",
+  closureRoom: "One room",
+  closureCategory: "Whole room type",
+  closureAll: "All rooms",
+  reopenDate: "Reopens on",
+  closedFrom: "Closed from",
+  deleteRoom: "Delete room",
+  deleteCategory: "Delete room type",
+  deleteRoomConfirm: "Delete this physical room permanently? Its closed dates are removed too.",
+  deleteCategoryConfirm:
+    "Delete this room type permanently? This only works when it has no physical rooms.",
+  saveFieldDiscountPercent: "Discount %",
+  saveFieldDiscountStart: "Discount start date",
+  saveFieldDiscountEnd: "Discount end date",
+  saveFieldScope: "Closure scope",
+  saveErrorDiscountWindow:
+    "a discount above 0% needs a start date on or before its end date; 0% removes the discount and its dates.",
+  saveErrorCategoryHasRooms:
+    "this room type still has physical rooms. Delete or move those rooms first, then delete the room type.",
+  saveErrorCategoryHasBookings:
+    "this room type has bookings or holds, so it cannot be deleted. Deactivate it instead.",
+  saveErrorCategoryHasRatePlans:
+    "this room type still has rate plans. Delete its rate plans first.",
+  saveErrorRoomHasActiveBookings:
+    "this room has an active booking or hold, so it cannot be deleted yet.",
+  saveErrorRoomHasHistory:
+    "this room has booking history, so it cannot be deleted. Deactivate it instead.",
+  saveErrorClosureTarget:
+    "the room or room type chosen for this closure no longer exists. Choose another one.",
   showItem: "Show item",
   hideItem: "Hide item",
   saveErrorBaseRate: "prices and payments are USD only.",

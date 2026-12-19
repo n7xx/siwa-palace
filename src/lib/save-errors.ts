@@ -74,6 +74,10 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   cancellationPolicy: "saveFieldCancellation",
   payment: "saveFieldPayment",
   depositPercent: "saveFieldDepositPercent",
+  discountPercent: "saveFieldDiscountPercent",
+  discountStartDate: "saveFieldDiscountStart",
+  discountEndDate: "saveFieldDiscountEnd",
+  scope: "saveFieldScope",
   minNights: "saveFieldMinNights",
   maxNights: "saveFieldMaxNights",
   seasonalRates: "saveFieldSeasonalRates",
@@ -213,6 +217,12 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
   if (root === "taxPercent" || root === "depositPercent") {
     return cause(lang, "saveErrorPercentRange");
   }
+  if (topCode === "closure_room_not_found" || topCode === "closure_category_not_found") {
+    return cause(lang, "saveErrorClosureTarget");
+  }
+  if (root === "discountPercent" || root === "discountStartDate" || root === "discountEndDate") {
+    return cause(lang, "saveErrorDiscountWindow");
+  }
   if (root === "holdMinutes") return cause(lang, "saveErrorHoldRange");
   if (root === "checkInTime" || root === "checkOutTime") return cause(lang, "saveErrorTimeInvalid");
   if (root === "maxOccupancy" || root === "capacity") return cause(lang, "saveErrorOccupancyRange");
@@ -272,6 +282,13 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   conflict_reference: "saveErrorReference",
   conflict_constraint: "saveErrorConstraint",
   inventory_block_overlap: "saveErrorInventoryOverlap",
+  category_has_rooms: "saveErrorCategoryHasRooms",
+  category_has_bookings: "saveErrorCategoryHasBookings",
+  category_has_rate_plans: "saveErrorCategoryHasRatePlans",
+  room_has_active_bookings: "saveErrorRoomHasActiveBookings",
+  room_has_booking_history: "saveErrorRoomHasHistory",
+  closure_room_not_found: "saveErrorClosureTarget",
+  closure_category_not_found: "saveErrorClosureTarget",
   invalid_seasons: "saveErrorInvalidSeasons",
   rate_required: "saveErrorRateRequired",
   deposit_required: "saveErrorDepositRequired",

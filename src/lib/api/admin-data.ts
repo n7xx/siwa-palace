@@ -100,6 +100,11 @@ export const mapApiCategory = (row: Row): RoomCategory => ({
   amenities: strArray(row, "amenities"),
   photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
   depositPercent: num(row, "deposit_percent"),
+  discountPercent: num(row, "discount_percent"),
+  discountStartDate:
+    typeof row["discount_start_date"] === "string" ? row["discount_start_date"].slice(0, 10) : null,
+  discountEndDate:
+    typeof row["discount_end_date"] === "string" ? row["discount_end_date"].slice(0, 10) : null,
   active: row["active"] !== false,
 });
 
@@ -136,7 +141,10 @@ export const mapApiRate = (row: Row): RatePlan => ({
 
 export const mapApiBlock = (row: Row): InventoryBlock => ({
   id: str(row, "id"),
-  roomId: str(row, "room_id"),
+  scope: row["scope"] === "category" || row["scope"] === "all" ? row["scope"] : "room",
+  roomId: typeof row["room_id"] === "string" && row["room_id"] ? row["room_id"] : null,
+  categoryId:
+    typeof row["category_id"] === "string" && row["category_id"] ? row["category_id"] : null,
   start: str(row, "start_date").slice(0, 10),
   end: str(row, "end_date").slice(0, 10),
   reason: str(row, "reason"),
@@ -239,6 +247,9 @@ const categoryBody = (c: RoomCategory, sortOrder: number): Row => ({
   // Category photos must be https or storage:// refs (backend mediaRef).
   photos: c.photos.filter((url) => url.startsWith("https://") || url.startsWith("storage://")),
   depositPercent: c.depositPercent ?? 0,
+  discountPercent: c.discountPercent ?? 0,
+  discountStartDate: (c.discountPercent ?? 0) > 0 ? (c.discountStartDate ?? null) : null,
+  discountEndDate: (c.discountPercent ?? 0) > 0 ? (c.discountEndDate ?? null) : null,
   active: c.active,
   sortOrder,
 });
@@ -262,7 +273,9 @@ const rateBody = (p: RatePlan): Row => ({
   active: p.active,
 });
 const blockBody = (b: InventoryBlock): Row => ({
-  roomId: b.roomId,
+  scope: b.scope ?? "room",
+  roomId: (b.scope ?? "room") === "room" ? b.roomId : null,
+  categoryId: b.scope === "category" ? (b.categoryId ?? null) : null,
   startDate: b.start,
   endDate: b.end,
   reason: b.reason,
@@ -359,14 +372,23 @@ export async function persistApiBookingDiff(
   await createAll(
     "inventory-blocks",
     blocks.added,
-    (b) => blockBody({ ...b, roomId: remapped(b.roomId) }),
+    (b) =>
+      blockBody({
+        ...b,
+        roomId: b.roomId ? remapped(b.roomId) : null,
+        categoryId: b.categoryId ? remapped(b.categoryId) : null,
+      }),
     remap,
   );
   for (const b of blocks.changed) {
     await apiPatchResource(
       "inventory-blocks",
       b.id,
-      blockBody({ ...b, roomId: remapped(b.roomId) }),
+      blockBody({
+        ...b,
+        roomId: b.roomId ? remapped(b.roomId) : null,
+        categoryId: b.categoryId ? remapped(b.categoryId) : null,
+      }),
     );
   }
   for (const b of blocks.removed) await apiDeleteResource("inventory-blocks", b.id);

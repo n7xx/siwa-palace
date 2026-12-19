@@ -12,6 +12,7 @@ import {
   CalendarOff,
   DoorOpen,
   Users,
+  Trash2,
 } from "lucide-react";
 import { Badge, EmptyState, PageHeader, Panel, StatCard } from "@/components/admin/DashboardUI";
 import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
@@ -25,7 +26,7 @@ import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
-import { isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
+import { closureCoversRoom, isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import type { InventoryBlock, PhysicalRoom, RoomCategory } from "@/lib/booking/types";
@@ -85,6 +86,8 @@ function InventoryPage() {
   const [editRoom, setEditRoom] = useState<PhysicalRoom | null>(null);
   const [editBlock, setEditBlock] = useState<InventoryBlock | null>(null);
   const [pendingDeleteBlock, setPendingDeleteBlock] = useState<InventoryBlock | null>(null);
+  const [pendingDeleteRoom, setPendingDeleteRoom] = useState<PhysicalRoom | null>(null);
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<RoomCategory | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const { msg, show } = useToast();
@@ -175,10 +178,33 @@ function InventoryPage() {
     if (r?.ok) setEditRoom(null);
     return r;
   };
+  const closureLabel = (b: InventoryBlock) =>
+    b.scope === "all"
+      ? dc("closureAll")
+      : b.scope === "category"
+        ? `${dc("closureCategory")}: ${
+            importedText(
+              data.categories.find((x) => x.id === b.categoryId)?.name ?? { en: "" },
+              lang,
+            ) || b.categoryId
+          }`
+        : `${dc("closureRoom")}: ${data.rooms.find((x) => x.id === b.roomId)?.label ?? b.roomId}`;
   const saveBlock = async (b: InventoryBlock, modal = false) => {
     const r = finish(
       await guarded(async () => {
-        if (data.blocks.some((x) => x.roomId === b.roomId && x.start < b.end && b.start < x.end)) {
+        const covered = (block: InventoryBlock) =>
+          new Set(
+            data.rooms.filter((room) => closureCoversRoom(block, room)).map((room) => room.id),
+          );
+        const nextCovered = covered(b);
+        if (
+          data.blocks.some(
+            (x) =>
+              x.start < b.end &&
+              b.start < x.end &&
+              [...covered(x)].some((roomId) => nextCovered.has(roomId)),
+          )
+        ) {
           const error = clientSaveError(
             lang,
             "inventory_block_overlap",
@@ -195,6 +221,46 @@ function InventoryPage() {
     if (r?.ok) setEditBlock(null);
     return r;
   };
+  const deleteRoom = async (room: PhysicalRoom) => {
+    const r = finish(
+      await guarded(() =>
+        update((d) => ({
+          ...d,
+          rooms: d.rooms.filter((x) => x.id !== room.id),
+          blocks: d.blocks.filter((x) => x.roomId !== room.id),
+        })),
+      ),
+      "inventory-room-delete",
+    );
+    if (r?.ok) setPendingDeleteRoom(null);
+  };
+  const tryDeleteCategory = (c: RoomCategory) => {
+    if (data.rooms.some((room) => room.categoryId === c.id)) {
+      const error = clientSaveError(
+        lang,
+        "category_has_rooms",
+        "categoryId",
+        "inventory-category-delete",
+      );
+      showSaveErrorToast(error, lang, { context: "inventory-category-delete" });
+      return;
+    }
+    setPendingDeleteCategory(c);
+  };
+  const deleteCategory = async (c: RoomCategory) => {
+    const r = finish(
+      await guarded(() =>
+        update((d) => ({
+          ...d,
+          categories: d.categories.filter((x) => x.id !== c.id),
+          ratePlans: d.ratePlans.filter((x) => x.categoryId !== c.id),
+          blocks: d.blocks.filter((x) => !(x.scope === "category" && x.categoryId === c.id)),
+        })),
+      ),
+      "inventory-category-delete",
+    );
+    if (r?.ok) setPendingDeleteCategory(null);
+  };
   const deleteBlock = async (b: InventoryBlock) => {
     const r = finish(
       await guarded(() => update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }))),
@@ -206,9 +272,9 @@ function InventoryPage() {
   const today = todayISO();
   const inService = data.rooms.filter(isSellableRoom).length;
   const outOfService = data.rooms.filter((r) => r.active && !isSellableRoom(r)).length;
-  const closedToday = new Set(
-    data.blocks.filter((b) => b.start <= today && b.end > today).map((b) => b.roomId),
-  ).size;
+  const closedToday = data.rooms.filter((room) =>
+    data.blocks.some((b) => b.start <= today && b.end > today && closureCoversRoom(b, room)),
+  ).length;
   const fmt = (d: string) => formatDate(d, lang);
   const sortedBlocks = [...data.blocks].sort((a, b) => a.start.localeCompare(b.start));
 
@@ -336,11 +402,27 @@ function InventoryPage() {
                           <Circle size={16} />
                         )}
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
+                        aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
+                        disabled={busy}
+                        onClick={() => tryDeleteCategory(c)}
+                      >
+                        <Trash2 size={16} />
+                      </Button>
                     </div>
                   </div>
+                  {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
+                    <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
+                      {c.discountPercent}% · {fmt(c.discountStartDate)} → {fmt(c.discountEndDate)}
+                    </p>
+                  )}
                   <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                     {listedRoom(c.id)
-                      ? `${l(listedRoom(c.id)?.beds === 2 ? "twoBeds" : "threeBeds")} · ${l("roomNote")}`
+                      ? `${l(listedRoom(c.id)?.beds === 1 ? "oneBed" : listedRoom(c.id)?.beds === 2 ? "twoBeds" : "threeBeds")} · ${l("roomNote")}`
                       : [ownerLabel(lang, c.beds), ...c.amenities.map((a) => ownerLabel(lang, a))]
                           .filter(Boolean)
                           .join(" · ")}
@@ -401,7 +483,7 @@ function InventoryPage() {
                 {data.rooms.map((r) => {
                   const c = data.categories.find((x) => x.id === r.categoryId);
                   const closed = data.blocks.find(
-                    (b) => b.roomId === r.id && b.start <= today && b.end > today,
+                    (b) => closureCoversRoom(b, r) && b.start <= today && b.end > today,
                   );
                   const st = r.status ?? "in_service";
                   return (
@@ -453,6 +535,17 @@ function InventoryPage() {
                             <Circle size={16} />
                           )}
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          title={`${dc("deleteRoom")}: ${r.label}`}
+                          aria-label={`${dc("deleteRoom")}: ${r.label}`}
+                          disabled={busy}
+                          onClick={() => setPendingDeleteRoom(r)}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -471,11 +564,12 @@ function InventoryPage() {
           <Button
             size="sm"
             variant="outline"
-            disabled={data.rooms.length === 0}
             onClick={() =>
               setEditBlock({
                 id: makeId("block"),
-                roomId: data.rooms[0]?.id ?? "",
+                scope: data.rooms.length ? "room" : "all",
+                roomId: data.rooms[0]?.id ?? null,
+                categoryId: null,
                 start: "",
                 end: "",
                 reason: "",
@@ -504,7 +598,8 @@ function InventoryPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">
-                      {r?.label ?? b.roomId} · {fmt(b.start)} → {fmt(b.end)}
+                      {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
+                      {fmt(b.end)}
                     </p>
                     {b.reason && (
                       <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
@@ -515,7 +610,7 @@ function InventoryPage() {
                     variant="ghost"
                     size="icon"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`${dc("deleteBlock")}: ${data.rooms.find((x) => x.id === b.roomId)?.label ?? b.roomId} ${fmt(b.start)} - ${fmt(b.end)}`}
+                    aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
                     disabled={busy}
                     onClick={() => setPendingDeleteBlock(b)}
                   >
@@ -551,10 +646,28 @@ function InventoryPage() {
       )}
       {pendingDeleteBlock && (
         <ConfirmDialog
-          message={`${bc("adm.inv.blocks")} — ${data.rooms.find((x) => x.id === pendingDeleteBlock.roomId)?.label ?? pendingDeleteBlock.roomId} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
+          message={`${bc("adm.inv.blocks")} — ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
           busy={busy}
           onCancel={() => setPendingDeleteBlock(null)}
           onConfirm={() => void deleteBlock(pendingDeleteBlock)}
+        />
+      )}
+      {pendingDeleteRoom && (
+        <ConfirmDialog
+          message={`${dc("deleteRoomConfirm")} ${pendingDeleteRoom.label}`}
+          busy={busy}
+          onCancel={() => setPendingDeleteRoom(null)}
+          onConfirm={() => void deleteRoom(pendingDeleteRoom)}
+        />
+      )}
+      {pendingDeleteCategory && (
+        <ConfirmDialog
+          message={`${dc("deleteCategoryConfirm")} ${
+            importedText(pendingDeleteCategory.name, lang) || pendingDeleteCategory.id
+          }`}
+          busy={busy}
+          onCancel={() => setPendingDeleteCategory(null)}
+          onConfirm={() => void deleteCategory(pendingDeleteCategory)}
         />
       )}
       <Toast message={msg} />
@@ -583,6 +696,7 @@ function CategoryModal({
   const ui = useInterfaceCopy();
   const bc = useBc();
   const o = useOpsCopy();
+  const dc = useDashboardCopy();
   const { lang } = useI18n();
   const [c, setC] = useState(cat);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -600,6 +714,20 @@ function CategoryModal({
         "maxOccupancy"
       ]!;
     }
+    const discountPercent = c.discountPercent ?? 0;
+    if (
+      !Number.isFinite(discountPercent) ||
+      discountPercent < 0 ||
+      discountPercent > 100 ||
+      (discountPercent > 0 &&
+        (!c.discountStartDate || !c.discountEndDate || c.discountEndDate < c.discountStartDate))
+    ) {
+      local["discountPercent"] = clientSaveError(
+        lang,
+        "invalid_body",
+        "discountPercent",
+      ).fieldErrors["discountPercent"]!;
+    }
     if (Object.keys(local).length) {
       setErrors(local);
       return;
@@ -607,7 +735,12 @@ function CategoryModal({
     setSaving(true);
     setErrors({});
     try {
-      const result = await onSave(c);
+      const result = await onSave({
+        ...c,
+        discountPercent,
+        discountStartDate: discountPercent > 0 ? c.discountStartDate : null,
+        discountEndDate: discountPercent > 0 ? c.discountEndDate : null,
+      });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
     } finally {
       setSaving(false);
@@ -664,6 +797,46 @@ function CategoryModal({
             />
             <FieldError id="category-beds-error" message={errors["beds"]} />
           </label>
+        </div>
+        <div className="rounded-xl border border-border bg-card/40 p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="text-sm">
+              {dc("discountPercent")}
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                inputMode="decimal"
+                dir="ltr"
+                className={inputCls}
+                value={c.discountPercent ?? 0}
+                aria-invalid={errors["discountPercent"] ? true : undefined}
+                aria-describedby={errors["discountPercent"] ? "category-discount-error" : undefined}
+                onChange={(e) => setC({ ...c, discountPercent: Number(e.target.value) })}
+              />
+            </label>
+            <label className="text-sm">
+              {dc("discountStart")}
+              <input
+                type="date"
+                className={inputCls}
+                value={c.discountStartDate ?? ""}
+                onChange={(e) => setC({ ...c, discountStartDate: e.target.value || null })}
+              />
+            </label>
+            <label className="text-sm">
+              {dc("discountEnd")}
+              <input
+                type="date"
+                className={inputCls}
+                value={c.discountEndDate ?? ""}
+                onChange={(e) => setC({ ...c, discountEndDate: e.target.value || null })}
+              />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{dc("discountHint")}</p>
+          <FieldError id="category-discount-error" message={errors["discountPercent"]} />
         </div>
         <label className="block text-sm">
           {bc("adm.inv.amenities")}
@@ -842,11 +1015,18 @@ function BlockModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
+  const dc = useDashboardCopy();
+  const scope = b.scope ?? "room";
   const submit = async () => {
     if (saving) return;
     const local: Record<string, string> = {};
-    if (!b.roomId) {
+    if (scope === "room" && !b.roomId) {
       local["roomId"] = clientSaveError(lang, "invalid_body", "roomId").fieldErrors["roomId"]!;
+    }
+    if (scope === "category" && !b.categoryId) {
+      local["categoryId"] = clientSaveError(lang, "invalid_body", "categoryId").fieldErrors[
+        "categoryId"
+      ]!;
     }
     if (!b.start || !b.end || b.end <= b.start) {
       local["endDate"] = clientSaveError(lang, "invalid_body", "endDate").fieldErrors["endDate"]!;
@@ -861,7 +1041,12 @@ function BlockModal({
     setSaving(true);
     setErrors({});
     try {
-      const result = await onSave(b);
+      const result = await onSave({
+        ...b,
+        scope,
+        roomId: scope === "room" ? b.roomId : null,
+        categoryId: scope === "category" ? b.categoryId : null,
+      });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
     } finally {
       setSaving(false);
@@ -871,25 +1056,71 @@ function BlockModal({
     <Modal title={bc("adm.inv.addBlock")} onClose={onClose}>
       <div className="space-y-4">
         <label className="block text-sm">
-          {bc("adm.res.room")}
+          {dc("closureScope")}
           <select
             className={inputCls}
-            value={b.roomId}
-            aria-invalid={errors["roomId"] ? true : undefined}
-            aria-describedby={errors["roomId"] ? "block-room-error" : undefined}
-            onChange={(e) => setB({ ...b, roomId: e.target.value })}
+            value={scope}
+            onChange={(e) => {
+              const next = e.target.value as NonNullable<InventoryBlock["scope"]>;
+              setB({
+                ...b,
+                scope: next,
+                roomId: next === "room" ? (b.roomId ?? data.rooms[0]?.id ?? null) : null,
+                categoryId:
+                  next === "category" ? (b.categoryId ?? data.categories[0]?.id ?? null) : null,
+              });
+            }}
           >
-            {data.rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
+            <option value="room" disabled={data.rooms.length === 0}>
+              {dc("closureRoom")}
+            </option>
+            <option value="category" disabled={data.categories.length === 0}>
+              {dc("closureCategory")}
+            </option>
+            <option value="all">{dc("closureAll")}</option>
           </select>
-          <FieldError id="block-room-error" message={errors["roomId"]} />
         </label>
+        {scope === "room" && (
+          <label className="block text-sm">
+            {bc("adm.res.room")}
+            <select
+              className={inputCls}
+              value={b.roomId ?? ""}
+              aria-invalid={errors["roomId"] ? true : undefined}
+              aria-describedby={errors["roomId"] ? "block-room-error" : undefined}
+              onChange={(e) => setB({ ...b, roomId: e.target.value })}
+            >
+              {data.rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <FieldError id="block-room-error" message={errors["roomId"]} />
+          </label>
+        )}
+        {scope === "category" && (
+          <label className="block text-sm">
+            {bc("adm.inv.category")}
+            <select
+              className={inputCls}
+              value={b.categoryId ?? ""}
+              aria-invalid={errors["categoryId"] ? true : undefined}
+              aria-describedby={errors["categoryId"] ? "block-category-error" : undefined}
+              onChange={(e) => setB({ ...b, categoryId: e.target.value })}
+            >
+              {data.categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {importedText(c.name, lang) || c.id}
+                </option>
+              ))}
+            </select>
+            <FieldError id="block-category-error" message={errors["categoryId"]} />
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            {bc("adm.inv.from")}
+            {dc("closedFrom")}
             <input
               type="date"
               className={inputCls}
@@ -901,7 +1132,7 @@ function BlockModal({
             <FieldError id="block-start-error" message={errors["startDate"]} />
           </label>
           <label className="text-sm">
-            {bc("adm.inv.to")}
+            {dc("reopenDate")}
             <input
               type="date"
               className={inputCls}

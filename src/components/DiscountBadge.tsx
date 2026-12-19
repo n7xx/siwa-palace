@@ -1,0 +1,52 @@
+import { BadgePercent } from "lucide-react";
+import { useBc } from "@/lib/booking/copy";
+import { advertisedDiscount, discountedRateMinor } from "@/lib/booking/engine";
+import type { RoomCategory } from "@/lib/booking/types";
+import { formatDate } from "@/lib/currency";
+import { useI18n } from "@/lib/i18n";
+import { usePriceDisplay } from "@/lib/use-price-display";
+
+/**
+ * Distinctive discount badge for a room category whose discount window has
+ * not ended. Shows the percent, the exact last discounted night, and, when
+ * a nightly rate is known, the original price struck through next to the
+ * discounted price. Renders nothing when no discount is truthful to show.
+ */
+export function DiscountBadge({
+  category,
+  originalNightlyMinor,
+  className = "",
+}: {
+  category: Pick<RoomCategory, "discountPercent" | "discountStartDate" | "discountEndDate">;
+  originalNightlyMinor?: number | undefined;
+  className?: string;
+}) {
+  const bc = useBc();
+  const { lang } = useI18n();
+  const { price } = usePriceDisplay();
+  const discount = advertisedDiscount(category as RoomCategory);
+  if (!discount) return null;
+  const showPrices = originalNightlyMinor !== undefined && originalNightlyMinor > 0;
+  return (
+    <span
+      data-testid="discount-badge"
+      className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-copper px-3 py-1.5 text-xs font-bold text-copper-foreground shadow-sm ${className}`}
+    >
+      <BadgePercent size={15} aria-hidden />
+      <span>
+        {discount.percent}% {bc("bk.discount.off")}
+      </span>
+      <span className="font-medium opacity-90">
+        {bc("bk.discount.until")} {formatDate(discount.end, lang)}
+      </span>
+      {showPrices && (
+        <span className="inline-flex items-baseline gap-1.5">
+          <s className="font-medium opacity-80" aria-label={bc("bk.discount.original")}>
+            {price(originalNightlyMinor)}
+          </s>
+          <span>{price(discountedRateMinor(originalNightlyMinor, discount.percent))}</span>
+        </span>
+      )}
+    </span>
+  );
+}

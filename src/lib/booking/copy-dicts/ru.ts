@@ -151,6 +151,11 @@ export const dict: Record<string, string> = {
   "adm.dep.partialCollected": "Платёж получен. Остаток ещё сохраняется.",
   "adm.dep.search": "Поиск по номеру, гостю или e-mail",
   "bk.rate.roomDeposit": "Депозит за номер",
+  "bk.discount.off": "скидка",
+  "bk.discount.until": "на ночи до",
+  "bk.discount.original": "Исходная цена",
+  "bk.discount.youSave": "Вы экономите",
+  "bk.discount.applies": "Скидка действует только на ночи в периоде скидки.",
   "adm.rates.roomDepositHint":
     "Укажите один процент депозита для каждого номера. Он отображается на сайте и используется при бронировании.",
   "adm.inv.title": "Номера и инвентарь",

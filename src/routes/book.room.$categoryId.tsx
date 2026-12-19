@@ -16,6 +16,7 @@ import { useBc } from "@/lib/booking/copy";
 import { validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { Button } from "@/components/ui/button";
+import { DiscountBadge } from "@/components/DiscountBadge";
 import { useGuestCopy } from "@/lib/guest-copy";
 
 export const Route = createFileRoute("/book/room/$categoryId")({
@@ -155,6 +156,20 @@ function RatePage() {
                       </div>
                     </div>
                     <div className="text-end">
+                      <DiscountBadge
+                        category={cat}
+                        originalNightlyMinor={plan.nightlyRateMinor}
+                        className="mb-2"
+                      />
+                      {(p.discountMinor ?? 0) > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          {bc("bk.discount.original")} <s>{price(p.originalSubtotalMinor ?? 0)}</s>{" "}
+                          ·{" "}
+                          <span className="font-semibold text-copper">
+                            {bc("bk.discount.youSave")} {price(p.discountMinor ?? 0)}
+                          </span>
+                        </p>
+                      )}
                       <p className="font-display text-2xl">{price(p.totalMinor)}</p>
                       <p className="text-xs text-muted-foreground">
                         {price(plan.nightlyRateMinor)} {bc("bk.results.perNight")}

@@ -708,7 +708,7 @@ export const dashboardData = {
   saveErrorConstraint:
     "diese Änderung verletzt eine Datenregel, etwa Daten, Beträge oder Verknüpfungen. Prüfen Sie Werte und verknüpfte Datensätze und versuchen Sie es erneut.",
   saveErrorInventoryOverlap:
-    "diese geschlossenen Daten überschneiden eine vorhandene Sperre für dasselbe Zimmer. Ändern Sie die Daten oder löschen Sie zuerst die vorhandene Sperre.",
+    "diese geschlossenen Daten überschneiden eine bestehende Schließung für dieselben Zimmer oder eine Gästereservierung. Ändern Sie die Daten oder löschen Sie zuerst die bestehende Schließung.",
   saveErrorInvalidSeasons:
     "ein Saisonpreis hat ungültige oder überlappende Daten oder einen Preis von null. Jede Saison muss vor ihrem Ende beginnen, darf sich nicht überschneiden und muss über null kosten.",
   saveErrorRateRequired:
@@ -925,6 +925,40 @@ export const dashboardData = {
   activate: "Aktivieren",
   deactivate: "Deaktivieren",
   deleteBlock: "Geschlossene Daten löschen",
+  discountPercent: "Rabatt % (0 = kein Rabatt)",
+  discountStart: "Rabattbeginn (erste rabattierte Nacht)",
+  discountEnd: "Rabattende (letzte rabattierte Nacht)",
+  discountHint:
+    "Der Rabatt gilt nur für Nächte vom Startdatum bis einschließlich Enddatum. 0 % entfernt ihn.",
+  closureScope: "Schließen",
+  closureRoom: "Ein Zimmer",
+  closureCategory: "Ganzer Zimmertyp",
+  closureAll: "Alle Zimmer",
+  reopenDate: "Öffnet wieder am",
+  closedFrom: "Geschlossen ab",
+  deleteRoom: "Zimmer löschen",
+  deleteCategory: "Zimmertyp löschen",
+  deleteRoomConfirm:
+    "Dieses Zimmer endgültig löschen? Seine geschlossenen Daten werden mit entfernt.",
+  deleteCategoryConfirm:
+    "Diesen Zimmertyp endgültig löschen? Nur möglich, wenn er keine Zimmer hat.",
+  saveFieldDiscountPercent: "Rabatt %",
+  saveFieldDiscountStart: "Rabatt-Startdatum",
+  saveFieldDiscountEnd: "Rabatt-Enddatum",
+  saveFieldScope: "Schließungsbereich",
+  saveErrorDiscountWindow:
+    "ein Rabatt über 0 % braucht ein Startdatum am oder vor dem Enddatum; 0 % entfernt Rabatt und Daten.",
+  saveErrorCategoryHasRooms:
+    "dieser Zimmertyp hat noch Zimmer. Löschen oder verschieben Sie diese zuerst.",
+  saveErrorCategoryHasBookings:
+    "dieser Zimmertyp hat Buchungen und kann nicht gelöscht werden. Deaktivieren Sie ihn stattdessen.",
+  saveErrorCategoryHasRatePlans: "dieser Zimmertyp hat noch Tarifpläne. Löschen Sie diese zuerst.",
+  saveErrorRoomHasActiveBookings:
+    "dieses Zimmer hat eine aktive Buchung und kann noch nicht gelöscht werden.",
+  saveErrorRoomHasHistory:
+    "dieses Zimmer hat eine Buchungshistorie und kann nicht gelöscht werden. Deaktivieren Sie es stattdessen.",
+  saveErrorClosureTarget:
+    "das gewählte Zimmer oder der Zimmertyp existiert nicht mehr. Wählen Sie ein anderes.",
   showItem: "Element anzeigen",
   hideItem: "Element ausblenden",
   saveErrorBaseRate: "Preise und Zahlungen nur in USD.",
@@ -1329,10 +1363,12 @@ export const listingData = {
   spring: "Thermalbad",
   breakfast: "Frühstück",
   pets: "Haustiere kostenlos erlaubt",
+  single: "Einzelzimmer",
   double: "Doppelzimmer",
   triple: "Dreibettzimmer",
   deluxeDouble: "Deluxe-Doppelzimmer",
   deluxeTriple: "Deluxe-Dreibettzimmer",
+  oneBed: "1 Einzelbett",
   twoBeds: "2 Einzelbetten",
   threeBeds: "3 Einzelbetten",
   roomNote:

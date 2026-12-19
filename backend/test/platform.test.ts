@@ -263,9 +263,10 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   assert.equal(r.json.error, "duplicate_room_label");
   assert.deepEqual(r.json.fields, [{ path: "label", code: "duplicate" }]);
 
-  // FK conflict: category with rooms cannot be deleted.
+  // Category with physical rooms cannot be deleted, with a clear code.
   r = await req("DELETE", `/api/admin/room-categories/${categoryId}`, { cookie: adminCookie });
   assert.equal(r.status, 409);
+  assert.equal(r.json.error, "category_has_rooms");
 
   // Active plan needs a positive rate; seasons must not overlap.
   r = await req("POST", "/api/admin/rate-plans", {
@@ -419,6 +420,143 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "inventory_block_overlap");
+
+  // Discount window: percent needs exact inclusive dates; 0 clears them.
+  r = await req("PATCH", `/api/admin/room-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: { discountPercent: 20 },
+  });
+  assert.equal(r.status, 400, r.body);
+  r = await req("PATCH", `/api/admin/room-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: {
+      discountPercent: 20,
+      discountStartDate: "2027-02-10",
+      discountEndDate: "2027-02-01",
+    },
+  });
+  assert.equal(r.status, 400, r.body);
+  r = await req("PATCH", `/api/admin/room-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: {
+      discountPercent: 20,
+      discountStartDate: "2027-02-01",
+      discountEndDate: "2027-02-10",
+    },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(Number(r.json.item.discount_percent), 20);
+  r = await req("GET", "/api/public/rooms", { origin: null });
+  const publicCategory = r.json.categories.find((c: { id: string }) => c.id === categoryId);
+  assert.equal(Number(publicCategory.discount_percent), 20);
+  assert.equal(String(publicCategory.discount_start_date).slice(0, 10), "2027-02-01");
+  r = await req("PATCH", `/api/admin/room-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: { discountPercent: 0 },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.discount_start_date, null);
+  assert.equal(r.json.item.discount_end_date, null);
+
+  // Scoped closures: category/all overlap a room closure covering the same
+  // room, and a closure needs its exact target.
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: {
+      scope: "category",
+      categoryId,
+      startDate: "2027-02-03",
+      endDate: "2027-02-06",
+      reason: "closed",
+    },
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "inventory_block_overlap");
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: { scope: "category", startDate: "2027-03-01", endDate: "2027-03-03" },
+  });
+  assert.equal(r.status, 400, r.body);
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: {
+      scope: "category",
+      categoryId: "missing-category",
+      startDate: "2027-03-01",
+      endDate: "2027-03-03",
+    },
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "closure_category_not_found");
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: {
+      scope: "category",
+      categoryId,
+      startDate: "2027-03-01",
+      endDate: "2027-03-03",
+      reason: "category closed",
+    },
+  });
+  assert.equal(r.status, 201, r.body);
+  const categoryBlockId = r.json.item.id;
+  assert.equal(r.json.item.room_id, null);
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: { scope: "all", startDate: "2027-03-02", endDate: "2027-03-04", reason: "all closed" },
+  });
+  assert.equal(r.status, 409, r.body);
+  r = await req("DELETE", `/api/admin/inventory-blocks/${categoryBlockId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 204);
+  r = await req("POST", "/api/admin/inventory-blocks", {
+    cookie: staffCookie,
+    body: { scope: "all", startDate: "2027-03-01", endDate: "2027-03-03", reason: "all closed" },
+  });
+  assert.equal(r.status, 201, r.body);
+  const allBlockId = r.json.item.id;
+  r = await req("DELETE", `/api/admin/inventory-blocks/${allBlockId}`, { cookie: staffCookie });
+  assert.equal(r.status, 204);
+
+  // Physical room delete works; category delete works once its rooms are gone.
+  r = await req("POST", "/api/admin/room-categories", {
+    cookie: adminCookie,
+    body: { name: { en: "Delete me" }, maxOccupancy: 1 },
+  });
+  assert.equal(r.status, 201, r.body);
+  const deleteCategoryId = r.json.item.id;
+  r = await req("POST", "/api/admin/physical-rooms", {
+    cookie: adminCookie,
+    body: { categoryId: deleteCategoryId, label: "999" },
+  });
+  assert.equal(r.status, 201, r.body);
+  const deleteRoomId = r.json.item.id;
+  r = await req("DELETE", `/api/admin/room-categories/${deleteCategoryId}`, {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "category_has_rooms");
+  r = await req("DELETE", `/api/admin/physical-rooms/${deleteRoomId}`, { cookie: adminCookie });
+  assert.equal(r.status, 204, r.body);
+  r = await req("DELETE", `/api/admin/room-categories/${deleteCategoryId}`, {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 204, r.body);
+
+  // A room with an active booking cannot be deleted.
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, room_id,
+       check_in, check_out, nights, rooms, adults, guest_name, guest_email,
+       price, rate_plan_snapshot)
+     VALUES ('res-delete-guard', 'SP-DEL001', $1, $2, $3, '2027-05-01', '2027-05-03', 2, 1, 2,
+       'Guest', 'guard@platform.test', '{"totalMinor":200000}', '{}')`,
+    [categoryId, planId, roomId],
+  );
+  r = await req("DELETE", `/api/admin/physical-rooms/${roomId}`, { cookie: adminCookie });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "room_has_active_bookings");
+  await built.pool.query(`DELETE FROM reservations WHERE id = 'res-delete-guard'`);
 
   // Dashboard/users/invitations/audit reads.
   r = await req("GET", "/api/admin/dashboard", { cookie: staffCookie, origin: null });
