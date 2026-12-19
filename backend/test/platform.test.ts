@@ -1015,7 +1015,14 @@ test("storage: admin upload, magic bytes, short signed URLs, references", async 
     headers: { origin: ORIGIN, cookie: staffCookie, "content-type": "image/png" },
     payload: PNG,
   });
-  assert.equal(res.statusCode, 403, "staff cannot upload media");
+  assert.equal(res.statusCode, 201, "staff can upload an avatar image");
+  res = await built.app.inject({
+    method: "POST",
+    url: "/api/admin/storage/objects?filename=clip.mp4",
+    headers: { origin: ORIGIN, cookie: staffCookie, "content-type": "video/mp4" },
+    payload: Buffer.from("not a video"),
+  });
+  assert.equal(res.statusCode, 403, "staff cannot upload video or manage media");
 
   res = await built.app.inject({
     method: "POST",
