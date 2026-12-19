@@ -293,14 +293,9 @@ async function apiMyReservationsPage(
 
 export type ReauthPurpose = "sensitive" | "admin" | "link";
 
-/** Admin operation a reauth grant is bound to (backend 0031). */
+/** Admin operation a reauth grant is bound to (backend 0034). */
 export type ReauthAction =
-  | "delete_user"
-  | "revoke_role"
-  | "create_user"
-  | "reset_password"
-  | "disable_user"
-  | "enable_user";
+  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
 
 export interface ReauthBinding {
   action: ReauthAction;

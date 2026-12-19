@@ -333,14 +333,9 @@ export async function requireAdmin(
   );
 }
 
-/** Admin operations a reauth grant can be bound to (0031). */
+/** Admin operations a reauth grant can be bound to (0034). */
 export type ReauthAction =
-  | "delete_user"
-  | "revoke_role"
-  | "create_user"
-  | "reset_password"
-  | "disable_user"
-  | "enable_user";
+  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
 
 export interface ReauthBinding {
   action: ReauthAction;

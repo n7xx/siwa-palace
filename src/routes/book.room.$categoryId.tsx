@@ -15,10 +15,7 @@ import {
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
 import { validateStaySearch } from "@/lib/booking/search-validation";
-import {
-  isPublicBookableCategory,
-  isPublicBookablePlan,
-} from "@/lib/booking/public-search";
+import { isPublicBookableCategory, isPublicBookablePlan } from "@/lib/booking/public-search";
 import { BOOKING_LINK_LIMITS, validateBookSearch } from "./book";
 import { PriceSummary } from "@/components/booking/PriceSummary";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
@@ -156,7 +153,7 @@ function RatePage() {
           }
         />
 
-        {available < rooms || plans.length === 0 ? (
+        {available < rooms || quotedPlans.length === 0 ? (
           <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
             {bc("bk.results.none")}
           </p>

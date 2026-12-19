@@ -85,7 +85,7 @@ export const roomCategorySchema = z
     discountStartDate: realDate.nullable().default(null),
     discountEndDate: realDate.nullable().default(null),
     active: z.boolean().default(true),
-    // Test data (0031): visible in the dashboard, excluded from every
+    // Test data (0032): visible in the dashboard, excluded from every
     // public projection and refused by public quote/hold/booking.
     isTest: z.boolean().default(false),
     sortOrder: z.number().int().min(-10000).max(10000).default(0),
@@ -139,7 +139,7 @@ export const ratePlanSchema = z
     // Soft archive: hidden from booking and the working list, restorable,
     // never a hard delete (reservations reference the plan).
     archived: z.boolean().default(false),
-    // Test data (0031): see roomCategorySchema.isTest.
+    // Test data (0032): see roomCategorySchema.isTest.
     isTest: z.boolean().default(false),
   })
   .strict()

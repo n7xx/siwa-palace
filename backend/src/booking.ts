@@ -422,7 +422,7 @@ export interface QuotedStay {
  * With lock=true the rows are taken FOR SHARE so a concurrent rate edit
  * cannot change the price mid-transaction.
  *
- * Test rows (is_test, 0031) are refused by default: public quote, hold
+ * Test rows (is_test, 0032) are refused by default: public quote, hold
  * and website booking all price through here, so test inventory cannot
  * be sold by calling the API directly. Staff offline bookings and
  * rescheduling an existing reservation pass includeTestData, because
@@ -1649,7 +1649,7 @@ export async function createReservation(
       // The category must still be sellable; the held price/terms are honored
       // even if the rate plan was edited or deactivated during the hold.
       // A website booking is still refused when the category or plan was
-      // marked test after the hold was created (0031); staff conversions
+      // marked test after the hold was created (0032); staff conversions
       // of their own test holds stay allowed.
       const category = await client.query<CategoryRow>(
         `SELECT id, name, max_occupancy, deposit_percent::text,

@@ -18,7 +18,7 @@ const contactSchema = z.object({
 
 /**
  * Public projections only (U07): published content, visible gallery, active
- * rooms/plans. Draft/private rows, test rows (is_test, 0031) and internal
+ * rooms/plans. Draft/private rows, test rows (is_test, 0032) and internal
  * columns never leave here.
  *
  * Every projection is LIMIT-bounded. The caps are far above any plausible

@@ -680,7 +680,8 @@ export function bookingVisibilityIssues(
   if (category.isTest) issues.push("test_data");
   if (
     !data.ratePlans.some(
-      (p) => p.categoryId === categoryId && p.active !== false && !p.isTest && p.nightlyRateMinor > 0,
+      (p) =>
+        p.categoryId === categoryId && p.active !== false && !p.isTest && p.nightlyRateMinor > 0,
     )
   )
     issues.push("no_rate");

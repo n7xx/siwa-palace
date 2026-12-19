@@ -338,12 +338,12 @@ function UsersPage() {
             : action.kind === "revoke"
               ? "revoke_role"
               : action.kind === "reset"
-              ? "reset_password"
-              : action.kind === "disable"
-                ? "disable_user"
-                : action.kind === "enable"
-                  ? "enable_user"
-                  : "create_user";
+                ? "reset_password"
+                : action.kind === "disable"
+                  ? "disable_user"
+                  : action.kind === "enable"
+                    ? "enable_user"
+                    : "create_user";
         const expectedSubject = action.kind === "create" ? null : action.userId;
         if (grant.action !== expectedAction || (grant.subjectId ?? null) !== expectedSubject) {
           throw new Error("google_reauth_required");

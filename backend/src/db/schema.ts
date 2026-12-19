@@ -150,7 +150,7 @@ export const reauthGrants = pgTable("reauth_grants", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id"),
-  // Operation binding (0031): the one admin action + subject this
+  // Operation binding (0034): the one admin action + subject this
   // grant may be spent on; NULL for generic sensitive/link grants.
   action: text("action"),
   subjectId: text("subject_id"),
@@ -484,7 +484,7 @@ export const supportConversationReads = pgTable(
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
 );
 
-// Guest cancellation / date-change requests (0031): a request never
+// Guest cancellation / date-change requests (0033): a request never
 // changes the reservation itself; management reviews it first.
 export const reservationChangeRequests = pgTable("reservation_change_requests", {
   id: uuid("id").primaryKey().defaultRandom(),

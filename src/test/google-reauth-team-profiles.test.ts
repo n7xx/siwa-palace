@@ -101,7 +101,7 @@ describe("Google reauth and team profiles", () => {
     // Delete, revoke, create-user, reset-password and disable/enable dialogs.
     expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(5);
     expect(usersPage).toContain('boundGoogleGrant("create_user")');
-    expect(usersPage).toContain('boundGoogleGrant(statusAction, pendingStatusChange.userId)');
+    expect(usersPage).toContain("boundGoogleGrant(statusAction, pendingStatusChange.userId)");
     // The delete form must not look like a login form to password
     // managers: no autofill of the actor's own email/password pair.
     expect(usersPage).toContain('name="delete-user-confirmation"');
