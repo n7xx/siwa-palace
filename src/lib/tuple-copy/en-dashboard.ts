@@ -215,7 +215,7 @@ export const dashboardData = {
   accountStatusAll: "All statuses",
   accountStatusActive: "Active",
   accountStatusDisabled: "Disabled",
-  accountStatusInvited: "Invitation pending",
+  accountStatusMustChangePassword: "Password change pending",
   accountStatusUnverified: "Email not verified",
   disableAccount: "Disable account",
   enableAccount: "Re-enable account",

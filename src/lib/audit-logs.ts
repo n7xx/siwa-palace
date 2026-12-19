@@ -508,6 +508,12 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   "role.revoked": ["صلاحية اتشالت", "Role revoked"],
   "team_profile.updated": ["بروفايل عضو الفريق اتعدل", "Team profile updated"],
   "admin.delete_user": ["مستخدم اتحذف", "User deleted"],
+  "admin.disable_user": ["حساب مستخدم اتعطل", "User account disabled"],
+  "admin.enable_user": ["حساب مستخدم اتفعّل تاني", "User account re-enabled"],
+  "admin.disable_user_rejected_last_admin": [
+    "تعطيل آخر أدمن مفعّل اترفض",
+    "Disabling the last enabled admin was refused",
+  ],
   "admin.revoke_user_sessions": ["جلسات مستخدم اتقفلت", "User sessions revoked"],
   "security.revoke_all_sessions": ["كل الجلسات اتقفلت", "All sessions revoked"],
   "bootstrap.claimed": ["الأدمن الأول اتسجل", "First admin claimed"],

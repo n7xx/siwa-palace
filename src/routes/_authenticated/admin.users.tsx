@@ -647,7 +647,7 @@ function UsersPage() {
         {
           active: "accountStatusActive",
           disabled: "accountStatusDisabled",
-          invited: "accountStatusInvited",
+          must_change_password: "accountStatusMustChangePassword",
           unverified: "accountStatusUnverified",
         } as const
       )[status],
@@ -678,7 +678,9 @@ function UsersPage() {
       : teamAll.filter((profile) => profile.accountStatus === statusFilter);
   const guests =
     statusFilter === "all" ? guestsAll : guestsAll.filter((p) => p.accountStatus === statusFilter);
-  const pending = statusFilter === "all" || statusFilter === "invited" ? pendingAll : [];
+  // Pending invitations are not accounts yet, so they only list under
+  // the unfiltered view.
+  const pending = statusFilter === "all" ? pendingAll : [];
 
   return (
     <div className="max-w-6xl">
@@ -1220,7 +1222,7 @@ function UsersPage() {
             <option value="all">{dc("accountStatusAll")}</option>
             <option value="active">{dc("accountStatusActive")}</option>
             <option value="disabled">{dc("accountStatusDisabled")}</option>
-            <option value="invited">{dc("accountStatusInvited")}</option>
+            <option value="must_change_password">{dc("accountStatusMustChangePassword")}</option>
             <option value="unverified">{dc("accountStatusUnverified")}</option>
           </select>
         </label>
@@ -1270,7 +1272,6 @@ function UsersPage() {
               <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
                 <span className="font-medium">{i.email}</span>
                 <span className="text-muted-foreground">{dc(i.role)}</span>
-                {statusBadge("invited")}
                 <Button
                   variant="outline"
                   size="sm"

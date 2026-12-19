@@ -642,7 +642,7 @@ export const dashboardData = {
   accountStatusAll: "Tutti gli stati",
   accountStatusActive: "Attivo",
   accountStatusDisabled: "Disattivato",
-  accountStatusInvited: "Invito in attesa",
+  accountStatusMustChangePassword: "Cambio password in sospeso",
   accountStatusUnverified: "Email non verificata",
   disableAccount: "Disattiva account",
   enableAccount: "Riattiva account",

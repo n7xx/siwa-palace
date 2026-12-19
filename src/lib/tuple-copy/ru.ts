@@ -637,7 +637,7 @@ export const dashboardData = {
   accountStatusAll: "Все статусы",
   accountStatusActive: "Активен",
   accountStatusDisabled: "Отключён",
-  accountStatusInvited: "Приглашение ожидает",
+  accountStatusMustChangePassword: "Ожидается смена пароля",
   accountStatusUnverified: "Почта не подтверждена",
   disableAccount: "Отключить аккаунт",
   enableAccount: "Снова включить аккаунт",

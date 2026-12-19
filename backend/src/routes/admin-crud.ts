@@ -1923,25 +1923,21 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
   });
 
-  // Account status (#62): one of active / disabled / invited /
-  // unverified, derived in account-status.ts from these raw fields.
-  const pendingInvitationExists = `EXISTS (
-             SELECT 1 FROM invitations pending_invite
-              WHERE pending_invite.status = 'pending'
-                AND (pending_invite.intended_user_id = u.id
-                     OR lower(pending_invite.email) = lower(u.email))
-           )`;
+  // Account status (#62): one of active / disabled /
+  // must_change_password / unverified, derived in account-status.ts
+  // from these raw fields. The SQL filter mirrors that derivation.
+  const mustChange = "COALESCE(tc.must_change_password, false)";
   const accountStatusWhere = (status: string): string => {
     switch (status) {
       case "disabled":
         return "u.disabled_at IS NOT NULL";
-      case "invited":
-        return `u.disabled_at IS NULL AND ${pendingInvitationExists}`;
+      case "must_change_password":
+        return `u.disabled_at IS NULL AND ${mustChange}`;
       case "active":
-        return `u.disabled_at IS NULL AND NOT ${pendingInvitationExists}
+        return `u.disabled_at IS NULL AND NOT ${mustChange}
                 AND (u.email_verified OR tc.user_id IS NOT NULL)`;
       case "unverified":
-        return `u.disabled_at IS NULL AND NOT ${pendingInvitationExists}
+        return `u.disabled_at IS NULL AND NOT ${mustChange}
                 AND NOT u.email_verified AND tc.user_id IS NULL`;
       default:
         return "true";
@@ -1951,7 +1947,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     ...row,
     account_status: deriveAccountStatus({
       disabledAt: row["disabled_at"] as Date | string | null,
-      hasPendingInvitation: row["has_pending_invitation"] === true,
+      mustChangePassword: row["must_change_password"] === true,
       emailVerified: row["email_verified"] === true,
       hasTeamCredential: row["credential_kind"] != null,
     }),
@@ -1964,7 +1960,6 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     SELECT u.id, u.name,
            CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
            u.email_verified, u.image, u.created_at, u.updated_at, u.disabled_at,
-           ${pendingInvitationExists} AS has_pending_invitation,
            tc.username, tc.credential_kind,
            COALESCE(tc.must_change_password, false) AS must_change_password,
            COALESCE(p.full_name, '') AS full_name,

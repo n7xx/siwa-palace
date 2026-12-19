@@ -1720,15 +1720,11 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.ok(!JSON.stringify(r.json).includes("team.siwapalace.invalid"));
 
   // Account status (#62): four clear values, filterable on the list.
-  await signup("invited-status@siwa.test");
-  await verifyEmail("invited-status@siwa.test");
-  const invitedStatusRow = await built.pool.query(
-    `SELECT id FROM "user" WHERE email = 'invited-status@siwa.test'`,
-  );
+  // A team credential back on a temporary password reads as
+  // must_change_password, ahead of active/unverified.
   await built.pool.query(
-    `INSERT INTO invitations (email, role, token_hash, invited_by, intended_user_id, expires_at)
-     VALUES ('invited-status@siwa.test', 'staff', $1, $2, $3, now() + interval '1 day')`,
-    [hashToken("invited-status-token"), adminId, invitedStatusRow.rows[0].id],
+    `UPDATE team_credentials SET must_change_password = true WHERE user_id = $1`,
+    [deskId],
   );
   const unverifiedRow = await built.pool.query(
     `SELECT id FROM "user" WHERE email = 'unverified-admin@siwa.test'`,
@@ -1740,15 +1736,23 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 200);
   assert.ok(r.json.items.some((item) => item.id === adminId && item.account_status === "active"));
   assert.ok(r.json.items.every((item) => item.account_status === "active"));
-  r = await req("GET", "/api/admin/users?status=invited&limit=100", {
+  r = await req("GET", "/api/admin/users?status=must_change_password&limit=100", {
     cookie: adminCookie,
     origin: null,
   });
   assert.ok(
     r.json.items.some(
-      (item) => item.id === invitedStatusRow.rows[0].id && item.account_status === "invited",
+      (item) => item.id === deskId && item.account_status === "must_change_password",
     ),
-    "pending invitation reads as invited",
+    "temporary team password reads as must_change_password",
+  );
+  assert.ok(
+    r.json.items.every((item) => item.account_status === "must_change_password"),
+    "status filter returns only matching accounts",
+  );
+  await built.pool.query(
+    `UPDATE team_credentials SET must_change_password = false WHERE user_id = $1`,
+    [deskId],
   );
   r = await req("GET", "/api/admin/users?status=unverified&limit=100", {
     cookie: adminCookie,

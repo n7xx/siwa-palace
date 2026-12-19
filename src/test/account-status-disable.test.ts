@@ -16,7 +16,12 @@ afterEach(() => {
 
 describe("disable account and account status (#61/#62)", () => {
   it("has exactly four clear account statuses", () => {
-    expect([...API_ACCOUNT_STATUSES]).toEqual(["active", "disabled", "invited", "unverified"]);
+    expect([...API_ACCOUNT_STATUSES]).toEqual([
+      "active",
+      "disabled",
+      "must_change_password",
+      "unverified",
+    ]);
   });
 
   it("disables and re-enables only with the reauth grant header", async () => {
@@ -89,7 +94,7 @@ describe("disable account and account status (#61/#62)", () => {
   it("users page shows a status column, a four-value filter and disable actions", () => {
     const page = read("src/routes/_authenticated/admin.users.tsx");
     expect(page).toContain('id="account-status-filter"');
-    for (const value of ["active", "disabled", "invited", "unverified"]) {
+    for (const value of ["active", "disabled", "must_change_password", "unverified"]) {
       expect(page).toContain(`<option value="${value}">`);
     }
     expect(page).toContain('dc("accountStatus")');
@@ -109,7 +114,7 @@ describe("disable account and account status (#61/#62)", () => {
     expect(ar).toContain('disableAccount: "تعطيل الحساب"');
     expect(ar).toContain('accountStatusActive: "نشط"');
     expect(ar).toContain('accountStatusDisabled: "معطل"');
-    expect(ar).toContain('accountStatusInvited: "دعوة معلقة"');
+    expect(ar).toContain('accountStatusMustChangePassword: "تغيير كلمة المرور معلق"');
     expect(ar).toContain('accountStatusUnverified: "الإيميل غير مؤكد"');
   });
 

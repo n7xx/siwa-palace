@@ -557,9 +557,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     try {
       await client.query("BEGIN");
       await client.query(`SELECT pg_advisory_xact_lock(6002)`);
-      // Recheck the actor's admin role inside the transaction (U07).
+      // Recheck the actor inside the transaction (U07): still an admin
+      // and not disabled by a concurrent action (#61).
       const actor = await client.query(
-        `SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'admin' FOR UPDATE`,
+        `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
+          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          FOR UPDATE OF r, u`,
         [identity.userId],
       );
       if (!actor.rowCount) {
@@ -567,10 +570,17 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 403, "admin_required");
       }
       if (parsed.data.role === "admin") {
+        // A disabled admin cannot sign in (#61), so only enabled admins
+        // count toward keeping one usable admin account.
         const admins = await client.query<{ user_id: string }>(
-          `SELECT user_id FROM user_roles WHERE role = 'admin' FOR UPDATE`,
+          `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            FOR UPDATE OF r, u`,
         );
-        if (admins.rows.length <= 1 && admins.rows[0]?.user_id === parsed.data.userId) {
+        if (
+          admins.rows.length <= 1 &&
+          admins.rows.some((row) => row.user_id === parsed.data.userId)
+        ) {
           await audit(
             client,
             identity.userId,
@@ -698,15 +708,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         disabled_at: Date | null;
         username: string | null;
         credential_kind: string | null;
-        has_pending_invitation: boolean;
+        must_change_password: boolean;
       }>(
         `SELECT u.id, u.email, u.email_verified, u.disabled_at,
                 tc.username, tc.credential_kind,
-                EXISTS (
-                  SELECT 1 FROM invitations i
-                   WHERE i.status = 'pending'
-                     AND (i.intended_user_id = u.id OR lower(i.email) = lower(u.email))
-                ) AS has_pending_invitation
+                COALESCE(tc.must_change_password, false) AS must_change_password
            FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1 FOR UPDATE OF u`,
         [id],
@@ -764,7 +770,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       }
       const accountStatus = deriveAccountStatus({
         disabledAt: disabled ? new Date() : null,
-        hasPendingInvitation: row.has_pending_invitation,
+        mustChangePassword: row.must_change_password,
         emailVerified: row.email_verified,
         hasTeamCredential: row.credential_kind !== null,
       });
@@ -824,8 +830,21 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
+      // Serialize with disable/revoke so the last-enabled-admin check
+      // below cannot race a concurrent disable (#61).
+      await client.query(`SELECT pg_advisory_xact_lock(6002)`);
+      const actor = await client.query(
+        `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
+          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          FOR UPDATE OF r, u`,
+        [identity.userId],
+      );
+      if (!actor.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_required");
+      }
       const target = await client.query(
-        `SELECT u.id, u.email, u.name, tc.username, tc.credential_kind
+        `SELECT u.id, u.email, u.name, u.disabled_at, tc.username, tc.credential_kind
            FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1 FOR UPDATE OF u`,
         [id],
@@ -839,10 +858,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         [id],
       );
       const roleList = roles.rows.map((r) => r.role as string);
-      if (roleList.includes("admin")) {
+      if (roleList.includes("admin") && !target.rows[0].disabled_at) {
+        // Only enabled admins count (#61): deleting the last enabled
+        // admin while another admin sits disabled would lock everyone
+        // out. Deleting a disabled admin is fine while the actor stays.
         const admins = await client.query(
-          "SELECT user_id FROM user_roles WHERE role = $1 FOR UPDATE",
-          ["admin"],
+          `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            FOR UPDATE OF r, u`,
         );
         if ((admins.rowCount ?? 0) <= 1) {
           await client.query("ROLLBACK");

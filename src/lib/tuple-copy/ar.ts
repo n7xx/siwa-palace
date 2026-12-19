@@ -622,7 +622,7 @@ export const dashboardData = {
   accountStatusAll: "كل الحالات",
   accountStatusActive: "نشط",
   accountStatusDisabled: "معطل",
-  accountStatusInvited: "دعوة معلقة",
+  accountStatusMustChangePassword: "تغيير كلمة المرور معلق",
   accountStatusUnverified: "الإيميل غير مؤكد",
   disableAccount: "تعطيل الحساب",
   enableAccount: "إعادة تفعيل الحساب",

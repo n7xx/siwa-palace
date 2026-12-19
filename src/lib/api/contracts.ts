@@ -1206,7 +1206,12 @@ export async function apiDashboard(): Promise<ApiDashboardCounts> {
 }
 
 /** The four dashboard account statuses (#62); exactly one per account. */
-export const API_ACCOUNT_STATUSES = ["active", "disabled", "invited", "unverified"] as const;
+export const API_ACCOUNT_STATUSES = [
+  "active",
+  "disabled",
+  "must_change_password",
+  "unverified",
+] as const;
 export type ApiAccountStatus = (typeof API_ACCOUNT_STATUSES)[number];
 
 export function isApiAccountStatus(value: unknown): value is ApiAccountStatus {
@@ -1264,9 +1269,11 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
       ? row["account_status"]
       : row["disabled_at"]
         ? "disabled"
-        : row["email_verified"] === true || row["credential_kind"] != null
-          ? "active"
-          : "unverified",
+        : row["must_change_password"] === true
+          ? "must_change_password"
+          : row["email_verified"] === true || row["credential_kind"] != null
+            ? "active"
+            : "unverified",
     disabledAt: typeof row["disabled_at"] === "string" ? row["disabled_at"] : null,
     createdAt: optionalString(row, "created_at"),
     roles: Array.isArray(row["roles"]) ? row["roles"].filter(isApiRole) : [],

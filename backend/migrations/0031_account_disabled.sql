@@ -15,3 +15,20 @@ ALTER TABLE "user"
 
 CREATE INDEX IF NOT EXISTS user_disabled_idx
   ON "user"(disabled_at) WHERE disabled_at IS NOT NULL;
+
+-- The last-admin guard (0001) must count only enabled admins: a disabled
+-- admin cannot sign in, so revoking/deleting the last enabled admin while
+-- another admin is disabled would lock the dashboard. Removing the role
+-- of a disabled admin stays allowed while an enabled admin remains.
+CREATE OR REPLACE FUNCTION guard_last_admin() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+  IF OLD.role = 'admin'
+     AND EXISTS (SELECT 1 FROM "user" WHERE id = OLD.user_id AND disabled_at IS NULL)
+     AND (SELECT count(*) FROM user_roles r JOIN "user" u ON u.id = r.user_id
+           WHERE r.role = 'admin' AND u.disabled_at IS NULL) <= 1 THEN
+    RAISE EXCEPTION 'last_admin' USING HINT = 'At least one enabled admin must remain.';
+  END IF;
+  RETURN OLD;
+END;
+$$;
