@@ -564,269 +564,263 @@ function ReservationsPage() {
             />
           )
         ) : (
-          <div className="admin-scroll overflow-x-auto">
-            <table className="reservation-list-table w-full min-w-[980px] table-fixed text-sm">
-              <colgroup>
-                <col className="w-[24%]" />
-                <col className="w-[17%]" />
-                <col className="w-[17%]" />
-                <col className="w-[20%]" />
-                <col className="w-[22%]" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>{bc("adm.res.guest")}</th>
-                  <th>{bc("adm.res.dates")}</th>
-                  <th>{bc("bk.review.room")}</th>
-                  <th>{bc("adm.res.filterStatus")}</th>
-                  <th className="text-end">{bc("adm.res.total")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((r) => {
-                  const finance = reservationFinance(data, r);
-                  const balanceMinor = finance.balanceMinor;
-                  const transitions = TRANSITIONS[r.status];
-                  const confirmBlocked =
-                    transitions.includes("confirmed") &&
-                    confirmBlockedByBalance({
-                      source: r.source,
-                      payment: r.ratePlanSnapshot.payment,
-                      balanceMinor,
-                    });
-                  const confirmBlockedMessage = o("confirmBlockedBalance").replace(
-                    "{amount}",
-                    price(balanceMinor),
-                  );
-                  const existingConfirmedBalance =
-                    r.status === "confirmed" &&
-                    balanceMinor > 0 &&
-                    !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
-                  const offlineHold = isOfflinePendingHold(r);
-                  const offlineHoldEnded =
-                    offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
-                  const offlineHoldMessage = offlineHold
-                    ? o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
-                        "{time}",
-                        formatDateTime(lang, r.paymentDueAt as string),
-                      )
-                    : "";
-                  const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
-                    "{amount}",
-                    price(balanceMinor),
-                  );
-                  const statusReasonId = `reservation-status-reason-${r.id}`;
-                  return (
-                    <tr
-                      key={r.id}
-                      className="reservation-row cursor-pointer align-top"
-                      onClick={() => setDetail(r.id)}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className="flex w-full min-w-0 items-start gap-3 rounded-xl p-1 text-start outline-none transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDetail(r.id);
-                          }}
-                        >
-                          <Initials name={r.guest.name} />
-                          <span className="min-w-0">
-                            <bdi className="block truncate text-[15px] font-semibold leading-6">
-                              {r.guest.name}
+          <div className="space-y-3" role="list" aria-label={bc("adm.res.title")}>
+            {list.map((r) => {
+              const finance = reservationFinance(data, r);
+              const balanceMinor = finance.balanceMinor;
+              const transitions = TRANSITIONS[r.status];
+              const confirmBlocked =
+                transitions.includes("confirmed") &&
+                confirmBlockedByBalance({
+                  source: r.source,
+                  payment: r.ratePlanSnapshot.payment,
+                  balanceMinor,
+                });
+              const confirmBlockedMessage = o("confirmBlockedBalance").replace(
+                "{amount}",
+                price(balanceMinor),
+              );
+              const existingConfirmedBalance =
+                r.status === "confirmed" &&
+                balanceMinor > 0 &&
+                !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
+              const offlineHold = isOfflinePendingHold(r);
+              const offlineHoldEnded =
+                offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
+              const offlineHoldMessage = offlineHold
+                ? o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
+                    "{time}",
+                    formatDateTime(lang, r.paymentDueAt as string),
+                  )
+                : "";
+              const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
+                "{amount}",
+                price(balanceMinor),
+              );
+              const statusReasonId = `reservation-status-reason-${r.id}`;
+              return (
+                <article
+                  key={r.id}
+                  role="listitem"
+                  className={`reservation-row group cursor-pointer rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md sm:p-5 ${r.status === "cancelled" ? "opacity-75" : ""}`}
+                  onClick={() => setDetail(r.id)}
+                >
+                  <div className="grid gap-5 xl:grid-cols-[minmax(220px,1.25fr)_minmax(170px,0.9fr)_minmax(170px,0.9fr)_minmax(210px,1fr)_minmax(230px,1.1fr)] xl:items-start">
+                    <section aria-label={bc("adm.res.guest")}>
+                      <button
+                        type="button"
+                        className="flex w-full min-w-0 items-start gap-3 rounded-xl p-1 text-start outline-none transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetail(r.id);
+                        }}
+                      >
+                        <Initials name={r.guest.name} />
+                        <span className="min-w-0">
+                          <bdi className="block truncate text-[15px] font-semibold leading-6">
+                            {r.guest.name}
+                          </bdi>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <bdi dir="ltr" className="font-mono tabular-nums">
+                              {r.reference}
                             </bdi>
-                            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                              <bdi dir="ltr" className="font-mono tabular-nums">
-                                {r.reference}
-                              </bdi>
-                              <span aria-hidden>·</span>
-                              <span>
-                                {o(
-                                  `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
-                                )}
-                              </span>
-                              {r.externalReference && (
-                                <>
-                                  <span aria-hidden>·</span>
-                                  <bdi dir="ltr" className="font-mono tabular-nums">
-                                    {r.externalReference}
-                                  </bdi>
-                                </>
+                            <span aria-hidden>·</span>
+                            <span>
+                              {o(
+                                `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
                               )}
                             </span>
+                            {r.externalReference && (
+                              <>
+                                <span aria-hidden>·</span>
+                                <bdi dir="ltr" className="font-mono tabular-nums">
+                                  {r.externalReference}
+                                </bdi>
+                              </>
+                            )}
                           </span>
-                        </button>
-                      </td>
-                      <td>
-                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl bg-muted/35 px-3 py-2.5 font-medium leading-5">
-                          <bdi className="whitespace-nowrap tabular-nums">
-                            {formatDate(r.checkIn, lang)}
-                          </bdi>
-                          <span aria-hidden className="inline-block rtl:rotate-180">
-                            →
+                          {(r.guest.email || r.guest.phone) && (
+                            <span className="mt-1 block truncate text-xs text-muted-foreground">
+                              <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </section>
+                    <section aria-label={bc("adm.res.dates")}>
+                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:sr-only">
+                        {bc("adm.res.dates")}
+                      </h3>
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium leading-6">
+                        <bdi className="whitespace-nowrap tabular-nums">
+                          {formatDate(r.checkIn, lang)}
+                        </bdi>
+                        <span aria-hidden className="inline-block rtl:rotate-180">
+                          →
+                        </span>
+                        <bdi className="whitespace-nowrap tabular-nums">
+                          {formatDate(r.checkOut, lang)}
+                        </bdi>
+                      </p>
+                      <p className="mt-2 text-xs font-medium text-muted-foreground">
+                        {bookingCount(lang, r.nights, "bk.results.nights")}
+                      </p>
+                    </section>
+                    <section aria-label={bc("bk.review.room")}>
+                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:sr-only">
+                        {bc("bk.review.room")}
+                      </h3>
+                      <p className="font-medium leading-6">
+                        <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
+                        <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
+                      </p>
+                      <p className="mt-2 text-xs font-medium text-muted-foreground">
+                        {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
+                        {r.roomLabels?.length
+                          ? ` · ${r.roomLabels.join(", ")}`
+                          : r.roomId
+                            ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
+                            : ""}
+                      </p>
+                    </section>
+                    <section aria-label={bc("adm.res.filterStatus")}>
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            {bc("adm.res.filterStatus")}
                           </span>
-                          <bdi className="whitespace-nowrap tabular-nums">
-                            {formatDate(r.checkOut, lang)}
-                          </bdi>
-                        </p>
-                        <p className="mt-2 text-xs font-medium text-muted-foreground">
-                          {bookingCount(lang, r.nights, "bk.results.nights")}
-                        </p>
-                      </td>
-                      <td>
-                        <p className="truncate rounded-xl bg-muted/35 px-3 py-2.5 font-medium leading-5">
-                          <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
-                          <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
-                        </p>
-                        <p className="mt-2 text-xs font-medium text-muted-foreground">
-                          {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
-                          {r.roomLabels?.length
-                            ? ` · ${r.roomLabels.join(", ")}`
-                            : r.roomId
-                              ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
-                              : ""}
-                        </p>
-                      </td>
-                      <td>
-                        <div className="rounded-xl border border-border/70 bg-muted/25 p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-muted-foreground">
-                              {bc("adm.res.filterStatus")}
-                            </span>
-                            <Badge tone={statusTone(r.status)} dot>
-                              {bc(`bk.status.${r.status}`)}
-                            </Badge>
-                          </div>
-                          <label className="mt-3 block" onClick={(e) => e.stopPropagation()}>
-                            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                              {bc("adm.res.transition")}
-                            </span>
-                            <select
-                              aria-label={`${bc("adm.res.transition")} ${r.reference}`}
-                              aria-describedby={
-                                confirmBlocked || existingConfirmedBalance
-                                  ? statusReasonId
-                                  : undefined
-                              }
-                              value=""
-                              disabled={
-                                !canWrite || statusBusyId === r.id || transitions.length === 0
-                              }
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                const to = e.target.value as ReservationStatus;
-                                if (to) changeListStatus(r, to);
-                              }}
-                              className={
-                                inputCls +
-                                " min-h-11 w-full bg-background px-3 py-2 text-sm font-medium shadow-sm"
-                              }
-                            >
-                              <option value="">
-                                {transitions.length
-                                  ? bc("adm.res.transition")
-                                  : o("noStatusChange")}
-                              </option>
-                              {transitions.map((to) => {
-                                const blocked = to === "confirmed" && confirmBlocked;
-                                return (
-                                  <option key={to} value={to} disabled={blocked}>
-                                    {bc(`bk.status.${to}`)}
-                                    {blocked ? (
-                                      <>
-                                        {" "}
-                                        · <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
-                                      </>
-                                    ) : (
-                                      ""
-                                    )}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                          </label>
-                          {(confirmBlocked || existingConfirmedBalance) && (
-                            <p
-                              id={statusReasonId}
-                              role={existingConfirmedBalance ? "alert" : "note"}
-                              className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
-                            >
-                              {existingConfirmedBalance
-                                ? existingConfirmedMessage
-                                : confirmBlockedMessage}
-                            </p>
-                          )}
-                          {offlineHold && (
-                            <p
-                              role={offlineHoldEnded ? "alert" : "note"}
-                              className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
-                            >
-                              {offlineHoldMessage}
-                            </p>
-                          )}
+                          <Badge tone={statusTone(r.status)} dot>
+                            {bc(`bk.status.${r.status}`)}
+                          </Badge>
                         </div>
-                      </td>
-                      <td>
-                        <dl className="grid grid-cols-2 gap-2 text-start">
-                          <div className="rounded-xl bg-muted/35 px-3 py-2.5">
-                            <dt className="text-[11px] font-semibold text-muted-foreground">
-                              {bc("adm.res.total")}
-                            </dt>
-                            <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
-                              <bdi>{price(r.price.totalMinor)}</bdi>
-                            </dd>
-                          </div>
-                          <div
-                            className={`rounded-xl px-3 py-2.5 ${
-                              balanceMinor > 0
-                                ? "bg-amber-500/10 text-amber-800 dark:text-amber-200"
-                                : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-                            }`}
+                        <label className="mt-3 block" onClick={(e) => e.stopPropagation()}>
+                          <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                            {bc("adm.res.transition")}
+                          </span>
+                          <select
+                            aria-label={`${bc("adm.res.transition")} ${r.reference}`}
+                            aria-describedby={
+                              confirmBlocked || existingConfirmedBalance
+                                ? statusReasonId
+                                : undefined
+                            }
+                            value=""
+                            disabled={
+                              !canWrite || statusBusyId === r.id || transitions.length === 0
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              const to = e.target.value as ReservationStatus;
+                              if (to) changeListStatus(r, to);
+                            }}
+                            className={
+                              inputCls +
+                              " min-h-11 w-full bg-background px-3 py-2 text-sm font-medium shadow-sm"
+                            }
                           >
-                            <dt className="text-[11px] font-semibold opacity-80">
-                              {bc("bk.review.balance")}
-                            </dt>
-                            <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
-                              <bdi>{r.status === "cancelled" ? "—" : price(balanceMinor)}</bdi>
-                            </dd>
-                          </div>
-                          <div className="px-1 pt-1">
-                            <dt className="text-[11px] font-medium text-muted-foreground">
-                              {bc("adm.res.paid")}
+                            <option value="">
+                              {transitions.length ? bc("adm.res.transition") : o("noStatusChange")}
+                            </option>
+                            {transitions.map((to) => {
+                              const blocked = to === "confirmed" && confirmBlocked;
+                              return (
+                                <option key={to} value={to} disabled={blocked}>
+                                  {bc(`bk.status.${to}`)}
+                                  {blocked ? (
+                                    <>
+                                      {" "}
+                                      · <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
+                                    </>
+                                  ) : (
+                                    ""
+                                  )}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        {(confirmBlocked || existingConfirmedBalance) && (
+                          <p
+                            id={statusReasonId}
+                            role={existingConfirmedBalance ? "alert" : "note"}
+                            className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
+                          >
+                            {existingConfirmedBalance
+                              ? existingConfirmedMessage
+                              : confirmBlockedMessage}
+                          </p>
+                        )}
+                        {offlineHold && (
+                          <p
+                            role={offlineHoldEnded ? "alert" : "note"}
+                            className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
+                          >
+                            {offlineHoldMessage}
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                    <section aria-label={bc("adm.res.total")}>
+                      <dl className="grid grid-cols-3 gap-3 border-t border-border/70 pt-4 text-start xl:border-t-0 xl:border-s xl:ps-5 xl:pt-0">
+                        <div>
+                          <dt className="text-[11px] font-semibold text-muted-foreground">
+                            {bc("adm.res.total")}
+                          </dt>
+                          <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
+                            <bdi>{price(r.price.totalMinor)}</bdi>
+                          </dd>
+                        </div>
+                        <div
+                          className={
+                            r.status === "cancelled"
+                              ? "text-muted-foreground"
+                              : balanceMinor > 0
+                                ? "text-amber-700 dark:text-amber-300"
+                                : "text-emerald-700 dark:text-emerald-300"
+                          }
+                        >
+                          <dt className="text-[11px] font-semibold opacity-80">
+                            {bc("bk.review.balance")}
+                          </dt>
+                          <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
+                            <bdi>{r.status === "cancelled" ? "—" : price(balanceMinor)}</bdi>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-medium text-muted-foreground">
+                            {bc("adm.res.paid")}
+                          </dt>
+                          <dd className="mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums">
+                            <bdi>{price(finance.settledNet)}</bdi>
+                          </dd>
+                        </div>
+                        {isDepositReservation(r) && (
+                          <div>
+                            <dt className="text-[11px] font-medium text-copper">
+                              {bc("bk.review.deposit")}
+                              {r.ratePlanSnapshot.depositPercent
+                                ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
+                                : ""}
                             </dt>
                             <dd className="mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums">
-                              <bdi>{price(finance.settledNet)}</bdi>
+                              <bdi>{price(r.price.depositMinor)}</bdi>
+                              <span className="block text-[11px] font-medium text-muted-foreground">
+                                {bc(
+                                  finance.settledNet >= r.price.depositMinor
+                                    ? "adm.res.depositPaid"
+                                    : "adm.res.depositPending",
+                                )}
+                              </span>
                             </dd>
                           </div>
-                          {isDepositReservation(r) && (
-                            <div className="px-1 pt-1">
-                              <dt className="text-[11px] font-medium text-copper">
-                                {bc("bk.review.deposit")}
-                                {r.ratePlanSnapshot.depositPercent
-                                  ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
-                                  : ""}
-                              </dt>
-                              <dd className="mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums">
-                                <bdi>{price(r.price.depositMinor)}</bdi>
-                                <span className="block text-[11px] font-medium text-muted-foreground">
-                                  {bc(
-                                    finance.settledNet >= r.price.depositMinor
-                                      ? "adm.res.depositPaid"
-                                      : "adm.res.depositPending",
-                                  )}
-                                </span>
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        )}
+                      </dl>
+                    </section>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

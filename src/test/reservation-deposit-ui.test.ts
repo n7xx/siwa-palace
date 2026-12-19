@@ -6,10 +6,12 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("reservation and collect-balance card hierarchy", () => {
   it("keeps status, dates, room and money visually grouped on each reservation row", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(page).toContain('className="reservation-list-table w-full min-w-[980px]');
-    expect(page).toContain('className="reservation-row cursor-pointer align-top"');
+    expect(page).toContain('role="list"');
+    expect(page).not.toContain("min-w-[980px]");
+    expect(page).toContain("reservation-row group cursor-pointer rounded-2xl");
     expect(page).toContain('bc("adm.res.filterStatus")');
-    expect(page).toContain('className="grid grid-cols-2 gap-2 text-start"');
+    expect(page).toContain("grid grid-cols-3 gap-3");
+    expect(page).toContain('r.status === "cancelled" ? "—"');
     expect(page).toContain('bc("bk.review.balance")');
     expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');
   });
