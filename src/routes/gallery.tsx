@@ -147,7 +147,7 @@ function GalleryPage() {
           .map((photo) => ({
             id: `${room.id}-${photo.id}`,
             src: photo.url,
-            alt: importedText(room.name, lang),
+            alt: importedText(room.name, lang) || c("room.photos"),
             caption: importedText(room.name, lang),
             kind: room.sample ? ("reference" as const) : ("room" as const),
           })),

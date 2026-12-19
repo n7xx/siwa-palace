@@ -12,7 +12,7 @@ import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
-import { useBc } from "@/lib/booking/copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
 import type { GuestInfo, PaymentChoice } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
 import { ArrivalTimePicker } from "@/components/booking/ArrivalTimePicker";
@@ -640,7 +640,8 @@ function CheckoutPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{bc("bk.review.guests")}</dt>
                 <dd>
-                  {adults + children} · {rooms} {bc("bk.search.rooms")}
+                  {bookingCount(lang, adults + children, "bk.search.guests")} ·{" "}
+                  {bookingCount(lang, rooms, "bk.search.rooms")}
                 </dd>
               </div>
             </dl>
