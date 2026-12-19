@@ -452,7 +452,8 @@ export function AdminNotifications() {
           <Button
             variant="ghost"
             size="icon"
-            className="shrink-0"
+            className="shrink-0 focus-visible:ring-2"
+            title={copy("close")}
             aria-label={copy("close")}
             onClick={() => setOpen(false)}
           >
@@ -548,7 +549,8 @@ export function AdminNotifications() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="shrink-0 self-start text-muted-foreground"
+                  className="shrink-0 self-start text-muted-foreground focus-visible:ring-2"
+                  title={`${copy("dismiss")}: ${titleFor(item)}`}
                   aria-label={`${copy("dismiss")}: ${titleFor(item)}`}
                   onClick={() => setItems((rows) => rows.filter((row) => !groupIds.has(row.id)))}
                 >
@@ -645,6 +647,8 @@ export function AdminNotifications() {
       <Button
         variant="ghost"
         size="icon"
+        className="relative focus-visible:ring-2"
+        title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}
         aria-haspopup="dialog"
