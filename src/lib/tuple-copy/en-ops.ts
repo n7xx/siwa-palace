@@ -22,8 +22,11 @@ export const opsData = {
   payUnpaid: "Nothing yet",
   payDeposit: "Deposit paid",
   payFull: "Paid in full",
-  externalConfirmBlocked:
-    "External booking: confirmation opens only when the balance is zero. Still due: {amount}.",
+  confirmBlockedBalance: "Confirmation opens only when the balance is zero. Still due: {amount}.",
+  confirmedBalanceWarning:
+    "Existing confirmed reservation with a balance still due: {amount}. It was not changed automatically; collect the balance or review it.",
+  confirmedBalanceReview: "Confirmed with balance",
+  noStatusChange: "No status change available",
   payCustom: "Custom amount",
   amountReceived: "Amount received (USD)",
   paymentMethod: "Payment method",
@@ -158,7 +161,7 @@ export const opsData = {
   tabAmount: "Tab amount",
   tabCurrency: "Currency (USD only)",
   tabEgpEquivalent: "USD amount",
-  tabVerify: "Verify Tab payment and confirm if due is met",
+  tabVerify: "Verify Tab payment; confirm only at zero balance",
   tabStaffNote: "Staff can prepare and send the Tab link. An admin records the verified payment.",
   tabIncomplete: "Complete the Tab reference, amounts, and every verification check.",
   tabVerified: "Tab payment verified",
@@ -192,7 +195,7 @@ export const opsData = {
     "Copy the reference and charged amount exactly as Tab shows them. An admin then records the payment in Siwa Palace.",
   tabWhatHappensTitle: "What happens after you submit",
   tabWhatHappensBody:
-    "Siwa Palace records the payment and audit history, queues the payment and confirmation emails, and confirms the reservation only when the amount due is covered. A partial payment stays in Awaiting payment. The same Tab reference cannot be recorded twice.",
+    "Siwa Palace records the payment and audit history, queues the payment email, and confirms only when the full total is settled and the balance is zero. A deposit or partial payment stays in Awaiting payment. The same Tab reference cannot be recorded twice.",
   tabVerifyReady: "Everything needed is complete. You can record the verified payment now.",
   tabVerifyBlockedTitle: "Before the button can work, complete:",
   tabNeedDeadline: "move the reservation to Awaiting payment so the deadline is set",

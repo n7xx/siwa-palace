@@ -572,6 +572,14 @@ test("deposits: staff collect the deposit and remaining balance until paid in fu
   assert.equal(r.json.remainingMinor, 7500);
   assert.equal(r.json.paidInFull, false);
   assert.equal(r.json.item.recorded_by, staffId);
+  const legacyStatus = await built.pool.query(
+    `SELECT status FROM reservations WHERE id = 'res-deposit-balance'`,
+  );
+  assert.equal(
+    legacyStatus.rows[0].status,
+    "confirmed",
+    "existing confirmed balance is reported/collected, not auto-rewritten",
+  );
 
   r = await req("POST", "/api/admin/reservations/res-deposit-balance/collect-balance", {
     cookie: guestCookie,
@@ -654,7 +662,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     '{"totalMinor":200000,"depositMinor":50000}',
     '{"payment":"deposit"}',
   );
-  // Deposit plan cannot be confirmed before the deposit is settled.
+  // Deposit plan cannot be confirmed before the full total is settled.
   let r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
     cookie: staffCookie,
     body: { status: "confirmed" },
@@ -701,7 +709,8 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     exchangeRate: 1,
   });
   assert.equal(r.status, 400, r.body);
-  // Exact USD deposit settles the due amount; confirmation opens.
+  // Exact USD deposit is recorded, but confirmation stays closed while a
+  // balance remains.
   r = await pay({
     reservationId: "res-ledger",
     kind: "payment",
@@ -716,7 +725,8 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     cookie: staffCookie,
     body: { status: "confirmed" },
   });
-  assert.equal(r.status, 200, r.body);
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "payment_required_before_confirmation");
 
   // externalReference is an idempotency key for duplicate retries.
   const cashBody = {
@@ -766,9 +776,19 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
   });
   assert.equal(r.status, 201, r.body);
   const pendingId = r.json.item.id;
+  r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
+    cookie: adminCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 409, "pending money is not settled");
   r = await req("PATCH", `/api/admin/payments/${pendingId}`, {
     cookie: adminCookie,
     body: { status: "succeeded" },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
+    cookie: adminCookie,
+    body: { status: "confirmed" },
   });
   assert.equal(r.status, 200, r.body);
   r = await req("PATCH", `/api/admin/payments/${pendingId}`, {

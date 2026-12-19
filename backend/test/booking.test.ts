@@ -831,6 +831,7 @@ test("staff creation requires verified staff role; room assignment guarded", asy
     roomId: "room-b1",
     status: "confirmed",
     sourceChannel: "walk_in",
+    initialPayment: { amountMinor: 229000, method: "cash", note: "Paid in full" },
     notes: "Synthetic walk-in",
   };
   let r = await req("POST", "/api/admin/reservations", { body });
@@ -896,8 +897,8 @@ test("staff creation requires verified staff role; room assignment guarded", asy
     ip: nextIp(),
   });
   assert.equal(pending.status, 201);
-  // plan-flex is a deposit plan: staff cannot confirm before the deposit
-  // is settled in the ledger.
+  // plan-flex is a deposit plan: staff cannot confirm until the full
+  // total is settled in the ledger, deposit alone is not enough.
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
     cookie: staffCookie,
@@ -905,7 +906,9 @@ test("staff creation requires verified staff role; room assignment guarded", asy
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "payment_required_before_confirmation");
   const priced = await built.pool.query(
-    `SELECT (price->>'depositMinor')::bigint AS deposit FROM reservations WHERE id = $1`,
+    `SELECT (price->>'depositMinor')::bigint AS deposit,
+            (price->>'totalMinor')::bigint AS total
+       FROM reservations WHERE id = $1`,
     [pending.json.id],
   );
   await built.pool.query(
@@ -913,6 +916,18 @@ test("staff creation requires verified staff role; room assignment guarded", asy
                            base_amount_minor, exchange_rate)
      VALUES ($1, 'payment', $2, 'USD', 'succeeded', $2, 1)`,
     [pending.json.id, priced.rows[0].deposit],
+  );
+  r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409, "deposit paid but balance remains");
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ($1, 'payment', $2, 'USD', 'succeeded', $2, 1)`,
+    [pending.json.id, Number(priced.rows[0].total) - Number(priced.rows[0].deposit)],
   );
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
@@ -963,7 +978,8 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     [staffRow.rows[0].id],
   );
 
-  // WhatsApp guest with no email: deposit is recorded atomically, the exact
+  // WhatsApp guest with no email: a deposit cannot start confirmed on any
+  // channel. The pending entry records the deposit atomically, the exact
   // room is blocked, and the remaining balance stays in the same ledger.
   const whatsappBody = {
     ...stay(300, 2, { paymentChoice: "deposit" }),
@@ -985,6 +1001,13 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     notes: "Synthetic WhatsApp",
   };
   let r = await req("POST", "/api/admin/reservations", {
+    body: whatsappBody,
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  whatsappBody.status = "pending";
+  r = await req("POST", "/api/admin/reservations", {
     body: whatsappBody,
     cookie: staffCookie,
   });
@@ -1032,6 +1055,7 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     body: {
       ...whatsappBody,
       clientRequestId: randomUUID(),
+      status: "pending",
       sourceChannel: "messenger",
       initialPayment: null,
     },
@@ -1055,7 +1079,7 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     initialPayment: { amountMinor: 229000, method: "other", note: "OTA virtual card" },
     notes: "",
   };
-  // An external OTA stay cannot be entered already confirmed while a
+  // An external OTA stay also cannot be entered already confirmed while a
   // balance is outstanding, and its status button stays blocked on the
   // server until the balance reaches zero.
   r = await req("POST", "/api/admin/reservations", {
@@ -1188,7 +1212,7 @@ test("website vs offline same-second race sells the last exact room once", async
           requests: "",
         },
         roomId: "room-r1",
-        status: "confirmed",
+        status: "pending",
         sourceChannel: i % 2 ? "whatsapp" : "messenger",
         externalReference: "",
         commissionMinor: 0,
@@ -1409,6 +1433,7 @@ test("staff preview only; admin reschedule/guest/room edits audited as exception
       roomId: "room-b1",
       status: "confirmed",
       sourceChannel: "phone",
+      initialPayment: { amountMinor: 229000, method: "cash", note: "Paid in full" },
       notes: "",
     },
     cookie: staffCookie,
@@ -1573,6 +1598,7 @@ test("staff preview only; admin reschedule/guest/room edits audited as exception
       roomId: "room-b1",
       status: "confirmed",
       sourceChannel: "phone",
+      initialPayment: { amountMinor: 229000, method: "cash", note: "Paid in full" },
       notes: "",
     },
     cookie: adminCookie,
@@ -1941,10 +1967,14 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     staffRow.rows[0].id,
   ]);
 
-  const create = async (offset: number, email: string) => {
+  const create = async (
+    offset: number,
+    email: string,
+    stayOverrides: Record<string, unknown> = { categoryId: "cat-race", ratePlanId: "plan-race" },
+  ) => {
     const r = await req("POST", "/api/public/reservations", {
       body: {
-        ...stay(offset, 2, { categoryId: "cat-race", ratePlanId: "plan-race" }),
+        ...stay(offset, 2, stayOverrides),
         clientRequestId: randomUUID(),
         guest: guest(email),
         captchaToken: captcha(),
@@ -1958,7 +1988,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     return { id: row.rows[0].id as string, price: row.rows[0].price };
   };
 
-  const first = await create(150, "tab-first@siwa.test");
+  const first = await create(150, "tab-first@siwa.test", {});
   let r = await req("PATCH", `/api/admin/reservations/${first.id}/status`, {
     cookie: staffCookie,
     body: { status: "awaiting_payment", paymentDueHours: 24 },
@@ -1985,7 +2015,8 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     body: tabBody,
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  assert.equal(r.json.status, "confirmed");
+  assert.equal(r.json.status, "awaiting_payment", "Tab deposit alone does not confirm");
+  assert.equal(r.json.confirmed, false);
 
   const duplicate = await Promise.all(
     Array.from({ length: 10 }, () =>
@@ -2006,16 +2037,39 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
       GROUP BY kind ORDER BY kind`,
     [first.id],
   );
-  assert.deepEqual(rows.rows, [
-    { kind: "confirmed", n: 1 },
-    { kind: "payment_received", n: 1 },
-  ]);
+  assert.deepEqual(rows.rows, [{ kind: "payment_received", n: 1 }]);
   rows = await built.pool.query(
     `SELECT count(*)::int AS n FROM audit_events
       WHERE subject_id = $1 AND action = 'payment.tab_verified'`,
     [first.id],
   );
   assert.equal(rows.rows[0].n, 1);
+
+  // Collecting the remaining balance through Tab is what confirms.
+  const remaining = first.price.totalMinor - due;
+  r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-1-BALANCE",
+      amountMinor: remaining,
+      currency: "USD",
+      baseAmountMinor: remaining,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed");
+  assert.equal(r.json.confirmed, true);
+  rows = await built.pool.query(
+    `SELECT kind, count(*)::int AS n FROM email_outbox
+      WHERE reservation_id = $1 AND kind IN ('confirmed','payment_received')
+      GROUP BY kind ORDER BY kind`,
+    [first.id],
+  );
+  assert.deepEqual(rows.rows, [
+    { kind: "confirmed", n: 1 },
+    { kind: "payment_received", n: 2 },
+  ]);
 
   // Same reference with a different amount or reservation conflicts.
   r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {

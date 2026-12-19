@@ -765,7 +765,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "el total de la reserva no es válido o es cero. Corrige la tarifa y el precio antes de registrar el pago.",
   saveErrorPaymentRequired:
-    "se requiere pago antes de confirmar esta reserva. Registra y verifica primero el pago requerido.",
+    "El saldo completo debe saldarse antes de confirmar esta reserva. Registra y verifica el pago hasta que el saldo sea cero.",
   saveErrorRefundLedger:
     "se requiere un reembolso completado registrado antes de usar este estado. Registra primero el reembolso.",
   saveErrorStorageObject:
@@ -982,8 +982,11 @@ export const opsData = {
   payUnpaid: "Nada todavía",
   payDeposit: "Depósito pagado",
   payFull: "Pagado por completo",
-  externalConfirmBlocked:
-    "Reserva externa: la confirmación solo se abre con saldo cero. Pendiente: {amount}.",
+  confirmBlockedBalance: "La confirmación solo se abre con saldo cero. Pendiente: {amount}.",
+  confirmedBalanceWarning:
+    "Reserva confirmada existente con saldo pendiente: {amount}. No se cambió automáticamente; cobra el saldo o revísala.",
+  confirmedBalanceReview: "Confirmada con saldo",
+  noStatusChange: "No hay cambio de estado disponible",
   payCustom: "Importe personalizado",
   amountReceived: "Importe recibido (USD)",
   paymentMethod: "Método de pago",
@@ -1119,7 +1122,7 @@ export const opsData = {
   tabAmount: "Importe Tab",
   tabCurrency: "Moneda (solo USD)",
   tabEgpEquivalent: "Importe en USD",
-  tabVerify: "Verificar el pago Tab y confirmar si el debido está cubierto",
+  tabVerify: "Verificar el pago Tab; confirmar solo con saldo cero",
   tabStaffNote:
     "El personal puede preparar y enviar el enlace Tab. Un administrador registra el pago verificado.",
   tabIncomplete: "Completa la referencia Tab, los importes y cada verificación.",
@@ -1153,7 +1156,7 @@ export const opsData = {
     "Copia la referencia y el importe cobrado exactamente como los muestra Tab. Un administrador registra luego el pago en Siwa Palace.",
   tabWhatHappensTitle: "Qué pasa después de enviar",
   tabWhatHappensBody:
-    "Siwa Palace registra el pago y la auditoría, pone en cola los correos de pago y confirmación, y confirma solo cuando el debido está cubierto. Un pago parcial sigue esperando pago. La misma referencia Tab no puede registrarse dos veces.",
+    "Siwa Palace registra el pago y el historial de auditoría, pone en cola el correo de pago y confirma solo cuando el total completo está saldado y el saldo es cero. Un depósito o pago parcial permanece en Pago pendiente. La misma referencia Tab no puede registrarse dos veces.",
   tabVerifyReady: "Todo está completo. Ya puedes registrar el pago verificado.",
   tabVerifyBlockedTitle: "Antes de activar el botón, completa:",
   tabNeedDeadline: "pasar la reserva a esperando pago para fijar el plazo",

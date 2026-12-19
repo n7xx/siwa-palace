@@ -777,12 +777,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         guest_language: string;
         payment_due_at: Date | null;
         source: string;
-        source_channel: string;
       }>(
         `SELECT status, reference, category_id, check_in::text AS check_in,
                 check_out::text AS check_out, nights, rooms, adults, children,
                 guest_name, guest_email, guest_language, price,
-                rate_plan_snapshot, payment_due_at, source, source_channel
+                rate_plan_snapshot, payment_due_at, source
            FROM reservations WHERE id = $1 FOR UPDATE`,
         [id],
       );
@@ -792,6 +791,26 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 404, "reservation_not_found");
       }
       const from = row.status;
+      if (from !== next && !(RESERVATION_TRANSITIONS[from] ?? []).includes(next)) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "invalid_status_transition");
+      }
+      // Absolute confirmation gate, every channel and rate plan: settled
+      // net must cover the full total, so the balance is zero. This also
+      // refuses re-setting confirmed on a legacy confirmed row that still
+      // has a balance, without altering that existing row.
+      if (next === "confirmed") {
+        const dueMinor = confirmationDueMinor(row.price);
+        if (dueMinor === null) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "reservation_price_invalid");
+        }
+        const totals = await ledgerTotals(client, id);
+        if (totals.netBase < dueMinor) {
+          await client.query("ROLLBACK");
+          return deny(reply, 409, "payment_required_before_confirmation");
+        }
+      }
       // Same-status is an idempotent no-op, as in the old transition guard.
       if (from === next) {
         let paymentDueAt = row.payment_due_at;
@@ -811,35 +830,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("COMMIT");
         return { ok: true, status: next, replay: true, paymentDueAt };
       }
-      if (!(RESERVATION_TRANSITIONS[from] ?? []).includes(next)) {
-        await client.query("ROLLBACK");
-        return deny(reply, 409, "invalid_status_transition");
-      }
-      // Ledger gates: staff status changes must not outrun the money.
-      // Confirming a deposit/full-prepay stay requires the due amount
-      // settled, and an external OTA stay (Booking.com / Expedia) requires
-      // a zero balance; pay_at_property website stays confirm with no
-      // ledger, as before.
-      // refund_pending requires collected money; refunded requires a
-      // completed refund and none still pending (a partial refund may
-      // close the stay, e.g. a retained cancellation fee).
-      if (next === "confirmed" || next === "refund_pending" || next === "refunded") {
+      // Refund ledger gates: refund_pending requires collected money;
+      // refunded requires a completed refund and none still pending (a
+      // partial refund may close the stay, e.g. a retained fee).
+      if (next === "refund_pending" || next === "refunded") {
         const totals = await ledgerTotals(client, id);
-        if (next === "confirmed") {
-          const dueMinor = confirmationDueMinor(
-            row.price,
-            row.rate_plan_snapshot,
-            row.source_channel,
-          );
-          if (dueMinor === null) {
-            await client.query("ROLLBACK");
-            return deny(reply, 409, "reservation_price_invalid");
-          }
-          if (totals.netBase < dueMinor) {
-            await client.query("ROLLBACK");
-            return deny(reply, 409, "payment_required_before_confirmation");
-          }
-        } else if (next === "refund_pending") {
+        if (next === "refund_pending") {
           if (totals.collectedBase <= 0) {
             await client.query("ROLLBACK");
             return deny(reply, 409, "refund_ledger_required");
@@ -1152,6 +1148,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           replay: true,
           paymentId: prior.id,
           status: current.rows[0]?.status ?? "confirmed",
+          confirmed: (current.rows[0]?.status ?? "confirmed") === "confirmed",
           externalReference,
         };
       }
@@ -1207,8 +1204,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 409, "payment_deadline_passed");
       }
       const totalMinor = Number(row.price?.totalMinor ?? 0);
-      const depositMinor = Number(row.price?.depositMinor ?? 0);
-      const dueMinor = depositMinor > 0 ? depositMinor : totalMinor;
+      // A verified Tab deposit is recorded, but it never confirms by
+      // itself: auto-confirmation requires the full total settled.
+      const dueMinor = totalMinor;
       if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0 || dueMinor <= 0) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "reservation_price_invalid");
@@ -1309,6 +1307,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         replay: false,
         paymentId,
         status: nextStatus,
+        confirmed,
         externalReference,
         dueMinor,
         settledBaseMinor: settledAfter,

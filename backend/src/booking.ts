@@ -1426,7 +1426,8 @@ async function assertAdminActor(client: PoolClient, actorId: string): Promise<vo
  * serialization, hold consumption, server pricing, locked availability,
  * insert, audit, and email outbox intents commit or roll back together.
  * Website bookings are always pending with no room assignment; staff
- * bookings may be confirmed and room-assigned (old RPC rules). Staff role
+ * bookings may be room-assigned and may start confirmed only when the
+ * initial payment settles the full total. Staff role
  * and verified email are rechecked inside the transaction.
  */
 export async function createReservation(
@@ -1550,13 +1551,12 @@ export async function createReservation(
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
     }
-    // External OTA stays (Booking.com / Expedia) cannot be created already
-    // confirmed while money is still outstanding: the balance must be zero.
-    // A deposit or unpaid OTA entry stays pending until it is settled.
+    // No reservation, from any channel, can be created already confirmed
+    // while money is still outstanding: the balance must be zero. A deposit
+    // or unpaid entry stays pending until the full total is settled.
     if (
       input.source === "staff" &&
       input.status === "confirmed" &&
-      (sourceChannel === "booking_com" || sourceChannel === "expedia") &&
       (input.initialPayment?.amountMinor ?? 0) < price.totalMinor
     ) {
       fail(409, "payment_required_before_confirmation");

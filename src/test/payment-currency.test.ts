@@ -131,6 +131,8 @@ describe("USD-only payments", () => {
       method: "cash",
     });
     expect(reservationFinance(data, reservation).net).toBe(80000);
+    expect(reservationFinance(data, reservation).settledNet).toBe(70000);
+    expect(reservationFinance(data, reservation).balanceMinor).toBe(30000);
     expect(reservationFinance(data, reservation).refundAvailable).toBe(70000);
     expect(createRefundRecords(data, reservation.id)[0]?.amountMinor).toBe(70000);
   });

@@ -889,7 +889,39 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     cookie: staffCookie,
     body: { status: "confirmed" },
   });
+  assert.equal(r.status, 409, "unpaid reservation cannot be confirmed");
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  await built.pool.query(
+    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
+                           base_amount_minor, exchange_rate)
+     VALUES ('res-1', 'payment', 200000, 'USD', 'succeeded', 200000, 1)`,
+  );
+  r = await req("PATCH", "/api/admin/reservations/res-1/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
   assert.equal(r.status, 200);
+  // Legacy confirmed row with a balance: re-setting confirmed is refused
+  // and the existing row is left exactly as it was.
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
+       nights, rooms, adults, guest_name, guest_email, guest_user_id, status, price,
+       rate_plan_snapshot)
+     VALUES ('res-legacy-confirmed', 'SP-LEGACY', 'cat-active', 'plan-active',
+       '2027-02-10', '2027-02-12', 2, 1, 2, 'Legacy Guest', 'legacy@siwa.test', $1,
+       'confirmed', '{"totalMinor":200000}', '{}')`,
+    [staffRow.rows[0].id],
+  );
+  r = await req("PATCH", "/api/admin/reservations/res-legacy-confirmed/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+  const legacy = await built.pool.query(
+    `SELECT status FROM reservations WHERE id = 'res-legacy-confirmed'`,
+  );
+  assert.equal(legacy.rows[0].status, "confirmed");
 
   // Reauth grant: required, single-use, protects session revocation.
   r = await req("POST", `/api/admin/users/${staffRow.rows[0].id}/revoke-sessions`, {
