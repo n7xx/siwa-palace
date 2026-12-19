@@ -28,7 +28,7 @@ export const dict: Record<string, string> = {
   "bk.results.total": "Total",
   "bk.results.available": "disponible(s)",
   "bk.results.filters": "Filtres",
-  "bk.results.maxPrice": "Prix max / nuit",
+  "bk.results.maxPrice": "Prix max par nuit",
   "bk.results.category": "Catégorie",
   "bk.results.sort": "Trier",
   "bk.results.sortPriceAsc": "Prix croissant",

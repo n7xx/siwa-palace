@@ -116,6 +116,11 @@ function AdminGallery() {
 
   const onUpload = async (file: File) => {
     if (!editing) return;
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next["file"];
+      return next;
+    });
     setUploading(true);
     try {
       const url = await uploadSiteMedia(file);

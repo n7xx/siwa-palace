@@ -42,6 +42,7 @@ import {
   Search,
   BedDouble,
   CalendarCheck2,
+  CalendarSearch,
   ArrowUpRight,
   ChevronDown,
 } from "lucide-react";
@@ -319,6 +320,7 @@ function BookPage() {
 
   const publicCategories = data.categories.filter(isPublicBookableCategory);
   const showFilters =
+    searched &&
     ready &&
     publicCategories.length > 0 &&
     (results.length > 0 || catFilter !== "" || maxPrice > 0);
@@ -469,6 +471,7 @@ function BookPage() {
             role="alert"
             className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
           >
+            <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
             <p className="font-medium text-destructive">{bc("bk.search.errDates")}</p>
             <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
           </div>
@@ -497,8 +500,8 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.maxPrice")} ({currency})
+                  <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs leading-snug text-muted-foreground">
+                    <span className="whitespace-normal">{bc("bk.results.maxPrice")}</span>
                     <input
                       type="number"
                       min={0}
@@ -507,7 +510,7 @@ function BookPage() {
                       placeholder={currency}
                       value={maxPrice || ""}
                       onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className={field + " !mt-0 w-48 min-w-40"}
+                      className={field + " !mt-0 w-48 min-w-40 max-w-full"}
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -536,7 +539,11 @@ function BookPage() {
                 {bc("bk.results.noInventory")}
               </p>
             ) : results.length === 0 ? (
-              <div className="mt-8 rounded-lg border border-dashed border-border p-8 text-center">
+              <div
+                role="status"
+                className="mt-8 rounded-lg border border-dashed border-border p-8 text-center"
+              >
+                <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
                 <p className="text-muted-foreground">{bc("bk.results.none")}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
               </div>

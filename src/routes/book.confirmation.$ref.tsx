@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
-import { formatMinor, useBc } from "@/lib/booking/copy";
+import { bookingCount, formatMinor, useBc } from "@/lib/booking/copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { recallGuestLookup, rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
@@ -162,14 +162,15 @@ function ConfirmationPage() {
             <div>
               <dt className="text-muted-foreground">{bc("bk.review.dates")}</dt>
               <dd>
-                {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} ({res.nights}{" "}
-                {bc("bk.results.nights")})
+                {formatDate(res.checkIn, lang)} → {formatDate(res.checkOut, lang)} (
+                {bookingCount(lang, res.nights, "bk.results.nights")})
               </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{bc("bk.review.guests")}</dt>
               <dd>
-                {res.adults + res.children} · {res.rooms} {bc("bk.search.rooms")}
+                {bookingCount(lang, res.adults + res.children, "bk.search.guests")} ·{" "}
+                {bookingCount(lang, res.rooms, "bk.search.rooms")}
               </dd>
             </div>
             <div>
