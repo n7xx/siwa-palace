@@ -68,7 +68,9 @@ describe("Instinct 36-38", () => {
     expect(intendedCatalogChangePresent(data([before]), data([edited]), data([edited]))).toBe(true);
 
     const inventory = source("src/routes/_authenticated/admin.inventory.tsx");
-    expect(inventory).toContain('r.recovered ? dc("categorySavedRefresh") : (success ?? o("saved"))');
+    expect(inventory).toContain(
+      'r.recovered ? dc("categorySavedRefresh") : (success ?? o("saved"))',
+    );
     expect(inventory).toContain("if (r?.ok) setEditCat(null)");
   });
 });

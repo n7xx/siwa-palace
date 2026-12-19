@@ -85,11 +85,11 @@ describe("Instinct batch 1: booking search and pricing", () => {
         rooms: 99,
       }),
     ).toEqual({
-        categoryId: "double",
-        ratePlanId: "flex",
-        checkOut: "2027-01-09",
-        invalidLink: "dates",
-      });
+      categoryId: "double",
+      ratePlanId: "flex",
+      checkOut: "2027-01-09",
+      invalidLink: "dates",
+    });
   });
 
   it("#12/#14/#15/#16/#44/#62 search page structure guards", () => {
