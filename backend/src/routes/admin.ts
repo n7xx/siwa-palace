@@ -305,7 +305,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return null;
       }
       const intended = await client.query<{ id: string }>(
-        `SELECT id FROM "user" WHERE email = $1`,
+        `SELECT id FROM "user" WHERE lower(trim(email)) = lower(trim($1)) ORDER BY created_at ASC LIMIT 1`,
         [row.email],
       );
       const updated = await client.query<InvitationRecord>(
@@ -386,7 +386,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         `invite:${parsed.data.email}:${parsed.data.role}`,
       ]);
       const intended = await client.query<{ id: string }>(
-        `SELECT id FROM "user" WHERE email = $1`,
+        `SELECT id FROM "user" WHERE lower(trim(email)) = lower(trim($1)) ORDER BY created_at ASC LIMIT 1`,
         [parsed.data.email],
       );
       await client.query(
