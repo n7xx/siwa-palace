@@ -1817,7 +1817,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 403, "disable needs a reauth grant");
   assert.equal(r.json.error, "admin_reauth_required");
-  const disableGrant = await adminGrant();
+  const disableGrant = await adminGrant("disable_user", staffId);
   r = await req("POST", `/api/admin/users/${adminId}/disable`, {
     cookie: adminCookie,
     headers: { "x-reauth-grant": disableGrant },
@@ -1873,14 +1873,14 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   // Disabling again is an idempotent no-op that still revokes sessions.
   r = await req("POST", `/api/admin/users/${staffId}/disable`, {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("disable_user", staffId) },
     body: {},
   });
   assert.equal(r.status, 200);
   assert.equal(r.json.changed, false);
   r = await req("POST", `/api/admin/users/${staffId}/enable`, {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("enable_user", staffId) },
     body: {},
   });
   assert.equal(r.status, 200, "re-enable succeeds");
@@ -1893,7 +1893,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   // Team username accounts: disabled blocks the team sign-in route too.
   r = await req("POST", `/api/admin/users/${deskId}/disable`, {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("disable_user", deskId) },
     body: {},
   });
   assert.equal(r.status, 200);
@@ -1908,7 +1908,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 401, "team wrong password stays generic");
   r = await req("POST", `/api/admin/users/${deskId}/enable`, {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("enable_user", deskId) },
     body: {},
   });
   assert.equal(r.status, 200);
@@ -1925,17 +1925,17 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 200);
   const emailAdminCookie2 = r.cookies;
-  const emailAdminGrant = async () => {
+  const emailAdminGrant = async (action: string, subjectId: string) => {
     const grantRes2 = await req("POST", "/api/reauth", {
       cookie: emailAdminCookie2,
-      body: { password: emailAdminPassword, purpose: "admin" },
+      body: { password: emailAdminPassword, purpose: "admin", action, subjectId },
     });
     assert.equal(grantRes2.status, 200, "email admin reauth");
     return grantRes2.json.grant;
   };
   r = await req("POST", `/api/admin/users/${adminId}/disable`, {
     cookie: emailAdminCookie2,
-    headers: { "x-reauth-grant": await emailAdminGrant() },
+    headers: { "x-reauth-grant": await emailAdminGrant("disable_user", adminId) },
     body: {},
   });
   assert.equal(r.status, 200, "second admin can disable the first");
@@ -1946,7 +1946,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.json.code, "ACCOUNT_DISABLED");
   r = await req("POST", `/api/admin/users/${adminId}/enable`, {
     cookie: emailAdminCookie2,
-    headers: { "x-reauth-grant": await emailAdminGrant() },
+    headers: { "x-reauth-grant": await emailAdminGrant("enable_user", adminId) },
     body: {},
   });
   assert.equal(r.status, 200, "second admin re-enables the first");
