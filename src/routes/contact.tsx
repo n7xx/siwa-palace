@@ -9,6 +9,7 @@ import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { ContactForm } from "@/components/ContactForm";
+import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
 import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
 import { useStore } from "@/lib/store-context";
@@ -51,6 +52,7 @@ function ContactPage() {
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
         {c("gal.illustrative")}
       </p>
+      <SupportChatEntry variant="contact" />
       <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
         <aside className="min-w-0 space-y-8 lg:col-span-4">
           <div>
