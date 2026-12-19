@@ -163,6 +163,9 @@ export const dict: Record<string, string> = {
   "admin.taxPercent": "Steuer / Gebühr % (0 = nicht konfiguriert)",
   "admin.depositPercent": "Anzahlung % (0 = nicht konfiguriert)",
   "admin.contactDetails": "Kontaktdaten",
+  "admin.contactMissingTitle": "Kontaktdaten sind unvollständig",
+  "admin.contactMissingBody":
+    "Fußzeile und Kontaktseite zeigen nur die hier eingetragenen Kontaktdaten. Ergänzen Sie die fehlenden Angaben des Eigentümers unten; veröffentlicht wird erst, wenn echte Werte gespeichert sind.",
   "admin.checkInTime": "Check-in-Zeit",
   "admin.checkOutTime": "Check-out-Zeit",
   "admin.cancellationPolicy": "Stornierungsbedingungen",

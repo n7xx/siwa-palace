@@ -15,6 +15,7 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
+import { TriangleAlert } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -120,6 +121,18 @@ function AdminSettings() {
   };
 
   const num = (v: string) => (v === "" ? 0 : Number(v));
+  // Empty contact fields are an owner-fill task, never invented: warn
+  // here so a blank footer/contact page is explained, not silent.
+  const missingContact = (
+    [
+      ["contact.phone", s.contact.phone],
+      ["contact.email", s.contact.email],
+      ["contact.address", s.contact.address],
+      ["contact.map", s.contact.mapUrl],
+    ] as const
+  )
+    .filter(([, value]) => !value.trim())
+    .map(([key]) => (key === "contact.map" ? `${t(key)} URL` : t(key)));
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
@@ -205,6 +218,19 @@ function AdminSettings() {
 
       <section className="admin-card p-4 sm:p-5">
         <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
+        {missingContact.length > 0 && (
+          <div
+            role="alert"
+            className="mt-4 flex gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900 dark:text-amber-100"
+          >
+            <TriangleAlert aria-hidden size={18} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">{t("admin.contactMissingTitle")}</p>
+              <p>{t("admin.contactMissingBody")}</p>
+              <p className="font-medium">{missingContact.join(" · ")}</p>
+            </div>
+          </div>
+        )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm">
             {t("contact.phone")}

@@ -48,8 +48,11 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       checkOutTime: booking.settings.checkOutTime,
       contact: {
         ...editorial.settings.contact,
-        email: booking.settings.contactEmail,
-        phone: booking.settings.contactPhone,
+        // Booking settings win when loaded, but an empty booking value
+        // (rooms fetch not finished/failed) must not erase the contact
+        // details the public site projection already supplied.
+        email: booking.settings.contactEmail || editorial.settings.contact.email,
+        phone: booking.settings.contactPhone || editorial.settings.contact.phone,
       },
     },
   };

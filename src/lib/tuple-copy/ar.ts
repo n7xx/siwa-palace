@@ -70,6 +70,7 @@ export const interfaceData = {
   "Oasis gate resting": "بوابة الواحة بتستريح لحظة",
   "Server resting note": "حاول تاني بعد شوية، أو ارجع للرئيسية وكمل رحلتك.",
   "Explore rooms": "شوف الغرف",
+  "Opening your account": "بنفتح حسابك…",
   "Missing translation": "الترجمة مش متاحة",
   "Wi-Fi": "إنترنت لاسلكي",
   Fan: "مروحة",

@@ -85,10 +85,18 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
         [PUBLIC_GALLERY_CATEGORY_LIMIT],
       ),
       ctx.pool.query(
-        `SELECT deposit_percent, children_enabled,
-                max_occupancy_per_room, contact_address, contact_map_url,
-                cancellation_policy
-           FROM site_settings WHERE id = true`,
+        // One public contact projection for the footer/contact page:
+        // address/map live in site_settings, phone/email in
+        // booking_settings (where the admin settings screen saves them).
+        // Empty owner values stay empty; nothing is invented here.
+        `SELECT s.deposit_percent, s.children_enabled,
+                s.max_occupancy_per_room, s.contact_address, s.contact_map_url,
+                s.cancellation_policy,
+                COALESCE(b.contact_email, '') AS contact_email,
+                COALESCE(b.contact_phone, '') AS contact_phone
+           FROM site_settings s
+           LEFT JOIN booking_settings b ON b.id = true
+          WHERE s.id = true`,
       ),
     ]);
     return {
