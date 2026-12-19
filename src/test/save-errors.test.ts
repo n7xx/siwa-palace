@@ -160,7 +160,8 @@ describe("dashboard save surfaces", () => {
     expect(inventory).toContain('id="inventory-room-label-error"');
     const adminUi = read("src/components/admin/AdminUI.tsx");
     expect(adminUi).toContain('"aria-invalid": error ? true : undefined');
-    expect(adminUi).toContain('"aria-describedby": error ? errorId : undefined');
+    expect(adminUi).toContain("error ? errorId : null");
+    expect(adminUi).toContain("maxLength ? counterId : null");
     expect(adminUi).toContain("<FieldError id={errorId} message={error} />");
   });
 });
