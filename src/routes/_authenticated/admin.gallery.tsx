@@ -705,7 +705,9 @@ function AdminGallery() {
               <input
                 type="file"
                 aria-invalid={fieldErrors["file"] ? true : undefined}
-                aria-describedby={fieldErrors["file"] ? "gallery-file-error" : undefined}
+                aria-describedby={
+                  fieldErrors["file"] ? "gallery-file-hint gallery-file-error" : "gallery-file-hint"
+                }
                 accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
                 disabled={uploading}
                 className={inputCls + " mt-1"}
@@ -715,6 +717,9 @@ function AdminGallery() {
                   e.target.value = "";
                 }}
               />
+              <span id="gallery-file-hint" className="mt-1 block text-xs text-muted-foreground">
+                {dc("uploadHint")}
+              </span>
               <FieldError id="gallery-file-error" message={fieldErrors["file"]} />
             </label>
             {uploading && (

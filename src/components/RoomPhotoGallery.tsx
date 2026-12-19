@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/site-copy";
 import { useI18n } from "@/lib/i18n";
+import { localizePhotoCredit } from "@/lib/photo-credit";
 
 export interface RoomPhoto {
   url: string;
@@ -161,7 +162,7 @@ function PhotoSlider({
             rel="noopener noreferrer"
             className="underline underline-offset-2"
           >
-            {current.credit}
+            {localizePhotoCredit(current.credit, lang)}
           </a>
         </p>
       )}

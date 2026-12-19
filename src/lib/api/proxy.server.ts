@@ -510,7 +510,7 @@ export async function handleApiProxy(
   }
   const declaredLength = Number(request.headers.get("content-length"));
   if (isUpload && Number.isFinite(declaredLength) && declaredLength > API_PROXY_MAX_UPLOAD_BYTES) {
-    return proxyError(413, "payload_too_large", "Payload too large");
+    return proxyError(413, "file_too_large", "File too large");
   }
   const hasBodyMethod = request.method !== "GET" && request.method !== "HEAD";
   // Uploads stream through (the backend enforces its own byte cap and

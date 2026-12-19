@@ -21,6 +21,7 @@ import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
+import { localizePhotoCredit } from "@/lib/photo-credit";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 export const Route = createFileRoute("/gallery")({
@@ -126,7 +127,10 @@ function GalleryPage() {
           items: group.items.map((g) => ({
             id: g.id,
             src: galleryDisplayUrl(g),
-            alt: importedText(g.caption, lang) || g.alt,
+            // g.alt is a single owner-typed string; only show it in
+            // English, other languages fall back to the category label
+            // instead of leaking English alt text.
+            alt: importedText(g.caption, lang) || (lang === "en" ? g.alt : "") || title,
             caption: importedText(g.caption, lang),
             kind: g.sample ? ("reference" as const) : ("owner" as const),
             categoryLabel: title,
@@ -161,10 +165,10 @@ function GalleryPage() {
             srcSet: photo.srcSet,
             w: photo.w,
             h: photo.h,
-            alt: photo.alt,
-            caption: photo.alt,
+            alt: c(photo.altKey),
+            caption: c(photo.altKey),
             kind: "reference" as const,
-            credit: photo.credit,
+            credit: localizePhotoCredit(photo.credit, lang),
             source: photo.source,
           })).filter((item) => !ownerSrcs.has(item.src));
     const dest: Item[] = DEST_LIST.map((d) => ({
@@ -176,7 +180,7 @@ function GalleryPage() {
       alt: c(d.caption),
       caption: c(d.caption),
       kind: "oasis" as const,
-      credit: d.credit,
+      credit: localizePhotoCredit(d.credit, lang),
       ...(d.source ? { source: d.source } : {}),
     })).filter((item) => !ownerSrcs.has(item.src));
     const supplementaryGroups: DisplayGroup[] = [
@@ -281,7 +285,9 @@ function GalleryPage() {
         image={{
           src: galleryDisplayUrl(photograph) || DEST.salt.src,
           srcSet: photograph ? undefined : DEST.salt.srcSet,
-          alt: photograph ? importedText(photograph.caption, lang) : c("img.salt"),
+          alt: photograph
+            ? importedText(photograph.caption, lang) || c("gal.title")
+            : c("img.salt"),
         }}
       />
       <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">

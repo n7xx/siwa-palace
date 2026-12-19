@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
+import { localizePhotoCredit } from "@/lib/photo-credit";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -511,7 +512,7 @@ function HomePage() {
                         {c(img.caption)}
                       </span>
                       <span className="mt-1 block text-[10px] leading-snug opacity-80">
-                        {img.credit}
+                        {localizePhotoCredit(img.credit, lang)}
                       </span>
                     </span>
                     {i === 0 && (

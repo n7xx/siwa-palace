@@ -77,6 +77,23 @@ export const interfaceData = {
   "Private bathroom": "Salle de bain privée",
   Terrace: "Terrasse",
   "1 single bed": "1 lit simple",
+  "1 double bed": "1 lit double",
+  "Double bed": "Lit double",
+  "King bed": "Lit king-size",
+  "1 king bed": "1 lit king-size",
+  "Queen bed": "Lit queen-size",
+  "1 queen bed": "1 lit queen-size",
+  "Single bed": "Lit simple",
+  "2 single beds": "2 lits simples",
+  "Twin beds": "Lits jumeaux",
+  "3 single beds": "3 lits simples",
+  "Bunk bed": "Lit superposé",
+  "Sofa bed": "Canapé-lit",
+  Photo: "Photo",
+  "Pexels License": "Licence Pexels",
+  "public domain": "domaine public",
+  via: "via",
+  "Resized and converted to WebP.": "Redimensionnées et converties en WebP.",
   "2 twin beds": "2 lits simples",
   "3 beds": "3 lits",
   "Sample · routine maintenance": "Exemple · entretien courant",
@@ -142,6 +159,26 @@ export const siteData = {
   "room.photoNote":
     "Les photos des chambres sont en attente de téléversement par le propriétaire. Des images provisoires sont affichées en attendant et ne montrent pas les chambres.",
   "room.photoBadge": "Provisoire · photos du propriétaire attendues",
+  "room.refAlt1":
+    "Photo illustrative temporaire : un lit double avec éclairage de chevet chaud, ce n'est pas Siwa Palace",
+  "room.refAlt2":
+    "Photo illustrative temporaire : un lit et une lampe de chevet chaude, ce n'est pas Siwa Palace",
+  "room.refAlt3":
+    "Photo illustrative temporaire : une chambre d'hôtel à lits jumeaux, ce n'est pas Siwa Palace",
+  "room.refAlt4":
+    "Photo illustrative temporaire : une chambre double dans la lumière du matin, ce n'est pas Siwa Palace",
+  "room.refAlt5":
+    "Photo illustrative temporaire : une chambre de camp du désert doublée de textile, ce n'est pas Siwa Palace",
+  "room.refAlt6":
+    "Photo illustrative temporaire : une chambre en bois avec lit à baldaquin, ce n'est pas Siwa Palace",
+  "room.refAlt7":
+    "Photo illustrative temporaire : une chambre double chaleureusement éclairée, ce n'est pas Siwa Palace",
+  "room.refAlt8":
+    "Photo illustrative temporaire : une grande chambre en bois à lits jumeaux, ce n'est pas Siwa Palace",
+  "room.refAlt9":
+    "Photo illustrative temporaire : un coin salon dans une chambre de camp du désert, ce n'est pas Siwa Palace",
+  "room.refAlt10":
+    "Photo illustrative temporaire : des lits jumeaux sous une lampe tissée, ce n'est pas Siwa Palace",
   "room.photos": "Galerie de la chambre",
   "room.viewPhotos": "Voir photos et détails",
   "room.enlarge": "Agrandir la photo",
@@ -801,6 +838,14 @@ export const dashboardData = {
   saveErrorMediaSize: "ce fichier dépasse 10 MB. Choisissez un fichier plus petit.",
   saveErrorMediaType:
     "ce type de fichier n’est pas pris en charge. Choisissez JPG, PNG, WebP, AVIF, MP4 ou WebM.",
+  uploadHint: "Images : JPG, PNG, WebP ou AVIF jusqu'à 10 MB. Vidéos : MP4 ou WebM jusqu'à 50 MB.",
+  uploadAvatarHint: "Image : JPG, PNG, WebP ou AVIF jusqu'à 10 MB.",
+  saveErrorFileTooLarge:
+    "ce fichier est trop volumineux. Les images peuvent atteindre 10 MB et les vidéos 50 MB. Choisissez un fichier plus petit.",
+  saveErrorMediaMismatch:
+    "le contenu de ce fichier ne correspond pas à son type. Exportez-le à nouveau en JPG, PNG, WebP, AVIF, MP4 ou WebM, puis téléversez le nouveau fichier.",
+  saveErrorMediaEmpty:
+    "ce fichier est vide. Choisissez un fichier contenant une image ou une vidéo.",
   saveFieldName: "Nom",
   saveFieldDescription: "Description",
   saveFieldMaxOccupancy: "Occupation maximale",

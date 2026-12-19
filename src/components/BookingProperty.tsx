@@ -15,12 +15,7 @@ import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
 import { useI18n } from "@/lib/i18n";
 import { useCopy } from "@/lib/site-copy";
-import {
-  importedText,
-  listingRecord,
-  useListingCopy,
-  type ListingCopyKey,
-} from "@/lib/booking-listing-copy";
+import { importedText, useListingCopy, type ListingCopyKey } from "@/lib/booking-listing-copy";
 import { listedRoom, listingPhoto } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
@@ -30,6 +25,7 @@ import { DEST } from "@/lib/editorial-media";
 import { galleryDisplayUrl } from "@/lib/media";
 import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
 import { DiscountBadge } from "./DiscountBadge";
+import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -114,10 +110,7 @@ export function PropertyOverview() {
               <h2 className="mt-3 font-display text-4xl sm:text-5xl">{l("name")}</h2>
               <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
                 <MapPin className="mt-0.5 shrink-0 text-copper" size={17} aria-hidden />
-                {data.settings.contact.address &&
-                data.settings.contact.address !== listingRecord("address").en
-                  ? data.settings.contact.address
-                  : c("contact.locationBody")}
+                {ownerAddressOrNull(data.settings.contact.address) ?? c("contact.locationBody")}
               </p>
             </div>
           </div>
@@ -153,7 +146,7 @@ export function PropertyOverview() {
                           {c(photo.caption)}
                         </span>
                         <span className="mt-1 block text-[10px] leading-snug opacity-80">
-                          {photo.credit}
+                          {localizePhotoCredit(photo.credit, lang)}
                         </span>
                       </span>
                       {i === 0 && (

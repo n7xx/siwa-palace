@@ -71,7 +71,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
     );
 
   if (variant === "floating") {
-    return <div className="fixed bottom-4 end-4 z-[60]">{action}</div>;
+    return <div className="support-floating fixed end-4 z-[60]">{action}</div>;
   }
 
   return (

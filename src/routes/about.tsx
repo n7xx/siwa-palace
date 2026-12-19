@@ -71,7 +71,9 @@ function AboutPage() {
           {story ? (
             <img
               src={galleryDisplayUrl(story)}
-              alt={story.alt}
+              alt={
+                importedText(story.caption, lang) || (lang === "en" ? story.alt : c("about.title"))
+              }
               className="aspect-[4/5] w-full object-cover"
               loading="lazy"
             />

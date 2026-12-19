@@ -24,9 +24,24 @@ export function useInterfaceCopy() {
   return (key: string) => interfaceCopy(lang, key);
 }
 
-/** Owner-entered labels (beds, amenities): use the catalog translation when one exists, otherwise the owner's own words. */
+/**
+ * Owner-entered labels (beds, amenities): use the catalog translation when
+ * one exists, otherwise the owner's own words. Bed labels typed with
+ * different case or punctuation ("1 Double Bed", "king-bed") still match
+ * the catalog, so Arabic pages never show the English bed label.
+ */
 export function ownerLabel(lang: SiteLang, text: string): string {
   const key = text.trim();
   if (!key) return "";
-  return hasInterfaceKey(key) ? interfaceCopy(lang, key) : key;
+  if (hasInterfaceKey(key)) return interfaceCopy(lang, key);
+  const normalized = key
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/[.!]+$/, "")
+    .trim();
+  const catalogKey = Object.keys(interfaceText).find(
+    (candidate) => candidate.toLowerCase() === normalized,
+  );
+  return catalogKey ? interfaceCopy(lang, catalogKey) : key;
 }
