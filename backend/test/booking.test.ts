@@ -15,6 +15,7 @@ import {
 } from "../src/booking.js";
 import { runMigrations } from "../src/db/index.js";
 import { consumeRateLimit } from "../src/identity.js";
+import { signManageToken } from "../src/manage-link.js";
 
 /**
  * Booking integration tests on a disposable PostgreSQL 18 cluster, synthetic
@@ -661,6 +662,68 @@ test("hold conversion freezes price and creates reservation transactionally", as
       ip: nextIp(),
     });
     assert.equal(r.status, 404);
+
+    // Alternative proof: reference + last 4 digits of the booking phone
+    // (+201000000000) views the booking with contact details masked and
+    // cancellation withheld.
+    r = await req("POST", "/api/public/reservations/lookup", {
+      body: { reference, phoneLast4: "0000" },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.cancellable, false, "phone proof is view-only");
+    assert.equal(r.json.reservation.guest_email, "c•••@siwa.test");
+    assert.equal(r.json.reservation.guest_phone, "•••0000");
+    const checkOut = r.json.reservation.check_out as string;
+    r = await req("POST", "/api/public/reservations/lookup", {
+      body: { reference, phoneLast4: "9999" },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 404);
+    // Exactly one proof, and phone never cancels.
+    r = await req("POST", "/api/public/reservations/lookup", {
+      body: { reference, email: "convert@siwa.test", phoneLast4: "0000" },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 400);
+    r = await req("POST", "/api/public/reservations/cancel", {
+      body: { reference, phoneLast4: "0000" },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 400);
+
+    // Signed confirmation-email link: full manage proof, forged fails
+    // with the same generic 404 as a wrong email.
+    const token = signManageToken(
+      "synthetic-test-secret-at-least-32-characters",
+      reference,
+      checkOut,
+    );
+    assert.ok(token);
+    r = await req("POST", "/api/public/reservations/lookup", {
+      body: { reference, token },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.cancellable, true);
+    assert.equal(r.json.reservation.guest_email, "convert@siwa.test");
+    r = await req("POST", "/api/public/reservations/lookup", {
+      body: { reference, token: `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}` },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 404);
+    r = await req("POST", "/api/public/reservations/cancel", {
+      body: { reference, token },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.reservation.status, "cancelled");
+    r = await req("POST", "/api/public/reservations/cancel", {
+      body: { reference, token },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.alreadyCancelled, true);
   } finally {
     await built.pool.query(
       `UPDATE rate_plans SET nightly_rate_minor = 100000 WHERE id = 'plan-flex'`,

@@ -99,11 +99,21 @@ export const dict: Record<string, string> = {
   "bk.status.refund_pending": "Reembolso pendiente",
   "bk.status.refunded": "Reembolsada",
   "bk.manage.title": "Gestiona tu reserva",
-  "bk.manage.lookup": "Introduce tu referencia y el correo usado en la reserva.",
+  "bk.manage.lookup":
+    "Introduce tu referencia con el correo usado en la reserva o con los últimos 4 dígitos de tu teléfono de reserva. El enlace de tu correo de confirmación la abre directamente.",
   "bk.manage.reference": "Referencia (ej. SP-ABC123)",
   "bk.manage.email": "Correo usado en la reserva",
   "bk.manage.find": "Buscar reserva",
-  "bk.manage.notFound": "Ninguna reserva coincide con esa referencia y correo.",
+  "bk.manage.method": "Buscar con",
+  "bk.manage.methodEmail": "Correo",
+  "bk.manage.methodPhone": "Teléfono",
+  "bk.manage.phoneLast4": "Últimos 4 dígitos del teléfono de reserva",
+  "bk.manage.phoneHint":
+    "Solo para ver. Para cancelar, usa tu correo de reserva o el enlace del correo de confirmación.",
+  "bk.manage.cancelVerify":
+    "Estás viendo la reserva con los dígitos de tu teléfono. Para cancelar, búscala con tu correo o abre el enlace del correo de confirmación.",
+  "bk.manage.notFound":
+    "Ninguna reserva coincide con esos datos. Revisa la referencia e inténtalo de nuevo.",
   "bk.manage.localOnly":
     "Tu reserva queda guardada en el hotel y puedes verla desde cualquier dispositivo.",
   "bk.manage.cancel": "Solicitar cancelación",

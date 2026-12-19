@@ -28,6 +28,8 @@ import {
   requireStaff,
   requireVerified,
 } from "../identity.js";
+import { verifyManageToken } from "../manage-link.js";
+import type { GuestProof } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
 import { denyValidation, fieldDetail } from "../validation.js";
@@ -47,6 +49,11 @@ const RATE_LIMITS = {
   createPerIp: { limit: 5, windowSeconds: 600 },
   createPerEmail: { limit: 3, windowSeconds: 3600 },
   lookupPerIp: { limit: 30, windowSeconds: 600 },
+  // Phone last-4 has only 10k combinations once a reference is known, so
+  // that proof gets a tight per-reference budget on top of the per-IP one:
+  // 5 tries an hour makes brute force take months, while a guest who
+  // mistypes still gets several attempts.
+  lookupPhonePerReference: { limit: 5, windowSeconds: 3600 },
 } as const;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -196,16 +203,65 @@ const guestDetailsSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, "at least one guest field is required");
 
+const referenceSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^SP-[A-Z0-9]{6}$/);
+
+// Exactly one proof per request: booking email, phone last-4 (lookup
+// only), or the signed token from the confirmation email link.
 const lookupSchema = z
   .object({
-    reference: z
+    reference: referenceSchema,
+    email: z.string().trim().toLowerCase().email().max(254).optional(),
+    phoneLast4: z
       .string()
       .trim()
-      .toUpperCase()
-      .regex(/^SP-[A-Z0-9]{6}$/),
-    email: z.string().trim().toLowerCase().email().max(254),
+      .regex(/^\d{4}$/)
+      .optional(),
+    token: z.string().trim().max(128).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      [value.email, value.phoneLast4, value.token].filter((proof) => proof !== undefined).length ===
+      1,
+    "exactly one of email, phoneLast4, or token is required",
+  );
+
+// Cancellation is destructive, so phone last-4 never qualifies here.
+const cancelSchema = z
+  .object({
+    reference: referenceSchema,
+    email: z.string().trim().toLowerCase().email().max(254).optional(),
+    token: z.string().trim().max(128).optional(),
+  })
+  .strict()
+  .refine(
+    (value) => [value.email, value.token].filter((proof) => proof !== undefined).length === 1,
+    "exactly one of email or token is required",
+  );
+
+type LookupInput = z.infer<typeof lookupSchema>;
+
+/**
+ * Resolve the presented proof, verifying the signed link here so the
+ * domain layer only sees proofs it can check against the row. A bad or
+ * expired token resolves to null and the caller answers the same generic
+ * 404 as a wrong email, so the response never says which part failed.
+ */
+function resolveProof(ctx: RouteContext, input: LookupInput): GuestProof | null {
+  if (input.email !== undefined) return { kind: "email", email: input.email };
+  if (input.phoneLast4 !== undefined) return { kind: "phone", phoneLast4: input.phoneLast4 };
+  if (
+    input.token !== undefined &&
+    verifyManageToken(ctx.config.authSecret, input.reference, input.token)
+  ) {
+    return { kind: "signed_link" };
+  }
+  return null;
+}
 
 function sendBookingError(reply: FastifyReply, error: unknown): FastifyReply {
   if (error instanceof BookingError) return deny(reply, error.status, error.code);
@@ -457,15 +513,26 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
+    if (parsed.data.phoneLast4 !== undefined) {
+      const phoneAllowed = await consumeRateLimit(
+        ctx.pool,
+        `lookup-phone:ref:${parsed.data.reference}`,
+        RATE_LIMITS.lookupPhonePerReference.limit,
+        RATE_LIMITS.lookupPhonePerReference.windowSeconds,
+      );
+      if (!phoneAllowed) return deny(reply, 429, "rate_limited");
+    }
+    const proof = resolveProof(ctx, parsed.data);
+    if (!proof) return deny(reply, 404, "reservation_not_found");
     try {
-      return await lookupGuestReservation(ctx.pool, parsed.data.reference, parsed.data.email);
+      return await lookupGuestReservation(ctx.pool, parsed.data.reference, proof);
     } catch (error) {
       return sendBookingError(reply, error);
     }
   });
 
   app.post("/api/public/reservations/cancel", async (req, reply) => {
-    const parsed = lookupSchema.safeParse(req.body);
+    const parsed = cancelSchema.safeParse(req.body);
     if (!parsed.success) return denyValidation(reply, 400, "invalid_cancel_request", parsed.error);
     const allowed = await consumeRateLimit(
       ctx.pool,
@@ -474,8 +541,10 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
+    const proof = resolveProof(ctx, parsed.data);
+    if (!proof || proof.kind === "phone") return deny(reply, 404, "reservation_not_found");
     try {
-      return await guestCancelReservation(ctx.pool, parsed.data.reference, parsed.data.email);
+      return await guestCancelReservation(ctx.pool, parsed.data.reference, proof);
     } catch (error) {
       return sendBookingError(reply, error);
     }

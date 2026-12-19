@@ -100,11 +100,21 @@ export const dict: Record<string, string> = {
   "bk.status.refund_pending": "Erstattung ausstehend",
   "bk.status.refunded": "Erstattet",
   "bk.manage.title": "Buchung verwalten",
-  "bk.manage.lookup": "Geben Sie Ihre Buchungsreferenz und die verwendete E-Mail ein.",
+  "bk.manage.lookup":
+    "Geben Sie Ihre Buchungsreferenz mit der verwendeten E-Mail oder den letzten 4 Ziffern Ihrer Buchungstelefonnummer ein. Der Link in Ihrer Bestätigungs-E-Mail öffnet sie direkt.",
   "bk.manage.reference": "Referenz (z. B. SP-ABC123)",
   "bk.manage.email": "E-Mail bei der Buchung",
   "bk.manage.find": "Buchung finden",
-  "bk.manage.notFound": "Keine Buchung mit dieser Referenz und E-Mail gefunden.",
+  "bk.manage.method": "Finden mit",
+  "bk.manage.methodEmail": "E-Mail",
+  "bk.manage.methodPhone": "Telefon",
+  "bk.manage.phoneLast4": "Letzte 4 Ziffern der Buchungstelefonnummer",
+  "bk.manage.phoneHint":
+    "Nur Ansicht. Zum Stornieren nutzen Sie Ihre Buchungs-E-Mail oder den Link in der Bestätigungs-E-Mail.",
+  "bk.manage.cancelVerify":
+    "Sie sehen die Buchung über Ihre Telefonziffern. Zum Stornieren suchen Sie mit Ihrer E-Mail oder öffnen Sie den Link in der Bestätigungs-E-Mail.",
+  "bk.manage.notFound":
+    "Keine Buchung mit diesen Angaben gefunden. Prüfen Sie die Referenz und versuchen Sie es erneut.",
   "bk.manage.localOnly":
     "Ihre Buchung wird vom Hotel gespeichert und ist auf jedem Gerät abrufbar.",
   "bk.manage.cancel": "Stornierung anfordern",
