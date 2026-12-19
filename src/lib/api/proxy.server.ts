@@ -75,7 +75,9 @@ const EXACT_ROUTES = new Set([
   "POST /api/public/holds",
   "POST /api/public/reservations",
   "POST /api/public/reservations/lookup",
-  "POST /api/public/reservations/cancel",
+  "POST /api/public/reservations/cancellation-request",
+  "POST /api/public/reservations/date-change-preview",
+  "POST /api/public/reservations/date-change-request",
   "GET /api/public/events",
   "GET /api/me",
   "PATCH /api/me/profile",
@@ -147,6 +149,8 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/disable$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/enable$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/reset-password$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/profile$/ },
@@ -157,7 +161,7 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   },
   {
     method: "POST",
-    pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/archive$/,
+    pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/(archive|restore)$/,
   },
   {
     method: "POST",

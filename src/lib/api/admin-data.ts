@@ -106,6 +106,7 @@ export const mapApiCategory = (row: Row): RoomCategory => ({
   discountEndDate:
     typeof row["discount_end_date"] === "string" ? row["discount_end_date"].slice(0, 10) : null,
   active: row["active"] !== false,
+  isTest: row["is_test"] === true,
 });
 
 export const mapApiRoom = (row: Row): PhysicalRoom => ({
@@ -133,6 +134,7 @@ export const mapApiRate = (row: Row): RatePlan => ({
   depositPercent: num(row, "deposit_percent"),
   active: row["active"] !== false,
   archived: row["archived"] === true,
+  isTest: row["is_test"] === true,
   minNights: num(row, "min_nights") || 1,
   maxNights: num(row, "max_nights") || 60,
   seasonalRates: Array.isArray(row["seasonal_rates"])
@@ -228,6 +230,8 @@ export async function fetchApiStaffBookingData(
           taxPercent: num(settings, "tax_percent"),
           serviceFeeMinor: num(settings, "service_fee_minor"),
           holdMinutes: num(settings, "hold_minutes") || base.settings.holdMinutes,
+          offlinePendingHoldHours:
+            num(settings, "offline_pending_hold_hours") || base.settings.offlinePendingHoldHours,
           checkInTime: str(settings, "check_in_time") || base.settings.checkInTime,
           checkOutTime: str(settings, "check_out_time") || base.settings.checkOutTime,
           contactEmail: str(settings, "contact_email"),
@@ -252,6 +256,7 @@ const categoryBody = (c: RoomCategory, sortOrder: number): Row => ({
   discountStartDate: (c.discountPercent ?? 0) > 0 ? (c.discountStartDate ?? null) : null,
   discountEndDate: (c.discountPercent ?? 0) > 0 ? (c.discountEndDate ?? null) : null,
   active: c.active,
+  isTest: c.isTest ?? false,
   sortOrder,
 });
 const roomBody = (r: PhysicalRoom): Row => ({
@@ -273,6 +278,7 @@ const rateBody = (p: RatePlan): Row => ({
   seasonalRates: p.seasonalRates ?? [],
   active: p.active && !p.archived,
   archived: p.archived ?? false,
+  isTest: p.isTest ?? false,
 });
 const blockBody = (b: InventoryBlock): Row => ({
   scope: b.scope ?? "room",
@@ -451,6 +457,7 @@ export async function persistApiBookingDiff(
       taxPercent: after.settings.taxPercent,
       serviceFeeMinor: after.settings.serviceFeeMinor,
       holdMinutes: after.settings.holdMinutes,
+      offlinePendingHoldHours: after.settings.offlinePendingHoldHours,
       contactEmail: after.settings.contactEmail,
       contactPhone: after.settings.contactPhone,
       checkInTime: after.settings.checkInTime,

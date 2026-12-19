@@ -137,7 +137,7 @@ function AuditPage() {
         </div>
       </form>
       {q.isLoading && <AdminDataGate state="loading" />}
-      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
+      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {q.data && (
         <>
           <p className="mt-4 text-sm text-muted-foreground">

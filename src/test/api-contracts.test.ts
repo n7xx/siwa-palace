@@ -713,24 +713,51 @@ describe("booking contracts", () => {
   });
 
   it("sends exactly one lookup proof: phone last-4 or signed token", async () => {
-    const { apiCancelReservation, apiLookupReservation } = await import("@/lib/api/contracts");
+    const { apiLookupReservation, apiRequestCancellation } = await import("@/lib/api/contracts");
     const bodies: Array<Record<string, unknown>> = [];
-    mockFetch((_url, init) => {
+    mockFetch((url, init) => {
       bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      if (String(url).includes("cancellation-request")) {
+        return Response.json({
+          requestId: "11111111-1111-4111-8111-111111111111",
+          kind: "cancellation",
+          status: "pending",
+          replay: false,
+          reference: "SP-ABC123",
+          reservationStatus: "confirmed",
+          requestedCheckIn: null,
+          requestedCheckOut: null,
+          available: null,
+          oldTotalMinor: null,
+          newTotalMinor: null,
+          priceDifferenceMinor: null,
+        });
+      }
       return Response.json({
         reservation: { id: "res1", reference: "SP-ABC123" },
         payments: [],
         category: null,
         cancellable: false,
+        changeRequestable: false,
       });
     });
     await apiLookupReservation("SP-ABC123", { phoneLast4: "4567" });
     await apiLookupReservation("SP-ABC123", { token: "1893456000.signature" });
-    await apiCancelReservation("SP-ABC123", { token: "1893456000.signature" });
+    const requested = await apiRequestCancellation(
+      "SP-ABC123",
+      { token: "1893456000.signature" },
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(requested.status).toBe("pending");
+    expect(requested.reservationStatus).toBe("confirmed");
     expect(bodies).toEqual([
       { reference: "SP-ABC123", phoneLast4: "4567" },
       { reference: "SP-ABC123", token: "1893456000.signature" },
-      { reference: "SP-ABC123", token: "1893456000.signature" },
+      {
+        reference: "SP-ABC123",
+        token: "1893456000.signature",
+        clientRequestId: "22222222-2222-4222-8222-222222222222",
+      },
     ]);
   });
 

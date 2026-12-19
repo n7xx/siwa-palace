@@ -10,7 +10,7 @@ import { filterBookings, type HistoryFilter } from "@/lib/booking/guest-history"
 import { todayISO } from "@/lib/booking/engine";
 import { useI18n, pick } from "@/lib/i18n";
 import { useGuestCopy } from "@/lib/guest-copy";
-import { useBc } from "@/lib/booking/copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
 import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -245,9 +245,13 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
                       {formatDate(reservation.checkOut, lang)}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {reservation.nights} {bc("bk.results.nights")} ·{" "}
-                      {reservation.adults + reservation.children} {bc("bk.search.guests")} ·{" "}
-                      {reservation.rooms} {bc("bk.search.rooms")}
+                      {bookingCount(lang, reservation.nights, "bk.results.nights")} ·{" "}
+                      {bookingCount(
+                        lang,
+                        reservation.adults + reservation.children,
+                        "bk.search.guests",
+                      )}{" "}
+                      · {bookingCount(lang, reservation.rooms, "bk.search.rooms")}
                     </p>
                     <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
                       <div>

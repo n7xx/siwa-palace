@@ -25,7 +25,7 @@ export function BookingJourney() {
           const content = (
             <>
               <span
-                className={`journey-number ${n === active ? "bg-copper text-copper-foreground" : n < active ? "border border-primary/50 bg-secondary text-primary dark:border-primary/70 dark:text-foreground" : "border border-input bg-background text-muted-foreground dark:border-foreground/45 dark:bg-secondary dark:text-foreground"}`}
+                className={`journey-number ${n === active ? "bg-copper text-copper-foreground" : n < active ? "border border-primary/50 bg-secondary text-primary dark:border-primary dark:text-foreground" : "border border-input bg-background text-muted-foreground dark:border-foreground/75 dark:bg-secondary dark:text-foreground"}`}
               >
                 {n < active ? <Check className="size-4" aria-hidden /> : n}
               </span>
@@ -35,7 +35,7 @@ export function BookingJourney() {
           return (
             <li
               key={key}
-              className={`journey-item-track relative flex min-w-0 items-center justify-center ${n === active ? "journey-active font-semibold text-foreground" : n < active ? "journey-complete text-primary" : "text-muted-foreground"}`}
+              className={`journey-item-track relative flex min-w-0 items-center justify-center ${n === active ? "journey-active font-semibold text-foreground" : n < active ? "journey-complete text-primary dark:text-foreground" : "text-muted-foreground dark:text-foreground"}`}
               aria-current={n === active ? "step" : undefined}
             >
               {n === 1 && active === 2 ? (
@@ -54,7 +54,7 @@ export function BookingJourney() {
               {i < 3 && (
                 <span
                   aria-hidden
-                  className={`journey-connector ${n < active ? "bg-primary/60 dark:bg-primary/80" : "bg-border dark:bg-foreground/40"}`}
+                  className={`journey-connector ${n < active ? "bg-primary/60 dark:bg-primary" : "bg-border dark:bg-foreground/75"}`}
                 />
               )}
             </li>

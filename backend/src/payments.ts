@@ -113,10 +113,11 @@ export function reservationTotalMinor(price: unknown): number | null {
 }
 
 /**
- * Amount that must be settled before any reservation may be confirmed:
- * the full total, for every channel and rate-plan snapshot. A deposit,
- * pay-at-property plan, or partial payment never opens confirmation while
- * a balance remains.
+ * Full total a reservation must settle before confirmation, unless the
+ * caller applies the Instinct #76 exception: an offline reservation whose
+ * frozen policy is pay-at-property may confirm with that balance due at
+ * the property (see confirmWithBalanceAllowed in booking.ts). Deposit,
+ * full-prepay and website reservations always need this full amount.
  */
 export function confirmationDueMinor(price: unknown): number | null {
   return reservationTotalMinor(price);

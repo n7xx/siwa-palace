@@ -15,9 +15,13 @@ export const guestData = {
   passwordHint12: "At least 12 characters",
   emailOrUsername: "Email or username",
   currentPassword: "Current password",
-  changePasswordTitle: "Choose your own password",
+  changePasswordTitle: "Your password is temporary, choose a new one",
   changePasswordHint:
     "An admin created this account with a temporary password for your first sign-in. Enter that temporary password, choose your own new password, and the temporary one will stop working.",
+  changePasswordRequirements:
+    "At least 12 characters, different from the temporary password, and entered the same way twice.",
+  passwordMismatch: "The two new passwords do not match.",
+  passwordSameAsTemporary: "The new password must differ from the temporary one.",
   showPassword: "Show password",
   hidePassword: "Hide password",
   forgot: "Forgot your password?",
@@ -32,6 +36,8 @@ export const guestData = {
   busy: "Please wait…",
   invalid: "Check your email, name and password.",
   wrong: "Email or password is incorrect, or your email needs confirmation.",
+  accountDisabled:
+    "This account has been disabled. Please contact the hotel if you believe this is a mistake.",
   error: "Something went wrong. Please try again.",
   expired: "This reset link is invalid or has expired. Request a new one.",
   newPassword: "New password",

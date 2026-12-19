@@ -12,7 +12,7 @@ import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
-import { useBc } from "@/lib/booking/copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
 import type { GuestInfo, PaymentChoice } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
 import { ArrivalTimePicker } from "@/components/booking/ArrivalTimePicker";
@@ -21,7 +21,7 @@ import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { guestProfileOptions } from "@/lib/guest-profile.functions";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiCreateReservation } from "@/lib/api/contracts";
+import { apiCreateReservation, apiSendVerificationEmail } from "@/lib/api/contracts";
 import { ApiError } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
 import {
@@ -38,29 +38,12 @@ import {
 } from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
 import { DiscountBadge } from "@/components/DiscountBadge";
+import { validateCheckoutSearch } from "./book";
 
-interface CheckoutSearch {
-  categoryId?: string;
-  ratePlanId?: string;
-  checkIn?: string;
-  checkOut?: string;
-  adults?: number;
-  children?: number;
-  rooms?: number;
-}
+export { validateCheckoutSearch };
 
 export const Route = createFileRoute("/book/checkout")({
-  validateSearch: (s: Record<string, unknown>): CheckoutSearch => {
-    const out: CheckoutSearch = {};
-    if (typeof s["categoryId"] === "string") out.categoryId = s["categoryId"];
-    if (typeof s["ratePlanId"] === "string") out.ratePlanId = s["ratePlanId"];
-    if (typeof s["checkIn"] === "string") out.checkIn = s["checkIn"];
-    if (typeof s["checkOut"] === "string") out.checkOut = s["checkOut"];
-    if (typeof s["adults"] === "number") out.adults = s["adults"];
-    if (typeof s["children"] === "number") out.children = s["children"];
-    if (typeof s["rooms"] === "number") out.rooms = s["rooms"];
-    return out;
-  },
+  validateSearch: validateCheckoutSearch,
   head: () => ({
     meta: [
       ...brandImageMetadata(),
@@ -129,6 +112,9 @@ function CheckoutPage() {
     Partial<Record<"name" | "email" | "phone" | "requests", string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [verificationResent, setVerificationResent] = useState(false);
+  const [verificationResendError, setVerificationResendError] = useState(false);
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>("deposit");
   const [loadedDraftKey, setLoadedDraftKey] = useState("");
   const guestDraftKey = draftKey(s, user?.id ?? null);
@@ -180,11 +166,13 @@ function CheckoutPage() {
         </p>
       </PageShell>
     );
-  if (!cat || !plan || !checkIn || !checkOut) {
+  if (!cat || !plan || !checkIn || !checkOut || s.invalidLink) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {bc(s.invalidLink === "guests" ? "bk.search.errGuests" : "bk.search.errDates")}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
@@ -215,7 +203,15 @@ function CheckoutPage() {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.results.none")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {bc(
+              q.error === "invalid_dates" || q.error === "past_dates"
+                ? "bk.search.errDates"
+                : q.error === "occupancy" || q.error === "invalid_rooms"
+                  ? "bk.search.errGuests"
+                  : "bk.results.none",
+            )}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
@@ -349,6 +345,26 @@ function CheckoutPage() {
   // the visitor is signed in with a verified email, so nobody fills the
   // whole form only to be told to sign in at submit time.
   const accountReady = !!user && user.emailVerified;
+  const checkoutNext = `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`;
+  const resendVerification = async () => {
+    if (!user || resendingVerification) return;
+    setResendingVerification(true);
+    setVerificationResent(false);
+    setVerificationResendError(false);
+    try {
+      // The verification link returns to this exact checkout (explicit
+      // next), so verifying never loses the chosen room or dates.
+      await apiSendVerificationEmail(
+        user.email,
+        `${window.location.origin}/auth/callback?next=${encodeURIComponent(checkoutNext)}`,
+      );
+      setVerificationResent(true);
+    } catch {
+      setVerificationResendError(true);
+    } finally {
+      setResendingVerification(false);
+    }
+  };
   const field =
     "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
   const label = "text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
@@ -379,13 +395,36 @@ function CheckoutPage() {
                 ? bc("bk.account.verifyBody").replace("{email}", user.email)
                 : bc("bk.account.body")}
             </p>
+            {user && !user.emailVerified && (
+              <div className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={resendingVerification}
+                  onClick={() => void resendVerification()}
+                  className="h-auto min-h-11 whitespace-normal"
+                >
+                  {ac(resendingVerification ? "busy" : "resend")}
+                </Button>
+                {verificationResent && (
+                  <p role="status" className="mt-2 text-sm text-muted-foreground">
+                    {ac("confirmNote")}
+                  </p>
+                )}
+                {verificationResendError && (
+                  <p role="alert" className="mt-2 text-sm text-destructive">
+                    {ac("error")}
+                  </p>
+                )}
+              </div>
+            )}
             {!user && (
               <div className="mt-4 flex flex-wrap gap-3 [&_a]:min-w-36 [&_a]:whitespace-normal [&_a]:text-center">
                 <Button asChild variant="hospitality" className="h-auto min-h-11 whitespace-normal">
                   <Link
                     to="/auth"
                     search={{
-                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                      next: checkoutNext,
                     }}
                   >
                     {bc("bk.account.signIn")}
@@ -396,7 +435,7 @@ function CheckoutPage() {
                     to="/auth"
                     search={{
                       mode: "signup",
-                      next: `/book/checkout?${new URLSearchParams({ categoryId: cat.id, ratePlanId: plan.id, checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms) })}`,
+                      next: checkoutNext,
                     }}
                   >
                     {bc("bk.account.create")}
@@ -414,9 +453,7 @@ function CheckoutPage() {
             <p role="status" className="text-sm text-muted-foreground">
               {rc("loading")}
             </p>
-          ) : !accountReady ? (
-            <p className="text-sm text-muted-foreground">{bc("bk.account.body")}</p>
-          ) : (
+          ) : !accountReady ? null : (
             <form onSubmit={(e) => void createReservation(e)} noValidate className="relative">
               <fieldset className="grid gap-5 sm:grid-cols-2">
                 <div>
@@ -575,6 +612,9 @@ function CheckoutPage() {
                   <label htmlFor="g-website">Website</label>
                   <input
                     id="g-website"
+                    name="website"
+                    type="text"
+                    data-honeypot="true"
                     tabIndex={-1}
                     autoComplete="off"
                     value={honeypot}
@@ -640,7 +680,8 @@ function CheckoutPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{bc("bk.review.guests")}</dt>
                 <dd>
-                  {adults + children} · {rooms} {bc("bk.search.rooms")}
+                  {bookingCount(lang, adults + children, "bk.search.guests")} ·{" "}
+                  {bookingCount(lang, rooms, "bk.search.rooms")}
                 </dd>
               </div>
             </dl>

@@ -538,6 +538,16 @@
   height: 1px;
   background: var(--copper);
 }
+.photo-disclosure-strip {
+  border-bottom: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  padding: 0.75rem 1.25rem;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
 .editorial-photo {
   border-radius: var(--radius);
 }
@@ -808,7 +818,29 @@ h3 {
   }
 }
 
-/* Floating support button: clear of the mobile dock and the safe area. */
+/* Illustrative-photo strip: warm earthy site colors, not the blue secondary. */
+.illustrative-strip {
+  background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background));
+  color: var(--brand-earth);
+}
+.dark .illustrative-strip {
+  background: color-mix(in oklab, var(--brand-terracotta) 24%, var(--card));
+  color: var(--foreground);
+}
+
+/* Floating support button: clear of the mobile dock and the safe area.
+   The footer reserves the same clearance so its last links are never
+   covered by the button at the end of the page. */
+.support-safe-footer {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 767px) {
+  .support-safe-footer {
+    /* Shell already clears the dock (104px); this clears the support
+       button sitting above it (top edge at 140px + safe area). */
+    padding-bottom: 48px;
+  }
+}
 .support-floating {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }

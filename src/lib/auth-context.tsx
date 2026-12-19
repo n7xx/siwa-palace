@@ -133,7 +133,7 @@ export function GuestAuthProvider({
     setUser(null);
     setRoles([]);
     setLoading(false);
-    await navigate({ to: "/auth", replace: true, search: { next: "/account" } });
+    await navigate({ to: "/auth", replace: true, search: {} });
   };
   return (
     <AuthContext.Provider value={{ user, roles, loading, recovering, signOut, refreshIdentity }}>

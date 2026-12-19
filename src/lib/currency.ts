@@ -21,6 +21,16 @@ export function localeFor(lang: SiteLang): string {
 }
 
 export function formatMoney(amountUSD: number, lang: SiteLang): string {
+  // One Arabic form everywhere ("2.28 دولار أمريكي"). Intl currency
+  // formatting yields a bidi-marked "2.28 US$" that scrambles inside
+  // RTL sentences, which is exactly what the audit flagged on /book.
+  if (lang === "ar") {
+    const amount = new Intl.NumberFormat(localeFor(lang), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amountUSD);
+    return `${amount} دولار أمريكي`;
+  }
   return new Intl.NumberFormat(localeFor(lang), {
     style: "currency",
     currency: OPERATIONAL_CURRENCY,

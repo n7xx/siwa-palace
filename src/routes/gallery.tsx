@@ -140,14 +140,14 @@ function GalleryPage() {
     );
     const ownerSrcs = new Set(ownerGroups.flatMap((group) => group.items.map((i) => i.src)));
     const roomPhotos: Item[] = data.rooms
-      .filter((room) => room.active)
+      .filter((room) => room.active && !room.isTest)
       .flatMap((room) =>
         room.images
           .filter((photo) => isRenderableMediaUrl(photo.url) && !photo.isPlaceholder)
           .map((photo) => ({
             id: `${room.id}-${photo.id}`,
             src: photo.url,
-            alt: importedText(room.name, lang),
+            alt: importedText(room.name, lang) || c("room.photos"),
             caption: importedText(room.name, lang),
             kind: room.sample ? ("reference" as const) : ("room" as const),
           })),
@@ -287,7 +287,7 @@ function GalleryPage() {
             : c("img.salt"),
         }}
       />
-      <p className="border-b border-border bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground">
+      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">

@@ -47,6 +47,7 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
+import { AvailabilityCalendar } from "@/components/admin/AvailabilityCalendar";
 import {
   clientSaveError,
   showSaveErrorToast,
@@ -107,9 +108,9 @@ function InventoryPage() {
       setBusy(false);
     }
   };
-  const finish = (r: SaveResult | null, context: string, modal = false) => {
+  const finish = (r: SaveResult | null, context: string, modal = false, success?: string) => {
     if (!r) return r;
-    if (r.ok) show(r.recovered ? dc("categorySavedRefresh") : o("saved"));
+    if (r.ok) show(r.recovered ? dc("categorySavedRefresh") : (success ?? o("saved")));
     // Modal saves render the refusal under its field; only a refusal
     // with no known field also gets the one exact toast.
     else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
@@ -192,6 +193,7 @@ function InventoryPage() {
           }`
         : `${dc("closureRoom")}: ${data.rooms.find((x) => x.id === b.roomId)?.label ?? b.roomId}`;
   const saveBlock = async (b: InventoryBlock, modal = false) => {
+    const isEdit = data.blocks.some((x) => x.id === b.id);
     const r = finish(
       await guarded(async () => {
         const covered = (block: InventoryBlock) =>
@@ -202,6 +204,7 @@ function InventoryPage() {
         if (
           data.blocks.some(
             (x) =>
+              x.id !== b.id &&
               x.start < b.end &&
               b.start < x.end &&
               [...covered(x)].some((roomId) => nextCovered.has(roomId)),
@@ -215,10 +218,16 @@ function InventoryPage() {
           );
           return { ok: false, reason: error.code, error };
         }
-        return update((d) => ({ ...d, blocks: [...d.blocks, b] }));
+        return update((d) => ({
+          ...d,
+          blocks: d.blocks.some((x) => x.id === b.id)
+            ? d.blocks.map((x) => (x.id === b.id ? b : x))
+            : [...d.blocks, b],
+        }));
       }),
       "inventory-block",
       modal,
+      isEdit ? dc("blockUpdated") : undefined,
     );
     if (r?.ok) setEditBlock(null);
     return r;
@@ -267,6 +276,8 @@ function InventoryPage() {
     const r = finish(
       await guarded(() => update((d) => ({ ...d, blocks: d.blocks.filter((x) => x.id !== b.id) }))),
       "inventory-block-delete",
+      false,
+      dc("blockOpened"),
     );
     if (r?.ok) setPendingDeleteBlock(null);
   };
@@ -285,6 +296,16 @@ function InventoryPage() {
       scope: data.rooms.length ? "room" : "all",
       roomId: data.rooms[0]?.id ?? null,
       categoryId: null,
+      start: "",
+      end: "",
+      reason: "",
+    });
+  const openBlockFor = (target: { scope: "room" | "category"; id: string }) =>
+    setEditBlock({
+      id: makeId("block"),
+      scope: target.scope,
+      roomId: target.scope === "room" ? target.id : null,
+      categoryId: target.scope === "category" ? target.id : null,
       start: "",
       end: "",
       reason: "",
@@ -370,16 +391,27 @@ function InventoryPage() {
                     </div>
                     <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
                     {canWrite && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                        disabled={busy}
-                        onClick={() => setPendingDeleteBlock(b)}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                          disabled={busy}
+                          onClick={() => setEditBlock({ ...b })}
+                        >
+                          <Pencil size={16} />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                          disabled={busy}
+                          onClick={() => setPendingDeleteBlock(b)}
+                        >
+                          <DoorOpen size={16} />
+                          {dc("openBlockDays")}
+                        </Button>
+                      </>
                     )}
                   </li>
                 );
@@ -388,6 +420,8 @@ function InventoryPage() {
           )}
         </Panel>
       </section>
+
+      <AvailabilityCalendar canWrite={canWrite} onCloseRooms={openBlockFor} />
 
       <Panel
         title={bc("adm.inv.categories")}
@@ -406,6 +440,7 @@ function InventoryPage() {
                   amenities: [],
                   photos: [],
                   active: true,
+                  isTest: false,
                 })
               }
             >
@@ -465,6 +500,11 @@ function InventoryPage() {
                           </span>
                         ) : null}
                       </p>
+                      {c.isTest && (
+                        <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
                         {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
@@ -683,7 +723,7 @@ function InventoryPage() {
       )}
       {pendingDeleteBlock && (
         <ConfirmDialog
-          message={`${dc("roomClosures")} — ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
+          message={`${dc("reopenBlockConfirm")} ${closureLabel(pendingDeleteBlock)} · ${fmt(pendingDeleteBlock.start)} → ${fmt(pendingDeleteBlock.end)}`}
           busy={busy}
           onCancel={() => setPendingDeleteBlock(null)}
           onConfirm={() => void deleteBlock(pendingDeleteBlock)}
@@ -898,6 +938,20 @@ function CategoryModal({
           />
           <FieldError id="category-amenities-error" message={errors["amenities"]} />
         </label>
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={c.isTest ?? false}
+            onChange={(e) => setC({ ...c, isTest: e.target.checked })}
+          />
+          <span>
+            {dc("testDataToggle")}
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+              {dc("testDataHint")}
+            </span>
+          </span>
+        </label>
         <Button
           variant="ghost"
           className={btnPrimary}
@@ -1097,7 +1151,10 @@ function BlockModal({
     }
   };
   return (
-    <Modal title={dc("closeRooms")} onClose={onClose}>
+    <Modal
+      title={data.blocks.some((x) => x.id === block.id) ? dc("editBlock") : dc("closeRooms")}
+      onClose={onClose}
+    >
       <div className="space-y-4">
         <label className="block text-sm">
           {dc("closureScope")}

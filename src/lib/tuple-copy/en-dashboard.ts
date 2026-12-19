@@ -67,6 +67,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invitation rejected",
   activityRoleRevoked: "Role removed",
   activityUserDeleted: "User deleted",
+  activityUserDisabled: "User account disabled",
+  activityUserEnabled: "User account re-enabled",
   activityUserSessionsRevoked: "User sessions revoked",
   activityAllSessionsRevoked: "All sessions revoked",
   activityAdminClaimed: "Admin access claimed",
@@ -95,6 +97,11 @@ export const dashboardData = {
   refund: "Refund",
   shownOnBooking: "Shown on the booking page",
   hiddenInactive: "Hidden: switched off — turn it on",
+  testDataBadge: "Test data",
+  testDataToggle: "Test data (hidden from the website)",
+  testDataHint:
+    "Test rows stay visible in the dashboard for staff testing. Visitors never see them and cannot book them.",
+  hiddenTestData: "Hidden: marked as test data. Unmark it to show it to visitors.",
   hiddenNoRate: "Hidden: no active price — add one in Rates",
   hiddenNoRooms: "Hidden: no room in service",
   closedUntil:
@@ -187,9 +194,15 @@ export const dashboardData = {
   usernameLogin: "Username + password",
   emailLogin: "Email + password",
   temporaryPassword: "Temporary password",
+  temporaryPasswordHint:
+    "12 to 128 characters, with at least two of: lowercase, uppercase, numbers, symbols. Not a common password and not the username or email.",
+  passwordStrengthWeak: "Weak",
+  passwordStrengthFair: "Fair",
+  passwordStrengthStrong: "Strong",
   mustChangePassword: "Require a new password at first sign-in",
   createUser: "Create user",
   userCreated: "Team user created.",
+  newlyCreated: "New",
   resetPassword: "Reset password",
   passwordResetDone: "Temporary password set. All sessions were signed out.",
   usernameHint:
@@ -208,11 +221,35 @@ export const dashboardData = {
   guest: "Guest",
   revoke: "Remove role",
   deleteUser: "Delete user",
+  accountStatus: "Account status",
+  actions: "Actions",
+  accountStatusAll: "All statuses",
+  accountStatusActive: "Active",
+  accountStatusDisabled: "Disabled",
+  accountStatusMustChangePassword: "Password change pending",
+  accountStatusUnverified: "Email not verified",
+  disableAccount: "Disable account",
+  enableAccount: "Re-enable account",
+  disableAccountWarning:
+    "Disable this account? The person will be signed out everywhere and cannot sign in again until an admin re-enables the account. Reservations and history are kept.",
+  enableAccountWarning:
+    "Re-enable this account? The person will be able to sign in again with their existing password or Google account.",
+  accountDisabledDone: "Account disabled. All sessions were signed out.",
+  accountEnabledDone: "Account re-enabled.",
+  noAccountsForStatus: "No accounts with this status.",
   passwordConfirm: "Confirm with your password",
   googleConfirm: "Confirm with Google",
   googleConfirmHint:
     "No local password is needed. Confirm the same Google account, then finish the action here.",
   googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
+  googleReauthExpired:
+    "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
+  usernameErrorSpaces: "Spaces are not allowed in the username.",
+  usernameErrorLength: "Username must be 3 to 32 characters.",
+  usernameErrorStart: "Username must start with a lowercase English letter.",
+  usernameErrorCharacters:
+    "Use only lowercase English letters, numbers, dots, underscores, and hyphens.",
+  usernameErrorReserved: "That username is reserved. Choose another one.",
   teamProfiles: "Team profiles",
   teamProfilesHint:
     "A profile for every admin and staff member. Admins can edit everyone; staff can edit their own profile.",
@@ -231,14 +268,15 @@ export const dashboardData = {
   emailVerified: "Email verified",
   emailNotVerified: "Email not verified",
   adminPermissions: "Full dashboard, users, roles, content, rates, payments and settings",
-  staffPermissions: "Reservations, deposits, inventory, payments, messages and own profile",
+  staffPermissions:
+    "Reservations, deposits, inventory, payments, messages and own profile, no rates, settings or users",
   viewerPermissions: "Read-only: reservations, deposits, inventory, payments, messages and support",
   saveProfile: "Save profile",
   profileSaved: "Profile saved.",
   cancel: "Cancel",
   deleteUserWarning:
     "Permanently delete this account? Sessions, roles and profile are removed. Reservations are kept without the account link. This cannot be undone.",
-  deleteUserTypeEmail: "Type the email address to confirm",
+  deleteUserTypeEmail: "Type the username or email address to confirm",
   userDeleted: "User deleted.",
   pendingInvites: "Pending invitations",
   resendInvite: "Resend invitation",
@@ -256,6 +294,11 @@ export const dashboardData = {
     "Read-only access: you can view this dashboard, but your Viewer role cannot change anything. Ask an admin if you need Staff access.",
   backToOverview: "Back to overview",
   loadError: "The hotel data could not be loaded. Check the connection and try again.",
+  loadErrorPermission: "You do not have permission to load this data. Ask an admin for access.",
+  loadErrorSession: "Your session has ended. Sign in again to continue.",
+  loadErrorConflict: "This data changed while loading. Refresh the page to see the latest version.",
+  loadErrorConnection:
+    "The connection to the hotel server was lost. Check your connection and try again.",
   upload: "Upload photo",
   uploading: "Uploading…",
   signOut: "Sign out",
@@ -355,6 +398,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "payments and prices are USD only.",
   saveErrorTimeInvalid: "enter a valid time.",
   saveErrorHoldRange: "enter a hold time from 1 to 1440 minutes.",
+  saveErrorOfflinePendingHoldRange: "enter an offline pending hold from 1 to 168 hours.",
   saveErrorMoneyNegative: "enter an amount of zero or above.",
   saveErrorCategoryNameRequired:
     "enter the room-type name in English before saving. Other languages can be translated from it.",
@@ -366,13 +410,17 @@ export const dashboardData = {
   saveErrorGalleryUrlRequired: "add an image or video URL, or upload a file, before saving.",
   saveErrorInviteEmail: "enter a valid staff email address before sending the invitation.",
   saveErrorDeleteConfirmEmail:
-    "type the exact email address shown for this user before deleting the account.",
+    "type the exact username or email address shown for this user before deleting the account.",
   saveErrorReauth:
     "password confirmation was missing or incorrect. Enter your current password and try again.",
   saveErrorLastAdmin:
     "this is the last Admin account, so it cannot be removed or deleted. Grant Admin to another account first.",
   saveErrorCannotDeleteSelf:
     "you cannot delete your own signed-in account. Ask another Admin to do it.",
+  saveErrorAccountDisabled:
+    "This account is disabled, so it cannot sign in. Re-enable it first if this person should have access again.",
+  saveErrorCannotDisableSelf:
+    "You cannot disable the account you are signed in with. Ask another admin to do it.",
   saveErrorInvitation:
     "this invitation is expired, already used, or no longer revocable. Refresh the list and create a new invitation if needed.",
   saveErrorMessageStatus:
@@ -450,6 +498,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Tax percentage",
   saveFieldServiceFee: "Service fee",
   saveFieldHoldMinutes: "Hold minutes",
+  saveFieldOfflinePendingHoldHours: "Offline pending hold hours",
   saveFieldContactEmail: "Contact email",
   saveFieldContactPhone: "Contact phone",
   saveFieldCheckInTime: "Check-in time",
@@ -545,6 +594,11 @@ export const dashboardData = {
   activate: "Activate",
   deactivate: "Deactivate",
   deleteBlock: "Delete closed dates",
+  openBlockDays: "Reopen days",
+  editBlock: "Edit closure",
+  reopenBlockConfirm: "Reopen these days? The rooms become bookable again for this period.",
+  blockOpened: "Days reopened. The rooms are bookable again.",
+  blockUpdated: "Closure updated.",
   discountPercent: "Discount % (0 = no discount)",
   discountStart: "Discount starts (first discounted night)",
   discountEnd: "Discount ends (last discounted night)",
@@ -552,6 +606,17 @@ export const dashboardData = {
     "The discount applies only to nights from the start date through the end date, inclusive. Set 0% to remove it.",
   roomClosures: "Room closures",
   closeRooms: "Close rooms",
+  availabilityCalendar: "Availability calendar",
+  availabilityCalendarHint:
+    "Free, booked, closed and out-of-service nights for each room type or room.",
+  calendarFreeDays: "free days this month",
+  calAvailable: "Available",
+  calPartial: "Partly available",
+  calBooked: "Booked",
+  calClosed: "Closed",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+  calendarRoom: "Room",
   roomClosuresHint:
     "Close one room, a whole room type, or all rooms for exact dates. Closed dates cannot be booked.",
   closureScope: "Close",

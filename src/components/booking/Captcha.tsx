@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCaptchaConfig } from "@/lib/backend/captcha.functions";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -61,6 +61,7 @@ export function Captcha({
 }) {
   const rc = useReservationCopy();
   const labelId = useId();
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
@@ -68,29 +69,74 @@ export function Captcha({
     let id: string | undefined;
     let cancelled = false;
     cb.current("");
+    setState("loading");
     loadScript()
       .then(() => {
         if (cancelled || !ref.current || !window.turnstile) return;
+        ref.current.replaceChildren();
+        let failed = false;
         id = window.turnstile.render(ref.current, {
           sitekey: siteKey,
           action,
-          callback: (t: string) => cb.current(t),
+          theme: "auto",
+          size: window.innerWidth < 340 ? "compact" : "flexible",
+          callback: (t: string) => {
+            setState("ready");
+            cb.current(t);
+          },
+          "before-interactive-callback": () => setState("ready"),
           "expired-callback": () => cb.current(""),
-          "error-callback": () => cb.current(""),
+          "timeout-callback": () => {
+            failed = true;
+            setState("error");
+            cb.current("");
+          },
+          "unsupported-callback": () => {
+            failed = true;
+            setState("error");
+            cb.current("");
+          },
+          "error-callback": () => {
+            failed = true;
+            setState("error");
+            cb.current("");
+          },
         });
+        if (!failed) setState("ready");
       })
-      .catch(() => cb.current(""));
+      .catch(() => {
+        if (!cancelled) setState("error");
+        cb.current("");
+      });
     return () => {
       cancelled = true;
       if (id && window.turnstile) window.turnstile.remove(id);
+      ref.current?.replaceChildren();
     };
   }, [siteKey, action, resetKey]);
   return (
-    <div role="group" aria-labelledby={labelId}>
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-busy={state === "loading"}
+      className="max-w-full rounded-xl border border-border bg-muted/30 p-3"
+    >
       <p id={labelId} className="mb-2 text-sm font-medium">
         {rc("captchaLabel")}
       </p>
-      <div ref={ref} className="min-h-[65px]" />
+      <div
+        ref={ref}
+        className={
+          state === "loading"
+            ? "min-h-[65px] max-w-full animate-pulse overflow-hidden rounded-lg bg-muted"
+            : "min-h-[65px] max-w-full overflow-hidden rounded-lg"
+        }
+      />
+      {state === "error" && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {rc("captcha_unavailable")}
+        </p>
+      )}
     </div>
   );
 }

@@ -43,7 +43,7 @@ interface BookingCtx {
   /** True once the first backend read finished. */
   ready: boolean;
   /** Load failure, if the backend could not be reached. */
-  error: string | null;
+  error: unknown;
   /** True once a read has succeeded; false + error means nothing to show yet. */
   loaded: boolean;
   /** Staff/admin edits: applied optimistically, persisted to the database, reverted on refusal. */
@@ -65,7 +65,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<BookingData>(() => emptyBookingData());
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const latest = useRef(data);
   latest.current = data;
 
@@ -82,7 +82,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setError(null);
       return next;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "unavailable");
+      setError(e);
       return null;
     } finally {
       setReady(true);
@@ -193,45 +193,75 @@ export function useBooking(): BookingCtx {
 
 /**
  * True when every catalog row this save added or changed is already in
- * the refreshed server data (matched by id for edits, by name/label for
- * creates whose server id differs from the client id).
+ * the refreshed server data. Creates may receive a server id, so they
+ * match by English name/label; in both cases every field this save
+ * changed must match, never the name alone.
  */
-function intendedCatalogChangePresent(
+export function intendedCatalogChangePresent(
   before: BookingData,
   next: BookingData,
   refreshed: BookingData,
 ): boolean {
-  const nameOf = (row: { name: Record<string, string> }) =>
-    (row.name["en"] ?? "").trim().toLowerCase();
+  const stable = (value: unknown): string => {
+    if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+    if (value && typeof value === "object") {
+      return `{${Object.entries(value as Record<string, unknown>)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`)
+        .join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "undefined";
+  };
+  const changedFieldsMatch = (
+    previous: Record<string, unknown> | undefined,
+    wanted: Record<string, unknown>,
+    actual: Record<string, unknown>,
+  ) =>
+    Object.keys(wanted).every(
+      (key) =>
+        key === "id" ||
+        (previous && stable(previous[key]) === stable(wanted[key])) ||
+        stable(actual[key]) === stable(wanted[key]),
+    );
   let intended = 0;
-  const checkNamed = <T extends { id: string; name: Record<string, string> }>(
+  const check = <T extends { id: string }>(
     prev: T[],
-    wanted: T[],
-    actual: T[],
+    wantedRows: T[],
+    actualRows: T[],
+    identity: (row: T) => string,
   ) => {
-    for (const row of wanted) {
+    for (const row of wantedRows) {
       const existing = prev.find((x) => x.id === row.id);
-      if (existing && nameOf(existing) === nameOf(row)) continue;
+      if (existing && stable(existing) === stable(row)) continue;
       intended += 1;
-      const found = existing
-        ? actual.some((x) => x.id === row.id && nameOf(x) === nameOf(row))
-        : !prev.some((x) => nameOf(x) === nameOf(row)) &&
-          actual.some((x) => nameOf(x) === nameOf(row));
-      if (!found) return false;
+      const candidates = existing
+        ? actualRows.filter((x) => x.id === row.id)
+        : prev.some((x) => identity(x) === identity(row))
+          ? []
+          : actualRows.filter((x) => identity(x) === identity(row));
+      if (
+        !candidates.some((actual) =>
+          changedFieldsMatch(
+            existing as Record<string, unknown> | undefined,
+            row as Record<string, unknown>,
+            actual as Record<string, unknown>,
+          ),
+        )
+      ) {
+        return false;
+      }
     }
     return true;
   };
-  if (!checkNamed(before.categories, next.categories, refreshed.categories)) return false;
-  if (!checkNamed(before.ratePlans, next.ratePlans, refreshed.ratePlans)) return false;
-  for (const room of next.rooms) {
-    const existing = before.rooms.find((x) => x.id === room.id);
-    if (existing && existing.label === room.label) continue;
-    intended += 1;
-    const found = existing
-      ? refreshed.rooms.some((x) => x.id === room.id && x.label === room.label)
-      : !before.rooms.some((x) => x.label === room.label) &&
-        refreshed.rooms.some((x) => x.label === room.label);
-    if (!found) return false;
+  const nameOf = (row: { name: Record<string, string> }) =>
+    (row.name["en"] ?? "").trim().toLowerCase();
+  if (!check(before.categories, next.categories, refreshed.categories, nameOf)) return false;
+  if (!check(before.ratePlans, next.ratePlans, refreshed.ratePlans, nameOf)) return false;
+  if (
+    !check(before.rooms, next.rooms, refreshed.rooms, (room) => room.label.trim().toLowerCase())
+  ) {
+    return false;
   }
   return intended > 0;
 }

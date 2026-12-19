@@ -47,8 +47,8 @@ function StayPage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data } = useStore();
-  const rooms = data.rooms.filter((r) => r.active && !r.sample);
-  const samples = data.rooms.filter((r) => r.active && r.sample);
+  const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest);
+  const samples = data.rooms.filter((r) => r.active && r.sample && !r.isTest);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
   const hasRates = rooms.some((r) => r.baseRateUSD > 0);
 
@@ -64,7 +64,7 @@ function StayPage() {
           alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
         }}
       />
-      <p className="border-b border-border bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground">
+      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
 
@@ -104,7 +104,6 @@ function StayPage() {
                         {c(`room.${category}`)}
                       </Link>
                     </h3>
-                    <div className="my-5" />
                     <Button asChild variant="hospitality" className="mt-auto h-12 w-full">
                       <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>
                         {c("room.viewPhotos")}

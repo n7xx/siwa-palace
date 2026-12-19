@@ -71,7 +71,7 @@ describe("checkout labels, summary, account gate and default dates", () => {
   it("does not render the details form until a verified account exists", () => {
     const source = readFileSync("src/routes/book.checkout.tsx", "utf8");
     expect(source).toContain("const accountReady = !!user && user.emailVerified");
-    expect(source).toContain("!accountReady ? (");
+    expect(source).toContain("!accountReady ? null");
     expect(source).toContain('id="checkout-account-gate"');
     expect(source).toContain("[&_a]:min-w-36");
   });

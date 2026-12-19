@@ -7,7 +7,9 @@ import {
   holdToken,
   isIsoDate,
   nightsBetween,
+  confirmWithBalanceAllowed,
   effectiveDepositPercent,
+  offlinePendingHoldHours,
   quotePrice,
   requestFingerprint,
   todayUtc,
@@ -255,4 +257,25 @@ test("pricing: category discount applies only to nights inside the inclusive win
     ),
     "rate_unavailable",
   );
+});
+
+test("Instinct #76: only offline pay-at-property may confirm with a balance", () => {
+  assert.equal(confirmWithBalanceAllowed("staff", "pay_at_property"), true);
+  assert.equal(confirmWithBalanceAllowed("staff", "deposit"), false);
+  assert.equal(confirmWithBalanceAllowed("staff", "full_prepay"), false);
+  assert.equal(confirmWithBalanceAllowed("website", "pay_at_property"), false);
+  assert.equal(confirmWithBalanceAllowed(null, "pay_at_property"), false);
+  assert.equal(confirmWithBalanceAllowed("staff", null), false);
+  assert.equal(confirmWithBalanceAllowed("staff", "unknown"), false);
+});
+
+test("Instinct #98: offline pending hold hours are bounded with a 24h default", () => {
+  assert.equal(offlinePendingHoldHours(24), 24);
+  assert.equal(offlinePendingHoldHours(1), 1);
+  assert.equal(offlinePendingHoldHours(168), 168);
+  assert.equal(offlinePendingHoldHours(0), 24);
+  assert.equal(offlinePendingHoldHours(169), 24);
+  assert.equal(offlinePendingHoldHours(1.5), 24);
+  assert.equal(offlinePendingHoldHours(undefined), 24);
+  assert.equal(offlinePendingHoldHours("48"), 48);
 });

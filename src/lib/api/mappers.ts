@@ -130,6 +130,8 @@ export async function mapApiGuestView(view: ApiGuestReservationView): Promise<Gu
     mapApiAdminReservation(view.reservation),
     view.payments.map(mapApiPayment),
     view.category,
+    undefined,
+    view.changeRequestable,
   );
 }
 

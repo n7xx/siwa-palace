@@ -134,7 +134,10 @@ export async function currentIdentity(
       new Date(capMs),
     ]);
   }
-  const [roles, credential] = await Promise.all([
+  const [accountState, roles, credential] = await Promise.all([
+    pool.query<{ disabled_at: Date | null }>(`SELECT disabled_at FROM "user" WHERE id = $1`, [
+      result.user.id,
+    ]),
     pool.query<{ role: Role }>(`SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`, [
       result.user.id,
     ]),
@@ -148,6 +151,16 @@ export async function currentIdentity(
       [result.user.id],
     ),
   ]);
+  // Disabled accounts (#61) hold no identity even if a session row
+  // survived: disabling deletes sessions in its transaction, and this
+  // per-request re-check closes the race where a sign-in minted a
+  // session just before the disable committed. All of the account's
+  // sessions are deleted so the cookie is dead everywhere, not only
+  // on this request.
+  if (!accountState.rows[0] || accountState.rows[0].disabled_at) {
+    await pool.query(`DELETE FROM session WHERE user_id = $1`, [result.user.id]);
+    return null;
+  }
   const teamCredential = credential.rows[0] ?? null;
   return {
     userId: result.user.id,
@@ -320,9 +333,25 @@ export async function requireAdmin(
   );
 }
 
+/** Admin operations a reauth grant can be bound to (0034). */
+export type ReauthAction =
+  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
+
+export interface ReauthBinding {
+  action: ReauthAction;
+  /** Target user id; null only for create_user, which has no target yet. */
+  subjectId?: string | null;
+}
+
 /**
  * Atomically consume a hashed single-use reauth grant bound to user, purpose,
  * optional provider, and max age. Returns false on any mismatch.
+ *
+ * Operation binding: when `binding` is given the grant must carry exactly
+ * that action and subject, so a confirmation for deleting one user cannot
+ * be spent on another user or another admin action. When it is omitted
+ * only generic (unbound) grants are accepted, so a bound grant cannot
+ * leak into an unrelated endpoint either.
  */
 export async function consumeReauthGrant(
   pool: Pool,
@@ -331,6 +360,7 @@ export async function consumeReauthGrant(
   purpose: string,
   maxAgeSeconds: number,
   providerId?: string,
+  binding?: ReauthBinding,
 ): Promise<boolean> {
   if (!rawToken) return false;
   const result = await pool.query(
@@ -339,8 +369,18 @@ export async function consumeReauthGrant(
         AND used_at IS NULL AND expires_at > now()
         AND created_at > now() - ($4 || ' seconds')::interval
         AND ($5::text IS NULL OR provider_id = $5)
+        AND action IS NOT DISTINCT FROM $6::text
+        AND subject_id IS NOT DISTINCT FROM $7::text
       RETURNING id`,
-    [hashToken(rawToken), userId, purpose, String(maxAgeSeconds), providerId ?? null],
+    [
+      hashToken(rawToken),
+      userId,
+      purpose,
+      String(maxAgeSeconds),
+      providerId ?? null,
+      binding?.action ?? null,
+      binding?.subjectId ?? null,
+    ],
   );
   return result.rowCount === 1;
 }

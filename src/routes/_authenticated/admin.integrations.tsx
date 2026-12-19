@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useBooking } from "@/lib/booking/db";
+import { loadErrorMessage } from "@/lib/load-errors";
 import { useQuery } from "@tanstack/react-query";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -65,7 +66,7 @@ const SPECS: IntegrationSpec[] = [
 
 function AdminIntegrations() {
   const ui = useInterfaceCopy();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const dc = useDashboardCopy();
   const { ready, error } = useBooking();
   const o = useOpsCopy();
@@ -89,7 +90,7 @@ function AdminIntegrations() {
   const live = [
     {
       name: dc("intDatabase"),
-      status: ready && !error ? dc("connected") : dc("loadError"),
+      status: ready && !error ? dc("connected") : loadErrorMessage(lang, error),
       ok: ready && !error,
       note: "",
     },

@@ -6,6 +6,7 @@ import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
+import { loadErrorMessage } from "@/lib/load-errors";
 import { translateWithGoogle } from "@/lib/google-translate";
 import {
   mergeTranslations,
@@ -137,11 +138,14 @@ export function ConfirmDialog({
 export function AdminDataGate({
   state,
   onRetry,
+  error,
 }: {
   state: "loading" | "error";
   onRetry?: () => void | Promise<unknown>;
+  /** The actual load failure, so the message names its exact cause (#57). */
+  error?: unknown;
 }) {
-  const dc = useDashboardCopy();
+  const { lang } = useI18n();
   const o = useOpsCopy();
   const [retrying, setRetrying] = useState(false);
   if (state === "loading")
@@ -157,7 +161,7 @@ export function AdminDataGate({
   return (
     <div role="alert" className="grid min-h-[40vh] place-items-center px-5 text-center">
       <div>
-        <p className="text-sm text-destructive">{dc("loadError")}</p>
+        <p className="text-sm text-destructive">{loadErrorMessage(lang, error)}</p>
         {onRetry && (
           <Button
             variant="ghost"
@@ -211,6 +215,7 @@ export function LocalizedField({
   const d = useDashboardCopy();
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
+  const counterId = `${fieldId}-counter`;
   const [edit, setEdit] = useState<SiteLang>(lang);
   // A duplicate-name refusal names its language (name.ar): open that
   // tab and put focus in the exact input that must change.
@@ -234,6 +239,19 @@ export function LocalizedField({
   const languageName = (code: string) =>
     new Intl.DisplayNames([intlLocale(lang)], { type: "language" }).of(code) ?? code;
   const missing = missingSiteLangs(rec);
+  // Existing (or auto-translated) values above the cap stay whole and
+  // visible: never silently truncated here, and the backend refuses
+  // them on save. Name the offending languages up front instead.
+  const overLimitLangs = maxLength
+    ? Object.entries(rec)
+        .filter(([, text]) => typeof text === "string" && text.length > maxLength)
+        .map(([code]) => code)
+    : [];
+  const overLimitError =
+    maxLength && overLimitLangs.length
+      ? `${label} (${overLimitLangs.map(languageName).join(", ")}): ${d("saveErrorTooLong")} ${formatNumber(lang, maxLength)}`
+      : undefined;
+  const shownError = error ?? overLimitError;
   const extras = ALL_LANGUAGES.filter((l) => l.machine);
   const dir = ALL_LANGUAGES.find((l) => l.code === edit)?.dir ?? "ltr";
 
@@ -250,7 +268,14 @@ export function LocalizedField({
       const result = await translateWithGoogle(text, source, targets);
       // Merge into the newest value so typing that happened meanwhile is kept.
       const fresh = translationTargets(latest.current as LocalizedText, source, overwrite);
-      onChange(mergeTranslations(latest.current, result.translations, overwrite ? targets : fresh));
+      onChange(
+        mergeTranslations(
+          latest.current,
+          result.translations,
+          overwrite ? targets : fresh,
+          maxLength,
+        ),
+      );
       const key: DashboardKey =
         result.failed.length === 0
           ? "translatedAll"
@@ -268,8 +293,10 @@ export function LocalizedField({
     // edited after switching language tabs, so the accessible name
     // carries both; the label element still focuses the field.
     "aria-label": `${label} (${languageName(edit)})`,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-invalid": shownError ? true : undefined,
+    "aria-describedby":
+      [shownError ? errorId : null, maxLength ? counterId : null].filter(Boolean).join(" ") ||
+      undefined,
     dir,
     className: inputCls,
     value: rec[edit] ?? "",
@@ -281,11 +308,12 @@ export function LocalizedField({
       if (now && now !== focusText.current.trim()) void run(edit, false);
     },
     ...(maxLength ? { maxLength } : {}),
+    // No slice(): an existing over-limit value must not lose its tail
+    // the moment the admin edits it. The maxLength attribute stops
+    // fresh typing past the cap; anything still over is flagged above
+    // and refused by the backend until shortened deliberately.
     onChange: (e: { target: { value: string } }) =>
-      onChange({
-        ...value,
-        [edit]: maxLength ? e.target.value.slice(0, maxLength) : e.target.value,
-      } as Record<Lang, string>),
+      onChange({ ...value, [edit]: e.target.value } as Record<Lang, string>),
   };
   const primaryLangs = LANGUAGES.filter(
     (l) => l.code === "ar" || l.code === "en" || l.code === lang || l.code === edit,
@@ -318,11 +346,11 @@ export function LocalizedField({
                 : languageName(l.code)
             }
             onClick={() => setEdit(l.code)}
-            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
+            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) && (showAllLangs || error) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
             title={missing.includes(l.code) ? d("translationMissingHint") : languageName(l.code)}
           >
             {languageName(l.code)}
-            {missing.includes(l.code) ? (
+            {missing.includes(l.code) && (showAllLangs || error) ? (
               <span className="ms-1.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold">
                 {d("translationMissing")}
               </span>
@@ -341,6 +369,8 @@ export function LocalizedField({
         {showAllLangs && (
           <select
             aria-label={d("moreLanguages")}
+            aria-describedby={missing.length > 0 ? `${fieldId}-missing-languages` : undefined}
+            title={missing.length > 0 ? d("translationMissingHint") : undefined}
             value={isExtraLang(edit) ? edit : ""}
             onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
             className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
@@ -357,17 +387,31 @@ export function LocalizedField({
           </select>
         )}
       </div>
+      {missing.length > 0 && (
+        <p
+          id={`${fieldId}-missing-languages`}
+          className="mb-3 flex items-start gap-1.5 text-xs leading-5 text-destructive"
+        >
+          <span className="mt-0.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold">
+            {d("translationMissing")}
+          </span>
+          <span>{d("translationMissingHint")}</span>
+        </p>
+      )}
       {multiline ? (
         <textarea rows={4} {...fieldProps} className={`${inputCls} min-h-28 resize-y leading-6`} />
       ) : (
         <input {...fieldProps} />
       )}
       {maxLength ? (
-        <p className="mt-1 text-end text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+        <p
+          id={counterId}
+          className={`mt-1 text-end text-[11px] tabular-nums ${(rec[edit] ?? "").length > maxLength ? "font-semibold text-destructive" : "text-muted-foreground"}`}
+        >
           {formatNumber(lang, (rec[edit] ?? "").length)} / {formatNumber(lang, maxLength)}
         </p>
       ) : null}
-      <FieldError id={errorId} message={error} />
+      <FieldError id={errorId} message={shownError} />
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
           {d("translateNote")}

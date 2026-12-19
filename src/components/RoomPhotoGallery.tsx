@@ -80,7 +80,9 @@ function PhotoSlider({
                 alt={
                   illustrative
                     ? `${c("room.photoBadge")} ${i + 1}`
-                    : photo.alt || `${c("room.photo")} ${i + 1}`
+                    : // Owner alt is a single untranslated string; never
+                      // leak English alt text into other languages.
+                      (lang === "en" ? photo.alt : "") || `${c("room.photo")} ${i + 1}`
                 }
                 loading={i === start ? "eager" : "lazy"}
                 draggable={false}

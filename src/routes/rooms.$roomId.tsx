@@ -70,7 +70,7 @@ function RoomDetail() {
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useStore();
-  const room = data.rooms.find((r) => r.id === roomId && r.active);
+  const room = data.rooms.find((r) => r.id === roomId && r.active && !r.isTest);
   const preference = roomPreferenceCategory(roomId);
   const specification = listedRoom(roomId);
 
@@ -249,7 +249,7 @@ function RoomDetail() {
               <div className="mt-10">
                 <p>
                   <span className="text-muted-foreground">{c("stay.from")} </span>
-                  <span className="font-display text-3xl">
+                  <bdi className="font-display text-3xl">
                     {formatMoney(
                       headlineNightlyRateMinor(
                         room as unknown as RoomCategory,
@@ -257,7 +257,7 @@ function RoomDetail() {
                       ) / 100,
                       lang,
                     )}
-                  </span>
+                  </bdi>
                   <span className="text-muted-foreground"> {c("stay.perNight")}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{c("stay.rateNote")}</p>

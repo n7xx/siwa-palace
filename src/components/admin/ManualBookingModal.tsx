@@ -14,6 +14,8 @@ import { independentApiEnabled } from "@/lib/api/config";
 import { apiCreateStaffReservation } from "@/lib/api/contracts";
 import { ApiError } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
+import { canConfirmWithBalance } from "@/lib/booking/payment-state";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
@@ -56,6 +58,7 @@ export function ManualBookingModal({
     status: "pending" | "confirmed";
     paidMinor: number;
     balanceMinor: number;
+    paymentDueAt: string | null;
   } | null>(null);
   const [f, setF] = useState({
     categoryId: categories[0]?.id ?? "",
@@ -145,9 +148,26 @@ export function ManualBookingModal({
   const commissionMinor = Math.round(Number(f.commission || 0) * 100);
   const otaSource = f.source === "booking_com" || f.source === "expedia";
   const balanceMinor = Math.max(0, totalMinor - paidMinor);
-  const confirmUnavailable = totalMinor > 0 && balanceMinor > 0;
+  // Mirror the server snapshot policy: a partial payment becomes a
+  // deposit policy, full payment becomes full-prepay, and an unpaid
+  // deposit plan stays deposit. Only a pay-at-property policy may start
+  // confirmed with a balance (Instinct #76).
+  const effectivePaymentPolicy =
+    paidMinor > 0 && paidMinor < totalMinor
+      ? "deposit"
+      : totalMinor > 0 && paidMinor === totalMinor
+        ? "full_prepay"
+        : depositMinor > 0 && depositMinor < totalMinor
+          ? "deposit"
+          : plan?.payment;
+  const confirmWithBalance = canConfirmWithBalance("staff", effectivePaymentPolicy);
+  const confirmUnavailable = totalMinor > 0 && balanceMinor > 0 && !confirmWithBalance;
   const confirmBlocked = f.status === "confirmed" && confirmUnavailable;
   const confirmBlockedMessage = o("confirmBlockedBalance").replace("{amount}", price(balanceMinor));
+  const confirmPayAtPropertyMessage = o("confirmPayAtPropertyBalance").replace(
+    "{amount}",
+    price(balanceMinor),
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -304,6 +324,7 @@ export function ManualBookingModal({
         status: r.value.status === "confirmed" ? "confirmed" : "pending",
         paidMinor: r.value.paidMinor,
         balanceMinor: r.value.balanceMinor,
+        paymentDueAt: r.value.paymentDueAt,
       });
     } catch (error) {
       setError(localizedSaveError(error, lang, { context: "manual-booking" }));
@@ -378,6 +399,19 @@ export function ManualBookingModal({
               </dd>
             </div>
           </dl>
+          {created.balanceMinor > 0 && confirmUnavailable && (
+            <p className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+              {o("confirmBlockedBalance").replace("{amount}", price(created.balanceMinor))}
+            </p>
+          )}
+          {created.status === "pending" && created.paymentDueAt && (
+            <p
+              role="status"
+              className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
+            >
+              {o("offlineHoldUntil").replace("{time}", formatDateTime(lang, created.paymentDueAt))}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -440,7 +474,7 @@ export function ManualBookingModal({
             onChange={(e) => set("externalReference", e.target.value)}
             className={inputCls + " mt-1"}
           />
-          {otaSource && (
+          {otaSource && error !== o("externalReferenceHint") && (
             <span className="mt-1 block text-xs text-muted-foreground">
               {o("externalReferenceHint")}
             </span>
@@ -459,6 +493,7 @@ export function ManualBookingModal({
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {pickAdminName(c.name, lang)}
+                {c.isTest ? ` · ${dc("testDataBadge")}` : ""}
               </option>
             ))}
           </select>
@@ -473,6 +508,7 @@ export function ManualBookingModal({
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {pickAdminName(p.name, lang)}
+                {p.isTest ? ` · ${dc("testDataBadge")}` : ""}
               </option>
             ))}
           </select>
@@ -573,7 +609,9 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
-        <p className="text-xs text-muted-foreground sm:col-span-2">{o("contactHint")}</p>
+        {error !== o("contactHint") && (
+          <p className="text-xs text-muted-foreground sm:col-span-2">{o("contactHint")}</p>
+        )}
         <div className="text-sm">
           <label htmlFor="manual-booking-country" className="mb-1 block">
             {o("guestCountry")}
@@ -702,12 +740,31 @@ export function ManualBookingModal({
             </span>
           </div>
         )}
-        {confirmUnavailable && (
+        {confirmUnavailable && error !== confirmBlockedMessage && (
           <p
             role={confirmBlocked ? "alert" : "status"}
             className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200 sm:col-span-2"
           >
             {confirmBlockedMessage}
+          </p>
+        )}
+        {confirmWithBalance && totalMinor > 0 && balanceMinor > 0 && (
+          <p
+            role="status"
+            className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm font-medium leading-6 text-emerald-800 dark:text-emerald-200 sm:col-span-2"
+          >
+            {confirmPayAtPropertyMessage}
+          </p>
+        )}
+        {f.status === "pending" && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm leading-6 text-muted-foreground sm:col-span-2"
+          >
+            {o("offlineHoldHint").replace(
+              "{hours}",
+              formatNumber(lang, data.settings.offlinePendingHoldHours),
+            )}
           </p>
         )}
         {error && (

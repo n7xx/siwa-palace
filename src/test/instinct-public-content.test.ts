@@ -90,11 +90,12 @@ describe("Instinct batch 3 public content", () => {
     expect(chrome).not.toContain("border-footer-accent bg-transparent px-6");
   });
 
-  it("#63 gallery notice uses the theme secondary foreground pairing", () => {
+  it("#63 gallery notice uses the illustrative strip pairing", () => {
     const gallery = source("src/routes/gallery.tsx");
-    expect(gallery).toContain(
-      "bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground",
-    );
+    expect(gallery).toContain("photo-disclosure-strip");
+    expect(gallery).toContain("illustrative-strip px-5 py-3 text-center text-xs");
+    expect(gallery).not.toContain("bg-secondary px-5 py-3");
+    expect(source("src/styles.css")).toContain(".illustrative-strip {");
     expect(gallery).not.toContain('c("room.photoNote")');
   });
 });

@@ -27,6 +27,11 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
+  // Reversible account disable (#61, migration 0031). Mapped here so the
+  // Better Auth session-create hook can read it through the internal
+  // adapter on the sign-in transaction's own connection.
+  disabledAt: tsOpt("disabled_at"),
+  disabledBy: text("disabled_by"),
 });
 
 export const session = pgTable("session", {
@@ -59,7 +64,13 @@ export const account = pgTable(
     scope: text("scope"),
     password: text("password"),
     createdAt: ts("created_at"),
-    updatedAt: ts("updated_at"),
+    // Better Auth updates account tokens on OAuth sign-in without
+    // setting updatedAt itself; stamp it here so Google reauth can
+    // prove the account row moved after the challenge started.
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
     unique("account_provider_account_unique").on(t.providerId, t.accountId),
@@ -139,6 +150,10 @@ export const reauthGrants = pgTable("reauth_grants", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id"),
+  // Operation binding (0034): the one admin action + subject this
+  // grant may be spent on; NULL for generic sensitive/link grants.
+  action: text("action"),
+  subjectId: text("subject_id"),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: tsOpt("used_at"),
@@ -152,6 +167,8 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   tokenHash: text("token_hash").notNull().unique(),
   purpose: text("purpose").notNull(),
   providerId: text("provider_id").notNull(),
+  action: text("action"),
+  subjectId: text("subject_id"),
   sessionIdAtStart: text("session_id_at_start").notNull(),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -181,6 +198,8 @@ export const roomCategories = pgTable("room_categories", {
   discountStartDate: date("discount_start_date"),
   discountEndDate: date("discount_end_date"),
   active: boolean("active").notNull().default(true),
+  // Test/sample inventory (0032): dashboard-visible, never public.
+  isTest: boolean("is_test").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
@@ -214,6 +233,8 @@ export const ratePlans = pgTable("rate_plans", {
   seasonalRates: jsonb("seasonal_rates").notNull().default([]),
   active: boolean("active").notNull().default(true),
   archived: boolean("archived").notNull().default(false),
+  // Test/sample inventory (0032): dashboard-visible, never public.
+  isTest: boolean("is_test").notNull().default(false),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
@@ -463,6 +484,30 @@ export const supportConversationReads = pgTable(
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
 );
 
+// Guest cancellation / date-change requests (0033): a request never
+// changes the reservation itself; management reviews it first.
+export const reservationChangeRequests = pgTable("reservation_change_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reservationId: text("reservation_id")
+    .notNull()
+    .references(() => reservations.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("pending"),
+  proofKind: text("proof_kind").notNull(),
+  clientRequestId: uuid("client_request_id").notNull().unique(),
+  requestedCheckIn: date("requested_check_in"),
+  requestedCheckOut: date("requested_check_out"),
+  available: boolean("available"),
+  oldTotalMinor: bigint("old_total_minor", { mode: "number" }),
+  newTotalMinor: bigint("new_total_minor", { mode: "number" }),
+  priceDifferenceMinor: bigint("price_difference_minor", { mode: "number" }),
+  contactMessageId: uuid("contact_message_id").references(() => contactMessages.id, {
+    onDelete: "set null",
+  }),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
 export const schema = {
   user,
   session,
@@ -491,4 +536,5 @@ export const schema = {
   supportConversations,
   supportMessages,
   supportConversationReads,
+  reservationChangeRequests,
 };

@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildApp, type BuiltApp } from "../src/app.js";
@@ -20,7 +20,7 @@ import { signManageToken } from "../src/manage-link.js";
 /**
  * Booking integration tests on a disposable PostgreSQL 18 cluster, synthetic
  * data only. Covers pricing, availability, holds, creation, idempotency,
- * authorization, guest cancellation, concurrency, and email outbox intents.
+ * authorization, guest change requests, concurrency, and email outbox intents.
  */
 
 const ORIGIN = "https://app.siwa.test";
@@ -364,6 +364,190 @@ test("quote prices from DB rows and availability counts blocks", async () => {
   assert.equal(r.status, 400, "client price injection rejected");
 });
 
+test("test data (is_test) is hidden publicly and refused by public booking", async () => {
+  // Ordinary names on purpose: the flag, not the name heuristic, must hide
+  // and refuse these rows (Instinct #2).
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, max_occupancy, active, is_test) VALUES
+       ('cat-testdata', '{"en":"Garden Suite"}', 2, true, true),
+       ('cat-convert', '{"en":"Palm Suite"}', 2, true, false)`,
+  );
+  await built.pool.query(
+    `INSERT INTO physical_rooms (id, category_id, label, status, active) VALUES
+       ('room-testdata', 'cat-testdata', 'TD1', 'in_service', true),
+       ('room-convert', 'cat-convert', 'CV1', 'in_service', true)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans
+       (id, category_id, name, nightly_rate_minor, cancellation, payment,
+        deposit_percent, min_nights, max_nights, seasonal_rates, active, is_test)
+     VALUES
+       ('plan-testdata', 'cat-testdata', '{"en":"Flexible"}', 100000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, false),
+       ('plan-testflag', 'cat-book', '{"en":"Flexible Plus"}', 90000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, true),
+       ('plan-convert', 'cat-convert', '{"en":"Flexible"}', 100000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, false)`,
+  );
+  // Migration backfill: rows the old name heuristic hid become flagged,
+  // whole-word only, so "Latest suite" stays public.
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, max_occupancy, active, is_test) VALUES
+       ('cat-heuristic', '{"en":"Test room"}', 2, true, false),
+       ('cat-latest', '{"en":"Latest suite"}', 2, true, false)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans
+       (id, category_id, name, nightly_rate_minor, active, is_test)
+     VALUES ('plan-heuristic', 'cat-latest', '{"en":"Flexible (sample)"}', 100000, true, false)`,
+  );
+  await built.pool.query(
+    readFileSync(new URL("../migrations/0032_test_data_flag.sql", import.meta.url), "utf8"),
+  );
+  const backfilled = await built.pool.query(
+    `SELECT id, is_test FROM room_categories WHERE id IN ('cat-heuristic', 'cat-latest')
+     UNION ALL SELECT id, is_test FROM rate_plans WHERE id = 'plan-heuristic'`,
+  );
+  const flag = new Map(backfilled.rows.map((row) => [row.id, row.is_test]));
+  assert.equal(flag.get("cat-heuristic"), true);
+  assert.equal(flag.get("plan-heuristic"), true);
+  assert.equal(flag.get("cat-latest"), false);
+  await built.pool.query(`DELETE FROM rate_plans WHERE id = 'plan-heuristic'`);
+  await built.pool.query(`DELETE FROM room_categories WHERE id IN ('cat-heuristic', 'cat-latest')`);
+  try {
+    // Public rooms projection excludes the test category and test plan.
+    let r = await req("GET", "/api/public/rooms", { origin: null });
+    assert.equal(r.status, 200);
+    const publicIds = r.json.categories.map((c: { id: string }) => c.id);
+    assert.ok(!publicIds.includes("cat-testdata"), "test category stays out of /public/rooms");
+    const book = r.json.categories.find((c: { id: string }) => c.id === "cat-book");
+    assert.ok(
+      !book.ratePlans.some((plan: { id: string }) => plan.id === "plan-testflag"),
+      "test plan stays out of /public/rooms",
+    );
+
+    // Public availability excludes it, named or in the all-categories read.
+    r = await req(
+      "GET",
+      `/api/public/availability?from=${day(120)}&to=${day(122)}&categoryId=cat-testdata`,
+      { origin: null },
+    );
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.availability, []);
+    r = await req("GET", `/api/public/availability?from=${day(120)}&to=${day(122)}`, {
+      origin: null,
+    });
+    assert.ok(
+      !r.json.availability.some(
+        (entry: { categoryId: string }) => entry.categoryId === "cat-testdata",
+      ),
+    );
+
+    // Quote, hold and direct booking refuse test category and test plan.
+    const testStay = stay(120, 2, { categoryId: "cat-testdata", ratePlanId: "plan-testdata" });
+    r = await req("POST", "/api/public/quote", { body: testStay });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    r = await req("POST", "/api/public/quote", {
+      body: stay(120, 2, { ratePlanId: "plan-testflag" }),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "rate_unavailable");
+    r = await req("POST", "/api/public/holds", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guestEmail: "testdata@siwa.test",
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    r = await req("POST", "/api/public/reservations", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guest: guest("testdata@siwa.test"),
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+
+    // A hold created while public cannot convert after the category is
+    // marked test.
+    const convertStay = stay(120, 2, { categoryId: "cat-convert", ratePlanId: "plan-convert" });
+    r = await req("POST", "/api/public/holds", {
+      body: {
+        ...convertStay,
+        clientRequestId: randomUUID(),
+        guestEmail: "convert-test@siwa.test",
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    const { holdId, holdToken } = r.json;
+    await built.pool.query(`UPDATE room_categories SET is_test = true WHERE id = 'cat-convert'`);
+    r = await req("POST", "/api/public/reservations", {
+      body: {
+        ...convertStay,
+        clientRequestId: randomUUID(),
+        guest: guest("convert-test@siwa.test"),
+        holdId,
+        holdToken,
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    await built.pool.query(`UPDATE room_categories SET is_test = false WHERE id = 'cat-convert'`);
+    r = await req("POST", `/api/public/holds/${holdId}/release`, { body: { holdToken } });
+    assert.equal(r.status, 200);
+
+    // Staff offline booking on test rows stays allowed for dashboard testing.
+    const staffCookie = await signupVerified("testdata-staff@siwa.test");
+    const staffRow = await built.pool.query(
+      `SELECT id FROM "user" WHERE email = 'testdata-staff@siwa.test'`,
+    );
+    await built.pool.query(
+      `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')
+       ON CONFLICT DO NOTHING`,
+      [staffRow.rows[0].id],
+    );
+    r = await req("POST", "/api/admin/reservations", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guest: guest("staff-test@siwa.test"),
+        status: "pending",
+        sourceChannel: "walk_in",
+        notes: "Synthetic staff test booking",
+      },
+      cookie: staffCookie,
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+  } finally {
+    await built.pool.query(
+      `DELETE FROM reservations WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM inventory_holds WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM physical_rooms WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM rate_plans WHERE id IN ('plan-testdata', 'plan-testflag', 'plan-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM room_categories WHERE id IN ('cat-testdata', 'cat-convert')`,
+    );
+  }
+});
+
 test("availability is exact across the 365-night horizon", async () => {
   // Dedicated category: 3 sellable rooms, one room of bookings chained
   // across the first 150 nights (each stay respects the 60-night cap), so
@@ -686,11 +870,11 @@ test("hold conversion freezes price and creates reservation transactionally", as
       ip: nextIp(),
     });
     assert.equal(r.status, 400);
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, phoneLast4: "0000" },
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, phoneLast4: "0000", clientRequestId: randomUUID() },
       ip: nextIp(),
     });
-    assert.equal(r.status, 400);
+    assert.equal(r.status, 400, "phone proof never requests changes");
 
     // Signed confirmation-email link: full manage proof, forged fails
     // with the same generic 404 as a wrong email.
@@ -712,18 +896,79 @@ test("hold conversion freezes price and creates reservation transactionally", as
       ip: nextIp(),
     });
     assert.equal(r.status, 404);
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, token },
+    // Date-change preview prices and checks availability without writing.
+    const beforePreview = await built.pool.query(
+      `SELECT check_in::text AS check_in, check_out::text AS check_out, status
+         FROM reservations WHERE reference = $1`,
+      [reference],
+    );
+    r = await req("POST", "/api/public/reservations/date-change-preview", {
+      body: {
+        reference,
+        token,
+        checkIn: day(32),
+        checkOut: day(35),
+      },
       ip: nextIp(),
     });
     assert.equal(r.status, 200, JSON.stringify(r.json));
-    assert.equal(r.json.reservation.status, "cancelled");
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, token },
+    assert.equal(r.json.nights, 3);
+    assert.equal(typeof r.json.available, "boolean");
+    assert.equal(r.json.priceDifferenceMinor, r.json.newTotalMinor - r.json.oldTotalMinor);
+    const preview = r.json;
+    r = await req("POST", "/api/public/reservations/date-change-request", {
+      body: {
+        reference,
+        token,
+        checkIn: day(32),
+        checkOut: day(35),
+        clientRequestId: randomUUID(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.kind, "date_change");
+    assert.equal(r.json.status, "pending");
+    assert.equal(r.json.newTotalMinor, preview.newTotalMinor);
+    // A different pending date change conflicts instead of overwriting.
+    r = await req("POST", "/api/public/reservations/date-change-request", {
+      body: {
+        reference,
+        token,
+        checkIn: day(40),
+        checkOut: day(42),
+        clientRequestId: randomUUID(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "change_request_pending");
+    // Cancellation is a request too: booking stays untouched, repeat replays.
+    const cancelRequestId = randomUUID();
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, token, clientRequestId: cancelRequestId },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.kind, "cancellation");
+    assert.equal(r.json.replay, false);
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, token, clientRequestId: randomUUID() },
       ip: nextIp(),
     });
     assert.equal(r.status, 200);
-    assert.equal(r.json.alreadyCancelled, true);
+    assert.equal(r.json.replay, true);
+    const afterRequests = await built.pool.query(
+      `SELECT check_in::text AS check_in, check_out::text AS check_out, status
+         FROM reservations WHERE reference = $1`,
+      [reference],
+    );
+    assert.deepEqual(afterRequests.rows[0], beforePreview.rows[0]);
+    const inbox = await built.pool.query(
+      `SELECT subject FROM contact_messages WHERE subject LIKE $1 ORDER BY created_at`,
+      [`%${reference}%`],
+    );
+    assert.equal(inbox.rows.length, 2, "both requests land in the staff inbox");
   } finally {
     await built.pool.query(
       `UPDATE rate_plans SET nightly_rate_minor = 100000 WHERE id = 'plan-flex'`,
@@ -791,26 +1036,19 @@ test("direct creation: captcha fail-closed, single-use, honeypot, sold out", asy
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "sold_out");
 
-  // Guest cancel frees the rooms and is idempotent.
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference, email: "direct@siwa.test" },
+  // A guest cancellation request does not free the rooms by itself.
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference, email: "direct@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.reservation.status, "cancelled");
-  assert.equal(r.json.alreadyCancelled, false);
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference, email: "direct@siwa.test" },
-    ip: nextIp(),
-  });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.alreadyCancelled, true);
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.reservationStatus, "pending");
   r = await req("POST", "/api/public/quote", { body: stay(60, 2) });
-  assert.equal(r.json.availableRooms, 2);
+  assert.equal(r.json.availableRooms, 0, "rooms stay sold until management acts");
   const outbox = await built.pool.query(
     `SELECT kind FROM email_outbox WHERE dedupe_key LIKE '%:cancelled' AND to_email = 'direct@siwa.test'`,
   );
-  assert.equal(outbox.rows.length, 1, "one cancelled intent despite cancel replay");
+  assert.equal(outbox.rows.length, 0, "no cancelled email for a mere request");
 });
 
 test("concurrent creations cannot oversell the last room", async () => {
@@ -843,7 +1081,7 @@ test("concurrent creations cannot oversell the last room", async () => {
   assert.equal(count.rows[0].n, 1);
 });
 
-test("guest cancel rules: non-refundable and check-in day are refused", async () => {
+test("guest change requests: non-refundable and check-in day may still ask management", async () => {
   let r = await req("POST", "/api/public/reservations", {
     body: {
       ...stay(80, 2, { ratePlanId: "plan-nonref" }),
@@ -855,12 +1093,12 @@ test("guest cancel rules: non-refundable and check-in day are refused", async ()
   });
   assert.equal(r.status, 201);
   const nonrefRef = r.json.reference;
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference: nonrefRef, email: "nonref@siwa.test" },
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference: nonrefRef, email: "nonref@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 409);
-  assert.equal(r.json.error, "not_cancellable");
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "pending");
 
   r = await req("POST", "/api/public/reservations", {
     body: {
@@ -878,12 +1116,12 @@ test("guest cancel rules: non-refundable and check-in day are refused", async ()
     ip: nextIp(),
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference: r.json.reference, email: "today@siwa.test" },
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference: r.json.reference, email: "today@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 409);
-  assert.equal(r.json.error, "not_cancellable");
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "pending");
 });
 
 test("staff creation requires verified staff role; room assignment guarded", async () => {
@@ -2340,4 +2578,171 @@ test("critical booking: account required, exact room frozen, deposit or full cho
     rows.rows.map((x: { room_id: string }) => x.room_id),
     [depositReservation.roomIds[0]],
   );
+});
+
+test("Instinct #76/#98: offline pay-at-property confirms with balance; pending hold expires", async () => {
+  const staffCookie = await signupVerified("hold-staff@siwa.test");
+  await built.pool.query(
+    `INSERT INTO user_roles (user_id, role)
+     SELECT id, 'staff' FROM "user" WHERE email = 'hold-staff@siwa.test'
+     ON CONFLICT DO NOTHING`,
+  );
+  const offlineGuest = {
+    name: "Offline Hold Guest",
+    email: "",
+    phone: "+201000000000",
+    country: "EG",
+    arrivalTime: "",
+    requests: "",
+  };
+  const createOffline = (body: Record<string, unknown>) =>
+    req("POST", "/api/admin/reservations", { body, cookie: staffCookie });
+
+  // Pay-at-property offline booking may start confirmed unpaid, and the
+  // confirmation with a balance is explicit in the audit detail.
+  let r = await createOffline({
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(400),
+    checkOut: day(402),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "confirmed",
+    sourceChannel: "whatsapp",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "Synthetic pay at property",
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed");
+  assert.equal(r.json.paidMinor, 0);
+  assert.ok(r.json.balanceMinor > 0);
+  assert.equal(r.json.paymentDueAt, null, "confirmed bookings carry no hold deadline");
+  let auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.created'`,
+    [r.json.id],
+  );
+  assert.equal(auditRows.rows[0].detail.paymentPolicy, "pay_at_property");
+  assert.equal(auditRows.rows[0].detail.confirmedWithOutstandingBalance, true);
+  assert.equal(auditRows.rows[0].detail.outstandingMinor, r.json.balanceMinor);
+
+  // Full-prepay and deposit policies still refuse confirmation with a
+  // balance, on create and later from pending.
+  r = await createOffline({
+    ...stay(410, 2, { ratePlanId: "plan-nonref" }),
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-b1",
+    status: "confirmed",
+    sourceChannel: "phone",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "",
+  });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  assert.equal(r.json.error, "payment_required_before_confirmation");
+
+  // Pending offline booking is a temporary hold: the deadline comes from
+  // booking settings, the room stays blocked until it passes, then the
+  // expiry cancels it, audits it, and frees the exact room.
+  await built.pool.query(`UPDATE booking_settings SET offline_pending_hold_hours = 2`);
+  const before = Date.now();
+  const pending = await createOffline({
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(420),
+    checkOut: day(422),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "pending",
+    sourceChannel: "messenger",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "Synthetic pending hold",
+  });
+  await built.pool.query(`UPDATE booking_settings SET offline_pending_hold_hours = 24`);
+  assert.equal(pending.status, 201, JSON.stringify(pending.json));
+  const dueMs = new Date(pending.json.paymentDueAt).getTime();
+  assert.ok(dueMs >= before + 2 * 3_600_000 - 60_000, "deadline uses the settings hours");
+  assert.ok(dueMs <= Date.now() + 2 * 3_600_000 + 60_000, "deadline uses the settings hours");
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.created'`,
+    [pending.json.id],
+  );
+  assert.equal(auditRows.rows[0].detail.offlinePendingHoldHours, 2);
+  assert.equal(auditRows.rows[0].detail.offlineHoldExpiresAt, pending.json.paymentDueAt);
+
+  const competing = {
+    categoryId: "cat-race",
+    ratePlanId: "plan-race",
+    checkIn: day(420),
+    checkOut: day(422),
+    rooms: 1,
+    adults: 2,
+    children: 0,
+    clientRequestId: randomUUID(),
+    guest: offlineGuest,
+    roomId: "room-r1",
+    status: "pending",
+    sourceChannel: "whatsapp",
+    externalReference: "",
+    commissionMinor: 0,
+    initialPayment: null,
+    notes: "",
+  };
+  r = await createOffline(competing);
+  assert.equal(r.status, 409, "pending hold still blocks its room");
+
+  await built.pool.query(
+    `UPDATE reservations SET payment_due_at = now() - interval '1 minute' WHERE id = $1`,
+    [pending.json.id],
+  );
+  assert.equal(await expireAwaitingPaymentReservations(built.pool, 10), 1);
+  const expiredRow = await built.pool.query(
+    `SELECT status, payment_due_at FROM reservations WHERE id = $1`,
+    [pending.json.id],
+  );
+  assert.equal(expiredRow.rows[0].status, "expired");
+  assert.equal(expiredRow.rows[0].payment_due_at, null);
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.offline_hold_expired'`,
+    [pending.json.id],
+  );
+  assert.equal(auditRows.rowCount, 1);
+  assert.equal(auditRows.rows[0].detail.from, "pending");
+  assert.equal(auditRows.rows[0].detail.to, "expired");
+
+  // The freed room can be booked again, and that pending offline booking
+  // can then be confirmed with its balance under pay-at-property.
+  r = await createOffline({ ...competing, clientRequestId: randomUUID() });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const rebookedId = r.json.id;
+  r = await req("PATCH", `/api/admin/reservations/${rebookedId}/status`, {
+    body: { status: "confirmed" },
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.paymentDueAt, null, "confirmation clears the hold deadline");
+  auditRows = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE subject_id = $1 AND action = 'reservation.status_changed'`,
+    [rebookedId],
+  );
+  assert.equal(auditRows.rows[0].detail.paymentPolicy, "pay_at_property");
+  assert.equal(auditRows.rows[0].detail.confirmedWithOutstandingBalance, true);
+  assert.ok(auditRows.rows[0].detail.outstandingMinor > 0);
 });

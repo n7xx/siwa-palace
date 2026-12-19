@@ -126,7 +126,7 @@ function MessagesPage() {
         ))}
       </div>
       {q.isLoading && <AdminDataGate state="loading" />}
-      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
+      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {q.isSuccess && list.length === 0 && (
         <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {o("noMessages")}

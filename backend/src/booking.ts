@@ -2,10 +2,11 @@ import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { audit, hashToken, safeHashEqual } from "./identity.js";
 import { phoneLast4Matches } from "./manage-link.js";
+import { isTestMarkedName } from "./public-inventory.js";
 
 /**
  * Booking domain service: server-side pricing, category availability, holds,
- * reservation creation, and guest cancellation.
+ * reservation creation, and guest change requests.
  *
  * Behavior ported from the previous schema (create_public_reservation,
  * guest_cancel_reservation, assert_available, reservation_transition_allowed)
@@ -15,8 +16,8 @@ import { phoneLast4Matches } from "./manage-link.js";
  *   - idempotency keys carry a payload fingerprint: replaying the same
  *     payload returns the original result, reusing the key with a different
  *     payload is a 409 instead of leaking the original reference;
- *   - guest cancellation of an already-cancelled reservation is an
- *     idempotent success instead of an error.
+ *   - guest cancellation/date changes are requests management reviews;
+ *     the reservation never changes from the public manage page.
  *
  * Concurrency: every inventory mutation for a category runs in one
  * transaction under a 64-bit category advisory lock, so simultaneous
@@ -79,6 +80,41 @@ export const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
 };
 
 export type PaymentChoice = "deposit" | "full";
+
+/**
+ * Instinct #76: an offline (staff-created) reservation may be confirmed
+ * with a balance still due only when its own frozen payment policy is
+ * pay-at-property. Deposit and full-prepay policies, and every website
+ * reservation, still require a zero balance before confirmation. The
+ * policy is read from the reservation snapshot, never from the live rate
+ * plan, so editing a plan cannot retroactively open confirmation.
+ */
+export function confirmWithBalanceAllowed(
+  source: string | null | undefined,
+  paymentPolicy: string | null | undefined,
+): boolean {
+  return source === "staff" && paymentPolicy === "pay_at_property";
+}
+
+/**
+ * Instinct #98: how long an offline reservation may stay pending before
+ * it expires and frees its room. Configurable in booking settings
+ * (Rates & policies), bounded like the awaiting-payment deadline. The
+ * 24-hour default matches that existing deadline; the checkout
+ * hold_minutes setting is a separate short policy and is not reused.
+ */
+export const DEFAULT_OFFLINE_PENDING_HOLD_HOURS = 24;
+export const OFFLINE_PENDING_HOLD_HOURS_MIN = 1;
+export const OFFLINE_PENDING_HOLD_HOURS_MAX = 168;
+
+export function offlinePendingHoldHours(value: unknown): number {
+  const hours = Number(value);
+  return Number.isInteger(hours) &&
+    hours >= OFFLINE_PENDING_HOLD_HOURS_MIN &&
+    hours <= OFFLINE_PENDING_HOLD_HOURS_MAX
+    ? hours
+    : DEFAULT_OFFLINE_PENDING_HOLD_HOURS;
+}
 
 export interface StayInput {
   categoryId: string;
@@ -183,6 +219,7 @@ export interface CategoryRow {
   discount_start_date?: string | Date | null;
   discount_end_date?: string | Date | null;
   active: boolean;
+  is_test?: boolean;
 }
 
 export interface RatePlanRow {
@@ -197,12 +234,14 @@ export interface RatePlanRow {
   max_nights: number;
   seasonal_rates: unknown;
   active: boolean;
+  is_test?: boolean;
 }
 
 export interface BookingSettingsRow {
   tax_percent: string;
   service_fee_minor: string;
   hold_minutes: number;
+  offline_pending_hold_hours?: number;
   check_in_time: string;
   check_out_time: string;
   contact_email: string;
@@ -418,31 +457,53 @@ export interface QuotedStay {
  * Load category/plan/settings and price the stay from database rows only.
  * With lock=true the rows are taken FOR SHARE so a concurrent rate edit
  * cannot change the price mid-transaction.
+ *
+ * Test rows (is_test, 0032) are refused by default: public quote, hold
+ * and website booking all price through here, so test inventory cannot
+ * be sold by calling the API directly. Staff offline bookings and
+ * rescheduling an existing reservation pass includeTestData, because
+ * dashboard testing on test rows is exactly what the flag exists for.
  */
 export async function quoteStay(
   db: DbLike,
   stay: StayInput,
-  options: { lock?: boolean; includeInactiveRate?: boolean } = {},
+  options: {
+    lock?: boolean;
+    includeInactiveRate?: boolean;
+    includeInactiveCategory?: boolean;
+    includeTestData?: boolean;
+    publicOnly?: boolean;
+  } = {},
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
+  const testFilter = options.includeTestData ? "" : " AND is_test = false";
   const category = await db.query<CategoryRow>(
     `SELECT id, name, max_occupancy, deposit_percent::text,
-              discount_percent::text, discount_start_date, discount_end_date, active
+              discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
-      WHERE id = $1 AND active = true${lock}`,
+      WHERE id = $1 ${options.includeInactiveCategory ? "" : "AND active = true"}${testFilter}${lock}`,
     [stay.categoryId],
   );
   if (!category.rows[0]) fail(409, "category_unavailable");
+  // Public paths never sell test-marked inventory, even by direct id;
+  // staff offline bookings and reschedules keep working on real rows.
+  if (options.publicOnly && isTestMarkedName(category.rows[0]?.name)) {
+    fail(409, "category_unavailable");
+  }
   const plan = await db.query<RatePlanRow>(
     `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
-            deposit_percent::text, min_nights, max_nights, seasonal_rates, active
+            deposit_percent::text, min_nights, max_nights, seasonal_rates, active, is_test
        FROM rate_plans
-      WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${lock}`,
+      WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${testFilter}${lock}`,
     [stay.ratePlanId, stay.categoryId],
   );
   if (!plan.rows[0]) fail(409, "rate_unavailable");
+  if (options.publicOnly && isTestMarkedName(plan.rows[0]?.name)) {
+    fail(409, "rate_unavailable");
+  }
   const settings = await db.query<BookingSettingsRow>(
     `SELECT tax_percent::text, service_fee_minor::text, hold_minutes,
+            offline_pending_hold_hours,
             check_in_time, check_out_time, contact_email, contact_phone
        FROM booking_settings WHERE id = true${lock}`,
   );
@@ -490,7 +551,7 @@ export const PUBLIC_AVAILABILITY_MAX_NIGHTS = 366;
  * Each source table is scanned once for rows overlapping the requested
  * window and joined to the generated nights, instead of correlated
  * subqueries per night per category, so a 366-night public read stays one
- * bounded query. `publicOnly` restricts to active categories (optionally
+ * bounded query. `publicOnly` restricts to active, non-test categories (optionally
  * one of them, capped like the other public projections); without it the
  * single named category is reported even if inactive or unknown, which
  * internal callers (quote, holds, reschedule) rely on. The exclude options
@@ -515,7 +576,7 @@ async function availabilityRows(
      categories AS (
        SELECT id, sort_order FROM (
          SELECT id, sort_order FROM room_categories
-          WHERE $6::boolean AND active = true
+          WHERE $6::boolean AND active = true AND is_test = false
             AND ($1::text IS NULL OR id = $1)
           ORDER BY sort_order, id
           LIMIT $7
@@ -627,8 +688,8 @@ export async function categoryAvailability(
 }
 
 /**
- * Per-night sellable rooms for every active category (or one active
- * category) in a single query, for the public availability endpoint.
+ * Per-night sellable rooms for every active, non-test category (or one
+ * such category) in a single query, for the public availability endpoint.
  * `categoryLimit` bounds the all-categories response the same way the
  * other public projections are bounded.
  */
@@ -945,9 +1006,13 @@ export async function enqueueReservationEmails(
 }
 
 /**
- * Expire unpaid Tab/manual-payment reservations whose staff-set deadline
- * passed. Each row is locked and rechecked; confirmed or sufficiently paid
- * reservations are never expired. Bounded for maintenance ticks.
+ * Expire reservations whose deadline passed: unpaid Tab/manual-payment
+ * reservations in awaiting_payment, and offline (staff) reservations still
+ * pending past their temporary-hold deadline (Instinct #98). Each row is
+ * locked and rechecked; confirmed or sufficiently paid reservations are
+ * never expired, so money already settled to the policy target is never
+ * auto-cancelled. Expiring frees the exact room for availability again.
+ * Bounded for maintenance ticks.
  */
 export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100): Promise<number> {
   const bounded = Math.max(1, Math.min(500, Math.floor(limit) || 100));
@@ -970,15 +1035,18 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
       price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
       rate_plan_snapshot: unknown;
       source: string;
+      status: string;
+      payment_due_at: Date;
     }>(
       `SELECT id, reference, category_id, check_in::text AS check_in,
               check_out::text AS check_out, nights, rooms, adults, children,
               guest_name, guest_email, guest_language, price,
-              rate_plan_snapshot, source
+              rate_plan_snapshot, source, status, payment_due_at
          FROM reservations
-        WHERE status = 'awaiting_payment'
-          AND payment_due_at IS NOT NULL
+        WHERE payment_due_at IS NOT NULL
           AND payment_due_at < now()
+          AND (status = 'awaiting_payment'
+               OR (status = 'pending' AND source = 'staff'))
         ORDER BY payment_due_at, id
         LIMIT $1
         FOR UPDATE SKIP LOCKED`,
@@ -998,19 +1066,31 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
       const total = Number(row.price?.totalMinor ?? 0);
       const dueMinor = deposit > 0 ? deposit : total;
       if (dueMinor > 0 && Number(settled.rows[0]?.net ?? 0) >= dueMinor) continue;
+      const offlineHold = row.status === "pending";
       const updated = await client.query(
         `UPDATE reservations
             SET status = 'expired', payment_due_at = NULL, updated_at = now()
-          WHERE id = $1 AND status = 'awaiting_payment'
+          WHERE id = $1 AND status = $2
             AND payment_due_at IS NOT NULL AND payment_due_at < now()`,
-        [row.id],
+        [row.id, row.status],
       );
       if (!updated.rowCount) continue;
       expired += 1;
-      await audit(client, "maintenance-worker", "reservation.payment_deadline_expired", row.id, {
-        from: "awaiting_payment",
-        to: "expired",
-      });
+      await audit(
+        client,
+        "maintenance-worker",
+        offlineHold ? "reservation.offline_hold_expired" : "reservation.payment_deadline_expired",
+        row.id,
+        {
+          from: row.status,
+          to: "expired",
+          source: row.source,
+          paymentDueAt: Number.isNaN(new Date(row.payment_due_at).getTime())
+            ? null
+            : new Date(row.payment_due_at).toISOString(),
+          outstandingMinor: Math.max(0, total - Number(settled.rows[0]?.net ?? 0)),
+        },
+      );
       const category = await client.query<{ name: unknown }>(
         `SELECT name FROM room_categories WHERE id = $1`,
         [row.category_id],
@@ -1137,7 +1217,7 @@ export async function createHold(
     }
     await lockReservationCategory(client, input.categoryId);
     await pruneExpiredHolds(client, input.categoryId);
-    const quoted = await quoteStay(client, input, { lock: true });
+    const quoted = await quoteStay(client, input, { lock: true, publicOnly: true });
     const available = await availableRoomsForStay(
       client,
       input.categoryId,
@@ -1363,6 +1443,8 @@ export interface ReservationResult {
   commissionMinor: number;
   paidMinor: number;
   balanceMinor: number;
+  /** Temporary-hold deadline for a pending offline reservation, else null. */
+  paymentDueAt: string | null;
   created: boolean;
 }
 
@@ -1402,6 +1484,7 @@ interface ExistingReservation {
   external_reference: string | null;
   commission_minor: string | number;
   request_fingerprint: string | null;
+  payment_due_at: Date | string | null;
 }
 
 async function replayResult(
@@ -1438,6 +1521,7 @@ async function replayResult(
     commissionMinor: Number(row.commission_minor ?? 0),
     paidMinor,
     balanceMinor: row.status === "cancelled" ? 0 : Math.max(0, row.price.totalMinor - paidMinor),
+    paymentDueAt: row.payment_due_at ? new Date(row.payment_due_at).toISOString() : null,
     created: false,
   };
 }
@@ -1450,7 +1534,7 @@ export async function findReservationReplay(
   const existing = await pool.query<ExistingReservation>(
     `SELECT id, reference, guest_email, status, price, category_id, room_id,
               rate_plan_snapshot, source_channel, external_reference,
-              commission_minor, request_fingerprint
+              commission_minor, request_fingerprint, payment_due_at
        FROM reservations WHERE client_request_id = $1`,
     [input.clientRequestId],
   );
@@ -1524,9 +1608,11 @@ async function assertAdminActor(client: PoolClient, actorId: string): Promise<vo
  * serialization, hold consumption, server pricing, locked availability,
  * insert, audit, and email outbox intents commit or roll back together.
  * Website bookings are always pending with no room assignment; staff
- * bookings may be room-assigned and may start confirmed only when the
- * initial payment settles the full total. Staff role
- * and verified email are rechecked inside the transaction.
+ * bookings may be room-assigned and may start confirmed with a balance
+ * only under a pay-at-property policy (Instinct #76). A staff booking
+ * left pending is a temporary hold with a settings-driven deadline
+ * (Instinct #98). Staff role and verified email are rechecked inside
+ * the transaction.
  */
 export async function createReservation(
   pool: Pool,
@@ -1567,7 +1653,7 @@ export async function createReservation(
     const existing = await client.query<ExistingReservation>(
       `SELECT id, reference, guest_email, status, price, category_id, room_id,
               rate_plan_snapshot, source_channel, external_reference,
-              commission_minor, request_fingerprint
+              commission_minor, request_fingerprint, payment_due_at
          FROM reservations WHERE client_request_id = $1 FOR UPDATE`,
       [input.clientRequestId],
     );
@@ -1613,6 +1699,7 @@ export async function createReservation(
     };
     let roomName: unknown;
     let exactRooms: ExactRoom[] = [];
+    let holdHours = DEFAULT_OFFLINE_PENDING_HOLD_HOURS;
     if (input.holdId) {
       const hold = await lockAndValidateHold(client, input);
       // The exact-room DB guard must not treat this customer's own validated
@@ -1624,20 +1711,42 @@ export async function createReservation(
       snapshot = hold.rate_plan_snapshot;
       // The category must still be sellable; the held price/terms are honored
       // even if the rate plan was edited or deactivated during the hold.
+      // A website booking is still refused when the category or plan was
+      // marked test after the hold was created (0032); staff conversions
+      // of their own test holds stay allowed.
       const category = await client.query<CategoryRow>(
         `SELECT id, name, max_occupancy, deposit_percent::text,
-              discount_percent::text, discount_start_date, discount_end_date, active
+              discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
           WHERE id = $1 AND active = true FOR SHARE`,
         [input.categoryId],
       );
       if (!category.rows[0]) fail(409, "category_unavailable");
+      if (
+        input.source === "website" &&
+        (category.rows[0]?.is_test || isTestMarkedName(category.rows[0]?.name))
+      ) {
+        fail(409, "category_unavailable");
+      }
+      if (input.source === "website") {
+        const plan = await client.query<{ is_test: boolean }>(
+          `SELECT is_test FROM rate_plans WHERE id = $1 AND category_id = $2 FOR SHARE`,
+          [input.ratePlanId, input.categoryId],
+        );
+        if (!plan.rows[0] || plan.rows[0].is_test) fail(409, "rate_unavailable");
+      }
       roomName = category.rows[0]?.name;
       if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
         fail(409, "occupancy");
       }
     } else {
-      const quoted = await quoteStay(client, input, { lock: true });
+      // Website bookings refuse test rows; staff offline bookings may use
+      // them for dashboard testing (see quoteStay).
+      const quoted = await quoteStay(client, input, {
+        lock: true,
+        includeTestData: input.source === "staff",
+        publicOnly: input.source === "website",
+      });
       price = quoted.price;
       snapshot = {
         name: quoted.plan.name,
@@ -1649,22 +1758,32 @@ export async function createReservation(
         categoryId: input.categoryId,
       };
       roomName = quoted.category.name;
+      holdHours = offlinePendingHoldHours(quoted.settings.offline_pending_hold_hours);
     }
 
     if (commissionMinor > price.totalMinor) fail(400, "invalid_commission");
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
     }
-    // No reservation, from any channel, can be created already confirmed
-    // while money is still outstanding: the balance must be zero. A deposit
-    // or unpaid entry stays pending until the full total is settled.
+    // Confirmation with money outstanding is allowed only for an offline
+    // booking whose own policy is pay-at-property (Instinct #76). Deposit
+    // and full-prepay entries stay pending until the balance is zero.
+    const confirmedWithBalance =
+      input.status === "confirmed" && (input.initialPayment?.amountMinor ?? 0) < price.totalMinor;
     if (
       input.source === "staff" &&
-      input.status === "confirmed" &&
-      (input.initialPayment?.amountMinor ?? 0) < price.totalMinor
+      confirmedWithBalance &&
+      !confirmWithBalanceAllowed(input.source, snapshot.payment)
     ) {
       fail(409, "payment_required_before_confirmation");
     }
+    // A pending offline booking holds its room only until this deadline
+    // (Instinct #98); the maintenance expiry then cancels it and frees
+    // availability. Confirmed and website bookings carry no such deadline.
+    const paymentDueAt =
+      input.source === "staff" && input.status === "pending"
+        ? new Date(Date.now() + holdHours * 3_600_000)
+        : null;
     if (input.source === "staff" && input.paymentChoice === "deposit") {
       const configuredDeposit = price.depositMinor;
       const depositMinor =
@@ -1736,10 +1855,10 @@ export async function createReservation(
               guest_country, guest_arrival_time, guest_requests, guest_user_id,
               status, price, rate_plan_snapshot, notes, assigned_to, source,
               source_channel, external_reference, commission_minor,
-              client_request_id, request_fingerprint)
+              client_request_id, request_fingerprint, payment_due_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-                   $27, $28)
+                   $27, $28, $29)
            RETURNING id, reference`,
           [
             reference,
@@ -1770,6 +1889,7 @@ export async function createReservation(
             commissionMinor,
             input.clientRequestId,
             fingerprint,
+            paymentDueAt,
           ],
         );
         await client.query("RELEASE SAVEPOINT reservation_insert");
@@ -1791,7 +1911,7 @@ export async function createReservation(
         const winner = await client.query<ExistingReservation>(
           `SELECT id, reference, guest_email, status, price, category_id, room_id,
                     rate_plan_snapshot, source_channel, external_reference,
-                    commission_minor, request_fingerprint
+                    commission_minor, request_fingerprint, payment_due_at
              FROM reservations WHERE client_request_id = $1`,
           [input.clientRequestId],
         );
@@ -1871,6 +1991,11 @@ export async function createReservation(
       categoryId: input.categoryId,
       roomIds: exactRooms.map((room) => room.id),
       paymentChoice: input.paymentChoice ?? null,
+      paymentPolicy: snapshot.payment,
+      confirmedWithOutstandingBalance: confirmedWithBalance,
+      outstandingMinor: Math.max(0, price.totalMinor - paidMinor),
+      offlineHoldExpiresAt: paymentDueAt ? paymentDueAt.toISOString() : null,
+      ...(paymentDueAt ? { offlinePendingHoldHours: holdHours } : {}),
     });
     await enqueueReservationEmails(
       client,
@@ -1914,6 +2039,7 @@ export async function createReservation(
       commissionMinor,
       paidMinor,
       balanceMinor: Math.max(0, price.totalMinor - paidMinor),
+      paymentDueAt: paymentDueAt ? paymentDueAt.toISOString() : null,
       created: true,
     };
   } catch (error) {
@@ -2002,7 +2128,10 @@ export interface GuestReservationView {
   reservation: Record<string, unknown>;
   payments: Record<string, unknown>[];
   category: { id: string; name: unknown; photos: string[] } | null;
+  /** Legacy alias of changeRequestable (the button asks management). */
   cancellable: boolean;
+  /** Email/signed-link proof may ask management to cancel or move dates. */
+  changeRequestable: boolean;
 }
 
 const GUEST_RESERVATION_COLUMNS = `
@@ -2011,15 +2140,15 @@ const GUEST_RESERVATION_COLUMNS = `
   guest_email, guest_phone, guest_country, guest_arrival_time, guest_requests,
   status, price, rate_plan_snapshot, source, created_at, updated_at`;
 
-function isCancellable(row: {
-  status: string;
-  check_in: string;
-  rate_plan_snapshot: { cancellation?: string } | null;
-}): boolean {
+/**
+ * A guest may ask management to cancel or move a live booking. Asking is
+ * not deciding: no fee or policy is invented here, whatever the frozen
+ * cancellation kind says, and the reservation only changes when staff or
+ * an admin act on the request through the existing dashboard paths.
+ */
+function isChangeRequestable(row: { status: string; check_out: string }): boolean {
   return (
-    (RESERVATION_TRANSITIONS[row.status] ?? []).includes("cancelled") &&
-    row.rate_plan_snapshot?.cancellation === "flexible" &&
-    row.check_in > todayUtc()
+    (BLOCKING_STATUSES as readonly string[]).includes(row.status) && row.check_out > todayUtc()
   );
 }
 
@@ -2077,17 +2206,14 @@ async function guestView(
     reservation: presentGuestRow(reservation, proof),
     payments: payments.rows as Record<string, unknown>[],
     category: category.rows[0] ?? null,
-    // Phone last-4 is view-only: cancellation still needs the email or
-    // the signed link from the confirmation email.
+    // Phone last-4 is view-only: change requests still need the email
+    // or the signed link from the confirmation email.
     cancellable:
       proof.kind !== "phone" &&
-      isCancellable(
-        reservation as {
-          status: string;
-          check_in: string;
-          rate_plan_snapshot: { cancellation?: string } | null;
-        },
-      ),
+      isChangeRequestable(reservation as { status: string; check_out: string }),
+    changeRequestable:
+      proof.kind !== "phone" &&
+      isChangeRequestable(reservation as { status: string; check_out: string }),
   };
 }
 
@@ -2121,83 +2247,365 @@ export async function lookupGuestReservation(
   return guestView(pool, row, proof);
 }
 
-/**
- * Guest self-service cancellation (old guest_cancel_reservation): flexible
- * snapshot, check-in strictly after today, transition must allow cancel.
- * Already-cancelled is an idempotent success. Audit and the cancelled email
- * intent commit with the status change.
- */
-export async function guestCancelReservation(
+export interface GuestChangeRequestResult {
+  requestId: string;
+  kind: "cancellation" | "date_change";
+  status: "pending";
+  /** True when an identical pending request already existed. */
+  replay: boolean;
+  reference: string;
+  reservationStatus: string;
+  requestedCheckIn: string | null;
+  requestedCheckOut: string | null;
+  available: boolean | null;
+  oldTotalMinor: number | null;
+  newTotalMinor: number | null;
+  priceDifferenceMinor: number | null;
+}
+
+export interface GuestDateChangePreview {
+  reference: string;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  available: boolean;
+  availableRooms: number;
+  oldTotalMinor: number;
+  newTotalMinor: number;
+  priceDifferenceMinor: number;
+  currency: "USD";
+}
+
+type GuestChangeRow = Record<string, unknown> & {
+  id: string;
+  reference: string;
+  category_id: string;
+  rate_plan_id: string;
+  room_id?: string | null;
+  check_in: string;
+  check_out: string;
+  rooms: number;
+  adults: number;
+  children: number;
+  guest_name: string;
+  guest_email: string | null;
+  guest_phone: string;
+  status: string;
+  price: PriceBreakdown;
+  rate_plan_snapshot: { paymentChoice?: PaymentChoice | null } | null;
+};
+
+const GUEST_CHANGE_COLUMNS = `${GUEST_RESERVATION_COLUMNS}, room_id`;
+
+async function lockGuestReservation(
+  client: PoolClient,
+  reference: string,
+  proof: Exclude<GuestProof, { kind: "phone" }>,
+): Promise<GuestChangeRow> {
+  const probe = await client.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1`,
+    [reference],
+  );
+  const probed = probe.rows[0] as GuestChangeRow | undefined;
+  if (!probed || !proofMatches(probed, proof)) {
+    throw new BookingError(404, "reservation_not_found");
+  }
+  await lockReservationCategory(client, probed.category_id);
+  const locked = await client.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1 FOR UPDATE`,
+    [reference],
+  );
+  const row = locked.rows[0] as GuestChangeRow | undefined;
+  if (!row || !proofMatches(row, proof)) fail(404, "reservation_not_found");
+  return row as GuestChangeRow;
+}
+
+function assertChangeRequestable(row: GuestChangeRow): void {
+  if (row.status === "cancelled") fail(409, "already_cancelled");
+  if (!isChangeRequestable(row)) fail(409, "not_changeable");
+}
+
+async function dateChangeQuote(
+  db: DbLike,
+  row: GuestChangeRow,
+  checkIn: string,
+  checkOut: string,
+): Promise<GuestDateChangePreview> {
+  if (checkIn === row.check_in && checkOut === row.check_out) {
+    fail(409, "dates_unchanged");
+  }
+  // Server pricing only, on the booking's own plan even if it was later
+  // deactivated, excluding this reservation from the availability count
+  // so overlapping its own nights never reads as sold out.
+  const quoted = await quoteStay(
+    db,
+    {
+      categoryId: row.category_id,
+      ratePlanId: row.rate_plan_id,
+      checkIn,
+      checkOut,
+      rooms: row.rooms,
+      adults: row.adults,
+      children: row.children,
+      paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
+    },
+    { includeInactiveRate: true, includeInactiveCategory: true },
+  );
+  const availableRooms = await availableRoomsForStay(db, row.category_id, checkIn, checkOut, {
+    excludeReservationId: row.id,
+  });
+  const assigned = await assignedRoomsForReservation(db, row.id);
+  const roomIds = assigned.length
+    ? assigned.map((room) => room.id)
+    : row.room_id
+      ? [row.room_id]
+      : [];
+  let roomsFree = true;
+  for (const roomId of roomIds) {
+    try {
+      await assertRoomAvailable(db, row.category_id, roomId, checkIn, checkOut, row.id);
+    } catch (error) {
+      if (error instanceof BookingError && error.code === "room_unavailable") roomsFree = false;
+      else throw error;
+    }
+  }
+  const oldTotalMinor = Number(row.price?.totalMinor ?? 0);
+  return {
+    reference: row.reference,
+    oldCheckIn: row.check_in,
+    oldCheckOut: row.check_out,
+    checkIn,
+    checkOut,
+    nights: nightsBetween(checkIn, checkOut),
+    available: availableRooms >= row.rooms && roomsFree,
+    availableRooms,
+    oldTotalMinor,
+    newTotalMinor: quoted.price.totalMinor,
+    priceDifferenceMinor: quoted.price.totalMinor - oldTotalMinor,
+    currency: "USD",
+  };
+}
+
+/** Read-only availability + price-difference check before a guest asks. */
+export async function previewGuestDateChange(
   pool: Pool,
   reference: string,
   proof: Exclude<GuestProof, { kind: "phone" }>,
-): Promise<GuestReservationView & { alreadyCancelled: boolean }> {
+  checkIn: string,
+  checkOut: string,
+): Promise<GuestDateChangePreview> {
+  const found = await pool.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1`,
+    [reference],
+  );
+  const row = found.rows[0] as GuestChangeRow | undefined;
+  if (!row || !proofMatches(row, proof)) throw new BookingError(404, "reservation_not_found");
+  assertChangeRequestable(row);
+  return dateChangeQuote(pool, row, checkIn, checkOut);
+}
+
+const moneyText = (minor: number): string =>
+  `${minor < 0 ? "-" : ""}USD ${(Math.abs(minor) / 100).toFixed(2)}`;
+
+/**
+ * Record a guest cancellation or date-change request for management.
+ * The reservation itself is untouched: the structured request, a staff
+ * inbox message (contact_messages, so it lands in Messages with the
+ * usual unread counts and realtime), and the audit row commit together.
+ * A second pending request of the same kind returns the first one; a
+ * date-change repeat with different dates is a conflict, never a silent
+ * overwrite of what management is already reviewing.
+ */
+export async function requestGuestReservationChange(
+  pool: Pool,
+  input: {
+    reference: string;
+    proof: Exclude<GuestProof, { kind: "phone" }>;
+    kind: "cancellation" | "date_change";
+    clientRequestId: string;
+    checkIn?: string;
+    checkOut?: string;
+  },
+): Promise<GuestChangeRequestResult> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const probe = await client.query(
-      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations WHERE reference = $1`,
-      [reference],
+    const row = await lockGuestReservation(client, input.reference, input.proof);
+    assertChangeRequestable(row);
+
+    const existing = await client.query(
+      `SELECT id, kind, requested_check_in::text AS requested_check_in,
+              requested_check_out::text AS requested_check_out, available,
+              old_total_minor::text AS old_total_minor,
+              new_total_minor::text AS new_total_minor,
+              price_difference_minor::text AS price_difference_minor
+         FROM reservation_change_requests
+        WHERE reservation_id = $1 AND kind = $2 AND status = 'pending'
+        FOR UPDATE`,
+      [row.id, input.kind],
     );
-    const probed = probe.rows[0] as Record<string, unknown> | undefined;
-    if (!probed || !proofMatches(probed, proof)) {
-      throw new BookingError(404, "reservation_not_found");
-    }
-    await lockReservationCategory(client, probed.category_id as string);
-    const locked = await client.query(
-      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
-        WHERE reference = $1 FOR UPDATE`,
-      [reference],
-    );
-    const row = locked.rows[0] as Record<string, unknown> & {
-      id: string;
-      status: string;
-      check_in: string;
-      rate_plan_snapshot: { cancellation?: string } | null;
-    };
-    if (!row || !proofMatches(row, proof)) fail(404, "reservation_not_found");
-    if (row.status === "cancelled") {
-      const view = await guestView(client, row, proof);
+    const prior = existing.rows[0] as Record<string, unknown> | undefined;
+    if (prior) {
+      if (
+        input.kind === "date_change" &&
+        (prior.requested_check_in !== input.checkIn || prior.requested_check_out !== input.checkOut)
+      ) {
+        fail(409, "change_request_pending");
+      }
       await client.query("COMMIT");
-      return { ...view, alreadyCancelled: true };
+      const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+      return {
+        requestId: String(prior.id),
+        kind: input.kind,
+        status: "pending",
+        replay: true,
+        reference: row.reference,
+        reservationStatus: row.status,
+        requestedCheckIn: (prior.requested_check_in as string | null) ?? null,
+        requestedCheckOut: (prior.requested_check_out as string | null) ?? null,
+        available: typeof prior.available === "boolean" ? prior.available : null,
+        oldTotalMinor: num(prior.old_total_minor),
+        newTotalMinor: num(prior.new_total_minor),
+        priceDifferenceMinor: num(prior.price_difference_minor),
+      };
     }
-    if (!isCancellable(row)) fail(409, "not_cancellable");
-    const updated = await client.query(
-      `UPDATE reservations SET status = 'cancelled', updated_at = now()
-        WHERE id = $1 RETURNING ${GUEST_RESERVATION_COLUMNS}`,
-      [row.id],
+
+    let preview: GuestDateChangePreview | null = null;
+    if (input.kind === "date_change") {
+      if (!input.checkIn || !input.checkOut) fail(400, "invalid_dates");
+      preview = await dateChangeQuote(
+        client,
+        row,
+        input.checkIn as string,
+        input.checkOut as string,
+      );
+    }
+
+    const subject =
+      input.kind === "cancellation"
+        ? `Cancellation request ${row.reference}`
+        : `Date change request ${row.reference}`;
+    const message =
+      input.kind === "cancellation"
+        ? [
+            `Guest asked management to cancel booking ${row.reference}.`,
+            `Current stay: ${row.check_in} to ${row.check_out}, status ${row.status}.`,
+            "The booking has not been cancelled yet. Review it in Reservations before acting.",
+          ].join("\n")
+        : [
+            `Guest asked management to move booking ${row.reference}.`,
+            `Current stay: ${row.check_in} to ${row.check_out}, status ${row.status}.`,
+            `Requested stay: ${preview?.checkIn} to ${preview?.checkOut} (${preview?.nights} nights).`,
+            `Availability at request time: ${preview?.available ? "available" : "not available for the requested rooms"}.`,
+            `Price at request time: ${moneyText(preview?.oldTotalMinor ?? 0)} to ${moneyText(preview?.newTotalMinor ?? 0)} (difference ${moneyText(preview?.priceDifferenceMinor ?? 0)}).`,
+            "The booking dates have not changed yet. Review it in Reservations before acting.",
+          ].join("\n");
+    const inbox = await client.query<{ id: string }>(
+      `INSERT INTO contact_messages (name, email, phone, subject, message, client_request_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [
+        row.guest_name || row.reference,
+        row.guest_email ?? "",
+        row.guest_phone ?? "",
+        subject,
+        message,
+        input.clientRequestId,
+      ],
     );
-    const next = updated.rows[0] as Record<string, unknown>;
-    await audit(client, null, "guest_cancel", row.id, { reference, proof: proof.kind });
-    const category = await client.query<{ name: unknown }>(
-      `SELECT name FROM room_categories WHERE id = $1`,
-      [next.category_id],
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO reservation_change_requests
+         (reservation_id, kind, proof_kind, client_request_id,
+          requested_check_in, requested_check_out, available,
+          old_total_minor, new_total_minor, price_difference_minor,
+          contact_message_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id`,
+      [
+        row.id,
+        input.kind,
+        input.proof.kind,
+        input.clientRequestId,
+        preview?.checkIn ?? null,
+        preview?.checkOut ?? null,
+        preview?.available ?? null,
+        preview?.oldTotalMinor ?? null,
+        preview?.newTotalMinor ?? null,
+        preview?.priceDifferenceMinor ?? null,
+        inbox.rows[0]?.id ?? null,
+      ],
     );
-    const price = next.price as { totalMinor?: unknown; currency?: string };
-    await enqueueReservationEmails(client, "cancelled", {
-      id: row.id,
-      reference,
-      guestName: String(next.guest_name),
-      guestEmail: String(next.guest_email),
-      roomName: category.rows[0]?.name ?? {},
-      checkIn: String(next.check_in),
-      checkOut: String(next.check_out),
-      nights: Number(next.nights),
-      adults: Number(next.adults),
-      children: Number(next.children),
-      rooms: Number(next.rooms),
-      status: "cancelled",
-      totalMinor: price?.totalMinor ?? null,
-      currency: "USD",
-      source: String(next.source),
-      price: next.price,
-      ratePlanSnapshot: next.rate_plan_snapshot,
+    await audit(client, null, `reservation.${input.kind}_requested`, row.id, {
+      reference: row.reference,
+      proof: input.proof.kind,
+      ...(preview
+        ? {
+            old: {
+              checkIn: row.check_in,
+              checkOut: row.check_out,
+              totalMinor: preview.oldTotalMinor,
+            },
+            new: {
+              checkIn: preview.checkIn,
+              checkOut: preview.checkOut,
+              totalMinor: preview.newTotalMinor,
+            },
+            available: preview.available,
+          }
+        : {}),
     });
-    const view = await guestView(client, next, proof);
     await client.query("COMMIT");
-    return { ...view, alreadyCancelled: false };
+    return {
+      requestId: inserted.rows[0]?.id as string,
+      kind: input.kind,
+      status: "pending",
+      replay: false,
+      reference: row.reference,
+      reservationStatus: row.status,
+      requestedCheckIn: preview?.checkIn ?? null,
+      requestedCheckOut: preview?.checkOut ?? null,
+      available: preview?.available ?? null,
+      oldTotalMinor: preview?.oldTotalMinor ?? null,
+      newTotalMinor: preview?.newTotalMinor ?? null,
+      priceDifferenceMinor: preview?.priceDifferenceMinor ?? null,
+    };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    // Same clientRequestId raced itself: the first request is the answer.
+    if ((error as { code?: string }).code === "23505") {
+      const raced = await pool.query(
+        `SELECT r.id, r.kind, r.requested_check_in::text AS requested_check_in,
+                r.requested_check_out::text AS requested_check_out, r.available,
+                r.old_total_minor::text AS old_total_minor,
+                r.new_total_minor::text AS new_total_minor,
+                r.price_difference_minor::text AS price_difference_minor,
+                res.reference, res.status AS reservation_status
+           FROM reservation_change_requests r
+           JOIN reservations res ON res.id = r.reservation_id
+          WHERE r.client_request_id = $1`,
+        [input.clientRequestId],
+      );
+      const prior = raced.rows[0] as Record<string, unknown> | undefined;
+      if (prior && prior.reference === input.reference && prior.kind === input.kind) {
+        const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+        return {
+          requestId: String(prior.id),
+          kind: input.kind,
+          status: "pending",
+          replay: true,
+          reference: String(prior.reference),
+          reservationStatus: String(prior.reservation_status),
+          requestedCheckIn: (prior.requested_check_in as string | null) ?? null,
+          requestedCheckOut: (prior.requested_check_out as string | null) ?? null,
+          available: typeof prior.available === "boolean" ? prior.available : null,
+          oldTotalMinor: num(prior.old_total_minor),
+          newTotalMinor: num(prior.new_total_minor),
+          priceDifferenceMinor: num(prior.price_difference_minor),
+        };
+      }
+      fail(409, "change_request_pending");
+    }
     throw error;
   } finally {
     client.release();
@@ -2358,7 +2766,7 @@ export async function rescheduleReservation(
         children: current.children,
         paymentChoice: current.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
-      { includeInactiveRate: true },
+      { includeInactiveRate: true, includeTestData: true },
     );
     const availableRooms = await availableRoomsForStay(
       pool,
@@ -2427,7 +2835,7 @@ export async function rescheduleReservation(
         children: row.children,
         paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
-      { lock: true, includeInactiveRate: true },
+      { lock: true, includeInactiveRate: true, includeTestData: true },
     );
     const availableRooms = await availableRoomsForStay(
       client,

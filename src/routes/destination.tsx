@@ -225,8 +225,8 @@ function DestinationPage() {
           alt: `${c("img.shali")} — ${c("gal.illustrative")}`,
         }}
       />
-      <div className="border-b border-border bg-background">
-        <p className="mx-auto max-w-7xl px-5 py-3 text-xs text-muted-foreground lg:px-8">
+      <div className="photo-disclosure-strip">
+        <p className="mx-auto max-w-7xl">
           {c("img.shali")} · {c("gal.illustrative")}
         </p>
       </div>

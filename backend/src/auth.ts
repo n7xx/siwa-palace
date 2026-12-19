@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
@@ -220,6 +221,16 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
       },
     },
     user: {
+      additionalFields: {
+        // Admin-managed disable flag (#61): never accepted from client
+        // input and never returned in auth responses.
+        disabledAt: {
+          type: "date",
+          required: false,
+          input: false,
+          returned: false,
+        },
+      },
       changeEmail: {
         enabled: true,
         updateEmailWithoutVerification: false,
@@ -302,7 +313,54 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
     },
     ...(Object.keys(socialProviders).length ? { socialProviders } : {}),
     databaseHooks: {
+      session: {
+        create: {
+          // Disabled accounts (#61) can never mint a session, on any
+          // sign-in path: email/password, Google/Apple OAuth, the team
+          // username route and the staging shortcut all create sessions
+          // through Better Auth, so this one hook covers them all. The
+          // password/provider proof already succeeded by this point, so
+          // naming the disabled state here leaks nothing to strangers.
+          // currentIdentity re-checks disabled_at per request as the
+          // second line for a session created in a race with disabling.
+          before: async (session, context) => {
+            // Read through the internal adapter so the check rides the
+            // sign-in transaction's own connection. A separate pool
+            // query here would need a second connection per concurrent
+            // sign-in and exhaust the bounded pool under a login burst
+            // (the same pattern Better Auth's admin ban hook uses).
+            const internalAdapter = context?.context.internalAdapter;
+            let disabledAt: unknown;
+            if (internalAdapter) {
+              const target = await internalAdapter.findUserById(session.userId);
+              disabledAt = (target as { disabledAt?: unknown } | null)?.disabledAt;
+            } else {
+              const target = await pool.query<{ disabled_at: Date | null }>(
+                `SELECT disabled_at FROM "user" WHERE id = $1`,
+                [session.userId],
+              );
+              disabledAt = target.rows[0]?.disabled_at;
+            }
+            if (disabledAt) {
+              throw APIError.from("FORBIDDEN", {
+                message: "This account has been disabled. Please contact the hotel.",
+                code: "ACCOUNT_DISABLED",
+              });
+            }
+            return;
+          },
+        },
+      },
       account: {
+        update: {
+          // Better Auth refreshes OAuth tokens on sign-in without
+          // setting updatedAt, and the drizzle adapter only stamps it
+          // through the schema $onUpdate. Stamp explicitly here too:
+          // Google reauth completion proves a fresh Google sign-in by
+          // account.updated_at moving past the challenge start, and
+          // without this the grant could never be minted in real life.
+          before: async () => ({ data: { updatedAt: new Date() } }),
+        },
         create: {
           // Second line of defense (U04): a provider account row for a user
           // who already has any login method is a link and must consume a

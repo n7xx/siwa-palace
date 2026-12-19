@@ -12,6 +12,7 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
   const issues = bookingVisibilityIssues(data, categoryId);
   const label = {
     inactive: dc("hiddenInactive"),
+    test_data: dc("hiddenTestData"),
     no_rate: dc("hiddenNoRate"),
     no_rooms: dc("hiddenNoRooms"),
   } as const;

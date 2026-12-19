@@ -14,7 +14,7 @@ import {
   requireAuth,
 } from "../identity.js";
 import type { RouteContext } from "./context.js";
-import { fieldDetail } from "../validation.js";
+import { fieldDetail, validationFieldDetails } from "../validation.js";
 
 /**
  * Admin-created team accounts: username+password OR email+password, usable
@@ -159,14 +159,28 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
     if (!identity) return;
     const parsed = createTeamUserSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      return deny(reply, 400, "invalid_team_user", [
-        { path: "identifier", code: "exactly_one_identifier" },
-      ]);
+      // Surface the exact field reasons (username length, email format,
+      // password bounds) instead of blaming the identifier choice for
+      // every schema failure. The exactly-one-identifier refine has no
+      // field path, so name the identifier for that one.
+      const details = validationFieldDetails(parsed.error).map((detail) =>
+        detail.path === "body" ? { path: "identifier", code: "exactly_one_identifier" } : detail,
+      );
+      const usernameIssue = details.some((detail) => detail.path === "username");
+      return deny(reply, 400, usernameIssue ? "invalid_username" : "invalid_team_user", details);
     }
     const data = parsed.data;
     const username = data.username ? normalizeTeamUsername(data.username) : null;
-    if (username && (!TEAM_USERNAME_PATTERN.test(username) || RESERVED_USERNAMES.has(username))) {
-      return deny(reply, 400, "invalid_username", fieldDetail("username", "invalid_username"));
+    if (username && RESERVED_USERNAMES.has(username)) {
+      return deny(reply, 400, "invalid_username", fieldDetail("username", "reserved_username"));
+    }
+    if (username && !TEAM_USERNAME_PATTERN.test(username)) {
+      const code = /\s/.test(username)
+        ? "username_spaces"
+        : /^[a-z]/.test(username)
+          ? "username_invalid_characters"
+          : "username_must_start_with_letter";
+      return deny(reply, 400, "invalid_username", fieldDetail("username", code));
     }
     if (data.email && isReservedTeamEmail(data.email)) {
       return deny(reply, 400, "invalid_email", fieldDetail("email", "reserved_email_domain"));
@@ -190,6 +204,8 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "create_user" },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
@@ -412,12 +428,31 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       asResponse: true,
     });
     if (!target || !response.ok) {
-      await audit(ctx.pool, target?.id ?? null, "auth.team_login_failed", target?.id ?? null, {
-        identifierKind: isEmail ? "email" : "username",
-        identifierHash: hashToken(identifier),
-        ipHash: hashToken(ip),
-      });
-      return deny(reply, 401, "invalid_credentials");
+      // A disabled account (#61) fails inside Better Auth's session
+      // hook only after the password proof succeeded, so naming it
+      // here is safe and tells the team member what to do next.
+      let disabled = false;
+      if (target && response.status === 403) {
+        const payload = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { code?: unknown } | null;
+        disabled = payload?.code === "ACCOUNT_DISABLED";
+      }
+      await audit(
+        ctx.pool,
+        target?.id ?? null,
+        disabled ? "auth.team_login_disabled" : "auth.team_login_failed",
+        target?.id ?? null,
+        {
+          identifierKind: isEmail ? "email" : "username",
+          identifierHash: hashToken(identifier),
+          ipHash: hashToken(ip),
+        },
+      );
+      return disabled
+        ? deny(reply, 403, "account_disabled")
+        : deny(reply, 401, "invalid_credentials");
     }
     const setCookies =
       typeof response.headers.getSetCookie === "function"
@@ -581,6 +616,8 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "reset_password", subjectId: id },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");

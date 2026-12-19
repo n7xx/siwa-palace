@@ -156,12 +156,14 @@ export interface ApiMyReservation {
   payment_link_sent_at?: string | null;
 }
 
-/** Guest-safe reservation view rows from lookup/cancel (raw DB columns). */
+/** Guest-safe reservation view rows from lookup (raw DB columns). */
 export interface ApiGuestReservationView {
   reservation: Record<string, unknown>;
   payments: Record<string, unknown>[];
   category: { id: string; name: unknown; photos: string[] } | null;
+  /** Legacy alias of changeRequestable. */
   cancellable: boolean;
+  changeRequestable: boolean;
 }
 
 export interface ApiCategoryAvailability {

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   BookingError,
@@ -8,7 +8,8 @@ import {
   createReservation,
   findHoldReplay,
   findReservationReplay,
-  guestCancelReservation,
+  previewGuestDateChange,
+  requestGuestReservationChange,
   isIsoDate,
   lookupGuestReservation,
   nightsBetween,
@@ -29,6 +30,7 @@ import {
   requireVerified,
 } from "../identity.js";
 import { verifyManageToken } from "../manage-link.js";
+import { isTestMarkedName } from "../public-inventory.js";
 import type { GuestProof } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
@@ -58,16 +60,40 @@ const RATE_LIMITS = {
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const staySchema = z
+// Public booking links and API calls share one limit set with the website:
+// 30 adults, 10 children, 30 guests in total, 10 rooms. Staff manual
+// bookings keep their wider operational limits below.
+const publicStayFields = {
+  categoryId: z.string().min(1).max(120),
+  ratePlanId: z.string().min(1).max(120),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  rooms: z.number().int().min(1).max(10),
+  adults: z.number().int().min(1).max(30),
+  children: z.number().int().min(0).max(10),
+  paymentChoice: z.enum(["deposit", "full"]).optional(),
+};
+
+function refinePublicGuestTotal(
+  value: { adults: number; children: number },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.adults + value.children > 30) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["children"],
+      message: "adults and children must total 30 or fewer",
+    });
+  }
+}
+
+const publicStaySchema = z.object(publicStayFields).strict().superRefine(refinePublicGuestTotal);
+
+const staffStaySchema = z
   .object({
-    categoryId: z.string().min(1).max(120),
-    ratePlanId: z.string().min(1).max(120),
-    checkIn: isoDate,
-    checkOut: isoDate,
-    rooms: z.number().int().min(1).max(10),
+    ...publicStayFields,
     adults: z.number().int().min(1).max(60),
     children: z.number().int().min(0).max(60),
-    paymentChoice: z.enum(["deposit", "full"]).optional(),
   })
   .strict();
 
@@ -91,17 +117,20 @@ const guestSchema = z
   })
   .strict();
 
-const holdSchema = staySchema
-  .extend({
+const holdSchema = z
+  .object({
+    ...publicStayFields,
     clientRequestId: z.string().uuid(),
     guestEmail: z.string().trim().toLowerCase().email().max(254),
     captchaToken: z.string().min(1).max(4096).optional(),
     website: z.string().max(0).optional().default(""),
   })
-  .strict();
+  .strict()
+  .superRefine(refinePublicGuestTotal);
 
-const publicReservationSchema = staySchema
-  .extend({
+const publicReservationSchema = z
+  .object({
+    ...publicStayFields,
     clientRequestId: z.string().uuid(),
     guest: guestSchema,
     language: z.string().trim().max(12).default("en"),
@@ -110,7 +139,8 @@ const publicReservationSchema = staySchema
     captchaToken: z.string().min(1).max(4096).optional(),
     website: z.string().max(0).optional().default(""),
   })
-  .strict();
+  .strict()
+  .superRefine(refinePublicGuestTotal);
 
 const staffGuestSchema = guestSchema
   .extend({
@@ -118,7 +148,7 @@ const staffGuestSchema = guestSchema
   })
   .strict();
 
-const staffReservationSchema = staySchema
+const staffReservationSchema = staffStaySchema
   .extend({
     clientRequestId: z.string().uuid(),
     guest: staffGuestSchema,
@@ -230,7 +260,7 @@ const lookupSchema = z
     "exactly one of email, phoneLast4, or token is required",
   );
 
-// Cancellation is destructive, so phone last-4 never qualifies here.
+// Change requests act on the booking, so phone last-4 never qualifies.
 const cancelSchema = z
   .object({
     reference: referenceSchema,
@@ -243,7 +273,13 @@ const cancelSchema = z
     "exactly one of email or token is required",
   );
 
-type LookupInput = z.infer<typeof lookupSchema>;
+const changeRequestSchema = cancelSchema.extend({ clientRequestId: z.string().uuid() }).strict();
+
+const dateChangeSchema = cancelSchema.extend({ checkIn: isoDate, checkOut: isoDate }).strict();
+
+const dateChangeRequestSchema = dateChangeSchema
+  .extend({ clientRequestId: z.string().uuid() })
+  .strict();
 
 /**
  * Resolve the presented proof, verifying the signed link here so the
@@ -251,7 +287,15 @@ type LookupInput = z.infer<typeof lookupSchema>;
  * expired token resolves to null and the caller answers the same generic
  * 404 as a wrong email, so the response never says which part failed.
  */
-function resolveProof(ctx: RouteContext, input: LookupInput): GuestProof | null {
+function resolveProof(
+  ctx: RouteContext,
+  input: {
+    reference: string;
+    email?: string | undefined;
+    phoneLast4?: string | undefined;
+    token?: string | undefined;
+  },
+): GuestProof | null {
   if (input.email !== undefined) return { kind: "email", email: input.email };
   if (input.phoneLast4 !== undefined) return { kind: "phone", phoneLast4: input.phoneLast4 };
   if (
@@ -319,11 +363,11 @@ async function consumeCaptcha(
 export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Server quote + sellable count for one stay. No guest data, no writes.
   app.post("/api/public/quote", async (req, reply) => {
-    const parsed = staySchema.safeParse(req.body);
+    const parsed = publicStaySchema.safeParse(req.body);
     if (!parsed.success) return denyValidation(reply, 400, "invalid_quote_request", parsed.error);
     try {
       const stay: StayInput = parsed.data;
-      const quoted = await quoteStay(ctx.pool, stay);
+      const quoted = await quoteStay(ctx.pool, stay, { publicOnly: true });
       const availableRooms = await availableRoomsForStay(
         ctx.pool,
         stay.categoryId,
@@ -379,7 +423,19 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       query.categoryId ?? null,
       PUBLIC_CATEGORY_LIMIT,
     );
-    return { from, to, availability };
+    // Same server-side test filter as /public/rooms: availability for a
+    // test-marked category never reaches a visitor.
+    const names = await ctx.pool.query<{ id: string; name: unknown }>(
+      `SELECT id, name FROM room_categories WHERE active = true`,
+    );
+    const testCategoryIds = new Set(
+      names.rows.filter((row) => isTestMarkedName(row.name)).map((row) => row.id),
+    );
+    return {
+      from,
+      to,
+      availability: availability.filter((entry) => !testCategoryIds.has(entry.categoryId)),
+    };
   });
 
   app.post("/api/public/holds", async (req, reply) => {
@@ -531,20 +587,86 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  app.post("/api/public/reservations/cancel", async (req, reply) => {
-    const parsed = cancelSchema.safeParse(req.body);
-    if (!parsed.success) return denyValidation(reply, 400, "invalid_cancel_request", parsed.error);
+  // Guest change requests: asking management, never acting directly.
+  // The reservation is untouched until staff/admin decide in the
+  // dashboard; no fee or policy is stated or recorded by these routes.
+  const changeProof = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    parsed: { reference: string; email?: string | undefined; token?: string | undefined },
+  ) => {
     const allowed = await consumeRateLimit(
       ctx.pool,
       `lookup:ip:${clientIp(req)}`,
       RATE_LIMITS.lookupPerIp.limit,
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );
-    if (!allowed) return deny(reply, 429, "rate_limited");
-    const proof = resolveProof(ctx, parsed.data);
-    if (!proof || proof.kind === "phone") return deny(reply, 404, "reservation_not_found");
+    if (!allowed) {
+      deny(reply, 429, "rate_limited");
+      return null;
+    }
+    const proof = resolveProof(ctx, parsed);
+    if (!proof || proof.kind === "phone") {
+      deny(reply, 404, "reservation_not_found");
+      return null;
+    }
+    return proof;
+  };
+
+  app.post("/api/public/reservations/cancellation-request", async (req, reply) => {
+    const parsed = changeRequestSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_cancellation_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
     try {
-      return await guestCancelReservation(ctx.pool, parsed.data.reference, proof);
+      const result = await requestGuestReservationChange(ctx.pool, {
+        reference: parsed.data.reference,
+        proof,
+        kind: "cancellation",
+        clientRequestId: parsed.data.clientRequestId,
+      });
+      return reply.code(result.replay ? 200 : 201).send(result);
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/date-change-preview", async (req, reply) => {
+    const parsed = dateChangeSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_date_change_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
+    try {
+      return await previewGuestDateChange(
+        ctx.pool,
+        parsed.data.reference,
+        proof,
+        parsed.data.checkIn,
+        parsed.data.checkOut,
+      );
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/date-change-request", async (req, reply) => {
+    const parsed = dateChangeRequestSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_date_change_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
+    try {
+      const result = await requestGuestReservationChange(ctx.pool, {
+        reference: parsed.data.reference,
+        proof,
+        kind: "date_change",
+        clientRequestId: parsed.data.clientRequestId,
+        checkIn: parsed.data.checkIn,
+        checkOut: parsed.data.checkOut,
+      });
+      return reply.code(result.replay ? 200 : 201).send(result);
     } catch (error) {
       return sendBookingError(reply, error);
     }

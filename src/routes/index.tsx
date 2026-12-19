@@ -82,7 +82,7 @@ function HomePage() {
   );
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
-  const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
+  const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest).slice(0, 4);
   const ownerImpressions = sortGalleryItemsForDisplay(
     data.galleryCategories,
     data.gallery.filter(
@@ -128,8 +128,8 @@ function HomePage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
               asChild
-              variant="ghost"
-              className="h-auto min-h-14 whitespace-normal border border-ink-foreground/40 px-6 py-4 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
+              variant="link"
+              className="h-auto min-h-11 whitespace-normal px-2 py-2 text-ink-foreground underline-offset-4 hover:text-sand"
             >
               <Link to="/book">
                 {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />

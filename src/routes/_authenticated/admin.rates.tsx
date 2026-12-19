@@ -164,6 +164,13 @@ function RatesPage() {
     if (!Number.isInteger(s.holdMinutes) || s.holdMinutes < 1 || s.holdMinutes > 1440) {
       local["holdMinutes"] = fieldError("holdMinutes");
     }
+    if (
+      !Number.isInteger(s.offlinePendingHoldHours) ||
+      s.offlinePendingHoldHours < 1 ||
+      s.offlinePendingHoldHours > 168
+    ) {
+      local["offlinePendingHoldHours"] = fieldError("offlinePendingHoldHours");
+    }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
       local["checkInTime"] = fieldError("checkInTime");
     }
@@ -214,6 +221,7 @@ function RatesPage() {
               payment: "pay_at_property",
               depositPercent: 0,
               active: true,
+              isTest: false,
               minNights: 1,
               maxNights: 60,
               seasonalRates: [],
@@ -239,6 +247,11 @@ function RatesPage() {
               <label key={c.id} className="block space-y-1.5 text-sm">
                 <span className="font-medium">
                   {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
+                  {c.isTest && (
+                    <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                      {dc("testDataBadge")}
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-2">
                   <input
@@ -260,17 +273,15 @@ function RatesPage() {
                   />
                   <span aria-hidden>%</span>
                 </span>
-                {examplePlan && pct > 0 && (
-                  <span className="block text-xs text-muted-foreground">
-                    {dc("depositExample")
-                      .replace("{percent}", formatNumber(lang, pct))
-                      .replace("{price}", price(examplePlan.nightlyRateMinor))
-                      .replace(
-                        "{amount}",
-                        price(Math.round((examplePlan.nightlyRateMinor * pct) / 100)),
-                      )}
-                  </span>
-                )}
+                <span className="block text-xs text-muted-foreground">
+                  {dc("depositExample")
+                    .replace("{percent}", formatNumber(lang, pct))
+                    .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
+                    .replace(
+                      "{amount}",
+                      price(Math.round(((examplePlan?.nightlyRateMinor ?? 10000) * pct) / 100)),
+                    )}
+                </span>
               </label>
             );
           })}
@@ -287,6 +298,11 @@ function RatesPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 font-medium leading-6">
                     <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
+                    {p.isTest && (
+                      <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                        {dc("testDataBadge")}
+                      </span>
+                    )}
                   </p>
                   <div className="flex gap-2">
                     <Button
@@ -309,7 +325,8 @@ function RatesPage() {
                         p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
                       }
                     >
-                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}
+                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}{" "}
+                      {dc(p.active ? "deactivate" : "activate")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -319,13 +336,16 @@ function RatesPage() {
                       disabled={busy}
                       onClick={() => setPendingArchive(p)}
                     >
-                      <Archive size={16} />
+                      <Archive size={16} /> {dc("archiveRatePlan")}
                     </Button>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
                   <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
                     <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
+                  </span>
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                    {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
                   </span>
                   <span className="font-medium text-foreground">
                     <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
@@ -473,6 +493,26 @@ function RatesPage() {
             <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
           </label>
           <label className="block space-y-1.5 text-sm">
+            {bc("adm.rates.offlineHold")}
+            <input
+              type="number"
+              min={1}
+              max={168}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
+              value={s.offlinePendingHoldHours}
+              onChange={(e) => setS({ ...s, offlinePendingHoldHours: Number(e.target.value) })}
+              aria-invalid={settingsErrors["offlinePendingHoldHours"] ? true : undefined}
+              aria-describedby={
+                settingsErrors["offlinePendingHoldHours"] ? "rates-offline-hold-error" : undefined
+              }
+            />
+            <FieldError
+              id="rates-offline-hold-error"
+              message={settingsErrors["offlinePendingHoldHours"]}
+            />
+          </label>
+          <label className="block space-y-1.5 text-sm">
             {ui("Phone")}
             <input
               type="tel"
@@ -535,7 +575,12 @@ function RatesPage() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-sm"
                   >
                     <span className="min-w-0">
-                      <bdi className="font-medium">{planName(p)}</bdi>{" "}
+                      <bdi className="font-medium">{planName(p)}</bdi>
+                      {p.isTest && (
+                        <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}{" "}
                       <span className="text-muted-foreground">
                         <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi> /{" "}
                         {bc("bk.results.perNight")}
@@ -584,7 +629,23 @@ function RatesPage() {
       )}
       {pendingArchive && (
         <ConfirmDialog
-          message={dc("archiveRatePlanConfirm").replace("{name}", planName(pendingArchive))}
+          message={`${dc("archiveRatePlanConfirm").replace("{name}", planName(pendingArchive))}${
+            pendingArchive.active &&
+            !data.ratePlans.some(
+              (x) =>
+                x.id !== pendingArchive.id &&
+                x.categoryId === pendingArchive.categoryId &&
+                x.active &&
+                !x.archived,
+            )
+              ? ` ${dc("deactivateRatePlanLastConfirm")
+                  .replace("{name}", planName(pendingArchive))
+                  .replace(
+                    "{rooms}",
+                    formatNumber(lang, roomsInCategory(pendingArchive.categoryId)),
+                  )}`
+              : ""
+          }`}
           confirmLabel={dc("archiveRatePlan")}
           busy={busy}
           onCancel={() => setPendingArchive(null)}
@@ -653,8 +714,11 @@ function PlanModal({
   const averageRateMinor = otherRates.length
     ? otherRates.reduce((a, b) => a + b, 0) / otherRates.length
     : 0;
-  const isUnusuallyHigh =
-    averageRateMinor > 0 && Number.isFinite(base) && base * 100 > averageRateMinor * 10;
+  const highestCandidateMinor = Math.max(
+    Number.isFinite(base) ? base * 100 : 0,
+    ...parsedSeasons.map((x) => x.nightlyRateMinor).filter(Number.isFinite),
+  );
+  const isUnusuallyHigh = averageRateMinor > 0 && highestCandidateMinor > averageRateMinor * 10;
   const dirty = !formValuesEqual(
     { p, usd, seasons },
     {
@@ -849,6 +913,20 @@ function PlanModal({
             <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
           </label>
         )}
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={p.isTest ?? false}
+            onChange={(e) => setP({ ...p, isTest: e.target.checked })}
+          />
+          <span>
+            {dc("testDataToggle")}
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+              {dc("testDataHint")}
+            </span>
+          </span>
+        </label>
         <fieldset className="rounded-md border border-border p-3">
           <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
           <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>
@@ -895,16 +973,22 @@ function PlanModal({
                   dir="ltr"
                   className={inputCls + " text-left tabular-nums"}
                   value={x.usd}
-                  onChange={(e) =>
-                    setSeasons(seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)))
-                  }
+                  onChange={(e) => {
+                    setConfirmHighRate(false);
+                    setSeasons(
+                      seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
+                    );
+                  }}
                 />
               </label>
               <Button
                 variant="ghost"
                 className={btnOutline}
                 aria-label={o("remove")}
-                onClick={() => setSeasons(seasons.filter((_, j) => j !== i))}
+                onClick={() => {
+                  setConfirmHighRate(false);
+                  setSeasons(seasons.filter((_, j) => j !== i));
+                }}
               >
                 {o("remove")}
               </Button>
@@ -915,7 +999,10 @@ function PlanModal({
             variant="ghost"
             className={btnOutline + " mt-3"}
             disabled={seasons.length >= 50}
-            onClick={() => setSeasons([...seasons, { start: "", end: "", usd: "" }])}
+            onClick={() => {
+              setConfirmHighRate(false);
+              setSeasons([...seasons, { start: "", end: "", usd: "" }]);
+            }}
           >
             {o("addSeason")}
           </Button>
@@ -923,7 +1010,7 @@ function PlanModal({
         {confirmHighRate && isUnusuallyHigh && (
           <p role="alert" className="rounded-lg bg-copper/15 px-3 py-2 text-sm text-foreground">
             {dc("rateTooHighConfirm")
-              .replace("{price}", `$${formatNumber(lang, base)}`)
+              .replace("{price}", `$${formatNumber(lang, highestCandidateMinor / 100)}`)
               .replace("{average}", `$${formatNumber(lang, Math.round(averageRateMinor / 100))}`)}
           </p>
         )}

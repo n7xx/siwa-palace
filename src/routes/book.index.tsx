@@ -24,17 +24,19 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
+import { validateStaySearch, type StaySearchIssue } from "@/lib/booking/search-validation";
 import {
   averageNightlyMinor,
   isPublicBookableCategory,
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
-import { RoomPhotoLink } from "@/components/RoomPhotoLink";
+import { PriceSummary } from "@/components/booking/PriceSummary";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { useCopy } from "@/lib/site-copy";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { BOOKING_LINK_LIMITS } from "./book";
 import {
   Users,
   Minus,
@@ -42,6 +44,7 @@ import {
   Search,
   BedDouble,
   CalendarCheck2,
+  CalendarSearch,
   ArrowUpRight,
   ChevronDown,
 } from "lucide-react";
@@ -174,7 +177,7 @@ function GuestStepper({
 
 function BookPage() {
   const ui = useInterfaceCopy();
-  const { price, convert, currency } = usePriceDisplay();
+  const { convert, currency } = usePriceDisplay();
   const s = Route.useSearch();
   const navigate = useNavigate();
   const bc = useBc();
@@ -187,7 +190,8 @@ function BookPage() {
   // is server-rendered (LCP) instead of appearing after the client
   // availability fetch; the suggested-stay effect below still moves
   // the dates to the nearest sellable stay once data arrives.
-  const [f, setF] = useState(() => {
+  const [invalidLink, setInvalidLink] = useState(s.invalidLink);
+  const [f, setForm] = useState(() => {
     const checkIn = s.checkIn ?? todayISO();
     return {
       checkIn,
@@ -197,8 +201,11 @@ function BookPage() {
       rooms: s.rooms ?? 1,
     };
   });
-  const [errors, setErrors] = useState<string[]>([]);
-  const [datesError, setDatesError] = useState(false);
+  const setF: typeof setForm = (value) => {
+    setInvalidLink(undefined);
+    setForm(value);
+  };
+  const [errors, setErrors] = useState<StaySearchIssue[]>([]);
   const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [catFilter, setCatFilter] = useState("");
@@ -213,7 +220,7 @@ function BookPage() {
 
   useEffect(() => {
     if (!suggestedStay) return;
-    setF((previous) => ({
+    setForm((previous) => ({
       ...previous,
       checkIn: suggestedStay.checkIn,
       checkOut: suggestedStay.checkOut,
@@ -221,37 +228,25 @@ function BookPage() {
     setSearched(true);
   }, [suggestedStay]);
 
-  const valid =
-    f.checkIn >= todayISO() &&
-    f.checkOut > f.checkIn &&
-    f.adults >= 1 &&
-    f.adults <= 30 &&
-    f.children >= 0 &&
-    f.children <= 10 &&
-    f.adults + f.children <= 30 &&
-    f.rooms >= 1 &&
-    f.rooms <= 10;
+  const issues = validateStaySearch(f, todayISO());
+  const valid = !invalidLink && issues.length === 0;
+  const datesError = errors.some((x) => x.field === "checkIn" || x.field === "checkOut");
+  const guestsError = errors.some((x) => x.field !== "checkIn" && x.field !== "checkOut");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: string[] = [];
-    const badDates = !(f.checkIn >= todayISO() && f.checkOut > f.checkIn);
-    if (badDates) errs.push(bc("bk.search.errDates"));
-    if (
-      f.adults < 1 ||
-      f.adults > 30 ||
-      f.children < 0 ||
-      f.children > 10 ||
-      f.adults + f.children > 30 ||
-      f.rooms < 1 ||
-      f.rooms > 10
-    )
-      errs.push(bc("bk.search.errGuests"));
+    const errs = validateStaySearch(f, todayISO());
     setErrors(errs);
-    setDatesError(badDates);
-    if (badDates) document.getElementById("b-in")?.focus();
-    else if (errs.length > 0) document.getElementById("b-guests")?.focus();
+    const first = errs[0];
+    if (first) {
+      document
+        .getElementById(
+          first.field === "checkIn" ? "b-in" : first.field === "checkOut" ? "b-out" : "b-guests",
+        )
+        ?.focus();
+    }
     if (errs.length === 0) {
+      setInvalidLink(undefined);
       setSearched(true);
       navigate({
         to: "/book",
@@ -319,6 +314,7 @@ function BookPage() {
 
   const publicCategories = data.categories.filter(isPublicBookableCategory);
   const showFilters =
+    searched &&
     ready &&
     publicCategories.length > 0 &&
     (results.length > 0 || catFilter !== "" || maxPrice > 0);
@@ -353,7 +349,9 @@ function BookPage() {
                 value={f.checkIn}
                 onChange={(checkIn) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) =>
+                    prev.filter((x) => x.field !== "checkIn" && x.field !== "checkOut"),
+                  );
                   setF((p) => ({
                     ...p,
                     checkIn,
@@ -376,7 +374,7 @@ function BookPage() {
                 value={f.checkOut}
                 onChange={(checkOut) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) => prev.filter((x) => x.field !== "checkOut"));
                   setF((p) => ({ ...p, checkOut }));
                 }}
               />
@@ -393,6 +391,8 @@ function BookPage() {
                     type="button"
                     variant="outline"
                     aria-label={bc("bk.search.guests")}
+                    aria-invalid={guestsError || undefined}
+                    aria-describedby={guestsError ? "book-search-errors" : undefined}
                     className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-0 bg-transparent px-0 text-start text-sm font-normal shadow-none hover:bg-transparent"
                   >
                     <span className="truncate">{guestSummary}</span>
@@ -412,21 +412,21 @@ function BookPage() {
                     label={bc("bk.search.adults")}
                     value={f.adults}
                     min={1}
-                    max={30}
+                    max={BOOKING_LINK_LIMITS.adults}
                     onChange={(adults) => setF((p) => ({ ...p, adults }))}
                   />
                   <GuestStepper
                     label={bc("bk.search.children")}
                     value={f.children}
                     min={0}
-                    max={10}
+                    max={BOOKING_LINK_LIMITS.children}
                     onChange={(children) => setF((p) => ({ ...p, children }))}
                   />
                   <GuestStepper
                     label={bc("bk.search.rooms")}
                     value={f.rooms}
                     min={1}
-                    max={10}
+                    max={BOOKING_LINK_LIMITS.rooms}
                     onChange={(rooms) => setF((p) => ({ ...p, rooms }))}
                   />
                   <Button
@@ -458,7 +458,7 @@ function BookPage() {
               className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive"
             >
               {errors.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
               ))}
             </ul>
           )}
@@ -469,7 +469,18 @@ function BookPage() {
             role="alert"
             className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
           >
-            <p className="font-medium text-destructive">{bc("bk.search.errDates")}</p>
+            <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
+            {issues.length > 0 ? (
+              <ul className="space-y-1 font-medium text-destructive">
+                {issues.map((x) => (
+                  <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="font-medium text-destructive">
+                {bc(invalidLink === "guests" ? "bk.search.errGuests" : "bk.search.errDates")}
+              </p>
+            )}
             <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
           </div>
         )}
@@ -481,13 +492,13 @@ function BookPage() {
                 {bc("bk.results.title")} · {bookingCount(lang, nights, "bk.results.nights")}
               </h2>
               {showFilters && (
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.category")}
+                <div className="grid w-full min-w-0 grid-cols-1 items-end gap-3 sm:w-auto sm:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)] lg:flex lg:flex-wrap">
+                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                    <span className="break-words">{bc("bk.results.category")}</span>
                     <select
                       value={catFilter}
                       onChange={(e) => setCatFilter(e.target.value)}
-                      className={field + " !mt-0 w-auto max-w-full"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full lg:w-auto"}
                     >
                       <option value="">{bc("bk.results.allCategories")}</option>
                       {publicCategories.map((c) => (
@@ -497,8 +508,10 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.maxPrice")} ({currency})
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
+                    <span className="break-words whitespace-normal">
+                      {bc("bk.results.maxPrice")}
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -506,16 +519,19 @@ function BookPage() {
                       inputMode="decimal"
                       placeholder={currency}
                       value={maxPrice || ""}
-                      onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className={field + " !mt-0 w-48 min-w-40"}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setMaxPrice(Number.isFinite(next) && next > 0 ? next : 0);
+                      }}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48 sm:min-w-40"}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    {bc("bk.results.sort")}
+                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                    <span className="break-words">{bc("bk.results.sort")}</span>
                     <select
                       value={sort}
                       onChange={(e) => setSort(e.target.value as typeof sort)}
-                      className={field + " !mt-0 w-auto max-w-full"}
+                      className={field + " !mt-0 w-full min-w-0 max-w-full lg:w-auto"}
                     >
                       <option value="priceAsc">{bc("bk.results.sortPriceAsc")}</option>
                       <option value="priceDesc">{bc("bk.results.sortPriceDesc")}</option>
@@ -525,6 +541,10 @@ function BookPage() {
                 </div>
               )}
             </div>
+
+            <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+              {bc("common.money.devNote")}
+            </p>
 
             {!ready ? (
               <div className="mt-6 space-y-5" aria-hidden>
@@ -536,7 +556,11 @@ function BookPage() {
                 {bc("bk.results.noInventory")}
               </p>
             ) : results.length === 0 ? (
-              <div className="mt-8 rounded-lg border border-dashed border-border p-8 text-center">
+              <div
+                role="status"
+                className="mt-8 rounded-lg border border-dashed border-border p-8 text-center"
+              >
+                <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
                 <p className="text-muted-foreground">{bc("bk.results.none")}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
               </div>
@@ -556,20 +580,7 @@ function BookPage() {
                       className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
                     >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <RoomPhotoLink
-                          to="/book/room/$categoryId"
-                          params={{ categoryId: cat.id }}
-                          search={{
-                            checkIn: f.checkIn,
-                            checkOut: f.checkOut,
-                            adults: f.adults,
-                            children: f.children,
-                            rooms: f.rooms,
-                          }}
-                          name={pick(cat.name, lang)}
-                          hasRealPhoto={!!realPhoto}
-                          className="group relative min-h-52 overflow-hidden bg-secondary"
-                        >
+                        <div className="group relative min-h-52 overflow-hidden bg-secondary">
                           {photo && (
                             <img
                               src={photo}
@@ -583,7 +594,7 @@ function BookPage() {
                               {siteCopy("room.photoBadge")}
                             </span>
                           )}
-                        </RoomPhotoLink>
+                        </div>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -613,39 +624,12 @@ function BookPage() {
                           <div className="flex flex-col items-start justify-between gap-5 border-t border-border pt-4 lg:items-end lg:border-t-0 lg:border-s lg:ps-5 lg:pt-0">
                             {cheapest.ok && (
                               <div className="lg:text-end">
-                                <p className="text-xs leading-relaxed text-muted-foreground">
-                                  {bc("bk.results.from")}{" "}
-                                  {price(averageNightlyMinor(cheapest.price, nights, f.rooms))}{" "}
-                                  {bc("bk.results.perNight")}
-                                </p>
-                                {(cheapest.price.discountMinor ?? 0) > 0 && (
-                                  <p className="mt-2 text-sm text-muted-foreground">
-                                    {bc("bk.discount.original")}{" "}
-                                    <s>{price(cheapest.price.originalSubtotalMinor ?? 0)}</s>{" "}
-                                    <span className="font-semibold text-copper">
-                                      {bc("bk.discount.youSave")}{" "}
-                                      {price(cheapest.price.discountMinor ?? 0)}
-                                    </span>
-                                  </p>
-                                )}
-                                <p className="mt-2 font-display text-3xl">
-                                  {price(cheapest.price.totalMinor)}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {bc("bk.results.total")} ·{" "}
-                                  {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
-                                  {bookingCount(lang, f.rooms, "bk.search.rooms")}
-                                </p>
-                                {(cheapest.price.taxMinor > 0 || cheapest.price.feesMinor > 0) && (
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {bc("bk.review.subtotal")}:{" "}
-                                    {price(cheapest.price.subtotalMinor)}
-                                    {cheapest.price.taxMinor > 0 &&
-                                      ` · ${bc("bk.review.tax")} (${cheapest.price.taxPercent}%): ${price(cheapest.price.taxMinor)}`}
-                                    {cheapest.price.feesMinor > 0 &&
-                                      ` · ${bc("bk.review.fees")}: ${price(cheapest.price.feesMinor)}`}
-                                  </p>
-                                )}
+                                <PriceSummary
+                                  price={cheapest.price}
+                                  nights={nights}
+                                  rooms={f.rooms}
+                                  from
+                                />
                               </div>
                             )}
                             <Button
@@ -682,9 +666,6 @@ function BookPage() {
                 })}
               </ul>
             )}
-            <p className="mt-6 max-w-3xl border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-              {bc("common.money.devNote")}
-            </p>
           </div>
         )}
       </section>

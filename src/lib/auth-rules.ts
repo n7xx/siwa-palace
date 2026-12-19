@@ -3,6 +3,7 @@ import { LEGACY_MIN_PASSWORD_LENGTH } from "./auth-navigation";
 
 export {
   AUTH_RETURN_KEY,
+  explicitReturnPath,
   INDEPENDENT_MIN_PASSWORD_LENGTH,
   LEGACY_MIN_PASSWORD_LENGTH,
   journeyStep,

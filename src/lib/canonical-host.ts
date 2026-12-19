@@ -34,8 +34,12 @@ export function canonicalApexUrl(input: string | URL): string | null {
  */
 export function canonicalSocialSignInRedirect(
   currentUrl: string | URL,
-  next: string,
+  next?: string,
 ): string | null {
   if (!isWwwProductionUrl(currentUrl)) return null;
-  return `${CANONICAL_PRODUCTION_ORIGIN}/auth?next=${encodeURIComponent(next)}`;
+  // No explicit next: restart plain, so post-sign-in defaults (staff to
+  // the dashboard) still apply instead of an invented /account target.
+  return next
+    ? `${CANONICAL_PRODUCTION_ORIGIN}/auth?next=${encodeURIComponent(next)}`
+    : `${CANONICAL_PRODUCTION_ORIGIN}/auth`;
 }

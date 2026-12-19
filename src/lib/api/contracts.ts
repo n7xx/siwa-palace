@@ -293,24 +293,82 @@ async function apiMyReservationsPage(
 
 export type ReauthPurpose = "sensitive" | "admin" | "link";
 
+/** Admin operation a reauth grant is bound to (backend 0034). */
+export type ReauthAction =
+  "delete_user" | "revoke_role" | "create_user" | "reset_password" | "disable_user" | "enable_user";
+
+export interface ReauthBinding {
+  action: ReauthAction;
+  /** Target user id; omitted only for create_user. */
+  subjectId?: string;
+}
+
+export interface BoundReauthGrant {
+  grant: string;
+  action: ReauthAction | null;
+  subjectId: string | null;
+}
+
+const REAUTH_ACTIONS: readonly string[] = [
+  "delete_user",
+  "revoke_role",
+  "create_user",
+  "reset_password",
+  "disable_user",
+  "enable_user",
+];
+
+function parseBoundGrant(value: unknown): BoundReauthGrant {
+  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
+    throw invalidResponse();
+  }
+  const action = value["action"];
+  const subjectId = value["subjectId"];
+  if (
+    (action !== null && action !== undefined && !REAUTH_ACTIONS.includes(String(action))) ||
+    (subjectId !== null && subjectId !== undefined && typeof subjectId !== "string")
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    grant: value["grant"],
+    action: (action as ReauthAction | null | undefined) ?? null,
+    subjectId: (subjectId as string | null | undefined) ?? null,
+  };
+}
+
 /** Exchange the account password for a hashed, single-use reauth grant. */
 export async function apiReauth(
   password: string,
   purpose: ReauthPurpose,
   providerId?: "google" | "apple",
+  binding?: ReauthBinding,
 ): Promise<string> {
   const value = await apiJson<unknown>("/reauth", {
-    json: { password, purpose, ...(providerId ? { providerId } : {}) },
+    json: {
+      password,
+      purpose,
+      ...(providerId ? { providerId } : {}),
+      ...(binding
+        ? { action: binding.action, ...(binding.subjectId ? { subjectId: binding.subjectId } : {}) }
+        : {}),
+    },
   });
-  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
-    throw invalidResponse();
-  }
-  return value["grant"];
+  return parseBoundGrant(value).grant;
 }
 
-export async function apiStartGoogleReauth(): Promise<string> {
+/**
+ * Start Google reauth for one exact admin operation. The challenge, and
+ * the grant it mints on completion, are bound to that action and subject
+ * on the server, so the confirmation cannot be spent anywhere else.
+ */
+export async function apiStartGoogleReauth(binding: ReauthBinding): Promise<string> {
   const value = await apiJson<unknown>("/reauth/google/start", {
-    json: { purpose: "admin" },
+    json: {
+      purpose: "admin",
+      action: binding.action,
+      ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
+    },
   });
   if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
     throw invalidResponse();
@@ -318,14 +376,11 @@ export async function apiStartGoogleReauth(): Promise<string> {
   return value["challenge"];
 }
 
-export async function apiCompleteGoogleReauth(challenge: string): Promise<string> {
+export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundReauthGrant> {
   const value = await apiJson<unknown>("/reauth/google/complete", {
     json: { challenge },
   });
-  if (!isRecord(value) || typeof value["grant"] !== "string" || !value["grant"]) {
-    throw invalidResponse();
-  }
-  return value["grant"];
+  return parseBoundGrant(value);
 }
 
 export async function apiRevokeAllSessions(grant: string): Promise<void> {
@@ -405,6 +460,7 @@ export interface ApiCreatedReservation {
   commissionMinor: number;
   paidMinor: number;
   balanceMinor: number;
+  paymentDueAt: string | null;
   replay: boolean;
 }
 
@@ -434,6 +490,7 @@ function parseCreatedReservation(value: unknown): ApiCreatedReservation {
     commissionMinor: typeof value["commissionMinor"] === "number" ? value["commissionMinor"] : 0,
     paidMinor: typeof value["paidMinor"] === "number" ? value["paidMinor"] : 0,
     balanceMinor: typeof value["balanceMinor"] === "number" ? value["balanceMinor"] : 0,
+    paymentDueAt: typeof value["paymentDueAt"] === "string" ? value["paymentDueAt"] : null,
     replay: value["replay"] === true,
   };
 }
@@ -533,6 +590,7 @@ function parseGuestView(value: unknown): ApiGuestReservationView {
     payments,
     category,
     cancellable: value["cancellable"] === true,
+    changeRequestable: value["changeRequestable"] === true || value["cancellable"] === true,
   };
 }
 
@@ -552,12 +610,123 @@ export async function apiLookupReservation(
   );
 }
 
-export async function apiCancelReservation(
+export interface ApiGuestChangeRequest {
+  requestId: string;
+  kind: "cancellation" | "date_change";
+  status: "pending";
+  replay: boolean;
+  reference: string;
+  reservationStatus: string;
+  requestedCheckIn: string | null;
+  requestedCheckOut: string | null;
+  available: boolean | null;
+  oldTotalMinor: number | null;
+  newTotalMinor: number | null;
+  priceDifferenceMinor: number | null;
+}
+
+function parseGuestChangeRequest(value: unknown): ApiGuestChangeRequest {
+  if (!isRecord(value)) throw invalidResponse();
+  const num = (key: string) =>
+    typeof value[key] === "number" && Number.isFinite(value[key]) ? value[key] : null;
+  const str = (key: string) => (typeof value[key] === "string" ? value[key] : null);
+  if (
+    (value["kind"] !== "cancellation" && value["kind"] !== "date_change") ||
+    value["status"] !== "pending"
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    requestId: requireString(value, "requestId"),
+    kind: value["kind"],
+    status: "pending",
+    replay: value["replay"] === true,
+    reference: requireString(value, "reference"),
+    reservationStatus: requireString(value, "reservationStatus"),
+    requestedCheckIn: str("requestedCheckIn"),
+    requestedCheckOut: str("requestedCheckOut"),
+    available: typeof value["available"] === "boolean" ? value["available"] : null,
+    oldTotalMinor: num("oldTotalMinor"),
+    newTotalMinor: num("newTotalMinor"),
+    priceDifferenceMinor: num("priceDifferenceMinor"),
+  };
+}
+
+/**
+ * Ask management to cancel. The booking is not cancelled by this call;
+ * it stays exactly as it was until staff/admin act on the request.
+ */
+export async function apiRequestCancellation(
   reference: string,
   proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
-): Promise<ApiGuestReservationView> {
-  return parseGuestView(
-    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, ...proof } }),
+  clientRequestId: string,
+): Promise<ApiGuestChangeRequest> {
+  return parseGuestChangeRequest(
+    await apiJson<unknown>("/public/reservations/cancellation-request", {
+      json: { reference, ...proof, clientRequestId },
+    }),
+  );
+}
+
+export interface ApiGuestDateChangePreview {
+  reference: string;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  available: boolean;
+  availableRooms: number;
+  oldTotalMinor: number;
+  newTotalMinor: number;
+  priceDifferenceMinor: number;
+  currency: "USD";
+}
+
+/** Server availability + price difference for new dates, before asking. */
+export async function apiPreviewDateChange(
+  reference: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
+  checkIn: string,
+  checkOut: string,
+): Promise<ApiGuestDateChangePreview> {
+  const value = await apiJson<unknown>("/public/reservations/date-change-preview", {
+    json: { reference, ...proof, checkIn, checkOut },
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  const num = (key: string) => {
+    const n = value[key];
+    if (typeof n !== "number" || !Number.isFinite(n)) throw invalidResponse();
+    return n;
+  };
+  return {
+    reference: requireString(value, "reference"),
+    oldCheckIn: requireString(value, "oldCheckIn"),
+    oldCheckOut: requireString(value, "oldCheckOut"),
+    checkIn: requireString(value, "checkIn"),
+    checkOut: requireString(value, "checkOut"),
+    nights: num("nights"),
+    available: value["available"] === true,
+    availableRooms: num("availableRooms"),
+    oldTotalMinor: num("oldTotalMinor"),
+    newTotalMinor: num("newTotalMinor"),
+    priceDifferenceMinor: num("priceDifferenceMinor"),
+    currency: "USD",
+  };
+}
+
+/** Ask management to move the dates; the booking itself does not move yet. */
+export async function apiRequestDateChange(
+  reference: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
+  checkIn: string,
+  checkOut: string,
+  clientRequestId: string,
+): Promise<ApiGuestChangeRequest> {
+  return parseGuestChangeRequest(
+    await apiJson<unknown>("/public/reservations/date-change-request", {
+      json: { reference, ...proof, checkIn, checkOut, clientRequestId },
+    }),
   );
 }
 
@@ -1014,7 +1183,9 @@ export async function apiListAll(path: string): Promise<Record<string, unknown>[
   const seen = new Set<string>();
   for (let page = 0; page < MAX_PAGES; page++) {
     const rows = parseItems(
-      await apiJson<unknown>(`${path}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`),
+      await apiJson<unknown>(
+        `${path}${path.includes("?") ? "&" : "?"}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
+      ),
     );
     let added = 0;
     for (const row of rows) {
@@ -1181,6 +1352,14 @@ export async function apiArchiveAdminReservation(id: string): Promise<void> {
   });
 }
 
+/** Restore an archived reservation back to the working lists. */
+export async function apiRestoreAdminReservation(id: string): Promise<void> {
+  await apiJson<unknown>(`/admin/reservations/${encodeURIComponent(id)}/restore`, {
+    method: "POST",
+    json: {},
+  });
+}
+
 export interface ApiDashboardCounts {
   /** Hotel business date (Africa/Cairo) the counts were computed for. */
   businessDate?: string;
@@ -1203,6 +1382,19 @@ export async function apiDashboard(): Promise<ApiDashboardCounts> {
   };
 }
 
+/** The four dashboard account statuses (#62); exactly one per account. */
+export const API_ACCOUNT_STATUSES = [
+  "active",
+  "disabled",
+  "must_change_password",
+  "unverified",
+] as const;
+export type ApiAccountStatus = (typeof API_ACCOUNT_STATUSES)[number];
+
+export function isApiAccountStatus(value: unknown): value is ApiAccountStatus {
+  return typeof value === "string" && (API_ACCOUNT_STATUSES as readonly string[]).includes(value);
+}
+
 export interface ApiAdminUser {
   id: string;
   name: string;
@@ -1211,6 +1403,8 @@ export interface ApiAdminUser {
   credentialKind: "username" | "email" | null;
   mustChangePassword: boolean;
   emailVerified: boolean;
+  accountStatus: ApiAccountStatus;
+  disabledAt: string | null;
   createdAt: string;
   roles: ApiRole[];
   providers: string[];
@@ -1248,6 +1442,16 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
         : null,
     mustChangePassword: row["must_change_password"] === true,
     emailVerified: row["email_verified"] === true,
+    accountStatus: isApiAccountStatus(row["account_status"])
+      ? row["account_status"]
+      : row["disabled_at"]
+        ? "disabled"
+        : row["must_change_password"] === true
+          ? "must_change_password"
+          : row["email_verified"] === true || row["credential_kind"] != null
+            ? "active"
+            : "unverified",
+    disabledAt: typeof row["disabled_at"] === "string" ? row["disabled_at"] : null,
     createdAt: optionalString(row, "created_at"),
     roles: Array.isArray(row["roles"]) ? row["roles"].filter(isApiRole) : [],
     providers: Array.isArray(row["providers"])
@@ -1342,13 +1546,62 @@ export async function apiDeleteUser(
   });
 }
 
-export async function apiListUsers(): Promise<ApiAdminUser[]> {
-  const rows = await apiListAll("/admin/users");
+export interface ApiAccountStatusChange {
+  ok: true;
+  id: string;
+  accountStatus: ApiAccountStatus;
+  changed: boolean;
+  revokedSessions: number;
+}
+
+async function apiSetAccountDisabled(
+  userId: string,
+  disabled: boolean,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  const value = await apiJson<unknown>(
+    `/admin/users/${encodeURIComponent(userId)}/${disabled ? "disable" : "enable"}`,
+    {
+      method: "POST",
+      json: {},
+      headers: { "x-reauth-grant": grant },
+    },
+  );
+  if (!isRecord(value) || !isApiAccountStatus(value["accountStatus"])) throw invalidResponse();
+  return {
+    ok: true,
+    id: requireString(value, "id"),
+    accountStatus: value["accountStatus"],
+    changed: value["changed"] === true,
+    revokedSessions: typeof value["revokedSessions"] === "number" ? value["revokedSessions"] : 0,
+  };
+}
+
+/** Disable an account: login blocked, sessions revoked, history kept. */
+export async function apiDisableUser(
+  userId: string,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  return apiSetAccountDisabled(userId, true, grant);
+}
+
+/** Re-enable a disabled account; the person signs in fresh. */
+export async function apiEnableUser(
+  userId: string,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  return apiSetAccountDisabled(userId, false, grant);
+}
+
+export async function apiListUsers(status?: ApiAccountStatus): Promise<ApiAdminUser[]> {
+  const rows = await apiListAll(status ? `/admin/users?status=${status}` : "/admin/users");
   return rows.map(parseApiAdminUser);
 }
 
-export async function apiListTeamProfiles(): Promise<ApiTeamProfile[]> {
-  const value = await apiJson<unknown>("/admin/team-profiles");
+export async function apiListTeamProfiles(status?: ApiAccountStatus): Promise<ApiTeamProfile[]> {
+  const value = await apiJson<unknown>(
+    status ? `/admin/team-profiles?status=${status}` : "/admin/team-profiles",
+  );
   if (!isRecord(value) || !Array.isArray(value["items"])) throw invalidResponse();
   return value["items"].map((row) => {
     if (!isRecord(row)) throw invalidResponse();

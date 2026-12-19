@@ -85,6 +85,7 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   taxPercent: "saveFieldTaxPercent",
   serviceFeeMinor: "saveFieldServiceFee",
   holdMinutes: "saveFieldHoldMinutes",
+  offlinePendingHoldHours: "saveFieldOfflinePendingHoldHours",
   contactEmail: "saveFieldContactEmail",
   contactPhone: "saveFieldContactPhone",
   checkInTime: "saveFieldCheckInTime",
@@ -213,7 +214,16 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     return cause(lang, "saveErrorDuplicateRoom");
   }
   if (code === "duplicate") return cause(lang, "saveErrorDuplicate");
+  if (root === "username") {
+    if (code === "reserved_username") return cause(lang, "usernameErrorReserved");
+    if (code === "too_small" || code === "too_big") return cause(lang, "usernameErrorLength");
+    if (code === "username_must_start_with_letter") return cause(lang, "usernameErrorStart");
+    if (code === "username_spaces") return cause(lang, "usernameErrorSpaces");
+    return cause(lang, "usernameErrorCharacters");
+  }
   if (root === "nightlyRateMinor") return cause(lang, "saveErrorRateRequired");
+  if (root === "minNights") return cause(lang, "saveErrorMinNights");
+  if (root === "maxNights") return cause(lang, "saveErrorMaxNights");
   if (root === "seasonalRates") return cause(lang, "saveErrorInvalidSeasons");
   if (root === "taxPercent" || root === "depositPercent") {
     return cause(lang, "saveErrorPercentRange");
@@ -225,6 +235,7 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     return cause(lang, "saveErrorDiscountWindow");
   }
   if (root === "holdMinutes") return cause(lang, "saveErrorHoldRange");
+  if (root === "offlinePendingHoldHours") return cause(lang, "saveErrorOfflinePendingHoldRange");
   if (root === "checkInTime" || root === "checkOutTime") return cause(lang, "saveErrorTimeInvalid");
   if (root === "maxOccupancy" || root === "capacity") return cause(lang, "saveErrorOccupancyRange");
   if (root === "label") return cause(lang, "saveErrorRoomLabelRequired");
@@ -345,6 +356,9 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   last_admin: "saveErrorLastAdmin",
   last_admin_protected: "saveErrorLastAdmin",
   cannot_delete_self: "saveErrorCannotDeleteSelf",
+  cannot_disable_self: "saveErrorCannotDisableSelf",
+  account_disabled: "saveErrorAccountDisabled",
+  ACCOUNT_DISABLED: "saveErrorAccountDisabled",
   invitation_expired: "saveErrorInvitation",
   invitation_not_revocable: "saveErrorInvitation",
   invitation_not_pending: "saveErrorInvitation",
@@ -352,7 +366,6 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   invalid_invitation: "saveErrorInvitation",
   username_taken: "saveErrorDuplicate",
   user_exists: "saveErrorDuplicate",
-  invalid_username: "saveErrorInvalid",
   invalid_team_user: "saveErrorInvalid",
   password_too_short: "saveErrorTooSmall",
   password_too_long: "saveErrorTooLong",

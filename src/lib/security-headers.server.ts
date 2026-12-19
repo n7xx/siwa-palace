@@ -343,3 +343,24 @@ export function isSoft404Path(request: Request): boolean {
     return false;
   }
 }
+
+/**
+ * Staging-only page guard: /staging-dashboard is the internal username
+ * sign-in for the private staging environment. Outside APP_ENV=staging
+ * (production, preview, development, unset) the page does not exist and
+ * answers a real 404 at the server boundary (src/server.ts), matching
+ * the proxy and backend refusals of its sign-in endpoint. In staging the
+ * private staging gate (staging-access.server.ts) protects it instead.
+ */
+export function isStagingOnlyPath(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env["APP_ENV"]?.trim().toLowerCase() === "staging") return false;
+  try {
+    const { pathname } = new URL(request.url);
+    return /^\/staging-dashboard\/?$/.test(pathname);
+  } catch {
+    return false;
+  }
+}

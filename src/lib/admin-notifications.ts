@@ -1,3 +1,6 @@
+import { adminPageAccess } from "@/lib/admin-access";
+import type { ApiRole } from "@/lib/api/contracts-core";
+
 export type NotificationCategory = "bookings" | "money" | "messages" | "website";
 
 export interface AdminNotificationEvent {
@@ -90,6 +93,16 @@ export function notificationRoute(resource: string): string {
 export const ADMIN_NOTIFICATION_ITEMS_KEY = "siwa-admin-notifications";
 export const ADMIN_NOTIFICATION_COUNTS_EVENT = "siwa-admin-notification-counts";
 
+/** Stored notifications the current role may still open (#56). */
+export function visibleNotifications(
+  items: readonly AdminNotification[],
+  roles: readonly ApiRole[],
+): AdminNotification[] {
+  return items.filter(
+    (item) => adminPageAccess(notificationRoute(item.resource), roles) === "allowed",
+  );
+}
+
 /** Unread counts keyed by the dashboard sidebar route each event came from. */
 export function unreadNotificationCountsByRoute(
   items: readonly AdminNotification[],
@@ -119,8 +132,12 @@ export function shouldNotify(
   preferences: NotificationPreferences,
   seenIds: ReadonlySet<string>,
   now = Date.now(),
+  roles?: readonly ApiRole[],
 ): AdminNotification | null {
   if (!preferences.enabled || seenIds.has(event.id)) return null;
+  // #56: never notify staff/viewer about a page they cannot open; the
+  // click would land on the forbidden page. Data invalidation is separate.
+  if (roles && adminPageAccess(notificationRoute(event.resource), roles) !== "allowed") return null;
   if (event.resource === "support_inbox" && event.action !== "created") return null;
   const category = notificationCategory(event.resource);
   if (!category || !preferences.categories[category]) return null;

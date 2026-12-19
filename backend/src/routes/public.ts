@@ -4,6 +4,7 @@ import { clientIp, consumeRateLimit, deny, requireDashboardRead } from "../ident
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
+import { isTestMarkedName } from "../public-inventory.js";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -17,7 +18,8 @@ const contactSchema = z.object({
 
 /**
  * Public projections only (U07): published content, visible gallery, active
- * rooms/plans. Draft/private rows and internal columns never leave here.
+ * rooms/plans. Draft/private rows, test rows (is_test, 0032) and internal
+ * columns never leave here.
  *
  * Every projection is LIMIT-bounded. The caps are far above any plausible
  * hotel content volume; they exist so a data-entry accident (or a future
@@ -126,29 +128,39 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
               )::integer AS inventory
          FROM room_categories c
          LEFT JOIN physical_rooms r ON r.category_id = c.id
-        WHERE c.active = true
+        WHERE c.active = true AND c.is_test = false
         GROUP BY c.id
         ORDER BY c.sort_order, c.id LIMIT $1`,
       [PUBLIC_CATEGORY_LIMIT],
     );
     const plans = await ctx.pool.query(
-      `SELECT id, category_id, name, nightly_rate_minor, cancellation, payment,
-              deposit_percent, min_nights, max_nights, seasonal_rates
-         FROM rate_plans WHERE active = true AND archived = false ORDER BY id LIMIT $1`,
+      `SELECT p.id, p.category_id, p.name, p.nightly_rate_minor, p.cancellation,
+              p.payment, p.deposit_percent, p.min_nights, p.max_nights, p.seasonal_rates
+         FROM rate_plans p
+         JOIN room_categories c ON c.id = p.category_id
+        WHERE p.active = true AND p.archived = false
+          AND p.is_test = false AND c.active = true AND c.is_test = false
+        ORDER BY p.id LIMIT $1`,
       [PUBLIC_RATE_PLAN_LIMIT],
     );
     const settings = await ctx.pool.query(
       `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
-              hold_minutes, check_in_time, check_out_time, contact_email, contact_phone
+              hold_minutes, offline_pending_hold_hours,
+              check_in_time, check_out_time, contact_email, contact_phone
          FROM booking_settings WHERE id = true`,
     );
+    // Test-marked inventory is filtered here, on the server, so a
+    // visitor payload never contains it; the frontend guard is only
+    // defense in depth for staff-shaped data.
+    const publicCategories = categories.rows.filter((category) => !isTestMarkedName(category.name));
+    const publicPlans = plans.rows.filter((plan) => !isTestMarkedName(plan.name));
     return {
-      categories: categories.rows.map((category) => ({
+      categories: publicCategories.map((category) => ({
         ...category,
         photos: Array.isArray(category.photos)
           ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
           : category.photos,
-        ratePlans: plans.rows.filter((plan) => plan.category_id === category.id),
+        ratePlans: publicPlans.filter((plan) => plan.category_id === category.id),
       })),
       bookingSettings: settings.rows[0] ?? null,
     };

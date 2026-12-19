@@ -33,10 +33,15 @@ describe("Instinct batch 2 auth and checkout", () => {
     expect(checkout).toContain('id="checkout-account-gate"');
     // The form is only in the accountReady branch.
     expect(checkout.indexOf("!accountReady ? (")).toBeLessThan(checkout.indexOf("<form"));
-    expect(checkout).toContain("next: `/book/checkout?");
+    expect(checkout).toContain("const checkoutNext = `/book/checkout?");
+    expect(checkout).toContain("next: checkoutNext");
+    // A signed-in but unverified visitor can resend confirmation from the
+    // gate itself, and that link returns to the same explicit checkout.
+    expect(checkout).toContain("apiSendVerificationEmail(");
+    expect(checkout).toContain("next=${encodeURIComponent(checkoutNext)}");
     const form = read("src/components/AuthForm.tsx");
     // Google callback and session fallback both carry the same next.
-    expect(form).toContain("sessionStorage.setItem(AUTH_RETURN_KEY, next)");
+    expect(form).toContain("if (next) sessionStorage.setItem(AUTH_RETURN_KEY, next)");
     expect(form).toContain("/auth/callback?next=${encodeURIComponent(next)}");
     expect(form).toContain('social("google")');
   });
@@ -56,6 +61,8 @@ describe("Instinct batch 2 auth and checkout", () => {
       expect(source, path).toContain('hidden className="hidden"');
       expect(source, path).not.toContain("-start-[10000px]");
       expect(source, path).toContain("tabIndex={-1}");
+      expect(source, path).toContain('name="website"');
+      expect(source, path).toContain('autoComplete="off"');
     }
   });
 
@@ -64,6 +71,9 @@ describe("Instinct batch 2 auth and checkout", () => {
     expect(captcha).toContain('rc("captchaLabel")');
     expect(captcha).toContain('role="group"');
     expect(captcha).toContain("aria-labelledby={labelId}");
+    expect(captcha).toContain('window.innerWidth < 340 ? "compact" : "flexible"');
+    expect(captcha).toContain("max-w-full overflow-hidden");
+    expect(captcha).toContain('rc("captcha_unavailable")');
   });
 
   it("explains the temporary password on first sign-in in every language", () => {

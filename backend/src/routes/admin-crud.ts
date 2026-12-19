@@ -23,6 +23,7 @@ import {
 import { todayUtc } from "../booking.js";
 import { AUDIT_RETENTION_DAYS, auditCsv, auditWhere, parseAuditFilters } from "../audit-logs.js";
 import { GALLERY_CATEGORY_SLUG_PATTERN, slugifyGalleryCategory } from "../gallery-categories.js";
+import { deriveAccountStatus, isAccountStatus } from "../account-status.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -64,7 +65,7 @@ const realDate = dateText.refine((value) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, "must be a real calendar date");
 
-const roomCategorySchema = z
+export const roomCategorySchema = z
   .object({
     name: localizedMax(60)
       .default({})
@@ -84,6 +85,9 @@ const roomCategorySchema = z
     discountStartDate: realDate.nullable().default(null),
     discountEndDate: realDate.nullable().default(null),
     active: z.boolean().default(true),
+    // Test data (0032): visible in the dashboard, excluded from every
+    // public projection and refused by public quote/hold/booking.
+    isTest: z.boolean().default(false),
     sortOrder: z.number().int().min(-10000).max(10000).default(0),
   })
   .strict()
@@ -120,7 +124,7 @@ const seasonalRate = z
   .strict()
   .refine((value) => value.end > value.start, "season end must be after start");
 
-const ratePlanSchema = z
+export const ratePlanSchema = z
   .object({
     categoryId: idText,
     name: localizedMax(60).default({}),
@@ -135,11 +139,22 @@ const ratePlanSchema = z
     // Soft archive: hidden from booking and the working list, restorable,
     // never a hard delete (reservations reference the plan).
     archived: z.boolean().default(false),
+    // Test data (0032): see roomCategorySchema.isTest.
+    isTest: z.boolean().default(false),
   })
   .strict()
-  .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
-  .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
-  .refine((value) => !value.archived || !value.active, "archived plan cannot be active");
+  .refine((value) => value.maxNights >= value.minNights, {
+    message: "Maximum stay must be at least the minimum stay.",
+    path: ["maxNights"],
+  })
+  .refine((value) => !value.active || value.nightlyRateMinor > 0, {
+    message: "An active rate plan needs a nightly rate.",
+    path: ["nightlyRateMinor"],
+  })
+  .refine((value) => !value.archived || !value.active, {
+    message: "An archived rate plan cannot be active.",
+    path: ["archived"],
+  });
 // Deposit percent has one source: the room category (Room deposit in
 // Rates). A deposit plan may carry 0 here when its category sets the
 // percent; the rate-plans conflict check verifies one of them is set.
@@ -293,9 +308,10 @@ const RESOURCES: Resource[] = [
       discountStartDate: "discount_start_date",
       discountEndDate: "discount_end_date",
       active: "active",
+      isTest: "is_test",
       sortOrder: "sort_order",
     },
-    filters: { active: "active" },
+    filters: { active: "active", isTest: "is_test" },
     deleteGuard: async (client, id) => {
       const rooms = await client.query(
         `SELECT 1 FROM physical_rooms WHERE category_id = $1 LIMIT 1`,
@@ -402,8 +418,14 @@ const RESOURCES: Resource[] = [
       seasonalRates: "seasonal_rates",
       active: "active",
       archived: "archived",
+      isTest: "is_test",
     },
-    filters: { categoryId: "category_id", active: "active", archived: "archived" },
+    filters: {
+      categoryId: "category_id",
+      active: "active",
+      archived: "archived",
+      isTest: "is_test",
+    },
     orderBy: "id",
     conflictCheck: async (ctx, data) => {
       if (data.payment !== "deposit") return null;
@@ -759,7 +781,7 @@ function toRow(resource: Resource, data: Record<string, unknown>): Record<string
 }
 
 /** Filter columns backed by a boolean column: only true/false are valid. */
-const BOOLEAN_FILTER_COLUMNS = new Set(["active", "visible"]);
+const BOOLEAN_FILTER_COLUMNS = new Set(["active", "visible", "archived", "is_test"]);
 
 /**
  * Run a write and its audit row in one transaction: a failed audit insert
@@ -992,6 +1014,15 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
           );
           await audit(client, identity.userId, `${resource.auditName}.updated`, id, {
             fields: Object.keys(sent),
+            ...(resource.path === "inventory-blocks"
+              ? {
+                  scope: updated.rows[0].scope ?? null,
+                  roomId: updated.rows[0].room_id ?? null,
+                  categoryId: updated.rows[0].category_id ?? null,
+                  start: updated.rows[0].start_date ?? null,
+                  end: updated.rows[0].end_date ?? null,
+                }
+              : {}),
           });
           return updated.rows[0];
         });
@@ -1014,11 +1045,25 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
             throw Object.assign(new Error(guardCode), { status: 409 });
           }
           const result = await client.query(
-            `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
+            `DELETE FROM ${resource.table} WHERE id = $1 RETURNING *`,
             [id],
           );
           if (result.rowCount) {
-            await audit(client, identity.userId, `${resource.auditName}.deleted`, id);
+            const row = result.rows[0] as Record<string, unknown>;
+            await audit(client, identity.userId, `${resource.auditName}.deleted`, id, {
+              // Reopening closed days is audited with the exact period
+              // and scope that became bookable again.
+              ...(resource.path === "inventory-blocks"
+                ? {
+                    scope: row.scope ?? null,
+                    roomId: row.room_id ?? null,
+                    categoryId: row.category_id ?? null,
+                    start: row.start_date ?? null,
+                    end: row.end_date ?? null,
+                    reason: row.reason ?? null,
+                  }
+                : {}),
+            });
           }
           return result;
         });
@@ -1042,6 +1087,7 @@ const bookingSettingsSchema = z
     taxPercent: z.number().min(0).max(100).optional(),
     serviceFeeMinor: z.number().int().min(0).max(1_000_000_000_000).optional(),
     holdMinutes: z.number().int().min(1).max(1440).optional(),
+    offlinePendingHoldHours: z.number().int().min(1).max(168).optional(),
     contactEmail: z.string().trim().max(254).optional(),
     contactPhone: shortText(40).optional(),
     checkInTime: z
@@ -1055,7 +1101,7 @@ const bookingSettingsSchema = z
   })
   .strict();
 
-const siteSettingsSchema = z
+export const siteSettingsSchema = z
   .object({
     depositPercent: z.number().min(0).max(100).optional(),
     childrenEnabled: z.boolean().optional(),
@@ -1099,6 +1145,7 @@ const SETTINGS: Array<{
       taxPercent: "tax_percent",
       serviceFeeMinor: "service_fee_minor",
       holdMinutes: "hold_minutes",
+      offlinePendingHoldHours: "offline_pending_hold_hours",
       contactEmail: "contact_email",
       contactPhone: "contact_phone",
       checkInTime: "check_in_time",
@@ -1764,7 +1811,15 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
     if (!rows.rows[0]) return deny(reply, 404, "reservation_not_found");
-    return { item: rows.rows[0] };
+    // #59: same viewer redaction as the list; guest contact details are
+    // half of the public cancellation proof.
+    const viewerOnly =
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin");
+    return {
+      item: viewerOnly ? { ...rows.rows[0], guest_email: "", guest_phone: "" } : rows.rows[0],
+    };
   });
 
   // Soft archive only: there is deliberately no DELETE route for a
@@ -1815,6 +1870,42 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       if (outcome.kind === "has_payments") {
         return deny(reply, 409, "reservation_has_payments");
       }
+      return { item: outcome.item };
+    } catch (error) {
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
+      throw error;
+    }
+  });
+
+  // Restore reverses soft archive only; the row was never deleted.
+  app.post("/api/admin/reservations/:id/restore", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    try {
+      const outcome = await writeWithAudit(ctx, async (client) => {
+        const found = await client.query<{ archived_at: string | Date | null }>(
+          `SELECT archived_at FROM reservations WHERE id = $1 FOR UPDATE`,
+          [id],
+        );
+        const row = found.rows[0];
+        if (!row) return { kind: "not_found" as const };
+        if (!row.archived_at) {
+          const current = await client.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
+          return { kind: "already" as const, item: current.rows[0] };
+        }
+        const updated = await client.query(
+          `UPDATE reservations
+              SET archived_at = NULL, archived_by = NULL, updated_at = now()
+            WHERE id = $1
+            RETURNING *`,
+          [id],
+        );
+        await audit(client, identity.userId, "reservation.restored", id, {});
+        return { kind: "restored" as const, item: updated.rows[0] };
+      });
+      if (outcome.kind === "not_found") return deny(reply, 404, "reservation_not_found");
       return { item: outcome.item };
     } catch (error) {
       const mapped = pgErrorStatus(error);
@@ -1922,10 +2013,43 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
   });
 
+  // Account status (#62): one of active / disabled /
+  // must_change_password / unverified, derived in account-status.ts
+  // from these raw fields. The SQL filter mirrors that derivation.
+  const mustChange = "COALESCE(tc.must_change_password, false)";
+  const accountStatusWhere = (status: string): string => {
+    switch (status) {
+      case "disabled":
+        return "u.disabled_at IS NOT NULL";
+      case "must_change_password":
+        return `u.disabled_at IS NULL AND ${mustChange}`;
+      case "active":
+        return `u.disabled_at IS NULL AND NOT ${mustChange}
+                AND (u.email_verified OR tc.user_id IS NOT NULL)`;
+      case "unverified":
+        return `u.disabled_at IS NULL AND NOT ${mustChange}
+                AND NOT u.email_verified AND tc.user_id IS NULL`;
+      default:
+        return "true";
+    }
+  };
+  const presentUserRow = (row: Record<string, unknown>) => ({
+    ...row,
+    account_status: deriveAccountStatus({
+      disabledAt: row["disabled_at"] as Date | string | null,
+      mustChangePassword: row["must_change_password"] === true,
+      emailVerified: row["email_verified"] === true,
+      hasTeamCredential: row["credential_kind"] != null,
+    }),
+    avatar_display_url: ctx.storage.resolvePublicUrl(
+      String(row["avatar_url"] || row["image"] || ""),
+    ),
+  });
+
   const teamProfileSelect = `
     SELECT u.id, u.name,
            CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
-           u.email_verified, u.image, u.created_at, u.updated_at,
+           u.email_verified, u.image, u.created_at, u.updated_at, u.disabled_at,
            tc.username, tc.credential_kind,
            COALESCE(tc.must_change_password, false) AS must_change_password,
            COALESCE(p.full_name, '') AS full_name,
@@ -1948,47 +2072,68 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   app.get("/api/admin/users", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    const status = (req.query as { status?: unknown }).status;
+    if (status !== undefined && !isAccountStatus(status)) {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_value"));
+    }
     const { limit, offset } = pagination(req);
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
+        ${status ? `WHERE ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return {
-      items: rows.rows.map((row) => ({
-        ...row,
-        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
-      })),
+      items: rows.rows.map((row) => presentUserRow(row)),
       limit,
       offset,
     };
   });
 
-  // Every team profile, admin-only: the Users section is hidden from
-  // staff and viewer accounts, so the directory behind it is too. Staff
-  // may still edit their own profile through the PATCH below.
+  // Team directory for every dashboard role (#58 split): staff/viewer
+  // see profiles, staff edits their own through the PATCH below, and
+  // user administration (invitations, roles, deletion) stays admin-only
+  // on its own endpoints. Sign-in methods and credential state are
+  // redacted for non-admins except on their own row.
   app.get("/api/admin/team-profiles", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    const status = (req.query as { status?: unknown }).status;
+    if (status !== undefined && !isAccountStatus(status)) {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_value"));
+    }
+    if (status && status !== "disabled" && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "admin_required");
+    }
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
         WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
+        ${status ? `AND ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id
         ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 WHEN bool_or(r.role = 'staff') THEN 1 ELSE 2 END,
                  lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
         LIMIT 500`,
     );
     return {
-      items: rows.rows.map((row) => ({
-        ...row,
-        // A pending forced password change is the account owner's and
-        // admins' business, not the whole team's.
-        must_change_password:
-          identity.roles.includes("admin") || row.id === identity.userId
-            ? row.must_change_password
-            : false,
-        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
-      })),
+      items: rows.rows.map((row) => {
+        const privileged = identity.roles.includes("admin") || row.id === identity.userId;
+        const presented = presentUserRow(row);
+        return {
+          ...presented,
+          providers: privileged ? row.providers : [],
+          credential_kind: privileged ? row.credential_kind : null,
+          email_verified: privileged ? row.email_verified : false,
+          // A pending forced password change is the account owner's and
+          // admins' business, not the whole team's. The derived status
+          // is redacted the same way, or it would leak it back.
+          must_change_password: privileged ? row.must_change_password : false,
+          account_status: privileged
+            ? presented.account_status
+            : row.disabled_at
+              ? "disabled"
+              : "active",
+        };
+      }),
     };
   });
 
@@ -2096,14 +2241,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         [id],
       );
       await client.query("COMMIT");
-      return {
-        item: {
-          ...saved.rows[0],
-          avatar_display_url: ctx.storage.resolvePublicUrl(
-            saved.rows[0].avatar_url || saved.rows[0].image || "",
-          ),
-        },
-      };
+      return { item: presentUserRow(saved.rows[0]) };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;

@@ -6,7 +6,7 @@ import { classifyPersistedMedia } from "./legacy-media";
 export function connectedSiteData(editorial: StoreData, booking: BookingData): StoreData {
   const rooms: Room[] = booking.categories.map((c) => {
     const previous = editorial.rooms.find((r) => r.id === c.id);
-    const rates = booking.ratePlans.filter((p) => p.categoryId === c.id && p.active);
+    const rates = booking.ratePlans.filter((p) => p.categoryId === c.id && p.active && !p.isTest);
     return {
       id: c.id,
       name: c.name,
@@ -32,6 +32,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
         };
       }),
       active: c.active,
+      isTest: c.isTest ?? false,
       sample: c.sample ?? false,
     };
   });
@@ -101,6 +102,7 @@ export function applySiteChanges(
             ? (room.discountEndDate ?? null)
             : (current?.discountEndDate ?? null),
         active: room.active,
+        isTest: room.isTest ?? false,
         sample: room.sample ?? false,
       };
       const oldRoom = before.rooms.find((r) => r.id === room.id);
@@ -159,6 +161,7 @@ export function applySiteChanges(
                 payment: "pay_at_property",
                 depositPercent: 0,
                 active: room.baseRateUSD > 0,
+                isTest: room.isTest ?? false,
                 sample: room.sample ?? false,
               },
             ],

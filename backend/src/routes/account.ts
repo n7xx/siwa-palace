@@ -39,11 +39,33 @@ const profileSchema = z
   })
   .strict();
 
-const reauthSchema = z.object({
-  password: z.string().min(1).max(128),
-  purpose: z.enum(["sensitive", "admin", "link"]),
-  providerId: z.enum(SOCIAL_PROVIDER_IDS).optional(),
-});
+const reauthActionSchema = z.enum([
+  "delete_user",
+  "revoke_role",
+  "create_user",
+  "reset_password",
+  "disable_user",
+  "enable_user",
+]);
+
+const reauthSchema = z
+  .object({
+    password: z.string().min(1).max(128),
+    purpose: z.enum(["sensitive", "admin", "link"]),
+    providerId: z.enum(SOCIAL_PROVIDER_IDS).optional(),
+    // Operation binding (0034): admin grants minted for one action on
+    // one subject can only be spent there. create_user has no subject.
+    action: reauthActionSchema.optional(),
+    subjectId: z.string().min(1).max(128).optional(),
+  })
+  .strict()
+  .refine(
+    (v) =>
+      v.action === undefined ||
+      (v.purpose === "admin" &&
+        (v.action === "create_user" ? v.subjectId === undefined : v.subjectId !== undefined)),
+    { message: "invalid_reauth_binding" },
+  );
 
 export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Session probe: anonymous visitors get 200 with a null user instead
@@ -82,6 +104,15 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.patch("/api/me/profile", async (req, reply) => {
     const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    // #59: viewer is read-only, including the team profile it would
+    // otherwise edit through this self-service route.
+    if (
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin")
+    ) {
+      return deny(reply, 403, "viewer_read_only");
+    }
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_profile");
     const current = await ctx.pool.query(
@@ -294,17 +325,26 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       parsed.data.purpose === "sensitive" ? REAUTH_TTL_SECONDS : PRIVILEGED_REAUTH_TTL_SECONDS;
     const token = newToken();
     await ctx.pool.query(
-      `INSERT INTO reauth_grants (user_id, token_hash, purpose, provider_id, expires_at)
-       VALUES ($1, $2, $3, $4, now() + ($5 || ' seconds')::interval)`,
+      `INSERT INTO reauth_grants
+         (user_id, token_hash, purpose, provider_id, action, subject_id, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + ($7 || ' seconds')::interval)`,
       [
         identity.userId,
         hashToken(token),
         parsed.data.purpose,
         parsed.data.providerId ?? null,
+        parsed.data.action ?? null,
+        parsed.data.subjectId ?? null,
         String(ttl),
       ],
     );
-    return { grant: token, expiresIn: ttl, purpose: parsed.data.purpose };
+    return {
+      grant: token,
+      expiresIn: ttl,
+      purpose: parsed.data.purpose,
+      action: parsed.data.action ?? null,
+      subjectId: parsed.data.subjectId ?? null,
+    };
   });
 
   /**
@@ -320,8 +360,18 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = z
-      .object({ purpose: z.literal("admin") })
+      .object({
+        purpose: z.literal("admin"),
+        action: reauthActionSchema.optional(),
+        subjectId: z.string().min(1).max(128).optional(),
+      })
       .strict()
+      .refine(
+        (v) =>
+          v.action === undefined ||
+          (v.action === "create_user" ? v.subjectId === undefined : v.subjectId !== undefined),
+        { message: "invalid_reauth_binding" },
+      )
       .safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
     const allowed = await consumeRateLimit(ctx.pool, `reauth-google:${identity.userId}`, 10, 600);
@@ -335,14 +385,31 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const ttl = 5 * 60;
     await ctx.pool.query(
       `INSERT INTO google_reauth_challenges
-         (user_id, token_hash, purpose, provider_id, session_id_at_start, expires_at)
-       VALUES ($1, $2, 'admin', 'google', $3, now() + ($4 || ' seconds')::interval)`,
-      [identity.userId, hashToken(token), identity.sessionId, String(ttl)],
+         (user_id, token_hash, purpose, provider_id, action, subject_id,
+          session_id_at_start, expires_at)
+       VALUES ($1, $2, 'admin', 'google', $3, $4, $5, now() + ($6 || ' seconds')::interval)`,
+      [
+        identity.userId,
+        hashToken(token),
+        parsed.data.action ?? null,
+        parsed.data.subjectId ?? null,
+        identity.sessionId,
+        String(ttl),
+      ],
     );
     await audit(ctx.pool, identity.userId, "reauth.google_started", identity.userId, {
       purpose: "admin",
+      action: parsed.data.action ?? null,
+      subjectId: parsed.data.subjectId ?? null,
     });
-    return { challenge: token, expiresIn: ttl, purpose: "admin", providerId: "google" };
+    return {
+      challenge: token,
+      expiresIn: ttl,
+      purpose: "admin",
+      providerId: "google",
+      action: parsed.data.action ?? null,
+      subjectId: parsed.data.subjectId ?? null,
+    };
   });
 
   app.post("/api/reauth/google/complete", async (req, reply) => {
@@ -367,8 +434,10 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         id: string;
         session_id_at_start: string;
         created_at: Date;
+        action: string | null;
+        subject_id: string | null;
       }>(
-        `SELECT id, session_id_at_start, created_at
+        `SELECT id, session_id_at_start, created_at, action, subject_id
            FROM google_reauth_challenges
           WHERE token_hash = $1 AND user_id = $2 AND purpose = 'admin'
             AND provider_id = 'google' AND used_at IS NULL AND expires_at > now()
@@ -406,12 +475,21 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       ]);
       const token = newToken();
       await client.query(
-        `INSERT INTO reauth_grants (user_id, token_hash, purpose, provider_id, expires_at)
-         VALUES ($1, $2, 'admin', 'google', now() + ($3 || ' seconds')::interval)`,
-        [identity.userId, hashToken(token), String(PRIVILEGED_REAUTH_TTL_SECONDS)],
+        `INSERT INTO reauth_grants
+           (user_id, token_hash, purpose, provider_id, action, subject_id, expires_at)
+         VALUES ($1, $2, 'admin', 'google', $3, $4, now() + ($5 || ' seconds')::interval)`,
+        [
+          identity.userId,
+          hashToken(token),
+          row.action,
+          row.subject_id,
+          String(PRIVILEGED_REAUTH_TTL_SECONDS),
+        ],
       );
       await audit(client, identity.userId, "reauth.google_completed", identity.userId, {
         purpose: "admin",
+        action: row.action,
+        subjectId: row.subject_id,
       });
       await client.query("COMMIT");
       return {
@@ -419,6 +497,8 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         expiresIn: PRIVILEGED_REAUTH_TTL_SECONDS,
         purpose: "admin",
         providerId: "google",
+        action: row.action,
+        subjectId: row.subject_id,
       };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);

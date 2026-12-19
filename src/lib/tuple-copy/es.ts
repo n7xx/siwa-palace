@@ -90,6 +90,12 @@ export const interfaceData = {
   "3 single beds": "3 camas individuales",
   "Bunk bed": "Litera",
   "Sofa bed": "Sofá cama",
+  "queen beds": "camas queen",
+  "king beds": "camas king",
+  "double beds": "camas dobles",
+  "single beds": "camas individuales",
+  "bunk beds": "literas",
+  "sofa beds": "sofás cama",
   Photo: "Foto",
   "Pexels License": "Licencia Pexels",
   "public domain": "dominio público",
@@ -159,7 +165,7 @@ export const siteData = {
   "footer.preferences": "Tus preferencias",
   "room.photoNote":
     "Las fotografías de las habitaciones están pendientes de subida por el propietario. Mientras tanto se muestran imágenes provisionales que no representan las habitaciones.",
-  "room.photoBadge": "Provisional · fotos del propietario pendientes",
+  "room.photoBadge": "Foto ilustrativa",
   "room.refAlt1":
     "Foto ilustrativa temporal: una cama doble con cálida luz junto a la cama, no es Siwa Palace",
   "room.refAlt2":
@@ -303,8 +309,7 @@ export const siteData = {
   "prac.packBody":
     "Protección solar, calzado cómodo, bañador para manantiales y lagos salados y efectivo: el pago con tarjeta es limitado.",
   "stay.title": "Habitaciones",
-  "stay.lead":
-    "Las habitaciones, precios y disponibilidad siguientes son las opciones publicadas actualmente en el sistema de reservas. Los detalles de tu reserva muestran las condiciones aplicables.",
+  "stay.lead": "Habitaciones, precios y disponibilidad del hotel.",
   "stay.roomsTitle": "Habitaciones",
   "stay.howTitle": "Cómo reservar",
   "stay.how1": "Elige fechas, huéspedes y preferencias de habitación.",
@@ -314,7 +319,8 @@ export const siteData = {
   "stay.sleeps": "Capacidad",
   "stay.from": "Desde",
   "stay.perNight": "por noche",
-  "stay.rateNote": "Todos los precios y pagos son solo en USD.",
+  "stay.rateNote":
+    "Todos los precios y pagos son solo en USD. No se cobra ninguna tarjeta en este sitio web; si se requiere pago anticipado, el hotel envía un enlace de pago de Tab. La tarifa que elijas muestra lo que vence antes de la llegada y lo que, si queda algo, se paga en el hotel.",
   "stay.request": "Solicitar esta habitación",
   "stay.details": "Ver habitación",
   "stay.amenities": "En la habitación",
@@ -496,6 +502,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invitación rechazada",
   activityRoleRevoked: "Rol eliminado",
   activityUserDeleted: "Usuario eliminado",
+  activityUserDisabled: "Cuenta de usuario desactivada",
+  activityUserEnabled: "Cuenta de usuario reactivada",
   activityUserSessionsRevoked: "Sesiones del usuario revocadas",
   activityAllSessionsRevoked: "Todas las sesiones revocadas",
   activityAdminClaimed: "Acceso de administrador activado",
@@ -524,6 +532,12 @@ export const dashboardData = {
   refund: "Reembolso",
   shownOnBooking: "Visible en la página de reservas",
   hiddenInactive: "Oculta: desactivada — actívala",
+  testDataBadge: "Datos de prueba",
+  testDataToggle: "Datos de prueba (ocultos en el sitio web)",
+  testDataHint:
+    "Los datos de prueba siguen visibles en el panel para las pruebas del equipo. Los visitantes nunca los ven y no pueden reservarlos.",
+  hiddenTestData:
+    "Oculta: marcada como datos de prueba. Quita la marca para mostrarla a los visitantes.",
   hiddenNoRate: "Oculta: sin tarifa activa — añade una",
   hiddenNoRooms: "Oculta: ninguna habitación en servicio",
   closedUntil:
@@ -616,9 +630,15 @@ export const dashboardData = {
   usernameLogin: "Usuario + contraseña",
   emailLogin: "Correo + contraseña",
   temporaryPassword: "Contraseña temporal",
+  temporaryPasswordHint:
+    "De 12 a 128 caracteres, con al menos dos de: minúsculas, mayúsculas, números, símbolos. No una contraseña común ni el usuario o el correo.",
+  passwordStrengthWeak: "Débil",
+  passwordStrengthFair: "Media",
+  passwordStrengthStrong: "Fuerte",
   mustChangePassword: "Exigir una contraseña nueva en el primer inicio",
   createUser: "Crear usuario",
   userCreated: "Miembro creado.",
+  newlyCreated: "Nuevo",
   resetPassword: "Restablecer contraseña",
   passwordResetDone: "Contraseña temporal establecida. Se cerraron todas las sesiones.",
   usernameHint:
@@ -637,11 +657,35 @@ export const dashboardData = {
   guest: "Huésped",
   revoke: "Quitar rol",
   deleteUser: "Eliminar usuario",
+  accountStatus: "Estado de la cuenta",
+  actions: "Acciones",
+  accountStatusAll: "Todos los estados",
+  accountStatusActive: "Activa",
+  accountStatusDisabled: "Desactivada",
+  accountStatusMustChangePassword: "Cambio de contraseña pendiente",
+  accountStatusUnverified: "Correo no verificado",
+  disableAccount: "Desactivar cuenta",
+  enableAccount: "Reactivar cuenta",
+  disableAccountWarning:
+    "¿Desactivar esta cuenta? La persona cerrará sesión en todas partes y no podrá iniciar sesión hasta que un administrador reactive la cuenta. Las reservas y el historial se conservan.",
+  enableAccountWarning:
+    "¿Reactivar esta cuenta? La persona podrá iniciar sesión de nuevo con su contraseña actual o su cuenta de Google.",
+  accountDisabledDone: "Cuenta desactivada. Se cerraron todas las sesiones.",
+  accountEnabledDone: "Cuenta reactivada.",
+  noAccountsForStatus: "No hay cuentas con este estado.",
   passwordConfirm: "Confirma con tu contraseña",
   googleConfirm: "Confirmar con Google",
   googleConfirmHint:
     "No necesitas una contraseña local. Confirma la misma cuenta de Google y termina la acción aquí.",
   googleConfirmed: "Google confirmado. Termina la acción en 2 minutos.",
+  googleReauthExpired:
+    "La confirmación de identidad caducó, así que el usuario no se creó. Confirma de nuevo con Google y continúa. Los datos del formulario se conservan; escribirás la contraseña temporal otra vez después de confirmar.",
+  usernameErrorSpaces: "No se permiten espacios en el nombre de usuario.",
+  usernameErrorLength: "El nombre de usuario debe tener de 3 a 32 caracteres.",
+  usernameErrorStart: "El nombre de usuario debe empezar con una letra inglesa minúscula.",
+  usernameErrorCharacters:
+    "Usa solo letras inglesas minúsculas, números, puntos, guiones bajos y guiones.",
+  usernameErrorReserved: "Ese nombre de usuario está reservado. Elige otro.",
   teamProfiles: "Perfiles del equipo",
   teamProfilesHint:
     "Un perfil para cada administrador y miembro del personal. Los administradores pueden editar todos; el personal solo su propio perfil.",
@@ -660,14 +704,15 @@ export const dashboardData = {
   emailVerified: "Correo verificado",
   emailNotVerified: "Correo no verificado",
   adminPermissions: "Panel completo, usuarios, roles, contenido, tarifas, pagos y ajustes",
-  staffPermissions: "Reservas, depósitos, inventario, pagos, mensajes y perfil propio",
+  staffPermissions:
+    "Reservas, depósitos, inventario, pagos, mensajes y perfil propio, sin tarifas, ajustes ni usuarios",
   viewerPermissions: "Solo lectura: reservas, depósitos, inventario, pagos, mensajes y soporte",
   saveProfile: "Guardar perfil",
   profileSaved: "Perfil guardado.",
   cancel: "Cancelar",
   deleteUserWarning:
     "¿Eliminar esta cuenta definitivamente? Se eliminan las sesiones, los roles y el perfil. Las reservas se conservan sin el vínculo con la cuenta. Esto no se puede deshacer.",
-  deleteUserTypeEmail: "Escribe la dirección de correo para confirmar",
+  deleteUserTypeEmail: "Escribe el nombre de usuario o la dirección de correo para confirmar",
   userDeleted: "Usuario eliminado.",
   pendingInvites: "Invitaciones pendientes",
   resendInvite: "Reenviar invitación",
@@ -686,6 +731,11 @@ export const dashboardData = {
     "Acceso de solo lectura: puedes ver este panel, pero tu rol Lector no puede cambiar nada. Pide a un administrador acceso de Personal si necesitas editar.",
   backToOverview: "Volver al resumen",
   loadError: "No se pudieron cargar los datos. Inténtalo de nuevo.",
+  loadErrorPermission: "No tienes permiso para cargar estos datos. Pide acceso a un administrador.",
+  loadErrorSession: "Tu sesión ha terminado. Inicia sesión de nuevo para continuar.",
+  loadErrorConflict: "Estos datos cambiaron durante la carga. Actualiza la página.",
+  loadErrorConnection:
+    "Se perdió la conexión con el servidor del hotel. Revisa tu conexión e inténtalo de nuevo.",
   upload: "Subir foto",
   uploading: "Subiendo…",
   signOut: "Cerrar sesión",
@@ -784,6 +834,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Los precios y pagos son solo en USD.",
   saveErrorTimeInvalid: "introduce una hora válida.",
   saveErrorHoldRange: "introduce un tiempo de bloqueo de 1 a 1440 minutos.",
+  saveErrorOfflinePendingHoldRange: "introduce una retención offline de 1 a 168 horas.",
   saveErrorMoneyNegative: "introduce un importe de cero o más.",
   saveErrorCategoryNameRequired:
     "introduce el nombre del tipo de habitación en inglés antes de guardar. Los demás idiomas pueden traducirse desde él.",
@@ -796,13 +847,17 @@ export const dashboardData = {
     "añade una URL de imagen o vídeo, o sube un archivo, antes de guardar.",
   saveErrorInviteEmail: "introduce un correo válido del personal antes de enviar la invitación.",
   saveErrorDeleteConfirmEmail:
-    "escribe exactamente la dirección de correo mostrada para este usuario antes de eliminar la cuenta.",
+    "escribe exactamente el nombre de usuario o la dirección de correo mostrados para este usuario antes de eliminar la cuenta.",
   saveErrorReauth:
     "la confirmación de contraseña falta o es incorrecta. Introduce tu contraseña actual y reinténtalo.",
   saveErrorLastAdmin:
     "esta es la última cuenta Admin, por lo que no puede quitarse ni eliminarse. Da Admin primero a otra cuenta.",
   saveErrorCannotDeleteSelf:
     "no puedes eliminar tu propia cuenta con la que iniciaste sesión. Pide a otro Admin que lo haga.",
+  saveErrorAccountDisabled:
+    "Esta cuenta está desactivada y no puede iniciar sesión. Reactívala primero si esta persona debe recuperar el acceso.",
+  saveErrorCannotDisableSelf:
+    "No puedes desactivar la cuenta con la que iniciaste sesión. Pide a otro administrador que lo haga.",
   saveErrorInvitation:
     "esta invitación está caducada, ya usada o ya no puede revocarse. Actualiza la lista y crea una nueva si hace falta.",
   saveErrorMessageStatus:
@@ -882,6 +937,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Porcentaje de impuesto",
   saveFieldServiceFee: "Tarifa de servicio",
   saveFieldHoldMinutes: "Minutos de bloqueo",
+  saveFieldOfflinePendingHoldHours: "Horas de retención offline pendiente",
   saveFieldContactEmail: "Correo de contacto",
   saveFieldContactPhone: "Teléfono de contacto",
   saveFieldCheckInTime: "Hora de entrada",
@@ -976,6 +1032,12 @@ export const dashboardData = {
   activate: "Activar",
   deactivate: "Desactivar",
   deleteBlock: "Eliminar fechas cerradas",
+  openBlockDays: "Reabrir días",
+  editBlock: "Editar cierre",
+  reopenBlockConfirm:
+    "¿Reabrir estos días? Las habitaciones volverán a estar disponibles en este periodo.",
+  blockOpened: "Días reabiertos. Las habitaciones están disponibles otra vez.",
+  blockUpdated: "Cierre actualizado.",
   discountPercent: "Descuento % (0 = sin descuento)",
   discountStart: "Inicio del descuento (primera noche con descuento)",
   discountEnd: "Fin del descuento (última noche con descuento)",
@@ -983,6 +1045,17 @@ export const dashboardData = {
     "El descuento se aplica solo a las noches desde la fecha de inicio hasta la de fin, inclusive. Pon 0% para quitarlo.",
   roomClosures: "Cierres de habitaciones",
   closeRooms: "Cerrar habitaciones",
+  availabilityCalendar: "Calendario de disponibilidad",
+  availabilityCalendarHint:
+    "Noches libres, reservadas, cerradas y fuera de servicio por tipo de habitación o habitación.",
+  calendarFreeDays: "días libres este mes",
+  calAvailable: "Disponible",
+  calPartial: "Parcialmente disponible",
+  calBooked: "Reservado",
+  calClosed: "Cerrado",
+  previousMonth: "Mes anterior",
+  nextMonth: "Mes siguiente",
+  calendarRoom: "Habitación",
   roomClosuresHint:
     "Cierra una habitación, un tipo completo o todas las habitaciones en fechas exactas. Las fechas cerradas no se pueden reservar.",
   closureScope: "Cerrar",
@@ -1104,9 +1177,13 @@ export const guestData = {
   passwordHint12: "Al menos 12 caracteres",
   emailOrUsername: "Correo o nombre de usuario",
   currentPassword: "Contraseña actual",
-  changePasswordTitle: "Elige tu contraseña",
+  changePasswordTitle: "Tu contraseña es temporal, elige una nueva",
   changePasswordHint:
     "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar.",
+  changePasswordRequirements:
+    "Al menos 12 caracteres, diferente de la contraseña temporal y escrita igual dos veces.",
+  passwordMismatch: "Las dos contraseñas nuevas no coinciden.",
+  passwordSameAsTemporary: "La nueva contraseña debe ser distinta de la temporal.",
   showPassword: "Mostrar contraseña",
   hidePassword: "Ocultar contraseña",
   forgot: "¿Olvidaste tu contraseña?",
@@ -1121,6 +1198,8 @@ export const guestData = {
   busy: "Espera…",
   invalid: "Revisa el correo, nombre y contraseña.",
   wrong: "Correo o contraseña incorrectos, o falta confirmar el correo.",
+  accountDisabled:
+    "Esta cuenta ha sido desactivada. Contacta con el hotel si crees que es un error.",
   error: "Algo salió mal. Inténtalo de nuevo.",
   expired: "El enlace no es válido o ha caducado. Solicita otro.",
   newPassword: "Nueva contraseña",
@@ -1177,10 +1256,19 @@ export const opsData = {
   payUnpaid: "Nada todavía",
   payDeposit: "Depósito pagado",
   payFull: "Pagado por completo",
-  confirmBlockedBalance: "La confirmación solo se abre con saldo cero. Pendiente: {amount}.",
+  confirmBlockedBalance:
+    "Esta política de pago exige saldo cero antes de confirmar. Pendiente: {amount}.",
   confirmedBalanceWarning:
     "Reserva confirmada existente con saldo pendiente: {amount}. No se cambió automáticamente; cobra el saldo o revísala.",
   confirmedBalanceReview: "Confirmada con saldo",
+  confirmPayAtPropertyBalance:
+    "Pago en el alojamiento: esta reserva offline puede confirmarse con {amount} pendiente de pago al llegar.",
+  offlineHoldHint:
+    "Las reservas offline pendientes retienen la habitación {hours} horas. Si no se confirman, se cancelan automáticamente y la habitación queda libre.",
+  offlineHoldUntil:
+    "Reserva temporal hasta {time}. Si no se confirma antes, se cancela automáticamente y la habitación queda libre.",
+  offlineHoldEnded:
+    "La reserva temporal terminó a las {time}. Se cancelará automáticamente; confírmala ahora solo si el huésped aún la quiere.",
   noStatusChange: "No hay cambio de estado disponible",
   payCustom: "Importe personalizado",
   amountReceived: "Importe recibido (USD)",
@@ -1223,6 +1311,8 @@ export const opsData = {
   archiveReservationConfirm: "¿Archivar esta reserva? Pasará a Archivadas y no se eliminará.",
   reservationArchived: "Reserva archivada",
   archivedReservations: "Archivadas",
+  restoreReservation: "Restaurar reserva",
+  reservationRestored: "Reserva restaurada",
   archiveBlockedPayments:
     "Esta reserva tiene registros de pago, así que no se puede archivar. Permanece en las listas por el rastro del dinero.",
   total: "Total",
