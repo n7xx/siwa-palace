@@ -82,6 +82,7 @@ export const opsData = {
   confirmChange: "Confirm new dates",
   rescheduled: "Dates updated",
   paymentsKept: "Recorded payments are kept; the balance follows the new total.",
+  messageSubject: "Subject",
   messages: "Messages",
   noMessages: "No messages yet.",
   msg_new: "New",

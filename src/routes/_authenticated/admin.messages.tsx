@@ -14,7 +14,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/locales";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   apiDeleteContactMessage,
   apiListAllContactMessages,
@@ -121,7 +121,7 @@ function MessagesPage() {
             onClick={() => setFilter(s)}
           >
             {s ? o(`msg_${s}`) : o("all")}
-            {s ? ` (${counts[s] ?? 0})` : ""}
+            {s ? ` (${formatNumber(lang, counts[s] ?? 0)})` : ""}
           </Button>
         ))}
       </div>
@@ -143,7 +143,7 @@ function MessagesPage() {
             >
               <span className="min-w-0">
                 <span className={`block truncate ${m.status === "new" ? "font-semibold" : ""}`}>
-                  {m.subject}
+                  {o("messageSubject")}: <bdi dir="auto">{m.subject}</bdi>
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {m.name} · {m.email}
@@ -161,7 +161,7 @@ function MessagesPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button asChild size="sm">
                     <a
-                      href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent("Re: " + m.subject)}`}
+                      href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent((lang === "ar" ? "رد: " : "Re: ") + m.subject)}`}
                     >
                       <Mail />
                       {o("reply")}

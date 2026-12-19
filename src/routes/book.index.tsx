@@ -12,6 +12,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
 import {
   addCalendarDays,
@@ -618,7 +619,10 @@ function BookPage() {
                             </p>
                             <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
                               <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-                              {available} {bc("bk.results.available")}
+                              <bdi className="tabular-nums">
+                                {formatNumber(lang, available)}
+                              </bdi>{" "}
+                              {bc("bk.results.available")}
                             </p>
                           </div>
                           <div className="flex flex-col items-start justify-between gap-5 border-t border-border pt-4 lg:items-end lg:border-t-0 lg:border-s lg:ps-5 lg:pt-0">

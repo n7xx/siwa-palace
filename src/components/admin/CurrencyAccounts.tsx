@@ -25,9 +25,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
         }}
       />
       <div className="mt-4 max-w-md rounded-xl bg-secondary/50 p-5">
-        <h3 className="font-semibold text-primary" dir="ltr">
-          USD
-        </h3>
+        <h3 className="font-semibold text-primary">{cc("choose")}</h3>
         <p className="mt-4 text-xs text-muted-foreground">{dc("net")}</p>
         <p className="mt-1 break-words text-xl font-semibold tabular-nums">
           <bdi className="tabular-nums">{formatMinor(row.net, lang, "USD")}</bdi>

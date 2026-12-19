@@ -52,9 +52,11 @@ describe("per-locale booking, calendar and currency copy", () => {
     expect(bookingText("en", "bk.search.title")).toBe(en.dict["bk.search.title"]);
   });
 
-  it("date-fns calendar locales load on demand per language", async () => {
+  it("DayPicker calendar locales load on demand with translated aria labels", async () => {
     const arabic = await loadCalendarLocale("ar");
     expect(arabic.code).toBe("ar");
+    expect(arabic.labels?.labelNext).toBe("اذهب إلى الشهر التالي");
+    expect(arabic.labels?.labelPrevious).toBe("اذهب إلى الشهر السابق");
     const again = await loadCalendarLocale("ar");
     expect(again).toBe(arabic);
     const english = await loadCalendarLocale("en");

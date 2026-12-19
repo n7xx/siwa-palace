@@ -10,7 +10,8 @@ describe("reservation and collect-balance card hierarchy", () => {
     expect(page).not.toContain("min-w-[980px]");
     expect(page).toContain("reservation-row group cursor-pointer rounded-2xl");
     expect(page).toContain('bc("adm.res.filterStatus")');
-    expect(page).toContain("grid grid-cols-3 gap-3");
+    expect(page).toContain("grid min-w-0 grid-cols-2");
+    expect(page).not.toContain("whitespace-nowrap text-base font-bold");
     expect(page).toContain('r.status === "cancelled" ? "—"');
     expect(page).toContain('bc("bk.review.balance")');
     expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');

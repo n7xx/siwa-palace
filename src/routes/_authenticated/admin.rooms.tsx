@@ -342,7 +342,7 @@ function AdminRooms() {
                       )
                     }
                   >
-                    {r.active ? t("admin.active") : "—"}
+                    {r.active ? t("admin.active") : dc("galleryCategoryInactive")}
                   </Button>
                 </div>
 
@@ -504,7 +504,7 @@ function AdminRooms() {
                           )
                         }
                       >
-                        {r.active ? t("admin.active") : "—"}
+                        {r.active ? t("admin.active") : dc("galleryCategoryInactive")}
                       </Button>
                       <BookingVisibilityNote categoryId={r.id} />
                     </td>

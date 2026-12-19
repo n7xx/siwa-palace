@@ -113,7 +113,7 @@ export const dict: Record<string, string> = {
   "bk.conf.reference": "مرجع الحجز",
   "bk.conf.status": "الحالة",
   "bk.conf.devNote":
-    "حجزك في انتظار الدفع ولسه مش مؤكد. فريقنا هيبعت لك رابط دفع Tab آمن على إيميلك المسجل وهيظهر كمان في My Reservations. ادفع قبل الموعد النهائي الموضح، وهنأكد حجزك بس بعد التحقق من سداد الإجمالي كله في Tab والباقي يبقى صفر. لو الرابط موصلكش، تواصل مع الفندق. هنرد عليك خلال أقل من 30 دقيقة.",
+    "حجزك في انتظار الدفع ولسه مش مؤكد. فريقنا هيبعت لك رابط دفع Tab آمن على إيميلك المسجل وهيظهر كمان في حجوزاتي. ادفع قبل الموعد النهائي الموضح، وهنأكد حجزك بس بعد التحقق من سداد الإجمالي كله في Tab والباقي يبقى صفر. لو الرابط موصلكش، تواصل مع الفندق. هنرد عليك خلال أقل من 30 دقيقة.",
   "bk.conf.print": "طباعة التأكيد",
   "bk.conf.manage": "إدارة هذا الحجز",
   "bk.conf.home": "العودة إلى الرئيسية",
@@ -186,7 +186,7 @@ export const dict: Record<string, string> = {
   "adm.res.unassign": "إلغاء التعيين",
   "adm.res.notes": "ملاحظات تشغيلية",
   "adm.res.transition": "تغيير الحالة",
-  "adm.res.export": "تصدير CSV",
+  "adm.res.export": "تصدير جدول",
   "adm.res.simPay": "محاكاة دفع",
   "adm.res.simRefund": "محاكاة استرداد",
   "adm.res.guest": "الضيف",
@@ -315,7 +315,7 @@ export const calendarCopy: Record<string, string> = {
 };
 
 export const currencyCopy: Record<string, string> = {
-  choose: "USD",
+  choose: "دولار أمريكي",
   accounts: "حساب الدولار الأمريكي",
   base: "الدولار الأمريكي فقط",
   rate: "محول العملات",
