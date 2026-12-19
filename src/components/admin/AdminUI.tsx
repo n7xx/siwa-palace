@@ -6,6 +6,7 @@ import { Languages, LoaderCircle } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
+import { loadErrorMessage } from "@/lib/load-errors";
 import { translateWithGoogle } from "@/lib/google-translate";
 import {
   mergeTranslations,
@@ -137,11 +138,14 @@ export function ConfirmDialog({
 export function AdminDataGate({
   state,
   onRetry,
+  error,
 }: {
   state: "loading" | "error";
   onRetry?: () => void | Promise<unknown>;
+  /** The actual load failure, so the message names its exact cause (#57). */
+  error?: unknown;
 }) {
-  const dc = useDashboardCopy();
+  const { lang } = useI18n();
   const o = useOpsCopy();
   const [retrying, setRetrying] = useState(false);
   if (state === "loading")
@@ -157,7 +161,7 @@ export function AdminDataGate({
   return (
     <div role="alert" className="grid min-h-[40vh] place-items-center px-5 text-center">
       <div>
-        <p className="text-sm text-destructive">{dc("loadError")}</p>
+        <p className="text-sm text-destructive">{loadErrorMessage(lang, error)}</p>
         {onRetry && (
           <Button
             variant="ghost"

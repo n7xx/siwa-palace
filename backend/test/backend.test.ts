@@ -1187,17 +1187,20 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(del.status, 200, "Google grant deletes another admin without a password");
 
-  // Team profiles: the directory is admin-only (Users is hidden from
-  // staff); staff can still edit only themselves through the profile
-  // endpoint, and admins can edit every team profile.
+  // Team profiles (#58 split): staff reads the directory with sign-in
+  // state redacted, edits only themselves, and user administration
+  // stays admin-only.
   await built.pool.query(
     `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff') ON CONFLICT DO NOTHING`,
     [staffRow.rows[0].id],
   );
   staffCookie = await signin("staff@siwa.test");
   r = await req("GET", "/api/admin/team-profiles", { cookie: staffCookie, origin: null });
-  assert.equal(r.status, 403, "staff cannot open the Users directory");
-  assert.equal(r.json.error, "admin_required");
+  assert.equal(r.status, 200, "staff can open team profiles");
+  const staffViewOfAdmin = r.json.items.find((item) => item.id === adminId);
+  assert.ok(staffViewOfAdmin);
+  assert.deepEqual(staffViewOfAdmin.providers, [], "sign-in methods redacted for staff");
+  assert.equal(staffViewOfAdmin.credential_kind, null);
   r = await req("GET", "/api/admin/team-profiles", { cookie: adminCookie, origin: null });
   assert.equal(r.status, 200);
   assert.ok(r.json.items.some((item) => item.id === adminId));
@@ -1469,7 +1472,6 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   }
   for (const [method, url, body] of [
     ["GET", "/api/admin/users", undefined],
-    ["GET", "/api/admin/team-profiles", undefined],
     ["GET", "/api/admin/invitations", undefined],
     ["GET", "/api/admin/audit-events", undefined],
     ["GET", "/api/admin/ops/status", undefined],
@@ -1581,7 +1583,6 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   }
   for (const url of [
     "/api/admin/users",
-    "/api/admin/team-profiles",
     "/api/admin/invitations",
     "/api/admin/audit-events",
     "/api/admin/booking-settings",

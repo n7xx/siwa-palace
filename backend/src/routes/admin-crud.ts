@@ -1768,7 +1768,15 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
     if (!rows.rows[0]) return deny(reply, 404, "reservation_not_found");
-    return { item: rows.rows[0] };
+    // #59: same viewer redaction as the list; guest contact details are
+    // half of the public cancellation proof.
+    const viewerOnly =
+      identity.roles.includes("viewer") &&
+      !identity.roles.includes("staff") &&
+      !identity.roles.includes("admin");
+    return {
+      item: viewerOnly ? { ...rows.rows[0], guest_email: "", guest_phone: "" } : rows.rows[0],
+    };
   });
 
   // Soft archive only: there is deliberately no DELETE route for a
@@ -2039,15 +2047,20 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     };
   });
 
-  // Every team profile, admin-only: the Users section is hidden from
-  // staff and viewer accounts, so the directory behind it is too. Staff
-  // may still edit their own profile through the PATCH below.
+  // Team directory for every dashboard role (#58 split): staff/viewer
+  // see profiles, staff edits their own through the PATCH below, and
+  // user administration (invitations, roles, deletion) stays admin-only
+  // on its own endpoints. Sign-in methods and credential state are
+  // redacted for non-admins except on their own row.
   app.get("/api/admin/team-profiles", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const status = (req.query as { status?: unknown }).status;
     if (status !== undefined && !isAccountStatus(status)) {
       return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_value"));
+    }
+    if (status && status !== "disabled" && !identity.roles.includes("admin")) {
+      return deny(reply, 403, "admin_required");
     }
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
@@ -2059,15 +2072,25 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         LIMIT 500`,
     );
     return {
-      items: rows.rows.map((row) => ({
-        ...presentUserRow(row),
-        // A pending forced password change is the account owner's and
-        // admins' business, not the whole team's.
-        must_change_password:
-          identity.roles.includes("admin") || row.id === identity.userId
-            ? row.must_change_password
-            : false,
-      })),
+      items: rows.rows.map((row) => {
+        const privileged = identity.roles.includes("admin") || row.id === identity.userId;
+        const presented = presentUserRow(row);
+        return {
+          ...presented,
+          providers: privileged ? row.providers : [],
+          credential_kind: privileged ? row.credential_kind : null,
+          email_verified: privileged ? row.email_verified : false,
+          // A pending forced password change is the account owner's and
+          // admins' business, not the whole team's. The derived status
+          // is redacted the same way, or it would leak it back.
+          must_change_password: privileged ? row.must_change_password : false,
+          account_status: privileged
+            ? presented.account_status
+            : row.disabled_at
+              ? "disabled"
+              : "active",
+        };
+      }),
     };
   });
 

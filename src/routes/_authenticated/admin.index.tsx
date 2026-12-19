@@ -36,6 +36,8 @@ import {
   YAxis,
 } from "recharts";
 import { useI18n, pickAdminName } from "@/lib/i18n";
+import { loadErrorMessage } from "@/lib/load-errors";
+import { useStaffRole } from "@/lib/backend/roles";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
 import {
@@ -110,6 +112,7 @@ function AdminOverview() {
   const o = useOpsCopy();
   const { data } = useStore();
   const { data: bk } = useBooking();
+  const role = useStaffRole();
   const today = todayISO();
   const finance = financeSummary(bk);
   const cc = useCurrencyCopy();
@@ -343,7 +346,7 @@ function AdminOverview() {
           {newMessagesQuery.isError ? (
             <div className="px-3 py-6 text-center">
               <p className="text-sm text-muted-foreground" role="alert">
-                {dc("loadError")}
+                {loadErrorMessage(lang, newMessagesQuery.error)}
               </p>
               <Button
                 variant="outline"
@@ -516,20 +519,31 @@ function AdminOverview() {
               to: "/admin/gallery" as const,
               icon: Images,
             },
-          ].map((s) => (
-            <Link
-              key={`${s.to}-${s.label}`}
-              to={s.to}
-              className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary"
-            >
-              <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
-                <s.icon size={17} />
-              </span>
-              <span>{s.label}</span>
-              <span className="ms-auto font-semibold tabular-nums">{s.value}</span>
-              <ArrowUpRight size={15} className="text-muted-foreground" />
-            </Link>
-          ))}
+          ].map((s) => {
+            const row = (
+              <>
+                <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
+                  <s.icon size={17} />
+                </span>
+                <span>{s.label}</span>
+                <span className="ms-auto font-semibold tabular-nums">{s.value}</span>
+                {role.isAdmin && <ArrowUpRight size={15} className="text-muted-foreground" />}
+              </>
+            );
+            const cls =
+              "flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary";
+            // #56: rooms/gallery are admin-only pages; staff/viewer see
+            // the counts without a link into the forbidden page.
+            return role.isAdmin ? (
+              <Link key={`${s.to}-${s.label}`} to={s.to} className={cls}>
+                {row}
+              </Link>
+            ) : (
+              <div key={`${s.to}-${s.label}`} className={cls}>
+                {row}
+              </div>
+            );
+          })}
         </Panel>
         <Panel title={dc("activity")} icon={Activity} bodyClassName="px-5 py-2">
           {bk.audit.length === 0 ? (

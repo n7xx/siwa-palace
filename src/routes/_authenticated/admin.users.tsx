@@ -228,7 +228,7 @@ function UsersPage() {
 
   const q = useQuery({
     queryKey: ["admin-users", "api", role.isAdmin],
-    enabled: role.isAdmin,
+    enabled: role.isDashboardUser,
     queryFn: async () => {
       const [teamProfiles, users, invitations] = await Promise.all([
         apiListTeamProfiles(),
@@ -369,7 +369,8 @@ function UsersPage() {
     return () => window.clearTimeout(timer);
   }, [googleGrant, googleGrantExpiresAt]);
 
-  if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("forbiddenTitle")}</p>;
+  if (!role.isDashboardUser)
+    return <p className="text-sm text-muted-foreground">{dc("forbiddenTitle")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
   const run = async (fn: () => PromiseLike<{ error: unknown }>, context = "users") => {
     if (busyRef.current) return false;
@@ -880,7 +881,9 @@ function UsersPage() {
 
   return (
     <div className="max-w-6xl">
-      <h1 className="font-display text-3xl font-semibold">{dc("users")}</h1>
+      <h1 className="font-display text-3xl font-semibold">
+        {dc(role.isAdmin ? "users" : "teamProfiles")}
+      </h1>
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
@@ -1136,7 +1139,7 @@ function UsersPage() {
         </form>
       )}
       {q.isLoading && <AdminDataGate state="loading" />}
-      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} />}
+      {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {pendingRevoke && (
         <form
           className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-5"
@@ -1464,8 +1467,14 @@ function UsersPage() {
             <option value="all">{dc("accountStatusAll")}</option>
             <option value="active">{dc("accountStatusActive")}</option>
             <option value="disabled">{dc("accountStatusDisabled")}</option>
-            <option value="must_change_password">{dc("accountStatusMustChangePassword")}</option>
-            <option value="unverified">{dc("accountStatusUnverified")}</option>
+            {role.isAdmin && (
+              <>
+                <option value="must_change_password">
+                  {dc("accountStatusMustChangePassword")}
+                </option>
+                <option value="unverified">{dc("accountStatusUnverified")}</option>
+              </>
+            )}
           </select>
         </label>
         <p className="pb-2 text-sm text-muted-foreground" role="status">
@@ -1580,7 +1589,7 @@ function UsersPage() {
                   .slice(0, 2)
                   .map((part) => part[0]?.toUpperCase())
                   .join("");
-                const canEdit = role.isAdmin;
+                const canEdit = role.isAdmin || (role.canWrite && profile.id === role.userId);
                 return (
                   <tr key={profile.id} className="align-top">
                     <th scope="row" className="px-4 py-4 text-start font-normal">
@@ -1617,8 +1626,9 @@ function UsersPage() {
                       <p className="break-all" dir="ltr">
                         {profile.username ? `@${profile.username}` : profile.email || "—"}
                       </p>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {dc("signInMethods")}:{" "}
+                      {role.isAdmin && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {dc("signInMethods")}:{" "}
                         {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
                         {profile.credentialKind === "username"
                           ? dc("usernameLogin")
@@ -1626,7 +1636,8 @@ function UsersPage() {
                             ? dc("emailVerified")
                             : dc("emailNotVerified")}
                         {profile.mustChangePassword ? ` · ${dc("mustChangePasswordPending")}` : ""}
-                      </p>
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex flex-wrap gap-2">

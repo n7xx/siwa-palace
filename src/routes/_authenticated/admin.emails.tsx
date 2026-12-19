@@ -194,7 +194,9 @@ function EmailsPage() {
       )}
 
       {settingsQ.isLoading && <AdminDataGate state="loading" />}
-      {settingsQ.isError && <AdminDataGate state="error" onRetry={() => settingsQ.refetch()} />}
+      {settingsQ.isError && (
+        <AdminDataGate state="error" onRetry={() => settingsQ.refetch()} error={settingsQ.error} />
+      )}
       {form && (
         <form
           onSubmit={(e) => void save(e)}
@@ -357,7 +359,9 @@ function EmailsPage() {
         </Button>
       </div>
       {log.isLoading && <AdminDataGate state="loading" />}
-      {log.isError && <AdminDataGate state="error" onRetry={() => log.refetch()} />}
+      {log.isError && (
+        <AdminDataGate state="error" onRetry={() => log.refetch()} error={log.error} />
+      )}
       {log.isSuccess && log.data.length === 0 && (
         <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           {o("noEmails")}

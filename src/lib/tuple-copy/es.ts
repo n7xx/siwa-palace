@@ -724,6 +724,11 @@ export const dashboardData = {
     "Acceso de solo lectura: puedes ver este panel, pero tu rol Lector no puede cambiar nada. Pide a un administrador acceso de Personal si necesitas editar.",
   backToOverview: "Volver al resumen",
   loadError: "No se pudieron cargar los datos. Inténtalo de nuevo.",
+  loadErrorPermission: "No tienes permiso para cargar estos datos. Pide acceso a un administrador.",
+  loadErrorSession: "Tu sesión ha terminado. Inicia sesión de nuevo para continuar.",
+  loadErrorConflict: "Estos datos cambiaron durante la carga. Actualiza la página.",
+  loadErrorConnection:
+    "Se perdió la conexión con el servidor del hotel. Revisa tu conexión e inténtalo de nuevo.",
   upload: "Subir foto",
   uploading: "Subiendo…",
   signOut: "Cerrar sesión",

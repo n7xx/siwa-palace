@@ -3,7 +3,7 @@ import type { ApiRole } from "@/lib/api/contracts-core";
 /**
  * Dashboard page access by role. Viewer and staff share the operational
  * read surface; viewer differs only in that every write is refused.
- * Administration pages (rates, rooms, gallery, settings, users, emails,
+ * Administration pages (rates, rooms, gallery, settings, emails,
  * integrations, audit) are admin-only: hidden from staff/viewer nav and
  * answered with a specific forbidden page on a direct link, never a
  * blank or silently empty screen. The backend enforces the same split
@@ -17,6 +17,11 @@ export const DASHBOARD_READ_PATHS = [
   "/admin/payments",
   "/admin/messages",
   "/admin/support",
+  // Split surface (#58): staff/viewer see team profiles and staff edits
+  // their own; invitations, roles and deletion stay admin-only inside
+  // the page and on the backend, and the nav label says "Team profiles"
+  // for non-admins instead of "Users & permissions".
+  "/admin/users",
 ] as const;
 
 export const ADMIN_ONLY_PATHS = [
@@ -24,7 +29,6 @@ export const ADMIN_ONLY_PATHS = [
   "/admin/rooms",
   "/admin/gallery",
   "/admin/settings",
-  "/admin/users",
   "/admin/emails",
   "/admin/integrations",
   "/admin/audit",
