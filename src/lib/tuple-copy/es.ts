@@ -660,7 +660,8 @@ export const dashboardData = {
   emailVerified: "Correo verificado",
   emailNotVerified: "Correo no verificado",
   adminPermissions: "Panel completo, usuarios, roles, contenido, tarifas, pagos y ajustes",
-  staffPermissions: "Reservas, depósitos, inventario, pagos, mensajes y perfil propio",
+  staffPermissions:
+    "Reservas, depósitos, inventario, pagos, mensajes y perfil propio, sin tarifas, ajustes ni usuarios",
   viewerPermissions: "Solo lectura: reservas, depósitos, inventario, pagos, mensajes y soporte",
   saveProfile: "Guardar perfil",
   profileSaved: "Perfil guardado.",
@@ -1104,9 +1105,11 @@ export const guestData = {
   passwordHint12: "Al menos 12 caracteres",
   emailOrUsername: "Correo o nombre de usuario",
   currentPassword: "Contraseña actual",
-  changePasswordTitle: "Elige tu contraseña",
+  changePasswordTitle: "Tu contraseña es temporal, elige una nueva",
   changePasswordHint:
     "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar.",
+  changePasswordRequirements:
+    "Al menos 12 caracteres, diferente de la contraseña temporal y escrita igual dos veces.",
   showPassword: "Mostrar contraseña",
   hidePassword: "Ocultar contraseña",
   forgot: "¿Olvidaste tu contraseña?",

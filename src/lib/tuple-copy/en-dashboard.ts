@@ -231,7 +231,8 @@ export const dashboardData = {
   emailVerified: "Email verified",
   emailNotVerified: "Email not verified",
   adminPermissions: "Full dashboard, users, roles, content, rates, payments and settings",
-  staffPermissions: "Reservations, deposits, inventory, payments, messages and own profile",
+  staffPermissions:
+    "Reservations, deposits, inventory, payments, messages and own profile, no rates, settings or users",
   viewerPermissions: "Read-only: reservations, deposits, inventory, payments, messages and support",
   saveProfile: "Save profile",
   profileSaved: "Profile saved.",

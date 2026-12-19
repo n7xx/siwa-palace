@@ -567,6 +567,19 @@ function UsersPage() {
     }
   };
 
+  const roleDescriptions = (id: string, selected: Role) => (
+    <span id={id} className="mt-2 block space-y-1 text-xs leading-relaxed text-muted-foreground">
+      {(["viewer", "staff", "admin"] as const).map((value) => (
+        <span
+          key={value}
+          className={`block ${selected === value ? "font-medium text-foreground" : ""}`}
+        >
+          {dc(value)}: {dc(`${value}Permissions`)}
+        </span>
+      ))}
+    </span>
+  );
+
   const data = q.data;
   const team = data?.teamProfiles ?? [];
   const guests = data
@@ -641,12 +654,14 @@ function UsersPage() {
             <select
               value={createRole}
               onChange={(e) => setCreateRole(e.target.value as Role)}
+              aria-describedby="create-role-descriptions"
               className={inputCls + " mt-1"}
             >
               <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
+            {roleDescriptions("create-role-descriptions", createRole)}
           </label>
           <label className="text-sm">
             {dc("temporaryPassword")}
@@ -730,7 +745,7 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={invite}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_160px_auto] sm:items-end"
+          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start"
         >
           <label className="text-sm">
             {dc("invite")}
@@ -753,14 +768,16 @@ function UsersPage() {
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as Role)}
+              aria-describedby="invite-role-descriptions"
               className={inputCls + " mt-1"}
             >
               <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
+            {roleDescriptions("invite-role-descriptions", newRole)}
           </label>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} className="sm:mt-6">
             <UserPlus />
             {dc("invite")}
           </Button>

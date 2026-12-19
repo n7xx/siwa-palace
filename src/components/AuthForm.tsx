@@ -327,7 +327,7 @@ export function AuthForm({
               required
             />
             <p id="auth-new-password-hint" className="mt-2 text-xs text-muted-foreground">
-              {ac("passwordHint12")}
+              {ac("changePasswordRequirements")}
             </p>
           </div>
           <div>

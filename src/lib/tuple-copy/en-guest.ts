@@ -15,9 +15,11 @@ export const guestData = {
   passwordHint12: "At least 12 characters",
   emailOrUsername: "Email or username",
   currentPassword: "Current password",
-  changePasswordTitle: "Choose your own password",
+  changePasswordTitle: "Your password is temporary, choose a new one",
   changePasswordHint:
     "An admin created this account with a temporary password for your first sign-in. Enter that temporary password, choose your own new password, and the temporary one will stop working.",
+  changePasswordRequirements:
+    "At least 12 characters, different from the temporary password, and entered the same way twice.",
   showPassword: "Show password",
   hidePassword: "Hide password",
   forgot: "Forgot your password?",
