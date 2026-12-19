@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCaptchaConfig } from "@/lib/backend/captcha.functions";
 import { independentApiEnabled } from "@/lib/api/config";
@@ -64,33 +64,55 @@ export function Captcha({
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let id: string | undefined;
     let cancelled = false;
     cb.current("");
+    setFailed(false);
     loadScript()
       .then(() => {
         if (cancelled || !ref.current || !window.turnstile) return;
         id = window.turnstile.render(ref.current, {
           sitekey: siteKey,
           action,
+          size: "flexible",
+          appearance: "always",
           callback: (t: string) => cb.current(t),
           "expired-callback": () => cb.current(""),
-          "error-callback": () => cb.current(""),
+          "error-callback": () => {
+            cb.current("");
+            setFailed(true);
+          },
         });
       })
-      .catch(() => cb.current(""));
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+        cb.current("");
+      });
     return () => {
       cancelled = true;
       if (id && window.turnstile) window.turnstile.remove(id);
     };
   }, [siteKey, action, resetKey]);
   return (
-    <div role="group" aria-labelledby={labelId}>
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      className="w-full max-w-full overflow-hidden rounded-xl border border-border bg-muted/30 p-3"
+    >
       <p id={labelId} className="mb-2 text-sm font-medium">
         {rc("captchaLabel")}
       </p>
-      <div ref={ref} className="min-h-[65px]" />
+      <div
+        ref={ref}
+        className="min-h-[65px] w-full max-w-full overflow-hidden [&_iframe]:max-w-full"
+      />
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {rc("captcha_unavailable")}
+        </p>
+      )}
     </div>
   );
 }

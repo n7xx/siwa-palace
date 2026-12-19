@@ -9,6 +9,7 @@ import {
 import { bookingCount, formatMinor } from "@/lib/booking/copy";
 import { loadBookingCopy } from "@/lib/booking/copy-loader";
 import { validateBookSearch } from "@/routes/book";
+import { validateCheckoutSearch } from "@/routes/book.checkout";
 import type { L7 } from "@/lib/booking/types";
 
 const name = (en: string, ar = ""): L7 =>
@@ -71,6 +72,17 @@ describe("Instinct batch 1: booking search and pricing", () => {
       checkIn: "2027-01-10",
       checkOut: "2027-01-09",
     });
+    expect(
+      validateCheckoutSearch({
+        categoryId: "double",
+        ratePlanId: "flex",
+        checkIn: "2026-02-31",
+        checkOut: "2027-01-09",
+        adults: 999,
+        children: -1,
+        rooms: 99,
+      }),
+    ).toEqual({ categoryId: "double", ratePlanId: "flex", checkOut: "2027-01-09" });
   });
 
   it("#12/#14/#15/#16/#44/#62 search page structure guards", () => {

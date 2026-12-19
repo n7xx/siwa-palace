@@ -38,6 +38,7 @@ import {
 } from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
 import { DiscountBadge } from "@/components/DiscountBadge";
+import { validateBookSearch } from "./book";
 
 interface CheckoutSearch {
   categoryId?: string;
@@ -49,18 +50,30 @@ interface CheckoutSearch {
   rooms?: number;
 }
 
+/**
+ * Checkout links use exactly the booking-link rules: real calendar dates
+ * and bounded guest/room counts. Past or inverted ranges stay visible to
+ * the quote guard below so the page can explain the date problem instead
+ * of silently substituting another stay; the backend repeats the check.
+ */
+export function validateCheckoutSearch(s: Record<string, unknown>): CheckoutSearch {
+  const stay = validateBookSearch(s);
+  const out: CheckoutSearch = {
+    ...(stay.checkIn ? { checkIn: stay.checkIn } : {}),
+    ...(stay.checkOut ? { checkOut: stay.checkOut } : {}),
+    ...(stay.adults !== undefined ? { adults: stay.adults } : {}),
+    ...(stay.children !== undefined ? { children: stay.children } : {}),
+    ...(stay.rooms !== undefined ? { rooms: stay.rooms } : {}),
+  };
+  if (typeof s["categoryId"] === "string" && s["categoryId"].length <= 128)
+    out.categoryId = s["categoryId"];
+  if (typeof s["ratePlanId"] === "string" && s["ratePlanId"].length <= 128)
+    out.ratePlanId = s["ratePlanId"];
+  return out;
+}
+
 export const Route = createFileRoute("/book/checkout")({
-  validateSearch: (s: Record<string, unknown>): CheckoutSearch => {
-    const out: CheckoutSearch = {};
-    if (typeof s["categoryId"] === "string") out.categoryId = s["categoryId"];
-    if (typeof s["ratePlanId"] === "string") out.ratePlanId = s["ratePlanId"];
-    if (typeof s["checkIn"] === "string") out.checkIn = s["checkIn"];
-    if (typeof s["checkOut"] === "string") out.checkOut = s["checkOut"];
-    if (typeof s["adults"] === "number") out.adults = s["adults"];
-    if (typeof s["children"] === "number") out.children = s["children"];
-    if (typeof s["rooms"] === "number") out.rooms = s["rooms"];
-    return out;
-  },
+  validateSearch: validateCheckoutSearch,
   head: () => ({
     meta: [
       ...brandImageMetadata(),
@@ -215,7 +228,11 @@ function CheckoutPage() {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.results.none")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {q.error === "invalid_dates" || q.error === "past_dates"
+              ? bc("bk.search.errDates")
+              : bc("bk.results.none")}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
@@ -575,6 +592,8 @@ function CheckoutPage() {
                   <label htmlFor="g-website">Website</label>
                   <input
                     id="g-website"
+                    name="website"
+                    type="text"
                     tabIndex={-1}
                     autoComplete="off"
                     value={honeypot}
