@@ -219,7 +219,11 @@ function SupportInboxPage() {
 
       {listQuery.isLoading && <AdminDataGate state="loading" />}
       {listQuery.isError && (
-        <AdminDataGate state="error" onRetry={() => void listQuery.refetch()} />
+        <AdminDataGate
+          state="error"
+          onRetry={() => void listQuery.refetch()}
+          error={listQuery.error}
+        />
       )}
       {listQuery.isSuccess && conversations.length === 0 && (
         <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
@@ -312,7 +316,11 @@ function SupportInboxPage() {
             ) : threadQuery.isLoading ? (
               <AdminDataGate state="loading" />
             ) : threadQuery.isError || !thread?.conversation ? (
-              <AdminDataGate state="error" onRetry={() => void threadQuery.refetch()} />
+              <AdminDataGate
+                state="error"
+                onRetry={() => void threadQuery.refetch()}
+                error={threadQuery.error}
+              />
             ) : (
               <>
                 <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-3">

@@ -51,10 +51,10 @@ describe("viewer role derivation", () => {
   });
 });
 
-describe("staff forbidden pages and hidden Users", () => {
-  it("hides Users and other admin pages from staff and viewer nav", () => {
+describe("staff forbidden pages and split Users surface", () => {
+  it("shows team profiles but hides admin pages from staff and viewer nav", () => {
     for (const roles of [["staff"], ["viewer"]] as const) {
-      expect(canSeeAdminNavItem("/admin/users", roles)).toBe(false);
+      expect(canSeeAdminNavItem("/admin/users", roles)).toBe(true);
       expect(canSeeAdminNavItem("/admin/rates", roles)).toBe(false);
       expect(canSeeAdminNavItem("/admin/audit", roles)).toBe(false);
       expect(canSeeAdminNavItem("/admin/reservations", roles)).toBe(true);
@@ -65,8 +65,8 @@ describe("staff forbidden pages and hidden Users", () => {
   });
 
   it("answers direct links to admin pages with forbidden, not allowed", () => {
-    expect(adminPageAccess("/admin/users", ["staff"])).toBe("forbidden");
-    expect(adminPageAccess("/admin/users/", ["viewer"])).toBe("forbidden");
+    expect(adminPageAccess("/admin/users", ["staff"])).toBe("allowed");
+    expect(adminPageAccess("/admin/users/", ["viewer"])).toBe("allowed");
     expect(adminPageAccess("/admin/settings", ["viewer"])).toBe("forbidden");
     expect(adminPageAccess("/admin", ["viewer"])).toBe("allowed");
     expect(adminPageAccess("/admin/users", ["admin"])).toBe("allowed");

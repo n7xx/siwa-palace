@@ -692,6 +692,13 @@ export const dashboardData = {
     "Accès en lecture seule : vous pouvez consulter ce tableau de bord, mais votre rôle Lecteur ne peut rien modifier. Demandez un accès Équipe à un administrateur si nécessaire.",
   backToOverview: "Retour à l’aperçu",
   loadError: "Impossible de charger les données. Réessayez.",
+  loadErrorPermission:
+    "Vous n’avez pas la permission de charger ces données. Demandez l’accès à un administrateur.",
+  loadErrorSession: "Votre session est terminée. Reconnectez-vous pour continuer.",
+  loadErrorConflict:
+    "Ces données ont changé pendant le chargement. Actualisez la page pour voir la dernière version.",
+  loadErrorConnection:
+    "La connexion au serveur de l’hôtel a été perdue. Vérifiez votre connexion et réessayez.",
   upload: "Téléverser une photo",
   uploading: "Téléversement…",
   signOut: "Se déconnecter",

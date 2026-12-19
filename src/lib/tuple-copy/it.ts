@@ -686,6 +686,12 @@ export const dashboardData = {
     "Accesso in sola lettura: puoi vedere questa dashboard, ma il ruolo Visualizzatore non può modificare nulla. Chiedi a un amministratore l’accesso Staff se ti serve modificare.",
   backToOverview: "Torna alla panoramica",
   loadError: "Impossibile caricare i dati. Riprova.",
+  loadErrorPermission:
+    "Non hai il permesso di caricare questi dati. Chiedi accesso a un amministratore.",
+  loadErrorSession: "La sessione è terminata. Accedi di nuovo per continuare.",
+  loadErrorConflict: "Questi dati sono cambiati durante il caricamento. Aggiorna la pagina.",
+  loadErrorConnection:
+    "La connessione al server dell’hotel è stata interrotta. Controlla la connessione e riprova.",
   upload: "Carica foto",
   uploading: "Caricamento…",
   signOut: "Esci",

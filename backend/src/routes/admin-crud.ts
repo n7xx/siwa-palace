@@ -1964,11 +1964,13 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     };
   });
 
-  // Every team profile, admin-only: the Users section is hidden from
-  // staff and viewer accounts, so the directory behind it is too. Staff
-  // may still edit their own profile through the PATCH below.
+  // Team directory for every dashboard role (#58 split): staff/viewer
+  // see profiles, staff edits their own through the PATCH below, and
+  // user administration (invitations, roles, deletion) stays admin-only
+  // on its own endpoints. Sign-in methods and credential state are
+  // redacted for non-admins except on their own row.
   app.get("/api/admin/team-profiles", async (req, reply) => {
-    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
@@ -1979,16 +1981,19 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         LIMIT 500`,
     );
     return {
-      items: rows.rows.map((row) => ({
-        ...row,
-        // A pending forced password change is the account owner's and
-        // admins' business, not the whole team's.
-        must_change_password:
-          identity.roles.includes("admin") || row.id === identity.userId
-            ? row.must_change_password
-            : false,
-        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
-      })),
+      items: rows.rows.map((row) => {
+        const privileged = identity.roles.includes("admin") || row.id === identity.userId;
+        return {
+          ...row,
+          providers: privileged ? row.providers : [],
+          credential_kind: privileged ? row.credential_kind : null,
+          email_verified: privileged ? row.email_verified : false,
+          // A pending forced password change is the account owner's and
+          // admins' business, not the whole team's.
+          must_change_password: privileged ? row.must_change_password : false,
+          avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
+        };
+      }),
     };
   });
 

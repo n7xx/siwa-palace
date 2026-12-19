@@ -690,6 +690,12 @@ export const dashboardData = {
     "Nur-Lese-Zugriff: Sie können dieses Dashboard ansehen, aber Ihre Betrachter-Rolle kann nichts ändern. Bitten Sie einen Administrator um Mitarbeiterzugriff, wenn Sie Änderungen brauchen.",
   backToOverview: "Zurück zur Übersicht",
   loadError: "Hoteldaten konnten nicht geladen werden. Bitte erneut versuchen.",
+  loadErrorPermission:
+    "Sie haben keine Berechtigung, diese Daten zu laden. Bitten Sie einen Admin um Zugriff.",
+  loadErrorSession: "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+  loadErrorConflict: "Diese Daten haben sich beim Laden geändert. Aktualisieren Sie die Seite.",
+  loadErrorConnection:
+    "Die Verbindung zum Hotelserver wurde unterbrochen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   upload: "Foto hochladen",
   uploading: "Wird hochgeladen…",
   signOut: "Abmelden",

@@ -30,6 +30,7 @@ import {
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { adminPageAccess, canSeeAdminNavItem } from "@/lib/admin-access";
+import { loadErrorMessage } from "@/lib/load-errors";
 import type { ApiRole } from "@/lib/api/contracts-core";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useBooking } from "@/lib/booking/db";
@@ -310,6 +311,9 @@ function AdminShell({
           : key.startsWith("dash.")
             ? dc(key.slice(5) as "users")
             : t(key);
+  // #58 split: non-admins get team profiles, not user administration.
+  const navLabel = (n: (typeof NAV)[number]) =>
+    n.to === "/admin/users" && !isAdmin ? dc("teamProfiles") : label(n.key);
   const nav = NAV.filter((n) => canSeeAdminNavItem(n.to, roles));
   const active =
     NAV.find(
@@ -331,12 +335,17 @@ function AdminShell({
     pathname,
   );
   const gateLoading = (needsBooking && !booking.ready) || (needsStore && !store.ready);
-  const gateError =
+  const gateError = Boolean(
     (needsBooking && booking.error && !booking.loaded) ||
-    (needsStore && store.error && !store.loaded);
-  const staleError =
+      (needsStore && store.error && !store.loaded),
+  );
+  const staleError = Boolean(
     (needsBooking && booking.error && booking.loaded) ||
-    (needsStore && store.error && store.loaded);
+      (needsStore && store.error && store.loaded),
+  );
+  // The exact failure behind the gate/banner, so its message names the
+  // cause (permission, conflict, connection) instead of one generic line.
+  const loadFailure = (needsBooking && booking.error) || (needsStore && store.error) || null;
   const retryLoad = async () => {
     if (retrying) return;
     setRetrying(true);
@@ -393,16 +402,16 @@ function AdminShell({
                       to={n.to}
                       {...("hash" in n ? { hash: n.hash } : {})}
                       activeOptions={{ exact: true, includeHash: true }}
-                      title={label(n.key)}
+                      title={navLabel(n)}
                       aria-label={
                         notificationCounts[n.to]
-                          ? `${label(n.key)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
-                          : label(n.key)
+                          ? `${navLabel(n)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
+                          : navLabel(n)
                       }
                       className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed ? "justify-center" : ""}`}
                     >
                       <n.icon size={18} className="shrink-0" />
-                      {!collapsed && <span className="truncate">{label(n.key)}</span>}
+                      {!collapsed && <span className="truncate">{navLabel(n)}</span>}
                       <NavBadge count={notificationCounts[n.to] ?? 0} collapsed={collapsed} />
                     </Link>
                   ))}
@@ -469,7 +478,7 @@ function AdminShell({
                 {ui("Siwa Palace")} / {dc("workspace")}
               </p>
               <p className="truncate text-sm font-semibold">
-                {active ? label(active.key) : t("admin.title")}
+                {active ? navLabel(active) : t("admin.title")}
               </p>
             </div>
           </div>
@@ -514,13 +523,13 @@ function AdminShell({
               activeOptions={{ exact: true, includeHash: true }}
               aria-label={
                 notificationCounts[n.to]
-                  ? `${label(n.key)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
-                  : label(n.key)
+                  ? `${navLabel(n)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
+                  : navLabel(n)
               }
               className="relative flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
             >
               <n.icon size={16} />
-              {label(n.key)}
+              {navLabel(n)}
               <NavBadge count={notificationCounts[n.to] ?? 0} />
             </Link>
           ))}
@@ -530,7 +539,7 @@ function AdminShell({
             role="alert"
             className="flex flex-wrap items-center gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:px-8"
           >
-            {dc("loadError")}
+            {loadErrorMessage(lang, loadFailure)}
             <Button
               variant="ghost"
               size="sm"
@@ -563,7 +572,7 @@ function AdminShell({
                 <h1 className="mt-4 font-display text-3xl">{dc("forbiddenTitle")}</h1>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                   {dc("forbiddenHint")
-                    .replace("{page}", active ? label(active.key) : dc("workspace"))
+                    .replace("{page}", active ? navLabel(active) : dc("workspace"))
                     .replace("{role}", dc(isAdmin ? "admin" : isViewer ? "viewer" : "staff"))}
                 </p>
                 <div className="mt-6 flex justify-center gap-3">
@@ -579,7 +588,7 @@ function AdminShell({
           ) : gateLoading ? (
             <AdminDataGate state="loading" />
           ) : gateError ? (
-            <AdminDataGate state="error" onRetry={retryLoad} />
+            <AdminDataGate state="error" onRetry={retryLoad} error={loadFailure} />
           ) : (
             <Outlet />
           )}

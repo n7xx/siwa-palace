@@ -25,7 +25,7 @@ interface StoreCtx {
   ready: boolean;
   /** True once a read has succeeded; false + error means nothing to show yet. */
   loaded: boolean;
-  error: string | null;
+  error: unknown;
   refresh: () => Promise<void>;
 }
 
@@ -49,7 +49,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<StoreData>(empty);
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const latest = useRef(data);
   latest.current = data;
 
@@ -74,7 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setError(null);
     } catch (e) {
       console.error("Website content unavailable", e);
-      setError(e instanceof Error ? e.message : "unavailable");
+      setError(e);
     } finally {
       setReady(true);
     }

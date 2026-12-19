@@ -256,6 +256,11 @@ export const dashboardData = {
     "Read-only access: you can view this dashboard, but your Viewer role cannot change anything. Ask an admin if you need Staff access.",
   backToOverview: "Back to overview",
   loadError: "The hotel data could not be loaded. Check the connection and try again.",
+  loadErrorPermission: "You do not have permission to load this data. Ask an admin for access.",
+  loadErrorSession: "Your session has ended. Sign in again to continue.",
+  loadErrorConflict: "This data changed while loading. Refresh the page to see the latest version.",
+  loadErrorConnection:
+    "The connection to the hotel server was lost. Check your connection and try again.",
   upload: "Upload photo",
   uploading: "Uploading…",
   signOut: "Sign out",

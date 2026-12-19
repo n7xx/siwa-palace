@@ -36,6 +36,7 @@ import {
   YAxis,
 } from "recharts";
 import { useI18n, pickAdminName } from "@/lib/i18n";
+import { loadErrorMessage } from "@/lib/load-errors";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
 import {
@@ -339,7 +340,7 @@ function AdminOverview() {
           {newMessagesQuery.isError ? (
             <div className="px-3 py-6 text-center">
               <p className="text-sm text-muted-foreground" role="alert">
-                {dc("loadError")}
+                {loadErrorMessage(lang, newMessagesQuery.error)}
               </p>
               <Button
                 variant="outline"
