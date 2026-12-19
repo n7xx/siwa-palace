@@ -67,7 +67,7 @@ describe("Instinct batch 1: booking search and pricing", () => {
   it("#8 booking link rejects impossible dates and out-of-range counts", () => {
     expect(
       validateBookSearch({ checkIn: "2026-02-31", checkOut: "2026-03-01", adults: 999 }),
-    ).toEqual({ checkOut: "2026-03-01" });
+    ).toEqual({ checkOut: "2026-03-01", invalidLink: "dates" });
     expect(validateBookSearch({ checkIn: "2027-01-10", checkOut: "2027-01-09" })).toEqual({
       checkIn: "2027-01-10",
       checkOut: "2027-01-09",

@@ -18,7 +18,7 @@ describe("U15A blockers", () => {
         children: -1,
         rooms: 0,
       }),
-    ).toEqual({ checkIn: "2027-01-10" });
+    ).toEqual({ checkIn: "2027-01-10", invalidLink: "dates" });
     expect(validateBookSearch({ adults: 2, children: 1, rooms: 1 })).toMatchObject({
       adults: 2,
       children: 1,
