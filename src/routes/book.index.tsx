@@ -35,6 +35,7 @@ import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { useCopy } from "@/lib/site-copy";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { BOOKING_LINK_LIMITS } from "./book";
 import {
   Users,
   Minus,
@@ -187,7 +188,8 @@ function BookPage() {
   // is server-rendered (LCP) instead of appearing after the client
   // availability fetch; the suggested-stay effect below still moves
   // the dates to the nearest sellable stay once data arrives.
-  const [f, setF] = useState(() => {
+  const [invalidLink, setInvalidLink] = useState(s.invalidLink);
+  const [f, setForm] = useState(() => {
     const checkIn = s.checkIn ?? todayISO();
     return {
       checkIn,
@@ -197,6 +199,10 @@ function BookPage() {
       rooms: s.rooms ?? 1,
     };
   });
+  const setF: typeof setForm = (value) => {
+    setInvalidLink(undefined);
+    setForm(value);
+  };
   const [errors, setErrors] = useState<string[]>([]);
   const [datesError, setDatesError] = useState(false);
   const [searched, setSearched] = useState(true);
@@ -213,7 +219,7 @@ function BookPage() {
 
   useEffect(() => {
     if (!suggestedStay) return;
-    setF((previous) => ({
+    setForm((previous) => ({
       ...previous,
       checkIn: suggestedStay.checkIn,
       checkOut: suggestedStay.checkOut,
@@ -221,37 +227,33 @@ function BookPage() {
     setSearched(true);
   }, [suggestedStay]);
 
-  const valid =
+  const requestedNights = nightsBetween(f.checkIn, f.checkOut);
+  const datesValid =
     f.checkIn >= todayISO() &&
     f.checkOut > f.checkIn &&
+    requestedNights <= BOOKING_LINK_LIMITS.nights;
+  const guestsValid =
     f.adults >= 1 &&
-    f.adults <= 30 &&
+    f.adults <= BOOKING_LINK_LIMITS.adults &&
     f.children >= 0 &&
-    f.children <= 10 &&
-    f.adults + f.children <= 30 &&
+    f.children <= BOOKING_LINK_LIMITS.children &&
+    f.adults + f.children <= BOOKING_LINK_LIMITS.guests &&
     f.rooms >= 1 &&
-    f.rooms <= 10;
+    f.rooms <= BOOKING_LINK_LIMITS.rooms;
+  const valid = !invalidLink && datesValid && guestsValid;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const errs: string[] = [];
-    const badDates = !(f.checkIn >= todayISO() && f.checkOut > f.checkIn);
+    const badDates = !datesValid;
     if (badDates) errs.push(bc("bk.search.errDates"));
-    if (
-      f.adults < 1 ||
-      f.adults > 30 ||
-      f.children < 0 ||
-      f.children > 10 ||
-      f.adults + f.children > 30 ||
-      f.rooms < 1 ||
-      f.rooms > 10
-    )
-      errs.push(bc("bk.search.errGuests"));
+    if (!guestsValid) errs.push(bc("bk.search.errGuests"));
     setErrors(errs);
     setDatesError(badDates);
     if (badDates) document.getElementById("b-in")?.focus();
     else if (errs.length > 0) document.getElementById("b-guests")?.focus();
     if (errs.length === 0) {
+      setInvalidLink(undefined);
       setSearched(true);
       navigate({
         to: "/book",
@@ -412,21 +414,21 @@ function BookPage() {
                     label={bc("bk.search.adults")}
                     value={f.adults}
                     min={1}
-                    max={30}
+                    max={BOOKING_LINK_LIMITS.adults}
                     onChange={(adults) => setF((p) => ({ ...p, adults }))}
                   />
                   <GuestStepper
                     label={bc("bk.search.children")}
                     value={f.children}
                     min={0}
-                    max={10}
+                    max={BOOKING_LINK_LIMITS.children}
                     onChange={(children) => setF((p) => ({ ...p, children }))}
                   />
                   <GuestStepper
                     label={bc("bk.search.rooms")}
                     value={f.rooms}
                     min={1}
-                    max={10}
+                    max={BOOKING_LINK_LIMITS.rooms}
                     onChange={(rooms) => setF((p) => ({ ...p, rooms }))}
                   />
                   <Button
@@ -469,7 +471,13 @@ function BookPage() {
             role="alert"
             className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
           >
-            <p className="font-medium text-destructive">{bc("bk.search.errDates")}</p>
+            <p className="font-medium text-destructive">
+              {bc(
+                invalidLink === "guests" || (datesValid && !guestsValid)
+                  ? "bk.search.errGuests"
+                  : "bk.search.errDates",
+              )}
+            </p>
             <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
           </div>
         )}

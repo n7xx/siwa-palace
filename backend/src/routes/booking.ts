@@ -58,16 +58,40 @@ const RATE_LIMITS = {
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const staySchema = z
+// Public booking links and API calls share one limit set with the website:
+// 30 adults, 10 children, 30 guests in total, 10 rooms. Staff manual
+// bookings keep their wider operational limits below.
+const publicStayFields = {
+  categoryId: z.string().min(1).max(120),
+  ratePlanId: z.string().min(1).max(120),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  rooms: z.number().int().min(1).max(10),
+  adults: z.number().int().min(1).max(30),
+  children: z.number().int().min(0).max(10),
+  paymentChoice: z.enum(["deposit", "full"]).optional(),
+};
+
+function refinePublicGuestTotal(
+  value: { adults: number; children: number },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.adults + value.children > 30) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["children"],
+      message: "adults and children must total 30 or fewer",
+    });
+  }
+}
+
+const publicStaySchema = z.object(publicStayFields).strict().superRefine(refinePublicGuestTotal);
+
+const staffStaySchema = z
   .object({
-    categoryId: z.string().min(1).max(120),
-    ratePlanId: z.string().min(1).max(120),
-    checkIn: isoDate,
-    checkOut: isoDate,
-    rooms: z.number().int().min(1).max(10),
+    ...publicStayFields,
     adults: z.number().int().min(1).max(60),
     children: z.number().int().min(0).max(60),
-    paymentChoice: z.enum(["deposit", "full"]).optional(),
   })
   .strict();
 
@@ -91,17 +115,20 @@ const guestSchema = z
   })
   .strict();
 
-const holdSchema = staySchema
-  .extend({
+const holdSchema = z
+  .object({
+    ...publicStayFields,
     clientRequestId: z.string().uuid(),
     guestEmail: z.string().trim().toLowerCase().email().max(254),
     captchaToken: z.string().min(1).max(4096).optional(),
     website: z.string().max(0).optional().default(""),
   })
-  .strict();
+  .strict()
+  .superRefine(refinePublicGuestTotal);
 
-const publicReservationSchema = staySchema
-  .extend({
+const publicReservationSchema = z
+  .object({
+    ...publicStayFields,
     clientRequestId: z.string().uuid(),
     guest: guestSchema,
     language: z.string().trim().max(12).default("en"),
@@ -110,7 +137,8 @@ const publicReservationSchema = staySchema
     captchaToken: z.string().min(1).max(4096).optional(),
     website: z.string().max(0).optional().default(""),
   })
-  .strict();
+  .strict()
+  .superRefine(refinePublicGuestTotal);
 
 const staffGuestSchema = guestSchema
   .extend({
@@ -118,7 +146,7 @@ const staffGuestSchema = guestSchema
   })
   .strict();
 
-const staffReservationSchema = staySchema
+const staffReservationSchema = staffStaySchema
   .extend({
     clientRequestId: z.string().uuid(),
     guest: staffGuestSchema,
@@ -319,7 +347,7 @@ async function consumeCaptcha(
 export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Server quote + sellable count for one stay. No guest data, no writes.
   app.post("/api/public/quote", async (req, reply) => {
-    const parsed = staySchema.safeParse(req.body);
+    const parsed = publicStaySchema.safeParse(req.body);
     if (!parsed.success) return denyValidation(reply, 400, "invalid_quote_request", parsed.error);
     try {
       const stay: StayInput = parsed.data;

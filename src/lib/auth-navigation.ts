@@ -35,9 +35,14 @@ export function journeyStep(path: string): 1 | 2 | 3 | 4 {
   if (path === "/book/checkout") return 2;
   return 1;
 }
-/** Where to land after sign-in: admins and staff always open the dashboard; guests return to where they were. */
+/**
+ * Where to land after sign-in. An explicit destination always wins,
+ * including a checkout an admin/staff member came from. Only generic
+ * defaults send staff to the dashboard; the dashboard itself remains an
+ * explicit navigation entry for staff.
+ */
 export function postSignInPath(target: unknown, isStaff: boolean): string {
   const path = safeReturnPath(target);
   if (!isStaff) return path;
-  return path === "/admin" || path.startsWith("/admin/") ? path : "/admin";
+  return path === "/" || path === "/account" ? "/admin" : path;
 }

@@ -19,7 +19,7 @@ import {
   isPublicBookableCategory,
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
-import { validateBookSearch } from "./book";
+import { BOOKING_LINK_LIMITS, validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { Button } from "@/components/ui/button";
 import { DiscountBadge } from "@/components/DiscountBadge";
@@ -69,11 +69,25 @@ function RatePage() {
   const children = s.children ?? 0;
   const rooms = s.rooms ?? 1;
 
-  if (!cat || !checkIn || !checkOut || checkOut <= checkIn || checkIn < todayISO()) {
+  const requestedNights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
+  const guestsInvalid =
+    s.invalidLink === "guests" || adults + children > BOOKING_LINK_LIMITS.guests;
+  if (
+    !cat ||
+    !checkIn ||
+    !checkOut ||
+    s.invalidLink ||
+    checkOut <= checkIn ||
+    checkIn < todayISO() ||
+    requestedNights > BOOKING_LINK_LIMITS.nights ||
+    guestsInvalid
+  ) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {bc(guestsInvalid ? "bk.search.errGuests" : "bk.search.errDates")}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"

@@ -7,6 +7,11 @@ describe("post sign-in destination", () => {
     expect(postSignInPath("/", true)).toBe("/admin");
     expect(postSignInPath(undefined, true)).toBe("/admin");
   });
+  it("respects an explicit checkout destination for admins and staff", () => {
+    const checkout = "/book/checkout?categoryId=double&checkIn=2027-01-10&checkOut=2027-01-12";
+    expect(postSignInPath(checkout, true)).toBe(checkout);
+    expect(postSignInPath("/book?checkIn=2027-01-10", true)).toBe("/book?checkIn=2027-01-10");
+  });
   it("keeps a requested dashboard page for staff", () => {
     expect(postSignInPath("/admin/reservations", true)).toBe("/admin/reservations");
   });

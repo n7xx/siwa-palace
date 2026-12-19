@@ -38,29 +38,10 @@ import {
 } from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
 import { DiscountBadge } from "@/components/DiscountBadge";
-
-interface CheckoutSearch {
-  categoryId?: string;
-  ratePlanId?: string;
-  checkIn?: string;
-  checkOut?: string;
-  adults?: number;
-  children?: number;
-  rooms?: number;
-}
+import { validateCheckoutSearch } from "./book";
 
 export const Route = createFileRoute("/book/checkout")({
-  validateSearch: (s: Record<string, unknown>): CheckoutSearch => {
-    const out: CheckoutSearch = {};
-    if (typeof s["categoryId"] === "string") out.categoryId = s["categoryId"];
-    if (typeof s["ratePlanId"] === "string") out.ratePlanId = s["ratePlanId"];
-    if (typeof s["checkIn"] === "string") out.checkIn = s["checkIn"];
-    if (typeof s["checkOut"] === "string") out.checkOut = s["checkOut"];
-    if (typeof s["adults"] === "number") out.adults = s["adults"];
-    if (typeof s["children"] === "number") out.children = s["children"];
-    if (typeof s["rooms"] === "number") out.rooms = s["rooms"];
-    return out;
-  },
+  validateSearch: validateCheckoutSearch,
   head: () => ({
     meta: [
       ...brandImageMetadata(),
@@ -180,11 +161,13 @@ function CheckoutPage() {
         </p>
       </PageShell>
     );
-  if (!cat || !plan || !checkIn || !checkOut) {
+  if (!cat || !plan || !checkIn || !checkOut || s.invalidLink) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {bc(s.invalidLink === "guests" ? "bk.search.errGuests" : "bk.search.errDates")}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
@@ -215,7 +198,15 @@ function CheckoutPage() {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.results.none")}</p>
+          <p role="alert" className="text-muted-foreground">
+            {bc(
+              q.error === "invalid_dates" || q.error === "past_dates"
+                ? "bk.search.errDates"
+                : q.error === "occupancy" || q.error === "invalid_rooms"
+                  ? "bk.search.errGuests"
+                  : "bk.results.none",
+            )}
+          </p>
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
