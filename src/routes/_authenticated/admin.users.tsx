@@ -83,7 +83,7 @@ function TemporaryPasswordField({
   id: string;
   value: string;
   identifier: string;
-  error?: string;
+  error?: string | undefined;
   onChange: (value: string) => void;
 }) {
   const dc = useDashboardCopy();
@@ -574,8 +574,9 @@ function UsersPage() {
       await refresh();
     } catch (error) {
       const info = saveErrorInfo(error, lang, { context: "users" });
-      if (info.fieldErrors["password"]) {
-        setErrors((prev) => ({ ...prev, resetPassword: info.fieldErrors["password"] }));
+      const resetMessage = info.fieldErrors["password"];
+      if (resetMessage) {
+        setErrors((prev) => ({ ...prev, resetPassword: resetMessage }));
       } else {
         showSaveErrorToast(error, lang, { context: "users" });
       }
