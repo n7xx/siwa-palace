@@ -225,7 +225,7 @@ function DestinationPage() {
           alt: `${c("img.shali")} — ${c("gal.illustrative")}`,
         }}
       />
-      <div className="photo-disclosure-strip">
+      <div className="photo-disclosure-strip illustrative-strip">
         <p className="mx-auto max-w-7xl">
           {c("img.shali")} · {c("gal.illustrative")}
         </p>
