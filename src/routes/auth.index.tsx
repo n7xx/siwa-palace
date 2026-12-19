@@ -15,10 +15,13 @@ interface AuthSearch {
   mode?: "forgot" | "signin" | "signup";
 }
 export const Route = createFileRoute("/auth/")({
-  validateSearch: (search: Record<string, unknown>): AuthSearch => ({
-    next: explicitReturnPath(search["next"]),
-    mode: search["mode"] === "forgot" || search["mode"] === "signup" ? search["mode"] : "signin",
-  }),
+  validateSearch: (search: Record<string, unknown>): AuthSearch => {
+    const next = explicitReturnPath(search["next"]);
+    return {
+      ...(next ? { next } : {}),
+      mode: search["mode"] === "forgot" || search["mode"] === "signup" ? search["mode"] : "signin",
+    };
+  },
   head: () => ({
     meta: [
       { title: "Guest sign-in — Siwa Palace" },
@@ -95,7 +98,7 @@ function AuthPage() {
               <div className="mb-5 flex justify-center">
                 <BrandLogo className="h-14 w-14" />
               </div>
-              <AuthForm next={next} initialMode={mode} />
+              <AuthForm {...(next ? { next } : {})} initialMode={mode} />
             </div>
           </div>
         </div>

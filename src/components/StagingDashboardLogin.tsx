@@ -32,7 +32,7 @@ export function StagingDashboardLogin({ next }: { next?: string }) {
           {ac("error")}
         </p>
         <Button asChild variant="outline" className="mt-6">
-          <Link to="/auth" search={{ next }}>
+          <Link to="/auth" search={next ? { next } : {}}>
             {ac("signIn")}
           </Link>
         </Button>

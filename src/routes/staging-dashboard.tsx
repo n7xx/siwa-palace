@@ -4,9 +4,10 @@ import { StagingDashboardLogin } from "@/components/StagingDashboardLogin";
 import { explicitReturnPath } from "@/lib/auth-rules";
 
 export const Route = createFileRoute("/staging-dashboard")({
-  validateSearch: (search: Record<string, unknown>): { next?: string } => ({
-    next: explicitReturnPath(search["next"]),
-  }),
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = explicitReturnPath(search["next"]);
+    return next ? { next } : {};
+  },
   head: () => ({
     meta: [
       { title: "Staging dashboard sign-in — Siwa Palace" },
@@ -24,7 +25,7 @@ function StagingDashboardPage() {
   const { next } = Route.useSearch();
   return (
     <PageShell footerBookingCta={false}>
-      <StagingDashboardLogin next={next} />
+      <StagingDashboardLogin {...(next ? { next } : {})} />
     </PageShell>
   );
 }
