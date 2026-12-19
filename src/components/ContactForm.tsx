@@ -9,6 +9,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/FormError";
 import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { contactMessageSchema } from "@/lib/contact-message";
@@ -126,6 +127,11 @@ export function ContactForm() {
           className="relative mt-8 grid gap-5 sm:grid-cols-2"
           onSubmit={(e) => void submit(e)}
         >
+          {errors.length > 0 && (
+            <p id="contact-errors" role="alert" className="text-sm text-destructive sm:col-span-2">
+              {c("contact.invalid")}
+            </p>
+          )}
           {(
             [
               {
@@ -173,10 +179,14 @@ export function ContactForm() {
                   value={form[f.key]}
                   required={f.key !== "phone"}
                   aria-invalid={errors.includes(f.key)}
-                  aria-describedby={errors.includes(f.key) ? "contact-errors" : undefined}
+                  aria-describedby={errors.includes(f.key) ? `contact-${f.key}-error` : undefined}
                   onChange={(e) => update(f.key, e.target.value)}
                 />
               </div>
+              <FormError
+                id={`contact-${f.key}-error`}
+                message={errors.includes(f.key) ? c("contact.invalid") : undefined}
+              />
             </div>
           ))}
           <div className="sm:col-span-2">
@@ -193,8 +203,12 @@ export function ContactForm() {
               onChange={(e) => update("message", e.target.value)}
               aria-invalid={errors.includes("message")}
               aria-describedby={
-                errors.includes("message") ? "contact-count contact-errors" : "contact-count"
+                errors.includes("message") ? "contact-count contact-message-error" : "contact-count"
               }
+            />
+            <FormError
+              id="contact-message-error"
+              message={errors.includes("message") ? c("contact.invalid") : undefined}
             />
             <p id="contact-count" className="mt-2 text-end text-xs text-muted-foreground">
               {form.message.length} / 2,000
@@ -238,11 +252,6 @@ export function ContactForm() {
               </p>
             ) : null}
           </div>
-          {errors.length > 0 && (
-            <p id="contact-errors" role="alert" className="text-sm text-destructive sm:col-span-2">
-              {c("contact.invalid")}
-            </p>
-          )}
           {failure && (
             <p
               id="contact-failure"

@@ -143,11 +143,11 @@ describe("accessible names for form fields", () => {
     expect(contact).toContain("document.getElementById(`contact-${fields[0]}`)?.focus()");
     expect(contact).toContain('id="contact-failure"');
     expect(contact).toContain('document.getElementById("contact-failure")?.focus()');
-    // The message field only references the error summary while it exists.
+    // The message field only references its own error while it exists.
     expect(contact).toContain(
-      'errors.includes("message") ? "contact-count contact-errors" : "contact-count"',
+      'errors.includes("message") ? "contact-count contact-message-error" : "contact-count"',
     );
-    expect(contact).not.toContain('aria-describedby="contact-count contact-errors"');
+    expect(contact).not.toContain('aria-describedby="contact-count contact-message-error"');
   });
 
   it("moves focus to the account security failure alert", () => {

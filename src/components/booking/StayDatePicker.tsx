@@ -56,7 +56,7 @@ export function StayDatePicker({
         collisionPadding={12}
         sticky="always"
         aria-label={label}
-        className="w-auto max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
+        className="max-h-[calc(100dvh-1.5rem)] w-auto max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
         dir={lang === "ar" ? "rtl" : "ltr"}
       >
         <div className="flex items-center gap-2 border-b border-border bg-secondary/50 px-5 py-3">
