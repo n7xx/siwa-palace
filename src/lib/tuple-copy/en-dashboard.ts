@@ -231,6 +231,14 @@ export const dashboardData = {
   googleConfirmHint:
     "No local password is needed. Confirm the same Google account, then finish the action here.",
   googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
+  googleReauthExpired:
+    "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
+  usernameErrorSpaces: "Spaces are not allowed in the username.",
+  usernameErrorLength: "Username must be 3 to 32 characters.",
+  usernameErrorStart: "Username must start with a lowercase English letter.",
+  usernameErrorCharacters:
+    "Use only lowercase English letters, numbers, dots, underscores, and hyphens.",
+  usernameErrorReserved: "That username is reserved. Choose another one.",
   teamProfiles: "Team profiles",
   teamProfilesHint:
     "A profile for every admin and staff member. Admins can edit everyone; staff can edit their own profile.",

@@ -213,6 +213,13 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     return cause(lang, "saveErrorDuplicateRoom");
   }
   if (code === "duplicate") return cause(lang, "saveErrorDuplicate");
+  if (root === "username") {
+    if (code === "reserved_username") return cause(lang, "usernameErrorReserved");
+    if (code === "too_small" || code === "too_big") return cause(lang, "usernameErrorLength");
+    if (code === "username_must_start_with_letter") return cause(lang, "usernameErrorStart");
+    if (code === "username_spaces") return cause(lang, "usernameErrorSpaces");
+    return cause(lang, "usernameErrorCharacters");
+  }
   if (root === "nightlyRateMinor") return cause(lang, "saveErrorRateRequired");
   if (root === "seasonalRates") return cause(lang, "saveErrorInvalidSeasons");
   if (root === "taxPercent" || root === "depositPercent") {
@@ -355,7 +362,6 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   invalid_invitation: "saveErrorInvitation",
   username_taken: "saveErrorDuplicate",
   user_exists: "saveErrorDuplicate",
-  invalid_username: "saveErrorInvalid",
   invalid_team_user: "saveErrorInvalid",
   password_too_short: "saveErrorTooSmall",
   password_too_long: "saveErrorTooLong",

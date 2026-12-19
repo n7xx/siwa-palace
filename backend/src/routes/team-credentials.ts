@@ -14,7 +14,7 @@ import {
   requireAuth,
 } from "../identity.js";
 import type { RouteContext } from "./context.js";
-import { fieldDetail } from "../validation.js";
+import { fieldDetail, validationFieldDetails } from "../validation.js";
 
 /**
  * Admin-created team accounts: username+password OR email+password, usable
@@ -159,14 +159,28 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
     if (!identity) return;
     const parsed = createTeamUserSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      return deny(reply, 400, "invalid_team_user", [
-        { path: "identifier", code: "exactly_one_identifier" },
-      ]);
+      // Surface the exact field reasons (username length, email format,
+      // password bounds) instead of blaming the identifier choice for
+      // every schema failure. The exactly-one-identifier refine has no
+      // field path, so name the identifier for that one.
+      const details = validationFieldDetails(parsed.error).map((detail) =>
+        detail.path === "body" ? { path: "identifier", code: "exactly_one_identifier" } : detail,
+      );
+      const usernameIssue = details.some((detail) => detail.path === "username");
+      return deny(reply, 400, usernameIssue ? "invalid_username" : "invalid_team_user", details);
     }
     const data = parsed.data;
     const username = data.username ? normalizeTeamUsername(data.username) : null;
-    if (username && (!TEAM_USERNAME_PATTERN.test(username) || RESERVED_USERNAMES.has(username))) {
-      return deny(reply, 400, "invalid_username", fieldDetail("username", "invalid_username"));
+    if (username && RESERVED_USERNAMES.has(username)) {
+      return deny(reply, 400, "invalid_username", fieldDetail("username", "reserved_username"));
+    }
+    if (username && !TEAM_USERNAME_PATTERN.test(username)) {
+      const code = /\s/.test(username)
+        ? "username_spaces"
+        : /^[a-z]/.test(username)
+          ? "username_invalid_characters"
+          : "username_must_start_with_letter";
+      return deny(reply, 400, "invalid_username", fieldDetail("username", code));
     }
     if (data.email && isReservedTeamEmail(data.email)) {
       return deny(reply, 400, "invalid_email", fieldDetail("email", "reserved_email_domain"));

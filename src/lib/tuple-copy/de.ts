@@ -660,6 +660,14 @@ export const dashboardData = {
   googleConfirmHint:
     "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
   googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  googleReauthExpired:
+    "Die Identitätsbestätigung ist abgelaufen, der Benutzer wurde daher nicht erstellt. Bestätigen Sie erneut mit Google und fahren Sie fort. Ihre Eingaben bleiben erhalten; das temporäre Passwort geben Sie nach der Bestätigung erneut ein.",
+  usernameErrorSpaces: "Leerzeichen sind im Benutzernamen nicht erlaubt.",
+  usernameErrorLength: "Der Benutzername muss 3 bis 32 Zeichen lang sein.",
+  usernameErrorStart: "Der Benutzername muss mit einem englischen Kleinbuchstaben beginnen.",
+  usernameErrorCharacters:
+    "Verwenden Sie nur englische Kleinbuchstaben, Zahlen, Punkt, Unterstrich und Bindestrich.",
+  usernameErrorReserved: "Dieser Benutzername ist reserviert. Wählen Sie einen anderen.",
   teamProfiles: "Teamprofile",
   teamProfilesHint:
     "Ein Profil für jeden Admin und Mitarbeiter. Admins können alle bearbeiten; Mitarbeiter nur ihr eigenes Profil.",
