@@ -102,12 +102,22 @@ export interface GuestInput {
 
 export interface NightlyRate {
   date: string;
+  /** Payable rate for the night, after any category discount. */
   rateMinor: number;
+  /** Undiscounted rate; present only on nights a discount reduced. */
+  originalRateMinor?: number;
+  discountPercent?: number;
 }
 
 export interface PriceBreakdown {
   currency: "USD";
   nightly: NightlyRate[];
+  /** Subtotal before the category discount; equals subtotalMinor + discountMinor. */
+  originalSubtotalMinor?: number;
+  discountMinor?: number;
+  discountPercent?: number;
+  discountStartDate?: string;
+  discountEndDate?: string;
   subtotalMinor: number;
   taxPercent: number;
   taxMinor: number;
@@ -168,6 +178,9 @@ export interface CategoryRow {
   name: unknown;
   max_occupancy: number;
   deposit_percent?: string;
+  discount_percent?: string;
+  discount_start_date?: string | Date | null;
+  discount_end_date?: string | Date | null;
   active: boolean;
 }
 
@@ -224,6 +237,12 @@ function parseSeasonalRates(raw: unknown): SeasonalRate[] {
   return seasons;
 }
 
+/** Stored date columns arrive as Date objects or ISO strings. */
+function dateOnly(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
+}
+
 /**
  * Pure quote: same rules and rounding as the previous pricing engine.
  * Throws BookingError with the old error codes (invalid_dates, stay_length,
@@ -259,6 +278,9 @@ export function quotePrice(
   const taxPercent = Number(settings.tax_percent);
   const serviceFeeMinor = Number(settings.service_fee_minor);
   const roomDepositPercent = Number(category.deposit_percent ?? 0);
+  const discountPercent = Number(category.discount_percent ?? 0);
+  const discountStart = dateOnly(category.discount_start_date);
+  const discountEnd = dateOnly(category.discount_end_date);
   const depositPercent = roomDepositPercent > 0 ? roomDepositPercent : Number(plan.deposit_percent);
   if (
     plan.category_id !== category.id ||
@@ -272,6 +294,15 @@ export function quotePrice(
     !Number.isFinite(roomDepositPercent) ||
     roomDepositPercent < 0 ||
     roomDepositPercent > 100 ||
+    !Number.isFinite(discountPercent) ||
+    discountPercent < 0 ||
+    discountPercent > 100 ||
+    (discountPercent > 0 &&
+      (!discountStart ||
+        !discountEnd ||
+        !isIsoDate(discountStart) ||
+        !isIsoDate(discountEnd) ||
+        discountEnd < discountStart)) ||
     !["pay_at_property", "deposit", "full_prepay"].includes(plan.payment) ||
     ((plan.payment === "deposit" || stay.paymentChoice === "deposit") &&
       (!Number.isFinite(depositPercent) || depositPercent <= 0 || depositPercent > 100))
@@ -279,11 +310,30 @@ export function quotePrice(
     fail(409, "rate_unavailable");
   }
   const seasons = parseSeasonalRates(plan.seasonal_rates);
-  const nightly = eachNight(stay.checkIn, stay.checkOut).map((date) => {
+  // Category discount window is inclusive on both exact dates: a night is
+  // discounted only when its own date lies inside the window, so a stay
+  // straddling the boundary pays full price outside it.
+  const nightly: NightlyRate[] = eachNight(stay.checkIn, stay.checkOut).map((date) => {
     const season = seasons.find((s) => s.start <= date && date < s.end);
-    return { date, rateMinor: season ? season.nightlyRateMinor : nightlyRateMinor };
+    const originalRateMinor = season ? season.nightlyRateMinor : nightlyRateMinor;
+    const discounted =
+      discountPercent > 0 &&
+      discountStart !== null &&
+      discountEnd !== null &&
+      discountStart <= date &&
+      date <= discountEnd;
+    if (!discounted) return { date, rateMinor: originalRateMinor };
+    return {
+      date,
+      rateMinor: Math.round((originalRateMinor * (100 - discountPercent)) / 100),
+      originalRateMinor,
+      discountPercent,
+    };
   });
+  const originalSubtotalMinor =
+    nightly.reduce((sum, n) => sum + (n.originalRateMinor ?? n.rateMinor), 0) * stay.rooms;
   const subtotalMinor = nightly.reduce((sum, n) => sum + n.rateMinor, 0) * stay.rooms;
+  const discountMinor = originalSubtotalMinor - subtotalMinor;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * stay.rooms;
   const totalMinor = subtotalMinor + taxMinor + feesMinor;
@@ -307,6 +357,15 @@ export function quotePrice(
   return {
     currency: "USD",
     nightly,
+    ...(discountMinor > 0
+      ? {
+          originalSubtotalMinor,
+          discountMinor,
+          discountPercent,
+          discountStartDate: discountStart as string,
+          discountEndDate: discountEnd as string,
+        }
+      : {}),
     subtotalMinor,
     taxPercent,
     taxMinor,
@@ -320,6 +379,20 @@ export function quotePrice(
 export function effectiveDepositPercent(category: CategoryRow, plan: RatePlanRow): number {
   const room = Number(category.deposit_percent ?? 0);
   return room > 0 ? room : Number(plan.deposit_percent);
+}
+
+/** Discount terms frozen into hold/reservation snapshots when applied. */
+export function snapshotDiscount(price: PriceBreakdown): {
+  discountPercent?: number;
+  discountStartDate?: string;
+  discountEndDate?: string;
+} {
+  if (!price.discountMinor || price.discountMinor <= 0) return {};
+  return {
+    ...(price.discountPercent !== undefined ? { discountPercent: price.discountPercent } : {}),
+    ...(price.discountStartDate ? { discountStartDate: price.discountStartDate } : {}),
+    ...(price.discountEndDate ? { discountEndDate: price.discountEndDate } : {}),
+  };
 }
 
 export function snapshotPayment(
@@ -352,7 +425,9 @@ export async function quoteStay(
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
   const category = await db.query<CategoryRow>(
-    `SELECT id, name, max_occupancy, deposit_percent::text, active FROM room_categories
+    `SELECT id, name, max_occupancy, deposit_percent::text,
+              discount_percent::text, discount_start_date, discount_end_date, active
+         FROM room_categories
       WHERE id = $1 AND active = true${lock}`,
     [stay.categoryId],
   );
@@ -476,9 +551,11 @@ async function availabilityRows(
         GROUP BY h.category_id, n.night
      ),
      blocked_nights AS (
-       SELECT s.category_id, n.night, count(DISTINCT b.room_id)::integer AS rooms
+       SELECT s.category_id, n.night, count(DISTINCT s.id)::integer AS rooms
          FROM inventory_blocks b
-         JOIN sellable s ON s.id = b.room_id
+         JOIN sellable s ON b.room_id = s.id
+              OR (b.scope = 'category' AND b.category_id = s.category_id)
+              OR b.scope = 'all'
          JOIN nights n ON b.start_date <= n.night AND b.end_date > n.night
         WHERE b.start_date < $3::date AND b.end_date > $2::date
         GROUP BY s.category_id, n.night
@@ -488,6 +565,8 @@ async function availabilityRows(
          FROM reservations r
          JOIN categories c ON c.id = r.category_id
          JOIN inventory_blocks b ON b.room_id = r.room_id
+              OR (b.scope = 'category' AND b.category_id = r.category_id)
+              OR b.scope = 'all'
          JOIN nights n ON r.check_in <= n.night AND r.check_out > n.night
                       AND b.start_date <= n.night AND b.end_date > n.night
         WHERE r.room_id IS NOT NULL
@@ -604,7 +683,10 @@ async function assertRoomAvailable(
   if (!room.rowCount) fail(409, "room_unavailable");
   const conflict = await client.query(
     `SELECT 1 FROM inventory_blocks
-      WHERE room_id = $1 AND start_date < $3::date AND $2::date < end_date
+      WHERE (room_id = $1
+             OR (scope = 'category' AND category_id = $5)
+             OR scope = 'all')
+        AND start_date < $3::date AND $2::date < end_date
      UNION ALL
      SELECT 1 FROM reservations r
       WHERE r.status IN ('pending', 'awaiting_payment', 'confirmed')
@@ -623,7 +705,7 @@ async function assertRoomAvailable(
       WHERE a.room_id = $1 AND h.status = 'active' AND h.expires_at > now()
         AND h.check_in < $3::date AND $2::date < h.check_out
      LIMIT 1`,
-    [roomId, checkIn, checkOut, excludeReservationId ?? null],
+    [roomId, checkIn, checkOut, excludeReservationId ?? null, categoryId],
   );
   if (conflict.rowCount) fail(409, "room_unavailable");
 }
@@ -651,7 +733,10 @@ async function selectExactRooms(
       WHERE pr.category_id = $1 AND pr.active = true AND pr.status = 'in_service'
         AND NOT EXISTS (
           SELECT 1 FROM inventory_blocks b
-           WHERE b.room_id = pr.id AND b.start_date < $3::date AND $2::date < b.end_date
+           WHERE (b.room_id = pr.id
+                  OR (b.scope = 'category' AND b.category_id = pr.category_id)
+                  OR b.scope = 'all')
+             AND b.start_date < $3::date AND $2::date < b.end_date
         )
         AND NOT EXISTS (
           SELECT 1 FROM reservations r
@@ -1066,6 +1151,7 @@ export async function createHold(
       payment: snapshotPayment(quoted.plan, input.paymentChoice),
       paymentChoice: input.paymentChoice ?? null,
       depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+      ...snapshotDiscount(quoted.price),
       categoryId: input.categoryId,
       roomIds: exactRooms.map((room) => room.id),
       roomLabels: exactRooms.map((room) => room.label),
@@ -1505,6 +1591,9 @@ export async function createReservation(
       payment: string;
       paymentChoice?: PaymentChoice | null;
       depositPercent?: number;
+      discountPercent?: number;
+      discountStartDate?: string;
+      discountEndDate?: string;
       categoryId?: string;
       roomIds?: string[];
       roomLabels?: string[];
@@ -1523,7 +1612,9 @@ export async function createReservation(
       // The category must still be sellable; the held price/terms are honored
       // even if the rate plan was edited or deactivated during the hold.
       const category = await client.query<CategoryRow>(
-        `SELECT id, name, max_occupancy, deposit_percent::text, active FROM room_categories
+        `SELECT id, name, max_occupancy, deposit_percent::text,
+              discount_percent::text, discount_start_date, discount_end_date, active
+         FROM room_categories
           WHERE id = $1 AND active = true FOR SHARE`,
         [input.categoryId],
       );
@@ -1541,6 +1632,7 @@ export async function createReservation(
         payment: snapshotPayment(quoted.plan, input.paymentChoice),
         paymentChoice: input.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        ...snapshotDiscount(quoted.price),
         categoryId: input.categoryId,
       };
       roomName = quoted.category.name;
@@ -2331,6 +2423,7 @@ export async function rescheduleReservation(
         payment: snapshotPayment(quoted.plan, row.rate_plan_snapshot?.paymentChoice ?? undefined),
         paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        ...snapshotDiscount(quoted.price),
         categoryId: row.category_id,
         roomIds: row.rate_plan_snapshot?.roomIds ?? [],
         roomLabels: row.rate_plan_snapshot?.roomLabels ?? [],

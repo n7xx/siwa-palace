@@ -13,6 +13,7 @@ import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
+import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomPreferenceCategory, roomReferencePhotos } from "@/lib/room-reference-media";
 import { formatMoney } from "@/lib/currency";
 import {
@@ -92,7 +93,13 @@ function RoomDetail() {
                 {importedText(room.name, lang)}
               </h1>
               <p className="mt-5 text-copper">
-                {l(specification.beds === 2 ? "twoBeds" : "threeBeds")}
+                {l(
+                  specification.beds === 1
+                    ? "oneBed"
+                    : specification.beds === 2
+                      ? "twoBeds"
+                      : "threeBeds",
+                )}
               </p>
               <p className="mt-3 text-sm text-muted-foreground">
                 {specification.areaM2 ? (
@@ -216,6 +223,13 @@ function RoomDetail() {
               {c(`room.${room.category}`)} · {c("stay.sleeps")} {room.capacity}
             </p>
             <h1 className="mt-3 font-display text-5xl">{pick(room.name, lang)}</h1>
+            <DiscountBadge
+              category={room}
+              originalNightlyMinor={
+                room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
+              }
+              className="mt-4"
+            />
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">
               {pick(room.description, lang)}
             </p>

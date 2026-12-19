@@ -9,13 +9,26 @@ import { PLACEHOLDER_CAPTION } from "./legacy-media";
 export const BOOKING_LISTING_URL = source.url;
 export const LISTING_REVISION = 1;
 export const listingSource = source;
+// The real room categories are Single, Double and Triple. Double and
+// Triple keep their owner-listing descriptions and photos; Single has no
+// listing source, so it seeds with no invented amenities, area or photos
+// and no inventory or price, exactly like the other seeded categories.
 const specifications = [
+  {
+    id: "listing-single",
+    key: "single",
+    beds: 1,
+    description: "roomNote",
+    coverId: 0,
+    sourceIndex: -1,
+  },
   {
     id: "listing-double",
     key: "double",
     beds: 2,
     description: "roomDoubleBody",
     coverId: 510467840,
+    sourceIndex: 0,
   },
   {
     id: "listing-triple",
@@ -23,20 +36,7 @@ const specifications = [
     beds: 3,
     description: "roomTripleBody",
     coverId: 510467844,
-  },
-  {
-    id: "listing-deluxe-double",
-    key: "deluxeDouble",
-    beds: 2,
-    description: "deluxeNote",
-    coverId: 778740439,
-  },
-  {
-    id: "listing-deluxe-triple",
-    key: "deluxeTriple",
-    beds: 3,
-    description: "deluxeNote",
-    coverId: 915386191,
+    sourceIndex: 1,
   },
 ] as const;
 const standardAmenities: ListingCopyKey[] = [
@@ -53,8 +53,8 @@ const standardAmenities: ListingCopyKey[] = [
   "nonSmoking",
 ];
 
-export const listedRooms = specifications.map((spec, i) => {
-  const room = source.roomTypes[i];
+export const listedRooms = specifications.map((spec) => {
+  const room = spec.sourceIndex >= 0 ? source.roomTypes[spec.sourceIndex] : undefined;
   return {
     ...spec,
     bookingId: room?.bookingId,
@@ -62,8 +62,10 @@ export const listedRooms = specifications.map((spec, i) => {
     maxPersons: room?.maxPersons,
     maxGuests: room?.maxGuests,
     maxChildren: room?.maxChildren,
-    photoIds: [spec.coverId, ...(room?.photoIds ?? []).filter((id) => id !== spec.coverId)],
-    amenities: i < 2 ? standardAmenities : (["nonSmoking"] as ListingCopyKey[]),
+    photoIds: spec.coverId
+      ? [spec.coverId, ...(room?.photoIds ?? []).filter((id) => id !== spec.coverId)]
+      : [],
+    amenities: spec.sourceIndex >= 0 ? standardAmenities : ([] as ListingCopyKey[]),
   };
 });
 
@@ -97,7 +99,7 @@ export function importListingBooking(data: BookingData): BookingData {
     id: room.id,
     name: listingRecord(room.key),
     description: listingRecord(room.description),
-    beds: room.beds === 2 ? "2 single beds" : "3 single beds",
+    beds: room.beds === 1 ? "1 single bed" : room.beds === 2 ? "2 single beds" : "3 single beds",
     maxOccupancy: room.beds,
     amenities: room.amenities.map((key) => listingRecord(key).en),
     photos: listedRoomPhotos(room.id).map((photo) => photo.url),
@@ -129,7 +131,6 @@ const contentSpec: { id: string; key: string; title: ListingCopyKey; body: Listi
 const faqSpec: [string, ListingCopyKey, ListingCopyKey][] = [
   ["listing-pool", "poolQuestion", "poolAnswer"],
   ["listing-pets", "petsQuestion", "pets"],
-  ["listing-rooms", "roomQuestion", "roomAnswer"],
   ["listing-children", "children", "childrenBody"],
   ["listing-cancellation", "cancellation", "cancellationBody"],
 ];

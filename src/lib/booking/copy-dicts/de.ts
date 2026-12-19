@@ -156,6 +156,11 @@ export const dict: Record<string, string> = {
   "adm.dep.partialCollected": "Zahlung eingezogen. Ein Restbetrag bleibt offen.",
   "adm.dep.search": "Referenz, Gast oder E-Mail suchen",
   "bk.rate.roomDeposit": "Zimmeranzahlung",
+  "bk.discount.off": "Rabatt",
+  "bk.discount.until": "für Nächte bis",
+  "bk.discount.original": "Originalpreis",
+  "bk.discount.youSave": "Sie sparen",
+  "bk.discount.applies": "Der Rabatt gilt nur für Nächte im Rabattzeitraum.",
   "adm.rates.roomDepositHint":
     "Legen Sie einen Anzahlungsprozentsatz für jedes Zimmer fest. Er wird auf der Website angezeigt und beim Checkout verwendet.",
   "adm.inv.title": "Zimmer & Inventar",

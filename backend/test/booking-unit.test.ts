@@ -204,3 +204,55 @@ test("pricing: room deposit percentage overrides legacy rate-plan percentage", (
   assert.equal(price.depositMinor, Math.round(price.totalMinor * 0.4));
   assert.equal(price.balanceMinor, price.totalMinor - price.depositMinor);
 });
+
+test("pricing: category discount applies only to nights inside the inclusive window", () => {
+  const checkIn = addDays(todayUtc(), 30);
+  const discounted: CategoryRow = {
+    ...category,
+    discount_percent: "20",
+    discount_start_date: addDays(checkIn, 1),
+    discount_end_date: addDays(checkIn, 1),
+  };
+  const price = quotePrice(
+    discounted,
+    plan({ payment: "pay_at_property", deposit_percent: "0" }),
+    settings,
+    stay(),
+  );
+  assert.deepEqual(
+    price.nightly.map((n) => n.rateMinor),
+    [100000, 80000, 100000],
+  );
+  assert.equal(price.nightly[1]?.originalRateMinor, 100000);
+  assert.equal(price.originalSubtotalMinor, 300000);
+  assert.equal(price.discountMinor, 20000);
+  assert.equal(price.subtotalMinor, 280000);
+  assert.equal(price.discountPercent, 20);
+  assert.equal(price.discountStartDate, addDays(checkIn, 1));
+  assert.equal(price.discountEndDate, addDays(checkIn, 1));
+  // Outside the window the same category pays full price with no discount fields.
+  const outside = quotePrice(
+    {
+      ...discounted,
+      discount_start_date: addDays(checkIn, 10),
+      discount_end_date: addDays(checkIn, 12),
+    },
+    plan({ payment: "pay_at_property", deposit_percent: "0" }),
+    settings,
+    stay(),
+  );
+  assert.equal(outside.subtotalMinor, 300000);
+  assert.equal(outside.discountMinor, undefined);
+  // A percent without exact dates is a broken rate, never a silent discount.
+  assert.equal(
+    quoteError(() =>
+      quotePrice(
+        { ...category, discount_percent: "20" },
+        plan({ payment: "pay_at_property", deposit_percent: "0" }),
+        settings,
+        stay(),
+      ),
+    ),
+    "rate_unavailable",
+  );
+});

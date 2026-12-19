@@ -18,6 +18,9 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       inventory: booking.rooms.filter((r) => r.categoryId === c.id && r.active).length,
       baseRateUSD: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
       depositPercent: c.depositPercent ?? 0,
+      discountPercent: c.discountPercent ?? 0,
+      discountStartDate: c.discountStartDate ?? null,
+      discountEndDate: c.discountEndDate ?? null,
       amenities: c.amenities,
       images: c.photos.map((url, i) => {
         const media = classifyPersistedMedia(url, false);
@@ -85,6 +88,15 @@ export function applySiteChanges(
         amenities: room.amenities,
         photos: room.images.filter((i) => i.url).map((i) => i.url),
         depositPercent: room.depositPercent ?? current?.depositPercent ?? 0,
+        discountPercent: room.discountPercent ?? current?.discountPercent ?? 0,
+        discountStartDate:
+          room.discountPercent !== undefined
+            ? (room.discountStartDate ?? null)
+            : (current?.discountStartDate ?? null),
+        discountEndDate:
+          room.discountPercent !== undefined
+            ? (room.discountEndDate ?? null)
+            : (current?.discountEndDate ?? null),
         active: room.active,
         sample: room.sample ?? false,
       };
@@ -150,13 +162,17 @@ export function applySiteChanges(
       };
     }
     const removed = before.rooms.filter((r) => !next.rooms.some((n) => n.id === r.id));
-    if (removed.length)
+    if (removed.length) {
+      const removedIds = new Set(removed.map((r) => r.id));
       result = {
         ...result,
-        categories: result.categories.map((c) =>
-          removed.some((r) => r.id === c.id) ? { ...c, active: false } : c,
+        categories: result.categories.filter((c) => !removedIds.has(c.id)),
+        ratePlans: result.ratePlans.filter((plan) => !removedIds.has(plan.categoryId)),
+        blocks: result.blocks.filter(
+          (b) => !(b.scope === "category" && b.categoryId && removedIds.has(b.categoryId)),
         ),
       };
+    }
   }
   return result;
 }

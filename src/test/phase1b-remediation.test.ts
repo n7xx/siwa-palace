@@ -127,7 +127,7 @@ describe("Phase 1B remediation: listing seed safety", () => {
     );
     expect(rows.gallery_items).toHaveLength(63);
     expect(rows.gallery_items.every((row) => row["is_placeholder"] === true)).toBe(true);
-    expect(rows.room_categories).toHaveLength(4);
+    expect(rows.room_categories).toHaveLength(3);
   });
 
   it("refuses to rerun against populated tables without explicit opt-in", () => {

@@ -177,6 +177,9 @@ export const roomCategories = pgTable("room_categories", {
   amenities: text("amenities").array().notNull().default([]),
   photos: text("photos").array().notNull().default([]),
   depositPercent: numeric("deposit_percent").notNull().default("0"),
+  discountPercent: numeric("discount_percent").notNull().default("0"),
+  discountStartDate: date("discount_start_date"),
+  discountEndDate: date("discount_end_date"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: ts("created_at"),
@@ -362,9 +365,11 @@ export const domainEvents = pgTable("domain_events", {
 
 export const inventoryBlocks = pgTable("inventory_blocks", {
   id: text("id").primaryKey(),
-  roomId: text("room_id")
-    .notNull()
-    .references(() => physicalRooms.id, { onDelete: "cascade" }),
+  scope: text("scope").notNull().default("room"),
+  roomId: text("room_id").references(() => physicalRooms.id, { onDelete: "cascade" }),
+  categoryId: text("category_id").references(() => roomCategories.id, {
+    onDelete: "cascade",
+  }),
   startDate: date("start_date").notNull(),
   endDate: date("end_date").notNull(),
   reason: text("reason").notNull().default(""),

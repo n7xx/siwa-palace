@@ -21,6 +21,9 @@ export interface Room {
   inventory: number; // number of physical rooms of this record
   baseRateUSD: number; // per night, USD only
   depositPercent?: number; // room-level deposit percentage, 0-100
+  discountPercent?: number; // category discount percent, 0-100
+  discountStartDate?: string | null | undefined; // first discounted night, inclusive
+  discountEndDate?: string | null | undefined; // last discounted night, inclusive
   amenities: string[];
   images: RoomImage[];
   active: boolean;

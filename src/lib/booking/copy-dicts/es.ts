@@ -153,6 +153,12 @@ export const dict: Record<string, string> = {
   "adm.dep.partialCollected": "Pago cobrado. Aún queda un saldo.",
   "adm.dep.search": "Buscar referencia, huésped o correo",
   "bk.rate.roomDeposit": "Depósito de la habitación",
+  "bk.discount.off": "de descuento",
+  "bk.discount.until": "para noches hasta el",
+  "bk.discount.original": "Precio original",
+  "bk.discount.youSave": "Ahorras",
+  "bk.discount.applies":
+    "El descuento se aplica solo a las noches dentro del periodo de descuento.",
   "adm.rates.roomDepositHint":
     "Define un porcentaje de depósito para cada habitación. Se muestra en el sitio web y se usa al finalizar la reserva.",
   "adm.inv.title": "Habitaciones e inventario",

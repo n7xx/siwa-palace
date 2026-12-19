@@ -150,6 +150,11 @@ export const dict: Record<string, string> = {
   "adm.dep.partialCollected": "تم استلام الدفعة. لسه في باقي مستحق.",
   "adm.dep.search": "ابحث برقم الحجز أو الضيف أو الإيميل",
   "bk.rate.roomDeposit": "عربون الغرفة",
+  "bk.discount.off": "خصم",
+  "bk.discount.until": "لليالي لحد",
+  "bk.discount.original": "السعر الأصلي",
+  "bk.discount.youSave": "هتوفر",
+  "bk.discount.applies": "الخصم بيطبق بس على الليالي اللي جوه فترة الخصم.",
   "adm.rates.roomDepositHint":
     "حدد نسبة عربون واحدة لكل غرفة. تظهر في الموقع وتستخدم عند إتمام الحجز.",
   "adm.inv.title": "الغرف والمخزون",

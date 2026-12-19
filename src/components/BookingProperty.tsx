@@ -28,6 +28,7 @@ import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
 import { DEST } from "@/lib/editorial-media";
 import { galleryDisplayUrl } from "@/lib/media";
+import { DiscountBadge } from "./DiscountBadge";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -284,7 +285,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
               {l("rooms")}
             </p>
             <p className="mt-2 text-sm font-medium">
-              {l(spec.beds === 2 ? "twoBeds" : "threeBeds")}
+              {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
             </p>
           </div>
           <div className="min-w-0 border-s border-border ps-3">
@@ -301,6 +302,13 @@ export function ListedRoomCard({ room }: { room: Room }) {
             </p>
           </div>
         </div>
+        <DiscountBadge
+          category={room}
+          originalNightlyMinor={
+            room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
+          }
+          className="mt-4 self-start"
+        />
         <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
           {importedText(room.description, lang)}
         </p>

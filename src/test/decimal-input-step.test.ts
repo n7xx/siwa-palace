@@ -14,8 +14,10 @@ const decimalSurfaces: Record<string, number> = {
   "src/routes/_authenticated/admin.rates.tsx": 6,
   // tax and deposit percent
   "src/routes/_authenticated/admin.settings.tsx": 2,
-  // room base rate and deposit percent
-  "src/routes/_authenticated/admin.rooms.tsx": 2,
+  // room base rate, deposit percent and discount percent
+  "src/routes/_authenticated/admin.rooms.tsx": 3,
+  // category discount percent
+  "src/routes/_authenticated/admin.inventory.tsx": 1,
   // converter amount
   "src/components/admin/ExchangeRateConverter.tsx": 1,
   // record-payment amount plus Tab USD amount
