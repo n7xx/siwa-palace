@@ -1247,6 +1247,8 @@ export const opsData = {
   archiveReservationConfirm: "Архивировать эту бронь? Она перейдёт в архив и не будет удалена.",
   reservationArchived: "Бронь архивирована",
   archivedReservations: "Архив",
+  restoreReservation: "Восстановить бронь",
+  reservationRestored: "Бронь восстановлена",
   archiveBlockedPayments:
     "У этой брони есть записи об оплате, поэтому её нельзя архивировать. Она остаётся в списках для отслеживания денег.",
   total: "Итого",

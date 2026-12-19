@@ -1274,6 +1274,8 @@ export const opsData = {
     "Diese Buchung archivieren? Sie wird nach Archiviert verschoben und nicht gelöscht.",
   reservationArchived: "Buchung archiviert",
   archivedReservations: "Archiviert",
+  restoreReservation: "Buchung wiederherstellen",
+  reservationRestored: "Buchung wiederhergestellt",
   archiveBlockedPayments:
     "Diese Buchung hat Zahlungsdatensätze und kann nicht archiviert werden. Sie bleibt für die Geldspur in den Listen.",
   total: "Gesamt",

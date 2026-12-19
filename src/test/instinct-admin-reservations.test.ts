@@ -5,6 +5,7 @@ import { seedBookingData } from "./fixtures/booking-fixture";
 import { enrichBookingDemo } from "./fixtures/booking-demo-fixture";
 import { financeSummary, reservationFinance } from "@/lib/booking/finance";
 import { canArchiveReservation, isPendingReservationStatus } from "@/lib/booking/engine";
+import { reservationPaymentState } from "@/lib/booking/payment-state";
 import { isAllowedApiRoute } from "@/lib/api/proxy.server";
 import type { ReservationStatus } from "@/lib/booking/types";
 
@@ -34,6 +35,12 @@ describe("Instinct admin reservations batch", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
     expect(page).toContain('res.status === "cancelled" ? "—" : price(financial.balanceMinor)');
+    // Guest-facing payment state must not surface a cancelled balance.
+    const guestState = reservationPaymentState(data, cancelled);
+    expect(guestState.dueNowMinor).toBe(0);
+    expect(guestState.outstandingMinor).toBe(0);
+    expect(guestState.propertyBalanceMinor).toBe(0);
+    expect(page).toContain('res.status === "cancelled" ? "—"');
   });
 
   it("archives only finished reservations with no payments, never deletes", () => {
@@ -64,6 +71,11 @@ describe("Instinct admin reservations batch", () => {
     expect(page).toContain("visibleReservations");
     expect(page).toContain('status === "archived"');
     expect(page).toContain("archiveBlockedPayments");
+    // Archived rows are restorable by an admin, with audit, no delete.
+    expect(isAllowedApiRoute("POST", "/api/admin/reservations/abc-123/restore")).toBe(true);
+    expect(route).toContain('app.post("/api/admin/reservations/:id/restore"');
+    expect(route).toContain("reservation.restored");
+    expect(page).toContain('o("restoreReservation")');
   });
 
   it("does not repeat source, paid and balance inside reservation detail", () => {
@@ -73,6 +85,9 @@ describe("Instinct admin reservations batch", () => {
     expect(detail.match(/bc\("adm\.res\.paid"\)/g)).toHaveLength(1);
     expect(detail.match(/dc\("balance"\)/g)).toHaveLength(1);
     expect(detail.match(/o\("source"\)/g)).toHaveLength(1);
+    // Tab due/deadline live only in the copy-fields grid, not a summary strip too.
+    expect(detail).not.toContain('o("tabDueNow")');
+    expect(detail.match(/o\("tabAmountDue"\)/g)).toHaveLength(1);
   });
 
   it("keeps an offline success step with view, create-another and done actions", () => {

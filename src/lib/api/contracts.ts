@@ -1183,6 +1183,14 @@ export async function apiArchiveAdminReservation(id: string): Promise<void> {
   });
 }
 
+/** Restore an archived reservation back to the working lists. */
+export async function apiRestoreAdminReservation(id: string): Promise<void> {
+  await apiJson<unknown>(`/admin/reservations/${encodeURIComponent(id)}/restore`, {
+    method: "POST",
+    json: {},
+  });
+}
+
 export interface ApiDashboardCounts {
   /** Hotel business date (Africa/Cairo) the counts were computed for. */
   businessDate?: string;

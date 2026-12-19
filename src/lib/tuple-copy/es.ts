@@ -1256,6 +1256,8 @@ export const opsData = {
   archiveReservationConfirm: "¿Archivar esta reserva? Pasará a Archivadas y no se eliminará.",
   reservationArchived: "Reserva archivada",
   archivedReservations: "Archivadas",
+  restoreReservation: "Restaurar reserva",
+  reservationRestored: "Reserva restaurada",
   archiveBlockedPayments:
     "Esta reserva tiene registros de pago, así que no se puede archivar. Permanece en las listas por el rastro del dinero.",
   total: "Total",

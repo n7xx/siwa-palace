@@ -1184,6 +1184,8 @@ export const opsData = {
   archiveReservationConfirm: "تأرشف الحجز ده؟ هيتنقل للمؤرشفة ومش هيتحذف.",
   reservationArchived: "تمت أرشفة الحجز",
   archivedReservations: "المؤرشفة",
+  restoreReservation: "استرجاع الحجز",
+  reservationRestored: "تم استرجاع الحجز",
   archiveBlockedPayments:
     "الحجز ده عليه مدفوعات مسجلة، فمش ممكن يتأرشف. هيفضل في القوائم عشان تتبع الفلوس.",
   total: "الإجمالي",

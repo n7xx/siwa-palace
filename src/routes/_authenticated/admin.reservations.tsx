@@ -76,6 +76,7 @@ import {
 } from "lucide-react";
 import {
   apiArchiveAdminReservation,
+  apiRestoreAdminReservation,
   apiListUsers,
   apiRescheduleAdminReservation,
   apiSendTabPaymentLink,
@@ -734,7 +735,7 @@ function ReservationsPage() {
                               {bc("bk.review.balance")}
                             </dt>
                             <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
-                              <bdi>{price(balanceMinor)}</bdi>
+                              <bdi>{r.status === "cancelled" ? "—" : price(balanceMinor)}</bdi>
                             </dd>
                           </div>
                           <div className="px-1 pt-1">
@@ -1196,6 +1197,22 @@ function ReservationDetail({
       setPendingArchive(false);
     }
   };
+  const restoreReservation = async () => {
+    if (busyRef.current || !role.isAdmin || !res.archivedAt) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await apiRestoreAdminReservation(res.id);
+      await refresh();
+      show(o("reservationRestored"));
+      onClose();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "reservation" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
   const staffName = (id: string | null | undefined) =>
     team.find((t) => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc("unassigned"));
 
@@ -1341,10 +1358,23 @@ function ReservationDetail({
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
       {res.archivedAt ? (
-        <p role="status" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
-          {o("archivedReservations")} ·{" "}
-          <bdi className="tabular-nums">{formatDateTime(lang, res.archivedAt)}</bdi>
-        </p>
+        <div role="status" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
+          <p>
+            {o("archivedReservations")} ·{" "}
+            <bdi className="tabular-nums">{formatDateTime(lang, res.archivedAt)}</bdi>
+          </p>
+          {role.isAdmin && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void restoreReservation()}
+              className={btnOutline + " mt-2 min-h-11"}
+            >
+              {o("restoreReservation")}
+            </Button>
+          )}
+        </div>
       ) : archiveAllowed ? (
         <div className="mt-3 rounded-md border border-border p-3">
           <p className="text-sm leading-6 text-muted-foreground">{o("archiveReservationHint")}</p>
@@ -1528,24 +1558,6 @@ function ReservationDetail({
                 {o("tabHint")}
               </p>
             </div>
-            <dl className="grid min-w-52 grid-cols-2 gap-2 text-sm">
-              <div className="rounded-md border bg-background p-2">
-                <dt className="text-xs text-muted-foreground">{o("tabDueNow")}</dt>
-                <dd className="mt-0.5 font-semibold">
-                  <bdi className="tabular-nums">{price(tabRemainingMinor)}</bdi>
-                </dd>
-              </div>
-              <div className="rounded-md border bg-background p-2">
-                <dt className="text-xs text-muted-foreground">{o("tabDeadline")}</dt>
-                <dd className="mt-0.5 font-semibold">
-                  {res.paymentDueAt ? (
-                    <bdi className="tabular-nums">{formatDateTime(lang, res.paymentDueAt)}</bdi>
-                  ) : (
-                    o("tabDeadlineUnset")
-                  )}
-                </dd>
-              </div>
-            </dl>
           </div>
 
           <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
