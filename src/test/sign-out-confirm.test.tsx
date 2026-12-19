@@ -64,12 +64,20 @@ describe("sign-out confirmation dialog", () => {
   it("is wired into every logout entry point with no direct sign-out click", () => {
     const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
     const account = readFileSync("src/routes/_authenticated/account.tsx", "utf8");
-    // Staff gate + dashboard sidebar, and the guest account page.
+    // Staff gate + dashboard shell, and the guest account page. The shell
+    // dialog is shared by the desktop sidebar and mobile header buttons.
     expect(admin.match(/<SignOutConfirmDialog/g)).toHaveLength(2);
     expect(account.match(/<SignOutConfirmDialog/g)).toHaveLength(1);
     expect(admin).not.toContain("onClick={() => void signOut()}");
     expect(account).not.toContain("onClick={exit}");
-    expect(admin.match(/setConfirmSignOut\(true\)/g)).toHaveLength(2);
+    expect(admin.match(/setConfirmSignOut\(true\)/g)).toHaveLength(3);
+    // The sidebar is hidden below md, so the header must expose logout
+    // there instead of leaving phone users with no way to sign out.
+    expect(admin).toContain("hidden h-screen shrink-0 flex-col");
+    expect(admin).toContain("md:flex");
+    expect(admin).toMatch(
+      /aria-label=\{dc\("signOut"\)\}[\s\S]*?onClick=\{\(\) => setConfirmSignOut\(true\)\}[\s\S]*?className="[^"]*md:hidden"/,
+    );
     expect(account).toContain("setConfirmSignOut(true)");
   });
 
