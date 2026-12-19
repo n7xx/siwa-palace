@@ -32,6 +32,8 @@ export const guestData = {
   busy: "Please wait…",
   invalid: "Check your email, name and password.",
   wrong: "Email or password is incorrect, or your email needs confirmation.",
+  accountDisabled:
+    "This account has been disabled. Please contact the hotel if you believe this is a mistake.",
   error: "Something went wrong. Please try again.",
   expired: "This reset link is invalid or has expired. Request a new one.",
   newPassword: "New password",

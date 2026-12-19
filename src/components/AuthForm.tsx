@@ -149,8 +149,16 @@ export function AuthForm({
             href: postSignInPath(next, isStaff || (await fetchIsStaff(user.id))),
             replace: true,
           });
-        } catch {
-          setError(ac("wrong"));
+        } catch (signInError) {
+          const code =
+            signInError && typeof signInError === "object" && "code" in signInError
+              ? String((signInError as { code?: unknown }).code ?? "")
+              : "";
+          setError(
+            code === "ACCOUNT_DISABLED" || code === "account_disabled"
+              ? ac("accountDisabled")
+              : ac("wrong"),
+          );
         }
       }
     } catch {

@@ -135,10 +135,11 @@ before(async () => {
     "0028_reservation_archive.sql",
     "0029_viewer_role.sql",
     "0030_rate_plan_archive.sql",
+    "0031_account_disabled.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 30);
+  assert.equal(second.alreadyApplied.length, 31);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -219,6 +220,10 @@ interface TestJson {
   hasMore: boolean;
   ok: boolean;
   status: string;
+  code?: string;
+  accountStatus?: string;
+  changed?: boolean;
+  revokedSessions?: number;
 }
 
 async function req(
@@ -372,7 +377,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 30);
+  assert.equal(r.json.migrationsApplied, 31);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1713,6 +1718,211 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   );
   assert.ok(r.json.facets.actors.includes("@desk.user"));
   assert.ok(!JSON.stringify(r.json).includes("team.siwapalace.invalid"));
+
+  // Account status (#62): four clear values, filterable on the list.
+  // A team credential back on a temporary password reads as
+  // must_change_password, ahead of active/unverified.
+  await built.pool.query(
+    `UPDATE team_credentials SET must_change_password = true WHERE user_id = $1`,
+    [deskId],
+  );
+  const unverifiedRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'unverified-admin@siwa.test'`,
+  );
+  r = await req("GET", "/api/admin/users?status=active&limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.items.some((item) => item.id === adminId && item.account_status === "active"));
+  assert.ok(r.json.items.every((item) => item.account_status === "active"));
+  r = await req("GET", "/api/admin/users?status=must_change_password&limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.ok(
+    r.json.items.some(
+      (item) => item.id === deskId && item.account_status === "must_change_password",
+    ),
+    "temporary team password reads as must_change_password",
+  );
+  assert.ok(
+    r.json.items.every((item) => item.account_status === "must_change_password"),
+    "status filter returns only matching accounts",
+  );
+  await built.pool.query(
+    `UPDATE team_credentials SET must_change_password = false WHERE user_id = $1`,
+    [deskId],
+  );
+  r = await req("GET", "/api/admin/users?status=unverified&limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.ok(
+    r.json.items.some(
+      (item) => item.id === unverifiedRow.rows[0].id && item.account_status === "unverified",
+    ),
+    "unconfirmed registration reads as unverified",
+  );
+  r = await req("GET", "/api/admin/users?status=banned", { cookie: adminCookie, origin: null });
+  assert.equal(r.status, 400, "unknown status filter is refused");
+  assert.equal(r.json.error, "invalid_filter");
+
+  // Disable account (#61): admin + reauth, sessions revoked, login
+  // refused, history preserved, re-enable restores sign-in only.
+  const staffId = staffRow.rows[0].id as string;
+  staffCookie = await signin("staff@siwa.test");
+  r = await req("POST", `/api/admin/users/${staffId}/disable`, {
+    cookie: adminCookie,
+    body: {},
+  });
+  assert.equal(r.status, 403, "disable needs a reauth grant");
+  assert.equal(r.json.error, "admin_reauth_required");
+  const disableGrant = await adminGrant();
+  r = await req("POST", `/api/admin/users/${adminId}/disable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": disableGrant },
+    body: {},
+  });
+  assert.equal(r.status, 409, "an admin cannot disable their own account");
+  assert.equal(r.json.error, "cannot_disable_self");
+  r = await req("POST", `/api/admin/users/${staffId}/disable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": disableGrant },
+    body: {},
+  });
+  assert.equal(r.status, 200, `disable staff: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.accountStatus, "disabled");
+  assert.equal(r.json.changed, true);
+  assert.ok((r.json.revokedSessions ?? 0) >= 1, "disable revokes live sessions");
+  r = await req("GET", "/api/me", { cookie: staffCookie, origin: null });
+  assert.equal(r.json.user, null, "disabled session is dead immediately");
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email: "staff@siwa.test", password: PW },
+  });
+  assert.equal(r.status, 403, "disabled account cannot sign in with the right password");
+  assert.equal(r.json.code, "ACCOUNT_DISABLED");
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email: "staff@siwa.test", password: "wrong-password-123" },
+  });
+  assert.equal(r.status, 401, "wrong password stays generic, disabled state is not leaked");
+  const preserved = await built.pool.query(
+    `SELECT
+       (SELECT guest_user_id FROM reservations WHERE id = 'res-1') AS reservation_owner,
+       (SELECT count(*)::int FROM user_roles WHERE user_id = $1 AND role = 'staff') AS staff_roles,
+       (SELECT full_name FROM profiles WHERE id = $1) AS profile_name,
+       (SELECT disabled_at IS NOT NULL FROM "user" WHERE id = $1) AS disabled`,
+    [staffId],
+  );
+  assert.equal(preserved.rows[0].reservation_owner, staffId, "reservation history is kept");
+  assert.equal(preserved.rows[0].staff_roles, 1, "roles are kept while disabled");
+  assert.equal(preserved.rows[0].profile_name, "Staff Profile", "profile is kept");
+  assert.equal(preserved.rows[0].disabled, true);
+  r = await req("GET", "/api/admin/users?status=disabled&limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.ok(r.json.items.some((item) => item.id === staffId && item.account_status === "disabled"));
+  r = await req("GET", "/api/admin/team-profiles?status=disabled", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.ok(
+    r.json.items.some((item) => item.id === staffId),
+    "team directory filters disabled",
+  );
+  // Disabling again is an idempotent no-op that still revokes sessions.
+  r = await req("POST", `/api/admin/users/${staffId}/disable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.changed, false);
+  r = await req("POST", `/api/admin/users/${staffId}/enable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200, "re-enable succeeds");
+  assert.equal(r.json.accountStatus, "active");
+  assert.equal(r.json.changed, true);
+  staffCookie = await signin("staff@siwa.test");
+  r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 200, "re-enabled staff signs in fresh with the same role");
+
+  // Team username accounts: disabled blocks the team sign-in route too.
+  r = await req("POST", `/api/admin/users/${deskId}/disable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200);
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "desk.user", password: "Synthetic-Final-123!" },
+  });
+  assert.equal(r.status, 403, "disabled team account cannot sign in by username");
+  assert.equal(r.json.error, "account_disabled");
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "desk.user", password: "wrong-password-123" },
+  });
+  assert.equal(r.status, 401, "team wrong password stays generic");
+  r = await req("POST", `/api/admin/users/${deskId}/enable`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200);
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "desk.user", password: "Synthetic-Final-123!" },
+  });
+  assert.equal(r.status, 200, "re-enabled team account signs in again");
+
+  // One of two admins can be disabled by the other; the disabled admin
+  // cannot sign in until re-enabled. (Self-disable is refused above, so
+  // the last enabled admin can never be switched off through the API.)
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email: "email-admin@siwa.test", password: emailAdminPassword },
+  });
+  assert.equal(r.status, 200);
+  const emailAdminCookie2 = r.cookies;
+  const emailAdminGrant = async () => {
+    const grantRes2 = await req("POST", "/api/reauth", {
+      cookie: emailAdminCookie2,
+      body: { password: emailAdminPassword, purpose: "admin" },
+    });
+    assert.equal(grantRes2.status, 200, "email admin reauth");
+    return grantRes2.json.grant;
+  };
+  r = await req("POST", `/api/admin/users/${adminId}/disable`, {
+    cookie: emailAdminCookie2,
+    headers: { "x-reauth-grant": await emailAdminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200, "second admin can disable the first");
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email: "admin@siwa.test", password: PW },
+  });
+  assert.equal(r.status, 403, "disabled admin cannot sign in");
+  assert.equal(r.json.code, "ACCOUNT_DISABLED");
+  r = await req("POST", `/api/admin/users/${adminId}/enable`, {
+    cookie: emailAdminCookie2,
+    headers: { "x-reauth-grant": await emailAdminGrant() },
+    body: {},
+  });
+  assert.equal(r.status, 200, "second admin re-enables the first");
+  const restoredAdminCookie = await signin("admin@siwa.test");
+  r = await req("GET", "/api/me", { cookie: restoredAdminCookie, origin: null });
+  assert.equal(r.json.user.id, adminId, "re-enabled admin signs in fresh");
+  const disableAudit = await built.pool.query(
+    `SELECT action, count(*)::int AS n FROM audit_events
+      WHERE action IN ('admin.disable_user', 'admin.enable_user')
+      GROUP BY action`,
+  );
+  assert.ok(
+    disableAudit.rows.every((row) => row.n >= 3),
+    "every disable and re-enable is audited",
+  );
 
   // Audit trail exists for privileged actions.
   const auditRows = await built.pool.query(

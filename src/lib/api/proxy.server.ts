@@ -147,6 +147,8 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/disable$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/enable$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/reset-password$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/profile$/ },

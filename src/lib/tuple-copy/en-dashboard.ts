@@ -67,6 +67,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invitation rejected",
   activityRoleRevoked: "Role removed",
   activityUserDeleted: "User deleted",
+  activityUserDisabled: "User account disabled",
+  activityUserEnabled: "User account re-enabled",
   activityUserSessionsRevoked: "User sessions revoked",
   activityAllSessionsRevoked: "All sessions revoked",
   activityAdminClaimed: "Admin access claimed",
@@ -208,6 +210,22 @@ export const dashboardData = {
   guest: "Guest",
   revoke: "Remove role",
   deleteUser: "Delete user",
+  accountStatus: "Account status",
+  actions: "Actions",
+  accountStatusAll: "All statuses",
+  accountStatusActive: "Active",
+  accountStatusDisabled: "Disabled",
+  accountStatusMustChangePassword: "Password change pending",
+  accountStatusUnverified: "Email not verified",
+  disableAccount: "Disable account",
+  enableAccount: "Re-enable account",
+  disableAccountWarning:
+    "Disable this account? The person will be signed out everywhere and cannot sign in again until an admin re-enables the account. Reservations and history are kept.",
+  enableAccountWarning:
+    "Re-enable this account? The person will be able to sign in again with their existing password or Google account.",
+  accountDisabledDone: "Account disabled. All sessions were signed out.",
+  accountEnabledDone: "Account re-enabled.",
+  noAccountsForStatus: "No accounts with this status.",
   passwordConfirm: "Confirm with your password",
   googleConfirm: "Confirm with Google",
   googleConfirmHint:
@@ -373,6 +391,10 @@ export const dashboardData = {
     "this is the last Admin account, so it cannot be removed or deleted. Grant Admin to another account first.",
   saveErrorCannotDeleteSelf:
     "you cannot delete your own signed-in account. Ask another Admin to do it.",
+  saveErrorAccountDisabled:
+    "This account is disabled, so it cannot sign in. Re-enable it first if this person should have access again.",
+  saveErrorCannotDisableSelf:
+    "You cannot disable the account you are signed in with. Ask another admin to do it.",
   saveErrorInvitation:
     "this invitation is expired, already used, or no longer revocable. Refresh the list and create a new invitation if needed.",
   saveErrorMessageStatus:

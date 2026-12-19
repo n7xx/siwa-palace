@@ -1014,7 +1014,9 @@ export async function apiListAll(path: string): Promise<Record<string, unknown>[
   const seen = new Set<string>();
   for (let page = 0; page < MAX_PAGES; page++) {
     const rows = parseItems(
-      await apiJson<unknown>(`${path}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`),
+      await apiJson<unknown>(
+        `${path}${path.includes("?") ? "&" : "?"}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
+      ),
     );
     let added = 0;
     for (const row of rows) {
@@ -1203,6 +1205,19 @@ export async function apiDashboard(): Promise<ApiDashboardCounts> {
   };
 }
 
+/** The four dashboard account statuses (#62); exactly one per account. */
+export const API_ACCOUNT_STATUSES = [
+  "active",
+  "disabled",
+  "must_change_password",
+  "unverified",
+] as const;
+export type ApiAccountStatus = (typeof API_ACCOUNT_STATUSES)[number];
+
+export function isApiAccountStatus(value: unknown): value is ApiAccountStatus {
+  return typeof value === "string" && (API_ACCOUNT_STATUSES as readonly string[]).includes(value);
+}
+
 export interface ApiAdminUser {
   id: string;
   name: string;
@@ -1211,6 +1226,8 @@ export interface ApiAdminUser {
   credentialKind: "username" | "email" | null;
   mustChangePassword: boolean;
   emailVerified: boolean;
+  accountStatus: ApiAccountStatus;
+  disabledAt: string | null;
   createdAt: string;
   roles: ApiRole[];
   providers: string[];
@@ -1248,6 +1265,16 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
         : null,
     mustChangePassword: row["must_change_password"] === true,
     emailVerified: row["email_verified"] === true,
+    accountStatus: isApiAccountStatus(row["account_status"])
+      ? row["account_status"]
+      : row["disabled_at"]
+        ? "disabled"
+        : row["must_change_password"] === true
+          ? "must_change_password"
+          : row["email_verified"] === true || row["credential_kind"] != null
+            ? "active"
+            : "unverified",
+    disabledAt: typeof row["disabled_at"] === "string" ? row["disabled_at"] : null,
     createdAt: optionalString(row, "created_at"),
     roles: Array.isArray(row["roles"]) ? row["roles"].filter(isApiRole) : [],
     providers: Array.isArray(row["providers"])
@@ -1342,13 +1369,62 @@ export async function apiDeleteUser(
   });
 }
 
-export async function apiListUsers(): Promise<ApiAdminUser[]> {
-  const rows = await apiListAll("/admin/users");
+export interface ApiAccountStatusChange {
+  ok: true;
+  id: string;
+  accountStatus: ApiAccountStatus;
+  changed: boolean;
+  revokedSessions: number;
+}
+
+async function apiSetAccountDisabled(
+  userId: string,
+  disabled: boolean,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  const value = await apiJson<unknown>(
+    `/admin/users/${encodeURIComponent(userId)}/${disabled ? "disable" : "enable"}`,
+    {
+      method: "POST",
+      json: {},
+      headers: { "x-reauth-grant": grant },
+    },
+  );
+  if (!isRecord(value) || !isApiAccountStatus(value["accountStatus"])) throw invalidResponse();
+  return {
+    ok: true,
+    id: requireString(value, "id"),
+    accountStatus: value["accountStatus"],
+    changed: value["changed"] === true,
+    revokedSessions: typeof value["revokedSessions"] === "number" ? value["revokedSessions"] : 0,
+  };
+}
+
+/** Disable an account: login blocked, sessions revoked, history kept. */
+export async function apiDisableUser(
+  userId: string,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  return apiSetAccountDisabled(userId, true, grant);
+}
+
+/** Re-enable a disabled account; the person signs in fresh. */
+export async function apiEnableUser(
+  userId: string,
+  grant: string,
+): Promise<ApiAccountStatusChange> {
+  return apiSetAccountDisabled(userId, false, grant);
+}
+
+export async function apiListUsers(status?: ApiAccountStatus): Promise<ApiAdminUser[]> {
+  const rows = await apiListAll(status ? `/admin/users?status=${status}` : "/admin/users");
   return rows.map(parseApiAdminUser);
 }
 
-export async function apiListTeamProfiles(): Promise<ApiTeamProfile[]> {
-  const value = await apiJson<unknown>("/admin/team-profiles");
+export async function apiListTeamProfiles(status?: ApiAccountStatus): Promise<ApiTeamProfile[]> {
+  const value = await apiJson<unknown>(
+    status ? `/admin/team-profiles?status=${status}` : "/admin/team-profiles",
+  );
   if (!isRecord(value) || !Array.isArray(value["items"])) throw invalidResponse();
   return value["items"].map((row) => {
     if (!isRecord(row)) throw invalidResponse();

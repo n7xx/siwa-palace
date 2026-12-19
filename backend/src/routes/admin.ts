@@ -1,6 +1,7 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { PRIVILEGED_REAUTH_TTL_SECONDS } from "../auth.js";
+import { deriveAccountStatus } from "../account-status.js";
 import {
   audit,
   consumeRateLimit,
@@ -556,9 +557,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     try {
       await client.query("BEGIN");
       await client.query(`SELECT pg_advisory_xact_lock(6002)`);
-      // Recheck the actor's admin role inside the transaction (U07).
+      // Recheck the actor inside the transaction (U07): still an admin
+      // and not disabled by a concurrent action (#61).
       const actor = await client.query(
-        `SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'admin' FOR UPDATE`,
+        `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
+          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          FOR UPDATE OF r, u`,
         [identity.userId],
       );
       if (!actor.rowCount) {
@@ -566,10 +570,17 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 403, "admin_required");
       }
       if (parsed.data.role === "admin") {
+        // A disabled admin cannot sign in (#61), so only enabled admins
+        // count toward keeping one usable admin account.
         const admins = await client.query<{ user_id: string }>(
-          `SELECT user_id FROM user_roles WHERE role = 'admin' FOR UPDATE`,
+          `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            FOR UPDATE OF r, u`,
         );
-        if (admins.rows.length <= 1 && admins.rows[0]?.user_id === parsed.data.userId) {
+        if (
+          admins.rows.length <= 1 &&
+          admins.rows.some((row) => row.user_id === parsed.data.userId)
+        ) {
           await audit(
             client,
             identity.userId,
@@ -644,6 +655,159 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     }
   });
 
+  // Disable / re-enable a user account (#61). Admin-only and reauth-gated
+  // exactly like role revocation and deletion. Disabling preserves the
+  // account, roles, profile and reservation history; it only blocks new
+  // sessions (auth.ts session-create hook), deletes every live session
+  // and unused reauth grant in the same transaction, and is re-checked
+  // per request in currentIdentity. Re-enabling clears the flag and
+  // restores nothing else: the person signs in fresh.
+  const setAccountDisabled = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    disabled: boolean,
+  ) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (disabled && id === identity.userId) return deny(reply, 409, "cannot_disable_self");
+    const grant = String(req.headers["x-reauth-grant"] ?? "");
+    if (
+      !(await consumeReauthGrant(
+        ctx.pool,
+        identity.userId,
+        grant,
+        "admin",
+        PRIVILEGED_REAUTH_TTL_SECONDS,
+      ))
+    ) {
+      return deny(reply, 403, "admin_reauth_required");
+    }
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // Serialize with role revocation so the last-enabled-admin check
+      // below cannot race a concurrent revoke/disable.
+      await client.query(`SELECT pg_advisory_xact_lock(6002)`);
+      // Recheck the actor inside the transaction: still an admin, and
+      // not disabled by a concurrent action after the guard ran.
+      const actor = await client.query(
+        `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
+          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          FOR UPDATE OF r, u`,
+        [identity.userId],
+      );
+      if (!actor.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_required");
+      }
+      const target = await client.query<{
+        id: string;
+        email: string;
+        email_verified: boolean;
+        disabled_at: Date | null;
+        username: string | null;
+        credential_kind: string | null;
+        must_change_password: boolean;
+      }>(
+        `SELECT u.id, u.email, u.email_verified, u.disabled_at,
+                tc.username, tc.credential_kind,
+                COALESCE(tc.must_change_password, false) AS must_change_password
+           FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
+          WHERE u.id = $1 FOR UPDATE OF u`,
+        [id],
+      );
+      if (!target.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "user_not_found");
+      }
+      const row = target.rows[0]!;
+      const roles = await client.query<{ role: string }>(
+        "SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role FOR UPDATE",
+        [id],
+      );
+      const roleList = roles.rows.map((r) => r.role);
+      if (disabled && roleList.includes("admin") && !row.disabled_at) {
+        const enabledAdmins = await client.query<{ user_id: string }>(
+          `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            FOR UPDATE OF r, u`,
+        );
+        if (enabledAdmins.rows.length <= 1) {
+          await audit(client, identity.userId, "admin.disable_user_rejected_last_admin", id, {
+            roles: roleList,
+          });
+          await client.query("COMMIT");
+          return deny(reply, 409, "last_admin_protected");
+        }
+      }
+      const changed = disabled ? !row.disabled_at : Boolean(row.disabled_at);
+      let revokedSessions = 0;
+      if (disabled) {
+        await client.query(
+          `UPDATE "user"
+              SET disabled_at = COALESCE(disabled_at, now()),
+                  disabled_by = CASE WHEN disabled_at IS NULL THEN $2 ELSE disabled_by END,
+                  updated_at = now()
+            WHERE id = $1`,
+          [id, identity.userId],
+        );
+        const sessions = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
+        revokedSessions = sessions.rowCount ?? 0;
+        await client.query(`DELETE FROM reauth_grants WHERE user_id = $1 AND used_at IS NULL`, [
+          id,
+        ]);
+        await client.query(
+          `DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`,
+          [id],
+        );
+      } else {
+        await client.query(
+          `UPDATE "user" SET disabled_at = NULL, disabled_by = NULL, updated_at = now()
+            WHERE id = $1`,
+          [id],
+        );
+      }
+      const accountStatus = deriveAccountStatus({
+        disabledAt: disabled ? new Date() : null,
+        mustChangePassword: row.must_change_password,
+        emailVerified: row.email_verified,
+        hasTeamCredential: row.credential_kind !== null,
+      });
+      await audit(
+        client,
+        identity.userId,
+        disabled ? "admin.disable_user" : "admin.enable_user",
+        id,
+        {
+          // Username accounts audit by username; the reserved .invalid
+          // identifier is not a contact email and stays out of the log.
+          ...(row.credential_kind === "username"
+            ? { username: row.username }
+            : { email: row.email }),
+          roles: roleList,
+          changed,
+          ...(disabled ? { revokedSessions } : {}),
+          accountStatus,
+        },
+      );
+      await client.query("COMMIT");
+      return { ok: true, id, accountStatus, changed, revokedSessions };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+
+  app.post("/api/admin/users/:id/disable", async (req, reply) =>
+    setAccountDisabled(req, reply, true),
+  );
+  app.post("/api/admin/users/:id/enable", async (req, reply) =>
+    setAccountDisabled(req, reply, false),
+  );
+
   // Permanently delete a user account. Admin-only and reauth-gated like role
   // revocation. Sessions/accounts/roles/profile cascade; reservations keep
   // their guest snapshot with guest_user_id set to NULL by FK.
@@ -666,8 +830,21 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
+      // Serialize with disable/revoke so the last-enabled-admin check
+      // below cannot race a concurrent disable (#61).
+      await client.query(`SELECT pg_advisory_xact_lock(6002)`);
+      const actor = await client.query(
+        `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
+          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          FOR UPDATE OF r, u`,
+        [identity.userId],
+      );
+      if (!actor.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_required");
+      }
       const target = await client.query(
-        `SELECT u.id, u.email, u.name, tc.username, tc.credential_kind
+        `SELECT u.id, u.email, u.name, u.disabled_at, tc.username, tc.credential_kind
            FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1 FOR UPDATE OF u`,
         [id],
@@ -681,10 +858,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         [id],
       );
       const roleList = roles.rows.map((r) => r.role as string);
-      if (roleList.includes("admin")) {
+      if (roleList.includes("admin") && !target.rows[0].disabled_at) {
+        // Only enabled admins count (#61): deleting the last enabled
+        // admin while another admin sits disabled would lock everyone
+        // out. Deleting a disabled admin is fine while the actor stays.
         const admins = await client.query(
-          "SELECT user_id FROM user_roles WHERE role = $1 FOR UPDATE",
-          ["admin"],
+          `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            FOR UPDATE OF r, u`,
         );
         if ((admins.rowCount ?? 0) <= 1) {
           await client.query("ROLLBACK");

@@ -490,6 +490,8 @@ export const dashboardData = {
   activityInvitationRejected: "Приглашение отклонено",
   activityRoleRevoked: "Роль удалена",
   activityUserDeleted: "Пользователь удалён",
+  activityUserDisabled: "Аккаунт пользователя отключён",
+  activityUserEnabled: "Аккаунт пользователя снова включён",
   activityUserSessionsRevoked: "Сеансы пользователя отозваны",
   activityAllSessionsRevoked: "Все сеансы отозваны",
   activityAdminClaimed: "Доступ администратора активирован",
@@ -630,6 +632,22 @@ export const dashboardData = {
   guest: "Гость",
   revoke: "Снять роль",
   deleteUser: "Удалить пользователя",
+  accountStatus: "Статус аккаунта",
+  actions: "Действия",
+  accountStatusAll: "Все статусы",
+  accountStatusActive: "Активен",
+  accountStatusDisabled: "Отключён",
+  accountStatusMustChangePassword: "Ожидается смена пароля",
+  accountStatusUnverified: "Почта не подтверждена",
+  disableAccount: "Отключить аккаунт",
+  enableAccount: "Снова включить аккаунт",
+  disableAccountWarning:
+    "Отключить этот аккаунт? Пользователь будет разлогинен везде и не сможет войти, пока администратор снова не включит аккаунт. Бронирования и история сохранятся.",
+  enableAccountWarning:
+    "Снова включить этот аккаунт? Пользователь сможет войти с текущим паролем или аккаунтом Google.",
+  accountDisabledDone: "Аккаунт отключён. Все сеансы завершены.",
+  accountEnabledDone: "Аккаунт снова включён.",
+  noAccountsForStatus: "Нет аккаунтов с этим статусом.",
   passwordConfirm: "Подтвердите своим паролем",
   googleConfirm: "Подтвердить через Google",
   googleConfirmHint:
@@ -796,6 +814,10 @@ export const dashboardData = {
     "это последняя учётная запись Admin, поэтому её нельзя убрать или удалить. Сначала дайте Admin другой учётной записи.",
   saveErrorCannotDeleteSelf:
     "вы не можете удалить собственную учётную запись, в которую вошли. Попросите другого Admin сделать это.",
+  saveErrorAccountDisabled:
+    "Этот аккаунт отключён и не может войти. Сначала включите его, если этому пользователю снова нужен доступ.",
+  saveErrorCannotDisableSelf:
+    "Нельзя отключить аккаунт, под которым вы вошли. Попросите другого администратора.",
   saveErrorInvitation:
     "это приглашение истекло, уже использовано или больше не отзывается. Обновите список и при необходимости создайте новое.",
   saveErrorMessageStatus:
@@ -1114,6 +1136,7 @@ export const guestData = {
   busy: "Подождите…",
   invalid: "Проверьте почту, имя и пароль.",
   wrong: "Неверная почта или пароль, либо почта не подтверждена.",
+  accountDisabled: "Этот аккаунт отключён. Свяжитесь с отелем, если считаете это ошибкой.",
   error: "Что-то пошло не так. Попробуйте ещё раз.",
   expired: "Ссылка недействительна или устарела. Запросите новую.",
   newPassword: "Новый пароль",
