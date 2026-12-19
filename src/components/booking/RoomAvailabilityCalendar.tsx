@@ -47,6 +47,15 @@ export function RoomAvailabilityCalendar({
   const [range, setRange] = useState<DateRange | undefined>(() =>
     checkIn && checkOut ? { from: parseISO(checkIn), to: parseISO(checkOut) } : undefined,
   );
+  // The visible month stays anchored to the chosen check-in (or the
+  // check-in handed in by the search) instead of drifting back to the
+  // current month whenever the calendar remounts or props change.
+  const [month, setMonth] = useState<Date | undefined>(() =>
+    checkIn ? parseISO(checkIn) : undefined,
+  );
+  useEffect(() => {
+    if (checkIn) setMonth(parseISO(checkIn));
+  }, [checkIn]);
   useEffect(() => {
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -82,7 +91,10 @@ export function RoomAvailabilityCalendar({
     if (pending && date > from && stayOpen(from, date)) {
       setRange({ from: range?.from, to: day });
       onChange?.(from, date);
-    } else if (nightOpen(date)) setRange({ from: day, to: undefined });
+    } else if (nightOpen(date)) {
+      setRange({ from: day, to: undefined });
+      setMonth(day);
+    }
   };
 
   return (
@@ -93,7 +105,14 @@ export function RoomAvailabilityCalendar({
           {c("title")}
         </h2>
         {range?.from && (
-          <Button variant="ghost" size="sm" onClick={() => setRange(undefined)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setRange(undefined);
+              setMonth(checkIn ? parseISO(checkIn) : undefined);
+            }}
+          >
             <RotateCcw />
             {c("reset")}
           </Button>
@@ -122,7 +141,7 @@ export function RoomAvailabilityCalendar({
           numberOfMonths={mobile ? 1 : 2}
           selected={pending ? range?.from : undefined}
           onSelect={select}
-          {...(range?.from ? { defaultMonth: range.from } : {})}
+          {...(month ? { month, onMonthChange: setMonth } : { onMonthChange: setMonth })}
           locale={locale}
           dir={lang === "ar" ? "rtl" : "ltr"}
           showOutsideDays={false}

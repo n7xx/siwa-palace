@@ -1,4 +1,5 @@
 import { StayDatePicker } from "@/components/booking/StayDatePicker";
+import { FormError } from "@/components/FormError";
 import { useEffect, useMemo, useState } from "react";
 import { useBooking } from "@/lib/booking/db";
 import {
@@ -172,13 +173,11 @@ export function StaySearch() {
           {c("search.submit")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
         </Button>
       </div>
-      <p
-        id={error ? "stay-search-error" : undefined}
-        className="mt-3 text-xs text-muted-foreground"
-        role={error ? "alert" : undefined}
-      >
-        {error ? <span className="text-destructive">{error}</span> : c("search.note")}
-      </p>
+      {error ? (
+        <FormError id="stay-search-error" message={error} className="mt-3 text-xs" />
+      ) : (
+        <p className="mt-3 text-xs text-muted-foreground">{c("search.note")}</p>
+      )}
     </form>
   );
 }

@@ -49,9 +49,12 @@ export function StayDatePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        side="bottom"
         align="start"
         sideOffset={8}
+        avoidCollisions
         collisionPadding={12}
+        sticky="always"
         aria-label={label}
         className="w-auto max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
         dir={lang === "ar" ? "rtl" : "ltr"}

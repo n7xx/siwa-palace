@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/locales";
+import { formatDateTime, formatNumber } from "@/lib/locales";
 import { independentApiEnabled } from "@/lib/api/config";
 import {
   ADMIN_NOTIFICATION_COUNTS_EVENT,
@@ -446,7 +446,7 @@ export function AdminNotifications() {
               )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {unread} {copy("unread")}
+              {formatNumber(lang, unread)} {copy("unread")}
             </p>
           </div>
           <Button
@@ -639,21 +639,27 @@ export function AdminNotifications() {
 
   return (
     <div className="relative" ref={rootRef}>
+      <span className="sr-only" role="status" aria-live="polite">
+        {`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
+      </span>
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`${copy("title")}: ${unread} ${copy("unread")}`}
+        aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         onClick={() => {
           setOpen((value) => !value);
           void unlockSound();
         }}
       >
-        {unread ? <BellRing /> : <Bell />}
+        {unread ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />}
         {unread > 0 && (
-          <span className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-            {unread > 99 ? "99+" : unread}
+          <span
+            aria-hidden="true"
+            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
+          >
+            {unread > 99 ? "99+" : formatNumber(lang, unread)}
           </span>
         )}
       </Button>

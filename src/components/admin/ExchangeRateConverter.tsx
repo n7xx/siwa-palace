@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ArrowLeftRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/FormError";
 import { CONVERTER_CURRENCIES, localeFor } from "@/lib/currency";
 import type { Currency } from "@/lib/types";
 import type { ExchangeSnapshot } from "@/lib/exchange-rates";
@@ -66,7 +67,8 @@ export function ExchangeRateConverter({
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={!valid}
+            aria-invalid={!valid || undefined}
+            aria-describedby={!valid ? id + "-amount-error" : undefined}
           />
         </label>
         <label htmlFor={id + "-from"} className="space-y-2 text-xs">
@@ -117,7 +119,7 @@ export function ExchangeRateConverter({
       </div>
       <div className="mt-4" aria-live="polite">
         {!valid ? (
-          <p className="text-sm text-destructive">{ec("invalid")}</p>
+          <FormError id={id + "-amount-error"} message={ec("invalid")} className="text-sm" />
         ) : snapshot ? (
           <>
             <p

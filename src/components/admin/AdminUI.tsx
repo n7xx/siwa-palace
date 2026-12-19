@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/FormError";
 import { formatNumber, isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Languages, LoaderCircle } from "lucide-react";
@@ -176,12 +177,7 @@ export function AdminDataGate({
 
 /** Exact save refusal rendered under the field it blames. */
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="mt-1.5 text-xs leading-5 text-destructive">
-      {message}
-    </p>
-  );
+  return <FormError id={id} message={message} />;
 }
 
 /**

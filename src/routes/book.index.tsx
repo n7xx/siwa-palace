@@ -137,21 +137,25 @@ function GuestStepper({
           type="button"
           variant="outline"
           size="icon"
-          className="size-9 rounded-full"
+          className="size-9 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
           aria-label={`${label} −`}
         >
           <Minus className="size-4" aria-hidden />
         </Button>
-        <span className="w-6 text-center font-display text-lg" aria-live="polite">
+        <span
+          className="w-6 text-center font-display text-lg font-semibold text-foreground"
+          aria-live="polite"
+          aria-label={`${label}: ${value}`}
+        >
           {value}
         </span>
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className="size-9 rounded-full"
+          className="size-9 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
           aria-label={`${label} +`}
@@ -383,9 +387,12 @@ function BookPage() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
+                  side="bottom"
                   align="start"
                   sideOffset={8}
+                  avoidCollisions
                   collisionPadding={12}
+                  sticky="always"
                   className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border-border bg-card p-4 text-card-foreground shadow-lg"
                 >
                   <GuestStepper
