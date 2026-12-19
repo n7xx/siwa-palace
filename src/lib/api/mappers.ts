@@ -98,6 +98,7 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
       typeof row["tab_payment_link_account_seen_at"] === "string"
         ? row["tab_payment_link_account_seen_at"]
         : null,
+    archivedAt: typeof row["archived_at"] === "string" ? row["archived_at"] : null,
     source: row["source"] === "staff" ? "staff" : "website",
     sourceChannel: (
       [

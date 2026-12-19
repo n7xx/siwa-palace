@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Modal, inputCls, btnPrimary } from "@/components/admin/AdminUI";
+import { Modal, inputCls, btnOutline, btnPrimary } from "@/components/admin/AdminUI";
+import { useBc } from "@/lib/booking/copy";
+import { CheckCircle2 } from "lucide-react";
 import { useBooking } from "@/lib/booking/db";
 import { availableRooms, isSellableRoom, quote } from "@/lib/booking/engine";
 import { useOpsCopy } from "@/lib/ops-copy";
@@ -40,13 +42,21 @@ export function ManualBookingModal({
   onCreated: (id: string) => void;
 }) {
   const o = useOpsCopy();
+  const bc = useBc();
   const rc = useReservationCopy();
   const dc = useDashboardCopy();
   const { lang } = useI18n();
   const { price } = usePriceDisplay();
   const { data, refresh } = useBooking();
   const categories = data.categories.filter((c) => c.active);
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [created, setCreated] = useState<{
+    id: string;
+    reference: string;
+    status: "pending" | "confirmed";
+    paidMinor: number;
+    balanceMinor: number;
+  } | null>(null);
   const [f, setF] = useState({
     categoryId: categories[0]?.id ?? "",
     ratePlanId: "",
@@ -286,7 +296,15 @@ export function ManualBookingModal({
         return;
       }
       await refresh();
-      onCreated(r.value.id);
+      // Stay in the modal with a success step: staff choose to open the
+      // reservation, enter another offline booking, or finish here.
+      setCreated({
+        id: r.value.id,
+        reference: r.value.reference,
+        status: r.value.status === "confirmed" ? "confirmed" : "pending",
+        paidMinor: r.value.paidMinor,
+        balanceMinor: r.value.balanceMinor,
+      });
     } catch (error) {
       setError(localizedSaveError(error, lang, { context: "manual-booking" }));
     } finally {
@@ -308,6 +326,88 @@ export function ManualBookingModal({
       />
     </label>
   );
+
+  const createAnother = () => {
+    setCreated(null);
+    setRequestId(crypto.randomUUID());
+    setError("");
+    setFieldErrors({});
+    setF((prev) => ({
+      ...prev,
+      status: "pending",
+      externalReference: "",
+      commission: "",
+      paymentState: "unpaid",
+      amountReceived: "",
+      notes: "",
+      name: "",
+      email: "",
+      phone: "",
+      country: "",
+      arrivalTime: "",
+      requests: "",
+    }));
+  };
+
+  if (created) {
+    return (
+      <Modal title={o("created")} onClose={onClose}>
+        <div role="status" className="grid gap-3">
+          <p className="flex items-center gap-2 text-base font-semibold">
+            <CheckCircle2 aria-hidden className="text-emerald-600 dark:text-emerald-400" />
+            {o("created")} ·{" "}
+            <bdi dir="ltr" className="font-mono tabular-nums">
+              {created.reference}
+            </bdi>
+          </p>
+          <dl className="grid gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-muted-foreground">{o("status")}</dt>
+              <dd className="mt-1 font-semibold">{bc(`bk.status.${created.status}`)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{o("paidAfter")}</dt>
+              <dd className="mt-1 font-semibold tabular-nums">
+                <bdi>{price(created.paidMinor)}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{o("balanceAfter")}</dt>
+              <dd className="mt-1 font-semibold tabular-nums">
+                <bdi>{price(created.balanceMinor)}</bdi>
+              </dd>
+            </div>
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className={btnPrimary + " min-h-11"}
+              onClick={() => onCreated(created.id)}
+            >
+              {o("viewReservation")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className={btnOutline + " min-h-11"}
+              onClick={createAnother}
+            >
+              {o("createAnother")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className={btnOutline + " min-h-11"}
+              onClick={onClose}
+            >
+              {o("done")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal title={o("newBooking")} onClose={onClose}>

@@ -294,6 +294,7 @@ function DepositBalanceRow({
         </dl>
       </div>
       <form
+        noValidate
         onSubmit={(event) => void collect(event)}
         className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
       >

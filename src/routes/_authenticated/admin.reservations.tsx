@@ -12,10 +12,12 @@ import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import {
+  canArchiveReservation,
   canTransition,
   isDepositAwaitingReservation,
   isDepositBalanceReservation,
   isDepositReservation,
+  isPendingReservationStatus,
   todayISO,
   TRANSITIONS,
 } from "@/lib/booking/engine";
@@ -73,6 +75,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  apiArchiveAdminReservation,
   apiListUsers,
   apiRescheduleAdminReservation,
   apiSendTabPaymentLink,
@@ -132,12 +135,20 @@ function ReservationsPage() {
   const o = useOpsCopy();
   const { msg, show } = useToast();
 
+  const visibleReservations = useMemo(
+    () => data.reservations.filter((r) => !r.archivedAt),
+    [data.reservations],
+  );
+  const archivedReservations = useMemo(
+    () => data.reservations.filter((r) => r.archivedAt),
+    [data.reservations],
+  );
   const depositPaidReservations = useMemo(
     () =>
-      data.reservations.filter((r) =>
+      visibleReservations.filter((r) =>
         isDepositBalanceReservation(r, reservationFinance(data, r).settledNet),
       ),
-    [data],
+    [data, visibleReservations],
   );
   const depositPaidIds = useMemo(
     () => new Set(depositPaidReservations.map((r) => r.id)),
@@ -145,10 +156,10 @@ function ReservationsPage() {
   );
   const depositAwaitingReservations = useMemo(
     () =>
-      data.reservations.filter((r) =>
+      visibleReservations.filter((r) =>
         isDepositAwaitingReservation(r, reservationFinance(data, r).settledNet),
       ),
-    [data],
+    [data, visibleReservations],
   );
   const depositAwaitingIds = useMemo(
     () => new Set(depositAwaitingReservations.map((r) => r.id)),
@@ -156,10 +167,10 @@ function ReservationsPage() {
   );
   const confirmedBalanceReservations = useMemo(
     () =>
-      data.reservations.filter(
+      visibleReservations.filter(
         (r) => r.status === "confirmed" && reservationFinance(data, r).balanceMinor > 0,
       ),
-    [data],
+    [data, visibleReservations],
   );
   const confirmedBalanceIds = useMemo(
     () => new Set(confirmedBalanceReservations.map((r) => r.id)),
@@ -167,7 +178,7 @@ function ReservationsPage() {
   );
   const list = useMemo(
     () =>
-      data.reservations
+      (status === "archived" ? archivedReservations : visibleReservations)
         .filter((r) =>
           status === "deposits"
             ? depositPaidIds.has(r.id)
@@ -175,7 +186,11 @@ function ReservationsPage() {
               ? depositAwaitingIds.has(r.id)
               : status === "confirmed-balance"
                 ? confirmedBalanceIds.has(r.id)
-                : !status || r.status === status,
+                : status === "archived"
+                  ? true
+                  : status === "pending"
+                    ? isPendingReservationStatus(r.status)
+                    : !status || r.status === status,
         )
         .filter((r) => {
           const needle = q.trim().toLowerCase();
@@ -190,7 +205,15 @@ function ReservationsPage() {
           );
         })
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [data.reservations, depositPaidIds, depositAwaitingIds, confirmedBalanceIds, q, status],
+    [
+      visibleReservations,
+      archivedReservations,
+      depositPaidIds,
+      depositAwaitingIds,
+      confirmedBalanceIds,
+      q,
+      status,
+    ],
   );
 
   const exportCsv = () => {
@@ -242,15 +265,18 @@ function ReservationsPage() {
   const counts = useMemo(
     () =>
       Object.fromEntries(
-        STATUSES.map((st) => [st, data.reservations.filter((r) => r.status === st).length]),
+        STATUSES.map((st) => [st, visibleReservations.filter((r) => r.status === st).length]),
       ),
-    [data.reservations],
+    [visibleReservations],
   );
+  const pendingCount = visibleReservations.filter((r) =>
+    isPendingReservationStatus(r.status),
+  ).length;
   const today = todayISO();
-  const confirmedUpcoming = data.reservations.filter(
+  const confirmedUpcoming = visibleReservations.filter(
     (r) => r.status === "confirmed" && r.checkOut >= today,
   ).length;
-  const bookedValue = data.reservations
+  const bookedValue = visibleReservations
     .filter((r) => ["pending", "awaiting_payment", "confirmed"].includes(r.status))
     .reduce((sum, r) => sum + r.price.totalMinor, 0);
   const depositCount = depositPaidReservations.length;
@@ -277,7 +303,7 @@ function ReservationsPage() {
     0,
   );
   const tabs = [
-    { value: "", label: bc("adm.res.all"), count: data.reservations.length },
+    { value: "", label: bc("adm.res.all"), count: visibleReservations.length },
     {
       value: "awaiting-deposit",
       label: bc("adm.res.awaitingDeposit"),
@@ -300,11 +326,27 @@ function ReservationsPage() {
       count: depositCount,
       tone: "success" as const,
     },
-    ...STATUSES.filter((st) => st === "pending" || st === "confirmed" || counts[st]).map((st) => ({
+    { value: "pending", label: bc("bk.status.pending"), count: pendingCount },
+    ...STATUSES.filter(
+      (st) =>
+        st !== "pending" &&
+        st !== "awaiting_payment" &&
+        st !== "payment_failed" &&
+        (st === "confirmed" || counts[st]),
+    ).map((st) => ({
       value: st,
       label: bc(`bk.status.${st}`),
       count: counts[st] ?? 0,
     })),
+    ...(archivedReservations.length
+      ? [
+          {
+            value: "archived",
+            label: o("archivedReservations"),
+            count: archivedReservations.length,
+          },
+        ]
+      : []),
   ];
   const catName = (id: string) => {
     const c = data.categories.find((x) => x.id === id);
@@ -360,13 +402,15 @@ function ReservationsPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={dc("allBookings")}
-          value={<bdi className="tabular-nums">{formatNumber(lang, data.reservations.length)}</bdi>}
+          value={
+            <bdi className="tabular-nums">{formatNumber(lang, visibleReservations.length)}</bdi>
+          }
           icon={CalendarDays}
           tone="neutral"
         />
         <StatCard
           label={dc("pendingRequests")}
-          value={<bdi className="tabular-nums">{formatNumber(lang, counts["pending"] ?? 0)}</bdi>}
+          value={<bdi className="tabular-nums">{formatNumber(lang, pendingCount)}</bdi>}
           icon={BellRing}
           tone="copper"
         />
@@ -468,7 +512,7 @@ function ReservationsPage() {
           </div>
         )}
         {list.length === 0 ? (
-          data.reservations.length === 0 ? (
+          visibleReservations.length === 0 && status !== "archived" ? (
             <EmptyState
               icon={CalendarDays}
               title={bc("adm.res.empty")}
@@ -778,6 +822,7 @@ function ReservationDetail({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [pendingStatus, setPendingStatus] = useState<ReservationStatus | null>(null);
+  const [pendingArchive, setPendingArchive] = useState(false);
   const [pendingRefund, setPendingRefund] = useState(false);
   const o = useOpsCopy();
   const rc = useReservationCopy();
@@ -988,13 +1033,10 @@ function ReservationDetail({
       ).fieldErrors["tabReference"]!;
     }
     if (tabBlockers.some((blocker) => blocker !== "busy")) {
+      // The blockers box and the field errors already list each reason
+      // once; a summary alert repeating them is duplicate noise.
       setFieldErrors((prev) => ({ ...prev, ...tabLocal }));
-      setTabError(
-        tabBlockers
-          .filter((blocker) => blocker !== "busy")
-          .map((blocker) => tabBlockerCopy[blocker])
-          .join(" "),
-      );
+      setTabError("");
       return;
     }
     if (Object.keys(tabLocal).length) {
@@ -1124,6 +1166,29 @@ function ReservationDetail({
     if (result.ok) show(dc("refund_completed"));
     else showSaveErrorToast(result.error, lang, { context: "refund" });
   };
+  const archiveAllowed = role.isAdmin && canArchiveReservation(res, payments.length);
+  const archiveBlockedByPayments =
+    role.isAdmin &&
+    !res.archivedAt &&
+    payments.length > 0 &&
+    ["cancelled", "expired", "payment_failed"].includes(res.status);
+  const archiveReservation = async () => {
+    if (busyRef.current || !archiveAllowed) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await apiArchiveAdminReservation(res.id);
+      await refresh();
+      show(o("reservationArchived"));
+      onClose();
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "reservation" });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setPendingArchive(false);
+    }
+  };
   const staffName = (id: string | null | undefined) =>
     team.find((t) => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc("unassigned"));
 
@@ -1223,20 +1288,6 @@ function ReservationDetail({
             <span className="text-xs text-muted-foreground">({bc("bk.exactRoom.note")})</span>
           </dd>
         </div>
-        <div>
-          <dt className="text-muted-foreground">{o("source")}</dt>
-          <dd>
-            {o(`src_${res.sourceChannel ?? (res.source === "staff" ? "other" : "website")}`)}
-            {res.externalReference ? (
-              <>
-                {" · "}
-                <bdi dir="ltr" className="font-mono tabular-nums">
-                  {res.externalReference}
-                </bdi>
-              </>
-            ) : null}
-          </dd>
-        </div>
         {(res.commissionMinor ?? 0) > 0 && (
           <div>
             <dt className="text-muted-foreground">{o("commission")}</dt>
@@ -1253,18 +1304,6 @@ function ReservationDetail({
           <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
           <dd>
             <bdi className="tabular-nums">{price(res.price.totalMinor)}</bdi>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{bc("adm.res.paid")}</dt>
-          <dd>
-            <bdi className="tabular-nums">{price(financial.settledNet)}</bdi>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{dc("balance")}</dt>
-          <dd>
-            <bdi className="tabular-nums">{price(financial.balanceMinor)}</bdi>
           </dd>
         </div>
         <div>
@@ -1294,6 +1333,29 @@ function ReservationDetail({
       <p className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6 text-muted-foreground">
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
+      {res.archivedAt ? (
+        <p role="status" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
+          {o("archivedReservations")} ·{" "}
+          <bdi className="tabular-nums">{formatDateTime(lang, res.archivedAt)}</bdi>
+        </p>
+      ) : archiveAllowed ? (
+        <div className="mt-3 rounded-md border border-border p-3">
+          <p className="text-sm leading-6 text-muted-foreground">{o("archiveReservationHint")}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setPendingArchive(true)}
+            className={btnOutline + " mt-2 min-h-11"}
+          >
+            {o("archiveReservation")}
+          </Button>
+        </div>
+      ) : archiveBlockedByPayments ? (
+        <p role="note" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
+          {o("archiveBlockedPayments")}
+        </p>
+      ) : null}
 
       <section className="mt-4 rounded-2xl border border-border bg-muted/30 p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -1793,6 +1855,7 @@ function ReservationDetail({
               </div>
               {role.isAdmin ? (
                 <form
+                  noValidate
                   onSubmit={(e) => void verifyTabPayment(e)}
                   className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
                 >
@@ -1933,6 +1996,7 @@ function ReservationDetail({
       )}
       {role.isAdmin ? (
         <form
+          noValidate
           onSubmit={(e) => void recordPayment(e)}
           className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end"
         >
@@ -2039,6 +2103,14 @@ function ReservationDetail({
               setPendingStatus(null),
             );
           }}
+        />
+      )}
+      {pendingArchive && (
+        <ConfirmDialog
+          message={`${o("archiveReservationConfirm")} — ${res.reference}`}
+          busy={busy}
+          onCancel={() => setPendingArchive(false)}
+          onConfirm={() => void archiveReservation()}
         />
       )}
       {pendingRefund && (

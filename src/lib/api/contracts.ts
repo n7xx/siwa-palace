@@ -1161,6 +1161,18 @@ export async function apiPatchAdminReservation(
   });
 }
 
+/**
+ * Soft-archive a finished reservation with no payment records. The
+ * backend refuses live/confirmed rows and anything with payments, and
+ * the row is kept (there is no reservation delete route).
+ */
+export async function apiArchiveAdminReservation(id: string): Promise<void> {
+  await apiJson<unknown>(`/admin/reservations/${encodeURIComponent(id)}/archive`, {
+    method: "POST",
+    json: {},
+  });
+}
+
 export interface ApiDashboardCounts {
   /** Hotel business date (Africa/Cairo) the counts were computed for. */
   businessDate?: string;

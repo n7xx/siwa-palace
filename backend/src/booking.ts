@@ -1436,7 +1436,7 @@ async function replayResult(
     externalReference: row.external_reference,
     commissionMinor: Number(row.commission_minor ?? 0),
     paidMinor,
-    balanceMinor: Math.max(0, row.price.totalMinor - paidMinor),
+    balanceMinor: row.status === "cancelled" ? 0 : Math.max(0, row.price.totalMinor - paidMinor),
     created: false,
   };
 }

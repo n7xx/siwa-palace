@@ -178,6 +178,8 @@ export interface Reservation {
   tabPaymentLinkEmailDeliveredAt?: string | null;
   tabPaymentLinkEmailDeliveryFailedAt?: string | null;
   tabPaymentLinkAccountSeenAt?: string | null;
+  /** Soft-archive timestamp; archived rows are hidden from working lists, never deleted. */
+  archivedAt?: string | null;
   source?: "website" | "staff";
   sourceChannel?: ReservationSourceChannel;
   externalReference?: string | null;

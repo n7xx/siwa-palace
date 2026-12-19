@@ -1116,6 +1116,17 @@ export const opsData = {
   preview: "Comprobar precio y disponibilidad",
   create: "Crear reserva",
   created: "Reserva creada",
+  viewReservation: "Ver reserva",
+  createAnother: "Crear otra reserva",
+  done: "Listo",
+  archiveReservation: "Archivar reserva",
+  archiveReservationHint:
+    "Archivar oculta esta reserva finalizada de las listas de trabajo y la conserva en Archivadas. No se elimina nada. Solo se pueden archivar reservas sin registros de pago.",
+  archiveReservationConfirm: "¿Archivar esta reserva? Pasará a Archivadas y no se eliminará.",
+  reservationArchived: "Reserva archivada",
+  archivedReservations: "Archivadas",
+  archiveBlockedPayments:
+    "Esta reserva tiene registros de pago, así que no se puede archivar. Permanece en las listas por el rastro del dinero.",
   total: "Total",
   changeDates: "Cambiar fechas",
   oldTotal: "Total actual",
