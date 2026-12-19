@@ -575,6 +575,9 @@ function CheckoutPage() {
                   <label htmlFor="g-website">Website</label>
                   <input
                     id="g-website"
+                    name="website"
+                    type="text"
+                    data-honeypot="true"
                     tabIndex={-1}
                     autoComplete="off"
                     value={honeypot}
