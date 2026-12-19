@@ -132,19 +132,13 @@ before(async () => {
     "0025_gallery_categories.sql",
     "0026_team_credentials.sql",
     "0027_room_discounts_closures.sql",
-<<<<<<< HEAD
-<<<<<<< HEAD
     "0028_reservation_archive.sql",
-=======
-    "0028_viewer_role.sql",
->>>>>>> origin/fix/instinct-permissions
-=======
-    "0028_rate_plan_archive.sql",
->>>>>>> origin/fix/instinct-admin-rooms-rates
+    "0029_viewer_role.sql",
+    "0030_rate_plan_archive.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 28);
+  assert.equal(second.alreadyApplied.length, 30);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 

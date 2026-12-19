@@ -5,6 +5,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageShell } from "@/components/SiteChrome";
+import { FormError } from "@/components/FormError";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
@@ -433,11 +434,7 @@ function CheckoutPage() {
                     onChange={(e) => set("name", e.target.value)}
                     className={field + (fieldErrors.name ? " border-destructive" : "")}
                   />
-                  {fieldErrors.name && (
-                    <p id="g-name-error" className="mt-1 text-sm text-destructive">
-                      {fieldErrors.name}
-                    </p>
-                  )}
+                  <FormError id="g-name-error" message={fieldErrors.name} className="mt-1 text-sm" />
                 </div>
                 <div>
                   <label className={label} htmlFor="g-email">
@@ -456,11 +453,7 @@ function CheckoutPage() {
                     onChange={(e) => set("email", e.target.value)}
                     className={field + (fieldErrors.email ? " border-destructive" : "")}
                   />
-                  {fieldErrors.email && (
-                    <p id="g-email-error" className="mt-1 text-sm text-destructive">
-                      {fieldErrors.email}
-                    </p>
-                  )}
+                  <FormError id="g-email-error" message={fieldErrors.email} className="mt-1 text-sm" />
                 </div>
                 <div>
                   <label className={label} htmlFor="g-phone">
@@ -474,11 +467,7 @@ function CheckoutPage() {
                     invalid={!!fieldErrors.phone}
                     describedBy={fieldErrors.phone ? "g-phone-error" : undefined}
                   />
-                  {fieldErrors.phone && (
-                    <p id="g-phone-error" className="mt-1 text-sm text-destructive">
-                      {fieldErrors.phone}
-                    </p>
-                  )}
+                  <FormError id="g-phone-error" message={fieldErrors.phone} className="mt-1 text-sm" />
                 </div>
                 <div>
                   <label className={label} htmlFor="g-country">
@@ -515,11 +504,7 @@ function CheckoutPage() {
                     onChange={(e) => set("requests", e.target.value)}
                     className={field + (fieldErrors.requests ? " border-destructive" : "")}
                   />
-                  {fieldErrors.requests && (
-                    <p id="g-req-error" className="mt-1 text-sm text-destructive">
-                      {fieldErrors.requests}
-                    </p>
-                  )}
+                  <FormError id="g-req-error" message={fieldErrors.requests} className="mt-1 text-sm" />
                 </div>
                 {canChooseDeposit && (
                   <fieldset className="sm:col-span-2">

@@ -130,7 +130,7 @@ describe("viewer read-only surfaces", () => {
     const identity = read("backend/src/identity.ts");
     expect(identity).toContain('"viewer_read_only"');
     expect(identity).toContain("requireDashboardRead");
-    const migration = read("backend/migrations/0028_viewer_role.sql");
+    const migration = read("backend/migrations/0029_viewer_role.sql");
     expect(migration).toContain("'admin', 'staff', 'viewer'");
     expect(read("backend/src/routes/admin-crud.ts")).toContain(
       'app.get("/api/admin/team-profiles"',

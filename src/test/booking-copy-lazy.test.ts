@@ -37,11 +37,7 @@ describe("per-locale booking, calendar and currency copy", () => {
         ).toBe(true);
       }
     }
-<<<<<<< HEAD
-    expect(Object.keys(en.dict).length).toBe(238);
-=======
-    expect(Object.keys(en.dict).length).toBe(229);
->>>>>>> origin/fix/instinct-manage-lookup
+    expect(Object.keys(en.dict).length).toBe(244);
   });
 
   it("lazy loader resolves, is idempotent, and serves localized copy", async () => {

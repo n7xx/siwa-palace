@@ -295,69 +295,11 @@ function DepositBalanceRow({
           </div>
         </dl>
       </div>
-<<<<<<< HEAD
-      <form
-        noValidate
-        onSubmit={(event) => void collect(event)}
-        className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
-      >
-        <label className="text-xs font-semibold text-muted-foreground">
-          {dc("amount")} (USD)
-          <input
-            type="number"
-            min="0.01"
-            max={(remainingMinor / 100).toFixed(2)}
-            step="0.01"
-            inputMode="decimal"
-            required
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            className={
-              inputCls +
-              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium tabular-nums shadow-sm sm:text-sm"
-            }
-          />
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground">
-          {dc("method")}
-          <select
-            value={method}
-            onChange={(event) =>
-              setMethod(event.target.value as Exclude<PaymentMethod, "online_gateway">)
-            }
-            className={
-              inputCls +
-              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium shadow-sm sm:text-sm"
-            }
-          >
-            {PAYMENT_METHODS.map((item) => (
-              <option key={item} value={item}>
-                {dc(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
-          {dc("note")}
-          <input
-            value={note}
-            maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
-            className={
-              inputCls + " mt-1.5 min-h-11 bg-background px-3 text-base shadow-sm sm:text-sm"
-            }
-          />
-        </label>
-        <Button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 w-full text-sm font-semibold sm:col-span-2"
-=======
       {canWrite && (
         <form
+          noValidate
           onSubmit={(event) => void collect(event)}
           className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
->>>>>>> origin/fix/instinct-permissions
         >
           <label className="text-xs font-semibold text-muted-foreground">
             {dc("amount")} (USD)

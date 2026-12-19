@@ -15,11 +15,8 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
-<<<<<<< HEAD
 import { TriangleAlert } from "lucide-react";
-=======
 import { useDashboardCopy } from "@/lib/dashboard-copy";
->>>>>>> origin/fix/instinct-admin-rooms-rates
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({

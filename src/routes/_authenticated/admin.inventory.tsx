@@ -369,7 +369,6 @@ function InventoryPage() {
                       )}
                     </div>
                     <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
-<<<<<<< HEAD
                     {canWrite && (
                       <Button
                         variant="ghost"
@@ -379,21 +378,9 @@ function InventoryPage() {
                         disabled={busy}
                         onClick={() => setPendingDeleteBlock(b)}
                       >
-                        <X size={16} />
+                        <Trash2 size={16} />
                       </Button>
                     )}
-=======
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                      disabled={busy}
-                      onClick={() => setPendingDeleteBlock(b)}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
->>>>>>> origin/fix/instinct-admin-rooms-rates
                   </li>
                 );
               })}
@@ -484,14 +471,13 @@ function InventoryPage() {
                         {dashboardCount(lang, units.length, "units")}
                       </p>
                     </div>
-<<<<<<< HEAD
                     {canWrite && (
                       <div className="flex shrink-0 gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
-                          title={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                          title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
                           onClick={() => setEditCat(c)}
                         >
                           <Pencil size={16} />
@@ -499,8 +485,8 @@ function InventoryPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
-                          aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
+                          title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                          aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
                           aria-pressed={c.active}
                           disabled={busy}
                           onClick={() => void saveCat({ ...c, active: !c.active })}
@@ -515,8 +501,8 @@ function InventoryPage() {
                           variant="ghost"
                           size="icon"
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
-                          aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                          aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
                           disabled={busy}
                           onClick={() => tryDeleteCategory(c)}
                         >
@@ -524,45 +510,6 @@ function InventoryPage() {
                         </Button>
                       </div>
                     )}
-=======
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        onClick={() => setEditCat(c)}
-                      >
-                        <Pencil size={16} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        aria-pressed={c.active}
-                        disabled={busy}
-                        onClick={() => void saveCat({ ...c, active: !c.active })}
-                      >
-                        {c.active ? (
-                          <CircleCheck size={16} className="text-primary" />
-                        ) : (
-                          <Circle size={16} />
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                        disabled={busy}
-                        onClick={() => tryDeleteCategory(c)}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    </div>
->>>>>>> origin/fix/instinct-admin-rooms-rates
                   </div>
                   {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
                     <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">

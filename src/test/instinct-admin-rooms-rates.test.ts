@@ -70,7 +70,7 @@ describe("instinct batch 5 admin rooms/rates", () => {
     expect(rates()).toContain('dc("archivedRatePlans")');
     expect(rates()).toContain("filter((p) => !p.archived)");
     expect(crud()).toContain('archived: "archived"');
-    expect(source("backend/migrations/0028_rate_plan_archive.sql")).toContain(
+    expect(source("backend/migrations/0030_rate_plan_archive.sql")).toContain(
       "ADD COLUMN IF NOT EXISTS archived",
     );
     expect(source("backend/src/routes/public.ts")).toContain("archived = false");
