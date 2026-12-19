@@ -50,9 +50,15 @@ import {
   type ApiAccountStatus,
   type ApiTeamProfile,
   type ApiTeamProfileInput,
+  type BoundReauthGrant,
+  type ReauthAction,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
-import { reauthPasswordFieldVisible } from "@/lib/reauth-methods";
+import {
+  deleteConfirmationIdentifiers,
+  matchesDeleteConfirmation,
+  reauthPasswordFieldVisible,
+} from "@/lib/reauth-methods";
 import {
   GOOGLE_REAUTH_GRANT_MS,
   isExpiredReauthError,
@@ -84,7 +90,7 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 type Role = "admin" | "staff" | "viewer";
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
-  | { challenge: string; kind: "delete"; userId: string; email: string }
+  | { challenge: string; kind: "delete"; userId: string; label: string; identifiers: string[] }
   | { challenge: string; kind: "disable"; userId: string; email: string }
   | { challenge: string; kind: "enable"; userId: string; email: string }
   | { challenge: string; kind: "revoke"; userId: string; role: Role }
@@ -184,9 +190,11 @@ function UsersPage() {
     email: string;
   } | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<{ userId: string; role: Role } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ userId: string; email: string } | null>(
-    null,
-  );
+  const [pendingDelete, setPendingDelete] = useState<{
+    userId: string;
+    label: string;
+    identifiers: string[];
+  } | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     userId: string;
     email: string;
@@ -196,9 +204,17 @@ function UsersPage() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [googleGrant, setGoogleGrant] = useState("");
+  const [googleGrant, setGoogleGrant] = useState<BoundReauthGrant | null>(null);
   const [googleGrantExpiresAt, setGoogleGrantExpiresAt] = useState(0);
   const [googleReauthExpired, setGoogleReauthExpired] = useState(false);
+  // A Google grant only counts for the exact operation it was confirmed
+  // for; the server enforces the same binding when the grant is spent.
+  const boundGoogleGrant = (action: ReauthAction, subjectId?: string): string =>
+    googleGrant &&
+    googleGrant.action === action &&
+    (googleGrant.subjectId ?? null) === (subjectId ?? null)
+      ? googleGrant.grant
+      : "";
   const [editingProfile, setEditingProfile] = useState<ApiTeamProfile | null>(null);
   const [profileForm, setProfileForm] = useState<ApiTeamProfileInput>({
     fullName: "",
@@ -316,13 +332,33 @@ function UsersPage() {
         const grant = await apiCompleteGoogleReauth(action.challenge);
         if (cancelled) return;
         sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
+        const expectedAction: ReauthAction =
+          action.kind === "delete"
+            ? "delete_user"
+            : action.kind === "revoke"
+              ? "revoke_role"
+              : action.kind === "reset"
+              ? "reset_password"
+              : action.kind === "disable"
+                ? "disable_user"
+                : action.kind === "enable"
+                  ? "enable_user"
+                  : "create_user";
+        const expectedSubject = action.kind === "create" ? null : action.userId;
+        if (grant.action !== expectedAction || (grant.subjectId ?? null) !== expectedSubject) {
+          throw new Error("google_reauth_required");
+        }
         setGoogleGrant(grant);
         setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
         setGoogleReauthExpired(false);
         setReauthPassword("");
         if (action.kind === "delete") {
-          setPendingDelete({ userId: action.userId, email: action.email });
-          setDeleteConfirm(action.email);
+          setPendingDelete({
+            userId: action.userId,
+            label: action.label,
+            identifiers: action.identifiers,
+          });
+          setDeleteConfirm(action.identifiers[0] ?? action.label);
         } else if (action.kind === "disable" || action.kind === "enable") {
           setPendingStatusChange({
             userId: action.userId,
@@ -345,7 +381,7 @@ function UsersPage() {
           // Confirmation expired or failed on return: keep every typed
           // field and show the confirm-again action in the form itself.
           restoreCreateDraft();
-          setGoogleGrant("");
+          setGoogleGrant(null);
           setGoogleGrantExpiresAt(0);
           setGoogleReauthExpired(true);
           toast.error(dc("googleReauthExpired"));
@@ -365,7 +401,7 @@ function UsersPage() {
     if (!googleGrant || !googleGrantExpiresAt) return;
     const timer = window.setTimeout(
       () => {
-        setGoogleGrant("");
+        setGoogleGrant(null);
         setGoogleGrantExpiresAt(0);
         setGoogleReauthExpired(true);
       },
@@ -506,7 +542,7 @@ function UsersPage() {
 
   const startGoogleReauth = async (
     action:
-      | { kind: "delete"; userId: string; email: string }
+      | { kind: "delete"; userId: string; label: string; identifiers: string[] }
       | { kind: "disable"; userId: string; email: string }
       | { kind: "enable"; userId: string; email: string }
       | { kind: "revoke"; userId: string; role: Role }
@@ -531,7 +567,19 @@ function UsersPage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const challenge = await apiStartGoogleReauth();
+      const challenge = await apiStartGoogleReauth(
+        action.kind === "delete"
+          ? { action: "delete_user", subjectId: action.userId }
+          : action.kind === "revoke"
+            ? { action: "revoke_role", subjectId: action.userId }
+            : action.kind === "reset"
+              ? { action: "reset_password", subjectId: action.userId }
+              : action.kind === "disable"
+                ? { action: "disable_user", subjectId: action.userId }
+                : action.kind === "enable"
+                  ? { action: "enable_user", subjectId: action.userId }
+                  : { action: "create_user" },
+      );
       const stored: GoogleReauthAction = { ...action, challenge };
       sessionStorage.setItem(GOOGLE_REAUTH_KEY, JSON.stringify(stored));
       const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/admin/users")}`;
@@ -575,19 +623,21 @@ function UsersPage() {
       return;
     }
     if (googleGrant && googleGrantExpiresAt && Date.now() >= googleGrantExpiresAt) {
-      setGoogleGrant("");
+      setGoogleGrant(null);
       setGoogleGrantExpiresAt(0);
       setGoogleReauthExpired(true);
       return;
     }
-    if (!googleGrant && !createReauthPassword) {
+    if (!boundGoogleGrant("create_user") && !createReauthPassword) {
       setErrors((prev) => ({ ...prev, create: dc("passwordConfirm") }));
       return;
     }
     busyRef.current = true;
     setBusy(true);
     try {
-      const grant = googleGrant || (await apiReauth(createReauthPassword, "admin"));
+      const grant =
+        boundGoogleGrant("create_user") ||
+        (await apiReauth(createReauthPassword, "admin", undefined, { action: "create_user" }));
       const created = await apiCreateTeamUser(
         {
           name: createName.trim(),
@@ -606,7 +656,7 @@ function UsersPage() {
       setCreateReauthPassword("");
       setCreateJobTitle("");
       setCreateDepartment("");
-      setGoogleGrant("");
+      setGoogleGrant(null);
       setGoogleGrantExpiresAt(0);
       setGoogleReauthExpired(false);
       setErrors((prev) =>
@@ -627,7 +677,7 @@ function UsersPage() {
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (error) {
       if (isExpiredReauthError(error)) {
-        setGoogleGrant("");
+        setGoogleGrant(null);
         setGoogleGrantExpiresAt(0);
         setGoogleReauthExpired(true);
         setErrors((prev) => clearFieldErrors(prev, ["create"]));
@@ -668,16 +718,21 @@ function UsersPage() {
       document.getElementById("reset-team-password")?.focus();
       return;
     }
-    if (!googleGrant && !reauthPassword) return;
+    if (!boundGoogleGrant("reset_password", pendingReset.userId) && !reauthPassword) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+      const grant =
+        boundGoogleGrant("reset_password", pendingReset.userId) ||
+        (await apiReauth(reauthPassword, "admin", undefined, {
+          action: "reset_password",
+          subjectId: pendingReset.userId,
+        }));
       await apiResetTeamPassword(pendingReset.userId, resetPassword, resetMustChange, grant);
       setPendingReset(null);
       setResetPassword("");
       setReauthPassword("");
-      setGoogleGrant("");
+      setGoogleGrant(null);
       setErrors((prev) => clearFieldErrors(prev, ["resetPassword"]));
       toast.success(dc("passwordResetDone"));
       await refresh();
@@ -746,7 +801,7 @@ function UsersPage() {
   const confirmDelete = async (e: FormEvent) => {
     e.preventDefault();
     if (!pendingDelete) return;
-    if (deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()) {
+    if (!matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)) {
       setErrors((prev) => ({
         ...prev,
         deleteConfirm: dc("saveErrorDeleteConfirmEmail"),
@@ -754,7 +809,7 @@ function UsersPage() {
       document.getElementById("delete-confirm-email")?.focus();
       return;
     }
-    if (!googleGrant && !reauthPassword) {
+    if (!boundGoogleGrant("delete_user", pendingDelete.userId) && !reauthPassword) {
       if (showReauthPassword) {
         setErrors((prev) => ({
           ...prev,
@@ -767,12 +822,17 @@ function UsersPage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+      const grant =
+        boundGoogleGrant("delete_user", pendingDelete.userId) ||
+        (await apiReauth(reauthPassword, "admin", undefined, {
+          action: "delete_user",
+          subjectId: pendingDelete.userId,
+        }));
       await apiDeleteUser(pendingDelete.userId, grant);
       setPendingDelete(null);
       setDeleteConfirm("");
       setReauthPassword("");
-      setGoogleGrant("");
+      setGoogleGrant(null);
       toast.success(dc("userDeleted"));
       await refresh();
     } catch (error) {
@@ -794,7 +854,8 @@ function UsersPage() {
   const confirmStatusChange = async (e: FormEvent) => {
     e.preventDefault();
     if (!pendingStatusChange || busyRef.current) return;
-    if (!googleGrant && !reauthPassword) {
+    const statusAction = pendingStatusChange.disabled ? "disable_user" : "enable_user";
+    if (!boundGoogleGrant(statusAction, pendingStatusChange.userId) && !reauthPassword) {
       if (showReauthPassword) {
         setErrors((prev) => ({
           ...prev,
@@ -806,7 +867,12 @@ function UsersPage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+      const grant =
+        boundGoogleGrant(statusAction, pendingStatusChange.userId) ||
+        (await apiReauth(reauthPassword, "admin", undefined, {
+          action: statusAction,
+          subjectId: pendingStatusChange.userId,
+        }));
       if (pendingStatusChange.disabled) {
         await apiDisableUser(pendingStatusChange.userId, grant);
       } else {
@@ -817,7 +883,7 @@ function UsersPage() {
       );
       setPendingStatusChange(null);
       setReauthPassword("");
-      setGoogleGrant("");
+      setGoogleGrant(null);
       await refresh();
     } catch (error) {
       const info = showSaveErrorToast(error, lang, { context: "users" });
@@ -1047,7 +1113,7 @@ function UsersPage() {
               {dc("passwordConfirm")}
               <input
                 type="password"
-                required={!googleGrant}
+                required={!boundGoogleGrant("create_user")}
                 maxLength={128}
                 value={createReauthPassword}
                 onChange={(e) => setCreateReauthPassword(e.target.value)}
@@ -1072,14 +1138,14 @@ function UsersPage() {
                 !createName.trim() ||
                 !createIdentifierValid ||
                 !teamPasswordAcceptable(createPassword, [createIdentifier]) ||
-                (!googleGrant && !showReauthPassword)
+                (!boundGoogleGrant("create_user") && !showReauthPassword)
               }
             >
               <UserPlus /> {dc("createUser")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {boundGoogleGrant("create_user") ? dc("googleConfirmed") : dc("googleConfirmHint")}
           </p>
           {googleReauthExpired && (
             <div
@@ -1188,14 +1254,19 @@ function UsersPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+              const grant =
+                boundGoogleGrant("revoke_role", pendingRevoke.userId) ||
+                (await apiReauth(reauthPassword, "admin", undefined, {
+                  action: "revoke_role",
+                  subjectId: pendingRevoke.userId,
+                }));
               await apiRevokeRole(pendingRevoke.userId, pendingRevoke.role, grant);
               return { error: null };
             }, "revoke-role").then((ok) => {
               if (ok) {
                 setPendingRevoke(null);
                 setReauthPassword("");
-                setGoogleGrant("");
+                setGoogleGrant(null);
               }
             });
           }}
@@ -1205,7 +1276,7 @@ function UsersPage() {
               {gc("password")}
               <input
                 type="password"
-                required={!googleGrant}
+                required={!boundGoogleGrant("revoke_role", pendingRevoke.userId)}
                 autoComplete="current-password"
                 maxLength={128}
                 value={reauthPassword}
@@ -1234,12 +1305,17 @@ function UsersPage() {
           <Button
             type="submit"
             variant="destructive"
-            disabled={busy || (!googleGrant && !showReauthPassword)}
+            disabled={
+              busy ||
+              (!boundGoogleGrant("revoke_role", pendingRevoke.userId) && !showReauthPassword)
+            }
           >
             {dc("revoke")} {dc(pendingRevoke.role)}
           </Button>
           <p className="w-full text-xs text-muted-foreground">
-            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {boundGoogleGrant("revoke_role", pendingRevoke.userId)
+              ? dc("googleConfirmed")
+              : dc("googleConfirmHint")}
           </p>
         </form>
       )}
@@ -1251,7 +1327,7 @@ function UsersPage() {
           className="mt-6 grid gap-3 rounded-lg border border-destructive/50 bg-card p-5"
         >
           <p className="text-sm font-medium">
-            {dc("deleteUser")}: {pendingDelete.email}
+            {dc("deleteUser")}: <span dir="ltr">{pendingDelete.label}</span>
           </p>
           <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
           <label className="text-sm">
@@ -1268,7 +1344,7 @@ function UsersPage() {
               data-lpignore="true"
               data-1p-ignore="true"
               dir="ltr"
-              placeholder={pendingDelete.email}
+              placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}
               className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
               value={deleteConfirm}
               aria-invalid={errors["deleteConfirm"] ? true : undefined}
@@ -1290,26 +1366,29 @@ function UsersPage() {
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "delete-password-error" : undefined}
                 onChange={(e) => setReauthPassword(e.target.value)}
-                required={!googleGrant}
+                required={!boundGoogleGrant("delete_user", pendingDelete.userId)}
               />
               <FieldError id="delete-password-error" message={errors["password"]} />
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {boundGoogleGrant("delete_user", pendingDelete.userId)
+              ? dc("googleConfirmed")
+              : dc("googleConfirmHint")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={
-                busy || deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase()
+                busy || !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)
               }
               onClick={() =>
                 void startGoogleReauth({
                   kind: "delete",
                   userId: pendingDelete.userId,
-                  email: pendingDelete.email,
+                  label: pendingDelete.label,
+                  identifiers: pendingDelete.identifiers,
                 })
               }
             >
@@ -1320,8 +1399,8 @@ function UsersPage() {
               variant="destructive"
               disabled={
                 busy ||
-                deleteConfirm.trim().toLowerCase() !== pendingDelete.email.toLowerCase() ||
-                (!googleGrant && !showReauthPassword)
+                !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers) ||
+                (!boundGoogleGrant("delete_user", pendingDelete.userId) && !showReauthPassword)
               }
             >
               {dc("deleteUser")}
@@ -1332,7 +1411,7 @@ function UsersPage() {
               onClick={() => {
                 setPendingDelete(null);
                 setDeleteConfirm("");
-                setGoogleGrant("");
+                setGoogleGrant(null);
               }}
             >
               {dc("cancel")}
@@ -1363,7 +1442,7 @@ function UsersPage() {
               {dc("passwordConfirm")}
               <input
                 type="password"
-                required={!googleGrant}
+                required={!boundGoogleGrant("reset_password", pendingReset.userId)}
                 maxLength={128}
                 value={reauthPassword}
                 onChange={(e) => setReauthPassword(e.target.value)}
@@ -1399,7 +1478,7 @@ function UsersPage() {
               type="submit"
               disabled={
                 busy ||
-                (!googleGrant && !showReauthPassword) ||
+                (!boundGoogleGrant("reset_password", pendingReset.userId) && !showReauthPassword) ||
                 !teamPasswordAcceptable(resetPassword, [pendingReset.identifier])
               }
             >
@@ -1412,14 +1491,16 @@ function UsersPage() {
               onClick={() => {
                 setPendingReset(null);
                 setResetPassword("");
-                setGoogleGrant("");
+                setGoogleGrant(null);
               }}
             >
               {dc("cancel")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {boundGoogleGrant("reset_password", pendingReset.userId)
+              ? dc("googleConfirmed")
+              : dc("googleConfirmHint")}
           </p>
         </form>
       )}
@@ -1451,13 +1532,23 @@ function UsersPage() {
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "status-password-error" : undefined}
                 onChange={(e) => setReauthPassword(e.target.value)}
-                required={!googleGrant}
+                required={
+                  !boundGoogleGrant(
+                    pendingStatusChange.disabled ? "disable_user" : "enable_user",
+                    pendingStatusChange.userId,
+                  )
+                }
               />
               <FieldError id="status-password-error" message={errors["password"]} />
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {boundGoogleGrant(
+              pendingStatusChange.disabled ? "disable_user" : "enable_user",
+              pendingStatusChange.userId,
+            )
+              ? dc("googleConfirmed")
+              : dc("googleConfirmHint")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -1477,7 +1568,14 @@ function UsersPage() {
             <Button
               type="submit"
               variant={pendingStatusChange.disabled ? "destructive" : "default"}
-              disabled={busy || (!googleGrant && !showReauthPassword)}
+              disabled={
+                busy ||
+                (!boundGoogleGrant(
+                  pendingStatusChange.disabled ? "disable_user" : "enable_user",
+                  pendingStatusChange.userId,
+                ) &&
+                  !showReauthPassword)
+              }
             >
               {pendingStatusChange.disabled ? <UserX /> : <UserCheck />}
               {dc(pendingStatusChange.disabled ? "disableAccount" : "enableAccount")}
@@ -1489,7 +1587,7 @@ function UsersPage() {
               onClick={() => {
                 setPendingStatusChange(null);
                 setReauthPassword("");
-                setGoogleGrant("");
+                setGoogleGrant(null);
               }}
             >
               {dc("cancel")}
@@ -1758,7 +1856,7 @@ function UsersPage() {
                                 identifier,
                               });
                               setResetPassword("");
-                              setGoogleGrant("");
+                              setGoogleGrant(null);
                             }}
                           >
                             {dc("resetPassword")}
@@ -1780,7 +1878,7 @@ function UsersPage() {
                                 disabled: profile.accountStatus !== "disabled",
                               });
                               setReauthPassword("");
-                              setGoogleGrant("");
+                              setGoogleGrant(null);
                             }}
                           >
                             {profile.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
@@ -1801,10 +1899,14 @@ function UsersPage() {
                             onClick={() => {
                               setPendingDelete({
                                 userId: profile.id,
-                                email: identifier,
+                                label: profile.username ?? profile.email,
+                                identifiers: deleteConfirmationIdentifiers(
+                                  profile.username,
+                                  profile.email,
+                                ),
                               });
                               setDeleteConfirm("");
-                              setGoogleGrant("");
+                              setGoogleGrant(null);
                             }}
                           >
                             {dc("deleteUser")}
@@ -1976,7 +2078,7 @@ function UsersPage() {
                               disabled: p.accountStatus !== "disabled",
                             });
                             setReauthPassword("");
-                            setGoogleGrant("");
+                            setGoogleGrant(null);
                           }}
                         >
                           {p.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
@@ -1988,9 +2090,13 @@ function UsersPage() {
                           variant="outline"
                           className="text-destructive"
                           onClick={() => {
-                            setPendingDelete({ userId: p.id, email: p.email });
+                            setPendingDelete({
+                              userId: p.id,
+                              label: p.email,
+                              identifiers: deleteConfirmationIdentifiers(null, p.email),
+                            });
                             setDeleteConfirm("");
-                            setGoogleGrant("");
+                            setGoogleGrant(null);
                             setReauthPassword("");
                           }}
                         >

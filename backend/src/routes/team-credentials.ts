@@ -204,6 +204,8 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "create_user" },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
@@ -614,6 +616,8 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         grant,
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
+        undefined,
+        { action: "reset_password", subjectId: id },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");

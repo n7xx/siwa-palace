@@ -1014,6 +1014,15 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
           );
           await audit(client, identity.userId, `${resource.auditName}.updated`, id, {
             fields: Object.keys(sent),
+            ...(resource.path === "inventory-blocks"
+              ? {
+                  scope: updated.rows[0].scope ?? null,
+                  roomId: updated.rows[0].room_id ?? null,
+                  categoryId: updated.rows[0].category_id ?? null,
+                  start: updated.rows[0].start_date ?? null,
+                  end: updated.rows[0].end_date ?? null,
+                }
+              : {}),
           });
           return updated.rows[0];
         });
@@ -1036,11 +1045,25 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
             throw Object.assign(new Error(guardCode), { status: 409 });
           }
           const result = await client.query(
-            `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
+            `DELETE FROM ${resource.table} WHERE id = $1 RETURNING *`,
             [id],
           );
           if (result.rowCount) {
-            await audit(client, identity.userId, `${resource.auditName}.deleted`, id);
+            const row = result.rows[0] as Record<string, unknown>;
+            await audit(client, identity.userId, `${resource.auditName}.deleted`, id, {
+              // Reopening closed days is audited with the exact period
+              // and scope that became bookable again.
+              ...(resource.path === "inventory-blocks"
+                ? {
+                    scope: row.scope ?? null,
+                    roomId: row.room_id ?? null,
+                    categoryId: row.category_id ?? null,
+                    start: row.start_date ?? null,
+                    end: row.end_date ?? null,
+                    reason: row.reason ?? null,
+                  }
+                : {}),
+            });
           }
           return result;
         });

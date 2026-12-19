@@ -447,7 +447,7 @@ export function nearestAvailableStay(
     return null;
   const first = start < todayISO() ? todayISO() : start;
   const categories = data.categories.filter(
-    (category) => category.active && category.maxOccupancy * rooms >= adults + children,
+    (category) => category.active !== false && category.maxOccupancy * rooms >= adults + children,
   );
   for (let offset = 0; offset <= horizonDays; offset++) {
     const checkIn = addCalendarDays(first, offset);
@@ -459,7 +459,7 @@ export function nearestAvailableStay(
           data.ratePlans.some(
             (ratePlan) =>
               ratePlan.categoryId === category.id &&
-              ratePlan.active &&
+              ratePlan.active !== false &&
               quote({
                 category,
                 ratePlan,
@@ -518,7 +518,7 @@ export function quote(input: QuoteInput): QuoteResult {
   if (rooms < 1 || rooms > 10) return { ok: false, error: "invalid_rooms" };
   if (adults < 1 || adults + children > category.maxOccupancy * rooms)
     return { ok: false, error: "occupancy" };
-  if (ratePlan.categoryId !== category.id || !ratePlan.active)
+  if (ratePlan.categoryId !== category.id || ratePlan.active === false)
     return { ok: false, error: "invalid_rate" };
   if (!Number.isSafeInteger(ratePlan.nightlyRateMinor) || ratePlan.nightlyRateMinor <= 0)
     return { ok: false, error: "invalid_rate" };
@@ -676,11 +676,11 @@ export function bookingVisibilityIssues(
   const category = data.categories.find((c) => c.id === categoryId);
   if (!category) return ["inactive", "no_rate", "no_rooms"];
   const issues: BookingVisibilityIssue[] = [];
-  if (!category.active) issues.push("inactive");
+  if (category.active === false) issues.push("inactive");
   if (category.isTest) issues.push("test_data");
   if (
     !data.ratePlans.some(
-      (p) => p.categoryId === categoryId && p.active && !p.isTest && p.nightlyRateMinor > 0,
+      (p) => p.categoryId === categoryId && p.active !== false && !p.isTest && p.nightlyRateMinor > 0,
     )
   )
     issues.push("no_rate");

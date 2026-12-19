@@ -276,7 +276,7 @@ export const dashboardData = {
   cancel: "Cancel",
   deleteUserWarning:
     "Permanently delete this account? Sessions, roles and profile are removed. Reservations are kept without the account link. This cannot be undone.",
-  deleteUserTypeEmail: "Type the email address to confirm",
+  deleteUserTypeEmail: "Type the username or email address to confirm",
   userDeleted: "User deleted.",
   pendingInvites: "Pending invitations",
   resendInvite: "Resend invitation",
@@ -409,7 +409,7 @@ export const dashboardData = {
   saveErrorGalleryUrlRequired: "add an image or video URL, or upload a file, before saving.",
   saveErrorInviteEmail: "enter a valid staff email address before sending the invitation.",
   saveErrorDeleteConfirmEmail:
-    "type the exact email address shown for this user before deleting the account.",
+    "type the exact username or email address shown for this user before deleting the account.",
   saveErrorReauth:
     "password confirmation was missing or incorrect. Enter your current password and try again.",
   saveErrorLastAdmin:
@@ -592,6 +592,11 @@ export const dashboardData = {
   activate: "Activate",
   deactivate: "Deactivate",
   deleteBlock: "Delete closed dates",
+  openBlockDays: "Reopen days",
+  editBlock: "Edit closure",
+  reopenBlockConfirm: "Reopen these days? The rooms become bookable again for this period.",
+  blockOpened: "Days reopened. The rooms are bookable again.",
+  blockUpdated: "Closure updated.",
   discountPercent: "Discount % (0 = no discount)",
   discountStart: "Discount starts (first discounted night)",
   discountEnd: "Discount ends (last discounted night)",

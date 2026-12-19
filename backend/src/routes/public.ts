@@ -4,6 +4,7 @@ import { clientIp, consumeRateLimit, deny, requireDashboardRead } from "../ident
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
+import { isTestMarkedName } from "../public-inventory.js";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -147,13 +148,18 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
               hold_minutes, check_in_time, check_out_time, contact_email, contact_phone
          FROM booking_settings WHERE id = true`,
     );
+    // Test-marked inventory is filtered here, on the server, so a
+    // visitor payload never contains it; the frontend guard is only
+    // defense in depth for staff-shaped data.
+    const publicCategories = categories.rows.filter((category) => !isTestMarkedName(category.name));
+    const publicPlans = plans.rows.filter((plan) => !isTestMarkedName(plan.name));
     return {
-      categories: categories.rows.map((category) => ({
+      categories: publicCategories.map((category) => ({
         ...category,
         photos: Array.isArray(category.photos)
           ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
           : category.photos,
-        ratePlans: plans.rows.filter((plan) => plan.category_id === category.id),
+        ratePlans: publicPlans.filter((plan) => plan.category_id === category.id),
       })),
       bookingSettings: settings.rows[0] ?? null,
     };

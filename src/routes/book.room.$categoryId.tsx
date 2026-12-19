@@ -58,7 +58,7 @@ function RatePage() {
   const bc = useBc();
   const ac = useGuestCopy();
   const { lang } = useI18n();
-  const { data: raw } = useBooking();
+  const { data: raw, ready } = useBooking();
   const data = pruneHolds(raw);
 
   // Public page only: test/sample inventory is never offered to visitors
@@ -75,19 +75,19 @@ function RatePage() {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          {!cat ? (
-            <p role="alert" className="text-muted-foreground">
-              {bc("bk.search.errRoomNotFound")}
-            </p>
-          ) : issues.length > 0 ? (
+          {issues.length > 0 ? (
             <ul role="alert" className="space-y-1 text-muted-foreground">
               {issues.map((x) => (
                 <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
               ))}
             </ul>
-          ) : (
+          ) : s.invalidLink ? (
             <p role="alert" className="text-muted-foreground">
               {bc(s.invalidLink === "guests" ? "bk.search.errGuests" : "bk.search.errDates")}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              {bc(!ready ? "bk.results.loading" : "bk.results.none")}
             </p>
           )}
           <Link
@@ -156,7 +156,7 @@ function RatePage() {
           }
         />
 
-        {available < rooms ? (
+        {available < rooms || plans.length === 0 ? (
           <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
             {bc("bk.results.none")}
           </p>

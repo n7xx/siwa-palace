@@ -712,7 +712,7 @@ export const dashboardData = {
   cancel: "Cancelar",
   deleteUserWarning:
     "¿Eliminar esta cuenta definitivamente? Se eliminan las sesiones, los roles y el perfil. Las reservas se conservan sin el vínculo con la cuenta. Esto no se puede deshacer.",
-  deleteUserTypeEmail: "Escribe la dirección de correo para confirmar",
+  deleteUserTypeEmail: "Escribe el nombre de usuario o la dirección de correo para confirmar",
   userDeleted: "Usuario eliminado.",
   pendingInvites: "Invitaciones pendientes",
   resendInvite: "Reenviar invitación",
@@ -846,7 +846,7 @@ export const dashboardData = {
     "añade una URL de imagen o vídeo, o sube un archivo, antes de guardar.",
   saveErrorInviteEmail: "introduce un correo válido del personal antes de enviar la invitación.",
   saveErrorDeleteConfirmEmail:
-    "escribe exactamente la dirección de correo mostrada para este usuario antes de eliminar la cuenta.",
+    "escribe exactamente el nombre de usuario o la dirección de correo mostrados para este usuario antes de eliminar la cuenta.",
   saveErrorReauth:
     "la confirmación de contraseña falta o es incorrecta. Introduce tu contraseña actual y reinténtalo.",
   saveErrorLastAdmin:
@@ -1030,6 +1030,12 @@ export const dashboardData = {
   activate: "Activar",
   deactivate: "Desactivar",
   deleteBlock: "Eliminar fechas cerradas",
+  openBlockDays: "Reabrir días",
+  editBlock: "Editar cierre",
+  reopenBlockConfirm:
+    "¿Reabrir estos días? Las habitaciones volverán a estar disponibles en este periodo.",
+  blockOpened: "Días reabiertos. Las habitaciones están disponibles otra vez.",
+  blockUpdated: "Cierre actualizado.",
   discountPercent: "Descuento % (0 = sin descuento)",
   discountStart: "Inicio del descuento (primera noche con descuento)",
   discountEnd: "Fin del descuento (última noche con descuento)",

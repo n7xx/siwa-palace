@@ -138,10 +138,11 @@ before(async () => {
     "0031_account_disabled.sql",
     "0032_test_data_flag.sql",
     "0033_reservation_change_requests.sql",
+    "0034_reauth_operation_binding.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 33);
+  assert.equal(second.alreadyApplied.length, 34);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -181,6 +182,8 @@ interface TestJson {
   fields: Array<{ path: string; code: string }>;
   gallery: unknown[];
   grant: string;
+  action: string;
+  subjectId: string;
   challenge: string;
   items: Array<Record<string, unknown>>;
   item: Record<string, unknown>;
@@ -379,7 +382,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 33);
+  assert.equal(r.json.migrationsApplied, 34);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1072,7 +1075,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   // Last admin cannot be revoked.
   r = await req("POST", "/api/reauth", {
     cookie: adminCookie,
-    body: { password: PW, purpose: "admin" },
+    body: { password: PW, purpose: "admin", action: "revoke_role", subjectId: adminId },
   });
   const grant2 = r.json.grant;
   r = await req("POST", "/api/admin/roles/revoke", {
@@ -1111,9 +1114,11 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(del.status, 403);
   const grantRes = await req("POST", "/api/reauth", {
     cookie: adminCookie,
-    body: { password: PW, purpose: "admin" },
+    body: { password: PW, purpose: "admin", action: "delete_user", subjectId: "delete-me" },
   });
   assert.equal(grantRes.status, 200);
+  assert.equal(grantRes.json.action, "delete_user");
+  assert.equal(grantRes.json.subjectId, "delete-me");
   const { grant: delGrant } = grantRes.json;
   del = await req("DELETE", `/api/admin/users/${adminId}`, {
     cookie: adminCookie,
@@ -1143,7 +1148,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   );
   r = await req("POST", "/api/reauth/google/start", {
     cookie: adminCookie,
-    body: { purpose: "admin" },
+    body: { purpose: "admin", action: "delete_user", subjectId: "delete-google" },
   });
   assert.equal(r.status, 200);
   const googleChallenge = r.json.challenge;
@@ -1170,6 +1175,8 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 200);
   const googleGrant = r.json.grant;
   assert.ok(googleGrant);
+  assert.equal(r.json.action, "delete_user", "Google grant is bound to the delete operation");
+  assert.equal(r.json.subjectId, "delete-google");
   r = await req("POST", "/api/reauth/google/complete", {
     cookie: freshAdminCookie,
     body: { challenge: googleChallenge },
@@ -1183,11 +1190,24 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     "delete-google",
     "admin",
   ]);
+  // The bound Google grant cannot be spent on a different account.
+  await built.pool.query(
+    'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
+    ["delete-other", "Delete Other", "delete-other@siwa.test"],
+  );
+  del = await req("DELETE", "/api/admin/users/delete-other", {
+    cookie: freshAdminCookie,
+    headers: { "x-reauth-grant": googleGrant },
+  });
+  assert.equal(del.status, 403, "bound grant refuses a different delete target");
   del = await req("DELETE", "/api/admin/users/delete-google", {
     cookie: freshAdminCookie,
     headers: { "x-reauth-grant": googleGrant },
   });
   assert.equal(del.status, 200, "Google grant deletes another admin without a password");
+  const otherGone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-other"]);
+  assert.equal(otherGone.rowCount, 1, "the mismatched target was never deleted");
+  await built.pool.query('DELETE FROM "user" WHERE id = $1', ["delete-other"]);
 
   // Team profiles (#58 split): staff reads the directory with sign-in
   // state redacted, edits only themselves, and user administration
@@ -1253,7 +1273,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 404, "guest accounts are not team profiles");
 
   // ---- Admin-created team credentials + permission matrix (tasks 9/10) ----
-  const adminGrant = async () => {
+  const adminGrant = async (action = "create_user", subjectId?: string) => {
     // Synthetic fixture only: earlier sections already spent part of the
     // reauth rate-limit window this section legitimately needs.
     await built.pool.query(`DELETE FROM rate_limits WHERE bucket_key = $1`, [
@@ -1261,7 +1281,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     ]);
     const grantRes = await req("POST", "/api/reauth", {
       cookie: adminCookie,
-      body: { password: PW, purpose: "admin" },
+      body: { password: PW, purpose: "admin", action, ...(subjectId ? { subjectId } : {}) },
     });
     assert.equal(grantRes.status, 200);
     return grantRes.json.grant;
@@ -1603,7 +1623,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.json.role, "viewer");
   r = await req("POST", "/api/admin/roles/revoke", {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("revoke_role", viewerId) },
     body: { userId: viewerId, role: "viewer" },
   });
   assert.equal(r.status, 200, "admin can revoke the viewer role");
@@ -1692,7 +1712,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 403, "staff cannot reset passwords");
   r = await req("POST", `/api/admin/users/${deskId}/reset-password`, {
     cookie: adminCookie,
-    headers: { "x-reauth-grant": await adminGrant() },
+    headers: { "x-reauth-grant": await adminGrant("reset_password", deskId) },
     body: { password: "Synthetic-Reset-123!" },
   });
   assert.equal(r.status, 200);
