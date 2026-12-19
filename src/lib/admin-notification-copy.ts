@@ -33,6 +33,7 @@ export type NotificationCopyKey =
   | "payments"
   | "tabReceipts"
   | "contactMessages"
+  | "supportChat"
   | "emailOutbox"
   | "tabPaymentLink"
   | "tabLinkEmailDelivered"
@@ -81,6 +82,7 @@ const en: Record<NotificationCopyKey, string> = {
   payments: "Payments",
   tabReceipts: "Tab receipts",
   contactMessages: "Contact messages",
+  supportChat: "Support chat",
   emailOutbox: "Email delivery",
   tabPaymentLink: "Tab payment link",
   tabLinkEmailDelivered: "Tab link delivered to customer email",
@@ -130,6 +132,7 @@ const ar: Record<NotificationCopyKey, string> = {
   payments: "المدفوعات",
   tabReceipts: "إيصالات Tab",
   contactMessages: "رسائل التواصل",
+  supportChat: "شات الدعم",
   emailOutbox: "تسليم الإيميلات",
   tabPaymentLink: "رابط دفع Tab",
   tabLinkEmailDelivered: "وصل لينك Tab لإيميل العميل",

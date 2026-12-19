@@ -32,6 +32,7 @@ import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
+import { registerSupportChatRoutes } from "./routes/support-chat.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
 
 export interface BuildAppOptions {
@@ -415,6 +416,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerAdminRoutes(app, ctx);
   registerAdminCrudRoutes(app, ctx);
   registerStorageRoutes(app, ctx);
+  registerSupportChatRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerWebhookRoutes(app, { ...ctx, emailOutbox });
   registerOpsRoutes(app, {

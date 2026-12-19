@@ -125,10 +125,11 @@ before(async () => {
     "0021_offline_manual_booking.sql",
     "0022_room_allocation_guard.sql",
     "0023_team_profiles_google_reauth.sql",
+    "0024_support_chat.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 23);
+  assert.equal(second.alreadyApplied.length, 24);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -191,6 +192,14 @@ interface TestJson {
   manual: number;
   remaining: number;
   user: { emailVerified: boolean; id: string };
+  conversation: { id: string; status: string; customerEmail?: string } | null;
+  conversations: Array<Record<string, unknown>>;
+  message: { id: string; seq: number; body: string; senderRole: string };
+  conversationId: string;
+  unreadCount: number;
+  hasMore: boolean;
+  ok: boolean;
+  status: string;
 }
 
 async function req(
@@ -259,7 +268,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 23);
+  assert.equal(r.json.migrationsApplied, 24);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1178,4 +1187,190 @@ test("staging dashboard username login is staging-only and audited", async () =>
     await built.pool.query(`DELETE FROM "user" WHERE id = 'staging-dashboard-admin'`);
     await built.pool.query(`DELETE FROM audit_events WHERE action LIKE 'auth.staging_dashboard%'`);
   }
+});
+
+test("support chat: verified customer, staff inbox, unread, permissions, rate limit", async () => {
+  const { randomUUID } = await import("node:crypto");
+  // Anonymous and unverified customers are refused before any row exists.
+  let r = await req("GET", "/api/me/support-chat", { origin: null });
+  assert.equal(r.status, 401);
+  await signup("chat-unverified@siwa.test");
+  const unverifiedCookie = await signin("chat-unverified@siwa.test");
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: unverifiedCookie,
+    body: { body: "hello" },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "email_unverified");
+
+  // Verified customer starts a text-only conversation.
+  await signup("chat-customer@siwa.test");
+  await verifyEmail("chat-customer@siwa.test");
+  const customerCookie = await signin("chat-customer@siwa.test");
+  r = await req("GET", "/api/me/support-chat", { cookie: customerCookie, origin: null });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.conversation, null);
+  assert.equal(r.json.unreadCount, 0);
+
+  // Attachments and oversized/control text are refused by the strict schema.
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "hi", attachmentUrl: "https://example.invalid/x.png" },
+  });
+  assert.equal(r.status, 400);
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "x".repeat(2001) },
+  });
+  assert.equal(r.status, 400);
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "bad\u0007bell" },
+  });
+  assert.equal(r.status, 400);
+
+  const requestId = randomUUID();
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "  Hello, is late check-in possible?  ", clientRequestId: requestId },
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.message.body, "Hello, is late check-in possible?");
+  assert.equal(r.json.message.senderRole, "customer");
+  const conversationId = r.json.conversationId;
+  assert.ok(conversationId);
+  // Idempotent replay: same request id, no duplicate row, no new event.
+  const eventsBefore = await built.pool.query(
+    `SELECT count(*)::int AS count FROM domain_events WHERE resource = 'support_inbox'`,
+  );
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "Hello, is late check-in possible?", clientRequestId: requestId },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.replay, true);
+  const eventsAfter = await built.pool.query(
+    `SELECT count(*)::int AS count FROM domain_events WHERE resource = 'support_inbox'`,
+  );
+  assert.equal(eventsAfter.rows[0].count, eventsBefore.rows[0].count);
+  const staffEvent = await built.pool.query(
+    `SELECT audience, action, recipient_user_id FROM domain_events
+      WHERE resource = 'support_inbox' AND subject_id = $1 ORDER BY id DESC LIMIT 1`,
+    [conversationId],
+  );
+  assert.deepEqual(
+    [staffEvent.rows[0].audience, staffEvent.rows[0].action, staffEvent.rows[0].recipient_user_id],
+    ["staff", "created", null],
+  );
+
+  // A second verified customer sees only their own (empty) chat and cannot
+  // reach the staff inbox.
+  await signup("chat-other@siwa.test");
+  await verifyEmail("chat-other@siwa.test");
+  const otherCookie = await signin("chat-other@siwa.test");
+  r = await req("GET", "/api/me/support-chat", { cookie: otherCookie, origin: null });
+  assert.equal(r.json.conversation, null);
+  r = await req("GET", "/api/admin/support-chat/conversations", {
+    cookie: otherCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 403);
+
+  // Staff inbox: unread is per staff member.
+  const staffCookie = await signin("staff@siwa.test");
+  r = await req("GET", "/api/admin/support-chat/unread-count", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.unreadCount, 1);
+  r = await req("GET", "/api/admin/support-chat/conversations", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  const listed = r.json.conversations.find((c) => c.id === conversationId);
+  assert.ok(listed);
+  assert.equal(listed.customerEmail, "chat-customer@siwa.test");
+  assert.equal(listed.unreadCount, 1);
+  r = await req("GET", `/api/admin/support-chat/conversations/${conversationId}/messages`, {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.messages.length, 1);
+  assert.equal(r.json.unreadCount, 1);
+  r = await req("POST", `/api/admin/support-chat/conversations/${conversationId}/read`, {
+    cookie: staffCookie,
+    body: {},
+  });
+  assert.equal(r.json.unreadCount, 0);
+  const adminCookie = await signin("admin@siwa.test");
+  r = await req("GET", "/api/admin/support-chat/unread-count", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.json.unreadCount, 1, "admin unread survives staff reading");
+
+  // Staff reply lands in the customer's chat as unread + recipient event.
+  r = await req("POST", `/api/admin/support-chat/conversations/${conversationId}/messages`, {
+    cookie: staffCookie,
+    body: { body: "Yes, late check-in is fine.", clientRequestId: randomUUID() },
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.message.senderRole, "staff");
+  const customerEvent = await built.pool.query(
+    `SELECT audience, action, recipient_user_id FROM domain_events
+      WHERE resource = 'support_chat' AND subject_id = $1 AND action = 'created'
+      ORDER BY id DESC LIMIT 1`,
+    [conversationId],
+  );
+  assert.equal(customerEvent.rows[0].audience, "customer");
+  assert.ok(customerEvent.rows[0].recipient_user_id);
+  r = await req("GET", "/api/me/support-chat/unread-count", {
+    cookie: customerCookie,
+    origin: null,
+  });
+  assert.equal(r.json.unreadCount, 1);
+  r = await req("GET", "/api/me/support-chat", { cookie: customerCookie, origin: null });
+  assert.equal(r.json.messages.length, 2);
+  assert.equal(r.json.unreadCount, 1);
+  r = await req("POST", "/api/me/support-chat/read", { cookie: customerCookie, body: {} });
+  assert.equal(r.json.unreadCount, 0);
+
+  // Close then customer message reopens; malformed ids are a clean 404.
+  r = await req("PATCH", `/api/admin/support-chat/conversations/${conversationId}/status`, {
+    cookie: staffCookie,
+    body: { status: "closed" },
+  });
+  assert.equal(r.json.status, "closed");
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "One more question", clientRequestId: randomUUID() },
+  });
+  assert.equal(r.status, 201);
+  r = await req("GET", "/api/me/support-chat", { cookie: customerCookie, origin: null });
+  assert.equal(r.json.conversation?.status, "open");
+  r = await req("GET", "/api/admin/support-chat/conversations/not-a-uuid/messages", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 404);
+
+  // Rate limit: 30 customer sends per 5 minutes, then 429.
+  await signup("chat-flood@siwa.test");
+  await verifyEmail("chat-flood@siwa.test");
+  const floodCookie = await signin("chat-flood@siwa.test");
+  for (let i = 0; i < 30; i += 1) {
+    r = await req("POST", "/api/me/support-chat/messages", {
+      cookie: floodCookie,
+      body: { body: `message ${i}`, clientRequestId: randomUUID() },
+    });
+    assert.equal(r.status, 201, `send ${i}`);
+  }
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: floodCookie,
+    body: { body: "one too many", clientRequestId: randomUUID() },
+  });
+  assert.equal(r.status, 429);
+  assert.equal(r.json.error, "rate_limited");
 });

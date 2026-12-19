@@ -1,0 +1,216 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageCircle, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { SupportChatThread } from "@/components/SupportChatThread";
+import { ApiError } from "@/lib/api/client";
+import {
+  apiGetMySupportChat,
+  apiMarkMySupportChatRead,
+  apiMySupportUnreadCount,
+  apiSendMySupportMessage,
+  type ApiSupportMessage,
+} from "@/lib/api/support-chat";
+import { useTableChanges } from "@/lib/backend/realtime";
+import { useSupportChatCopy } from "@/lib/support-chat-copy";
+
+const UNREAD_KEY = ["support-chat", "me", "unread"] as const;
+const THREAD_KEY = ["support-chat", "me", "thread"] as const;
+
+/**
+ * Floating support chat for verified customers. Mounted lazily from the
+ * root only when a verified non-staff session exists, so anonymous
+ * visitors never download it. Live updates ride the recipient-bound
+ * customer SSE stream (support_chat) with the shared polling fallback;
+ * a bounded 60s unread poll covers a silently dead stream.
+ */
+export function SupportChatWidget() {
+  const copy = useSupportChatCopy();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [older, setOlder] = useState<ApiSupportMessage[]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
+  const [sendError, setSendError] = useState("");
+  const pendingRequest = useRef<{ body: string; id: string } | null>(null);
+  const previousUnread = useRef<number | null>(null);
+
+  const unreadQuery = useQuery({
+    queryKey: UNREAD_KEY,
+    queryFn: apiMySupportUnreadCount,
+    refetchInterval: 60_000,
+  });
+  const unread = unreadQuery.data ?? 0;
+
+  const threadQuery = useQuery({
+    queryKey: THREAD_KEY,
+    queryFn: () => apiGetMySupportChat({ limit: 50 }),
+    enabled: open,
+    refetchInterval: open ? 30_000 : false,
+  });
+
+  useTableChanges(["support_chat"], () => {
+    void qc.invalidateQueries({ queryKey: UNREAD_KEY });
+    void qc.invalidateQueries({ queryKey: THREAD_KEY });
+  });
+
+  // Notify on a staff reply arriving while the panel is closed: toast in
+  // page, plus a browser notification only when permission was already
+  // granted elsewhere (never prompt from here).
+  useEffect(() => {
+    if (previousUnread.current !== null && unread > previousUnread.current && !open) {
+      toast(copy("newReply"));
+      if (
+        document.visibilityState === "hidden" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        new Notification(copy("newReply"), { body: "Siwa Palace", tag: "siwa-support-chat" });
+      }
+    }
+    previousUnread.current = unread;
+  }, [unread, open, copy]);
+
+  const threadUnread = threadQuery.data?.unreadCount ?? 0;
+  useEffect(() => {
+    if (!open || threadUnread === 0) return;
+    void apiMarkMySupportChatRead()
+      .then(() => {
+        void qc.invalidateQueries({ queryKey: UNREAD_KEY });
+        void qc.invalidateQueries({ queryKey: THREAD_KEY });
+      })
+      .catch(() => undefined);
+  }, [open, threadUnread, qc]);
+
+  const sendMutation = useMutation({
+    mutationFn: (body: string) => {
+      if (pendingRequest.current?.body !== body) {
+        pendingRequest.current = { body, id: crypto.randomUUID() };
+      }
+      return apiSendMySupportMessage(body, pendingRequest.current.id);
+    },
+  });
+
+  const messages = useMemo(() => {
+    const latest = threadQuery.data?.messages ?? [];
+    const seen = new Set(latest.map((m) => m.id));
+    return [...older.filter((m) => !seen.has(m.id)), ...latest].sort((a, b) => a.seq - b.seq);
+  }, [older, threadQuery.data]);
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await apiGetMySupportChat({ limit: 50, beforeSeq: first.seq });
+      setOlderHasMore(page.hasMore);
+      setOlder((current) => {
+        const seen = new Set(current.map((m) => m.id));
+        return [...page.messages.filter((m) => !seen.has(m.id)), ...current];
+      });
+    } catch {
+      setSendError(copy("loadError"));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const handleSend = async (body: string): Promise<boolean> => {
+    setSendError("");
+    try {
+      await sendMutation.mutateAsync(body);
+      pendingRequest.current = null;
+      await qc.invalidateQueries({ queryKey: THREAD_KEY });
+      await qc.invalidateQueries({ queryKey: UNREAD_KEY });
+      return true;
+    } catch (error) {
+      setSendError(
+        error instanceof ApiError && error.status === 429 ? copy("rateLimited") : copy("sendError"),
+      );
+      return false;
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 end-4 z-[60] flex flex-col items-end gap-3">
+      {open && (
+        <section
+          role="dialog"
+          aria-label={copy("title")}
+          className="flex h-[min(560px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+        >
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <h2 className="text-base font-semibold">{copy("title")}</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={copy("close")}
+              onClick={() => setOpen(false)}
+            >
+              <X aria-hidden />
+            </Button>
+          </header>
+          {threadQuery.isLoading ? (
+            <p
+              role="status"
+              className="grid flex-1 place-items-center text-sm text-muted-foreground"
+            >
+              …
+            </p>
+          ) : threadQuery.isError ? (
+            <div className="grid flex-1 place-items-center p-6 text-center">
+              <div>
+                <p role="alert" className="text-sm text-destructive">
+                  {copy("loadError")}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => void threadQuery.refetch()}
+                >
+                  {copy("retry")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <SupportChatThread
+              messages={messages}
+              ownRole="customer"
+              onSend={handleSend}
+              sending={sendMutation.isPending}
+              sendError={sendError}
+              hasOlder={olderHasMore ?? threadQuery.data?.hasMore ?? false}
+              onLoadOlder={() => void loadOlder()}
+              loadingOlder={loadingOlder}
+              placeholder={copy("placeholder")}
+              autoFocus
+            />
+          )}
+        </section>
+      )}
+      <Button
+        type="button"
+        size="lg"
+        className="relative rounded-full shadow-lg"
+        aria-expanded={open}
+        aria-label={unread > 0 ? `${copy("open")}: ${unread} ${copy("unread")}` : copy("open")}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? <X aria-hidden /> : <MessageCircle aria-hidden />}
+        <span className="hidden sm:inline">{copy("title")}</span>
+        {unread > 0 && (
+          <span
+            aria-hidden
+            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </Button>
+    </div>
+  );
+}
