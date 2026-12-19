@@ -185,7 +185,7 @@ function AdminOverview() {
   }[];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       <PageHeader
         eyebrow={`${dc("today")} · ${formatDateTime(lang, today + "T12:00:00Z", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`}
         title={t("admin.overview")}
@@ -236,11 +236,11 @@ function AdminOverview() {
 
       <DayAnalyticsPanel bk={bk} today={today} />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid min-w-0 max-w-full gap-6 xl:grid-cols-3">
         <Panel
           title={dc("forecast")}
           icon={CalendarRange}
-          className="xl:col-span-2"
+          className="min-w-0 max-w-full xl:col-span-2"
           bodyClassName="p-3 pt-5 sm:p-5"
         >
           {sellable === 0 ? (
@@ -254,8 +254,12 @@ function AdminOverview() {
               }
             />
           ) : (
-            <div className="h-64" role="img" aria-label={dc("forecast")}>
-              <ResponsiveContainer width="100%" height="100%">
+            <div
+              className="h-48 w-full min-w-0 max-w-full overflow-hidden sm:h-64"
+              role="img"
+              aria-label={dc("forecast")}
+            >
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart
                   data={forecast}
                   margin={{ top: 4, right: 8, left: -18, bottom: 0 }}
@@ -586,7 +590,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
     { label: dc("departuresOnDay"), value: formatNumber(lang, summary.departures) },
   ];
   return (
-    <Panel title={dc("dayAnalytics")} icon={CalendarDays}>
+    <Panel title={dc("dayAnalytics")} icon={CalendarDays} className="min-w-0 max-w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="max-w-md text-sm text-muted-foreground">{dc("dayAnalyticsHint")}</p>
         <div className="flex flex-wrap items-end gap-2">
@@ -660,11 +664,15 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
         </ul>
       )}
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <div>
+      <div className="mt-6 grid min-w-0 max-w-full gap-6 xl:grid-cols-2">
+        <div className="min-w-0 max-w-full">
           <h3 className="text-sm font-medium">{dc("createdPerDay")}</h3>
-          <div className="mt-2 h-44" role="img" aria-label={dc("createdPerDay")}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div
+            className="mt-2 h-36 w-full min-w-0 max-w-full overflow-hidden sm:h-44"
+            role="img"
+            aria-label={dc("createdPerDay")}
+          >
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={series} margin={{ top: 4, right: 8, left: -22, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
                 <XAxis
@@ -714,7 +722,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
             </ResponsiveContainer>
           </div>
         </div>
-        <div>
+        <div className="min-w-0 max-w-full">
           <h3 className="text-sm font-medium">
             {dc("bookingsCreated")} · {formatDate(day, lang)}
           </h3>

@@ -102,7 +102,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <div className={`admin-card ${className}`}>
+    <div className={`admin-card min-w-0 max-w-full ${className}`}>
       {(title || action) && (
         <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-5 py-3">
           <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-semibold">
@@ -112,7 +112,7 @@ export function Panel({
           {action}
         </div>
       )}
-      <div className={bodyClassName}>{children}</div>
+      <div className={`min-w-0 max-w-full ${bodyClassName}`}>{children}</div>
     </div>
   );
 }
