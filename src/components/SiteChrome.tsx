@@ -553,7 +553,6 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             aria-label={c("footer.preferences")}
           >
             <LanguageSwitcher />
-            <ThemeToggle />
           </div>
           <Button
             variant="ghost"
