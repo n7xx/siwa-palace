@@ -22,7 +22,8 @@ describe("/book Lighthouse guards", () => {
   });
   it("does not fetch exchange rates for public USD prices", () => {
     expect(priceDisplay).not.toContain("useExchangeRates");
-    expect(priceDisplay).toContain("currency: OPERATIONAL_CURRENCY");
+    expect(priceDisplay).toContain("OPERATIONAL_CURRENCY");
+    expect(priceDisplay).toContain('lang === "ar" ? "دولار أمريكي"');
     expect(exchange).toContain("enabled: hydrated && enabled");
   });
 });

@@ -495,8 +495,7 @@ function InventoryPage() {
                             importedText(x.name, lang) === importedText(c.name, lang),
                         ) ? (
                           <span className="ms-1.5 text-xs font-normal text-muted-foreground">
-                            ≤ {formatNumber(lang, c.maxOccupancy)} ·{" "}
-                            {dashboardCount(lang, units.length, "units")}
+                            <bdi dir="ltr">#{c.id.slice(0, 6)}</bdi>
                           </span>
                         ) : null}
                       </p>
@@ -613,7 +612,7 @@ function InventoryPage() {
                   <th>{bc("adm.inv.category")}</th>
                   <th>{bc("adm.pay.status")}</th>
                   <th className="text-end">
-                    <span className="sr-only">{bc("adm.inv.label")}</span>
+                    <span className="sr-only">{dc("actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -641,7 +640,7 @@ function InventoryPage() {
                             }
                             dot
                           >
-                            {r.active ? o(`rs_${st}`) : "—"}
+                            {r.active ? o(`rs_${st}`) : dc("galleryCategoryInactive")}
                           </Badge>
                           {closed && (
                             <Badge tone="copper">

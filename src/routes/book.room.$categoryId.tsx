@@ -4,6 +4,7 @@ import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
 import {
   categoryAvailability,
@@ -132,7 +133,9 @@ function RatePage() {
           {formatDate(checkIn, lang)} → {formatDate(checkOut, lang)} ·{" "}
           {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
           {bookingCount(lang, adults + children, "bk.search.guests")} ·{" "}
-          {bookingCount(lang, rooms, "bk.search.rooms")} · {available} {bc("bk.results.available")}
+          {bookingCount(lang, rooms, "bk.search.rooms")} ·{" "}
+          <bdi className="tabular-nums">{formatNumber(lang, available)}</bdi>{" "}
+          {bc("bk.results.available")}
         </p>
 
         <RoomAvailabilityCalendar

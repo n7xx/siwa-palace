@@ -7,5 +7,10 @@ export function usePriceDisplay() {
   const { lang } = useI18n();
   const convert = (usdMinor: number) => usdMinor;
   const price = (usdMinor: number) => formatMinor(usdMinor, lang, OPERATIONAL_CURRENCY);
-  return { price, convert, currency: OPERATIONAL_CURRENCY, locale: localeFor(lang) };
+  return {
+    price,
+    convert,
+    currency: lang === "ar" ? "دولار أمريكي" : OPERATIONAL_CURRENCY,
+    locale: localeFor(lang),
+  };
 }

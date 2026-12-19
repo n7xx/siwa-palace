@@ -438,7 +438,7 @@ export const dashboardData = {
   auditFrom: "من تاريخ",
   auditTo: "إلى تاريخ",
   auditAll: "الكل",
-  auditExport: "تصدير CSV",
+  auditExport: "تصدير جدول",
   auditBefore: "قبل",
   auditAfter: "بعد",
   auditDetails: "التفاصيل",
@@ -888,7 +888,7 @@ export const dashboardData = {
   saveErrorRoomMismatch: "الغرفة المختارة تابعة لنوع غرفة مختلف. اختار غرفة من نوع غرفة الحجز ده.",
   saveErrorDoubleRoom:
     "الغرفة المختارة محجوزة بالفعل في التواريخ دي. اختار غرفة تانية أو غيّر التواريخ.",
-  saveErrorAssignee: "المسؤول المختار مش موظف. اختار مستخدم Staff أو Admin.",
+  saveErrorAssignee: "المسؤول المختار مش موظف. اختار موظف أو مسؤول.",
   saveErrorTabReference:
     "مرجع دفع Tab ده اتسجل قبل كده بتفاصيل مختلفة. راجع المرجع والمبلغ في Tab قبل المحاولة تاني.",
   saveErrorTabDeadline:
@@ -1217,7 +1217,7 @@ export const guestData = {
 };
 
 export const opsData = {
-  newBooking: "حجز Offline جديد",
+  newBooking: "حجز يدوي جديد",
   offlineBookingHint:
     "حجوزات Messenger وWhatsApp والحضور المباشر وOTA بتستخدم نفس الغرف والحسابات بتاعة الويبسايت. الحفظ بيقفل الغرفة المحددة في الليالي دي.",
   src_website: "الويبسايت",
@@ -1227,8 +1227,8 @@ export const opsData = {
   src_expedia: "Expedia",
   externalReference: "رقم الحجز الخارجي",
   externalReferenceHint: "إلزامي لBooking.com وExpedia. نفس الرقم النشط ما ينفعش يدخل مرتين.",
-  commission: "عمولة القناة (USD، اختياري)",
-  contactHint: "الإيميل اختياري في الحجز Offline. حط تليفون أو إيميل أو رقم خارجي.",
+  commission: "عمولة القناة (بالدولار الأمريكي، اختياري)",
+  contactHint: "الإيميل اختياري في الحجز اليدوي. حط تليفون أو إيميل أو رقم خارجي.",
   paymentState: "الفلوس المستلمة دلوقتي",
   payUnpaid: "لسه ما دفعش",
   payDeposit: "دفع العربون",
@@ -1247,7 +1247,7 @@ export const opsData = {
     "الحجز المؤقت خلص في {time}. هيتلغي تلقائيا والغرفة هتتحرر؛ أكده دلوقتي بس لو الضيف لسه عايزه.",
   noStatusChange: "مفيش تغيير حالة متاح",
   payCustom: "مبلغ مخصص",
-  amountReceived: "المبلغ المستلم (USD)",
+  amountReceived: "المبلغ المستلم (بالدولار الأمريكي)",
   paymentMethod: "طريقة الدفع",
   balanceAfter: "الباقي بعد الحفظ",
   paidAfter: "المدفوع بعد الحفظ",
@@ -1297,6 +1297,7 @@ export const opsData = {
   confirmChange: "تأكيد التواريخ الجديدة",
   rescheduled: "تم تحديث التواريخ",
   paymentsKept: "المدفوعات المسجلة محفوظة؛ والرصيد يتبع الإجمالي الجديد.",
+  messageSubject: "الموضوع",
   messages: "الرسائل",
   noMessages: "لا توجد رسائل بعد.",
   msg_new: "جديدة",
@@ -1384,7 +1385,7 @@ export const opsData = {
   tabDeadlineUnset: "يتحدد عند التحويل إلى بانتظار الدفع",
   tabCopied: "اتنسخ",
   tabCopy: "نسخ",
-  tabCheckPaid: "لوحة Tab بتوضح Paid وليس تم تسجيل الوصول",
+  tabCheckPaid: "لوحة Tab بتوضح اكتمال الدفع وليس تم تسجيل الوصول",
   tabCheckGuestDates: "الضيف والتواريخ مطابقين للحجز ده",
   tabCheckAmount: "المبلغ بالدولار الأمريكي مطابق للرابط المرسل",
   tabCheckDescription: "الوصف فيه مرجع سيوة",
@@ -1399,7 +1400,7 @@ export const opsData = {
   tabStep1Title: "جهّز الحجز",
   tabStep1Body:
     "حوّل الحجز إلى بانتظار الدفع قبل إرسال الرابط. ده بيبدأ موعد الدفع النهائي وبيحجز الغرفة لحد الموعد ده. الضيف لسه مش مؤكد.",
-  tabStep1Done: "المهلة شغالة. خلي الحجز بانتظار الدفع لحد ما Tab يوضح Paid.",
+  tabStep1Done: "المهلة شغالة. خلي الحجز بانتظار الدفع لحد ما Tab يوضح اكتمال الدفع.",
   tabStartDeadline: "حوّل لبانتظار الدفع وابدأ المهلة",
   tabStep2Title: "اعمل رابط Tab وابعه",
   tabStep2Body:

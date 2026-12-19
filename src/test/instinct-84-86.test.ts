@@ -18,8 +18,13 @@ describe("Instinct #84 revoke label for username accounts", () => {
     expect(teamProfileIdentifier({ username: "  auditstaff01 ", email: "" })).toBe("auditstaff01");
   });
 
-  it("uses the identifier, not the possibly blank email, in the revoke label", () => {
-    expect(usersPage).toContain('aria-label={`${dc("revoke")} ${dc(profileRole)}: ${identifier}`}');
+  it("uses the display name, not the username or possibly blank email, in the revoke label", () => {
+    expect(usersPage).toContain(
+      'aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}',
+    );
+    expect(usersPage).not.toContain(
+      'aria-label={`${dc("revoke")} ${dc(profileRole)}: ${identifier}`}',
+    );
     expect(usersPage).not.toContain(": ${profile.email}`}");
   });
 });

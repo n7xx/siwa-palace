@@ -762,12 +762,12 @@ function ReservationsPage() {
                       </div>
                     </section>
                     <section aria-label={bc("adm.res.total")}>
-                      <dl className="grid grid-cols-3 gap-3 border-t border-border/70 pt-4 text-start xl:border-t-0 xl:border-s xl:ps-5 xl:pt-0">
+                      <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-4 border-t border-border/70 pt-4 text-start xl:border-t-0 xl:border-s xl:ps-5 xl:pt-0">
                         <div>
                           <dt className="text-[11px] font-semibold text-muted-foreground">
                             {bc("adm.res.total")}
                           </dt>
-                          <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
+                          <dd className="mt-1 min-w-0 break-words text-base font-bold leading-6 tabular-nums">
                             <bdi>{price(r.price.totalMinor)}</bdi>
                           </dd>
                         </div>
@@ -783,7 +783,7 @@ function ReservationsPage() {
                           <dt className="text-[11px] font-semibold opacity-80">
                             {bc("bk.review.balance")}
                           </dt>
-                          <dd className="mt-1 whitespace-nowrap text-base font-bold tabular-nums">
+                          <dd className="mt-1 min-w-0 break-words text-base font-bold leading-6 tabular-nums">
                             <bdi>{r.status === "cancelled" ? "—" : price(balanceMinor)}</bdi>
                           </dd>
                         </div>
@@ -791,7 +791,7 @@ function ReservationsPage() {
                           <dt className="text-[11px] font-medium text-muted-foreground">
                             {bc("adm.res.paid")}
                           </dt>
-                          <dd className="mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums">
+                          <dd className="mt-0.5 min-w-0 break-words text-sm font-semibold leading-5 tabular-nums">
                             <bdi>{price(finance.settledNet)}</bdi>
                           </dd>
                         </div>
@@ -803,13 +803,17 @@ function ReservationsPage() {
                                 ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
                                 : ""}
                             </dt>
-                            <dd className="mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums">
+                            <dd className="mt-0.5 min-w-0 break-words text-sm font-semibold leading-5 tabular-nums">
                               <bdi>{price(r.price.depositMinor)}</bdi>
                               <span className="block text-[11px] font-medium text-muted-foreground">
                                 {bc(
-                                  finance.settledNet >= r.price.depositMinor
-                                    ? "adm.res.depositPaid"
-                                    : "adm.res.depositPending",
+                                  r.status === "cancelled"
+                                    ? finance.settledNet >= r.price.depositMinor
+                                      ? "adm.res.depositPaid"
+                                      : "bk.status.cancelled"
+                                    : finance.settledNet >= r.price.depositMinor
+                                      ? "adm.res.depositPaid"
+                                      : "adm.res.depositPending",
                                 )}
                               </span>
                             </dd>
@@ -2249,9 +2253,16 @@ function useTeam() {
     queryFn: async () => {
       // /admin/users is admin-only; staff simply see no assignee list.
       const users = await apiListUsers().catch(() => []);
-      return users
-        .filter((u) => u.roles.length > 0)
-        .map((u) => ({ id: u.id, label: u.name || u.email }));
+      const team = users.filter((u) => u.roles.length > 0);
+      const labels = team.map((u) => (u.name || u.email).trim().toLocaleLowerCase());
+      const seen = new Set<string>();
+      return team.flatMap((u, index) => {
+        if (seen.has(u.id)) return [];
+        seen.add(u.id);
+        const label = u.name || u.email;
+        const duplicateLabel = labels.filter((candidate) => candidate === labels[index]).length > 1;
+        return [{ id: u.id, label: duplicateLabel && u.name ? `${label} · ${u.email}` : label }];
+      });
     },
   });
   return q.data ?? [];

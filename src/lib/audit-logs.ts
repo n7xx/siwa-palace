@@ -503,7 +503,7 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   "hold.converted": ["الحجز المؤقت بقى حجز فعلي", "Temporary hold converted"],
   "payment.payment_recorded": ["اتسجلت دفعة", "Payment recorded"],
   "payment.refund_recorded": ["اتسجل رد فلوس", "Refund recorded"],
-  "payment.offline_recorded": ["اتسجلت دفعة Offline", "Offline payment recorded"],
+  "payment.offline_recorded": ["اتسجلت دفعة يدوية", "Offline payment recorded"],
   "payment.balance_collected": ["اتحصّل باقي الحجز", "Remaining balance collected"],
   "payment.updated": ["الدفعة اتعدلت", "Payment updated"],
   "payment.tab_verified": ["دفع Tab اتأكد واتسجل", "Tab payment verified"],

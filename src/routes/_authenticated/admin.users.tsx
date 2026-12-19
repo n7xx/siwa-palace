@@ -2340,7 +2340,7 @@ function UsersPage() {
                             {role.isAdmin && (
                               <button
                                 type="button"
-                                aria-label={`${dc("revoke")} ${dc(profileRole)}: ${identifier}`}
+                                aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}
                                 disabled={busy}
                                 className="text-destructive"
                                 onClick={() =>

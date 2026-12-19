@@ -1393,6 +1393,7 @@ export const opsData = {
   confirmChange: "Confirmer les nouvelles dates",
   rescheduled: "Dates mises à jour",
   paymentsKept: "Les paiements enregistrés sont conservés ; le solde suit le nouveau total.",
+  messageSubject: "Objet",
   messages: "Messages",
   noMessages: "Aucun message.",
   msg_new: "Nouveau",
