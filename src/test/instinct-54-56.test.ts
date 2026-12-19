@@ -19,7 +19,7 @@ describe("Instinct 54-56 strict gaps", () => {
 
   it("#55 explains missing translations visibly, not with a bare mark", () => {
     const ui = read("src/components/admin/AdminUI.tsx");
-    expect(ui).toContain('id={`${fieldId}-missing-languages`}');
+    expect(ui).toContain("id={`${fieldId}-missing-languages`}");
     expect(ui).toContain('d("translationMissingHint")');
     expect(ui).toContain("aria-describedby={missing.length > 0");
     expect(ui).not.toContain('{missing.includes(l.code) ? " !"');

@@ -341,8 +341,8 @@ export function LocalizedField({
         {showAllLangs && (
           <select
             aria-label={d("moreLanguages")}
-              aria-describedby={missing.length > 0 ? `${fieldId}-missing-languages` : undefined}
-              title={missing.length > 0 ? d("translationMissingHint") : undefined}
+            aria-describedby={missing.length > 0 ? `${fieldId}-missing-languages` : undefined}
+            title={missing.length > 0 ? d("translationMissingHint") : undefined}
             value={isExtraLang(edit) ? edit : ""}
             onChange={(e) => e.target.value && setEdit(e.target.value as SiteLang)}
             className={`min-h-8 min-w-40 shrink-0 rounded-full border border-input px-3 text-xs ${isExtraLang(edit) ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}
