@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildApp, type BuiltApp } from "../src/app.js";
@@ -362,6 +362,190 @@ test("quote prices from DB rows and availability counts blocks", async () => {
     body: { ...stay(30, 3), price: { totalMinor: 1 } },
   });
   assert.equal(r.status, 400, "client price injection rejected");
+});
+
+test("test data (is_test) is hidden publicly and refused by public booking", async () => {
+  // Ordinary names on purpose: the flag, not the name heuristic, must hide
+  // and refuse these rows (Instinct #2).
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, max_occupancy, active, is_test) VALUES
+       ('cat-testdata', '{"en":"Garden Suite"}', 2, true, true),
+       ('cat-convert', '{"en":"Palm Suite"}', 2, true, false)`,
+  );
+  await built.pool.query(
+    `INSERT INTO physical_rooms (id, category_id, label, status, active) VALUES
+       ('room-testdata', 'cat-testdata', 'TD1', 'in_service', true),
+       ('room-convert', 'cat-convert', 'CV1', 'in_service', true)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans
+       (id, category_id, name, nightly_rate_minor, cancellation, payment,
+        deposit_percent, min_nights, max_nights, seasonal_rates, active, is_test)
+     VALUES
+       ('plan-testdata', 'cat-testdata', '{"en":"Flexible"}', 100000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, false),
+       ('plan-testflag', 'cat-book', '{"en":"Flexible Plus"}', 90000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, true),
+       ('plan-convert', 'cat-convert', '{"en":"Flexible"}', 100000, 'flexible',
+        'pay_at_property', 0, 1, 10, '[]', true, false)`,
+  );
+  // Migration backfill: rows the old name heuristic hid become flagged,
+  // whole-word only, so "Latest suite" stays public.
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, max_occupancy, active, is_test) VALUES
+       ('cat-heuristic', '{"en":"Test room"}', 2, true, false),
+       ('cat-latest', '{"en":"Latest suite"}', 2, true, false)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans
+       (id, category_id, name, nightly_rate_minor, active, is_test)
+     VALUES ('plan-heuristic', 'cat-latest', '{"en":"Flexible (sample)"}', 100000, true, false)`,
+  );
+  await built.pool.query(
+    readFileSync(new URL("../migrations/0032_test_data_flag.sql", import.meta.url), "utf8"),
+  );
+  const backfilled = await built.pool.query(
+    `SELECT id, is_test FROM room_categories WHERE id IN ('cat-heuristic', 'cat-latest')
+     UNION ALL SELECT id, is_test FROM rate_plans WHERE id = 'plan-heuristic'`,
+  );
+  const flag = new Map(backfilled.rows.map((row) => [row.id, row.is_test]));
+  assert.equal(flag.get("cat-heuristic"), true);
+  assert.equal(flag.get("plan-heuristic"), true);
+  assert.equal(flag.get("cat-latest"), false);
+  await built.pool.query(`DELETE FROM rate_plans WHERE id = 'plan-heuristic'`);
+  await built.pool.query(`DELETE FROM room_categories WHERE id IN ('cat-heuristic', 'cat-latest')`);
+  try {
+    // Public rooms projection excludes the test category and test plan.
+    let r = await req("GET", "/api/public/rooms", { origin: null });
+    assert.equal(r.status, 200);
+    const publicIds = r.json.categories.map((c: { id: string }) => c.id);
+    assert.ok(!publicIds.includes("cat-testdata"), "test category stays out of /public/rooms");
+    const book = r.json.categories.find((c: { id: string }) => c.id === "cat-book");
+    assert.ok(
+      !book.ratePlans.some((plan: { id: string }) => plan.id === "plan-testflag"),
+      "test plan stays out of /public/rooms",
+    );
+
+    // Public availability excludes it, named or in the all-categories read.
+    r = await req(
+      "GET",
+      `/api/public/availability?from=${day(120)}&to=${day(122)}&categoryId=cat-testdata`,
+      { origin: null },
+    );
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.availability, []);
+    r = await req("GET", `/api/public/availability?from=${day(120)}&to=${day(122)}`, {
+      origin: null,
+    });
+    assert.ok(
+      !r.json.availability.some(
+        (entry: { categoryId: string }) => entry.categoryId === "cat-testdata",
+      ),
+    );
+
+    // Quote, hold and direct booking refuse test category and test plan.
+    const testStay = stay(120, 2, { categoryId: "cat-testdata", ratePlanId: "plan-testdata" });
+    r = await req("POST", "/api/public/quote", { body: testStay });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    r = await req("POST", "/api/public/quote", {
+      body: stay(120, 2, { ratePlanId: "plan-testflag" }),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "rate_unavailable");
+    r = await req("POST", "/api/public/holds", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guestEmail: "testdata@siwa.test",
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    r = await req("POST", "/api/public/reservations", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guest: guest("testdata@siwa.test"),
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+
+    // A hold created while public cannot convert after the category is
+    // marked test.
+    const convertStay = stay(120, 2, { categoryId: "cat-convert", ratePlanId: "plan-convert" });
+    r = await req("POST", "/api/public/holds", {
+      body: {
+        ...convertStay,
+        clientRequestId: randomUUID(),
+        guestEmail: "convert-test@siwa.test",
+        captchaToken: captcha(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    const { holdId, holdToken } = r.json;
+    await built.pool.query(`UPDATE room_categories SET is_test = true WHERE id = 'cat-convert'`);
+    r = await req("POST", "/api/public/reservations", {
+      body: {
+        ...convertStay,
+        clientRequestId: randomUUID(),
+        guest: guest("convert-test@siwa.test"),
+        holdId,
+        holdToken,
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "category_unavailable");
+    await built.pool.query(`UPDATE room_categories SET is_test = false WHERE id = 'cat-convert'`);
+    r = await req("POST", `/api/public/holds/${holdId}/release`, { body: { holdToken } });
+    assert.equal(r.status, 200);
+
+    // Staff offline booking on test rows stays allowed for dashboard testing.
+    const staffCookie = await signupVerified("testdata-staff@siwa.test");
+    const staffRow = await built.pool.query(
+      `SELECT id FROM "user" WHERE email = 'testdata-staff@siwa.test'`,
+    );
+    await built.pool.query(
+      `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff')
+       ON CONFLICT DO NOTHING`,
+      [staffRow.rows[0].id],
+    );
+    r = await req("POST", "/api/admin/reservations", {
+      body: {
+        ...testStay,
+        clientRequestId: randomUUID(),
+        guest: guest("staff-test@siwa.test"),
+        status: "pending",
+        sourceChannel: "walk_in",
+        notes: "Synthetic staff test booking",
+      },
+      cookie: staffCookie,
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+  } finally {
+    await built.pool.query(
+      `DELETE FROM reservations WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM inventory_holds WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM physical_rooms WHERE category_id IN ('cat-testdata', 'cat-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM rate_plans WHERE id IN ('plan-testdata', 'plan-testflag', 'plan-convert')`,
+    );
+    await built.pool.query(
+      `DELETE FROM room_categories WHERE id IN ('cat-testdata', 'cat-convert')`,
+    );
+  }
 });
 
 test("availability is exact across the 365-night horizon", async () => {

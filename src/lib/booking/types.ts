@@ -18,6 +18,8 @@ export interface RoomCategory {
   discountStartDate?: ISODate | null | undefined;
   discountEndDate?: ISODate | null | undefined;
   active: boolean;
+  /** Test data (is_test): dashboard-visible, never shown or sold publicly. */
+  isTest?: boolean;
   sample?: boolean;
 }
 
@@ -51,6 +53,8 @@ export interface RatePlan {
   active: boolean;
   /** Soft-archived: hidden from booking and the working list, restorable, never deleted. */
   archived?: boolean;
+  /** Test data (is_test): dashboard-visible, never shown or sold publicly. */
+  isTest?: boolean;
   sample?: boolean;
   /** Stay restrictions (nights); default 1–60. */
   minNights?: number;

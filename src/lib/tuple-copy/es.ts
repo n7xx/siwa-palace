@@ -533,6 +533,12 @@ export const dashboardData = {
   refund: "Reembolso",
   shownOnBooking: "Visible en la página de reservas",
   hiddenInactive: "Oculta: desactivada — actívala",
+  testDataBadge: "Datos de prueba",
+  testDataToggle: "Datos de prueba (ocultos en el sitio web)",
+  testDataHint:
+    "Los datos de prueba siguen visibles en el panel para las pruebas del equipo. Los visitantes nunca los ven y no pueden reservarlos.",
+  hiddenTestData:
+    "Oculta: marcada como datos de prueba. Quita la marca para mostrarla a los visitantes.",
   hiddenNoRate: "Oculta: sin tarifa activa — añade una",
   hiddenNoRooms: "Oculta: ninguna habitación en servicio",
   closedUntil:

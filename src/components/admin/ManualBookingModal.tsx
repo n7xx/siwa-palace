@@ -464,6 +464,7 @@ export function ManualBookingModal({
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {pickAdminName(c.name, lang)}
+                {c.isTest ? ` · ${dc("testDataBadge")}` : ""}
               </option>
             ))}
           </select>
@@ -478,6 +479,7 @@ export function ManualBookingModal({
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {pickAdminName(p.name, lang)}
+                {p.isTest ? ` · ${dc("testDataBadge")}` : ""}
               </option>
             ))}
           </select>

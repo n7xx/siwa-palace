@@ -82,7 +82,7 @@ function HomePage() {
   );
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
-  const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
+  const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest).slice(0, 4);
   const ownerImpressions = sortGalleryItemsForDisplay(
     data.galleryCategories,
     data.gallery.filter(

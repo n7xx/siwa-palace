@@ -183,6 +183,7 @@ export interface CategoryRow {
   discount_start_date?: string | Date | null;
   discount_end_date?: string | Date | null;
   active: boolean;
+  is_test?: boolean;
 }
 
 export interface RatePlanRow {
@@ -197,6 +198,7 @@ export interface RatePlanRow {
   max_nights: number;
   seasonal_rates: unknown;
   active: boolean;
+  is_test?: boolean;
 }
 
 export interface BookingSettingsRow {
@@ -418,26 +420,33 @@ export interface QuotedStay {
  * Load category/plan/settings and price the stay from database rows only.
  * With lock=true the rows are taken FOR SHARE so a concurrent rate edit
  * cannot change the price mid-transaction.
+ *
+ * Test rows (is_test, 0031) are refused by default: public quote, hold
+ * and website booking all price through here, so test inventory cannot
+ * be sold by calling the API directly. Staff offline bookings and
+ * rescheduling an existing reservation pass includeTestData, because
+ * dashboard testing on test rows is exactly what the flag exists for.
  */
 export async function quoteStay(
   db: DbLike,
   stay: StayInput,
-  options: { lock?: boolean; includeInactiveRate?: boolean } = {},
+  options: { lock?: boolean; includeInactiveRate?: boolean; includeTestData?: boolean } = {},
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
+  const testFilter = options.includeTestData ? "" : " AND is_test = false";
   const category = await db.query<CategoryRow>(
     `SELECT id, name, max_occupancy, deposit_percent::text,
-              discount_percent::text, discount_start_date, discount_end_date, active
+              discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
-      WHERE id = $1 AND active = true${lock}`,
+      WHERE id = $1 AND active = true${testFilter}${lock}`,
     [stay.categoryId],
   );
   if (!category.rows[0]) fail(409, "category_unavailable");
   const plan = await db.query<RatePlanRow>(
     `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
-            deposit_percent::text, min_nights, max_nights, seasonal_rates, active
+            deposit_percent::text, min_nights, max_nights, seasonal_rates, active, is_test
        FROM rate_plans
-      WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${lock}`,
+      WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${testFilter}${lock}`,
     [stay.ratePlanId, stay.categoryId],
   );
   if (!plan.rows[0]) fail(409, "rate_unavailable");
@@ -490,7 +499,7 @@ export const PUBLIC_AVAILABILITY_MAX_NIGHTS = 366;
  * Each source table is scanned once for rows overlapping the requested
  * window and joined to the generated nights, instead of correlated
  * subqueries per night per category, so a 366-night public read stays one
- * bounded query. `publicOnly` restricts to active categories (optionally
+ * bounded query. `publicOnly` restricts to active, non-test categories (optionally
  * one of them, capped like the other public projections); without it the
  * single named category is reported even if inactive or unknown, which
  * internal callers (quote, holds, reschedule) rely on. The exclude options
@@ -515,7 +524,7 @@ async function availabilityRows(
      categories AS (
        SELECT id, sort_order FROM (
          SELECT id, sort_order FROM room_categories
-          WHERE $6::boolean AND active = true
+          WHERE $6::boolean AND active = true AND is_test = false
             AND ($1::text IS NULL OR id = $1)
           ORDER BY sort_order, id
           LIMIT $7
@@ -627,8 +636,8 @@ export async function categoryAvailability(
 }
 
 /**
- * Per-night sellable rooms for every active category (or one active
- * category) in a single query, for the public availability endpoint.
+ * Per-night sellable rooms for every active, non-test category (or one
+ * such category) in a single query, for the public availability endpoint.
  * `categoryLimit` bounds the all-categories response the same way the
  * other public projections are bounded.
  */
@@ -1624,20 +1633,38 @@ export async function createReservation(
       snapshot = hold.rate_plan_snapshot;
       // The category must still be sellable; the held price/terms are honored
       // even if the rate plan was edited or deactivated during the hold.
+      // A website booking is still refused when the category or plan was
+      // marked test after the hold was created (0031); staff conversions
+      // of their own test holds stay allowed.
       const category = await client.query<CategoryRow>(
         `SELECT id, name, max_occupancy, deposit_percent::text,
-              discount_percent::text, discount_start_date, discount_end_date, active
+              discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
           WHERE id = $1 AND active = true FOR SHARE`,
         [input.categoryId],
       );
       if (!category.rows[0]) fail(409, "category_unavailable");
+      if (input.source === "website" && category.rows[0]?.is_test) {
+        fail(409, "category_unavailable");
+      }
+      if (input.source === "website") {
+        const plan = await client.query<{ is_test: boolean }>(
+          `SELECT is_test FROM rate_plans WHERE id = $1 AND category_id = $2 FOR SHARE`,
+          [input.ratePlanId, input.categoryId],
+        );
+        if (!plan.rows[0] || plan.rows[0].is_test) fail(409, "rate_unavailable");
+      }
       roomName = category.rows[0]?.name;
       if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
         fail(409, "occupancy");
       }
     } else {
-      const quoted = await quoteStay(client, input, { lock: true });
+      // Website bookings refuse test rows; staff offline bookings may use
+      // them for dashboard testing (see quoteStay).
+      const quoted = await quoteStay(client, input, {
+        lock: true,
+        includeTestData: input.source === "staff",
+      });
       price = quoted.price;
       snapshot = {
         name: quoted.plan.name,
@@ -2358,7 +2385,7 @@ export async function rescheduleReservation(
         children: current.children,
         paymentChoice: current.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
-      { includeInactiveRate: true },
+      { includeInactiveRate: true, includeTestData: true },
     );
     const availableRooms = await availableRoomsForStay(
       pool,
@@ -2427,7 +2454,7 @@ export async function rescheduleReservation(
         children: row.children,
         paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
       },
-      { lock: true, includeInactiveRate: true },
+      { lock: true, includeInactiveRate: true, includeTestData: true },
     );
     const availableRooms = await availableRoomsForStay(
       client,

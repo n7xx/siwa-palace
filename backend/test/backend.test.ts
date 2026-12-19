@@ -136,10 +136,11 @@ before(async () => {
     "0029_viewer_role.sql",
     "0030_rate_plan_archive.sql",
     "0031_account_disabled.sql",
+    "0032_test_data_flag.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 31);
+  assert.equal(second.alreadyApplied.length, 32);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 

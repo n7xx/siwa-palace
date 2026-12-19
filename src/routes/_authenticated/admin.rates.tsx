@@ -214,6 +214,7 @@ function RatesPage() {
               payment: "pay_at_property",
               depositPercent: 0,
               active: true,
+              isTest: false,
               minNights: 1,
               maxNights: 60,
               seasonalRates: [],
@@ -239,6 +240,11 @@ function RatesPage() {
               <label key={c.id} className="block space-y-1.5 text-sm">
                 <span className="font-medium">
                   {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
+                  {c.isTest && (
+                    <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                      {dc("testDataBadge")}
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-2">
                   <input
@@ -285,6 +291,11 @@ function RatesPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 font-medium leading-6">
                     <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
+                    {p.isTest && (
+                      <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                        {dc("testDataBadge")}
+                      </span>
+                    )}
                   </p>
                   <div className="flex gap-2">
                     <Button
@@ -537,7 +548,12 @@ function RatesPage() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-sm"
                   >
                     <span className="min-w-0">
-                      <bdi className="font-medium">{planName(p)}</bdi>{" "}
+                      <bdi className="font-medium">{planName(p)}</bdi>
+                      {p.isTest && (
+                        <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}{" "}
                       <span className="text-muted-foreground">
                         <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi> /{" "}
                         {bc("bk.results.perNight")}
@@ -870,6 +886,20 @@ function PlanModal({
             <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
           </label>
         )}
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={p.isTest ?? false}
+            onChange={(e) => setP({ ...p, isTest: e.target.checked })}
+          />
+          <span>
+            {dc("testDataToggle")}
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+              {dc("testDataHint")}
+            </span>
+          </span>
+        </label>
         <fieldset className="rounded-md border border-border p-3">
           <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
           <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>

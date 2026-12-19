@@ -62,6 +62,7 @@ function newRoom(): Room {
     amenities: [],
     images: [],
     active: true,
+    isTest: false,
   };
 }
 
@@ -318,6 +319,11 @@ function AdminRooms() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-words font-semibold leading-6">{roomName(r)}</p>
+                    {r.isTest && (
+                      <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                        {dc("testDataBadge")}
+                      </span>
+                    )}
                   </div>
                   <Button
                     variant="ghost"
@@ -448,6 +454,11 @@ function AdminRooms() {
                   >
                     <td className="px-4 py-3">
                       <p className="break-words font-medium leading-6">{roomName(r)}</p>
+                      {r.isTest && (
+                        <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
@@ -713,15 +724,31 @@ function AdminRooms() {
               />
               <FieldError id="room-amenities-error" message={fieldErrors["amenities"]} />
             </label>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-primary"
-                checked={editing.active}
-                onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-              />
-              {t("admin.active")}
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-primary"
+                  checked={editing.active}
+                  onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
+                />
+                {t("admin.active")}
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                  checked={editing.isTest ?? false}
+                  onChange={(e) => setEditing({ ...editing, isTest: e.target.checked })}
+                />
+                <span>
+                  {dc("testDataToggle")}
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                    {dc("testDataHint")}
+                  </span>
+                </span>
+              </label>
+            </div>
 
             <div className="rounded-xl border border-border bg-card/40 p-3 sm:p-4">
               <p className="text-sm font-semibold">{ui("Images")}</p>

@@ -406,6 +406,7 @@ function InventoryPage() {
                   amenities: [],
                   photos: [],
                   active: true,
+                  isTest: false,
                 })
               }
             >
@@ -465,6 +466,11 @@ function InventoryPage() {
                           </span>
                         ) : null}
                       </p>
+                      {c.isTest && (
+                        <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
                         {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
@@ -897,6 +903,20 @@ function CategoryModal({
             }
           />
           <FieldError id="category-amenities-error" message={errors["amenities"]} />
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={c.isTest ?? false}
+            onChange={(e) => setC({ ...c, isTest: e.target.checked })}
+          />
+          <span>
+            {dc("testDataToggle")}
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+              {dc("testDataHint")}
+            </span>
+          </span>
         </label>
         <Button
           variant="ghost"
