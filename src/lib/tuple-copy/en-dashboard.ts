@@ -214,7 +214,7 @@ export const dashboardData = {
     "No local password is needed. Confirm the same Google account, then finish the action here.",
   googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
   googleReauthExpired:
-    "Confirmation expired. Confirm with Google again to finish creating the user.",
+    "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
   usernameErrorSpaces: "Spaces are not allowed in the username.",
   usernameErrorLength: "Username must be 3 to 32 characters.",
   usernameErrorStart: "Username must start with a lowercase English letter.",

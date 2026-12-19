@@ -1313,6 +1313,21 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "invalid_username");
+  assert.deepEqual(r.json.fields, [{ path: "username", code: "reserved_username" }]);
+  r = await createTeamUser({
+    name: "Short",
+    role: "staff",
+    username: "ab",
+    password: "Synthetic-Team-123!",
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_username");
+  assert.ok(
+    r.json.fields.some(
+      (field: { path: string; code: string }) =>
+        field.path === "username" && field.code === "too_small",
+    ),
+  );
   r = await createTeamUser({
     name: "Weak",
     role: "staff",

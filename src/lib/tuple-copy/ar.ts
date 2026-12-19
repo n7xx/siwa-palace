@@ -601,7 +601,8 @@ export const dashboardData = {
   userCreated: "تم إنشاء مستخدم الفريق.",
   resetPassword: "إعادة تعيين كلمة المرور",
   passwordResetDone: "اتعينت كلمة مرور مؤقتة وتم تسجيل الخروج من كل الجلسات.",
-  usernameHint: "من 3 إلى 32 حرفًا: حروف إنجليزية صغيرة وأرقام ونقطة وشرطة. لا يمكن تغييره لاحقًا.",
+  usernameHint:
+    "من 3 إلى 32 حرفًا: حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية وشرطة عادية. لا يمكن تغييره لاحقًا.",
   mustChangePasswordPending: "تغيير كلمة المرور معلق",
   activityTeamUserCreated: "تم إنشاء مستخدم فريق",
   activityTeamPasswordReset: "تمت إعادة تعيين كلمة مرور فريق",
@@ -619,7 +620,8 @@ export const dashboardData = {
   googleConfirm: "أكد باستخدام Google",
   googleConfirmHint: "مش محتاج كلمة مرور محلية. أكد نفس حساب Google وبعدين كمل الإجراء هنا.",
   googleConfirmed: "تم تأكيد Google. كمل الإجراء خلال دقيقتين.",
-  googleReauthExpired: "التأكيد انتهى. أكد بجوجل تاني عشان تكمل إنشاء المستخدم.",
+  googleReauthExpired:
+    "انتهى تأكيد الهوية، فالمستخدم ما اتعملش. أكد هويتك بـ Google تاني وكمل. بيانات الفورم محفوظة زي ما هي، وهتكتب كلمة المرور المؤقتة تاني بعد التأكيد.",
   usernameErrorSpaces: "ممنوع المسافات في اسم المستخدم.",
   usernameErrorLength: "اسم المستخدم لازم يكون من 3 إلى 32 حرف.",
   usernameErrorStart: "اسم المستخدم لازم يبدأ بحرف إنجليزي صغير.",

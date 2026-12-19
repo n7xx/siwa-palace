@@ -181,9 +181,36 @@ function UsersPage() {
     const raw = sessionStorage.getItem(GOOGLE_REAUTH_KEY);
     if (!raw || !role.isAdmin) return;
     let cancelled = false;
+    let actionKind: GoogleReauthAction["kind"] | undefined;
+    const restoreCreateDraft = () => {
+      // Restore the non-secret create draft; the temporary password
+      // was never stored and must be typed again after Google.
+      try {
+        const draft = JSON.parse(sessionStorage.getItem(CREATE_DRAFT_KEY) ?? "{}") as {
+          mode?: "username" | "email";
+          name?: string;
+          identifier?: string;
+          role?: Role;
+          mustChange?: boolean;
+          jobTitle?: string;
+          department?: string;
+        };
+        if (draft.mode) setCreateMode(draft.mode);
+        if (draft.name) setCreateName(draft.name);
+        if (draft.identifier) setCreateIdentifier(draft.identifier);
+        if (draft.role) setCreateRole(draft.role);
+        if (typeof draft.mustChange === "boolean") setCreateMustChange(draft.mustChange);
+        if (draft.jobTitle) setCreateJobTitle(draft.jobTitle);
+        if (draft.department) setCreateDepartment(draft.department);
+      } catch {
+        /* a malformed draft simply starts blank */
+      }
+      sessionStorage.removeItem(CREATE_DRAFT_KEY);
+    };
     void (async () => {
       try {
         const action = JSON.parse(raw) as GoogleReauthAction;
+        actionKind = action.kind;
         if (!action.challenge || (action.kind !== "create" && !action.userId))
           throw new Error("invalid_google_reauth");
         const grant = await apiCompleteGoogleReauth(action.challenge);
@@ -201,36 +228,24 @@ function UsersPage() {
         } else if (action.kind === "reset") {
           setPendingReset({ userId: action.userId, identifier: action.identifier });
         } else {
-          // Restore the non-secret create draft; the temporary password
-          // was never stored and must be typed again after Google.
-          try {
-            const draft = JSON.parse(sessionStorage.getItem(CREATE_DRAFT_KEY) ?? "{}") as {
-              mode?: "username" | "email";
-              name?: string;
-              identifier?: string;
-              role?: Role;
-              mustChange?: boolean;
-              jobTitle?: string;
-              department?: string;
-            };
-            if (draft.mode) setCreateMode(draft.mode);
-            if (draft.name) setCreateName(draft.name);
-            if (draft.identifier) setCreateIdentifier(draft.identifier);
-            if (draft.role) setCreateRole(draft.role);
-            if (typeof draft.mustChange === "boolean") setCreateMustChange(draft.mustChange);
-            if (draft.jobTitle) setCreateJobTitle(draft.jobTitle);
-            if (draft.department) setCreateDepartment(draft.department);
-          } catch {
-            /* a malformed draft simply starts blank */
-          }
-          sessionStorage.removeItem(CREATE_DRAFT_KEY);
+          restoreCreateDraft();
           document.getElementById("create-team-password")?.focus();
         }
         toast.success(dc("googleConfirmed"));
       } catch (error) {
         if (cancelled) return;
         sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
-        showSaveErrorToast(error, lang, { context: "delete-user" });
+        if (actionKind === "create") {
+          // Confirmation expired or failed on return: keep every typed
+          // field and show the confirm-again action in the form itself.
+          restoreCreateDraft();
+          setGoogleGrant("");
+          setGoogleGrantExpiresAt(0);
+          setGoogleReauthExpired(true);
+          toast.error(dc("googleReauthExpired"));
+        } else {
+          showSaveErrorToast(error, lang, { context: "delete-user" });
+        }
       }
     })();
     return () => {
@@ -410,7 +425,12 @@ function UsersPage() {
       window.location.assign(url);
     } catch (error) {
       sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
-      showSaveErrorToast(error, lang, { context: "delete-user" });
+      if (action.kind === "create") {
+        setGoogleReauthExpired(true);
+        toast.error(dc("googleReauthExpired"));
+      } else {
+        showSaveErrorToast(error, lang, { context: "delete-user" });
+      }
       busyRef.current = false;
       setBusy(false);
     }
@@ -474,11 +494,12 @@ function UsersPage() {
       toast.success(dc("userCreated"));
       await refresh();
     } catch (error) {
-      if (googleGrant && isExpiredReauthError(error)) {
+      if (isExpiredReauthError(error)) {
         setGoogleGrant("");
         setGoogleGrantExpiresAt(0);
         setGoogleReauthExpired(true);
-        setErrors((prev) => ({ ...prev, create: dc("googleReauthExpired") }));
+        setErrors((prev) => ({ ...prev, create: "" }));
+        toast.error(dc("googleReauthExpired"));
         return;
       }
       const info = showSaveErrorToast(error, lang, { context: "users" });
@@ -1105,16 +1126,7 @@ function UsersPage() {
             >
               <ShieldCheck /> {dc("googleConfirm")}
             </Button>
-            <Button
-              type="submit"
-              disabled={
-                busy ||
-                !createName.trim() ||
-                !createIdentifierValid ||
-                createPassword.length < 12 ||
-                (!googleGrant && !showReauthPassword)
-              }
-            >
+            <Button type="submit" disabled={busy || (!googleGrant && !showReauthPassword)}>
               {dc("resetPassword")}
             </Button>
             <Button
@@ -1133,22 +1145,6 @@ function UsersPage() {
           <p className="text-xs text-muted-foreground sm:col-span-2">
             {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
           </p>
-          {googleReauthExpired && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2"
-            >
-              <span>{dc("googleReauthExpired")}</span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void startGoogleReauth({ kind: "create" })}
-              >
-                <ShieldCheck /> {dc("googleConfirm")}
-              </Button>
-            </div>
-          )}
         </form>
       )}
       {pending.length > 0 && (

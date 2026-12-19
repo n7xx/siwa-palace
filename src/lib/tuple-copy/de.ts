@@ -643,7 +643,7 @@ export const dashboardData = {
     "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
   googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
   googleReauthExpired:
-    "Die Bestätigung ist abgelaufen. Bestätigen Sie erneut mit Google, um den Benutzer zu erstellen.",
+    "Die Identitätsbestätigung ist abgelaufen, der Benutzer wurde daher nicht erstellt. Bestätigen Sie erneut mit Google und fahren Sie fort. Ihre Eingaben bleiben erhalten; das temporäre Passwort geben Sie nach der Bestätigung erneut ein.",
   usernameErrorSpaces: "Leerzeichen sind im Benutzernamen nicht erlaubt.",
   usernameErrorLength: "Der Benutzername muss 3 bis 32 Zeichen lang sein.",
   usernameErrorStart: "Der Benutzername muss mit einem englischen Kleinbuchstaben beginnen.",

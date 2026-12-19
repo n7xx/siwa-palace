@@ -647,7 +647,7 @@ export const dashboardData = {
     "Aucun mot de passe local n’est nécessaire. Confirmez le même compte Google, puis terminez l’action ici.",
   googleConfirmed: "Google confirmé. Terminez l’action dans les 2 minutes.",
   googleReauthExpired:
-    "La confirmation a expiré. Confirmez de nouveau avec Google pour terminer la création.",
+    "La confirmation d’identité a expiré, l’utilisateur n’a donc pas été créé. Confirmez à nouveau avec Google et continuez. Vos saisies sont conservées ; vous retaperez le mot de passe temporaire après la confirmation.",
   usernameErrorSpaces: "Les espaces sont interdits dans le nom d’utilisateur.",
   usernameErrorLength: "Le nom d’utilisateur doit contenir de 3 à 32 caractères.",
   usernameErrorStart: "Le nom d’utilisateur doit commencer par une lettre anglaise minuscule.",
