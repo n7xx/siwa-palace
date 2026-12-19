@@ -26,6 +26,7 @@ import { registerAccountRoutes } from "./routes/account.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
 import { registerBookingRoutes } from "./routes/booking.js";
+import { registerEmailChangeRoutes } from "./routes/email-change.js";
 import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
@@ -429,12 +430,17 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     storage,
     events,
     outboxMailer,
+    authMailer: mailer,
+    // An injected mailer (tests) counts as configured; otherwise only
+    // a real provider delivers, the intent fallback does not.
+    authMailerConfigured: options.mailer !== undefined || outboxMailer.configured,
     ...(captchaVerifier ? { captchaVerifier } : {}),
     captchaTestMode: config.turnstile?.mode === "test",
   };
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
+  registerEmailChangeRoutes(app, ctx);
   registerStagingDashboardRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
   registerAdminCrudRoutes(app, ctx);

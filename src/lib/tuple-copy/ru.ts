@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Вниз",
   Remove: "Удалить",
   "Search…": "Поиск…",
+  "Previous slide": "Предыдущий слайд",
+  "Next slide": "Следующий слайд",
   "Search rooms": "Поиск номеров",
   ID: "Идентификатор",
   Key: "Ключ",
@@ -637,6 +639,21 @@ export const dashboardData = {
   usernameHint:
     "От 3 до 32 символов: строчные буквы, цифры, точка, дефис или подчёркивание. Позже изменить нельзя.",
   mustChangePasswordPending: "Ожидается смена пароля",
+  mustChangePasswordExplain:
+    "Администратор дал вам временный пароль для первого входа. Панель останется заблокированной, пока вы не замените его собственным паролем. Временный пароль понадобится ещё один раз, после чего перестанет работать. Если его у вас больше нет, попросите администратора сбросить его.",
+  mustChangePasswordAction: "Выбрать мой новый пароль",
+  ratePriceRequired: "Введите цену за ночь. Она не может быть пустой или равной нулю.",
+  ratePriceInvalid:
+    "Введите допустимую цену больше нуля, максимум с двумя знаками после запятой. Например: 120 или 120.50.",
+  ratePriceTooHigh: "Цена за ночь не может превышать 100 000 долларов США.",
+  seasonalRatePriceRequired:
+    "Введите сезонную цену за ночь. Она не может быть пустой или равной нулю.",
+  seasonalRatePriceInvalid:
+    "Введите допустимую сезонную цену больше нуля, максимум с двумя знаками после запятой. Например: 120 или 120.50.",
+  seasonalDatesInvalid:
+    "Выберите дату начала и дату окончания, окончание должно быть после начала.",
+  seasonalDatesOverlap:
+    "Эти даты пересекаются с другим сезоном. Измените их, чтобы сезоны не пересекались.",
   activityTeamUserCreated: "Сотрудник создан",
   activityTeamPasswordReset: "Пароль сотрудника сброшен",
   inviteEmailSent: "Письмо с приглашением отправлено на",
@@ -653,6 +670,40 @@ export const dashboardData = {
   accountStatus: "Статус аккаунта",
   actions: "Действия",
   accountStatusAll: "Все статусы",
+  usersSearch: "Search users",
+  usersSearchPlaceholder: "Name, email, username, phone, job or department",
+  usersSearchClear: "Clear search",
+  usersSort: "Sort by",
+  usersSortName: "Name",
+  usersSortEmail: "Email",
+  usersSortStatus: "Account status",
+  usersSortRole: "Role",
+  usersSortCreated: "Created date",
+  usersSortDirection: "Sort direction",
+  usersSortAscending: "Ascending",
+  usersSortDescending: "Descending",
+  usersResultsLabel: "Results",
+  usersSearchNoResults: "No users match this search.",
+  profileNoChanges: "No changes to save yet.",
+  emailChangeTitle: "Change email",
+  currentEmail: "Current email",
+  newEmail: "New email",
+  newEmailHint:
+    "A verification link will be sent to the new address. The current email stays active until the new one is verified. Confirm your identity to send the request.",
+  requestEmailChange: "Send verification link",
+  emailChangeSent: "Verification link sent to the new email.",
+  emailChangePending: "Verification pending for",
+  emailChangeExpires: "Link expires",
+  emailChangeSame: "That is already the current email.",
+  emailChangeInvalid: "Enter a valid email address.",
+  emailChangeConfirmHint:
+    "Confirm this is your new email. After confirming, all sessions for this account are signed out and you sign in with the new email.",
+  emailChangeConfirmButton: "Confirm new email",
+  emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
+  emailChangeConfirmFailed:
+    "This link is invalid, expired, or already used. Request a new link from your profile.",
+  googleReauthExpiredGeneric:
+    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Активен",
   accountStatusDisabled: "Отключён",
   accountStatusMustChangePassword: "Ожидается смена пароля",
@@ -1226,6 +1277,9 @@ export const guestData = {
   searchCountry: "Поиск страны",
   noCountries: "Страны не найдены.",
   chooseCountry: "Выберите страну",
+  stagingDashboardTitle: "Панель staging",
+  stagingDashboardHint: "Только внутренний доступ к staging. Гости входят со страницы аккаунта.",
+  username: "Имя пользователя",
   backendPending:
     "Аккаунты сейчас недоступны. Попробуйте позже или свяжитесь с отелем для бронирования.",
 };

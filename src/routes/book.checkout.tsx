@@ -576,11 +576,14 @@ function CheckoutPage() {
                         />
                         <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
                         <span className="mt-2 block text-lg font-semibold">
-                          {displayPrice(depositDueMinor)} ({depositPercent}%)
+                          <bdi className="tabular-nums">{displayPrice(depositDueMinor)}</bdi> (
+                          {depositPercent}%)
                         </span>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {bc("bk.payChoice.depositNote")} {bc("bk.review.balance")}:{" "}
-                          {displayPrice(price.totalMinor - depositDueMinor)}
+                          <bdi className="tabular-nums">
+                            {displayPrice(price.totalMinor - depositDueMinor)}
+                          </bdi>
                         </span>
                       </label>
                       <label
@@ -596,10 +599,11 @@ function CheckoutPage() {
                         />
                         <span className="font-medium">{bc("bk.payChoice.full")}</span>
                         <span className="mt-2 block text-lg font-semibold">
-                          {displayPrice(price.totalMinor)}
+                          <bdi className="tabular-nums">{displayPrice(price.totalMinor)}</bdi>
                         </span>
                         <span className="mt-1 block text-xs text-muted-foreground">
-                          {bc("bk.payChoice.fullNote")} {bc("bk.review.balance")}: {displayPrice(0)}
+                          {bc("bk.payChoice.fullNote")} {bc("bk.review.balance")}:{" "}
+                          <bdi className="tabular-nums">{displayPrice(0)}</bdi>
                         </span>
                       </label>
                     </div>
@@ -700,7 +704,9 @@ function CheckoutPage() {
                     <span className="inline-flex items-baseline gap-2">
                       {n.originalRateMinor !== undefined && (
                         <s className="text-muted-foreground/70">
-                          {displayPrice(n.originalRateMinor * rooms)}
+                          <bdi className="tabular-nums">
+                            {displayPrice(n.originalRateMinor * rooms)}
+                          </bdi>
                         </s>
                       )}
                       <span
@@ -710,7 +716,7 @@ function CheckoutPage() {
                             : undefined
                         }
                       >
-                        {displayPrice(n.rateMinor * rooms)}
+                        <bdi className="tabular-nums">{displayPrice(n.rateMinor * rooms)}</bdi>
                       </span>
                     </span>
                   </li>
@@ -723,36 +729,50 @@ function CheckoutPage() {
                   <div className="flex justify-between">
                     <dt className="text-muted-foreground">{bc("bk.discount.original")}</dt>
                     <dd>
-                      <s>{displayPrice(price.originalSubtotalMinor ?? 0)}</s>
+                      <s>
+                        <bdi className="tabular-nums">
+                          {displayPrice(price.originalSubtotalMinor ?? 0)}
+                        </bdi>
+                      </s>
                     </dd>
                   </div>
                   <div className="flex justify-between font-medium text-copper">
                     <dt>
                       {price.discountPercent}% {bc("bk.discount.off")}
                     </dt>
-                    <dd>-{displayPrice(price.discountMinor ?? 0)}</dd>
+                    <dd>
+                      <bdi className="tabular-nums">-{displayPrice(price.discountMinor ?? 0)}</bdi>
+                    </dd>
                   </div>
                 </>
               )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">{bc("bk.review.subtotal")}</dt>
-                <dd>{displayPrice(price.subtotalMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{displayPrice(price.subtotalMinor)}</bdi>
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">
                   {bc("bk.review.tax")} ({price.taxPercent}%)
                 </dt>
-                <dd>{displayPrice(price.taxMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{displayPrice(price.taxMinor)}</bdi>
+                </dd>
               </div>
               {price.feesMinor > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">{bc("bk.review.fees")}</dt>
-                  <dd>{displayPrice(price.feesMinor)}</dd>
+                  <dd>
+                    <bdi className="tabular-nums">{displayPrice(price.feesMinor)}</bdi>
+                  </dd>
                 </div>
               )}
               <div className="flex justify-between font-semibold">
                 <dt>{bc("bk.review.total")}</dt>
-                <dd>{displayPrice(price.totalMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{displayPrice(price.totalMinor)}</bdi>
+                </dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{bc("bk.payChoice.title")}</dt>
@@ -768,11 +788,15 @@ function CheckoutPage() {
                     ? `${bc("bk.review.deposit")} (${depositPercent}%)`
                     : bc("bk.review.dueNowFull")}
                 </dt>
-                <dd>{displayPrice(price.depositMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{displayPrice(price.depositMinor)}</bdi>
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">{bc("bk.review.balance")}</dt>
-                <dd>{displayPrice(price.balanceMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{displayPrice(price.balanceMinor)}</bdi>
+                </dd>
               </div>
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">

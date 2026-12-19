@@ -179,21 +179,29 @@ function ConfirmationPage() {
             </div>
             <div>
               <dt className="text-muted-foreground">{bc("bk.review.total")}</dt>
-              <dd className="font-semibold">{price(res.price.totalMinor)}</dd>
+              <dd className="font-semibold">
+                <bdi className="tabular-nums">{price(res.price.totalMinor)}</bdi>
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{bc("adm.res.paid")}</dt>
-              <dd>{price(payment.paidMinor)}</dd>
+              <dd>
+                <bdi className="tabular-nums">{price(payment.paidMinor)}</bdi>
+              </dd>
             </div>
             {payment.dueNowMinor > 0 && (
               <div>
                 <dt className="text-muted-foreground">{rc("dueNow")}</dt>
-                <dd>{price(payment.dueNowMinor)}</dd>
+                <dd>
+                  <bdi className="tabular-nums">{price(payment.dueNowMinor)}</bdi>
+                </dd>
               </div>
             )}
             <div>
               <dt className="text-muted-foreground">{bc("adm.res.balance")}</dt>
-              <dd>{price(payment.outstandingMinor)}</dd>
+              <dd>
+                <bdi className="tabular-nums">{price(payment.outstandingMinor)}</bdi>
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{bc("bk.review.terms")}</dt>
@@ -213,7 +221,7 @@ function ConfirmationPage() {
                       {dc(p.kind)} · {dc(paymentStatusKey(p.status))}
                     </span>
                     <span className="font-medium tabular-nums">
-                      {formatMinor(p.amountMinor, lang, "USD")}
+                      <bdi className="tabular-nums">{formatMinor(p.amountMinor, lang, "USD")}</bdi>
                     </span>
                   </li>
                 ))}

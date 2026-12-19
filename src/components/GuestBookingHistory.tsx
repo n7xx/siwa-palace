@@ -257,11 +257,12 @@ export function GuestBookingHistory({ guestUserId }: { guestUserId: string }) {
                       <div>
                         <p className="text-xs text-muted-foreground">{bc("bk.review.total")}</p>
                         <p className="mt-1 font-display text-2xl">
-                          {price(reservation.price.totalMinor)}
+                          <bdi className="tabular-nums">{price(reservation.price.totalMinor)}</bdi>
                         </p>
                         {!terminal && payment && payment.state !== "invalid" && (
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {bc("bk.review.balance")}: {price(payment.outstandingMinor)}
+                            {bc("bk.review.balance")}:{" "}
+                            <bdi className="tabular-nums">{price(payment.outstandingMinor)}</bdi>
                           </p>
                         )}
                       </div>

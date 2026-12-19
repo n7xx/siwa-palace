@@ -453,7 +453,7 @@ function AdminOverview() {
                       </Badge>
                     </td>
                     <td className="text-end font-medium tabular-nums">
-                      {price(r.price.totalMinor)}
+                      <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
                     </td>
                   </tr>
                 ))}
@@ -490,7 +490,9 @@ function AdminOverview() {
               className={`rounded-xl p-4 ${i === 1 ? "bg-primary/10" : "bg-secondary/50"}`}
             >
               <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="mt-2 text-xl font-semibold tabular-nums">{price(s.value)}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums">
+                <bdi className="tabular-nums">{price(s.value)}</bdi>
+              </p>
             </div>
           ))}
         </div>
@@ -760,7 +762,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                     {bc(`bk.status.${r.status}`)}
                   </Badge>
                   <span className="text-sm font-medium tabular-nums">
-                    {price(r.price.totalMinor)}
+                    <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
                   </span>
                 </li>
               ))}

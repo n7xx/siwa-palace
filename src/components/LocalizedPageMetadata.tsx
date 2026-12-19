@@ -7,6 +7,9 @@ import { bookingCopy } from "@/lib/booking/copy";
 import { listingCopyFor } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { guestCopyFor, type GuestCopyKey } from "@/lib/guest-copy";
+import { dashboardCopyFor } from "@/lib/dashboard-copy";
+import { opsCopyFor } from "@/lib/ops-copy";
+import { supportChatCopy } from "@/lib/support-chat-copy";
 import { titleWithActiveTabBadge } from "@/lib/tab-badge";
 
 /** Synchronize browser-visible metadata with the persisted interface preference. */
@@ -22,6 +25,9 @@ export function LocalizedPageMetadata() {
       "/about": "about.title",
       "/contact": "contact.title",
       "/faq": "faq.title",
+      "/privacy": "footer.privacy",
+      "/terms": "footer.terms",
+      "/image-sources": "footer.imageSources",
     };
     const adminKeys: Record<string, string> = {
       "/admin": "admin.overview",
@@ -56,6 +62,15 @@ export function LocalizedPageMetadata() {
           ? bookingCopy(lang, bookingKeys[path])
           : "";
     if (guestKeys[path]) label = guestCopyFor(lang, guestKeys[path]);
+    // Dashboard sections without an i18n-dict key take their title
+    // from the same copy the sidebar shows, so the browser tab is
+    // never left in English while the page is Arabic.
+    if (path === "/admin/messages") label = opsCopyFor(lang, "messages");
+    if (path === "/admin/emails") label = opsCopyFor(lang, "emails");
+    if (path === "/admin/support") label = supportChatCopy(lang, "inbox");
+    if (path === "/admin/audit") label = dashboardCopyFor(lang, "auditLogs");
+    if (path === "/admin/users") label = dashboardCopyFor(lang, "users");
+    if (path === "/staging-dashboard") label = guestCopyFor(lang, "stagingDashboardTitle");
     if (path.startsWith("/book/payment/")) label = bookingCopy(lang, "bk.pay.title");
     if (path.startsWith("/book/confirmation/")) label = bookingCopy(lang, "bk.conf.title");
     if (path.startsWith("/book/room/")) label = bookingCopy(lang, "bk.rate.title");

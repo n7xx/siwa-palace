@@ -354,7 +354,7 @@ function AdminRooms() {
                   <div className="rounded-lg bg-secondary/50 px-3 py-2">
                     <dt className="text-xs text-muted-foreground">{currency}</dt>
                     <dd dir="ltr" className="mt-0.5 text-start font-medium tabular-nums">
-                      {price(r.baseRateUSD * 100)}
+                      <bdi className="tabular-nums">{price(r.baseRateUSD * 100)}</bdi>
                     </dd>
                   </div>
                   <div className="rounded-lg bg-secondary/50 px-3 py-2">
@@ -469,7 +469,7 @@ function AdminRooms() {
                     <td className="px-3 py-3 text-center tabular-nums">{r.capacity}</td>
                     <td className="px-3 py-3 text-center tabular-nums">{r.inventory}</td>
                     <td dir="ltr" className="px-3 py-3 text-start tabular-nums">
-                      {price(r.baseRateUSD * 100)}
+                      <bdi className="tabular-nums">{price(r.baseRateUSD * 100)}</bdi>
                       {(r.depositPercent ?? 0) > 0 && (
                         <span className="mt-1 block text-xs font-medium text-copper">
                           {t("booking.deposit")}: {r.depositPercent}%

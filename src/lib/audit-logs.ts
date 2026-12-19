@@ -1,3 +1,5 @@
+import { formatMoney } from "./currency";
+
 export interface AuditLogRow {
   id: string;
   actorId: string | null;
@@ -300,7 +302,11 @@ function humanizeKey(key: string, lang: string): string {
     .split(/\s+/)
     .filter(Boolean);
   if (isArabic(lang)) {
-    const translated = tokens.map((t) => TOKEN_LABELS_AR[t.toLowerCase()] ?? t).filter(Boolean);
+    // Unknown tokens are dropped rather than leaked as raw English
+    // into the Arabic dashboard; known tokens still name the field.
+    const translated = tokens
+      .map((t) => TOKEN_LABELS_AR[t.toLowerCase()] ?? (/^\d+$/.test(t) ? t : ""))
+      .filter(Boolean);
     return translated.join(" ") || "تفصيلة إضافية";
   }
   return tokens.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(" ") || "Detail";
@@ -363,12 +369,11 @@ function formatPlainValue(key: string, value: unknown, lang: string): string {
   if (typeof value === "boolean") return ar ? (value ? "أيوه" : "لأ") : value ? "Yes" : "No";
   if (typeof value === "number") {
     if (/Minor$/.test(key)) {
-      return new Intl.NumberFormat(ar ? "ar-EG" : "en-US", {
-        style: "currency",
-        currency: "USD",
-      }).format(value / 100);
+      // Same price renderer as the rest of the dashboard: Arabic gets
+      // "1,254.00 دولار أمريكي", never the scrambled US$ form.
+      return formatMoney(value / 100, ar ? "ar" : "en");
     }
-    return new Intl.NumberFormat(ar ? "ar-EG" : "en-US").format(value);
+    return new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US").format(value);
   }
   if (typeof value === "string") {
     if (value === "[redacted]") return ar ? "مخفي لحماية الخصوصية" : "Hidden for privacy";
@@ -381,19 +386,22 @@ function formatPlainValue(key: string, value: unknown, lang: string): string {
     const known = VALUE_LABELS[value];
     if (known) return ar ? known[0] : known[1];
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+      return new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", {
         dateStyle: "medium",
         timeZone: "Africa/Cairo",
       }).format(new Date(`${value}T12:00:00Z`));
     }
     if (/^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value))) {
-      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+      return new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "Africa/Cairo",
       }).format(new Date(value));
     }
     if (key === "fields" || key === "customerDataFields") return humanizeKey(value, lang);
+    // An unknown machine code (snake_case) is named in Arabic instead
+    // of showing the raw English code; free text passes through.
+    if (ar && /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(value)) return humanizeKey(value, lang);
     return value;
   }
   return String(value);
@@ -523,6 +531,12 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   "invitation.rejected": ["الدعوة اترفضت", "Invitation rejected"],
   "role.revoked": ["صلاحية اتشالت", "Role revoked"],
   "team_profile.updated": ["بروفايل عضو الفريق اتعدل", "Team profile updated"],
+  "account.email_change_requested": [
+    "اتطلب تغيير إيميل الحساب وبانتظار تأكيد الإيميل الجديد",
+    "Account email change requested, awaiting new mailbox confirmation",
+  ],
+  "account.email_changed": ["إيميل الحساب اتغير واتأكد", "Account email changed and verified"],
+  "account.email_change_rejected": ["طلب تغيير إيميل الحساب اترفض", "Account email change refused"],
   "admin.delete_user": ["مستخدم اتحذف", "User deleted"],
   "admin.disable_user": ["حساب مستخدم اتعطل", "User account disabled"],
   "admin.enable_user": ["حساب مستخدم اتفعّل تاني", "User account re-enabled"],
@@ -584,6 +598,7 @@ const ENTITY_LABELS: Record<string, [string, string]> = {
   invitation: ["دعوة", "Invitation"],
   role: ["صلاحية", "Role"],
   team_profile: ["بروفايل فريق", "Team profile"],
+  account: ["الحساب", "Account"],
   admin: ["إدارة المستخدمين", "User administration"],
   security: ["الأمان", "Security"],
   auth: ["تسجيل الدخول", "Sign-in"],

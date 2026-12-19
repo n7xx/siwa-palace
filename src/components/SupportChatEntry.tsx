@@ -40,32 +40,57 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
       <Button
         type="button"
         size="lg"
-        className={variant === "floating" ? "rounded-full shadow-lg" : "min-h-12 shrink-0"}
+        className={
+          variant === "floating"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            : "min-h-12 shrink-0"
+        }
         onClick={requestSupportChatOpen}
+        aria-label={copy("open")}
+        title={copy("title")}
       >
         <MessageCircle aria-hidden />
-        {copy("open")}
+        <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
+          {copy("open")}
+        </span>
       </Button>
     ) : kind === "staff" ? (
       <Button
         asChild
         size="lg"
-        className={variant === "floating" ? "rounded-full shadow-lg" : "min-h-12 shrink-0"}
+        className={
+          variant === "floating"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            : "min-h-12 shrink-0"
+        }
       >
-        <Link to="/admin/support">
+        <Link to="/admin/support" aria-label={copy("staffInbox")} title={copy("title")}>
           <MessageCircle aria-hidden />
-          {variant === "floating" ? copy("title") : copy("staffInbox")}
+          <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
+            {variant === "floating" ? copy("title") : copy("staffInbox")}
+          </span>
         </Link>
       </Button>
     ) : (
       <Button
         asChild
         size="lg"
-        className={variant === "floating" ? "rounded-full shadow-lg" : "min-h-12 shrink-0"}
+        className={
+          variant === "floating"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            : "min-h-12 shrink-0"
+        }
       >
-        <Link to="/auth" search={{ next: SUPPORT_CHAT_RETURN_PATH }}>
+        <Link
+          to="/auth"
+          search={{ next: SUPPORT_CHAT_RETURN_PATH }}
+          aria-label={copy("signInToChat")}
+          title={copy("title")}
+        >
           <MessageCircle aria-hidden />
-          {variant === "floating" ? copy("title") : copy("signInToChat")}
+          <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
+            {variant === "floating" ? copy("title") : copy("signInToChat")}
+          </span>
         </Link>
       </Button>
     );

@@ -195,10 +195,12 @@ function RatePage() {
                       {p.depositMinor > 0 && (
                         <>
                           <p className="mt-1 text-sm font-medium text-copper">
-                            {bc("bk.review.deposit")}: {price(p.depositMinor)}
+                            {bc("bk.review.deposit")}:{" "}
+                            <bdi className="tabular-nums">{price(p.depositMinor)}</bdi>
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {bc("bk.review.balance")}: {price(p.balanceMinor)}
+                            {bc("bk.review.balance")}:{" "}
+                            <bdi className="tabular-nums">{price(p.balanceMinor)}</bdi>
                           </p>
                         </>
                       )}

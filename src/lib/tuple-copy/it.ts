@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Sposta giù",
   Remove: "Rimuovi",
   "Search…": "Cerca…",
+  "Previous slide": "Diapositiva precedente",
+  "Next slide": "Diapositiva successiva",
   "Search rooms": "Cerca camere",
   ID: "Identificativo",
   Key: "Chiave",
@@ -642,6 +644,20 @@ export const dashboardData = {
   usernameHint:
     "Da 3 a 32 caratteri: minuscole, numeri, punto, trattino o underscore. Non potrà essere modificato.",
   mustChangePasswordPending: "Cambio password in sospeso",
+  mustChangePasswordExplain:
+    "Un amministratore ti ha dato una password temporanea per il primo accesso. La dashboard resta bloccata finché non la sostituisci con la tua password. Ti servirà la password temporanea ancora una volta, poi smetterà di funzionare. Se non ce l’hai più, chiedi a un amministratore di reimpostarla.",
+  mustChangePasswordAction: "Scegli la mia nuova password",
+  ratePriceRequired: "Inserisci il prezzo per notte. Non può essere vuoto o zero.",
+  ratePriceInvalid:
+    "Inserisci un prezzo valido sopra lo zero, con al massimo due decimali. Per esempio: 120 o 120.50.",
+  ratePriceTooHigh: "Il prezzo per notte non può superare 100.000 dollari statunitensi.",
+  seasonalRatePriceRequired:
+    "Inserisci il prezzo stagionale per notte. Non può essere vuoto o zero.",
+  seasonalRatePriceInvalid:
+    "Inserisci un prezzo stagionale valido sopra lo zero, con al massimo due decimali. Per esempio: 120 o 120.50.",
+  seasonalDatesInvalid: "Scegli una data di inizio e una di fine, con la fine dopo l’inizio.",
+  seasonalDatesOverlap:
+    "Queste date si sovrappongono a un’altra stagione. Modificale in modo che le stagioni non si sovrappongano.",
   activityTeamUserCreated: "Membro creato",
   activityTeamPasswordReset: "Password del membro reimpostata",
   inviteEmailSent: "Email di invito inviata a",
@@ -658,6 +674,40 @@ export const dashboardData = {
   accountStatus: "Stato dell'account",
   actions: "Azioni",
   accountStatusAll: "Tutti gli stati",
+  usersSearch: "Search users",
+  usersSearchPlaceholder: "Name, email, username, phone, job or department",
+  usersSearchClear: "Clear search",
+  usersSort: "Sort by",
+  usersSortName: "Name",
+  usersSortEmail: "Email",
+  usersSortStatus: "Account status",
+  usersSortRole: "Role",
+  usersSortCreated: "Created date",
+  usersSortDirection: "Sort direction",
+  usersSortAscending: "Ascending",
+  usersSortDescending: "Descending",
+  usersResultsLabel: "Results",
+  usersSearchNoResults: "No users match this search.",
+  profileNoChanges: "No changes to save yet.",
+  emailChangeTitle: "Change email",
+  currentEmail: "Current email",
+  newEmail: "New email",
+  newEmailHint:
+    "A verification link will be sent to the new address. The current email stays active until the new one is verified. Confirm your identity to send the request.",
+  requestEmailChange: "Send verification link",
+  emailChangeSent: "Verification link sent to the new email.",
+  emailChangePending: "Verification pending for",
+  emailChangeExpires: "Link expires",
+  emailChangeSame: "That is already the current email.",
+  emailChangeInvalid: "Enter a valid email address.",
+  emailChangeConfirmHint:
+    "Confirm this is your new email. After confirming, all sessions for this account are signed out and you sign in with the new email.",
+  emailChangeConfirmButton: "Confirm new email",
+  emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
+  emailChangeConfirmFailed:
+    "This link is invalid, expired, or already used. Request a new link from your profile.",
+  googleReauthExpiredGeneric:
+    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Attivo",
   accountStatusDisabled: "Disattivato",
   accountStatusMustChangePassword: "Cambio password in sospeso",
@@ -1238,6 +1288,10 @@ export const guestData = {
   searchCountry: "Cerca paese",
   noCountries: "Nessun paese trovato.",
   chooseCountry: "Seleziona un paese",
+  stagingDashboardTitle: "Dashboard di staging",
+  stagingDashboardHint:
+    "Accesso interno di staging. Gli ospiti accedono dalla pagina dell’account.",
+  username: "Nome utente",
   backendPending:
     "Gli account non sono disponibili al momento. Riprova più tardi o contatta l’hotel per prenotare.",
 };

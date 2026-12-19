@@ -29,6 +29,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
+import { validateRatePriceInput, validateSeasonalDates } from "@/lib/rate-price-validation";
 
 export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({
@@ -690,24 +691,45 @@ function PlanModal({
       usd: String(x.nightlyRateMinor / 100),
     })),
   );
-  const base = Number(usd);
+  const { price } = usePriceDisplay();
+  // Inline price validation: a field starts reporting as soon as it has
+  // been touched (blurred) or a save was attempted, then keeps
+  // re-validating on every change so the message clears the moment the
+  // price becomes valid. Seasonal prices and dates report per row.
+  const [priceTouched, setPriceTouched] = useState(false);
+  const [seasonPriceTouched, setSeasonPriceTouched] = useState<ReadonlySet<number>>(new Set());
+  const [seasonDatesTouched, setSeasonDatesTouched] = useState<ReadonlySet<number>>(new Set());
+  const priceResult = validateRatePriceInput(usd);
+  const base = priceResult.ok ? priceResult.value : Number(usd);
   const min = p.minNights ?? 1,
     max = p.maxNights ?? 60;
-  const parsedSeasons: SeasonalRate[] = seasons.map((x) => ({
-    start: x.start,
-    end: x.end,
-    nightlyRateMinor: Math.round(Number(x.usd) * 100),
-  }));
-  const MAX_NIGHTLY_USD = 100_000;
-  const seasonsOk = parsedSeasons.every(
-    (x, i) =>
-      x.start &&
-      x.end > x.start &&
-      Number.isSafeInteger(x.nightlyRateMinor) &&
-      x.nightlyRateMinor > 0 &&
-      x.nightlyRateMinor <= MAX_NIGHTLY_USD * 100 &&
-      parsedSeasons.every((y, j) => j === i || !(x.start < y.end && y.start < x.end)),
-  );
+  const seasonPriceResults = seasons.map((x) => validateRatePriceInput(x.usd));
+  const parsedSeasons: SeasonalRate[] = seasons.map((x, i) => {
+    const result = seasonPriceResults[i];
+    return {
+      start: x.start,
+      end: x.end,
+      nightlyRateMinor: result?.ok ? result.minor : Math.round(Number(x.usd) * 100),
+    };
+  });
+  const seasonDateErrors = seasons.map((_, i) => validateSeasonalDates(seasons, i));
+  const seasonsOk =
+    seasonPriceResults.every((result) => result.ok) &&
+    seasonDateErrors.every((error) => error === null);
+  const priceErrorMessage = (result: typeof priceResult, seasonal: boolean): string | undefined =>
+    result.ok
+      ? undefined
+      : dc(
+          result.error === "required"
+            ? seasonal
+              ? "seasonalRatePriceRequired"
+              : "ratePriceRequired"
+            : result.error === "tooHigh"
+              ? "ratePriceTooHigh"
+              : seasonal
+                ? "seasonalRatePriceInvalid"
+                : "ratePriceInvalid",
+        );
   const otherRates = data.ratePlans
     .filter((x) => x.id !== plan.id && !x.archived && x.nightlyRateMinor > 0)
     .map((x) => x.nightlyRateMinor);
@@ -732,6 +754,9 @@ function PlanModal({
     },
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const displayedPriceError = priceTouched
+    ? priceErrorMessage(priceResult, false)
+    : errors["nightlyRateMinor"];
   const [saving, setSaving] = useState(false);
   const nameErrorPath = Object.keys(errors).find((key) => key.startsWith("name"));
   const submit = async () => {
@@ -741,10 +766,13 @@ function PlanModal({
       clientSaveError(lang, code, path, "rate-plan").fieldErrors[path]!;
     if (!p.name.en.trim()) local["name.en"] = fieldError("name.en");
     if (!p.categoryId) local["categoryId"] = fieldError("categoryId");
-    if (!Number.isFinite(base) || base <= 0) {
-      local["nightlyRateMinor"] = fieldError("nightlyRateMinor", "rate_required");
-    } else if (base > MAX_NIGHTLY_USD) {
-      local["nightlyRateMinor"] = dc("saveErrorRateTooHigh");
+    // Saving touches every price/date field so each invalid one shows
+    // its own inline message, not only a summary at the bottom.
+    setPriceTouched(true);
+    setSeasonPriceTouched(new Set(seasons.map((_, i) => i)));
+    setSeasonDatesTouched(new Set(seasons.map((_, i) => i)));
+    if (!priceResult.ok) {
+      local["nightlyRateMinor"] = priceErrorMessage(priceResult, false)!;
     }
     if (!Number.isInteger(min) || min < 1 || min > 60) {
       local["minNights"] = dc("saveErrorMinNights");
@@ -756,7 +784,11 @@ function PlanModal({
     if (p.payment === "deposit" && roomDeposit <= 0) {
       local["depositPercent"] = fieldError("depositPercent", "deposit_required");
     }
-    if (!seasonsOk) local["seasonalRates"] = fieldError("seasonalRates", "invalid_seasons");
+    if (!seasonsOk) {
+      // The per-row inline messages carry the detail; this entry only
+      // stops the save (and stays empty so no duplicate summary shows).
+      local["seasonalRates"] = "";
+    }
     if (Object.keys(local).length) {
       setErrors(local);
       return;
@@ -826,10 +858,11 @@ function PlanModal({
               setUsd(e.target.value);
               setConfirmHighRate(false);
             }}
-            aria-invalid={errors["nightlyRateMinor"] ? true : undefined}
-            aria-describedby={errors["nightlyRateMinor"] ? "plan-nightly-error" : undefined}
+            onBlur={() => setPriceTouched(true)}
+            aria-invalid={displayedPriceError ? true : undefined}
+            aria-describedby={displayedPriceError ? "plan-nightly-error" : undefined}
           />
-          <FieldError id="plan-nightly-error" message={errors["nightlyRateMinor"]} />
+          <FieldError id="plan-nightly-error" message={displayedPriceError} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm">
@@ -930,70 +963,99 @@ function PlanModal({
         <fieldset className="rounded-md border border-border p-3">
           <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
           <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>
-          {seasons.map((x, i) => (
-            <div
-              key={i}
-              className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end"
-            >
-              <label className="text-xs">
-                {o("from")}
-                <input
-                  type="date"
-                  dir="ltr"
-                  className={inputCls + " text-left tabular-nums"}
-                  value={x.start}
-                  onChange={(e) =>
-                    setSeasons(
-                      seasons.map((y, j) => (j === i ? { ...y, start: e.target.value } : y)),
-                    )
-                  }
-                />
-              </label>
-              <label className="text-xs">
-                {o("until")}
-                <input
-                  type="date"
-                  dir="ltr"
-                  className={inputCls + " text-left tabular-nums"}
-                  value={x.end}
-                  min={x.start}
-                  onChange={(e) =>
-                    setSeasons(seasons.map((y, j) => (j === i ? { ...y, end: e.target.value } : y)))
-                  }
-                />
-              </label>
-              <label className="text-xs">
-                {o("pricePerNight")}
-                <input
-                  type="number"
-                  min={0.01}
-                  max={100000}
-                  step="0.01"
-                  inputMode="decimal"
-                  dir="ltr"
-                  className={inputCls + " text-left tabular-nums"}
-                  value={x.usd}
-                  onChange={(e) => {
-                    setConfirmHighRate(false);
-                    setSeasons(
-                      seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
-                    );
-                  }}
-                />
-              </label>
-              <Button
-                variant="ghost"
-                className={btnOutline}
-                aria-label={o("remove")}
-                onClick={() => {
-                  setConfirmHighRate(false);
-                  setSeasons(seasons.filter((_, j) => j !== i));
-                }}
+          {seasons.map((x, i) => {
+            const seasonPriceError = seasonPriceTouched.has(i)
+              ? priceErrorMessage(seasonPriceResults[i]!, true)
+              : undefined;
+            const seasonDatesError = seasonDatesTouched.has(i)
+              ? seasonDateErrors[i] === "overlap"
+                ? dc("seasonalDatesOverlap")
+                : seasonDateErrors[i] === "invalid"
+                  ? dc("seasonalDatesInvalid")
+                  : undefined
+              : undefined;
+            return (
+              <div
+                key={i}
+                className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end"
               >
-                {o("remove")}
-              </Button>
-            </div>
-          ))}
+                <label className="text-xs">
+                  {o("from")}
+                  <input
+                    type="date"
+                    dir="ltr"
+                    className={inputCls + " text-left tabular-nums"}
+                    value={x.start}
+                    onChange={(e) =>
+                      setSeasons(
+                        seasons.map((y, j) => (j === i ? { ...y, start: e.target.value } : y)),
+                      )
+                    }
+                    onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
+                    aria-invalid={seasonDatesError ? true : undefined}
+                    aria-describedby={seasonDatesError ? `plan-season-${i}-dates-error` : undefined}
+                  />
+                </label>
+                <label className="text-xs">
+                  {o("until")}
+                  <input
+                    type="date"
+                    dir="ltr"
+                    className={inputCls + " text-left tabular-nums"}
+                    value={x.end}
+                    min={x.start}
+                    onChange={(e) =>
+                      setSeasons(
+                        seasons.map((y, j) => (j === i ? { ...y, end: e.target.value } : y)),
+                      )
+                    }
+                    onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
+                    aria-invalid={seasonDatesError ? true : undefined}
+                    aria-describedby={seasonDatesError ? `plan-season-${i}-dates-error` : undefined}
+                  />
+                </label>
+                <label className="text-xs">
+                  {o("pricePerNight")}
+                  <input
+                    type="number"
+                    min={0.01}
+                    max={100000}
+                    step="0.01"
+                    inputMode="decimal"
+                    dir="ltr"
+                    className={inputCls + " text-left tabular-nums"}
+                    value={x.usd}
+                    onChange={(e) => {
+                      setConfirmHighRate(false);
+                      setSeasons(
+                        seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
+                      );
+                    }}
+                    onBlur={() => setSeasonPriceTouched(new Set(seasonPriceTouched).add(i))}
+                    aria-invalid={seasonPriceError ? true : undefined}
+                    aria-describedby={seasonPriceError ? `plan-season-${i}-price-error` : undefined}
+                  />
+                  <FieldError id={`plan-season-${i}-price-error`} message={seasonPriceError} />
+                </label>
+                <Button
+                  variant="ghost"
+                  className={btnOutline}
+                  aria-label={o("remove")}
+                  onClick={() => {
+                    setConfirmHighRate(false);
+                    setSeasons(seasons.filter((_, j) => j !== i));
+                  }}
+                >
+                  {o("remove")}
+                </Button>
+                {seasonDatesError && (
+                  <div className="sm:col-span-2 xl:col-span-4">
+                    <FieldError id={`plan-season-${i}-dates-error`} message={seasonDatesError} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
           <FieldError id="plan-seasons-error" message={errors["seasonalRates"]} />
           <Button
             variant="ghost"
@@ -1010,8 +1072,8 @@ function PlanModal({
         {confirmHighRate && isUnusuallyHigh && (
           <p role="alert" className="rounded-lg bg-copper/15 px-3 py-2 text-sm text-foreground">
             {dc("rateTooHighConfirm")
-              .replace("{price}", `$${formatNumber(lang, highestCandidateMinor / 100)}`)
-              .replace("{average}", `$${formatNumber(lang, Math.round(averageRateMinor / 100))}`)}
+              .replace("{price}", price(Math.round(highestCandidateMinor)))
+              .replace("{average}", price(Math.round(averageRateMinor)))}
           </p>
         )}
         <Button

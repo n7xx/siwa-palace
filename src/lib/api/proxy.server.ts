@@ -100,6 +100,7 @@ const EXACT_ROUTES = new Set([
   "POST /api/auth/team/sign-in",
   "POST /api/bootstrap/claim",
   "POST /api/invitations/accept",
+  "POST /api/email-change/confirm",
   "POST /api/admin/invitations",
   "POST /api/admin/invitations/resend-pending",
   "GET /api/admin/invitations",
@@ -157,6 +158,7 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/reset-password$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/profile$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/email-change$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
   {
     method: "POST",

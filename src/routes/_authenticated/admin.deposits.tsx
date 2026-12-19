@@ -276,7 +276,7 @@ function DepositBalanceRow({
               {bc("adm.res.total")}
             </dt>
             <dd className="mt-1 font-semibold tabular-nums">
-              {formatMinor(reservation.price.totalMinor, lang)}
+              <bdi className="tabular-nums">{formatMinor(reservation.price.totalMinor, lang)}</bdi>
             </dd>
           </div>
           <div className="rounded-xl bg-muted/35 px-3 py-2.5">
@@ -284,13 +284,13 @@ function DepositBalanceRow({
               {bc("adm.dep.collected")}
             </dt>
             <dd className="mt-1 font-semibold tabular-nums text-primary">
-              {formatMinor(paidMinor, lang)}
+              <bdi className="tabular-nums">{formatMinor(paidMinor, lang)}</bdi>
             </dd>
           </div>
           <div className="rounded-xl border border-copper/30 bg-copper/10 px-3 py-2.5">
             <dt className="text-[11px] font-semibold text-copper">{bc("adm.dep.remaining")}</dt>
             <dd className="mt-1 font-semibold tabular-nums text-copper">
-              {formatMinor(remainingMinor, lang)}
+              <bdi className="tabular-nums">{formatMinor(remainingMinor, lang)}</bdi>
             </dd>
           </div>
         </dl>

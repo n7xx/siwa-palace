@@ -7,6 +7,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
+import { useInterfaceCopy } from "@/lib/interface-copy";
 import { DEST_LIST } from "@/lib/editorial-media";
 import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 
@@ -57,9 +58,10 @@ function CreditList({ items }: { items: { id: string; credit: string; source?: s
 
 function ImageSourcesPage() {
   const c = useCopy();
+  const ui = useInterfaceCopy();
   return (
     <PageShell>
-      <PageIntro title={c("footer.imageSources") || "Image sources"} lead={c("footer.imagery")} />
+      <PageIntro title={c("footer.imageSources")} lead={c("footer.imagery")} />
       <section className="mx-auto max-w-4xl px-5 pb-20 lg:px-8">
         <h2 className="font-display text-3xl">{c("gal.oasis")}</h2>
         <CreditList items={DEST_LIST} />
@@ -67,7 +69,7 @@ function ImageSourcesPage() {
         <p className="mt-3 text-sm text-muted-foreground">{c("room.photoNote")}</p>
         <CreditList items={ROOM_REFERENCES} />
         <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
-          Images are resized and converted to WebP.
+          {ui("Images are resized and converted to WebP.")}
         </p>
       </section>
     </PageShell>

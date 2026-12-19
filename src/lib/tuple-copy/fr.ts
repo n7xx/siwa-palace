@@ -19,6 +19,8 @@ export const interfaceData = {
   "Move down": "Descendre",
   Remove: "Retirer",
   "Search…": "Rechercher…",
+  "Previous slide": "Diapositive précédente",
+  "Next slide": "Diapositive suivante",
   "Search rooms": "Rechercher des chambres",
   ID: "Identifiant",
   Key: "Clé",
@@ -648,6 +650,20 @@ export const dashboardData = {
   usernameHint:
     "3 à 32 caractères : minuscules, chiffres, point, tiret ou underscore. Il ne pourra pas être modifié.",
   mustChangePasswordPending: "Changement de mot de passe en attente",
+  mustChangePasswordExplain:
+    "Un administrateur vous a donné un mot de passe temporaire pour votre première connexion. Le tableau de bord reste verrouillé jusqu’à ce que vous le remplaciez par votre propre mot de passe. Vous aurez besoin du mot de passe temporaire une dernière fois, puis il cessera de fonctionner. Si vous ne l’avez plus, demandez à un administrateur de le réinitialiser.",
+  mustChangePasswordAction: "Choisir mon nouveau mot de passe",
+  ratePriceRequired: "Saisissez le prix par nuit. Il ne peut pas être vide ni égal à zéro.",
+  ratePriceInvalid:
+    "Saisissez un prix valide supérieur à zéro, avec au plus deux décimales. Par exemple : 120 ou 120.50.",
+  ratePriceTooHigh: "Le prix par nuit ne peut pas dépasser 100 000 dollars américains.",
+  seasonalRatePriceRequired:
+    "Saisissez le prix saisonnier par nuit. Il ne peut pas être vide ni égal à zéro.",
+  seasonalRatePriceInvalid:
+    "Saisissez un prix saisonnier valide supérieur à zéro, avec au plus deux décimales. Par exemple : 120 ou 120.50.",
+  seasonalDatesInvalid: "Choisissez une date de début et une date de fin, la fin après le début.",
+  seasonalDatesOverlap:
+    "Ces dates chevauchent une autre saison. Modifiez-les pour que les saisons ne se chevauchent pas.",
   activityTeamUserCreated: "Membre créé",
   activityTeamPasswordReset: "Mot de passe du membre réinitialisé",
   inviteEmailSent: "E-mail d’invitation envoyé à",
@@ -664,6 +680,40 @@ export const dashboardData = {
   accountStatus: "Statut du compte",
   actions: "Gérer",
   accountStatusAll: "Tous les statuts",
+  usersSearch: "Search users",
+  usersSearchPlaceholder: "Name, email, username, phone, job or department",
+  usersSearchClear: "Clear search",
+  usersSort: "Sort by",
+  usersSortName: "Name",
+  usersSortEmail: "Email",
+  usersSortStatus: "Account status",
+  usersSortRole: "Role",
+  usersSortCreated: "Created date",
+  usersSortDirection: "Sort direction",
+  usersSortAscending: "Ascending",
+  usersSortDescending: "Descending",
+  usersResultsLabel: "Results",
+  usersSearchNoResults: "No users match this search.",
+  profileNoChanges: "No changes to save yet.",
+  emailChangeTitle: "Change email",
+  currentEmail: "Current email",
+  newEmail: "New email",
+  newEmailHint:
+    "A verification link will be sent to the new address. The current email stays active until the new one is verified. Confirm your identity to send the request.",
+  requestEmailChange: "Send verification link",
+  emailChangeSent: "Verification link sent to the new email.",
+  emailChangePending: "Verification pending for",
+  emailChangeExpires: "Link expires",
+  emailChangeSame: "That is already the current email.",
+  emailChangeInvalid: "Enter a valid email address.",
+  emailChangeConfirmHint:
+    "Confirm this is your new email. After confirming, all sessions for this account are signed out and you sign in with the new email.",
+  emailChangeConfirmButton: "Confirm new email",
+  emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
+  emailChangeConfirmFailed:
+    "This link is invalid, expired, or already used. Request a new link from your profile.",
+  googleReauthExpiredGeneric:
+    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Actif",
   accountStatusDisabled: "Désactivé",
   accountStatusMustChangePassword: "Changement de mot de passe en attente",
@@ -1249,6 +1299,10 @@ export const guestData = {
   searchCountry: "Rechercher un pays",
   noCountries: "Aucun pays trouvé.",
   chooseCountry: "Choisir un pays",
+  stagingDashboardTitle: "Tableau de bord de préproduction",
+  stagingDashboardHint:
+    "Accès interne à la préproduction uniquement. Les clients se connectent depuis la page du compte.",
+  username: "Nom d’utilisateur",
   backendPending:
     "Les comptes sont indisponibles pour le moment. Réessayez plus tard ou contactez l’hôtel pour réserver.",
 };

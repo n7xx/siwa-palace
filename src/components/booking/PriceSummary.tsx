@@ -43,25 +43,39 @@ export function PriceSummary({
     <div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {from && <>{bc("bk.results.from")} </>}
-        {price(averageNightlyMinor(p, nights, rooms))} {bc("bk.results.avgPerNightPreTax")}
+        <bdi className="tabular-nums">{price(averageNightlyMinor(p, nights, rooms))}</bdi>{" "}
+        {bc("bk.results.avgPerNightPreTax")}
       </p>
       {(p.discountMinor ?? 0) > 0 && (
         <p className="mt-2 text-sm text-muted-foreground">
-          {bc("bk.discount.original")} <s>{price(p.originalSubtotalMinor ?? 0)}</s>{" "}
+          {bc("bk.discount.original")}{" "}
+          <s>
+            <bdi className="tabular-nums">{price(p.originalSubtotalMinor ?? 0)}</bdi>
+          </s>{" "}
           <span className="font-semibold text-copper">
-            {bc("bk.discount.youSave")} {price(p.discountMinor ?? 0)}
+            {bc("bk.discount.youSave")}{" "}
+            <bdi className="tabular-nums">{price(p.discountMinor ?? 0)}</bdi>
           </span>
         </p>
       )}
-      <p className={`mt-2 ${totalClassName}`}>{price(p.totalMinor)}</p>
+      <p className={`mt-2 ${totalClassName}`}>
+        <bdi className="tabular-nums">{price(p.totalMinor)}</bdi>
+      </p>
       <p className="mt-1 text-xs text-muted-foreground">
         {bc("bk.results.total")} · {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
         {bookingCount(lang, rooms, "bk.search.rooms")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {bc("bk.review.subtotal")}: {price(p.subtotalMinor)}
-        {` · ${bc("bk.review.tax")} (${p.taxPercent}%): ${price(p.taxMinor)}`}
-        {p.feesMinor > 0 && ` · ${bc("bk.review.fees")}: ${price(p.feesMinor)}`}
+        {bc("bk.review.subtotal")}: <bdi className="tabular-nums">{price(p.subtotalMinor)}</bdi>
+        {" · "}
+        {bc("bk.review.tax")} ({p.taxPercent}%):{" "}
+        <bdi className="tabular-nums">{price(p.taxMinor)}</bdi>
+        {p.feesMinor > 0 && (
+          <>
+            {" · "}
+            {bc("bk.review.fees")}: <bdi className="tabular-nums">{price(p.feesMinor)}</bdi>
+          </>
+        )}
       </p>
     </div>
   );

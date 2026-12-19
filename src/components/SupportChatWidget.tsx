@@ -297,13 +297,18 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
       <Button
         type="button"
         size="lg"
-        className="relative rounded-full shadow-lg"
+        // Compact floating entry: icon-only on small screens so it
+        // covers as little content, footer and form fields as possible,
+        // labelled pill from sm up. The accessible name always carries
+        // the full label.
+        className="support-compact relative size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
         aria-expanded={open}
         aria-label={unread > 0 ? `${copy("open")}: ${unread} ${copy("unread")}` : copy("open")}
+        title={copy("title")}
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X aria-hidden /> : <MessageCircle aria-hidden />}
-        <span>{copy("title")}</span>
+        <span className="hidden sm:inline">{copy("title")}</span>
         {unread > 0 && (
           <span
             aria-hidden

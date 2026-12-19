@@ -27,7 +27,8 @@ describe("instinct batch 5 admin rooms/rates", () => {
     expect(crud()).not.toContain(
       "nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000)",
     );
-    expect(rates()).toContain("MAX_NIGHTLY_USD = 100_000");
+    expect(source("src/lib/rate-price-validation.ts")).toContain("MAX_NIGHTLY_RATE_USD = 100_000");
+    expect(rates()).toContain("validateRatePriceInput");
     expect(rates()).toContain("averageRateMinor * 10");
     expect(rates()).toContain('dc("rateTooHighConfirm")');
     expect(rooms()).toContain("editing.baseRateUSD > 100_000");

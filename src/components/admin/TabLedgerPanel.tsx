@@ -176,7 +176,7 @@ export function TabLedgerPanel() {
           <div key={key} className="rounded-lg border border-border bg-card p-5">
             <p className="text-xs text-muted-foreground">{copy(key)}</p>
             <p className="mt-3 text-xl font-semibold tabular-nums">
-              {formatMinor(amount, lang, "USD")}
+              <bdi className="tabular-nums">{formatMinor(amount, lang, "USD")}</bdi>
             </p>
           </div>
         ))}
@@ -278,7 +278,9 @@ export function TabLedgerPanel() {
                 <strong>{row.reservation_reference}</strong> · {row.guest_name}
                 <span className="block text-xs text-muted-foreground">
                   {row.payment_reference.replace(/^TAB:/, "Tab ")} · {copy("remaining")}{" "}
-                  {formatMinor(Number(row.remaining_minor), lang, "USD")}
+                  <bdi className="tabular-nums">
+                    {formatMinor(Number(row.remaining_minor), lang, "USD")}
+                  </bdi>
                 </span>
               </span>
               <input
@@ -301,7 +303,8 @@ export function TabLedgerPanel() {
               ? formatMinor(Math.max(grossMinor - feeMinor, 0), lang, "USD")
               : "—"}
             {" · "}
-            {copy("allocated")}: {formatMinor(allocatedMinor, lang, "USD")}
+            {copy("allocated")}:{" "}
+            <bdi className="tabular-nums">{formatMinor(allocatedMinor, lang, "USD")}</bdi>
           </p>
           <Button type="submit" disabled={!valid || create.isPending}>
             {create.isPending ? copy("saving") : copy("save")}
@@ -338,18 +341,26 @@ export function TabLedgerPanel() {
                     {allocations.map((item) => (
                       <span key={item.payment_id} className="block text-xs text-muted-foreground">
                         {item.reservation_reference} · {item.guest_name} ·{" "}
-                        {formatMinor(Number(item.amount_minor), lang, "USD")}
+                        <bdi className="tabular-nums">
+                          {formatMinor(Number(item.amount_minor), lang, "USD")}
+                        </bdi>
                       </span>
                     ))}
                   </td>
                   <td className="text-end tabular-nums">
-                    {formatMinor(Number(row.gross_amount_minor), lang, "USD")}
+                    <bdi className="tabular-nums">
+                      {formatMinor(Number(row.gross_amount_minor), lang, "USD")}
+                    </bdi>
                   </td>
                   <td className="text-end tabular-nums">
-                    {formatMinor(Number(row.fee_amount_minor), lang, "USD")}
+                    <bdi className="tabular-nums">
+                      {formatMinor(Number(row.fee_amount_minor), lang, "USD")}
+                    </bdi>
                   </td>
                   <td className="text-end tabular-nums">
-                    {formatMinor(Number(row.net_amount_minor), lang, "USD")}
+                    <bdi className="tabular-nums">
+                      {formatMinor(Number(row.net_amount_minor), lang, "USD")}
+                    </bdi>
                   </td>
                   <td>
                     {row.voided_at ? `${copy("voided")}: ${row.void_reason}` : copy("active")}
