@@ -9,7 +9,6 @@ import { todayISO } from "@/lib/booking/engine";
 import {
   categoryCalendarMonth,
   roomCalendarMonth,
-  shiftMonth,
   type CalendarDayStatus,
   type CategoryCalendarDay,
   type RoomCalendarDay,
@@ -19,7 +18,6 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 import { formatDate } from "@/lib/currency";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 const STATUS_DOT: Record<CalendarDayStatus, string> = {
   available: "bg-primary",
@@ -31,9 +29,11 @@ const STATUS_DOT: Record<CalendarDayStatus, string> = {
 
 /**
  * Monthly availability calendar for Rooms & inventory. It deliberately
- * uses the same DayPicker calendar, cell size, caption, weekday row and
- * status colours as the public website booking calendar, while keeping
+ * uses the same single-month DayPicker calendar, cell size, caption and
+ * weekday row as the public website /book date picker, while keeping
  * the dashboard room type / room selector and availability counts.
+ * A two-month grid overlapped inside the dashboard panel, so this stays
+ * one compact month at every viewport width.
  */
 export function AvailabilityCalendar({
   canWrite,
@@ -45,7 +45,6 @@ export function AvailabilityCalendar({
   const dc = useDashboardCopy();
   const { lang } = useI18n();
   const locale = useCalendarLocale();
-  const mobile = useIsMobile();
   const { data } = useBooking();
   const [mode, setMode] = useState<"category" | "room">("category");
   const [categoryId, setCategoryId] = useState("");
@@ -56,25 +55,14 @@ export function AvailabilityCalendar({
     data.categories.find((c) => c.id === categoryId) ?? data.categories[0] ?? null;
   const selectedRoom = data.rooms.find((r) => r.id === roomId) ?? data.rooms[0] ?? null;
   const monthKey = format(month, "yyyy-MM");
-  const visibleMonths = mobile ? [monthKey] : [monthKey, shiftMonth(monthKey, 1)];
 
   const categoryDays = useMemo<CategoryCalendarDay[]>(
-    () =>
-      selectedCategory
-        ? visibleMonths.flatMap((key) => categoryCalendarMonth(data, selectedCategory.id, key))
-        : [],
-    // visibleMonths is derived from monthKey/mobile; listing those keeps
-    // the memo stable without an array identity changing every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, selectedCategory, monthKey, mobile],
+    () => (selectedCategory ? categoryCalendarMonth(data, selectedCategory.id, monthKey) : []),
+    [data, selectedCategory, monthKey],
   );
   const roomDays = useMemo<RoomCalendarDay[]>(
-    () =>
-      selectedRoom
-        ? visibleMonths.flatMap((key) => roomCalendarMonth(data, selectedRoom, key))
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, selectedRoom, monthKey, mobile],
+    () => (selectedRoom ? roomCalendarMonth(data, selectedRoom, monthKey) : []),
+    [data, selectedRoom, monthKey],
   );
   const days = mode === "category" ? categoryDays : roomDays;
   const dayByDate = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
@@ -172,21 +160,19 @@ export function AvailabilityCalendar({
         ))}
       </div>
 
-      <div className="availability-calendar mt-5 border-y border-border bg-background/50 py-4">
+      <div className="availability-calendar mt-5 flex justify-center border-y border-border bg-background/50 py-4">
         <Calendar
           mode="single"
-          numberOfMonths={mobile ? 1 : 2}
+          numberOfMonths={1}
           month={month}
           onMonthChange={setMonth}
           locale={locale}
           dir={lang === "ar" ? "rtl" : "ltr"}
-          showOutsideDays={false}
-          className="pointer-events-auto mx-auto w-full max-w-[760px] [--cell-size:2rem] sm:[--cell-size:2.5rem]"
+          className="mx-auto w-fit max-w-full bg-card p-4 [--cell-size:2.25rem] min-[380px]:[--cell-size:2.5rem]"
           classNames={{
-            root: "w-full",
-            months: "relative grid w-full gap-8 md:grid-cols-2",
-            month: "flex w-full flex-col gap-4",
-            today: "rounded-md ring-1 ring-inset ring-copper",
+            caption_label: "text-base font-medium",
+            today: "rounded-md bg-secondary text-copper ring-1 ring-inset ring-copper/40",
+            outside: "text-muted-foreground opacity-50",
           }}
           modifiers={{
             available: hasStatus("available"),

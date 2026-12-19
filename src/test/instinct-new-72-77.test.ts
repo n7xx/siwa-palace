@@ -154,12 +154,18 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     const calendar = source("src/components/admin/AvailabilityCalendar.tsx");
     expect(calendar).toContain("calendarFreeDays");
     expect(calendar).toContain("onCloseRooms");
-    // Dashboard uses the exact shared website booking calendar shell:
-    // DayPicker weekday row and compact cells, not a custom stacked grid.
+    // Dashboard uses the exact shared website /book date-picker shell:
+    // one compact month, DayPicker weekday row and 2.5rem cells. The
+    // two-month grid overlapped inside the dashboard panel on staging.
     expect(calendar).toContain('from "@/components/ui/calendar"');
-    expect(calendar).toContain("numberOfMonths={mobile ? 1 : 2}");
-    expect(calendar).toContain("max-w-[760px] [--cell-size:2rem] sm:[--cell-size:2.5rem]");
+    expect(calendar).toContain("numberOfMonths={1}");
+    expect(calendar).toContain(
+      "bg-card p-4 [--cell-size:2.25rem] min-[380px]:[--cell-size:2.5rem]",
+    );
+    expect(calendar).toContain('caption_label: "text-base font-medium"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
+    expect(calendar).not.toContain("md:grid-cols-2");
+    expect(calendar).not.toContain("max-w-[760px]");
     expect(calendar).not.toContain("grid grid-cols-7");
     expect(calendar).not.toContain("min-h-14");
   });
