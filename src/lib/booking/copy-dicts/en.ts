@@ -14,6 +14,16 @@ export const dict: Record<string, string> = {
   "bk.search.guests.many": "Guests",
   "bk.search.errDates": "Choose a valid date range — check-out must be after check-in.",
   "bk.search.errGuests": "Check the number of guests and rooms.",
+  "bk.search.errMissingDates": "Choose both a check-in and a check-out date.",
+  "bk.search.errPastCheckIn": "Check-in cannot be in the past. Choose today or a later date.",
+  "bk.search.errCheckoutOrder": "Check-out must be after check-in.",
+  "bk.search.errStayTooLong": "A stay can be at most 60 nights. Shorten the date range.",
+  "bk.search.errAdultsMin": "At least 1 adult must stay.",
+  "bk.search.errAdultsMax": "At most 30 adults can be booked online.",
+  "bk.search.errChildrenRange": "Children must be between 0 and 10.",
+  "bk.search.errGuestsTotal": "Adults and children together can be at most 30 guests.",
+  "bk.search.errRoomsRange": "Rooms must be between 1 and 10.",
+  "bk.search.errRoomNotFound": "This room type is not available to book online.",
   "bk.results.title": "Available accommodation",
   "bk.results.none": "No rooms match these dates and guests. Try different dates.",
   "bk.results.noInventory":
@@ -143,6 +153,36 @@ export const dict: Record<string, string> = {
     "This reservation can no longer be cancelled under the configured policy.",
   "bk.manage.payments": "Payments",
   "bk.manage.none": "No payments recorded yet.",
+  "bk.manage.cancelConfirmTitle": "Ask management to cancel this booking?",
+  "bk.manage.cancelConfirmBody":
+    "This sends a cancellation request to the hotel team. Your booking stays active until management reviews the request and replies to you.",
+  "bk.manage.cancelConfirmSend": "Send cancellation request",
+  "bk.manage.keepBooking": "Keep my booking",
+  "bk.manage.cancelRequestReceived":
+    "Your cancellation request reached the hotel team and is under review. Your booking has not been cancelled yet.",
+  "bk.manage.cancelRequestAlready":
+    "A cancellation request for this booking is already with the hotel team and under review.",
+  "bk.manage.changeDates": "Change dates",
+  "bk.manage.changeDatesHint":
+    "Pick new dates, check availability and the price difference, then send the request to management. Your booking dates do not change until management replies.",
+  "bk.manage.newCheckIn": "New check-in",
+  "bk.manage.newCheckOut": "New check-out",
+  "bk.manage.checkAvailabilityPrice": "Check availability and price",
+  "bk.manage.previewAvailable": "The requested dates are available at the moment.",
+  "bk.manage.previewUnavailable":
+    "The requested dates are not available for your rooms at the moment. You can still send the request and management will reply.",
+  "bk.manage.priceWas": "Current total",
+  "bk.manage.priceWillBe": "Total for the new dates",
+  "bk.manage.priceDifference": "Difference",
+  "bk.manage.sendDateChangeRequest": "Send date change request",
+  "bk.manage.dateChangeReceived":
+    "Your date change request reached the hotel team and is under review. Your booking dates have not changed yet.",
+  "bk.manage.dateChangeAlready":
+    "This date change request is already with the hotel team and under review.",
+  "bk.manage.requestPendingConflict":
+    "Another request of this kind is already under review for this booking. Please wait for management to reply.",
+  "bk.manage.datesUnchanged": "Those are already your booking dates. Pick different dates.",
+  "bk.manage.previewFirst": "Check availability and price first, then send the request.",
   "adm.res.title": "Reservations",
   "adm.res.search": "Search reference or guest",
   "adm.res.filterStatus": "Status",

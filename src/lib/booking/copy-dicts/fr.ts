@@ -15,6 +15,16 @@ export const dict: Record<string, string> = {
   "bk.search.guests.many": "Voyageurs",
   "bk.search.errDates": "Choisissez des dates valides — le départ doit suivre l'arrivée.",
   "bk.search.errGuests": "Vérifiez le nombre de voyageurs et de chambres.",
+  "bk.search.errMissingDates": "Choisissez une date d'arrivée et de départ.",
+  "bk.search.errPastCheckIn": "L'arrivée ne peut pas être dans le passé.",
+  "bk.search.errCheckoutOrder": "Le départ doit suivre l'arrivée.",
+  "bk.search.errStayTooLong": "Un séjour peut durer au maximum 60 nuits.",
+  "bk.search.errAdultsMin": "Au moins 1 adulte doit séjourner.",
+  "bk.search.errAdultsMax": "30 adultes maximum peuvent être réservés en ligne.",
+  "bk.search.errChildrenRange": "Les enfants doivent être entre 0 et 10.",
+  "bk.search.errGuestsTotal": "Adultes et enfants ensemble : 30 voyageurs maximum.",
+  "bk.search.errRoomsRange": "Les chambres doivent être entre 1 et 10.",
+  "bk.search.errRoomNotFound": "Ce type de chambre n'est pas réservable en ligne.",
   "bk.results.title": "Hébergements disponibles",
   "bk.results.none": "Aucune chambre ne correspond à ces dates. Essayez d'autres dates.",
   "bk.results.noInventory":
@@ -146,6 +156,37 @@ export const dict: Record<string, string> = {
     "Cette réservation ne peut plus être annulée selon la politique configurée.",
   "bk.manage.payments": "Paiements",
   "bk.manage.none": "Aucun paiement enregistré.",
+  "bk.manage.cancelConfirmTitle": "Demander à la direction d'annuler cette réservation ?",
+  "bk.manage.cancelConfirmBody":
+    "Ceci envoie une demande d'annulation à l'équipe de l'hôtel. Votre réservation reste active jusqu'à la réponse de la direction.",
+  "bk.manage.cancelConfirmSend": "Envoyer la demande d'annulation",
+  "bk.manage.keepBooking": "Garder ma réservation",
+  "bk.manage.cancelRequestReceived":
+    "Votre demande d'annulation est arrivée à l'équipe de l'hôtel et est en cours d'examen. Votre réservation n'est pas encore annulée.",
+  "bk.manage.cancelRequestAlready":
+    "Une demande d'annulation pour cette réservation est déjà en cours d'examen.",
+  "bk.manage.changeDates": "Modifier les dates",
+  "bk.manage.changeDatesHint":
+    "Choisissez de nouvelles dates, vérifiez la disponibilité et la différence de prix, puis envoyez la demande. Vos dates ne changent qu'après la réponse de la direction.",
+  "bk.manage.newCheckIn": "Nouvelle arrivée",
+  "bk.manage.newCheckOut": "Nouveau départ",
+  "bk.manage.checkAvailabilityPrice": "Vérifier disponibilité et prix",
+  "bk.manage.previewAvailable": "Les dates demandées sont disponibles pour le moment.",
+  "bk.manage.previewUnavailable":
+    "Les dates demandées ne sont pas disponibles pour vos chambres pour le moment. Vous pouvez quand même envoyer la demande.",
+  "bk.manage.priceWas": "Total actuel",
+  "bk.manage.priceWillBe": "Total pour les nouvelles dates",
+  "bk.manage.priceDifference": "Différence",
+  "bk.manage.sendDateChangeRequest": "Envoyer la demande de modification",
+  "bk.manage.dateChangeReceived":
+    "Votre demande de modification des dates est arrivée et est en cours d'examen. Vos dates n'ont pas encore changé.",
+  "bk.manage.dateChangeAlready":
+    "Cette demande de modification des dates est déjà en cours d'examen.",
+  "bk.manage.requestPendingConflict":
+    "Une autre demande de ce type est déjà en cours d'examen pour cette réservation.",
+  "bk.manage.datesUnchanged":
+    "Ce sont déjà les dates de votre réservation. Choisissez d'autres dates.",
+  "bk.manage.previewFirst": "Vérifiez d'abord la disponibilité et le prix.",
   "adm.res.title": "Réservations",
   "adm.res.search": "Rechercher référence ou client",
   "adm.res.filterStatus": "Statut",

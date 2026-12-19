@@ -323,7 +323,9 @@ describe("handleApiProxy forwarding", () => {
       ["POST", "/api/public/quote"],
       ["GET", "/api/public/availability"],
       ["POST", "/api/public/reservations/lookup"],
-      ["POST", "/api/public/reservations/cancel"],
+      ["POST", "/api/public/reservations/cancellation-request"],
+      ["POST", "/api/public/reservations/date-change-preview"],
+      ["POST", "/api/public/reservations/date-change-request"],
       ["GET", "/api/public/events"],
       ["GET", "/api/admin/events"],
       ["GET", "/api/admin/room-categories"],
@@ -342,6 +344,7 @@ describe("handleApiProxy forwarding", () => {
       expect(isAllowedApiRoute(method, path), `${method} ${path}`).toBe(true);
     }
     expect(isAllowedApiRoute("DELETE", "/api/admin/reservations/abc-123")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/public/reservations/cancel")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/secrets")).toBe(false);
   });
 

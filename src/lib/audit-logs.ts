@@ -476,6 +476,11 @@ const ACTION_LABELS: Record<string, [string, string]> = {
     "Payment deadline expired",
   ],
   guest_cancel: ["الضيف لغى الحجز", "Guest cancelled the reservation"],
+  "reservation.cancellation_requested": ["الضيف طلب إلغاء الحجز", "Guest requested cancellation"],
+  "reservation.date_change_requested": [
+    "الضيف طلب تعديل تواريخ الحجز",
+    "Guest requested a date change",
+  ],
   "hold.created": ["اتعمل حجز مؤقت", "Temporary hold created"],
   "hold.released": ["الحجز المؤقت اتحرر", "Temporary hold released"],
   "hold.expired": ["الحجز المؤقت انتهى", "Temporary hold expired"],

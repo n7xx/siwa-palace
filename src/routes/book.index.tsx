@@ -24,6 +24,7 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
+import { validateStaySearch, type StaySearchIssue } from "@/lib/booking/search-validation";
 import {
   averageNightlyMinor,
   isPublicBookableCategory,
@@ -205,8 +206,7 @@ function BookPage() {
     setInvalidLink(undefined);
     setForm(value);
   };
-  const [errors, setErrors] = useState<string[]>([]);
-  const [datesError, setDatesError] = useState(false);
+  const [errors, setErrors] = useState<StaySearchIssue[]>([]);
   const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [catFilter, setCatFilter] = useState("");
@@ -229,31 +229,23 @@ function BookPage() {
     setSearched(true);
   }, [suggestedStay]);
 
-  const requestedNights = nightsBetween(f.checkIn, f.checkOut);
-  const datesValid =
-    f.checkIn >= todayISO() &&
-    f.checkOut > f.checkIn &&
-    requestedNights <= BOOKING_LINK_LIMITS.nights;
-  const guestsValid =
-    f.adults >= 1 &&
-    f.adults <= BOOKING_LINK_LIMITS.adults &&
-    f.children >= 0 &&
-    f.children <= BOOKING_LINK_LIMITS.children &&
-    f.adults + f.children <= BOOKING_LINK_LIMITS.guests &&
-    f.rooms >= 1 &&
-    f.rooms <= BOOKING_LINK_LIMITS.rooms;
-  const valid = !invalidLink && datesValid && guestsValid;
+  const issues = validateStaySearch(f, todayISO());
+  const valid = !invalidLink && issues.length === 0;
+  const datesError = errors.some((x) => x.field === "checkIn" || x.field === "checkOut");
+  const guestsError = errors.some((x) => x.field !== "checkIn" && x.field !== "checkOut");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: string[] = [];
-    const badDates = !datesValid;
-    if (badDates) errs.push(bc("bk.search.errDates"));
-    if (!guestsValid) errs.push(bc("bk.search.errGuests"));
+    const errs = validateStaySearch(f, todayISO());
     setErrors(errs);
-    setDatesError(badDates);
-    if (badDates) document.getElementById("b-in")?.focus();
-    else if (errs.length > 0) document.getElementById("b-guests")?.focus();
+    const first = errs[0];
+    if (first) {
+      document
+        .getElementById(
+          first.field === "checkIn" ? "b-in" : first.field === "checkOut" ? "b-out" : "b-guests",
+        )
+        ?.focus();
+    }
     if (errs.length === 0) {
       setInvalidLink(undefined);
       setSearched(true);
@@ -358,7 +350,9 @@ function BookPage() {
                 value={f.checkIn}
                 onChange={(checkIn) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) =>
+                    prev.filter((x) => x.field !== "checkIn" && x.field !== "checkOut"),
+                  );
                   setF((p) => ({
                     ...p,
                     checkIn,
@@ -381,7 +375,7 @@ function BookPage() {
                 value={f.checkOut}
                 onChange={(checkOut) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) => prev.filter((x) => x.field !== "checkOut"));
                   setF((p) => ({ ...p, checkOut }));
                 }}
               />
@@ -398,6 +392,8 @@ function BookPage() {
                     type="button"
                     variant="outline"
                     aria-label={bc("bk.search.guests")}
+                    aria-invalid={guestsError || undefined}
+                    aria-describedby={guestsError ? "book-search-errors" : undefined}
                     className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-0 bg-transparent px-0 text-start text-sm font-normal shadow-none hover:bg-transparent"
                   >
                     <span className="truncate">{guestSummary}</span>
@@ -463,7 +459,7 @@ function BookPage() {
               className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive"
             >
               {errors.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
               ))}
             </ul>
           )}
@@ -475,13 +471,17 @@ function BookPage() {
             className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
           >
             <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
-            <p className="font-medium text-destructive">
-              {bc(
-                invalidLink === "guests" || (datesValid && !guestsValid)
-                  ? "bk.search.errGuests"
-                  : "bk.search.errDates",
-              )}
-            </p>
+            {issues.length > 0 ? (
+              <ul className="space-y-1 font-medium text-destructive">
+                {issues.map((x) => (
+                  <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="font-medium text-destructive">
+                {bc(invalidLink === "guests" ? "bk.search.errGuests" : "bk.search.errDates")}
+              </p>
+            )}
             <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
           </div>
         )}

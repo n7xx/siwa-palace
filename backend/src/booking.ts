@@ -5,7 +5,7 @@ import { phoneLast4Matches } from "./manage-link.js";
 
 /**
  * Booking domain service: server-side pricing, category availability, holds,
- * reservation creation, and guest cancellation.
+ * reservation creation, and guest change requests.
  *
  * Behavior ported from the previous schema (create_public_reservation,
  * guest_cancel_reservation, assert_available, reservation_transition_allowed)
@@ -15,8 +15,8 @@ import { phoneLast4Matches } from "./manage-link.js";
  *   - idempotency keys carry a payload fingerprint: replaying the same
  *     payload returns the original result, reusing the key with a different
  *     payload is a 409 instead of leaking the original reference;
- *   - guest cancellation of an already-cancelled reservation is an
- *     idempotent success instead of an error.
+ *   - guest cancellation/date changes are requests management reviews;
+ *     the reservation never changes from the public manage page.
  *
  * Concurrency: every inventory mutation for a category runs in one
  * transaction under a 64-bit category advisory lock, so simultaneous
@@ -430,7 +430,12 @@ export interface QuotedStay {
 export async function quoteStay(
   db: DbLike,
   stay: StayInput,
-  options: { lock?: boolean; includeInactiveRate?: boolean; includeTestData?: boolean } = {},
+  options: {
+    lock?: boolean;
+    includeInactiveRate?: boolean;
+    includeInactiveCategory?: boolean;
+    includeTestData?: boolean;
+  } = {},
 ): Promise<QuotedStay> {
   const lock = options.lock ? " FOR SHARE" : "";
   const testFilter = options.includeTestData ? "" : " AND is_test = false";
@@ -438,7 +443,7 @@ export async function quoteStay(
     `SELECT id, name, max_occupancy, deposit_percent::text,
               discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
-      WHERE id = $1 AND active = true${testFilter}${lock}`,
+      WHERE id = $1 ${options.includeInactiveCategory ? "" : "AND active = true"}${testFilter}${lock}`,
     [stay.categoryId],
   );
   if (!category.rows[0]) fail(409, "category_unavailable");
@@ -2029,7 +2034,10 @@ export interface GuestReservationView {
   reservation: Record<string, unknown>;
   payments: Record<string, unknown>[];
   category: { id: string; name: unknown; photos: string[] } | null;
+  /** Legacy alias of changeRequestable (the button asks management). */
   cancellable: boolean;
+  /** Email/signed-link proof may ask management to cancel or move dates. */
+  changeRequestable: boolean;
 }
 
 const GUEST_RESERVATION_COLUMNS = `
@@ -2038,15 +2046,15 @@ const GUEST_RESERVATION_COLUMNS = `
   guest_email, guest_phone, guest_country, guest_arrival_time, guest_requests,
   status, price, rate_plan_snapshot, source, created_at, updated_at`;
 
-function isCancellable(row: {
-  status: string;
-  check_in: string;
-  rate_plan_snapshot: { cancellation?: string } | null;
-}): boolean {
+/**
+ * A guest may ask management to cancel or move a live booking. Asking is
+ * not deciding: no fee or policy is invented here, whatever the frozen
+ * cancellation kind says, and the reservation only changes when staff or
+ * an admin act on the request through the existing dashboard paths.
+ */
+function isChangeRequestable(row: { status: string; check_out: string }): boolean {
   return (
-    (RESERVATION_TRANSITIONS[row.status] ?? []).includes("cancelled") &&
-    row.rate_plan_snapshot?.cancellation === "flexible" &&
-    row.check_in > todayUtc()
+    (BLOCKING_STATUSES as readonly string[]).includes(row.status) && row.check_out > todayUtc()
   );
 }
 
@@ -2104,17 +2112,14 @@ async function guestView(
     reservation: presentGuestRow(reservation, proof),
     payments: payments.rows as Record<string, unknown>[],
     category: category.rows[0] ?? null,
-    // Phone last-4 is view-only: cancellation still needs the email or
-    // the signed link from the confirmation email.
+    // Phone last-4 is view-only: change requests still need the email
+    // or the signed link from the confirmation email.
     cancellable:
       proof.kind !== "phone" &&
-      isCancellable(
-        reservation as {
-          status: string;
-          check_in: string;
-          rate_plan_snapshot: { cancellation?: string } | null;
-        },
-      ),
+      isChangeRequestable(reservation as { status: string; check_out: string }),
+    changeRequestable:
+      proof.kind !== "phone" &&
+      isChangeRequestable(reservation as { status: string; check_out: string }),
   };
 }
 
@@ -2148,83 +2153,365 @@ export async function lookupGuestReservation(
   return guestView(pool, row, proof);
 }
 
-/**
- * Guest self-service cancellation (old guest_cancel_reservation): flexible
- * snapshot, check-in strictly after today, transition must allow cancel.
- * Already-cancelled is an idempotent success. Audit and the cancelled email
- * intent commit with the status change.
- */
-export async function guestCancelReservation(
+export interface GuestChangeRequestResult {
+  requestId: string;
+  kind: "cancellation" | "date_change";
+  status: "pending";
+  /** True when an identical pending request already existed. */
+  replay: boolean;
+  reference: string;
+  reservationStatus: string;
+  requestedCheckIn: string | null;
+  requestedCheckOut: string | null;
+  available: boolean | null;
+  oldTotalMinor: number | null;
+  newTotalMinor: number | null;
+  priceDifferenceMinor: number | null;
+}
+
+export interface GuestDateChangePreview {
+  reference: string;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  available: boolean;
+  availableRooms: number;
+  oldTotalMinor: number;
+  newTotalMinor: number;
+  priceDifferenceMinor: number;
+  currency: "USD";
+}
+
+type GuestChangeRow = Record<string, unknown> & {
+  id: string;
+  reference: string;
+  category_id: string;
+  rate_plan_id: string;
+  room_id?: string | null;
+  check_in: string;
+  check_out: string;
+  rooms: number;
+  adults: number;
+  children: number;
+  guest_name: string;
+  guest_email: string | null;
+  guest_phone: string;
+  status: string;
+  price: PriceBreakdown;
+  rate_plan_snapshot: { paymentChoice?: PaymentChoice | null } | null;
+};
+
+const GUEST_CHANGE_COLUMNS = `${GUEST_RESERVATION_COLUMNS}, room_id`;
+
+async function lockGuestReservation(
+  client: PoolClient,
+  reference: string,
+  proof: Exclude<GuestProof, { kind: "phone" }>,
+): Promise<GuestChangeRow> {
+  const probe = await client.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1`,
+    [reference],
+  );
+  const probed = probe.rows[0] as GuestChangeRow | undefined;
+  if (!probed || !proofMatches(probed, proof)) {
+    throw new BookingError(404, "reservation_not_found");
+  }
+  await lockReservationCategory(client, probed.category_id);
+  const locked = await client.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1 FOR UPDATE`,
+    [reference],
+  );
+  const row = locked.rows[0] as GuestChangeRow | undefined;
+  if (!row || !proofMatches(row, proof)) fail(404, "reservation_not_found");
+  return row as GuestChangeRow;
+}
+
+function assertChangeRequestable(row: GuestChangeRow): void {
+  if (row.status === "cancelled") fail(409, "already_cancelled");
+  if (!isChangeRequestable(row)) fail(409, "not_changeable");
+}
+
+async function dateChangeQuote(
+  db: DbLike,
+  row: GuestChangeRow,
+  checkIn: string,
+  checkOut: string,
+): Promise<GuestDateChangePreview> {
+  if (checkIn === row.check_in && checkOut === row.check_out) {
+    fail(409, "dates_unchanged");
+  }
+  // Server pricing only, on the booking's own plan even if it was later
+  // deactivated, excluding this reservation from the availability count
+  // so overlapping its own nights never reads as sold out.
+  const quoted = await quoteStay(
+    db,
+    {
+      categoryId: row.category_id,
+      ratePlanId: row.rate_plan_id,
+      checkIn,
+      checkOut,
+      rooms: row.rooms,
+      adults: row.adults,
+      children: row.children,
+      paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
+    },
+    { includeInactiveRate: true, includeInactiveCategory: true },
+  );
+  const availableRooms = await availableRoomsForStay(db, row.category_id, checkIn, checkOut, {
+    excludeReservationId: row.id,
+  });
+  const assigned = await assignedRoomsForReservation(db, row.id);
+  const roomIds = assigned.length
+    ? assigned.map((room) => room.id)
+    : row.room_id
+      ? [row.room_id]
+      : [];
+  let roomsFree = true;
+  for (const roomId of roomIds) {
+    try {
+      await assertRoomAvailable(db, row.category_id, roomId, checkIn, checkOut, row.id);
+    } catch (error) {
+      if (error instanceof BookingError && error.code === "room_unavailable") roomsFree = false;
+      else throw error;
+    }
+  }
+  const oldTotalMinor = Number(row.price?.totalMinor ?? 0);
+  return {
+    reference: row.reference,
+    oldCheckIn: row.check_in,
+    oldCheckOut: row.check_out,
+    checkIn,
+    checkOut,
+    nights: nightsBetween(checkIn, checkOut),
+    available: availableRooms >= row.rooms && roomsFree,
+    availableRooms,
+    oldTotalMinor,
+    newTotalMinor: quoted.price.totalMinor,
+    priceDifferenceMinor: quoted.price.totalMinor - oldTotalMinor,
+    currency: "USD",
+  };
+}
+
+/** Read-only availability + price-difference check before a guest asks. */
+export async function previewGuestDateChange(
   pool: Pool,
   reference: string,
   proof: Exclude<GuestProof, { kind: "phone" }>,
-): Promise<GuestReservationView & { alreadyCancelled: boolean }> {
+  checkIn: string,
+  checkOut: string,
+): Promise<GuestDateChangePreview> {
+  const found = await pool.query(
+    `SELECT ${GUEST_CHANGE_COLUMNS} FROM reservations WHERE reference = $1`,
+    [reference],
+  );
+  const row = found.rows[0] as GuestChangeRow | undefined;
+  if (!row || !proofMatches(row, proof)) throw new BookingError(404, "reservation_not_found");
+  assertChangeRequestable(row);
+  return dateChangeQuote(pool, row, checkIn, checkOut);
+}
+
+const moneyText = (minor: number): string =>
+  `${minor < 0 ? "-" : ""}USD ${(Math.abs(minor) / 100).toFixed(2)}`;
+
+/**
+ * Record a guest cancellation or date-change request for management.
+ * The reservation itself is untouched: the structured request, a staff
+ * inbox message (contact_messages, so it lands in Messages with the
+ * usual unread counts and realtime), and the audit row commit together.
+ * A second pending request of the same kind returns the first one; a
+ * date-change repeat with different dates is a conflict, never a silent
+ * overwrite of what management is already reviewing.
+ */
+export async function requestGuestReservationChange(
+  pool: Pool,
+  input: {
+    reference: string;
+    proof: Exclude<GuestProof, { kind: "phone" }>;
+    kind: "cancellation" | "date_change";
+    clientRequestId: string;
+    checkIn?: string;
+    checkOut?: string;
+  },
+): Promise<GuestChangeRequestResult> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const probe = await client.query(
-      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations WHERE reference = $1`,
-      [reference],
+    const row = await lockGuestReservation(client, input.reference, input.proof);
+    assertChangeRequestable(row);
+
+    const existing = await client.query(
+      `SELECT id, kind, requested_check_in::text AS requested_check_in,
+              requested_check_out::text AS requested_check_out, available,
+              old_total_minor::text AS old_total_minor,
+              new_total_minor::text AS new_total_minor,
+              price_difference_minor::text AS price_difference_minor
+         FROM reservation_change_requests
+        WHERE reservation_id = $1 AND kind = $2 AND status = 'pending'
+        FOR UPDATE`,
+      [row.id, input.kind],
     );
-    const probed = probe.rows[0] as Record<string, unknown> | undefined;
-    if (!probed || !proofMatches(probed, proof)) {
-      throw new BookingError(404, "reservation_not_found");
-    }
-    await lockReservationCategory(client, probed.category_id as string);
-    const locked = await client.query(
-      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
-        WHERE reference = $1 FOR UPDATE`,
-      [reference],
-    );
-    const row = locked.rows[0] as Record<string, unknown> & {
-      id: string;
-      status: string;
-      check_in: string;
-      rate_plan_snapshot: { cancellation?: string } | null;
-    };
-    if (!row || !proofMatches(row, proof)) fail(404, "reservation_not_found");
-    if (row.status === "cancelled") {
-      const view = await guestView(client, row, proof);
+    const prior = existing.rows[0] as Record<string, unknown> | undefined;
+    if (prior) {
+      if (
+        input.kind === "date_change" &&
+        (prior.requested_check_in !== input.checkIn || prior.requested_check_out !== input.checkOut)
+      ) {
+        fail(409, "change_request_pending");
+      }
       await client.query("COMMIT");
-      return { ...view, alreadyCancelled: true };
+      const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+      return {
+        requestId: String(prior.id),
+        kind: input.kind,
+        status: "pending",
+        replay: true,
+        reference: row.reference,
+        reservationStatus: row.status,
+        requestedCheckIn: (prior.requested_check_in as string | null) ?? null,
+        requestedCheckOut: (prior.requested_check_out as string | null) ?? null,
+        available: typeof prior.available === "boolean" ? prior.available : null,
+        oldTotalMinor: num(prior.old_total_minor),
+        newTotalMinor: num(prior.new_total_minor),
+        priceDifferenceMinor: num(prior.price_difference_minor),
+      };
     }
-    if (!isCancellable(row)) fail(409, "not_cancellable");
-    const updated = await client.query(
-      `UPDATE reservations SET status = 'cancelled', updated_at = now()
-        WHERE id = $1 RETURNING ${GUEST_RESERVATION_COLUMNS}`,
-      [row.id],
+
+    let preview: GuestDateChangePreview | null = null;
+    if (input.kind === "date_change") {
+      if (!input.checkIn || !input.checkOut) fail(400, "invalid_dates");
+      preview = await dateChangeQuote(
+        client,
+        row,
+        input.checkIn as string,
+        input.checkOut as string,
+      );
+    }
+
+    const subject =
+      input.kind === "cancellation"
+        ? `Cancellation request ${row.reference}`
+        : `Date change request ${row.reference}`;
+    const message =
+      input.kind === "cancellation"
+        ? [
+            `Guest asked management to cancel booking ${row.reference}.`,
+            `Current stay: ${row.check_in} to ${row.check_out}, status ${row.status}.`,
+            "The booking has not been cancelled yet. Review it in Reservations before acting.",
+          ].join("\n")
+        : [
+            `Guest asked management to move booking ${row.reference}.`,
+            `Current stay: ${row.check_in} to ${row.check_out}, status ${row.status}.`,
+            `Requested stay: ${preview?.checkIn} to ${preview?.checkOut} (${preview?.nights} nights).`,
+            `Availability at request time: ${preview?.available ? "available" : "not available for the requested rooms"}.`,
+            `Price at request time: ${moneyText(preview?.oldTotalMinor ?? 0)} to ${moneyText(preview?.newTotalMinor ?? 0)} (difference ${moneyText(preview?.priceDifferenceMinor ?? 0)}).`,
+            "The booking dates have not changed yet. Review it in Reservations before acting.",
+          ].join("\n");
+    const inbox = await client.query<{ id: string }>(
+      `INSERT INTO contact_messages (name, email, phone, subject, message, client_request_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [
+        row.guest_name || row.reference,
+        row.guest_email ?? "",
+        row.guest_phone ?? "",
+        subject,
+        message,
+        input.clientRequestId,
+      ],
     );
-    const next = updated.rows[0] as Record<string, unknown>;
-    await audit(client, null, "guest_cancel", row.id, { reference, proof: proof.kind });
-    const category = await client.query<{ name: unknown }>(
-      `SELECT name FROM room_categories WHERE id = $1`,
-      [next.category_id],
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO reservation_change_requests
+         (reservation_id, kind, proof_kind, client_request_id,
+          requested_check_in, requested_check_out, available,
+          old_total_minor, new_total_minor, price_difference_minor,
+          contact_message_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id`,
+      [
+        row.id,
+        input.kind,
+        input.proof.kind,
+        input.clientRequestId,
+        preview?.checkIn ?? null,
+        preview?.checkOut ?? null,
+        preview?.available ?? null,
+        preview?.oldTotalMinor ?? null,
+        preview?.newTotalMinor ?? null,
+        preview?.priceDifferenceMinor ?? null,
+        inbox.rows[0]?.id ?? null,
+      ],
     );
-    const price = next.price as { totalMinor?: unknown; currency?: string };
-    await enqueueReservationEmails(client, "cancelled", {
-      id: row.id,
-      reference,
-      guestName: String(next.guest_name),
-      guestEmail: String(next.guest_email),
-      roomName: category.rows[0]?.name ?? {},
-      checkIn: String(next.check_in),
-      checkOut: String(next.check_out),
-      nights: Number(next.nights),
-      adults: Number(next.adults),
-      children: Number(next.children),
-      rooms: Number(next.rooms),
-      status: "cancelled",
-      totalMinor: price?.totalMinor ?? null,
-      currency: "USD",
-      source: String(next.source),
-      price: next.price,
-      ratePlanSnapshot: next.rate_plan_snapshot,
+    await audit(client, null, `reservation.${input.kind}_requested`, row.id, {
+      reference: row.reference,
+      proof: input.proof.kind,
+      ...(preview
+        ? {
+            old: {
+              checkIn: row.check_in,
+              checkOut: row.check_out,
+              totalMinor: preview.oldTotalMinor,
+            },
+            new: {
+              checkIn: preview.checkIn,
+              checkOut: preview.checkOut,
+              totalMinor: preview.newTotalMinor,
+            },
+            available: preview.available,
+          }
+        : {}),
     });
-    const view = await guestView(client, next, proof);
     await client.query("COMMIT");
-    return { ...view, alreadyCancelled: false };
+    return {
+      requestId: inserted.rows[0]?.id as string,
+      kind: input.kind,
+      status: "pending",
+      replay: false,
+      reference: row.reference,
+      reservationStatus: row.status,
+      requestedCheckIn: preview?.checkIn ?? null,
+      requestedCheckOut: preview?.checkOut ?? null,
+      available: preview?.available ?? null,
+      oldTotalMinor: preview?.oldTotalMinor ?? null,
+      newTotalMinor: preview?.newTotalMinor ?? null,
+      priceDifferenceMinor: preview?.priceDifferenceMinor ?? null,
+    };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    // Same clientRequestId raced itself: the first request is the answer.
+    if ((error as { code?: string }).code === "23505") {
+      const raced = await pool.query(
+        `SELECT r.id, r.kind, r.requested_check_in::text AS requested_check_in,
+                r.requested_check_out::text AS requested_check_out, r.available,
+                r.old_total_minor::text AS old_total_minor,
+                r.new_total_minor::text AS new_total_minor,
+                r.price_difference_minor::text AS price_difference_minor,
+                res.reference, res.status AS reservation_status
+           FROM reservation_change_requests r
+           JOIN reservations res ON res.id = r.reservation_id
+          WHERE r.client_request_id = $1`,
+        [input.clientRequestId],
+      );
+      const prior = raced.rows[0] as Record<string, unknown> | undefined;
+      if (prior && prior.reference === input.reference && prior.kind === input.kind) {
+        const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+        return {
+          requestId: String(prior.id),
+          kind: input.kind,
+          status: "pending",
+          replay: true,
+          reference: String(prior.reference),
+          reservationStatus: String(prior.reservation_status),
+          requestedCheckIn: (prior.requested_check_in as string | null) ?? null,
+          requestedCheckOut: (prior.requested_check_out as string | null) ?? null,
+          available: typeof prior.available === "boolean" ? prior.available : null,
+          oldTotalMinor: num(prior.old_total_minor),
+          newTotalMinor: num(prior.new_total_minor),
+          priceDifferenceMinor: num(prior.price_difference_minor),
+        };
+      }
+      fail(409, "change_request_pending");
+    }
     throw error;
   } finally {
     client.release();

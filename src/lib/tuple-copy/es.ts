@@ -638,6 +638,7 @@ export const dashboardData = {
   mustChangePassword: "Exigir una contraseña nueva en el primer inicio",
   createUser: "Crear usuario",
   userCreated: "Miembro creado.",
+  newlyCreated: "Nuevo",
   resetPassword: "Restablecer contraseña",
   passwordResetDone: "Contraseña temporal establecida. Se cerraron todas las sesiones.",
   usernameHint:
@@ -1036,6 +1037,17 @@ export const dashboardData = {
     "El descuento se aplica solo a las noches desde la fecha de inicio hasta la de fin, inclusive. Pon 0% para quitarlo.",
   roomClosures: "Cierres de habitaciones",
   closeRooms: "Cerrar habitaciones",
+  availabilityCalendar: "Calendario de disponibilidad",
+  availabilityCalendarHint:
+    "Noches libres, reservadas, cerradas y fuera de servicio por tipo de habitación o habitación.",
+  calendarFreeDays: "días libres este mes",
+  calAvailable: "Disponible",
+  calPartial: "Parcialmente disponible",
+  calBooked: "Reservado",
+  calClosed: "Cerrado",
+  previousMonth: "Mes anterior",
+  nextMonth: "Mes siguiente",
+  calendarRoom: "Habitación",
   roomClosuresHint:
     "Cierra una habitación, un tipo completo o todas las habitaciones en fechas exactas. Las fechas cerradas no se pueden reservar.",
   closureScope: "Cerrar",

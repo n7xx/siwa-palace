@@ -8,7 +8,6 @@ import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { paymentStatusKey } from "@/lib/booking/payment-labels";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
-import { useBooking } from "@/lib/booking/db";
 import type { GuestBookingView } from "@/lib/booking/guest-view";
 import { formatMinor, useBc } from "@/lib/booking/copy";
 import { Button } from "@/components/ui/button";
@@ -28,12 +27,16 @@ import {
 import { useCopy } from "@/lib/site-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import {
-  apiCancelReservation,
   apiLookupReservation,
+  apiPreviewDateChange,
+  apiRequestCancellation,
+  apiRequestDateChange,
+  type ApiGuestDateChangePreview,
   type GuestLookupProof,
 } from "@/lib/api/contracts";
 import { mapApiGuestView } from "@/lib/api/mappers";
 import { ApiError } from "@/lib/api/client";
+import { nightsBetween, todayISO } from "@/lib/booking/engine";
 
 export const Route = createFileRoute("/manage")({
   validateSearch: (s: Record<string, unknown>): { ref?: string; t?: string } => ({
@@ -69,7 +72,6 @@ function ManagePage() {
   const { lang } = useI18n();
   const rc = useReservationCopy();
   const dc = useDashboardCopy();
-  const { refresh } = useBooking();
   const search = Route.useSearch();
   const [ref, setRef] = useState(search.ref ?? "");
   const [method, setMethod] = useState<"email" | "phone">("email");
@@ -83,6 +85,14 @@ function ManagePage() {
   const [lookupFailed, setLookupFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [newCheckIn, setNewCheckIn] = useState("");
+  const [newCheckOut, setNewCheckOut] = useState("");
+  const [preview, setPreview] = useState<ApiGuestDateChangePreview | null>(null);
+  const [changeError, setChangeError] = useState("");
+  const cancelRequestId = useRef<string | null>(null);
+  const dateRequestId = useRef<string | null>(null);
   const signedLinkTried = useRef(false);
 
   const runLookup = async (reference: string, presented: GuestLookupProof) => {
@@ -90,6 +100,12 @@ function ManagePage() {
     setError("");
     setLookupFailed(false);
     setNotice("");
+    setConfirmCancelOpen(false);
+    setChangeOpen(false);
+    setPreview(null);
+    setChangeError("");
+    cancelRequestId.current = null;
+    dateRequestId.current = null;
     try {
       const result = independentApiEnabled()
         ? await apiLookupReservation(reference, presented).then(
@@ -106,6 +122,8 @@ function ManagePage() {
       if (result.ok) {
         setView(result.value);
         setProof(presented);
+        setNewCheckIn(result.value.reservation.checkIn);
+        setNewCheckOut(result.value.reservation.checkOut);
         if ("email" in presented) {
           rememberGuestLookup(result.value.reservation.reference, presented.email);
         }
@@ -161,31 +179,101 @@ function ManagePage() {
   const res = view?.reservation ?? null;
   const payments = view?.payments ?? [];
 
-  const cancel = async () => {
-    if (!res || !proof || "phoneLast4" in proof || busy || !window.confirm(rc("confirmCancel")))
-      return;
+  const requestErrorText = (error: unknown): string => {
+    if (error instanceof ApiError) {
+      if (error.code === "rate_limited") return rc("rate_limited");
+      if (error.code === "change_request_pending") return bc("bk.manage.requestPendingConflict");
+      if (error.code === "dates_unchanged") return bc("bk.manage.datesUnchanged");
+      if (error.code === "invalid_dates" || error.code === "stay_length")
+        return bc("bk.search.errDates");
+      if (
+        error.code === "category_unavailable" ||
+        error.code === "rate_unavailable" ||
+        error.code === "occupancy" ||
+        error.code === "sold_out" ||
+        error.code === "room_unavailable"
+      )
+        return bc("bk.manage.previewUnavailable");
+      if (error.code === "already_cancelled") return bc("bk.manage.cancelled");
+    }
+    return rc("server");
+  };
+
+  const sendCancellationRequest = async () => {
+    if (!res || !proof || "phoneLast4" in proof || busy) return;
     setBusy(true);
     setError("");
     try {
-      const result = independentApiEnabled()
-        ? await apiCancelReservation(res.reference, proof).then(
-            async (view) => ({ ok: true as const, value: await mapApiGuestView(view) }),
-            (error: unknown) => ({
-              ok: false as const,
-              error:
-                error instanceof ApiError && error.code === "rate_limited"
-                  ? ("rate_limited" as const)
-                  : ("invalid" as const),
-            }),
-          )
-        : { ok: false as const, error: "invalid" as const };
-      if (result.ok) {
-        setView(result.value);
-        setNotice(rc("cancelled"));
-        await refresh();
-      } else setError(rc(result.error === "rate_limited" ? "rate_limited" : "invalid"));
-    } catch {
-      setError(rc("server"));
+      cancelRequestId.current ??= crypto.randomUUID();
+      const result = await apiRequestCancellation(res.reference, proof, cancelRequestId.current);
+      setConfirmCancelOpen(false);
+      setNotice(
+        bc(result.replay ? "bk.manage.cancelRequestAlready" : "bk.manage.cancelRequestReceived"),
+      );
+    } catch (error) {
+      setError(requestErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewDateChange = async () => {
+    if (!res || !proof || "phoneLast4" in proof || busy) return;
+    if (!newCheckIn || !newCheckOut || newCheckOut <= newCheckIn) {
+      setChangeError(bc("bk.search.errDates"));
+      setPreview(null);
+      return;
+    }
+    if (newCheckIn < todayISO()) {
+      setChangeError(bc("bk.search.errPastCheckIn"));
+      setPreview(null);
+      return;
+    }
+    if (nightsBetween(newCheckIn, newCheckOut) > 60) {
+      setChangeError(bc("bk.search.errStayTooLong"));
+      setPreview(null);
+      return;
+    }
+    if (newCheckIn === res.checkIn && newCheckOut === res.checkOut) {
+      setChangeError(bc("bk.manage.datesUnchanged"));
+      setPreview(null);
+      return;
+    }
+    setBusy(true);
+    setChangeError("");
+    try {
+      setPreview(await apiPreviewDateChange(res.reference, proof, newCheckIn, newCheckOut));
+      dateRequestId.current = null;
+    } catch (error) {
+      setPreview(null);
+      setChangeError(requestErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendDateChangeRequest = async () => {
+    if (!res || !proof || "phoneLast4" in proof || busy) return;
+    if (!preview || preview.checkIn !== newCheckIn || preview.checkOut !== newCheckOut) {
+      setChangeError(bc("bk.manage.previewFirst"));
+      return;
+    }
+    setBusy(true);
+    setChangeError("");
+    try {
+      dateRequestId.current ??= crypto.randomUUID();
+      const result = await apiRequestDateChange(
+        res.reference,
+        proof,
+        newCheckIn,
+        newCheckOut,
+        dateRequestId.current,
+      );
+      setNotice(bc(result.replay ? "bk.manage.dateChangeAlready" : "bk.manage.dateChangeReceived"));
+      setChangeOpen(false);
+      setPreview(null);
+    } catch (error) {
+      setChangeError(requestErrorText(error));
     } finally {
       setBusy(false);
     }
@@ -436,17 +524,38 @@ function ManagePage() {
               )}
 
               <div className="mt-6 flex flex-wrap gap-3">
-                {view?.cancellable ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void cancel()}
-                    className="h-auto min-h-11 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <X aria-hidden />
-                    {bc("bk.manage.cancel")}
-                  </Button>
+                {view?.changeRequestable ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      aria-expanded={changeOpen}
+                      onClick={() => {
+                        setChangeOpen((open) => !open);
+                        setConfirmCancelOpen(false);
+                        setChangeError("");
+                      }}
+                      className="h-auto min-h-11 whitespace-normal"
+                    >
+                      <CalendarDays aria-hidden />
+                      {bc("bk.manage.changeDates")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      aria-expanded={confirmCancelOpen}
+                      onClick={() => {
+                        setConfirmCancelOpen((open) => !open);
+                        setChangeOpen(false);
+                      }}
+                      className="h-auto min-h-11 whitespace-normal border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <X aria-hidden />
+                      {bc("bk.manage.cancel")}
+                    </Button>
+                  </>
                 ) : (
                   res.status !== "cancelled" && (
                     <p className="text-xs text-muted-foreground">
@@ -455,11 +564,6 @@ function ManagePage() {
                         : bc("bk.manage.notCancellable")}
                     </p>
                   )
-                )}
-                {notice && (
-                  <p role="status" className="w-full text-sm text-primary">
-                    {notice}
-                  </p>
                 )}
                 <Button
                   type="button"
@@ -470,7 +574,136 @@ function ManagePage() {
                   <Printer aria-hidden />
                   {bc("bk.conf.print")}
                 </Button>
+                {notice && (
+                  <p
+                    role="status"
+                    className="w-full rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary"
+                  >
+                    {notice}
+                  </p>
+                )}
               </div>
+
+              {confirmCancelOpen && view?.changeRequestable && (
+                <div className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                  <h3 className="font-medium">{bc("bk.manage.cancelConfirmTitle")}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {bc("bk.manage.cancelConfirmBody")}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => void sendCancellationRequest()}
+                      className="h-auto min-h-11 whitespace-normal"
+                    >
+                      {bc("bk.manage.cancelConfirmSend")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setConfirmCancelOpen(false)}
+                      className="h-auto min-h-11 whitespace-normal"
+                    >
+                      {bc("bk.manage.keepBooking")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {changeOpen && view?.changeRequestable && (
+                <div className="mt-5 rounded-lg border border-border bg-secondary/30 p-4">
+                  <h3 className="font-medium">{bc("bk.manage.changeDates")}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {bc("bk.manage.changeDatesHint")}
+                  </p>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={label} htmlFor="m-new-in">
+                        {bc("bk.manage.newCheckIn")}
+                      </label>
+                      <input
+                        id="m-new-in"
+                        type="date"
+                        value={newCheckIn}
+                        onChange={(e) => {
+                          setNewCheckIn(e.target.value);
+                          setPreview(null);
+                          setChangeError("");
+                        }}
+                        className="public-form-field"
+                      />
+                    </div>
+                    <div>
+                      <label className={label} htmlFor="m-new-out">
+                        {bc("bk.manage.newCheckOut")}
+                      </label>
+                      <input
+                        id="m-new-out"
+                        type="date"
+                        value={newCheckOut}
+                        min={newCheckIn || undefined}
+                        onChange={(e) => {
+                          setNewCheckOut(e.target.value);
+                          setPreview(null);
+                          setChangeError("");
+                        }}
+                        className="public-form-field"
+                      />
+                    </div>
+                  </div>
+                  {preview && (
+                    <div role="status" className="mt-4 space-y-1 text-sm">
+                      <p className={preview.available ? "text-primary" : "text-destructive"}>
+                        {bc(
+                          preview.available
+                            ? "bk.manage.previewAvailable"
+                            : "bk.manage.previewUnavailable",
+                        )}
+                      </p>
+                      <p>
+                        {bc("bk.manage.priceWas")}: {price(preview.oldTotalMinor)} ·{" "}
+                        {bc("bk.manage.priceWillBe")}: {price(preview.newTotalMinor)} ·{" "}
+                        {bc("bk.manage.priceDifference")}:{" "}
+                        {preview.priceDifferenceMinor > 0 ? "+" : ""}
+                        {price(preview.priceDifferenceMinor)}
+                      </p>
+                    </div>
+                  )}
+                  {changeError && (
+                    <p role="alert" className="mt-3 text-sm text-destructive">
+                      {changeError}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void previewDateChange()}
+                      className="h-auto min-h-11 whitespace-normal"
+                    >
+                      {bc("bk.manage.checkAvailabilityPrice")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="hospitality"
+                      disabled={
+                        busy ||
+                        !preview ||
+                        preview.checkIn !== newCheckIn ||
+                        preview.checkOut !== newCheckOut
+                      }
+                      onClick={() => void sendDateChangeRequest()}
+                      className="h-auto min-h-11 whitespace-normal"
+                    >
+                      {bc("bk.manage.sendDateChangeRequest")}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

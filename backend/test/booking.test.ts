@@ -20,7 +20,7 @@ import { signManageToken } from "../src/manage-link.js";
 /**
  * Booking integration tests on a disposable PostgreSQL 18 cluster, synthetic
  * data only. Covers pricing, availability, holds, creation, idempotency,
- * authorization, guest cancellation, concurrency, and email outbox intents.
+ * authorization, guest change requests, concurrency, and email outbox intents.
  */
 
 const ORIGIN = "https://app.siwa.test";
@@ -870,11 +870,11 @@ test("hold conversion freezes price and creates reservation transactionally", as
       ip: nextIp(),
     });
     assert.equal(r.status, 400);
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, phoneLast4: "0000" },
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, phoneLast4: "0000", clientRequestId: randomUUID() },
       ip: nextIp(),
     });
-    assert.equal(r.status, 400);
+    assert.equal(r.status, 400, "phone proof never requests changes");
 
     // Signed confirmation-email link: full manage proof, forged fails
     // with the same generic 404 as a wrong email.
@@ -896,18 +896,79 @@ test("hold conversion freezes price and creates reservation transactionally", as
       ip: nextIp(),
     });
     assert.equal(r.status, 404);
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, token },
+    // Date-change preview prices and checks availability without writing.
+    const beforePreview = await built.pool.query(
+      `SELECT check_in::text AS check_in, check_out::text AS check_out, status
+         FROM reservations WHERE reference = $1`,
+      [reference],
+    );
+    r = await req("POST", "/api/public/reservations/date-change-preview", {
+      body: {
+        reference,
+        token,
+        checkIn: day(32),
+        checkOut: day(35),
+      },
       ip: nextIp(),
     });
     assert.equal(r.status, 200, JSON.stringify(r.json));
-    assert.equal(r.json.reservation.status, "cancelled");
-    r = await req("POST", "/api/public/reservations/cancel", {
-      body: { reference, token },
+    assert.equal(r.json.nights, 3);
+    assert.equal(typeof r.json.available, "boolean");
+    assert.equal(r.json.priceDifferenceMinor, r.json.newTotalMinor - r.json.oldTotalMinor);
+    const preview = r.json;
+    r = await req("POST", "/api/public/reservations/date-change-request", {
+      body: {
+        reference,
+        token,
+        checkIn: day(32),
+        checkOut: day(35),
+        clientRequestId: randomUUID(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.kind, "date_change");
+    assert.equal(r.json.status, "pending");
+    assert.equal(r.json.newTotalMinor, preview.newTotalMinor);
+    // A different pending date change conflicts instead of overwriting.
+    r = await req("POST", "/api/public/reservations/date-change-request", {
+      body: {
+        reference,
+        token,
+        checkIn: day(40),
+        checkOut: day(42),
+        clientRequestId: randomUUID(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "change_request_pending");
+    // Cancellation is a request too: booking stays untouched, repeat replays.
+    const cancelRequestId = randomUUID();
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, token, clientRequestId: cancelRequestId },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.kind, "cancellation");
+    assert.equal(r.json.replay, false);
+    r = await req("POST", "/api/public/reservations/cancellation-request", {
+      body: { reference, token, clientRequestId: randomUUID() },
       ip: nextIp(),
     });
     assert.equal(r.status, 200);
-    assert.equal(r.json.alreadyCancelled, true);
+    assert.equal(r.json.replay, true);
+    const afterRequests = await built.pool.query(
+      `SELECT check_in::text AS check_in, check_out::text AS check_out, status
+         FROM reservations WHERE reference = $1`,
+      [reference],
+    );
+    assert.deepEqual(afterRequests.rows[0], beforePreview.rows[0]);
+    const inbox = await built.pool.query(
+      `SELECT subject FROM contact_messages WHERE subject LIKE $1 ORDER BY created_at`,
+      [`%${reference}%`],
+    );
+    assert.equal(inbox.rows.length, 2, "both requests land in the staff inbox");
   } finally {
     await built.pool.query(
       `UPDATE rate_plans SET nightly_rate_minor = 100000 WHERE id = 'plan-flex'`,
@@ -975,26 +1036,19 @@ test("direct creation: captcha fail-closed, single-use, honeypot, sold out", asy
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "sold_out");
 
-  // Guest cancel frees the rooms and is idempotent.
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference, email: "direct@siwa.test" },
+  // A guest cancellation request does not free the rooms by itself.
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference, email: "direct@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.reservation.status, "cancelled");
-  assert.equal(r.json.alreadyCancelled, false);
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference, email: "direct@siwa.test" },
-    ip: nextIp(),
-  });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.alreadyCancelled, true);
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.reservationStatus, "pending");
   r = await req("POST", "/api/public/quote", { body: stay(60, 2) });
-  assert.equal(r.json.availableRooms, 2);
+  assert.equal(r.json.availableRooms, 0, "rooms stay sold until management acts");
   const outbox = await built.pool.query(
     `SELECT kind FROM email_outbox WHERE dedupe_key LIKE '%:cancelled' AND to_email = 'direct@siwa.test'`,
   );
-  assert.equal(outbox.rows.length, 1, "one cancelled intent despite cancel replay");
+  assert.equal(outbox.rows.length, 0, "no cancelled email for a mere request");
 });
 
 test("concurrent creations cannot oversell the last room", async () => {
@@ -1027,7 +1081,7 @@ test("concurrent creations cannot oversell the last room", async () => {
   assert.equal(count.rows[0].n, 1);
 });
 
-test("guest cancel rules: non-refundable and check-in day are refused", async () => {
+test("guest change requests: non-refundable and check-in day may still ask management", async () => {
   let r = await req("POST", "/api/public/reservations", {
     body: {
       ...stay(80, 2, { ratePlanId: "plan-nonref" }),
@@ -1039,12 +1093,12 @@ test("guest cancel rules: non-refundable and check-in day are refused", async ()
   });
   assert.equal(r.status, 201);
   const nonrefRef = r.json.reference;
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference: nonrefRef, email: "nonref@siwa.test" },
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference: nonrefRef, email: "nonref@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 409);
-  assert.equal(r.json.error, "not_cancellable");
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "pending");
 
   r = await req("POST", "/api/public/reservations", {
     body: {
@@ -1062,12 +1116,12 @@ test("guest cancel rules: non-refundable and check-in day are refused", async ()
     ip: nextIp(),
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  r = await req("POST", "/api/public/reservations/cancel", {
-    body: { reference: r.json.reference, email: "today@siwa.test" },
+  r = await req("POST", "/api/public/reservations/cancellation-request", {
+    body: { reference: r.json.reference, email: "today@siwa.test", clientRequestId: randomUUID() },
     ip: nextIp(),
   });
-  assert.equal(r.status, 409);
-  assert.equal(r.json.error, "not_cancellable");
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "pending");
 });
 
 test("staff creation requires verified staff role; room assignment guarded", async () => {

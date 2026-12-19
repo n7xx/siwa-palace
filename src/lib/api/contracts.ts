@@ -533,6 +533,7 @@ function parseGuestView(value: unknown): ApiGuestReservationView {
     payments,
     category,
     cancellable: value["cancellable"] === true,
+    changeRequestable: value["changeRequestable"] === true || value["cancellable"] === true,
   };
 }
 
@@ -552,12 +553,123 @@ export async function apiLookupReservation(
   );
 }
 
-export async function apiCancelReservation(
+export interface ApiGuestChangeRequest {
+  requestId: string;
+  kind: "cancellation" | "date_change";
+  status: "pending";
+  replay: boolean;
+  reference: string;
+  reservationStatus: string;
+  requestedCheckIn: string | null;
+  requestedCheckOut: string | null;
+  available: boolean | null;
+  oldTotalMinor: number | null;
+  newTotalMinor: number | null;
+  priceDifferenceMinor: number | null;
+}
+
+function parseGuestChangeRequest(value: unknown): ApiGuestChangeRequest {
+  if (!isRecord(value)) throw invalidResponse();
+  const num = (key: string) =>
+    typeof value[key] === "number" && Number.isFinite(value[key]) ? value[key] : null;
+  const str = (key: string) => (typeof value[key] === "string" ? value[key] : null);
+  if (
+    (value["kind"] !== "cancellation" && value["kind"] !== "date_change") ||
+    value["status"] !== "pending"
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    requestId: requireString(value, "requestId"),
+    kind: value["kind"],
+    status: "pending",
+    replay: value["replay"] === true,
+    reference: requireString(value, "reference"),
+    reservationStatus: requireString(value, "reservationStatus"),
+    requestedCheckIn: str("requestedCheckIn"),
+    requestedCheckOut: str("requestedCheckOut"),
+    available: typeof value["available"] === "boolean" ? value["available"] : null,
+    oldTotalMinor: num("oldTotalMinor"),
+    newTotalMinor: num("newTotalMinor"),
+    priceDifferenceMinor: num("priceDifferenceMinor"),
+  };
+}
+
+/**
+ * Ask management to cancel. The booking is not cancelled by this call;
+ * it stays exactly as it was until staff/admin act on the request.
+ */
+export async function apiRequestCancellation(
   reference: string,
   proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
-): Promise<ApiGuestReservationView> {
-  return parseGuestView(
-    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, ...proof } }),
+  clientRequestId: string,
+): Promise<ApiGuestChangeRequest> {
+  return parseGuestChangeRequest(
+    await apiJson<unknown>("/public/reservations/cancellation-request", {
+      json: { reference, ...proof, clientRequestId },
+    }),
+  );
+}
+
+export interface ApiGuestDateChangePreview {
+  reference: string;
+  oldCheckIn: string;
+  oldCheckOut: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  available: boolean;
+  availableRooms: number;
+  oldTotalMinor: number;
+  newTotalMinor: number;
+  priceDifferenceMinor: number;
+  currency: "USD";
+}
+
+/** Server availability + price difference for new dates, before asking. */
+export async function apiPreviewDateChange(
+  reference: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
+  checkIn: string,
+  checkOut: string,
+): Promise<ApiGuestDateChangePreview> {
+  const value = await apiJson<unknown>("/public/reservations/date-change-preview", {
+    json: { reference, ...proof, checkIn, checkOut },
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  const num = (key: string) => {
+    const n = value[key];
+    if (typeof n !== "number" || !Number.isFinite(n)) throw invalidResponse();
+    return n;
+  };
+  return {
+    reference: requireString(value, "reference"),
+    oldCheckIn: requireString(value, "oldCheckIn"),
+    oldCheckOut: requireString(value, "oldCheckOut"),
+    checkIn: requireString(value, "checkIn"),
+    checkOut: requireString(value, "checkOut"),
+    nights: num("nights"),
+    available: value["available"] === true,
+    availableRooms: num("availableRooms"),
+    oldTotalMinor: num("oldTotalMinor"),
+    newTotalMinor: num("newTotalMinor"),
+    priceDifferenceMinor: num("priceDifferenceMinor"),
+    currency: "USD",
+  };
+}
+
+/** Ask management to move the dates; the booking itself does not move yet. */
+export async function apiRequestDateChange(
+  reference: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
+  checkIn: string,
+  checkOut: string,
+  clientRequestId: string,
+): Promise<ApiGuestChangeRequest> {
+  return parseGuestChangeRequest(
+    await apiJson<unknown>("/public/reservations/date-change-request", {
+      json: { reference, ...proof, checkIn, checkOut, clientRequestId },
+    }),
   );
 }
 
