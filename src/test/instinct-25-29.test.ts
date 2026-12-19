@@ -38,7 +38,7 @@ describe("Instinct #25-29", () => {
 
   it("#27 USD note explains currency, charging and the hotel balance in all 7 languages", () => {
     for (const dict of dicts) {
-      const note = dict["common.money.devNote"];
+      const note = dict["common.money.devNote"] ?? "";
       expect(note).toMatch(/USD|دولار/);
       expect(note).toContain("Tab");
       expect(note.length).toBeGreaterThan(120);
