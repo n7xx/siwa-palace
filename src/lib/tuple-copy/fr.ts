@@ -527,6 +527,12 @@ export const dashboardData = {
   refund: "Remboursement",
   shownOnBooking: "Visible sur la page de réservation",
   hiddenInactive: "Masquée : désactivée — activez-la",
+  testDataBadge: "Données de test",
+  testDataToggle: "Données de test (masquées sur le site)",
+  testDataHint:
+    "Les données de test restent visibles dans le tableau de bord pour les essais de l’équipe. Les visiteurs ne les voient jamais et ne peuvent pas les réserver.",
+  hiddenTestData:
+    "Masquée : marquée comme données de test. Retirez la marque pour la montrer aux visiteurs.",
   hiddenNoRate: "Masquée : aucun tarif actif — ajoutez-en un",
   hiddenNoRooms: "Masquée : aucune chambre en service",
   closedUntil:

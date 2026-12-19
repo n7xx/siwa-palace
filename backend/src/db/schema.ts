@@ -181,6 +181,8 @@ export const roomCategories = pgTable("room_categories", {
   discountStartDate: date("discount_start_date"),
   discountEndDate: date("discount_end_date"),
   active: boolean("active").notNull().default(true),
+  // Test/sample inventory (0031): dashboard-visible, never public.
+  isTest: boolean("is_test").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
@@ -214,6 +216,8 @@ export const ratePlans = pgTable("rate_plans", {
   seasonalRates: jsonb("seasonal_rates").notNull().default([]),
   active: boolean("active").notNull().default(true),
   archived: boolean("archived").notNull().default(false),
+  // Test/sample inventory (0031): dashboard-visible, never public.
+  isTest: boolean("is_test").notNull().default(false),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });

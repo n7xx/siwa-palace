@@ -47,8 +47,8 @@ function StayPage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data } = useStore();
-  const rooms = data.rooms.filter((r) => r.active && !r.sample);
-  const samples = data.rooms.filter((r) => r.active && r.sample);
+  const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest);
+  const samples = data.rooms.filter((r) => r.active && r.sample && !r.isTest);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
   const hasRates = rooms.some((r) => r.baseRateUSD > 0);
 

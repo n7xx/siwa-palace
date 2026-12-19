@@ -666,7 +666,7 @@ export function minorToMajor(minor: number): number {
   return minor / 100;
 }
 
-export type BookingVisibilityIssue = "inactive" | "no_rate" | "no_rooms";
+export type BookingVisibilityIssue = "inactive" | "test_data" | "no_rate" | "no_rooms";
 
 /** Why a room type is (not) offered on the public booking page. Empty list = shown to guests. */
 export function bookingVisibilityIssues(
@@ -677,8 +677,11 @@ export function bookingVisibilityIssues(
   if (!category) return ["inactive", "no_rate", "no_rooms"];
   const issues: BookingVisibilityIssue[] = [];
   if (!category.active) issues.push("inactive");
+  if (category.isTest) issues.push("test_data");
   if (
-    !data.ratePlans.some((p) => p.categoryId === categoryId && p.active && p.nightlyRateMinor > 0)
+    !data.ratePlans.some(
+      (p) => p.categoryId === categoryId && p.active && !p.isTest && p.nightlyRateMinor > 0,
+    )
   )
     issues.push("no_rate");
   if (!data.rooms.some((r) => r.categoryId === categoryId && isSellableRoom(r)))

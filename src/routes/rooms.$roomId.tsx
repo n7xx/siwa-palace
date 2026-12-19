@@ -70,7 +70,7 @@ function RoomDetail() {
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useStore();
-  const room = data.rooms.find((r) => r.id === roomId && r.active);
+  const room = data.rooms.find((r) => r.id === roomId && r.active && !r.isTest);
   const preference = roomPreferenceCategory(roomId);
   const specification = listedRoom(roomId);
 

@@ -13,6 +13,8 @@ export interface RoomImage {
 
 export interface Room {
   sample?: boolean;
+  /** Test data (category is_test): dashboard-only, never public. */
+  isTest?: boolean;
   id: string;
   name: Record<Lang, string>;
   description: Record<Lang, string>;

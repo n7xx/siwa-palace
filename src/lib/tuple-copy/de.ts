@@ -524,6 +524,12 @@ export const dashboardData = {
   refund: "Erstattung",
   shownOnBooking: "Auf der Buchungsseite sichtbar",
   hiddenInactive: "Ausgeblendet: deaktiviert — aktivieren",
+  testDataBadge: "Testdaten",
+  testDataToggle: "Testdaten (auf der Website ausgeblendet)",
+  testDataHint:
+    "Testdaten bleiben im Dashboard für Tests des Teams sichtbar. Besucher sehen sie nie und können sie nicht buchen.",
+  hiddenTestData:
+    "Ausgeblendet: als Testdaten markiert. Markierung entfernen, um sie Besuchern zu zeigen.",
   hiddenNoRate: "Ausgeblendet: kein aktiver Preis — unter Preise anlegen",
   hiddenNoRooms: "Ausgeblendet: kein Zimmer in Betrieb",
   closedUntil: "Gesperrt bis {date} — danach buchbar, oder Sperre entfernen",

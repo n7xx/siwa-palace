@@ -84,6 +84,9 @@ const roomCategorySchema = z
     discountStartDate: realDate.nullable().default(null),
     discountEndDate: realDate.nullable().default(null),
     active: z.boolean().default(true),
+    // Test data (0031): visible in the dashboard, excluded from every
+    // public projection and refused by public quote/hold/booking.
+    isTest: z.boolean().default(false),
     sortOrder: z.number().int().min(-10000).max(10000).default(0),
   })
   .strict()
@@ -135,6 +138,8 @@ const ratePlanSchema = z
     // Soft archive: hidden from booking and the working list, restorable,
     // never a hard delete (reservations reference the plan).
     archived: z.boolean().default(false),
+    // Test data (0031): see roomCategorySchema.isTest.
+    isTest: z.boolean().default(false),
   })
   .strict()
   .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
@@ -293,9 +298,10 @@ const RESOURCES: Resource[] = [
       discountStartDate: "discount_start_date",
       discountEndDate: "discount_end_date",
       active: "active",
+      isTest: "is_test",
       sortOrder: "sort_order",
     },
-    filters: { active: "active" },
+    filters: { active: "active", isTest: "is_test" },
     deleteGuard: async (client, id) => {
       const rooms = await client.query(
         `SELECT 1 FROM physical_rooms WHERE category_id = $1 LIMIT 1`,
@@ -402,8 +408,14 @@ const RESOURCES: Resource[] = [
       seasonalRates: "seasonal_rates",
       active: "active",
       archived: "archived",
+      isTest: "is_test",
     },
-    filters: { categoryId: "category_id", active: "active", archived: "archived" },
+    filters: {
+      categoryId: "category_id",
+      active: "active",
+      archived: "archived",
+      isTest: "is_test",
+    },
     orderBy: "id",
     conflictCheck: async (ctx, data) => {
       if (data.payment !== "deposit") return null;
@@ -759,7 +771,7 @@ function toRow(resource: Resource, data: Record<string, unknown>): Record<string
 }
 
 /** Filter columns backed by a boolean column: only true/false are valid. */
-const BOOLEAN_FILTER_COLUMNS = new Set(["active", "visible"]);
+const BOOLEAN_FILTER_COLUMNS = new Set(["active", "visible", "archived", "is_test"]);
 
 /**
  * Run a write and its audit row in one transaction: a failed audit insert

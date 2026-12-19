@@ -504,6 +504,11 @@ export const dashboardData = {
   refund: "استرداد",
   shownOnBooking: "ظاهرة في صفحة الحجز",
   hiddenInactive: "مخفية: متوقفة — شغّلها",
+  testDataBadge: "بيانات تجريبية",
+  testDataToggle: "بيانات تجريبية (مخفية من الموقع)",
+  testDataHint:
+    "البيانات التجريبية بتفضل ظاهرة في الداشبورد لاختبار الفريق. الزوار ما بيشوفوهاش وما يقدروش يحجزوها.",
+  hiddenTestData: "مخفية: متعلمة كبيانات تجريبية. شيل العلامة عشان تظهر للزوار.",
   hiddenNoRate: "مخفية: مفيش سعر مفعّل — ضيف سعر من صفحة الأسعار",
   hiddenNoRooms: "مخفية: مفيش غرفة شغالة",
   closedUntil:

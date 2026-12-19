@@ -523,6 +523,12 @@ export const dashboardData = {
   refund: "Rimborso",
   shownOnBooking: "Visibile nella pagina di prenotazione",
   hiddenInactive: "Nascosta: disattivata — attivala",
+  testDataBadge: "Dati di test",
+  testDataToggle: "Dati di test (nascosti sul sito)",
+  testDataHint:
+    "I dati di test restano visibili nella dashboard per le prove del team. I visitatori non li vedono mai e non possono prenotarli.",
+  hiddenTestData:
+    "Nascosta: contrassegnata come dati di test. Rimuovi il contrassegno per mostrarla ai visitatori.",
   hiddenNoRate: "Nascosta: nessuna tariffa attiva — aggiungila",
   hiddenNoRooms: "Nascosta: nessuna camera in servizio",
   closedUntil: "Chiusa (date bloccate) fino al {date} — prenotabile da allora, o rimuovi il blocco",

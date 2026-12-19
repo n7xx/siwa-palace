@@ -6,9 +6,11 @@ import type { PriceBreakdown, RatePlan, RoomCategory } from "./types";
  * Test/sample inventory must never be offered to a visitor. The dashboard
  * keeps seeing every record so staff can rename, deactivate or delete test
  * rows; only the public booking pages (search, room, checkout) filter.
- * A record counts as test data when it carries the sample flag or when any
- * localized name is clearly marked as a test (whole word, so a real name
- * like "Latest suite" is untouched).
+ * The authoritative marker is the is_test flag (dashboard toggle, enforced
+ * again by the public API and by server quote/hold/booking). The sample
+ * flag and a clearly test-marked localized name (whole word, so a real
+ * name like "Latest suite" is untouched) stay as a second line of defence
+ * for rows created before the flag existed.
  */
 const TEST_WORD =
   /(^|[^\p{L}])(test|testing|sample|demo|synthetic|probe|تجريبي|تجريبية|اختبار|امتحان)(?=$|[^\p{L}])/iu;
@@ -25,13 +27,17 @@ export function isTestMarkedName(name: Record<string, string> | null | undefined
 }
 
 export function isPublicBookableCategory(
-  category: Pick<RoomCategory, "active" | "sample" | "name">,
+  category: Pick<RoomCategory, "active" | "sample" | "isTest" | "name">,
 ): boolean {
-  return category.active && !category.sample && !isTestMarkedName(category.name);
+  return (
+    category.active && !category.isTest && !category.sample && !isTestMarkedName(category.name)
+  );
 }
 
-export function isPublicBookablePlan(plan: Pick<RatePlan, "active" | "sample" | "name">): boolean {
-  return plan.active && !plan.sample && !isTestMarkedName(plan.name);
+export function isPublicBookablePlan(
+  plan: Pick<RatePlan, "active" | "sample" | "isTest" | "name">,
+): boolean {
+  return plan.active && !plan.isTest && !plan.sample && !isTestMarkedName(plan.name);
 }
 
 /**

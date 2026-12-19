@@ -95,6 +95,11 @@ export const dashboardData = {
   refund: "Refund",
   shownOnBooking: "Shown on the booking page",
   hiddenInactive: "Hidden: switched off — turn it on",
+  testDataBadge: "Test data",
+  testDataToggle: "Test data (hidden from the website)",
+  testDataHint:
+    "Test rows stay visible in the dashboard for staff testing. Visitors never see them and cannot book them.",
+  hiddenTestData: "Hidden: marked as test data. Unmark it to show it to visitors.",
   hiddenNoRate: "Hidden: no active price — add one in Rates",
   hiddenNoRooms: "Hidden: no room in service",
   closedUntil:

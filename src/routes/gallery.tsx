@@ -140,7 +140,7 @@ function GalleryPage() {
     );
     const ownerSrcs = new Set(ownerGroups.flatMap((group) => group.items.map((i) => i.src)));
     const roomPhotos: Item[] = data.rooms
-      .filter((room) => room.active)
+      .filter((room) => room.active && !room.isTest)
       .flatMap((room) =>
         room.images
           .filter((photo) => isRenderableMediaUrl(photo.url) && !photo.isPlaceholder)
