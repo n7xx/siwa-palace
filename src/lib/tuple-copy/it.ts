@@ -1011,7 +1011,7 @@ export const guestData = {
   currentPassword: "Password attuale",
   changePasswordTitle: "Scegli la tua password",
   changePasswordHint:
-    "Questo account è stato creato con una password temporanea. Imposta la tua per continuare.",
+    "Un amministratore ha creato questo account con una password temporanea per il primo accesso. Inserisci quella password temporanea, scegli la tua nuova password e quella temporanea smetterà di funzionare.",
   showPassword: "Mostra password",
   hidePassword: "Nascondi password",
   forgot: "Password dimenticata?",
@@ -1022,7 +1022,7 @@ export const guestData = {
   confirmNote: "Conferma la tua email tramite il link per completare la registrazione.",
   resend: "Invia di nuovo la conferma",
   back: "Torna ad accedere",
-  guest: "Continua come ospite",
+  temporaryPassword: "Password temporanea ricevuta",
   busy: "Attendi…",
   invalid: "Controlla email, nome e password.",
   wrong: "Email o password errata, oppure email da confermare.",
@@ -1061,7 +1061,7 @@ export const guestData = {
   noCountries: "Nessun paese trovato.",
   chooseCountry: "Seleziona un paese",
   backendPending:
-    "Gli account ospite sono in attesa dell’integrazione con il backend e non sono ancora disponibili. Puoi comunque navigare e prenotare come ospite.",
+    "Gli account non sono disponibili al momento. Riprova più tardi o contatta l’hotel per prenotare.",
 };
 
 export const opsData = {
@@ -1319,6 +1319,7 @@ export const reservationData = {
   confirmCancel: "Annullare la prenotazione? Non è reversibile.",
   invalid: "Controlla i dati e riprova.",
   rate_limited: "Troppi tentativi. Attendi qualche minuto.",
+  captchaLabel: "Verifica di sicurezza (Cloudflare Turnstile)",
   captcha: "Completa la verifica di sicurezza.",
   captcha_unavailable:
     "Le richieste online non sono momentaneamente disponibili. Contatta l’hotel per telefono o email.",

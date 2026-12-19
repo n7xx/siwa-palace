@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCaptchaConfig } from "@/lib/backend/captcha.functions";
 import { independentApiEnabled } from "@/lib/api/config";
+import { useReservationCopy } from "@/lib/booking/reservation-copy";
 
 declare global {
   interface Window {
@@ -58,6 +59,8 @@ export function Captcha({
   onToken: (token: string) => void;
   resetKey?: number;
 }) {
+  const rc = useReservationCopy();
+  const labelId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
@@ -82,5 +85,12 @@ export function Captcha({
       if (id && window.turnstile) window.turnstile.remove(id);
     };
   }, [siteKey, action, resetKey]);
-  return <div ref={ref} className="min-h-[65px]" />;
+  return (
+    <div role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="mb-2 text-sm font-medium">
+        {rc("captchaLabel")}
+      </p>
+      <div ref={ref} className="min-h-[65px]" />
+    </div>
+  );
 }

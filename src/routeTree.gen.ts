@@ -20,6 +20,7 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as StagingDashboardRouteImport } from './routes/staging-dashboard'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -100,6 +101,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StagingDashboardRoute = StagingDashboardRouteImport.update({
+  id: '/staging-dashboard',
+  path: '/staging-dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -259,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
@@ -297,6 +304,7 @@ export interface FileRoutesByTo {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -337,6 +345,7 @@ export interface FileRoutesById {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
@@ -378,6 +387,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/staging-dashboard'
     | '/terms'
     | '/account'
     | '/admin'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/staging-dashboard'
     | '/terms'
     | '/account'
     | '/auth/callback'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/staging-dashboard'
     | '/terms'
     | '/_authenticated/account'
     | '/_authenticated/admin'
@@ -496,6 +508,7 @@ export interface RootRouteChildren {
   ManageRoute: typeof ManageRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  StagingDashboardRoute: typeof StagingDashboardRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthInviteRoute: typeof AuthInviteRoute
@@ -581,6 +594,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staging-dashboard': {
+      id: '/staging-dashboard'
+      path: '/staging-dashboard'
+      fullPath: '/staging-dashboard'
+      preLoaderRoute: typeof StagingDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -855,6 +875,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageRoute: ManageRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  StagingDashboardRoute: StagingDashboardRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthInviteRoute: AuthInviteRoute,
