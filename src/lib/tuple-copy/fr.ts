@@ -708,7 +708,8 @@ export const dashboardData = {
   emailNotVerified: "E-mail non vérifié",
   adminPermissions:
     "Tableau de bord complet, utilisateurs, rôles, contenu, tarifs, paiements et paramètres",
-  staffPermissions: "Réservations, acomptes, inventaire, paiements, messages et profil personnel",
+  staffPermissions:
+    "Réservations, acomptes, inventaire, paiements, messages et profil personnel, sans tarifs, paramètres ni utilisateurs",
   viewerPermissions:
     "Lecture seule : réservations, acomptes, inventaire, paiements, messages et assistance",
   saveProfile: "Enregistrer le profil",
@@ -1173,7 +1174,9 @@ export const guestData = {
   currentPassword: "Mot de passe actuel",
   changePasswordTitle: "Votre mot de passe est temporaire, choisissez-en un nouveau",
   changePasswordHint:
-    "Un administrateur a créé ce compte avec un mot de passe temporaire pour votre première connexion. Saisissez ce mot de passe temporaire, choisissez votre propre nouveau mot de passe, et le temporaire ne fonctionnera plus. Le nouveau doit comporter au moins 12 caractères, différer du temporaire et être saisi deux fois à l’identique.",
+    "Un administrateur a créé ce compte avec un mot de passe temporaire pour votre première connexion. Saisissez ce mot de passe temporaire, choisissez votre propre nouveau mot de passe, et le temporaire ne fonctionnera plus.",
+  changePasswordRequirements:
+    "Au moins 12 caractères, différent du mot de passe temporaire et saisi deux fois à l’identique.",
   passwordMismatch: "Les deux nouveaux mots de passe ne correspondent pas.",
   passwordSameAsTemporary: "Le nouveau mot de passe doit différer du temporaire.",
   showPassword: "Afficher le mot de passe",

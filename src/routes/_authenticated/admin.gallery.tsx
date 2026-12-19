@@ -855,7 +855,7 @@ function AdminGallery() {
               <Button
                 variant="ghost"
                 className={btnPrimary}
-                disabled={busy || formValuesEqual(editing, editingInitial)}
+                disabled={busy || uploading || formValuesEqual(editing, editingInitial)}
                 onClick={save}
               >
                 {t("common.save")}

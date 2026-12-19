@@ -702,7 +702,8 @@ export const dashboardData = {
   emailNotVerified: "Email non verificata",
   adminPermissions:
     "Dashboard completa, utenti, ruoli, contenuti, tariffe, pagamenti e impostazioni",
-  staffPermissions: "Prenotazioni, acconti, inventario, pagamenti, messaggi e profilo personale",
+  staffPermissions:
+    "Prenotazioni, acconti, inventario, pagamenti, messaggi e profilo personale, senza tariffe, impostazioni o utenti",
   viewerPermissions:
     "Sola lettura: prenotazioni, acconti, inventario, pagamenti, messaggi e assistenza",
   saveProfile: "Salva profilo",
@@ -1163,7 +1164,9 @@ export const guestData = {
   currentPassword: "Password attuale",
   changePasswordTitle: "La tua password è temporanea, scegline una nuova",
   changePasswordHint:
-    "Un amministratore ha creato questo account con una password temporanea per il primo accesso. Inserisci quella password temporanea, scegli la tua nuova password e quella temporanea smetterà di funzionare. La nuova deve avere almeno 12 caratteri, essere diversa da quella temporanea ed essere inserita due volte esattamente uguale.",
+    "Un amministratore ha creato questo account con una password temporanea per il primo accesso. Inserisci quella password temporanea, scegli la tua nuova password e quella temporanea smetterà di funzionare.",
+  changePasswordRequirements:
+    "Almeno 12 caratteri, diversa dalla password temporanea e inserita uguale due volte.",
   passwordMismatch: "Le due nuove password non coincidono.",
   passwordSameAsTemporary: "La nuova password deve essere diversa da quella temporanea.",
   showPassword: "Mostra password",

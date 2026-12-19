@@ -17,7 +17,9 @@ export const guestData = {
   currentPassword: "Current password",
   changePasswordTitle: "Your password is temporary, choose a new one",
   changePasswordHint:
-    "An admin created this account with a temporary password for your first sign-in. Enter that temporary password, choose your own new password, and the temporary one will stop working. The new password must be at least 12 characters, different from the temporary one, and entered twice exactly the same.",
+    "An admin created this account with a temporary password for your first sign-in. Enter that temporary password, choose your own new password, and the temporary one will stop working.",
+  changePasswordRequirements:
+    "At least 12 characters, different from the temporary password, and entered the same way twice.",
   passwordMismatch: "The two new passwords do not match.",
   passwordSameAsTemporary: "The new password must differ from the temporary one.",
   showPassword: "Show password",

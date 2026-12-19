@@ -703,7 +703,8 @@ export const dashboardData = {
   emailVerified: "Correo verificado",
   emailNotVerified: "Correo no verificado",
   adminPermissions: "Panel completo, usuarios, roles, contenido, tarifas, pagos y ajustes",
-  staffPermissions: "Reservas, depósitos, inventario, pagos, mensajes y perfil propio",
+  staffPermissions:
+    "Reservas, depósitos, inventario, pagos, mensajes y perfil propio, sin tarifas, ajustes ni usuarios",
   viewerPermissions: "Solo lectura: reservas, depósitos, inventario, pagos, mensajes y soporte",
   saveProfile: "Guardar perfil",
   profileSaved: "Perfil guardado.",
@@ -1158,7 +1159,9 @@ export const guestData = {
   currentPassword: "Contraseña actual",
   changePasswordTitle: "Tu contraseña es temporal, elige una nueva",
   changePasswordHint:
-    "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar. La nueva debe tener al menos 12 caracteres, ser distinta de la temporal y escribirse dos veces exactamente igual.",
+    "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar.",
+  changePasswordRequirements:
+    "Al menos 12 caracteres, diferente de la contraseña temporal y escrita igual dos veces.",
   passwordMismatch: "Las dos contraseñas nuevas no coinciden.",
   passwordSameAsTemporary: "La nueva contraseña debe ser distinta de la temporal.",
   showPassword: "Mostrar contraseña",

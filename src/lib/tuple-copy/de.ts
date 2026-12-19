@@ -705,7 +705,7 @@ export const dashboardData = {
   adminPermissions:
     "Vollständiges Dashboard, Benutzer, Rollen, Inhalte, Preise, Zahlungen und Einstellungen",
   staffPermissions:
-    "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil",
+    "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil, ohne Preise, Einstellungen oder Benutzer",
   viewerPermissions:
     "Nur Lesen: Reservierungen, Anzahlungen, Bestand, Zahlungen, Nachrichten und Support",
   saveProfile: "Profil speichern",
@@ -1177,7 +1177,9 @@ export const guestData = {
   currentPassword: "Aktuelles Passwort",
   changePasswordTitle: "Ihr Passwort ist temporär, wählen Sie ein neues",
   changePasswordHint:
-    "Ein Admin hat dieses Konto mit einem temporären Passwort für Ihre erste Anmeldung erstellt. Geben Sie dieses temporäre Passwort ein, wählen Sie Ihr eigenes neues Passwort, und das temporäre funktioniert danach nicht mehr. Das neue Passwort muss mindestens 12 Zeichen lang sein, sich vom temporären unterscheiden und zweimal genau gleich eingegeben werden.",
+    "Ein Admin hat dieses Konto mit einem temporären Passwort für Ihre erste Anmeldung erstellt. Geben Sie dieses temporäre Passwort ein, wählen Sie Ihr eigenes neues Passwort, und das temporäre funktioniert danach nicht mehr.",
+  changePasswordRequirements:
+    "Mindestens 12 Zeichen, anders als das temporäre Passwort und zweimal gleich eingegeben.",
   passwordMismatch: "Die beiden neuen Passwörter stimmen nicht überein.",
   passwordSameAsTemporary: "Das neue Passwort muss sich vom temporären unterscheiden.",
   showPassword: "Passwort anzeigen",
