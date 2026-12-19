@@ -174,6 +174,18 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     expect(manage).toContain("bk.manage.cancelRequestReceived");
     expect(manage).toContain("bk.manage.dateChangeReceived");
     expect(manage).toContain("bk.manage.priceDifference");
+    // The unavailable copy promises the guest can still send the request:
+    // a failed availability quote for the exact checked dates enables
+    // send, and editing either date clears that checked pair.
+    expect(manage).toContain("checkedUnavailableDates");
+    expect(manage).toContain("isUnavailableQuoteError(error)");
+    expect(manage).toContain('"stay_length"');
+    expect(manage.match(/setCheckedUnavailableDates\(null\)/g)?.length).toBeGreaterThanOrEqual(4);
+    for (const lang of ["ar", "de", "en", "es", "fr", "it", "ru"]) {
+      expect(source(`src/lib/booking/copy-dicts/${lang}.ts`)).toContain(
+        '"bk.manage.previewUnavailable"',
+      );
+    }
     expect(manage).not.toContain("window.confirm");
     expect(manage).not.toContain("apiCancelReservation");
     const contracts = source("src/lib/api/contracts.ts");

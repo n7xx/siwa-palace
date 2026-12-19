@@ -897,6 +897,13 @@ test("hold conversion freezes price and creates reservation transactionally", as
     });
     assert.equal(r.status, 404);
     // Date-change preview prices and checks availability without writing.
+    // The booking's own category/plan may since have been marked test
+    // inventory (the live Staging case): that hides them from public
+    // sale, but must not strand an existing guest's date-change request.
+    await built.pool.query(
+      `UPDATE room_categories SET is_test = true WHERE id = 'cat-book';
+       UPDATE rate_plans SET is_test = true WHERE id = 'plan-flex'`,
+    );
     const beforePreview = await built.pool.query(
       `SELECT check_in::text AS check_in, check_out::text AS check_out, status
          FROM reservations WHERE reference = $1`,
@@ -943,6 +950,36 @@ test("hold conversion freezes price and creates reservation transactionally", as
     });
     assert.equal(r.status, 409);
     assert.equal(r.json.error, "change_request_pending");
+    // When pricing itself cannot be produced (here the plan minimum stay
+    // rejects a one-night move), the guest can still ask management to
+    // review the exact dates, as the unavailable copy promises. The
+    // request records no invented new price.
+    await built.pool.query(
+      `UPDATE reservation_change_requests SET status = 'handled'
+        WHERE reservation_id = $1 AND kind = 'date_change' AND status = 'pending'`,
+      [reservationId],
+    );
+    r = await req("POST", "/api/public/reservations/date-change-preview", {
+      body: { reference, token, checkIn: day(44), checkOut: day(45) },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, "stay_length");
+    r = await req("POST", "/api/public/reservations/date-change-request", {
+      body: {
+        reference,
+        token,
+        checkIn: day(44),
+        checkOut: day(45),
+        clientRequestId: randomUUID(),
+      },
+      ip: nextIp(),
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.available, false);
+    assert.equal(r.json.newTotalMinor, null);
+    assert.equal(r.json.priceDifferenceMinor, null);
+    assert.equal(r.json.requestedCheckIn, day(44));
     // Cancellation is a request too: booking stays untouched, repeat replays.
     const cancelRequestId = randomUUID();
     r = await req("POST", "/api/public/reservations/cancellation-request", {
@@ -968,10 +1005,11 @@ test("hold conversion freezes price and creates reservation transactionally", as
       `SELECT subject FROM contact_messages WHERE subject LIKE $1 ORDER BY created_at`,
       [`%${reference}%`],
     );
-    assert.equal(inbox.rows.length, 2, "both requests land in the staff inbox");
+    assert.equal(inbox.rows.length, 3, "all requests land in the staff inbox");
   } finally {
     await built.pool.query(
-      `UPDATE rate_plans SET nightly_rate_minor = 100000 WHERE id = 'plan-flex'`,
+      `UPDATE rate_plans SET nightly_rate_minor = 100000, is_test = false WHERE id = 'plan-flex';
+       UPDATE room_categories SET is_test = false WHERE id = 'cat-book'`,
     );
   }
 });

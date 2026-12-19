@@ -2278,6 +2278,34 @@ export interface GuestDateChangePreview {
   currency: "USD";
 }
 
+/**
+ * Quote failures that still leave a valid request for management to
+ * review. The manage page tells the guest they can send the request when
+ * the requested dates are unavailable, so the request endpoint must not
+ * turn that promise into a dead end when pricing cannot be produced.
+ * Invalid or unchanged dates are deliberately absent: those are guest
+ * input errors, not management decisions.
+ */
+const DATE_CHANGE_QUOTE_REVIEW_CODES = new Set([
+  "category_unavailable",
+  "rate_unavailable",
+  "occupancy",
+  "sold_out",
+  "room_unavailable",
+  "stay_length",
+]);
+
+interface GuestDateChangeRequestQuote {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  available: boolean;
+  oldTotalMinor: number;
+  newTotalMinor: number | null;
+  priceDifferenceMinor: number | null;
+  quoteError: string | null;
+}
+
 type GuestChangeRow = Record<string, unknown> & {
   id: string;
   reference: string;
@@ -2337,8 +2365,10 @@ async function dateChangeQuote(
     fail(409, "dates_unchanged");
   }
   // Server pricing only, on the booking's own plan even if it was later
-  // deactivated, excluding this reservation from the availability count
-  // so overlapping its own nights never reads as sold out.
+  // deactivated or marked as test inventory, excluding this reservation
+  // from the availability count so overlapping its own nights never reads
+  // as sold out. This is an existing booking asking management to review
+  // new dates, not a public sale of that category or plan.
   const quoted = await quoteStay(
     db,
     {
@@ -2351,7 +2381,7 @@ async function dateChangeQuote(
       children: row.children,
       paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? undefined,
     },
-    { includeInactiveRate: true, includeInactiveCategory: true },
+    { includeInactiveRate: true, includeInactiveCategory: true, includeTestData: true },
   );
   const availableRooms = await availableRoomsForStay(db, row.category_id, checkIn, checkOut, {
     excludeReservationId: row.id,
@@ -2472,15 +2502,32 @@ export async function requestGuestReservationChange(
       };
     }
 
-    let preview: GuestDateChangePreview | null = null;
+    let preview: GuestDateChangeRequestQuote | null = null;
     if (input.kind === "date_change") {
       if (!input.checkIn || !input.checkOut) fail(400, "invalid_dates");
-      preview = await dateChangeQuote(
-        client,
-        row,
-        input.checkIn as string,
-        input.checkOut as string,
-      );
+      try {
+        const quoted = await dateChangeQuote(
+          client,
+          row,
+          input.checkIn as string,
+          input.checkOut as string,
+        );
+        preview = { ...quoted, quoteError: null };
+      } catch (error) {
+        if (!(error instanceof BookingError) || !DATE_CHANGE_QUOTE_REVIEW_CODES.has(error.code)) {
+          throw error;
+        }
+        preview = {
+          checkIn: input.checkIn as string,
+          checkOut: input.checkOut as string,
+          nights: nightsBetween(input.checkIn as string, input.checkOut as string),
+          available: false,
+          oldTotalMinor: Number(row.price?.totalMinor ?? 0),
+          newTotalMinor: null,
+          priceDifferenceMinor: null,
+          quoteError: error.code,
+        };
+      }
     }
 
     const subject =
@@ -2499,7 +2546,9 @@ export async function requestGuestReservationChange(
             `Current stay: ${row.check_in} to ${row.check_out}, status ${row.status}.`,
             `Requested stay: ${preview?.checkIn} to ${preview?.checkOut} (${preview?.nights} nights).`,
             `Availability at request time: ${preview?.available ? "available" : "not available for the requested rooms"}.`,
-            `Price at request time: ${moneyText(preview?.oldTotalMinor ?? 0)} to ${moneyText(preview?.newTotalMinor ?? 0)} (difference ${moneyText(preview?.priceDifferenceMinor ?? 0)}).`,
+            preview?.newTotalMinor === null || preview?.priceDifferenceMinor === null
+              ? `Price at request time: current total ${moneyText(preview.oldTotalMinor)}; new total could not be quoted (${preview.quoteError ?? "quote unavailable"}) and needs management review.`
+              : `Price at request time: ${moneyText(preview?.oldTotalMinor ?? 0)} to ${moneyText(preview?.newTotalMinor ?? 0)} (difference ${moneyText(preview?.priceDifferenceMinor ?? 0)}).`,
             "The booking dates have not changed yet. Review it in Reservations before acting.",
           ].join("\n");
     const inbox = await client.query<{ id: string }>(
@@ -2552,6 +2601,7 @@ export async function requestGuestReservationChange(
               totalMinor: preview.newTotalMinor,
             },
             available: preview.available,
+            ...(preview.quoteError ? { quoteError: preview.quoteError } : {}),
           }
         : {}),
     });
