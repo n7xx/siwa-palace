@@ -16,6 +16,7 @@ export const reservationData = {
   confirmCancel: "Cancel this booking? This cannot be undone.",
   invalid: "Please check the details and try again.",
   rate_limited: "Too many attempts. Please wait a few minutes and try again.",
+  captchaLabel: "Security check (Cloudflare Turnstile)",
   captcha: "Please complete the security check.",
   captcha_unavailable:
     "Online requests are temporarily unavailable. Please contact the hotel by phone or email.",

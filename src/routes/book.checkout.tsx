@@ -11,8 +11,7 @@ import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
-import { bookingCount, useBc } from "@/lib/booking/copy";
-import { isPublicBookableCategory, isPublicBookablePlan } from "@/lib/booking/public-search";
+import { useBc } from "@/lib/booking/copy";
 import type { GuestInfo, PaymentChoice } from "@/lib/booking/types";
 import { useCalendarCopy } from "@/lib/booking/calendar-copy";
 import { ArrivalTimePicker } from "@/components/booking/ArrivalTimePicker";
@@ -38,7 +37,6 @@ import {
 } from "@/lib/booking/checkout-request-id";
 import { CountryPicker } from "@/components/CountryPicker";
 import { DiscountBadge } from "@/components/DiscountBadge";
-import { FormError } from "@/components/FormError";
 
 interface CheckoutSearch {
   categoryId?: string;
@@ -107,9 +105,8 @@ function CheckoutPage() {
   const captchaOffline = captchaConfig.isError || (captchaConfig.isSuccess && !siteKey);
   const data = pruneHolds(raw);
 
-  // Public checkout only: a direct link to test/sample inventory stops here.
-  const cat = data.categories.find((c) => c.id === s.categoryId && isPublicBookableCategory(c));
-  const plan = data.ratePlans.find((p) => p.id === s.ratePlanId && isPublicBookablePlan(p));
+  const cat = data.categories.find((c) => c.id === s.categoryId);
+  const plan = data.ratePlans.find((p) => p.id === s.ratePlanId);
   const checkIn = s.checkIn ?? "";
   const checkOut = s.checkOut ?? "";
   const adults = s.adults ?? 2;
@@ -347,6 +344,10 @@ function CheckoutPage() {
     }
   };
 
+  // Account is mandatory: the details form is not rendered at all until
+  // the visitor is signed in with a verified email, so nobody fills the
+  // whole form only to be told to sign in at submit time.
+  const accountReady = !!user && user.emailVerified;
   const field =
     "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
   const label = "text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
@@ -364,7 +365,7 @@ function CheckoutPage() {
           </Link>
         </Button>
         <h1 className="font-display text-3xl">{bc("bk.details.title")}</h1>
-        {(!user || !user.emailVerified) && !authLoading && (
+        {!accountReady && !authLoading && (
           <div
             id="checkout-account-gate"
             className="mt-5 rounded-xl border border-border bg-card p-5"
@@ -408,216 +409,215 @@ function CheckoutPage() {
           <p className="mt-4 text-xs text-muted-foreground">{ac("profileError")}</p>
         )}
         <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
-          <form
-            onSubmit={(e) => void createReservation(e)}
-            noValidate
-            aria-describedby={!user || !user.emailVerified ? "checkout-account-gate" : undefined}
-            className="relative"
-          >
-            <fieldset
-              disabled={authLoading || !user || !user.emailVerified}
-              className="grid gap-5 disabled:opacity-70 sm:grid-cols-2"
-            >
-              <div>
-                <label className={label} htmlFor="g-name">
-                  {bc("bk.details.name")}
-                </label>
-                <input
-                  id="g-name"
-                  autoComplete="name"
-                  required
-                  maxLength={120}
-                  aria-invalid={!!fieldErrors.name}
-                  aria-describedby={fieldErrors.name ? "g-name-error" : undefined}
-                  value={g.name}
-                  onChange={(e) => set("name", e.target.value)}
-                  className={field + (fieldErrors.name ? " border-destructive" : "")}
-                />
-                <FormError id="g-name-error" message={fieldErrors.name} className="mt-1 text-sm" />
-              </div>
-              <div>
-                <label className={label} htmlFor="g-email">
-                  {bc("bk.details.email")}
-                </label>
-                <input
-                  id="g-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  maxLength={254}
-                  aria-invalid={!!fieldErrors.email}
-                  aria-describedby={fieldErrors.email ? "g-email-error" : undefined}
-                  value={user?.email ?? g.email}
-                  readOnly={!!user}
-                  onChange={(e) => set("email", e.target.value)}
-                  className={field + (fieldErrors.email ? " border-destructive" : "")}
-                />
-                <FormError
-                  id="g-email-error"
-                  message={fieldErrors.email}
-                  className="mt-1 text-sm"
-                />
-              </div>
-              <div>
-                <label className={label} htmlFor="g-phone">
-                  {bc("bk.details.phone")}
-                </label>
-                <PhoneInput
-                  id="g-phone"
-                  country={g.country}
-                  value={g.phone}
-                  onChange={(v) => set("phone", v)}
-                  invalid={!!fieldErrors.phone}
-                  describedBy={fieldErrors.phone ? "g-phone-error" : undefined}
-                />
-                <FormError
-                  id="g-phone-error"
-                  message={fieldErrors.phone}
-                  className="mt-1 text-sm"
-                />
-              </div>
-              <div>
-                <label className={label} htmlFor="g-country">
-                  {bc("bk.details.country")}
-                </label>
-                <CountryPicker
-                  id="g-country"
-                  value={g.country}
-                  onChange={(country) => set("country", country)}
-                />
-              </div>
-              <div>
-                <label className={label} htmlFor="g-arr">
-                  {bc("bk.details.arrival")}
-                </label>
-                <ArrivalTimePicker
-                  id="g-arr"
-                  label={bc("bk.details.arrival")}
-                  value={g.arrivalTime}
-                  onChange={(time) => set("arrivalTime", time)}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={label} htmlFor="g-req">
-                  {bc("bk.details.requests")}
-                </label>
-                <textarea
-                  id="g-req"
-                  rows={3}
-                  maxLength={1000}
-                  aria-invalid={!!fieldErrors.requests}
-                  aria-describedby={fieldErrors.requests ? "g-req-error" : undefined}
-                  value={g.requests}
-                  onChange={(e) => set("requests", e.target.value)}
-                  className={field + (fieldErrors.requests ? " border-destructive" : "")}
-                />
-                <FormError
-                  id="g-req-error"
-                  message={fieldErrors.requests}
-                  className="mt-1 text-sm"
-                />
-              </div>
-              {canChooseDeposit && (
-                <fieldset className="sm:col-span-2">
-                  <legend className={label}>{bc("bk.payChoice.title")}</legend>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    <label
-                      className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "deposit" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
-                    >
-                      <input
-                        type="radio"
-                        name="paymentChoice"
-                        value="deposit"
-                        checked={paymentChoice === "deposit"}
-                        onChange={() => setPaymentChoice("deposit")}
-                        className="me-2"
-                      />
-                      <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
-                      <span className="mt-2 block text-lg font-semibold">
-                        {displayPrice(depositDueMinor)} ({depositPercent}%)
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {bc("bk.payChoice.depositNote")} {bc("bk.review.balance")}:{" "}
-                        {displayPrice(price.totalMinor - depositDueMinor)}
-                      </span>
-                    </label>
-                    <label
-                      className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "full" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
-                    >
-                      <input
-                        type="radio"
-                        name="paymentChoice"
-                        value="full"
-                        checked={paymentChoice === "full"}
-                        onChange={() => setPaymentChoice("full")}
-                        className="me-2"
-                      />
-                      <span className="font-medium">{bc("bk.payChoice.full")}</span>
-                      <span className="mt-2 block text-lg font-semibold">
-                        {displayPrice(price.totalMinor)}
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {bc("bk.payChoice.fullNote")} {bc("bk.review.balance")}: {displayPrice(0)}
-                      </span>
-                    </label>
-                  </div>
-                </fieldset>
-              )}
-              <p className="text-xs text-muted-foreground sm:col-span-2">
-                {bc("bk.details.privacy")}
-              </p>
-              <div
-                aria-hidden="true"
-                className="absolute -start-[10000px] h-px w-px overflow-hidden"
-              >
-                <label htmlFor="g-website">Website</label>
-                <input
-                  id="g-website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={honeypot}
-                  onChange={(e) => setHoneypot(e.target.value)}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                {siteKey ? (
-                  <Captcha
-                    siteKey={siteKey}
-                    action="booking"
-                    resetKey={captchaReset}
-                    onToken={setCaptchaToken}
+          {authLoading ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {rc("loading")}
+            </p>
+          ) : !accountReady ? (
+            <p className="text-sm text-muted-foreground">{bc("bk.account.body")}</p>
+          ) : (
+            <form onSubmit={(e) => void createReservation(e)} noValidate className="relative">
+              <fieldset className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className={label} htmlFor="g-name">
+                    {bc("bk.details.name")}
+                  </label>
+                  <input
+                    id="g-name"
+                    autoComplete="name"
+                    required
+                    maxLength={120}
+                    aria-invalid={!!fieldErrors.name}
+                    aria-describedby={fieldErrors.name ? "g-name-error" : undefined}
+                    value={g.name}
+                    onChange={(e) => set("name", e.target.value)}
+                    className={field + (fieldErrors.name ? " border-destructive" : "")}
                   />
-                ) : captchaOffline ? (
-                  <p
-                    role="status"
-                    className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+                  {fieldErrors.name && (
+                    <p id="g-name-error" className="mt-1 text-sm text-destructive">
+                      {fieldErrors.name}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className={label} htmlFor="g-email">
+                    {bc("bk.details.email")}
+                  </label>
+                  <input
+                    id="g-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    aria-invalid={!!fieldErrors.email}
+                    aria-describedby={fieldErrors.email ? "g-email-error" : undefined}
+                    value={user?.email ?? g.email}
+                    readOnly={!!user}
+                    onChange={(e) => set("email", e.target.value)}
+                    className={field + (fieldErrors.email ? " border-destructive" : "")}
+                  />
+                  {fieldErrors.email && (
+                    <p id="g-email-error" className="mt-1 text-sm text-destructive">
+                      {fieldErrors.email}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className={label} htmlFor="g-phone">
+                    {bc("bk.details.phone")}
+                  </label>
+                  <PhoneInput
+                    id="g-phone"
+                    country={g.country}
+                    value={g.phone}
+                    onChange={(v) => set("phone", v)}
+                    invalid={!!fieldErrors.phone}
+                    describedBy={fieldErrors.phone ? "g-phone-error" : undefined}
+                  />
+                  {fieldErrors.phone && (
+                    <p id="g-phone-error" className="mt-1 text-sm text-destructive">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className={label} htmlFor="g-country">
+                    {bc("bk.details.country")}
+                  </label>
+                  <CountryPicker
+                    id="g-country"
+                    value={g.country}
+                    onChange={(country) => set("country", country)}
+                  />
+                </div>
+                <div>
+                  <label className={label} htmlFor="g-arr">
+                    {bc("bk.details.arrival")}
+                  </label>
+                  <ArrivalTimePicker
+                    id="g-arr"
+                    label={bc("bk.details.arrival")}
+                    value={g.arrivalTime}
+                    onChange={(time) => set("arrivalTime", time)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={label} htmlFor="g-req">
+                    {bc("bk.details.requests")}
+                  </label>
+                  <textarea
+                    id="g-req"
+                    rows={3}
+                    maxLength={1000}
+                    aria-invalid={!!fieldErrors.requests}
+                    aria-describedby={fieldErrors.requests ? "g-req-error" : undefined}
+                    value={g.requests}
+                    onChange={(e) => set("requests", e.target.value)}
+                    className={field + (fieldErrors.requests ? " border-destructive" : "")}
+                  />
+                  {fieldErrors.requests && (
+                    <p id="g-req-error" className="mt-1 text-sm text-destructive">
+                      {fieldErrors.requests}
+                    </p>
+                  )}
+                </div>
+                {canChooseDeposit && (
+                  <fieldset className="sm:col-span-2">
+                    <legend className={label}>{bc("bk.payChoice.title")}</legend>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <label
+                        className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "deposit" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentChoice"
+                          value="deposit"
+                          checked={paymentChoice === "deposit"}
+                          onChange={() => setPaymentChoice("deposit")}
+                          className="me-2"
+                        />
+                        <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
+                        <span className="mt-2 block text-lg font-semibold">
+                          {displayPrice(depositDueMinor)} ({depositPercent}%)
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {bc("bk.payChoice.depositNote")} {bc("bk.review.balance")}:{" "}
+                          {displayPrice(price.totalMinor - depositDueMinor)}
+                        </span>
+                      </label>
+                      <label
+                        className={`cursor-pointer rounded-xl border p-4 ${paymentChoice === "full" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentChoice"
+                          value="full"
+                          checked={paymentChoice === "full"}
+                          onChange={() => setPaymentChoice("full")}
+                          className="me-2"
+                        />
+                        <span className="font-medium">{bc("bk.payChoice.full")}</span>
+                        <span className="mt-2 block text-lg font-semibold">
+                          {displayPrice(price.totalMinor)}
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {bc("bk.payChoice.fullNote")} {bc("bk.review.balance")}: {displayPrice(0)}
+                        </span>
+                      </label>
+                    </div>
+                  </fieldset>
+                )}
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  {bc("bk.details.privacy")}
+                </p>
+                <div aria-hidden="true" hidden className="hidden">
+                  <label htmlFor="g-website">Website</label>
+                  <input
+                    id="g-website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  {siteKey ? (
+                    <Captcha
+                      siteKey={siteKey}
+                      action="booking"
+                      resetKey={captchaReset}
+                      onToken={setCaptchaToken}
+                    />
+                  ) : captchaOffline ? (
+                    <p
+                      role="status"
+                      className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+                    >
+                      {rc("captcha_unavailable")}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">{rc("requestNote")}</p>
+                {errors.length > 0 && (
+                  <ul role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
+                    {errors.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="sm:col-span-2">
+                  <Button
+                    type="submit"
+                    variant="hospitality"
+                    disabled={submitting || captchaOffline}
+                    className="h-auto px-8 py-3 text-[13px] font-medium uppercase"
                   >
-                    {rc("captcha_unavailable")}
-                  </p>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground sm:col-span-2">{rc("requestNote")}</p>
-              {errors.length > 0 && (
-                <ul role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
-                  {errors.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="sm:col-span-2">
-                <Button
-                  type="submit"
-                  variant="hospitality"
-                  disabled={
-                    submitting || captchaOffline || authLoading || !user || !user.emailVerified
-                  }
-                  className="h-auto px-8 py-3 text-[13px] font-medium uppercase"
-                >
-                  {submitting ? rc("sending") : rc("submit")}
-                </Button>
-              </div>
-            </fieldset>
-          </form>
+                    {submitting ? rc("sending") : rc("submit")}
+                  </Button>
+                </div>
+              </fieldset>
+            </form>
+          )}
 
           <aside className="h-fit rounded-xl border border-border bg-card p-6 shadow-sm">
             <h2 className="font-display text-xl">{bc("bk.review.title")}</h2>
@@ -639,9 +639,7 @@ function CheckoutPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{bc("bk.review.guests")}</dt>
                 <dd>
-                  {bookingCount(lang, adults + children, "bk.search.guests")} ·{" "}
-                  {bookingCount(lang, rooms, "bk.search.rooms")} ·{" "}
-                  {bookingCount(lang, nights, "bk.results.nights")}
+                  {adults + children} · {rooms} {bc("bk.search.rooms")}
                 </dd>
               </div>
             </dl>

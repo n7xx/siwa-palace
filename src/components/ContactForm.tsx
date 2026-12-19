@@ -200,7 +200,7 @@ export function ContactForm() {
               {form.message.length} / 2,000
             </p>
           </div>
-          <div aria-hidden="true" className="absolute -start-[10000px] h-px w-px overflow-hidden">
+          <div aria-hidden="true" hidden className="hidden">
             <label htmlFor="contact-website">Website</label>
             <input
               id="contact-website"

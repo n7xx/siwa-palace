@@ -1065,7 +1065,7 @@ export const guestData = {
   currentPassword: "Mot de passe actuel",
   changePasswordTitle: "Choisissez votre mot de passe",
   changePasswordHint:
-    "Ce compte a été créé avec un mot de passe temporaire. Définissez le vôtre pour continuer.",
+    "Un administrateur a créé ce compte avec un mot de passe temporaire pour votre première connexion. Saisissez ce mot de passe temporaire, choisissez votre propre nouveau mot de passe, et le temporaire ne fonctionnera plus.",
   showPassword: "Afficher le mot de passe",
   hidePassword: "Masquer le mot de passe",
   forgot: "Mot de passe oublié ?",
@@ -1076,7 +1076,7 @@ export const guestData = {
   confirmNote: "Confirmez votre e-mail avec le lien pour terminer votre inscription.",
   resend: "Renvoyer la confirmation",
   back: "Retour à la connexion",
-  guest: "Continuer en tant qu’invité",
+  temporaryPassword: "Mot de passe temporaire reçu",
   busy: "Veuillez patienter…",
   invalid: "Vérifiez votre e-mail, nom et mot de passe.",
   wrong: "E-mail ou mot de passe incorrect, ou confirmation requise.",
@@ -1115,7 +1115,7 @@ export const guestData = {
   noCountries: "Aucun pays trouvé.",
   chooseCountry: "Choisir un pays",
   backendPending:
-    "Les comptes clients attendent l’intégration du serveur et ne sont pas encore disponibles. Vous pouvez toujours naviguer et réserver en tant qu’invité.",
+    "Les comptes sont indisponibles pour le moment. Réessayez plus tard ou contactez l’hôtel pour réserver.",
 };
 
 export const opsData = {
@@ -1376,6 +1376,7 @@ export const reservationData = {
   confirmCancel: "Annuler cette réservation ? Action irréversible.",
   invalid: "Vérifiez les informations et réessayez.",
   rate_limited: "Trop de tentatives. Patientez quelques minutes.",
+  captchaLabel: "Vérification de sécurité (Cloudflare Turnstile)",
   captcha: "Veuillez compléter la vérification.",
   captcha_unavailable:
     "Les demandes en ligne sont momentanément indisponibles. Contactez l’hôtel par téléphone ou e-mail.",
