@@ -389,6 +389,7 @@ function AdminRooms() {
                   <Button
                     variant="ghost"
                     className={`${btnDanger} flex-1`}
+                    aria-label={`${t("common.delete")}: ${roomName(r)}`}
                     onClick={() => tryDelete(r)}
                   >
                     {t("common.delete")}
@@ -506,7 +507,12 @@ function AdminRooms() {
                         >
                           {t("common.edit")}
                         </Button>
-                        <Button variant="ghost" className={btnDanger} onClick={() => tryDelete(r)}>
+                        <Button
+                          variant="ghost"
+                          className={btnDanger}
+                          aria-label={`${t("common.delete")}: ${roomName(r)}`}
+                          onClick={() => tryDelete(r)}
+                        >
                           {t("common.delete")}
                         </Button>
                       </div>
