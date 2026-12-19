@@ -30,6 +30,7 @@ import {
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 import { validateRatePriceInput, validateSeasonalDates } from "@/lib/rate-price-validation";
+import { ratePlanWithUndoneState, resolveRatePlanForUndo } from "@/lib/rate-plan-undo";
 
 export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({
@@ -59,7 +60,7 @@ function RatesPage() {
   const { price } = usePriceDisplay();
   const bc = useBc();
   const { lang } = useI18n();
-  const { data, update } = useBooking();
+  const { data, update, refresh } = useBooking();
   const [edit, setEdit] = useState<RatePlan | null>(null);
   const [s, setS, settingsDirty, markClean] = useSyncedForm(data.settings);
   const busyRef = useRef(false);
@@ -72,8 +73,21 @@ function RatesPage() {
   const [showArchived, setShowArchived] = useState(false);
 
   const o = useOpsCopy();
-  const savePlan = async (p: RatePlan, modal = false): Promise<SaveResult | null> => {
+  const savePlan = async (
+    p: RatePlan,
+    modal = false,
+    options: { existingOnly?: boolean; verifiedExisting?: boolean; successMessage?: string } = {},
+  ): Promise<SaveResult | null> => {
     if (busyRef.current) return null;
+    if (
+      options.existingOnly &&
+      !options.verifiedExisting &&
+      !data.ratePlans.some((x) => x.id === p.id)
+    ) {
+      const error = clientSaveError(lang, "not_found", "id", "rate-plan");
+      showSaveErrorToast(error, lang, { context: "rate-plan" });
+      return { ok: false, reason: error.code, error };
+    }
     busyRef.current = true;
     setBusy(true);
     try {
@@ -81,10 +95,12 @@ function RatesPage() {
         ...d,
         ratePlans: d.ratePlans.some((x) => x.id === p.id)
           ? d.ratePlans.map((x) => (x.id === p.id ? p : x))
-          : [...d.ratePlans, p],
+          : options.existingOnly
+            ? d.ratePlans
+            : [...d.ratePlans, p],
       }));
       if (r.ok) {
-        show(o("saved"));
+        show(options.successMessage ?? o("saved"));
         setEdit(null);
       } else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
         showSaveErrorToast(r.error, lang, { context: "rate-plan" });
@@ -99,22 +115,48 @@ function RatesPage() {
   const planName = (p: RatePlan) => pickAdminName(p.name, lang) || dc("unnamedRoom");
   const roomsInCategory = (categoryId: string) =>
     data.rooms.filter((r) => r.categoryId === categoryId).length;
+  const undoPlanState = async (original: RatePlan) => {
+    // The toast can be clicked after realtime refreshes or after a new
+    // plan's client id was remapped by the server. Refresh first and
+    // restore only active/archived on the current row; never resend the
+    // stale plan object or recreate a row that no longer exists.
+    const refreshed = await refresh();
+    const current = resolveRatePlanForUndo(refreshed?.ratePlans ?? data.ratePlans, original);
+    if (!current) {
+      const error = clientSaveError(lang, "not_found", "id", "rate-plan");
+      showSaveErrorToast(error, lang, { context: "rate-plan" });
+      return;
+    }
+    await savePlan(ratePlanWithUndoneState(current, original), false, {
+      existingOnly: true,
+      verifiedExisting: true,
+      successMessage: dc(
+        original.archived
+          ? "ratePlanArchived"
+          : original.active
+            ? "ratePlanActivated"
+            : "ratePlanDeactivated",
+      ),
+    });
+  };
   const togglePlanActive = async (p: RatePlan) => {
     const next = { ...p, active: !p.active };
-    const r = await savePlan(next);
+    const r = await savePlan(next, false, { existingOnly: true });
     if (r?.ok) {
       show(dc(next.active ? "ratePlanActivated" : "ratePlanDeactivated"), {
         label: dc("undo"),
-        run: () => void savePlan(p),
+        run: () => void undoPlanState(p),
       });
     }
   };
   const archivePlan = async (p: RatePlan, archived: boolean) => {
-    const r = await savePlan({ ...p, archived, active: archived ? false : p.active });
+    const r = await savePlan({ ...p, archived, active: archived ? false : p.active }, false, {
+      existingOnly: true,
+    });
     if (r?.ok) {
       show(dc(archived ? "ratePlanArchived" : "ratePlanRestored"), {
         label: dc("undo"),
-        run: () => void savePlan(p),
+        run: () => void undoPlanState(p),
       });
     }
   };
