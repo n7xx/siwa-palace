@@ -47,8 +47,8 @@ describe("instinct forms and accessibility batch", () => {
     expect(book).toContain("disabled:opacity-70");
     expect(book).toContain("aria-label={`${label}: ${value}`}");
     const journey = readFileSync("src/components/booking/BookingJourney.tsx", "utf8");
-    expect(journey).toContain("dark:border-foreground/45");
-    expect(journey).toContain("dark:bg-foreground/40");
+    expect(journey).toContain("dark:border-foreground/75");
+    expect(journey).toContain("dark:bg-foreground/75");
   });
 
   it("#48 names the notification bell with a localized live unread count", () => {
