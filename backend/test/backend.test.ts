@@ -136,7 +136,7 @@ before(async () => {
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 27);
+  assert.equal(second.alreadyApplied.length, 28);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
