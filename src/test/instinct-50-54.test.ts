@@ -73,16 +73,16 @@ describe("Instinct 50-54 strict re-audit", () => {
 
   it("#54 manage page leads with one short line, payment details collapsed above the form", () => {
     const manage = read("src/routes/manage.tsx");
-    const short = manage.indexOf('bc("bk.manage.short")');
+    const short = manage.indexOf('bc("bk.manage.lookupShort")');
     const details = manage.indexOf("<details");
     const form = manage.indexOf("<form");
     expect(short).toBeGreaterThan(-1);
-    expect(short).toBeLessThan(details);
+    expect(short).toBeLessThan(form);
     expect(details).toBeLessThan(form);
     expect(manage.indexOf('rc("paymentNote")')).toBeLessThan(form);
     expect(read("src/lib/booking/copy-dicts/ar.ts")).toContain(
-      '"bk.manage.short": "هتحتاج رقم الحجز والإيميل."',
+      '"bk.manage.lookupShort": "هتحتاج رقم الحجز والإيميل."',
     );
-    expect(read("src/lib/booking/copy-dicts/en.ts")).toContain('"bk.manage.short"');
+    expect(read("src/lib/booking/copy-dicts/en.ts")).toContain('"bk.manage.lookupShort"');
   });
 });

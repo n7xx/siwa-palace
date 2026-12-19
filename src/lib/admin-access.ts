@@ -45,10 +45,16 @@ export function adminPageAccess(pathname: string, roles: readonly ApiRole[]): Ad
   if (roles.includes("admin")) return "allowed";
   const path = normalize(pathname);
   if ((DASHBOARD_READ_PATHS as readonly string[]).includes(path)) return "allowed";
-  if ((ADMIN_ONLY_PATHS as readonly string[]).includes(path)) return "forbidden";
-  // Unknown dashboard subpaths fall through to the router's not-found
-  // handling instead of pretending to be a permission problem.
-  return "allowed";
+  if (
+    (ADMIN_ONLY_PATHS as readonly string[]).some(
+      (adminPath) => path === adminPath || path.startsWith(`${adminPath}/`),
+    )
+  )
+    return "forbidden";
+  // Default-deny every other dashboard subpath for staff/viewer. An
+  // unknown or nested direct link must get the explicit forbidden page,
+  // never a blank outlet that looks like an empty permitted screen.
+  return path === "/admin" || path.startsWith("/admin/") ? "forbidden" : "allowed";
 }
 
 export function canSeeAdminNavItem(pathname: string, roles: readonly ApiRole[]): boolean {

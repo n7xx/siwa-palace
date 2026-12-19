@@ -118,7 +118,8 @@ export const dict: Record<string, string> = {
   "bk.manage.title": "Управление бронированием",
   "bk.manage.lookup":
     "Введите номер брони с e-mail, указанным при бронировании, или с последними 4 цифрами телефона бронирования. Ссылка в письме с подтверждением открывает её сразу.",
-  "bk.manage.short": "Вам понадобятся номер бронирования и e-mail.",
+  "bk.manage.lookupShort": "Понадобятся номер брони и e-mail.",
+  "bk.manage.paymentDetails": "Детали оплаты",
   "bk.manage.reference": "Номер (напр. SP-ABC123)",
   "bk.manage.email": "Почта при бронировании",
   "bk.manage.find": "Найти бронь",

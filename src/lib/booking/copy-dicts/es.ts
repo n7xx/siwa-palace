@@ -118,7 +118,8 @@ export const dict: Record<string, string> = {
   "bk.manage.title": "Gestiona tu reserva",
   "bk.manage.lookup":
     "Introduce tu referencia con el correo usado en la reserva o con los últimos 4 dígitos de tu teléfono de reserva. El enlace de tu correo de confirmación la abre directamente.",
-  "bk.manage.short": "Necesitarás tu referencia de reserva y tu correo.",
+  "bk.manage.lookupShort": "Necesitarás tu referencia y tu correo de reserva.",
+  "bk.manage.paymentDetails": "Detalles del pago",
   "bk.manage.reference": "Referencia (ej. SP-ABC123)",
   "bk.manage.email": "Correo usado en la reserva",
   "bk.manage.find": "Buscar reserva",
