@@ -337,11 +337,11 @@ function AdminShell({
   const gateLoading = (needsBooking && !booking.ready) || (needsStore && !store.ready);
   const gateError = Boolean(
     (needsBooking && booking.error && !booking.loaded) ||
-      (needsStore && store.error && !store.loaded),
+    (needsStore && store.error && !store.loaded),
   );
   const staleError = Boolean(
     (needsBooking && booking.error && booking.loaded) ||
-      (needsStore && store.error && store.loaded),
+    (needsStore && store.error && store.loaded),
   );
   // The exact failure behind the gate/banner, so its message names the
   // cause (permission, conflict, connection) instead of one generic line.
