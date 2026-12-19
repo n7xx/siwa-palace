@@ -1,4 +1,8 @@
-import { getCountryCallingCode, isSupportedCountry } from "libphonenumber-js/min";
+import {
+  getCountryCallingCode,
+  isSupportedCountry,
+  isValidPhoneNumber,
+} from "libphonenumber-js/min";
 
 export function dialCode(country: string): string {
   return country && isSupportedCountry(country) ? `+${getCountryCallingCode(country)}` : "";
@@ -35,4 +39,25 @@ export function joinPhone(country: string, local: string): string {
   if (!number) return "";
   const code = dialCode(country);
   return code ? `${code} ${number}` : number;
+}
+
+/**
+ * Checkout phone validation. Empty stays allowed because phone is optional,
+ * but a supplied number must be a real dialable number. In particular the
+ * dial-code picker must not turn a short local fragment such as "123" into
+ * an apparently long "+20 123" value that passes a length-only check.
+ */
+export function isValidPhone(value: string): boolean {
+  const text = value.trim();
+  if (!text) return true;
+  if (!/^[+()\-.\s\d]+$/.test(text)) return false;
+  if (text.startsWith("+")) {
+    try {
+      return isValidPhoneNumber(text);
+    } catch {
+      return false;
+    }
+  }
+  const digits = text.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
 }

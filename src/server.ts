@@ -2,7 +2,11 @@ import "./lib/error-capture";
 
 import { handleApiProxy, isApiProxyRequest } from "./lib/api/proxy.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { normalizeRawNotFoundResponse, renderErrorPage } from "./lib/error-page";
+import {
+  normalizeRawNotFoundResponse,
+  recoverKnownAdminDeepLink,
+  renderErrorPage,
+} from "./lib/error-page";
 import { compressHtmlResponse } from "./lib/html-compression.server";
 import {
   applySecurityHeaders,
@@ -112,8 +116,11 @@ export default {
       const response = await handler.fetch(request, env, ctx);
       // Direct entry to /auth and /account is served by the router; an
       // unknown path must still show the styled 404, never raw text.
+      const recovered = await recoverKnownAdminDeepLink(response, request, (shellRequest) =>
+        handler.fetch(shellRequest, env, ctx),
+      );
       const normalized = await normalizeRawNotFoundResponse(
-        await normalizeCatastrophicSsrResponse(response),
+        await normalizeCatastrophicSsrResponse(recovered),
         request,
       );
       return compressHtmlResponse(request, applySecurityHeaders(normalized, request));

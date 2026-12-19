@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPhone } from "@/lib/phone";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -15,11 +16,7 @@ export const reservationRequestSchema = z.object({
   guest: z.object({
     name: z.string().trim().min(1).max(120),
     email: z.string().trim().toLowerCase().email().max(254),
-    phone: z
-      .string()
-      .trim()
-      .max(30)
-      .regex(/^[+()\-.\s\d]*$/),
+    phone: z.string().trim().max(30).refine(isValidPhone, "Enter a valid phone number."),
     country: z.string().trim().max(80),
     arrivalTime: z
       .string()

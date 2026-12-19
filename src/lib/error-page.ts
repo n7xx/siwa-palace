@@ -59,3 +59,56 @@ export async function normalizeRawNotFoundResponse(
     headers,
   });
 }
+
+const KNOWN_ADMIN_PATHS = new Set([
+  "/admin",
+  "/admin/audit",
+  "/admin/deposits",
+  "/admin/emails",
+  "/admin/gallery",
+  "/admin/integrations",
+  "/admin/inventory",
+  "/admin/messages",
+  "/admin/payments",
+  "/admin/rates",
+  "/admin/reservations",
+  "/admin/rooms",
+  "/admin/settings",
+  "/admin/support",
+  "/admin/users",
+]);
+
+export function isKnownAdminPath(pathname: string): boolean {
+  return KNOWN_ADMIN_PATHS.has(pathname.replace(/\/$/, "") || "/admin");
+}
+
+/**
+ * Direct entry or reload on a known dashboard page must never strand an
+ * admin on a 404 just because the SSR handler missed the client-only
+ * authenticated subtree. The dashboard shell is served from /admin and the
+ * client router renders the original URL. Unknown admin paths and API
+ * responses are deliberately untouched, so true 404s stay 404s.
+ */
+export async function recoverKnownAdminDeepLink(
+  response: Response,
+  request: Request,
+  fetchShell: (request: Request) => Promise<Response> | Response,
+): Promise<Response> {
+  if (response.status !== 404) return response;
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return response;
+  }
+  if (!isKnownAdminPath(url.pathname)) return response;
+  const shellUrl = new URL("/admin", url.origin);
+  const shell = await fetchShell(
+    new Request(shellUrl, {
+      method: request.method,
+      headers: request.headers,
+    }),
+  );
+  return shell.status === 404 ? response : shell;
+}
