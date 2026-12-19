@@ -526,6 +526,10 @@ function BookPage() {
               )}
             </div>
 
+            <p className="mt-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+              {bc("common.money.devNote")}
+            </p>
+
             {!ready ? (
               <div className="mt-6 space-y-5" aria-hidden>
                 <div className="h-[26rem] animate-pulse rounded-lg border border-border bg-card sm:h-80" />
@@ -682,9 +686,6 @@ function BookPage() {
                 })}
               </ul>
             )}
-            <p className="mt-6 max-w-3xl border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-              {bc("common.money.devNote")}
-            </p>
           </div>
         )}
       </section>
