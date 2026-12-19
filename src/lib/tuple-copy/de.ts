@@ -166,7 +166,7 @@ export const siteData = {
   "footer.preferences": "Ihre Einstellungen",
   "room.photoNote":
     "Zimmerfotos werden noch vom Eigentümer hochgeladen. Bis dahin werden Platzhalterbilder gezeigt, die die Zimmer nicht darstellen.",
-  "room.photoBadge": "Platzhalter · Eigentümerfotos folgen",
+  "room.photoBadge": "Beispielfoto",
   "room.refAlt1":
     "Vorübergehendes Illustrationsfoto: ein Doppelbett mit warmem Licht am Bett, nicht Siwa Palace",
   "room.refAlt2":
@@ -308,8 +308,7 @@ export const siteData = {
   "prac.packBody":
     "Sonnenschutz, bequeme Schuhe, Badesachen für Quellen und Salzseen sowie Bargeld — Kartenzahlung ist begrenzt.",
   "stay.title": "Zimmer",
-  "stay.lead":
-    "Zimmer, Preise und Verfügbarkeit unten sind die aktuell im Buchungssystem veröffentlichten Optionen. Ihre Reservierungsdetails zeigen die geltenden Bedingungen.",
+  "stay.lead": "Zimmer, Preise und Verfügbarkeit des Hotels.",
   "stay.roomsTitle": "Zimmer",
   "stay.howTitle": "So funktioniert die Buchung",
   "stay.how1": "Wählen Sie Daten, Gästezahl und Zimmerwunsch.",

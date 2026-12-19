@@ -164,7 +164,7 @@ export const siteData = {
   "footer.backTop": "Back to top",
   "footer.preferences": "Your preferences",
   "room.photoNote": "Illustrative photo, not Siwa Palace.",
-  "room.photoBadge": "Placeholder · awaiting owner photos",
+  "room.photoBadge": "Illustrative photo",
   "room.refAlt1":
     "Temporary illustrative photo of a double bed with warm bedside lighting, not Siwa Palace",
   "room.refAlt2": "Temporary illustrative photo of a bed and warm bedside lamp, not Siwa Palace",
@@ -301,7 +301,7 @@ export const siteData = {
   "prac.packBody":
     "Sun protection, comfortable shoes for sand and earthen paths, swimwear for springs and salt lakes, and some cash — card acceptance in the oasis is limited.",
   "stay.title": "Rooms",
-  "stay.lead": "Rooms, prices and availability currently published by the hotel.",
+  "stay.lead": "Rooms, prices and availability from the hotel.",
   "stay.roomsTitle": "Rooms",
   "stay.howTitle": "How booking works",
   "stay.how1": "Choose your dates, number of guests and any room preference.",
