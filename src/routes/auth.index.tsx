@@ -8,7 +8,7 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { GuestPropertyBackdrop } from "@/components/GuestPropertyBackdrop";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/site-copy";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 interface AuthSearch {
   next?: string;
@@ -24,8 +24,7 @@ export const Route = createFileRoute("/auth/")({
       { title: "Guest sign-in — Siwa Palace" },
       {
         name: "description",
-        content:
-          "Sign in or create your private Siwa Palace guest account with Google, Apple or email.",
+        content: "Sign in or create your private Siwa Palace guest account with Google or email.",
       },
       { property: "og:title", content: "Guest sign-in — Siwa Palace" },
       { property: "og:description", content: "Your Siwa Palace guest account and saved details." },
@@ -61,7 +60,7 @@ function AuthPage() {
       <section className="guest-auth-scene relative isolate overflow-hidden bg-ink">
         <GuestPropertyBackdrop />
         <div className="relative mx-auto flex max-w-7xl flex-col items-center px-5 py-6 lg:min-h-[calc(100svh-var(--site-header-height,0px))] lg:px-10 lg:py-10">
-          <div className="mb-6 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-4 text-ink-foreground">
+          <div className="mb-6 flex w-full items-center text-ink-foreground">
             <Button
               asChild
               variant="ghost"
@@ -72,26 +71,9 @@ function AuthPage() {
                 {c("nav.home")}
               </Link>
             </Button>
-            <span className="hidden min-w-0 items-center justify-self-end gap-2 text-end text-xs leading-relaxed text-ink-foreground/90 sm:flex lg:hidden">
-              <MapPin className="size-4 shrink-0" aria-hidden />
-              {c("hero.eyebrow")}
-            </span>
           </div>
-          <div className="grid w-full flex-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_480px] xl:gap-20">
-            <div className="hidden max-w-xl text-ink-foreground lg:block">
-              <span className="inline-flex items-center gap-2 rounded-full border border-ink-foreground/25 bg-ink/30 px-4 py-2 text-xs font-medium tracking-wide backdrop-blur-md">
-                <MapPin className="size-4 shrink-0" aria-hidden />
-                {c("hero.eyebrow")}
-              </span>
-              <h2 className="mt-6 font-display text-5xl leading-[1.05] xl:text-6xl">
-                {c("hero.title")}
-              </h2>
-              <div className="mt-6 h-px w-24 bg-accent" />
-              <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-foreground/85 xl:text-lg">
-                {c("hero.lead")}
-              </p>
-            </div>
-            <div className="guest-auth-panel mx-auto w-full max-w-[480px] rounded-2xl border border-border/70 bg-card/95 px-6 py-7 text-card-foreground shadow-2xl backdrop-blur-xl sm:px-9 lg:mx-0 lg:py-9">
+          <div className="flex w-full flex-1 items-center justify-center">
+            <div className="guest-auth-panel mx-auto w-full max-w-[480px] rounded-2xl border border-border/70 bg-card/95 px-6 py-7 text-card-foreground shadow-2xl backdrop-blur-xl sm:px-9 lg:py-9">
               <div className="mb-5 flex justify-center">
                 <BrandLogo className="h-14 w-14" />
               </div>

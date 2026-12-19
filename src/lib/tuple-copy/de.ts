@@ -314,7 +314,8 @@ export const siteData = {
   "stay.sleeps": "Für",
   "stay.from": "Ab",
   "stay.perNight": "pro Nacht",
-  "stay.rateNote": "Alle Preise und Zahlungen nur in USD.",
+  "stay.rateNote":
+    "Alle Preise und Zahlungen nur in USD. Auf dieser Website wird keine Karte belastet; wenn eine Vorauszahlung erforderlich ist, sendet das Hotel einen Tab-Zahlungslink. Der gewählte Tarif zeigt, was vor der Ankunft fällig ist und was gegebenenfalls im Hotel zu zahlen bleibt.",
   "stay.request": "Dieses Zimmer anfragen",
   "stay.details": "Zimmer ansehen",
   "stay.amenities": "Im Zimmer",
