@@ -1098,157 +1098,182 @@ function UsersPage() {
       <section className="mt-8">
         <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          {team.map((profile) => {
-            const displayName = profile.fullName || profile.name || profile.email;
-            const initials = displayName
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((part) => part[0]?.toUpperCase())
-              .join("");
-            const canEdit = role.isAdmin;
-            return (
-              <article key={profile.id} className="rounded-lg border border-border bg-card p-5">
-                <div className="flex items-start gap-4">
-                  {profile.avatarDisplayUrl ? (
-                    <img
-                      src={profile.avatarDisplayUrl}
-                      alt={displayName}
-                      className="h-16 w-16 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden
-                      className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-secondary text-lg font-semibold"
-                    >
-                      {initials || "SP"}
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-semibold">{displayName}</h3>
-                    <p className="truncate text-sm text-muted-foreground" dir="ltr">
-                      {profile.username ? `@${profile.username}` : profile.email}
-                    </p>
-                    <p className="mt-1 text-sm">
-                      {[profile.jobTitle, profile.department].filter(Boolean).join(" · ") || "—"}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {profile.roles.map((profileRole) => (
-                        <span
-                          key={profileRole}
-                          className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
-                        >
-                          {dc(profileRole)}
-                          {role.isAdmin && (
-                            <button
-                              type="button"
-                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${profile.email}`}
-                              disabled={busy}
-                              className="text-destructive"
-                              onClick={() =>
-                                setPendingRevoke({ userId: profile.id, role: profileRole })
-                              }
-                            >
-                              <Trash2 size={12} />
-                            </button>
+        <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full min-w-[980px] border-collapse text-sm">
+            <caption className="sr-only">{dc("teamProfiles")}</caption>
+            <thead className="bg-muted/50 text-start">
+              <tr>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  {dc("fullName")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  {dc("saveFieldEmail")} / {dc("username")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  {dc("role")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  {dc("phone")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  {dc("country")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                  <span className="sr-only">{dc("editProfile")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {team.map((profile) => {
+                const displayName = profile.fullName || profile.name || profile.email;
+                const initials = displayName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0]?.toUpperCase())
+                  .join("");
+                const canEdit = role.isAdmin;
+                return (
+                  <tr key={profile.id} className="align-top">
+                    <th scope="row" className="px-4 py-4 text-start font-normal">
+                      <div className="flex items-start gap-3">
+                        {profile.avatarDisplayUrl ? (
+                          <img
+                            src={profile.avatarDisplayUrl}
+                            alt={displayName}
+                            className="h-12 w-12 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden
+                            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary font-semibold"
+                          >
+                            {initials || "SP"}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-semibold">{displayName}</p>
+                          <p className="mt-1 text-muted-foreground">
+                            {[profile.jobTitle, profile.department].filter(Boolean).join(" · ") ||
+                              "—"}
+                          </p>
+                          {profile.bio && (
+                            <p className="mt-2 max-w-sm whitespace-pre-wrap text-muted-foreground">
+                              {profile.bio}
+                            </p>
                           )}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <dl className="mt-4 grid gap-2 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">{dc("phone")}</dt>
-                    <dd dir="ltr">{profile.phone || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">{dc("country")}</dt>
-                    <dd>{profile.country || "—"}</dd>
-                  </div>
-                  {profile.bio && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{dc("bio")}</dt>
-                      <dd className="whitespace-pre-wrap">{profile.bio}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt className="text-xs text-muted-foreground">{dc("permissions")}</dt>
-                    <dd>
-                      {profile.roles.includes("admin")
-                        ? dc("adminPermissions")
-                        : profile.roles.includes("staff")
-                          ? dc("staffPermissions")
-                          : dc("viewerPermissions")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">{dc("signInMethods")}</dt>
-                    <dd>
-                      {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
-                      {profile.credentialKind === "username"
-                        ? dc("usernameLogin")
-                        : profile.emailVerified
-                          ? dc("emailVerified")
-                          : dc("emailNotVerified")}
-                      {profile.mustChangePassword ? ` · ${dc("mustChangePasswordPending")}` : ""}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {canEdit && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => openProfileEditor(profile)}
-                    >
-                      <Pencil /> {dc("editProfile")}
-                    </Button>
-                  )}
-                  {role.isAdmin && profile.credentialKind && profile.id !== role.userId && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        setPendingReset({
-                          userId: profile.id,
-                          identifier: profile.username ?? profile.email,
-                        });
-                        setResetPassword("");
-                        setGoogleGrant("");
-                      }}
-                    >
-                      {dc("resetPassword")}
-                    </Button>
-                  )}
-                  {role.isAdmin && profile.id !== role.userId && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="text-destructive"
-                      disabled={busy}
-                      onClick={() => {
-                        setPendingDelete({
-                          userId: profile.id,
-                          email: profile.username ?? profile.email,
-                        });
-                        setDeleteConfirm("");
-                        setGoogleGrant("");
-                      }}
-                    >
-                      {dc("deleteUser")}
-                    </Button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 py-4">
+                      <p className="break-all" dir="ltr">
+                        {profile.username ? `@${profile.username}` : profile.email || "—"}
+                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {dc("signInMethods")}:{" "}
+                        {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
+                        {profile.credentialKind === "username"
+                          ? dc("usernameLogin")
+                          : profile.emailVerified
+                            ? dc("emailVerified")
+                            : dc("emailNotVerified")}
+                        {profile.mustChangePassword ? ` · ${dc("mustChangePasswordPending")}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        {profile.roles.map((profileRole) => (
+                          <span
+                            key={profileRole}
+                            className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
+                          >
+                            {dc(profileRole)}
+                            {role.isAdmin && (
+                              <button
+                                type="button"
+                                aria-label={`${dc("revoke")} ${dc(profileRole)}: ${profile.username ?? profile.email}`}
+                                disabled={busy}
+                                className="text-destructive"
+                                onClick={() =>
+                                  setPendingRevoke({ userId: profile.id, role: profileRole })
+                                }
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {dc("permissions")}:{" "}
+                        {profile.roles.includes("admin")
+                          ? dc("adminPermissions")
+                          : profile.roles.includes("staff")
+                            ? dc("staffPermissions")
+                            : dc("viewerPermissions")}
+                      </p>
+                    </td>
+                    <td className="px-4 py-4" dir="ltr">
+                      {profile.phone || "—"}
+                    </td>
+                    <td className="px-4 py-4">{profile.country || "—"}</td>
+                    <td className="px-4 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => openProfileEditor(profile)}
+                          >
+                            <Pencil /> {dc("editProfile")}
+                          </Button>
+                        )}
+                        {role.isAdmin && profile.credentialKind && profile.id !== role.userId && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setPendingReset({
+                                userId: profile.id,
+                                identifier: profile.username ?? profile.email,
+                              });
+                              setResetPassword("");
+                              setGoogleGrant("");
+                            }}
+                          >
+                            {dc("resetPassword")}
+                          </Button>
+                        )}
+                        {role.isAdmin && profile.id !== role.userId && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="text-destructive"
+                            disabled={busy}
+                            onClick={() => {
+                              setPendingDelete({
+                                userId: profile.id,
+                                email: profile.username ?? profile.email,
+                              });
+                              setDeleteConfirm("");
+                              setGoogleGrant("");
+                            }}
+                          >
+                            {dc("deleteUser")}
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
         {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
       </section>
