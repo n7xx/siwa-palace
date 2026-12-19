@@ -1237,7 +1237,7 @@ function ReservationDetail({
           <p
             className={`mt-1.5 font-semibold tabular-nums ${financial.balanceMinor > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
           >
-            {price(financial.balanceMinor)}
+            {res.status === "cancelled" ? "—" : price(financial.balanceMinor)}
           </p>
         </div>
       </section>
