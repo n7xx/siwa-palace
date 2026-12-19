@@ -845,6 +845,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Les prix et paiements sont uniquement en USD.",
   saveErrorTimeInvalid: "saisissez une heure valide.",
   saveErrorHoldRange: "saisissez une durée de blocage de 1 à 1440 minutes.",
+  saveErrorOfflinePendingHoldRange: "saisissez un blocage hors ligne de 1 à 168 heures.",
   saveErrorMoneyNegative: "saisissez un montant de zéro ou plus.",
   saveErrorCategoryNameRequired:
     "saisissez le nom du type de chambre en anglais avant d’enregistrer. Les autres langues peuvent être traduites à partir de celui-ci.",
@@ -949,6 +950,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Pourcentage de taxe",
   saveFieldServiceFee: "Frais de service",
   saveFieldHoldMinutes: "Minutes de blocage",
+  saveFieldOfflinePendingHoldHours: "Heures de blocage hors ligne en attente",
   saveFieldContactEmail: "E-mail de contact",
   saveFieldContactPhone: "Téléphone de contact",
   saveFieldCheckInTime: "Heure d’arrivée",
@@ -1271,10 +1273,18 @@ export const opsData = {
   payDeposit: "Acompte payé",
   payFull: "Payé en totalité",
   confirmBlockedBalance:
-    "La confirmation ne s’ouvre que lorsque le solde est nul. Reste dû : {amount}.",
+    "Cette politique de paiement exige un solde nul avant confirmation. Reste dû : {amount}.",
   confirmedBalanceWarning:
     "Réservation confirmée existante avec un solde dû : {amount}. Elle n’a pas été modifiée automatiquement ; encaissez le solde ou vérifiez-la.",
   confirmedBalanceReview: "Confirmée avec solde",
+  confirmPayAtPropertyBalance:
+    "Paiement sur place : cette réservation hors ligne peut être confirmée avec {amount} encore dû sur place.",
+  offlineHoldHint:
+    "Les réservations hors ligne en attente bloquent la chambre {hours} heures. Sans confirmation, elles sont annulées automatiquement et la chambre est libérée.",
+  offlineHoldUntil:
+    "Blocage temporaire jusqu’à {time}. Sans confirmation d’ici là, annulation automatique et chambre libérée.",
+  offlineHoldEnded:
+    "Le blocage temporaire s’est terminé à {time}. Annulation automatique à venir ; ne confirmez maintenant que si le client le souhaite encore.",
   noStatusChange: "Aucun changement de statut disponible",
   payCustom: "Montant personnalisé",
   amountReceived: "Montant reçu (USD)",

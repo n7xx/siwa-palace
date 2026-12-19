@@ -13,7 +13,11 @@ import {
   requireDashboardRead,
   requireStaff,
 } from "../identity.js";
-import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
+import {
+  RESERVATION_TRANSITIONS,
+  confirmWithBalanceAllowed,
+  enqueueReservationEmails,
+} from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
 import { fieldDetail, isUuid } from "../validation.js";
@@ -1011,10 +1015,19 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("ROLLBACK");
         return deny(reply, 409, "invalid_status_transition");
       }
-      // Absolute confirmation gate, every channel and rate plan: settled
-      // net must cover the full total, so the balance is zero. This also
-      // refuses re-setting confirmed on a legacy confirmed row that still
-      // has a balance, without altering that existing row.
+      // Confirmation gate: settled net must cover the full total, so the
+      // balance is zero, except an offline (staff) reservation whose own
+      // frozen policy is pay-at-property, which may confirm with the
+      // balance due at the property (Instinct #76). Deposit, full-prepay
+      // and website reservations keep the zero-balance rule. This also
+      // refuses re-setting confirmed on a legacy confirmed row outside
+      // that exception, without altering that existing row.
+      const paymentPolicy =
+        row.rate_plan_snapshot && typeof row.rate_plan_snapshot === "object"
+          ? (row.rate_plan_snapshot as { payment?: unknown }).payment
+          : undefined;
+      let confirmedWithOutstandingBalance = false;
+      let outstandingMinor = 0;
       if (next === "confirmed") {
         const dueMinor = confirmationDueMinor(row.price);
         if (dueMinor === null) {
@@ -1022,7 +1035,15 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           return deny(reply, 409, "reservation_price_invalid");
         }
         const totals = await ledgerTotals(client, id);
-        if (totals.netBase < dueMinor) {
+        outstandingMinor = Math.max(0, dueMinor - totals.netBase);
+        confirmedWithOutstandingBalance = outstandingMinor > 0;
+        if (
+          confirmedWithOutstandingBalance &&
+          !confirmWithBalanceAllowed(
+            row.source,
+            typeof paymentPolicy === "string" ? paymentPolicy : null,
+          )
+        ) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "payment_required_before_confirmation");
         }
@@ -1073,7 +1094,17 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           WHERE id = $1 RETURNING payment_due_at`,
         [id, next, String(paymentDueHours)],
       );
-      await audit(client, identity.userId, "reservation.status_changed", id, { from, to: next });
+      await audit(client, identity.userId, "reservation.status_changed", id, {
+        from,
+        to: next,
+        ...(next === "confirmed"
+          ? {
+              paymentPolicy: typeof paymentPolicy === "string" ? paymentPolicy : null,
+              confirmedWithOutstandingBalance,
+              outstandingMinor,
+            }
+          : {}),
+      });
       // Guest notification intents, mirroring the old email trigger: a
       // pending request turned down by staff is a rejection, any other
       // staff cancellation is a cancellation.

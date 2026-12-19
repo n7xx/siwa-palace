@@ -1087,6 +1087,7 @@ const bookingSettingsSchema = z
     taxPercent: z.number().min(0).max(100).optional(),
     serviceFeeMinor: z.number().int().min(0).max(1_000_000_000_000).optional(),
     holdMinutes: z.number().int().min(1).max(1440).optional(),
+    offlinePendingHoldHours: z.number().int().min(1).max(168).optional(),
     contactEmail: z.string().trim().max(254).optional(),
     contactPhone: shortText(40).optional(),
     checkInTime: z
@@ -1144,6 +1145,7 @@ const SETTINGS: Array<{
       taxPercent: "tax_percent",
       serviceFeeMinor: "service_fee_minor",
       holdMinutes: "hold_minutes",
+      offlinePendingHoldHours: "offline_pending_hold_hours",
       contactEmail: "contact_email",
       contactPhone: "contact_phone",
       checkInTime: "check_in_time",

@@ -230,6 +230,8 @@ export async function fetchApiStaffBookingData(
           taxPercent: num(settings, "tax_percent"),
           serviceFeeMinor: num(settings, "service_fee_minor"),
           holdMinutes: num(settings, "hold_minutes") || base.settings.holdMinutes,
+          offlinePendingHoldHours:
+            num(settings, "offline_pending_hold_hours") || base.settings.offlinePendingHoldHours,
           checkInTime: str(settings, "check_in_time") || base.settings.checkInTime,
           checkOutTime: str(settings, "check_out_time") || base.settings.checkOutTime,
           contactEmail: str(settings, "contact_email"),
@@ -455,6 +457,7 @@ export async function persistApiBookingDiff(
       taxPercent: after.settings.taxPercent,
       serviceFeeMinor: after.settings.serviceFeeMinor,
       holdMinutes: after.settings.holdMinutes,
+      offlinePendingHoldHours: after.settings.offlinePendingHoldHours,
       contactEmail: after.settings.contactEmail,
       contactPhone: after.settings.contactPhone,
       checkInTime: after.settings.checkInTime,

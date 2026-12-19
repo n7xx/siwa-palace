@@ -250,6 +250,7 @@ export const dict: Record<string, string> = {
   "adm.rates.tax": "الضريبة %",
   "adm.rates.fee": "رسوم الخدمة (دولار أمريكي)",
   "adm.rates.hold": "مدة الحجز المؤقت (دقائق)",
+  "adm.rates.offlineHold": "مدة الحجز الأوفلاين المؤقت (ساعات)",
   "adm.rates.saved": "تم حفظ الإعدادات.",
   "adm.pay.title": "المدفوعات",
   "adm.pay.empty": "لا توجد معاملات مالية",

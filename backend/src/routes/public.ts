@@ -145,7 +145,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     );
     const settings = await ctx.pool.query(
       `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
-              hold_minutes, check_in_time, check_out_time, contact_email, contact_phone
+              hold_minutes, offline_pending_hold_hours,
+              check_in_time, check_out_time, contact_email, contact_phone
          FROM booking_settings WHERE id = true`,
     );
     // Test-marked inventory is filtered here, on the server, so a

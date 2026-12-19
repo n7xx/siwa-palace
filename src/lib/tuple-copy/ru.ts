@@ -828,6 +828,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "Цены и платежи только в USD.",
   saveErrorTimeInvalid: "введите допустимое время.",
   saveErrorHoldRange: "введите время удержания от 1 до 1440 минут.",
+  saveErrorOfflinePendingHoldRange: "введите офлайн-бронь от 1 до 168 часов.",
   saveErrorMoneyNegative: "введите сумму ноль или выше.",
   saveErrorCategoryNameRequired:
     "введите название типа номера по-английски перед сохранением. Другие языки можно перевести с него.",
@@ -930,6 +931,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "Процент налога",
   saveFieldServiceFee: "Сервисный сбор",
   saveFieldHoldMinutes: "Минуты удержания",
+  saveFieldOfflinePendingHoldHours: "Часы офлайн-брони в ожидании",
   saveFieldContactEmail: "Контактный e-mail",
   saveFieldContactPhone: "Контактный телефон",
   saveFieldCheckInTime: "Время заезда",
@@ -1246,10 +1248,19 @@ export const opsData = {
   payUnpaid: "Пока ничего",
   payDeposit: "Депозит оплачен",
   payFull: "Оплачено полностью",
-  confirmBlockedBalance: "Подтверждение доступно только при нулевом остатке. Осталось: {amount}.",
+  confirmBlockedBalance:
+    "Эта политика оплаты требует нулевого остатка перед подтверждением. Осталось: {amount}.",
   confirmedBalanceWarning:
     "Существующее подтверждённое бронирование с остатком: {amount}. Оно не было изменено автоматически; получите остаток или проверьте его.",
   confirmedBalanceReview: "Подтверждено с остатком",
+  confirmPayAtPropertyBalance:
+    "Оплата на месте: это офлайн-бронирование можно подтвердить с остатком {amount} к оплате на месте.",
+  offlineHoldHint:
+    "Офлайн-бронирования в ожидании держат номер {hours} часов. Без подтверждения они отменяются автоматически, а номер освобождается.",
+  offlineHoldUntil:
+    "Временная бронь до {time}. Без подтверждения к этому времени она отменится автоматически, а номер освободится.",
+  offlineHoldEnded:
+    "Временная бронь закончилась в {time}. Она отменится автоматически; подтверждайте сейчас, только если гость всё ещё хочет её.",
   noStatusChange: "Изменение статуса недоступно",
   payCustom: "Своя сумма",
   amountReceived: "Полученная сумма (USD)",

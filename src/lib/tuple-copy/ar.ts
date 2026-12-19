@@ -798,6 +798,7 @@ export const dashboardData = {
   saveErrorRateInvalid: "الأسعار والمدفوعات بالدولار الأمريكي فقط.",
   saveErrorTimeInvalid: "اكتب وقت صحيح.",
   saveErrorHoldRange: "اكتب مدة حجز مؤقت من 1 إلى 1440 دقيقة.",
+  saveErrorOfflinePendingHoldRange: "اكتب مدة حجز أوفلاين مؤقت من 1 إلى 168 ساعة.",
   saveErrorMoneyNegative: "اكتب مبلغ صفر أو أكبر.",
   saveErrorCategoryNameRequired:
     "اكتب اسم نوع الغرفة بالإنجليزية قبل الحفظ. باقي اللغات ممكن تترجم منه.",
@@ -885,6 +886,7 @@ export const dashboardData = {
   saveFieldTaxPercent: "نسبة الضريبة",
   saveFieldServiceFee: "رسوم الخدمة",
   saveFieldHoldMinutes: "مدة الحجز المؤقت بالدقائق",
+  saveFieldOfflinePendingHoldHours: "مدة الحجز الأوفلاين المؤقت بالساعات",
   saveFieldContactEmail: "بريد التواصل",
   saveFieldContactPhone: "هاتف التواصل",
   saveFieldCheckInTime: "وقت تسجيل الوصول",
@@ -1181,10 +1183,18 @@ export const opsData = {
   payUnpaid: "لسه ما دفعش",
   payDeposit: "دفع العربون",
   payFull: "دفع كله",
-  confirmBlockedBalance: "التأكيد هيفتح بس لما الباقي يبقى صفر. لسه مستحق: {amount}.",
+  confirmBlockedBalance: "سياسة الدفع دي لازم الباقي يبقى صفر قبل التأكيد. لسه مستحق: {amount}.",
   confirmedBalanceWarning:
     "حجز مؤكد موجود ولسه عليه باقي: {amount}. ما اتغيرش تلقائيا؛ حصّل الباقي أو راجعه.",
   confirmedBalanceReview: "مؤكد وعليه باقي",
+  confirmPayAtPropertyBalance:
+    "سياسة الدفع عند الوصول: الحجز الأوفلاين ده يقدر يتأكد ولسه عليه {amount} يتدفع عند الوصول.",
+  offlineHoldHint:
+    "الحجز الأوفلاين قيد الانتظار بيحجز الغرفة لمدة {hours} ساعة. لو ما اتأكدش قبل ما المدة تخلص، هيتلغي تلقائيا والغرفة هتتحرر.",
+  offlineHoldUntil:
+    "محجوز مؤقتا لحد {time}. لو ما اتأكدش قبل المعاد ده، هيتلغي تلقائيا والغرفة هتتحرر.",
+  offlineHoldEnded:
+    "الحجز المؤقت خلص في {time}. هيتلغي تلقائيا والغرفة هتتحرر؛ أكده دلوقتي بس لو الضيف لسه عايزه.",
   noStatusChange: "مفيش تغيير حالة متاح",
   payCustom: "مبلغ مخصص",
   amountReceived: "المبلغ المستلم (USD)",

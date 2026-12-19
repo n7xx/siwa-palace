@@ -27,13 +27,14 @@ describe("Instinct admin reservations batch", () => {
         .filter((r) => r.status !== "cancelled")
         .reduce((sum, r) => sum + reservationFinance(data, r).balanceMinor, 0),
     );
-    // A live unpaid booking still owes its balance, and confirmation
-    // stays blocked until that balance is zero.
+    // A live unpaid booking still owes its balance; confirmation is
+    // blocked by that balance unless the frozen policy is
+    // pay-at-property for a staff booking (Instinct #76).
     const pending = data.reservations.find((r) => r.status === "pending");
     if (!pending) throw new Error("missing pending fixture");
     expect(reservationFinance(data, pending).balanceMinor).toBeGreaterThan(0);
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain('const blocked = to === "confirmed" && confirmBlocked');
     expect(page).toContain('res.status === "cancelled" ? "—" : price(financial.balanceMinor)');
     // Guest-facing payment state must not surface a cancelled balance.
     const guestState = reservationPaymentState(data, cancelled);

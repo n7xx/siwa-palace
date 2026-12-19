@@ -214,6 +214,8 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
       taxPercent: num(bookingSettings, "tax_percent"),
       serviceFeeMinor: num(bookingSettings, "service_fee_minor"),
       holdMinutes: num(bookingSettings, "hold_minutes") || base.settings.holdMinutes,
+      offlinePendingHoldHours:
+        num(bookingSettings, "offline_pending_hold_hours") || base.settings.offlinePendingHoldHours,
       checkInTime: str(bookingSettings, "check_in_time") || base.settings.checkInTime,
       checkOutTime: str(bookingSettings, "check_out_time") || base.settings.checkOutTime,
       contactEmail: str(bookingSettings, "contact_email"),

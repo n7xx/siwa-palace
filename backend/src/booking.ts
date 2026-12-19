@@ -81,6 +81,41 @@ export const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
 
 export type PaymentChoice = "deposit" | "full";
 
+/**
+ * Instinct #76: an offline (staff-created) reservation may be confirmed
+ * with a balance still due only when its own frozen payment policy is
+ * pay-at-property. Deposit and full-prepay policies, and every website
+ * reservation, still require a zero balance before confirmation. The
+ * policy is read from the reservation snapshot, never from the live rate
+ * plan, so editing a plan cannot retroactively open confirmation.
+ */
+export function confirmWithBalanceAllowed(
+  source: string | null | undefined,
+  paymentPolicy: string | null | undefined,
+): boolean {
+  return source === "staff" && paymentPolicy === "pay_at_property";
+}
+
+/**
+ * Instinct #98: how long an offline reservation may stay pending before
+ * it expires and frees its room. Configurable in booking settings
+ * (Rates & policies), bounded like the awaiting-payment deadline. The
+ * 24-hour default matches that existing deadline; the checkout
+ * hold_minutes setting is a separate short policy and is not reused.
+ */
+export const DEFAULT_OFFLINE_PENDING_HOLD_HOURS = 24;
+export const OFFLINE_PENDING_HOLD_HOURS_MIN = 1;
+export const OFFLINE_PENDING_HOLD_HOURS_MAX = 168;
+
+export function offlinePendingHoldHours(value: unknown): number {
+  const hours = Number(value);
+  return Number.isInteger(hours) &&
+    hours >= OFFLINE_PENDING_HOLD_HOURS_MIN &&
+    hours <= OFFLINE_PENDING_HOLD_HOURS_MAX
+    ? hours
+    : DEFAULT_OFFLINE_PENDING_HOLD_HOURS;
+}
+
 export interface StayInput {
   categoryId: string;
   ratePlanId: string;
@@ -206,6 +241,7 @@ export interface BookingSettingsRow {
   tax_percent: string;
   service_fee_minor: string;
   hold_minutes: number;
+  offline_pending_hold_hours?: number;
   check_in_time: string;
   check_out_time: string;
   contact_email: string;
@@ -467,6 +503,7 @@ export async function quoteStay(
   }
   const settings = await db.query<BookingSettingsRow>(
     `SELECT tax_percent::text, service_fee_minor::text, hold_minutes,
+            offline_pending_hold_hours,
             check_in_time, check_out_time, contact_email, contact_phone
        FROM booking_settings WHERE id = true${lock}`,
   );
@@ -969,9 +1006,13 @@ export async function enqueueReservationEmails(
 }
 
 /**
- * Expire unpaid Tab/manual-payment reservations whose staff-set deadline
- * passed. Each row is locked and rechecked; confirmed or sufficiently paid
- * reservations are never expired. Bounded for maintenance ticks.
+ * Expire reservations whose deadline passed: unpaid Tab/manual-payment
+ * reservations in awaiting_payment, and offline (staff) reservations still
+ * pending past their temporary-hold deadline (Instinct #98). Each row is
+ * locked and rechecked; confirmed or sufficiently paid reservations are
+ * never expired, so money already settled to the policy target is never
+ * auto-cancelled. Expiring frees the exact room for availability again.
+ * Bounded for maintenance ticks.
  */
 export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100): Promise<number> {
   const bounded = Math.max(1, Math.min(500, Math.floor(limit) || 100));
@@ -994,15 +1035,18 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
       price: { totalMinor?: unknown; depositMinor?: unknown; currency?: string };
       rate_plan_snapshot: unknown;
       source: string;
+      status: string;
+      payment_due_at: Date;
     }>(
       `SELECT id, reference, category_id, check_in::text AS check_in,
               check_out::text AS check_out, nights, rooms, adults, children,
               guest_name, guest_email, guest_language, price,
-              rate_plan_snapshot, source
+              rate_plan_snapshot, source, status, payment_due_at
          FROM reservations
-        WHERE status = 'awaiting_payment'
-          AND payment_due_at IS NOT NULL
+        WHERE payment_due_at IS NOT NULL
           AND payment_due_at < now()
+          AND (status = 'awaiting_payment'
+               OR (status = 'pending' AND source = 'staff'))
         ORDER BY payment_due_at, id
         LIMIT $1
         FOR UPDATE SKIP LOCKED`,
@@ -1022,19 +1066,31 @@ export async function expireAwaitingPaymentReservations(pool: Pool, limit = 100)
       const total = Number(row.price?.totalMinor ?? 0);
       const dueMinor = deposit > 0 ? deposit : total;
       if (dueMinor > 0 && Number(settled.rows[0]?.net ?? 0) >= dueMinor) continue;
+      const offlineHold = row.status === "pending";
       const updated = await client.query(
         `UPDATE reservations
             SET status = 'expired', payment_due_at = NULL, updated_at = now()
-          WHERE id = $1 AND status = 'awaiting_payment'
+          WHERE id = $1 AND status = $2
             AND payment_due_at IS NOT NULL AND payment_due_at < now()`,
-        [row.id],
+        [row.id, row.status],
       );
       if (!updated.rowCount) continue;
       expired += 1;
-      await audit(client, "maintenance-worker", "reservation.payment_deadline_expired", row.id, {
-        from: "awaiting_payment",
-        to: "expired",
-      });
+      await audit(
+        client,
+        "maintenance-worker",
+        offlineHold ? "reservation.offline_hold_expired" : "reservation.payment_deadline_expired",
+        row.id,
+        {
+          from: row.status,
+          to: "expired",
+          source: row.source,
+          paymentDueAt: Number.isNaN(new Date(row.payment_due_at).getTime())
+            ? null
+            : new Date(row.payment_due_at).toISOString(),
+          outstandingMinor: Math.max(0, total - Number(settled.rows[0]?.net ?? 0)),
+        },
+      );
       const category = await client.query<{ name: unknown }>(
         `SELECT name FROM room_categories WHERE id = $1`,
         [row.category_id],
@@ -1387,6 +1443,8 @@ export interface ReservationResult {
   commissionMinor: number;
   paidMinor: number;
   balanceMinor: number;
+  /** Temporary-hold deadline for a pending offline reservation, else null. */
+  paymentDueAt: string | null;
   created: boolean;
 }
 
@@ -1426,6 +1484,7 @@ interface ExistingReservation {
   external_reference: string | null;
   commission_minor: string | number;
   request_fingerprint: string | null;
+  payment_due_at: Date | string | null;
 }
 
 async function replayResult(
@@ -1462,6 +1521,7 @@ async function replayResult(
     commissionMinor: Number(row.commission_minor ?? 0),
     paidMinor,
     balanceMinor: row.status === "cancelled" ? 0 : Math.max(0, row.price.totalMinor - paidMinor),
+    paymentDueAt: row.payment_due_at ? new Date(row.payment_due_at).toISOString() : null,
     created: false,
   };
 }
@@ -1474,7 +1534,7 @@ export async function findReservationReplay(
   const existing = await pool.query<ExistingReservation>(
     `SELECT id, reference, guest_email, status, price, category_id, room_id,
               rate_plan_snapshot, source_channel, external_reference,
-              commission_minor, request_fingerprint
+              commission_minor, request_fingerprint, payment_due_at
        FROM reservations WHERE client_request_id = $1`,
     [input.clientRequestId],
   );
@@ -1548,9 +1608,11 @@ async function assertAdminActor(client: PoolClient, actorId: string): Promise<vo
  * serialization, hold consumption, server pricing, locked availability,
  * insert, audit, and email outbox intents commit or roll back together.
  * Website bookings are always pending with no room assignment; staff
- * bookings may be room-assigned and may start confirmed only when the
- * initial payment settles the full total. Staff role
- * and verified email are rechecked inside the transaction.
+ * bookings may be room-assigned and may start confirmed with a balance
+ * only under a pay-at-property policy (Instinct #76). A staff booking
+ * left pending is a temporary hold with a settings-driven deadline
+ * (Instinct #98). Staff role and verified email are rechecked inside
+ * the transaction.
  */
 export async function createReservation(
   pool: Pool,
@@ -1591,7 +1653,7 @@ export async function createReservation(
     const existing = await client.query<ExistingReservation>(
       `SELECT id, reference, guest_email, status, price, category_id, room_id,
               rate_plan_snapshot, source_channel, external_reference,
-              commission_minor, request_fingerprint
+              commission_minor, request_fingerprint, payment_due_at
          FROM reservations WHERE client_request_id = $1 FOR UPDATE`,
       [input.clientRequestId],
     );
@@ -1637,6 +1699,7 @@ export async function createReservation(
     };
     let roomName: unknown;
     let exactRooms: ExactRoom[] = [];
+    let holdHours = DEFAULT_OFFLINE_PENDING_HOLD_HOURS;
     if (input.holdId) {
       const hold = await lockAndValidateHold(client, input);
       // The exact-room DB guard must not treat this customer's own validated
@@ -1695,22 +1758,32 @@ export async function createReservation(
         categoryId: input.categoryId,
       };
       roomName = quoted.category.name;
+      holdHours = offlinePendingHoldHours(quoted.settings.offline_pending_hold_hours);
     }
 
     if (commissionMinor > price.totalMinor) fail(400, "invalid_commission");
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
     }
-    // No reservation, from any channel, can be created already confirmed
-    // while money is still outstanding: the balance must be zero. A deposit
-    // or unpaid entry stays pending until the full total is settled.
+    // Confirmation with money outstanding is allowed only for an offline
+    // booking whose own policy is pay-at-property (Instinct #76). Deposit
+    // and full-prepay entries stay pending until the balance is zero.
+    const confirmedWithBalance =
+      input.status === "confirmed" && (input.initialPayment?.amountMinor ?? 0) < price.totalMinor;
     if (
       input.source === "staff" &&
-      input.status === "confirmed" &&
-      (input.initialPayment?.amountMinor ?? 0) < price.totalMinor
+      confirmedWithBalance &&
+      !confirmWithBalanceAllowed(input.source, snapshot.payment)
     ) {
       fail(409, "payment_required_before_confirmation");
     }
+    // A pending offline booking holds its room only until this deadline
+    // (Instinct #98); the maintenance expiry then cancels it and frees
+    // availability. Confirmed and website bookings carry no such deadline.
+    const paymentDueAt =
+      input.source === "staff" && input.status === "pending"
+        ? new Date(Date.now() + holdHours * 3_600_000)
+        : null;
     if (input.source === "staff" && input.paymentChoice === "deposit") {
       const configuredDeposit = price.depositMinor;
       const depositMinor =
@@ -1782,10 +1855,10 @@ export async function createReservation(
               guest_country, guest_arrival_time, guest_requests, guest_user_id,
               status, price, rate_plan_snapshot, notes, assigned_to, source,
               source_channel, external_reference, commission_minor,
-              client_request_id, request_fingerprint)
+              client_request_id, request_fingerprint, payment_due_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-                   $27, $28)
+                   $27, $28, $29)
            RETURNING id, reference`,
           [
             reference,
@@ -1816,6 +1889,7 @@ export async function createReservation(
             commissionMinor,
             input.clientRequestId,
             fingerprint,
+            paymentDueAt,
           ],
         );
         await client.query("RELEASE SAVEPOINT reservation_insert");
@@ -1837,7 +1911,7 @@ export async function createReservation(
         const winner = await client.query<ExistingReservation>(
           `SELECT id, reference, guest_email, status, price, category_id, room_id,
                     rate_plan_snapshot, source_channel, external_reference,
-                    commission_minor, request_fingerprint
+                    commission_minor, request_fingerprint, payment_due_at
              FROM reservations WHERE client_request_id = $1`,
           [input.clientRequestId],
         );
@@ -1917,6 +1991,11 @@ export async function createReservation(
       categoryId: input.categoryId,
       roomIds: exactRooms.map((room) => room.id),
       paymentChoice: input.paymentChoice ?? null,
+      paymentPolicy: snapshot.payment,
+      confirmedWithOutstandingBalance: confirmedWithBalance,
+      outstandingMinor: Math.max(0, price.totalMinor - paidMinor),
+      offlineHoldExpiresAt: paymentDueAt ? paymentDueAt.toISOString() : null,
+      ...(paymentDueAt ? { offlinePendingHoldHours: holdHours } : {}),
     });
     await enqueueReservationEmails(
       client,
@@ -1960,6 +2039,7 @@ export async function createReservation(
       commissionMinor,
       paidMinor,
       balanceMinor: Math.max(0, price.totalMinor - paidMinor),
+      paymentDueAt: paymentDueAt ? paymentDueAt.toISOString() : null,
       created: true,
     };
   } catch (error) {

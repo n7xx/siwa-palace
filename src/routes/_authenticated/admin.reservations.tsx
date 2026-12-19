@@ -33,6 +33,11 @@ import {
 } from "@/lib/booking/types";
 import { reservationFinance } from "@/lib/booking/finance";
 import {
+  canConfirmWithBalance,
+  confirmBlockedByBalance,
+  isOfflinePendingHold,
+} from "@/lib/booking/payment-state";
+import {
   tabCurrentStep,
   tabVerifyBlockers,
   type TabVerifyBlocker,
@@ -356,7 +361,15 @@ function ReservationsPage() {
   };
   const saveListStatus = async (reservation: Reservation, to: ReservationStatus) => {
     if (statusBusyRef.current) return;
-    if (to === "confirmed" && reservationFinance(data, reservation).balanceMinor > 0) return;
+    if (
+      to === "confirmed" &&
+      confirmBlockedByBalance({
+        source: reservation.source,
+        payment: reservation.ratePlanSnapshot.payment,
+        balanceMinor: reservationFinance(data, reservation).balanceMinor,
+      })
+    )
+      return;
     statusBusyRef.current = true;
     setStatusBusyId(reservation.id);
     const result = await update((d) => ({
@@ -370,7 +383,15 @@ function ReservationsPage() {
   };
   const changeListStatus = (reservation: Reservation, to: ReservationStatus) => {
     if (!canTransition(reservation.status, to) || statusBusyRef.current) return;
-    if (to === "confirmed" && reservationFinance(data, reservation).balanceMinor > 0) return;
+    if (
+      to === "confirmed" &&
+      confirmBlockedByBalance({
+        source: reservation.source,
+        payment: reservation.ratePlanSnapshot.payment,
+        balanceMinor: reservationFinance(data, reservation).balanceMinor,
+      })
+    )
+      return;
     const dangerous: ReservationStatus[] = [
       "cancelled",
       "expired",
@@ -566,12 +587,30 @@ function ReservationsPage() {
                   const finance = reservationFinance(data, r);
                   const balanceMinor = finance.balanceMinor;
                   const transitions = TRANSITIONS[r.status];
-                  const confirmBlocked = transitions.includes("confirmed") && balanceMinor > 0;
+                  const confirmBlocked =
+                    transitions.includes("confirmed") &&
+                    confirmBlockedByBalance({
+                      source: r.source,
+                      payment: r.ratePlanSnapshot.payment,
+                      balanceMinor,
+                    });
                   const confirmBlockedMessage = o("confirmBlockedBalance").replace(
                     "{amount}",
                     price(balanceMinor),
                   );
-                  const existingConfirmedBalance = r.status === "confirmed" && balanceMinor > 0;
+                  const existingConfirmedBalance =
+                    r.status === "confirmed" &&
+                    balanceMinor > 0 &&
+                    !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
+                  const offlineHold = isOfflinePendingHold(r);
+                  const offlineHoldEnded =
+                    offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
+                  const offlineHoldMessage = offlineHold
+                    ? o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
+                        "{time}",
+                        formatDateTime(lang, r.paymentDueAt as string),
+                      )
+                    : "";
                   const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
                     "{amount}",
                     price(balanceMinor),
@@ -691,7 +730,7 @@ function ReservationsPage() {
                                   : o("noStatusChange")}
                               </option>
                               {transitions.map((to) => {
-                                const blocked = to === "confirmed" && balanceMinor > 0;
+                                const blocked = to === "confirmed" && confirmBlocked;
                                 return (
                                   <option key={to} value={to} disabled={blocked}>
                                     {bc(`bk.status.${to}`)}
@@ -710,6 +749,14 @@ function ReservationsPage() {
                               {existingConfirmedBalance
                                 ? existingConfirmedMessage
                                 : confirmBlockedMessage}
+                            </p>
+                          )}
+                          {offlineHold && (
+                            <p
+                              role={offlineHoldEnded ? "alert" : "note"}
+                              className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
+                            >
+                              {offlineHoldMessage}
                             </p>
                           )}
                         </div>
@@ -913,12 +960,24 @@ function ReservationDetail({
   const history = data.audit.filter((a) => a.reservationId === res.id);
   const financial = reservationFinance(data, res);
   const sourceChannel = res.sourceChannel ?? (res.source === "staff" ? "other" : "website");
-  const confirmBlocked = financial.balanceMinor > 0;
+  const confirmBlocked = confirmBlockedByBalance({
+    source: res.source,
+    payment: res.ratePlanSnapshot.payment,
+    balanceMinor: financial.balanceMinor,
+  });
+  const confirmPayAtProperty =
+    financial.balanceMinor > 0 && canConfirmWithBalance(res.source, res.ratePlanSnapshot.payment);
+  const offlineHold = isOfflinePendingHold(res);
+  const offlineHoldEnded =
+    offlineHold && new Date(res.paymentDueAt as string).getTime() <= Date.now();
   const confirmBlockedMessage = o("confirmBlockedBalance").replace(
     "{amount}",
     price(financial.balanceMinor),
   );
-  const existingConfirmedBalance = res.status === "confirmed" && financial.balanceMinor > 0;
+  const existingConfirmedBalance =
+    res.status === "confirmed" &&
+    financial.balanceMinor > 0 &&
+    !canConfirmWithBalance(res.source, res.ratePlanSnapshot.payment);
   const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
     "{amount}",
     price(financial.balanceMinor),
@@ -1427,6 +1486,25 @@ function ReservationDetail({
               className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
             >
               {confirmBlockedMessage}
+            </p>
+          )}
+          {confirmPayAtProperty && TRANSITIONS[res.status].includes("confirmed") && (
+            <p
+              role="status"
+              className="mt-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm font-medium leading-6 text-emerald-800 dark:text-emerald-200"
+            >
+              {o("confirmPayAtPropertyBalance").replace("{amount}", price(financial.balanceMinor))}
+            </p>
+          )}
+          {offlineHold && (
+            <p
+              role={offlineHoldEnded ? "alert" : "status"}
+              className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
+            >
+              {o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
+                "{time}",
+                formatDateTime(lang, res.paymentDueAt as string),
+              )}
             </p>
           )}
           {existingConfirmedBalance && (

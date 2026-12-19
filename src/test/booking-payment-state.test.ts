@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { seedBookingData } from "./fixtures/booking-fixture";
 import { quote, addCalendarDays, todayISO } from "@/lib/booking/engine";
-import { reservationPaymentState } from "@/lib/booking/payment-state";
+import {
+  canConfirmWithBalance,
+  confirmBlockedByBalance,
+  isOfflinePendingHold,
+  reservationPaymentState,
+} from "@/lib/booking/payment-state";
 import { paymentQuote } from "@/lib/booking/payment-currency";
 import type { PaymentKind, Reservation } from "@/lib/booking/types";
 
@@ -154,5 +159,43 @@ describe("Payment total versus online due for a two-night stay", () => {
     expect(quote({ ...input, ratePlan: { ...input.ratePlan, depositPercent: 0 } }).ok).toBe(false);
     expect(quote({ ...input, serviceFeeMinor: -1 }).ok).toBe(false);
     expect(quote({ ...input, taxPercent: -100 }).ok).toBe(false);
+  });
+});
+
+describe("Instinct #76 and #98 dashboard rules", () => {
+  it("allows confirming with a balance only for offline pay-at-property", () => {
+    expect(canConfirmWithBalance("staff", "pay_at_property")).toBe(true);
+    expect(canConfirmWithBalance("staff", "deposit")).toBe(false);
+    expect(canConfirmWithBalance("staff", "full_prepay")).toBe(false);
+    expect(canConfirmWithBalance("website", "pay_at_property")).toBe(false);
+    expect(
+      confirmBlockedByBalance({ source: "staff", payment: "pay_at_property", balanceMinor: 500 }),
+    ).toBe(false);
+    expect(
+      confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 500 }),
+    ).toBe(true);
+    expect(confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 0 })).toBe(
+      false,
+    );
+  });
+
+  it("recognizes a pending offline reservation with a deadline as a temporary hold", () => {
+    const base = { source: "staff" as const, status: "pending" as const };
+    expect(isOfflinePendingHold({ ...base, paymentDueAt: "2026-12-20T00:00:00Z" })).toBe(true);
+    expect(isOfflinePendingHold({ ...base, paymentDueAt: null })).toBe(false);
+    expect(
+      isOfflinePendingHold({
+        source: "website",
+        status: "pending",
+        paymentDueAt: "2026-12-20T00:00:00Z",
+      }),
+    ).toBe(false);
+    expect(
+      isOfflinePendingHold({
+        source: "staff",
+        status: "confirmed",
+        paymentDueAt: "2026-12-20T00:00:00Z",
+      }),
+    ).toBe(false);
   });
 });

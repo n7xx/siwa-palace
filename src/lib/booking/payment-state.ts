@@ -1,4 +1,4 @@
-import type { BookingData, Reservation } from "./types";
+import type { BookingData, PaymentKind, Reservation } from "./types";
 import { reservationFinance } from "./finance";
 
 /** A booking total is never the same thing as the amount still payable online. */
@@ -44,4 +44,37 @@ export function reservationPaymentState(data: BookingData, reservation: Reservat
     paidMinor: financial.net,
     propertyBalanceMinor: Math.max(0, outstandingMinor - dueNowMinor),
   };
+}
+
+/**
+ * Instinct #76, mirrored by the backend gate: only an offline
+ * (staff-created) reservation whose frozen policy is pay-at-property may
+ * be confirmed while a balance is still due. Deposit, full-prepay and
+ * website reservations need a zero balance first.
+ */
+export function canConfirmWithBalance(
+  source: string | null | undefined,
+  payment: PaymentKind | string | null | undefined,
+): boolean {
+  return source === "staff" && payment === "pay_at_property";
+}
+
+export function confirmBlockedByBalance(input: {
+  source: string | null | undefined;
+  payment: PaymentKind | string | null | undefined;
+  balanceMinor: number;
+}): boolean {
+  return input.balanceMinor > 0 && !canConfirmWithBalance(input.source, input.payment);
+}
+
+/** Instinct #98: a pending offline reservation is a temporary hold. */
+export function isOfflinePendingHold(
+  reservation: Pick<Reservation, "source" | "status" | "paymentDueAt">,
+): boolean {
+  return (
+    reservation.source === "staff" &&
+    reservation.status === "pending" &&
+    typeof reservation.paymentDueAt === "string" &&
+    reservation.paymentDueAt.length > 0
+  );
 }

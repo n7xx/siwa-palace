@@ -85,6 +85,7 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   taxPercent: "saveFieldTaxPercent",
   serviceFeeMinor: "saveFieldServiceFee",
   holdMinutes: "saveFieldHoldMinutes",
+  offlinePendingHoldHours: "saveFieldOfflinePendingHoldHours",
   contactEmail: "saveFieldContactEmail",
   contactPhone: "saveFieldContactPhone",
   checkInTime: "saveFieldCheckInTime",
@@ -234,6 +235,7 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     return cause(lang, "saveErrorDiscountWindow");
   }
   if (root === "holdMinutes") return cause(lang, "saveErrorHoldRange");
+  if (root === "offlinePendingHoldHours") return cause(lang, "saveErrorOfflinePendingHoldRange");
   if (root === "checkInTime" || root === "checkOutTime") return cause(lang, "saveErrorTimeInvalid");
   if (root === "maxOccupancy" || root === "capacity") return cause(lang, "saveErrorOccupancyRange");
   if (root === "label") return cause(lang, "saveErrorRoomLabelRequired");

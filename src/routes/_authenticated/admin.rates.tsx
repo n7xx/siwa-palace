@@ -164,6 +164,13 @@ function RatesPage() {
     if (!Number.isInteger(s.holdMinutes) || s.holdMinutes < 1 || s.holdMinutes > 1440) {
       local["holdMinutes"] = fieldError("holdMinutes");
     }
+    if (
+      !Number.isInteger(s.offlinePendingHoldHours) ||
+      s.offlinePendingHoldHours < 1 ||
+      s.offlinePendingHoldHours > 168
+    ) {
+      local["offlinePendingHoldHours"] = fieldError("offlinePendingHoldHours");
+    }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
       local["checkInTime"] = fieldError("checkInTime");
     }
@@ -484,6 +491,26 @@ function RatesPage() {
               aria-describedby={settingsErrors["holdMinutes"] ? "rates-hold-error" : undefined}
             />
             <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            {bc("adm.rates.offlineHold")}
+            <input
+              type="number"
+              min={1}
+              max={168}
+              dir="ltr"
+              className={inputCls + " text-left tabular-nums"}
+              value={s.offlinePendingHoldHours}
+              onChange={(e) => setS({ ...s, offlinePendingHoldHours: Number(e.target.value) })}
+              aria-invalid={settingsErrors["offlinePendingHoldHours"] ? true : undefined}
+              aria-describedby={
+                settingsErrors["offlinePendingHoldHours"] ? "rates-offline-hold-error" : undefined
+              }
+            />
+            <FieldError
+              id="rates-offline-hold-error"
+              message={settingsErrors["offlinePendingHoldHours"]}
+            />
           </label>
           <label className="block space-y-1.5 text-sm">
             {ui("Phone")}
