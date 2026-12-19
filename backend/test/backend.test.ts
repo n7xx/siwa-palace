@@ -132,6 +132,7 @@ before(async () => {
     "0025_gallery_categories.sql",
     "0026_team_credentials.sql",
     "0027_room_discounts_closures.sql",
+    "0028_viewer_role.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
