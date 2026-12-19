@@ -407,6 +407,18 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
               {dark ? <Sun /> : <Moon />}
             </Button>
             <AdminNotifications />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title={dc("signOut")}
+              aria-label={dc("signOut")}
+              onClick={() => setConfirmSignOut(true)}
+              className="min-h-11 shrink-0 px-2.5 text-muted-foreground md:hidden"
+            >
+              <LogOut aria-hidden />
+              <span className="hidden min-[480px]:inline">{dc("signOut")}</span>
+            </Button>
             <LanguageSwitcher />
           </div>
         </header>
