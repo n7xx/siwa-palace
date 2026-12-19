@@ -82,7 +82,8 @@ describe("Google reauth and team profiles", () => {
     expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(true);
     expect(reauthPasswordFieldVisible(undefined)).toBe(true);
     expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
-    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(2);
+    // Delete, revoke-sessions, create-user and reset-password dialogs.
+    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(4);
     expect(usersPage).toContain("(!googleGrant && !showReauthPassword)");
   });
 

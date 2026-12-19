@@ -10,6 +10,7 @@ import {
   deny,
   hashToken,
   newToken,
+  requireAccountVerified,
   requireAdmin,
   requireAuth,
   requireVerified,
@@ -23,7 +24,15 @@ const profileSchema = z
     fullName: z.string().trim().max(120).optional(),
     phone: z.string().trim().max(30).optional(),
     country: z.string().trim().max(80).optional(),
-    avatarUrl: z.string().trim().max(2048).optional(),
+    avatarUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine(
+        (value) => value === "" || value.startsWith("storage://") || /^https:\/\//.test(value),
+        "avatar must be empty, a storage:// reference, or an https URL",
+      )
+      .optional(),
     jobTitle: z.string().trim().max(120).optional(),
     department: z.string().trim().max(120).optional(),
     bio: z.string().trim().max(1000).optional(),
@@ -56,8 +65,13 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     return {
       user: {
         id: identity.userId,
-        email: identity.email,
+        // Username team accounts have no mailbox; never expose the
+        // reserved .invalid identifier as if it were a contact email.
+        email: identity.credentialKind === "username" ? "" : identity.email,
         emailVerified: identity.emailVerified,
+        username: identity.username,
+        credentialKind: identity.credentialKind,
+        mustChangePassword: identity.mustChangePassword,
       },
       roles: identity.roles,
       providers: accounts.rows.map((r) => r.provider_id),
@@ -74,6 +88,20 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
       `SELECT full_name, phone, country, avatar_url, job_title, department, bio FROM profiles WHERE id = $1`,
       [identity.userId],
     );
+    // Job title and department are organizational facts an admin sets.
+    // A staff member editing their own profile (here or via the team
+    // endpoint) must not be able to retitle themselves; customers have
+    // no team profile fields to set at all.
+    const isAdmin = identity.roles.includes("admin");
+    if (
+      !isAdmin &&
+      ((parsed.data.jobTitle !== undefined &&
+        parsed.data.jobTitle !== (current.rows[0]?.job_title ?? "")) ||
+        (parsed.data.department !== undefined &&
+          parsed.data.department !== (current.rows[0]?.department ?? "")))
+    ) {
+      return deny(reply, 403, "profile_field_admin_only");
+    }
     const next = {
       full_name: parsed.data.fullName ?? current.rows[0]?.full_name ?? "",
       phone: parsed.data.phone ?? current.rows[0]?.phone ?? "",
@@ -94,7 +122,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
          bio = EXCLUDED.bio, updated_at = now()`,
       [
         identity.userId,
-        identity.email,
+        identity.credentialKind === "username" ? "" : identity.email,
         next.full_name,
         next.phone,
         next.country,
@@ -239,7 +267,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
    * Admin/link grants live 2 minutes, sensitive grants 5 minutes.
    */
   app.post("/api/reauth", async (req, reply) => {
-    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireAccountVerified(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const parsed = reauthSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
@@ -401,7 +429,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   });
 
   app.post("/api/me/revoke-all-sessions", async (req, reply) => {
-    const identity = await requireVerified(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireAccountVerified(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const grant = String(req.headers["x-reauth-grant"] ?? "");
     if (

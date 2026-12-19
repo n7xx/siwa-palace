@@ -41,8 +41,10 @@ describe("admin contact and reauth field limits match the server caps", () => {
 
   it("reauth password fields stop typing at 128", () => {
     const text = source("src/routes/_authenticated/admin.users.tsx");
-    expect(count(text, /type="password"/g)).toBe(2);
-    expect(count(text, /maxLength=\{128\}/g)).toBe(2);
-    expect(count(text, /autoComplete="current-password"/g)).toBe(2);
+    // Create-user and reset-password dialogs add their own temporary
+    // password fields; every password field on the page caps at 128.
+    expect(count(text, /type="password"/g)).toBe(6);
+    expect(count(text, /maxLength=\{128\}/g)).toBe(6);
+    expect(count(text, /autoComplete="current-password"/g)).toBe(4);
   });
 });

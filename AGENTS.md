@@ -3,7 +3,7 @@
 Subdirectories have their own `AGENTS.md` (`src/lib/booking/`, `src/components/`); read them before changing files there.
 
 - Backend is the independent Fastify API in `backend/` over native PostgreSQL 18. The frontend talks only to same-origin `/api`; providers persist dashboard edits as diffs through API contracts. Why: one source of truth without browser database credentials.
-- Dashboard lives under `_authenticated/admin*` for staff/admin roles enforced by the backend API; staff manage reservations, blocks and messages, admins everything else; roles come from invitations on verified sign-in. Why: default-deny authorization on the server.
+- Dashboard lives under `_authenticated/admin*` for staff/admin roles enforced by the backend API; staff manage reservations, blocks and messages, admins everything else; roles come from invitations on verified sign-in or admin-created team credentials; team credentials grant dashboard trust only and never fake mailbox verification. Why: default-deny authorization on the server without weakening email ownership checks.
 - One root GuestAuthProvider owns auth events/cache teardown; account routes use the client-only gate in `_authenticated/route.tsx`. Why: no duplicate subscribers or leaked profiles.
 - Business logic stays in library modules, never components; booking logic in `src/lib/booking/`. Why: testable rules.
 - `/book` renders `<Outlet />`; search lives in `book.index.tsx`; BookingJourney maps four stages, URL carries selections, session drafts clear on sign-out/create. Why: independent, resumable booking pages.

@@ -29,7 +29,10 @@ describe("deposit subtitle, notifications panel and audit filters", () => {
     expect(contracts).toContain("value.toLowerCase()");
     const backend = read("../../backend/src/routes/admin-crud.ts");
     expect(backend).toContain("SELECT DISTINCT lower(trim(action))");
-    expect(backend).toContain("lower(trim(coalesce(u.email, a.actor_id)))");
+    // Username team accounts facet by @username, never the .invalid email.
+    expect(backend).toContain(
+      "lower(trim(coalesce(CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END, a.actor_id)))",
+    );
     const audit = read("../../backend/src/audit-logs.ts");
     expect(audit).toContain("lower(trim(a.action))=?");
   });

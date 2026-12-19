@@ -1382,8 +1382,10 @@ function newReference(): string {
 }
 
 /**
- * Recheck the staff actor inside the write transaction: verified email and
- * a staff/admin role row, taken FOR SHARE so a concurrent role revocation
+ * Recheck the staff actor inside the write transaction: dashboard trust
+ * (verified email or admin-created team credential, no pending forced
+ * password change) and a staff/admin role row, taken FOR SHARE so a
+ * concurrent role revocation
  * cannot commit underneath the write. The route guard alone is not enough
  * because the role can be revoked between guard and commit.
  */
@@ -1393,11 +1395,14 @@ async function assertStaffActor(client: PoolClient, actorId: string): Promise<vo
       WHERE user_id = $1 AND role IN ('staff', 'admin') FOR SHARE`,
     [actorId],
   );
-  const verified = await client.query<{ email_verified: boolean }>(
-    `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
+  const verified = await client.query<{ trusted: boolean }>(
+    `SELECT (u.email_verified OR tc.user_id IS NOT NULL)
+              AND COALESCE(tc.must_change_password, false) = false AS trusted
+       FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
+      WHERE u.id = $1 FOR SHARE OF u`,
     [actorId],
   );
-  if (!actor.rowCount || !verified.rows[0]?.email_verified) {
+  if (!actor.rowCount || !verified.rows[0]?.trusted) {
     fail(403, "staff_required");
   }
 }
@@ -1412,11 +1417,14 @@ async function assertAdminActor(client: PoolClient, actorId: string): Promise<vo
     `SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'admin' FOR SHARE`,
     [actorId],
   );
-  const verified = await client.query<{ email_verified: boolean }>(
-    `SELECT email_verified FROM "user" WHERE id = $1 FOR SHARE`,
+  const verified = await client.query<{ trusted: boolean }>(
+    `SELECT (u.email_verified OR tc.user_id IS NOT NULL)
+              AND COALESCE(tc.must_change_password, false) = false AS trusted
+       FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
+      WHERE u.id = $1 FOR SHARE OF u`,
     [actorId],
   );
-  if (!actor.rowCount || !verified.rows[0]?.email_verified) {
+  if (!actor.rowCount || !verified.rows[0]?.trusted) {
     fail(403, "customer_data_admin_only");
   }
 }

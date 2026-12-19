@@ -1592,6 +1592,20 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     if (parsed.data.roomId !== undefined) {
       return deny(reply, 403, "customer_room_locked");
     }
+    if (parsed.data.assignedTo) {
+      const assignee = await ctx.pool.query(
+        `SELECT 1 FROM user_roles WHERE user_id = $1 AND role IN ('staff', 'admin') LIMIT 1`,
+        [parsed.data.assignedTo],
+      );
+      if (!assignee.rowCount) {
+        return deny(
+          reply,
+          400,
+          "assignee_not_staff",
+          fieldDetail("assignedTo", "assignee_not_staff"),
+        );
+      }
+    }
     try {
       const sets: string[] = [];
       const params: unknown[] = [id];
@@ -1664,7 +1678,11 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   });
 
   const teamProfileSelect = `
-    SELECT u.id, u.name, u.email, u.email_verified, u.image, u.created_at, u.updated_at,
+    SELECT u.id, u.name,
+           CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
+           u.email_verified, u.image, u.created_at, u.updated_at,
+           tc.username, tc.credential_kind,
+           COALESCE(tc.must_change_password, false) AS must_change_password,
            COALESCE(p.full_name, '') AS full_name,
            COALESCE(p.phone, '') AS phone,
            COALESCE(p.country, '') AS country,
@@ -1679,7 +1697,8 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       FROM "user" u
       LEFT JOIN profiles p ON p.id = u.id
       LEFT JOIN user_roles r ON r.user_id = u.id
-      LEFT JOIN account a ON a.user_id = u.id`;
+      LEFT JOIN account a ON a.user_id = u.id
+      LEFT JOIN team_credentials tc ON tc.user_id = u.id`;
 
   app.get("/api/admin/users", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
@@ -1687,7 +1706,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const { limit, offset } = pagination(req);
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
-        GROUP BY u.id, p.id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
+        GROUP BY u.id, p.id, tc.user_id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return {
@@ -1708,7 +1727,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
         WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
-        GROUP BY u.id, p.id
+        GROUP BY u.id, p.id, tc.user_id
         ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 ELSE 1 END,
                  lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
         LIMIT 500`,
@@ -1716,6 +1735,12 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     return {
       items: rows.rows.map((row) => ({
         ...row,
+        // A pending forced password change is the account owner's and
+        // admins' business, not the whole team's.
+        must_change_password:
+          identity.roles.includes("admin") || row.id === identity.userId
+            ? row.must_change_password
+            : false,
         avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
       })),
     };
@@ -1753,7 +1778,9 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     try {
       await client.query("BEGIN");
       const target = await client.query<{ email: string; name: string }>(
-        `SELECT u.email, u.name FROM "user" u
+        `SELECT CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
+                u.name FROM "user" u
+          LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1
             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
           FOR UPDATE OF u`,
@@ -1768,6 +1795,16 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
            FROM profiles WHERE id = $1 FOR UPDATE`,
         [id],
       );
+      if (
+        !identity.roles.includes("admin") &&
+        ((parsed.data.jobTitle !== undefined &&
+          parsed.data.jobTitle !== (current.rows[0]?.job_title ?? "")) ||
+          (parsed.data.department !== undefined &&
+            parsed.data.department !== (current.rows[0]?.department ?? "")))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "profile_field_admin_only");
+      }
       const next = {
         full_name: parsed.data.fullName ?? current.rows[0]?.full_name ?? target.rows[0]?.name ?? "",
         phone: parsed.data.phone ?? current.rows[0]?.phone ?? "",
@@ -1808,9 +1845,10 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         fields: Object.keys(parsed.data),
         self: id === identity.userId,
       });
-      const saved = await client.query(`${teamProfileSelect} WHERE u.id = $1 GROUP BY u.id, p.id`, [
-        id,
-      ]);
+      const saved = await client.query(
+        `${teamProfileSelect} WHERE u.id = $1 GROUP BY u.id, p.id, tc.user_id`,
+        [id],
+      );
       await client.query("COMMIT");
       return {
         item: {
@@ -1847,8 +1885,10 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const query = req.query as Record<string, unknown>;
     const filters = parseAuditFilters(query);
     const where = auditWhere(filters);
-    const base = `FROM audit_events a LEFT JOIN "user" u ON u.id = a.actor_id ${where.sql}`;
-    const select = `SELECT a.id::text AS id, a.actor_id, u.email AS actor_email, u.name AS actor_name,
+    const base = `FROM audit_events a LEFT JOIN "user" u ON u.id = a.actor_id LEFT JOIN team_credentials tc ON tc.user_id = u.id ${where.sql}`;
+    const select = `SELECT a.id::text AS id, a.actor_id,
+      CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END AS actor_email,
+      u.name AS actor_name,
       a.action, split_part(a.action, '.', 1) AS entity, a.subject_id, a.detail, a.created_at ${base}`;
     if (query.format === "csv") {
       const rows = await ctx.pool.query(`${select} ORDER BY a.id DESC LIMIT 5000`, where.values);
@@ -1869,7 +1909,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
       ),
       ctx.pool.query(`SELECT count(*)::int AS total ${base}`, where.values),
       ctx.pool.query(
-        `SELECT DISTINCT lower(trim(coalesce(u.email, a.actor_id))) AS value FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE coalesce(u.email,a.actor_id) IS NOT NULL AND trim(coalesce(u.email,a.actor_id)) <> '' ORDER BY 1 LIMIT 200`,
+        `SELECT DISTINCT lower(trim(coalesce(CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END, a.actor_id))) AS value FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id LEFT JOIN team_credentials tc ON tc.user_id=u.id WHERE coalesce(CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END,a.actor_id) IS NOT NULL AND trim(coalesce(CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END,a.actor_id)) <> '' ORDER BY 1 LIMIT 200`,
       ),
       ctx.pool.query(
         `SELECT DISTINCT lower(trim(action)) AS value FROM audit_events WHERE trim(action) <> '' ORDER BY 1 LIMIT 300`,

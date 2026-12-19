@@ -375,6 +375,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!identity) return;
     const parsed = invitationSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_invitation");
+    // Reserved .invalid addresses are internal username identifiers, never
+    // mailboxes an invitation can be delivered to or accepted from.
+    if (parsed.data.email.endsWith(".invalid")) {
+      return deny(reply, 400, "invalid_invitation", fieldDetail("email", "reserved_email_domain"));
+    }
     const allowed = await consumeRateLimit(ctx.pool, `invite-create:${identity.userId}`, 20, 600);
     if (!allowed) return deny(reply, 429, "rate_limited");
     const rawToken = newToken();
@@ -661,7 +666,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     try {
       await client.query("BEGIN");
       const target = await client.query(
-        'SELECT id, email, name FROM "user" WHERE id = $1 FOR UPDATE',
+        `SELECT u.id, u.email, u.name, tc.username, tc.credential_kind
+           FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
+          WHERE u.id = $1 FOR UPDATE OF u`,
         [id],
       );
       if (!target.rowCount) {
@@ -690,7 +697,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         "pending",
       ]);
       await client.query('DELETE FROM "user" WHERE id = $1', [id]);
-      await audit(client, identity.userId, "admin.delete_user", id, { email, roles: roleList });
+      await audit(client, identity.userId, "admin.delete_user", id, {
+        // Username accounts audit by username; the reserved .invalid
+        // identifier is not a contact email and stays out of the log.
+        ...(target.rows[0].credential_kind === "username"
+          ? { username: target.rows[0].username }
+          : { email }),
+        roles: roleList,
+      });
       await client.query("COMMIT");
       return { ok: true, deleted: id };
     } catch (e) {

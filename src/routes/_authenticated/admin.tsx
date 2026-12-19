@@ -156,7 +156,7 @@ function AdminLayout() {
   const role = useStaffRole();
   const dc = useDashboardCopy();
   const c = useCopy();
-  const { signOut } = useGuestAuth();
+  const { signOut, user } = useGuestAuth();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -170,6 +170,33 @@ function AdminLayout() {
       setSigningOut(false);
     }
   };
+  if (user?.mustChangePassword)
+    return (
+      <div className="grid min-h-screen place-items-center bg-background px-5">
+        <div className="max-w-md text-center">
+          <ShieldAlert className="mx-auto text-copper" size={32} aria-hidden />
+          <h1 className="mt-4 font-display text-3xl">{dc("mustChangePasswordPending")}</h1>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button asChild>
+              <Link to="/auth" search={{ next: "/admin" }}>
+                {dc("resetPassword")}
+              </Link>
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirmSignOut(true)}>
+              <LogOut />
+              {dc("signOut")}
+            </Button>
+          </div>
+        </div>
+        <SignOutConfirmDialog
+          open={confirmSignOut}
+          busy={signingOut}
+          error={signOutError}
+          onCancel={() => setConfirmSignOut(false)}
+          onConfirm={() => void doSignOut()}
+        />
+      </div>
+    );
   if (role.loading)
     return (
       <div
@@ -294,7 +321,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
       setRetrying(false);
     }
   };
-  const email = user?.email ?? "";
+  const email = user?.email || user?.username || "";
   return (
     <div className="admin-shell flex min-h-screen bg-background">
       <a href="#admin-main-content" className="skip-link">

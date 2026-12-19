@@ -49,6 +49,11 @@ function parseAuthUser(value: unknown): ApiUser {
     id: requireString(user, "id"),
     email: requireString(user, "email"),
     emailVerified: user["emailVerified"] === true,
+    ...(typeof user["username"] === "string" ? { username: user["username"] } : {}),
+    ...(user["credentialKind"] === "username" || user["credentialKind"] === "email"
+      ? { credentialKind: user["credentialKind"] }
+      : {}),
+    ...(user["mustChangePassword"] === true ? { mustChangePassword: true } : {}),
   };
 }
 
@@ -56,6 +61,34 @@ export async function apiSignInEmail(email: string, password: string): Promise<A
   return parseAuthUser(
     await apiJson<unknown>("/auth/sign-in/email", { json: { email, password } }),
   );
+}
+
+/** Sign in an admin-created team account by username or email. */
+export async function apiSignInTeam(identifier: string, password: string): Promise<ApiUser> {
+  const value = await apiJson<unknown>("/auth/team/sign-in", {
+    json: { identifier, password },
+  });
+  if (!isRecord(value) || !isRecord(value["user"])) throw invalidResponse();
+  const user = value["user"];
+  return {
+    id: requireString(user, "id"),
+    email: optionalString(user, "email"),
+    emailVerified: user["emailVerified"] === true,
+    ...(typeof user["username"] === "string" ? { username: user["username"] } : {}),
+    ...(user["credentialKind"] === "username" || user["credentialKind"] === "email"
+      ? { credentialKind: user["credentialKind"] }
+      : {}),
+    ...(user["mustChangePassword"] === true ? { mustChangePassword: true } : {}),
+  };
+}
+
+export async function apiChangePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await apiJson<unknown>("/me/change-password", {
+    json: { currentPassword, newPassword },
+  });
 }
 
 export async function apiSignUpEmail(
@@ -1154,6 +1187,9 @@ export interface ApiAdminUser {
   id: string;
   name: string;
   email: string;
+  username: string | null;
+  credentialKind: "username" | "email" | null;
+  mustChangePassword: boolean;
   emailVerified: boolean;
   createdAt: string;
   roles: ApiRole[];
@@ -1185,6 +1221,12 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
     id: requireString(row, "id"),
     name: optionalString(row, "name"),
     email: optionalString(row, "email"),
+    username: typeof row["username"] === "string" ? row["username"] : null,
+    credentialKind:
+      row["credential_kind"] === "username" || row["credential_kind"] === "email"
+        ? row["credential_kind"]
+        : null,
+    mustChangePassword: row["must_change_password"] === true,
     emailVerified: row["email_verified"] === true,
     createdAt: optionalString(row, "created_at"),
     roles: Array.isArray(row["roles"])
@@ -1202,6 +1244,73 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
     department: optionalString(row, "department"),
     bio: optionalString(row, "bio"),
   };
+}
+
+export interface ApiCreateTeamUserInput {
+  name: string;
+  role: ApiRole;
+  username?: string;
+  email?: string;
+  password: string;
+  mustChangePassword: boolean;
+  jobTitle?: string;
+  department?: string;
+}
+
+export interface ApiCreatedTeamUser {
+  id: string;
+  name: string;
+  email: string;
+  username: string | null;
+  role: ApiRole;
+  credentialKind: "username" | "email";
+  emailVerified: boolean;
+  mustChangePassword: boolean;
+  verificationEmailSent: boolean;
+}
+
+/** Create a staff/admin account directly (admin + reauth grant). */
+export async function apiCreateTeamUser(
+  input: ApiCreateTeamUserInput,
+  grant: string,
+): Promise<ApiCreatedTeamUser> {
+  const value = await apiJson<unknown>("/admin/users", {
+    json: input,
+    headers: { "x-reauth-grant": grant },
+  });
+  if (!isRecord(value) || !isRecord(value["user"])) throw invalidResponse();
+  const user = value["user"];
+  if (
+    (user["role"] !== "admin" && user["role"] !== "staff") ||
+    (user["credentialKind"] !== "username" && user["credentialKind"] !== "email")
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    id: requireString(user, "id"),
+    name: optionalString(user, "name"),
+    email: optionalString(user, "email"),
+    username: typeof user["username"] === "string" ? user["username"] : null,
+    role: user["role"],
+    credentialKind: user["credentialKind"],
+    emailVerified: user["emailVerified"] === true,
+    mustChangePassword: user["mustChangePassword"] === true,
+    verificationEmailSent: value["verificationEmailSent"] === true,
+  };
+}
+
+/** Reset a team account temporary password (admin + reauth grant). */
+export async function apiResetTeamPassword(
+  userId: string,
+  password: string,
+  mustChangePassword: boolean,
+  grant: string,
+): Promise<void> {
+  await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}/reset-password`, {
+    method: "POST",
+    json: { password, mustChangePassword },
+    headers: { "x-reauth-grant": grant },
+  });
 }
 
 /** Permanently delete a user account (admin + reauth grant). */

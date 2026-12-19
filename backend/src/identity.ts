@@ -14,6 +14,17 @@ export interface Identity {
   roles: Role[];
   sessionId: string;
   sessionCreatedAt: Date;
+  /** Admin-created dashboard credential, if any (0026). */
+  username: string | null;
+  credentialKind: "username" | "email" | null;
+  mustChangePassword: boolean;
+  /**
+   * Dashboard trust: a verified mailbox OR an admin-created team
+   * credential. This never claims mailbox ownership by itself;
+   * emailVerified remains the only mailbox-ownership signal and still
+   * gates customer booking, invitations, bootstrap and account linking.
+   */
+  dashboardVerified: boolean;
 }
 
 /**
@@ -109,10 +120,21 @@ export async function currentIdentity(
       new Date(capMs),
     ]);
   }
-  const roles = await pool.query<{ role: Role }>(
-    `SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`,
-    [result.user.id],
-  );
+  const [roles, credential] = await Promise.all([
+    pool.query<{ role: Role }>(`SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`, [
+      result.user.id,
+    ]),
+    pool.query<{
+      username: string | null;
+      credential_kind: "username" | "email";
+      must_change_password: boolean;
+    }>(
+      `SELECT username, credential_kind, must_change_password
+         FROM team_credentials WHERE user_id = $1`,
+      [result.user.id],
+    ),
+  ]);
+  const teamCredential = credential.rows[0] ?? null;
   return {
     userId: result.user.id,
     email: result.user.email,
@@ -120,6 +142,10 @@ export async function currentIdentity(
     roles: roles.rows.map((r) => r.role),
     sessionId: result.session.id,
     sessionCreatedAt: new Date(result.session.createdAt),
+    username: teamCredential?.username ?? null,
+    credentialKind: teamCredential?.credential_kind ?? null,
+    mustChangePassword: teamCredential?.must_change_password === true,
+    dashboardVerified: result.user.emailVerified || teamCredential !== null,
   };
 }
 
@@ -173,16 +199,48 @@ export async function requireVerified(
   return identity;
 }
 
+/**
+ * Sensitive account actions (password reauth, revoke-all-sessions) accept
+ * the same trust as the dashboard: verified mailbox or admin-created team
+ * credential. A temporary admin-issued password must be replaced first.
+ */
+export async function requireAccountVerified(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  const identity = await requireAuth(auth, pool, req, reply);
+  if (!identity) return null;
+  if (identity.mustChangePassword) {
+    deny(reply, 403, "password_change_required");
+    return null;
+  }
+  if (!identity.dashboardVerified) {
+    deny(reply, 403, "email_unverified");
+    return null;
+  }
+  return identity;
+}
+
 export async function requireStaff(
   auth: Auth,
   pool: Pool,
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<Identity | null> {
-  const identity = await requireVerified(auth, pool, req, reply);
+  const identity = await requireAuth(auth, pool, req, reply);
   if (!identity) return null;
   if (!identity.roles.includes("staff") && !identity.roles.includes("admin")) {
     deny(reply, 403, "staff_required");
+    return null;
+  }
+  if (identity.mustChangePassword) {
+    deny(reply, 403, "password_change_required");
+    return null;
+  }
+  if (!identity.dashboardVerified) {
+    deny(reply, 403, "email_unverified");
     return null;
   }
   return identity;
@@ -194,10 +252,18 @@ export async function requireAdmin(
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<Identity | null> {
-  const identity = await requireVerified(auth, pool, req, reply);
+  const identity = await requireAuth(auth, pool, req, reply);
   if (!identity) return null;
   if (!identity.roles.includes("admin")) {
     deny(reply, 403, "admin_required");
+    return null;
+  }
+  if (identity.mustChangePassword) {
+    deny(reply, 403, "password_change_required");
+    return null;
+  }
+  if (!identity.dashboardVerified) {
+    deny(reply, 403, "email_unverified");
     return null;
   }
   return identity;

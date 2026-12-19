@@ -12,6 +12,9 @@ export interface GuestUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  username?: string | null;
+  credentialKind?: "username" | "email" | null;
+  mustChangePassword?: boolean;
 }
 
 interface GuestAuth {

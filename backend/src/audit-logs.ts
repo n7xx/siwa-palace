@@ -33,7 +33,9 @@ export function auditWhere(f: AuditFilters) {
   };
   if (f.actor) {
     values.push(f.actor, `%${f.actor}%`);
-    clauses.push(`(a.actor_id=$${values.length - 1} OR u.email ILIKE $${values.length})`);
+    clauses.push(
+      `(a.actor_id=$${values.length - 1} OR (CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END) ILIKE $${values.length})`,
+    );
   }
   if (f.action) add("lower(trim(a.action))=?", f.action.trim().toLowerCase());
   if (f.entity) add("lower(trim(split_part(a.action,'.',1)))=?", f.entity.trim().toLowerCase());
@@ -45,7 +47,7 @@ export function auditWhere(f: AuditFilters) {
     values.push(like);
     const n = values.length;
     clauses.push(
-      `(a.action ILIKE $${n} ESCAPE '\\' OR coalesce(a.actor_id,'') ILIKE $${n} ESCAPE '\\' OR coalesce(u.email,'') ILIKE $${n} ESCAPE '\\' OR coalesce(a.subject_id,'') ILIKE $${n} ESCAPE '\\' OR a.detail::text ILIKE $${n} ESCAPE '\\')`,
+      `(a.action ILIKE $${n} ESCAPE '\\' OR coalesce(a.actor_id,'') ILIKE $${n} ESCAPE '\\' OR coalesce(CASE WHEN tc.credential_kind = 'username' THEN '@' || tc.username ELSE u.email END,'') ILIKE $${n} ESCAPE '\\' OR coalesce(a.subject_id,'') ILIKE $${n} ESCAPE '\\' OR a.detail::text ILIKE $${n} ESCAPE '\\')`,
     );
   }
   return { sql: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", values };

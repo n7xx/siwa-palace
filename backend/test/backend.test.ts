@@ -130,10 +130,11 @@ before(async () => {
     "0023_team_profiles_google_reauth.sql",
     "0024_support_chat.sql",
     "0025_gallery_categories.sql",
+    "0026_team_credentials.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 25);
+  assert.equal(second.alreadyApplied.length, 26);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -195,7 +196,17 @@ interface TestJson {
   sent: number;
   manual: number;
   remaining: number;
-  user: { emailVerified: boolean; id: string };
+  user: {
+    emailVerified: boolean;
+    id: string;
+    email?: string;
+    username?: string | null;
+    credentialKind?: string | null;
+    mustChangePassword?: boolean;
+    role?: string;
+  };
+  verificationEmailSent?: boolean;
+  facets: { actors: string[]; actions: string[]; entities: string[] };
   conversation: { id: string; status: string; customerEmail?: string } | null;
   conversations: Array<Record<string, unknown>>;
   message: { id: string; seq: number; body: string; senderRole: string };
@@ -357,7 +368,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 25);
+  assert.equal(r.json.migrationsApplied, 26);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1185,12 +1196,21 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
       phone: "+201000000000",
       country: "Egypt",
       avatarUrl: "https://example.invalid/staff.jpg",
-      jobTitle: "Front desk",
-      department: "Reception",
       bio: "Synthetic staff profile",
     },
   });
   assert.equal(r.status, 200);
+  r = await req("PATCH", `/api/admin/users/${staffRow.rows[0].id}/profile`, {
+    cookie: staffCookie,
+    body: { jobTitle: "Owner", department: "Executive" },
+  });
+  assert.equal(r.status, 403, "staff cannot retitle themselves");
+  assert.equal(r.json.error, "profile_field_admin_only");
+  r = await req("PATCH", `/api/admin/users/${staffRow.rows[0].id}/profile`, {
+    cookie: adminCookie,
+    body: { jobTitle: "Front desk", department: "Reception" },
+  });
+  assert.equal(r.status, 200, "admin sets organizational profile fields");
   assert.equal(r.json.item.job_title, "Front desk");
   assert.equal(r.json.item.avatar_display_url, "https://example.invalid/staff.jpg");
   r = await req("PATCH", `/api/admin/users/${adminId}/profile`, {
@@ -1213,6 +1233,393 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     body: { jobTitle: "Guest" },
   });
   assert.equal(r.status, 404, "guest accounts are not team profiles");
+
+  // ---- Admin-created team credentials + permission matrix (tasks 9/10) ----
+  const adminGrant = async () => {
+    // Synthetic fixture only: earlier sections already spent part of the
+    // reauth rate-limit window this section legitimately needs.
+    await built.pool.query(`DELETE FROM rate_limits WHERE bucket_key = $1`, [
+      hashToken(`reauth:${adminId}`),
+    ]);
+    const grantRes = await req("POST", "/api/reauth", {
+      cookie: adminCookie,
+      body: { password: PW, purpose: "admin" },
+    });
+    assert.equal(grantRes.status, 200);
+    return grantRes.json.grant;
+  };
+  const createTeamUser = async (body: Record<string, unknown>, cookie = adminCookie) =>
+    req("POST", "/api/admin/users", {
+      cookie,
+      headers: { "x-reauth-grant": await adminGrant() },
+      body,
+    });
+
+  // Only an admin may create accounts; customers and staff cannot, and an
+  // admin still needs a fresh reauth grant.
+  const customerCookie = await signin("existing-guest@siwa.test");
+  for (const cookie of [staffCookie, customerCookie]) {
+    r = await req("POST", "/api/admin/users", {
+      cookie,
+      body: {
+        name: "Nope",
+        role: "admin",
+        username: "nope.user",
+        password: "Synthetic-Team-123!",
+      },
+    });
+    assert.equal(r.status, 403, "non-admin cannot create team users");
+  }
+  r = await req("POST", "/api/admin/users", {
+    body: { name: "Anon", role: "staff", username: "anon.user", password: "Synthetic-Team-123!" },
+  });
+  assert.equal(r.status, 401, "anonymous cannot create team users");
+  r = await req("POST", "/api/admin/users", {
+    cookie: adminCookie,
+    body: {
+      name: "No Grant",
+      role: "staff",
+      username: "nogrant.user",
+      password: "Synthetic-Team-123!",
+    },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "admin_reauth_required");
+
+  // Validation: exactly one identifier, reserved/invalid usernames, weak
+  // or identifier-equal passwords, and existing accounts are never taken
+  // over.
+  r = await createTeamUser({
+    name: "Both",
+    role: "staff",
+    username: "both.user",
+    email: "both@siwa.test",
+    password: "Synthetic-Team-123!",
+  });
+  assert.equal(r.status, 400);
+  r = await createTeamUser({
+    name: "Reserved",
+    role: "staff",
+    username: "admin",
+    password: "Synthetic-Team-123!",
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "invalid_username");
+  r = await createTeamUser({
+    name: "Weak",
+    role: "staff",
+    username: "weak.user",
+    password: "password1234",
+  });
+  assert.equal(r.status, 400);
+  r = await createTeamUser({
+    name: "Existing",
+    role: "admin",
+    email: "staff@siwa.test",
+    password: "Synthetic-Team-123!",
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "user_exists");
+  r = await req("POST", "/api/auth/sign-up/email", {
+    body: {
+      name: "Squatter",
+      email: "squat.user@team.siwapalace.invalid",
+      password: PW,
+    },
+  });
+  assert.equal(r.status, 400, "public sign-up cannot squat reserved team identifiers");
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: adminCookie,
+    body: { email: "desk.user@team.siwapalace.invalid", role: "admin" },
+  });
+  assert.equal(r.status, 400, "invitations cannot target reserved team identifiers");
+
+  // Username staff account with a forced first password change.
+  const tempPassword = "Synthetic-Temp-123!";
+  r = await createTeamUser({
+    name: "Desk Staff",
+    role: "staff",
+    username: "Desk.User",
+    password: tempPassword,
+    jobTitle: "Front desk",
+    department: "Reception",
+  });
+  assert.equal(r.status, 201, `create username staff: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.user.username, "desk.user");
+  assert.equal(r.json.user.email, "");
+  assert.equal(r.json.user.emailVerified, false);
+  assert.equal(r.json.user.mustChangePassword, true);
+  const deskId = r.json.user.id;
+  const deskRow = await built.pool.query(
+    `SELECT u.email, u.email_verified, a.password, tc.credential_kind, tc.must_change_password,
+            p.job_title, (SELECT role FROM user_roles WHERE user_id = u.id) AS role
+       FROM "user" u
+       JOIN account a ON a.user_id = u.id AND a.provider_id = 'credential'
+       JOIN team_credentials tc ON tc.user_id = u.id
+       JOIN profiles p ON p.id = u.id
+      WHERE u.id = $1`,
+    [deskId],
+  );
+  assert.equal(deskRow.rows[0].email, "desk.user@team.siwapalace.invalid");
+  assert.equal(deskRow.rows[0].email_verified, false);
+  assert.notEqual(deskRow.rows[0].password, tempPassword, "password is hashed, never stored raw");
+  assert.ok(String(deskRow.rows[0].password).length > 40);
+  assert.equal(deskRow.rows[0].role, "staff");
+  assert.equal(deskRow.rows[0].job_title, "Front desk");
+  const createAudit = await built.pool.query(
+    `SELECT detail FROM audit_events WHERE action = 'team_user.created' AND subject_id = $1`,
+    [deskId],
+  );
+  assert.equal(createAudit.rows.length, 1);
+  assert.ok(!JSON.stringify(createAudit.rows[0].detail).includes(tempPassword));
+  r = await createTeamUser({
+    name: "Duplicate",
+    role: "staff",
+    username: "desk.user",
+    password: "Synthetic-Team-123!",
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "username_taken");
+
+  // Login: wrong password and unknown username are indistinguishable.
+  for (const body of [
+    { identifier: "desk.user", password: "Wrong-Password-123!" },
+    { identifier: "nobody.user", password: tempPassword },
+    { identifier: "staff@siwa.test", password: PW },
+  ]) {
+    r = await req("POST", "/api/auth/team/sign-in", { body });
+    assert.equal(r.status, 401);
+    assert.equal(r.json.error, "invalid_credentials");
+  }
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "DESK.USER", password: tempPassword },
+  });
+  assert.equal(r.status, 200, "username login works immediately");
+  assert.deepEqual(r.json.roles, ["staff"]);
+  let deskCookie = r.cookies;
+  assert.ok(deskCookie);
+  r = await req("GET", "/api/me", { cookie: deskCookie, origin: null });
+  assert.equal(r.json.user.username, "desk.user");
+  assert.equal(r.json.user.email, "");
+  assert.equal(r.json.user.mustChangePassword, true);
+  r = await req("GET", "/api/admin/reservations", { cookie: deskCookie, origin: null });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "password_change_required");
+  r = await req("POST", "/api/me/change-password", {
+    cookie: deskCookie,
+    body: { currentPassword: "Wrong-Password-123!", newPassword: "Synthetic-Own-123!" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/me/change-password", {
+    cookie: deskCookie,
+    body: { currentPassword: tempPassword, newPassword: tempPassword },
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "password_unchanged");
+  r = await req("POST", "/api/me/change-password", {
+    cookie: deskCookie,
+    body: { currentPassword: tempPassword, newPassword: "Synthetic-Own-123!" },
+  });
+  assert.equal(r.status, 200);
+  r = await req("GET", "/api/admin/reservations", { cookie: deskCookie, origin: null });
+  assert.equal(r.status, 200, "dashboard opens after forced password change");
+
+  // Permission matrix: staff operations yes, administration no.
+  for (const [method, url] of [
+    ["GET", "/api/admin/dashboard"],
+    ["GET", "/api/admin/reservations"],
+    ["GET", "/api/admin/contact-messages"],
+    ["GET", "/api/admin/payments"],
+    ["GET", "/api/admin/team-profiles"],
+    ["GET", "/api/admin/room-categories"],
+    ["GET", "/api/admin/physical-rooms"],
+    ["GET", "/api/admin/rate-plans"],
+    ["GET", "/api/admin/inventory-blocks"],
+    ["GET", "/api/admin/exchange-rates"],
+  ] as const) {
+    r = await req(method, url, { cookie: deskCookie, origin: null });
+    assert.equal(r.status, 200, `staff may ${method} ${url}`);
+  }
+  for (const [method, url, body] of [
+    ["GET", "/api/admin/users", undefined],
+    ["GET", "/api/admin/invitations", undefined],
+    ["GET", "/api/admin/audit-events", undefined],
+    ["GET", "/api/admin/ops/status", undefined],
+    ["GET", "/api/admin/booking-settings", undefined],
+    ["GET", "/api/admin/site-content", undefined],
+    ["GET", "/api/admin/gallery-items", undefined],
+    ["GET", "/api/admin/tab-receipts", undefined],
+    ["GET", "/api/admin/storage/objects", undefined],
+    ["POST", "/api/admin/room-categories", { name: { en: "Nope" } }],
+    ["POST", "/api/admin/payments", {}],
+    ["POST", "/api/admin/tab-receipts", {}],
+    ["POST", "/api/admin/invitations", { email: "nope@siwa.test", role: "staff" }],
+    ["PATCH", "/api/admin/booking-settings", {}],
+  ] as const) {
+    r = await req(method, url, {
+      cookie: deskCookie,
+      ...(body === undefined ? { origin: null } : { body }),
+    });
+    assert.equal(r.status, 403, `staff may not ${method} ${url}`);
+  }
+  // Staff profile: own contact fields yes, organizational fields and
+  // other people no, through either profile endpoint.
+  r = await req("PATCH", `/api/admin/users/${deskId}/profile`, {
+    cookie: deskCookie,
+    body: { phone: "+201111111111" },
+  });
+  assert.equal(r.status, 200);
+  r = await req("PATCH", `/api/admin/users/${deskId}/profile`, {
+    cookie: deskCookie,
+    body: { jobTitle: "Owner" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("PATCH", "/api/me/profile", {
+    cookie: deskCookie,
+    body: { department: "Executive" },
+  });
+  assert.equal(r.status, 403, "/me/profile cannot bypass team profile rules");
+  r = await req("PATCH", `/api/admin/users/${adminId}/profile`, {
+    cookie: deskCookie,
+    body: { phone: "+201222222222" },
+  });
+  assert.equal(r.status, 403);
+  // Assignees must be team members, never customers.
+  const customerRow = await built.pool.query(
+    `SELECT id FROM "user" WHERE email = 'existing-guest@siwa.test'`,
+  );
+  r = await req("PATCH", "/api/admin/reservations/nonexistent", {
+    cookie: deskCookie,
+    body: { assignedTo: customerRow.rows[0].id },
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, "assignee_not_staff");
+
+  // Email admin account: dashboard immediately, mailbox NOT verified.
+  const emailAdminPassword = "Synthetic-Email-Admin-123!";
+  r = await createTeamUser({
+    name: "Email Admin",
+    role: "admin",
+    email: "email-admin@siwa.test",
+    password: emailAdminPassword,
+    mustChangePassword: false,
+  });
+  assert.equal(r.status, 201, `create email admin: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.user.emailVerified, false);
+  assert.equal(r.json.verificationEmailSent, true);
+  const emailAdminId = r.json.user.id;
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "email-admin@siwa.test", password: emailAdminPassword },
+  });
+  assert.equal(r.status, 200);
+  const emailAdminCookie = r.cookies;
+  r = await req("GET", "/api/admin/users", { cookie: emailAdminCookie, origin: null });
+  assert.equal(r.status, 200, "email admin reaches dashboard before mailbox verification");
+  const teamProfile = r.json.items.find((item) => item.id === deskId);
+  assert.ok(teamProfile);
+  assert.equal(teamProfile.username, "desk.user");
+  assert.equal(teamProfile.email, "", "synthetic email is never displayed");
+  // But unverified mailbox ownership still gates customer/invitation/
+  // bootstrap flows for that same account.
+  r = await req("POST", "/api/public/holds", {
+    cookie: emailAdminCookie,
+    body: {
+      categoryId: "missing",
+      ratePlanId: "missing",
+      checkIn: "2027-01-10",
+      checkOut: "2027-01-12",
+      rooms: 1,
+      adults: 2,
+      children: 0,
+      clientRequestId: "11111111-1111-4111-8111-111111111111",
+      guestEmail: "email-admin@siwa.test",
+      captchaToken: "valid-captcha",
+    },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "email_unverified");
+  r = await req("POST", "/api/bootstrap/claim", {
+    cookie: emailAdminCookie,
+    headers: { "idempotency-key": "team-admin-boot" },
+    body: { token: "synthetic-bootstrap-token" },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "email_unverified");
+  // Normal email sign-in also works for the email-kind account.
+  r = await req("POST", "/api/auth/sign-in/email", {
+    body: { email: "email-admin@siwa.test", password: emailAdminPassword },
+  });
+  assert.equal(r.status, 200);
+  // Verifying the mailbox flips only email_verified.
+  await verifyEmail("email-admin@siwa.test");
+  const verifiedRow = await built.pool.query(`SELECT email_verified FROM "user" WHERE id = $1`, [
+    emailAdminId,
+  ]);
+  assert.equal(verifiedRow.rows[0].email_verified, true);
+
+  // Customer and anonymous matrix.
+  for (const url of ["/api/admin/reservations", "/api/admin/users", "/api/admin/team-profiles"]) {
+    r = await req("GET", url, { cookie: customerCookie, origin: null });
+    assert.equal(r.status, 403, `customer may not GET ${url}`);
+    r = await req("GET", url, { origin: null });
+    assert.equal(r.status, 401, `anonymous may not GET ${url}`);
+  }
+  r = await req("GET", "/api/me/reservations", { cookie: customerCookie, origin: null });
+  assert.equal(r.status, 200, "customer keeps own account access");
+
+  // Admin password reset for a username account: sessions die, the old
+  // password dies, the temporary one forces a change again.
+  r = await req("POST", `/api/admin/users/${deskId}/reset-password`, {
+    cookie: deskCookie,
+    body: { password: "Synthetic-Reset-123!" },
+  });
+  assert.equal(r.status, 403, "staff cannot reset passwords");
+  r = await req("POST", `/api/admin/users/${deskId}/reset-password`, {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: { password: "Synthetic-Reset-123!" },
+  });
+  assert.equal(r.status, 200);
+  r = await req("GET", "/api/me", { cookie: deskCookie, origin: null });
+  assert.equal(r.json.user, null, "reset revokes target sessions");
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "desk.user", password: "Synthetic-Own-123!" },
+  });
+  assert.equal(r.status, 401, "old password no longer works");
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "desk.user", password: "Synthetic-Reset-123!" },
+  });
+  assert.equal(r.status, 200);
+  deskCookie = r.cookies;
+  r = await req("POST", "/api/me/change-password", {
+    cookie: deskCookie,
+    body: { currentPassword: "Synthetic-Reset-123!", newPassword: "Synthetic-Final-123!" },
+  });
+  assert.equal(r.status, 200);
+
+  // Role revocation beats the credential: login still works, dashboard
+  // does not.
+  await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [deskId]);
+  r = await req("GET", "/api/admin/reservations", { cookie: deskCookie, origin: null });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "staff_required");
+  const teamAudit = await built.pool.query(
+    `SELECT action FROM audit_events WHERE action IN
+       ('team_user.created', 'team_user.password_reset', 'auth.team_login', 'auth.password_changed')`,
+  );
+  assert.ok(teamAudit.rows.length >= 6, "team credential actions are audited");
+  r = await req("GET", "/api/admin/audit-events?actor=%40desk.user", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, "audit actor search accepts username accounts");
+  assert.ok(r.json.items.length > 0);
+  assert.ok(
+    r.json.items.every((item) => item["actor_email"] === "@desk.user"),
+    "audit actor display hides the synthetic email",
+  );
+  assert.ok(r.json.facets.actors.includes("@desk.user"));
+  assert.ok(!JSON.stringify(r.json).includes("team.siwapalace.invalid"));
 
   // Audit trail exists for privileged actions.
   const auditRows = await built.pool.query(

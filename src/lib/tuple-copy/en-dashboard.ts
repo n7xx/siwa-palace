@@ -180,6 +180,23 @@ export const dashboardData = {
   noGuests: "No customers registered",
   invite: "Invite staff by email",
   inviteHint: "The role is granted when this person signs in with the same verified email.",
+  createTeamUser: "Create team user directly",
+  createTeamUserHint:
+    "The account can sign in to the dashboard immediately. Email ownership is not marked verified until the person confirms it.",
+  username: "Username",
+  usernameLogin: "Username + password",
+  emailLogin: "Email + password",
+  temporaryPassword: "Temporary password",
+  mustChangePassword: "Require a new password at first sign-in",
+  createUser: "Create user",
+  userCreated: "Team user created.",
+  resetPassword: "Reset password",
+  passwordResetDone: "Temporary password set. All sessions were signed out.",
+  usernameHint:
+    "3 to 32 characters: lowercase letters, numbers, dot, dash or underscore. It cannot be changed later.",
+  mustChangePasswordPending: "Password change pending",
+  activityTeamUserCreated: "Team user created",
+  activityTeamPasswordReset: "Team password reset",
   inviteEmailSent: "Invitation email sent to",
   inviteEmailManual:
     "The invitation email could not be sent automatically. Share this one-time link with",
