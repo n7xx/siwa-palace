@@ -445,7 +445,7 @@ export function ManualBookingModal({
             onChange={(e) => set("externalReference", e.target.value)}
             className={inputCls + " mt-1"}
           />
-          {otaSource && (
+          {otaSource && error !== o("externalReferenceHint") && (
             <span className="mt-1 block text-xs text-muted-foreground">
               {o("externalReferenceHint")}
             </span>
@@ -580,7 +580,9 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
-        <p className="text-xs text-muted-foreground sm:col-span-2">{o("contactHint")}</p>
+        {error !== o("contactHint") && (
+          <p className="text-xs text-muted-foreground sm:col-span-2">{o("contactHint")}</p>
+        )}
         <div className="text-sm">
           <label htmlFor="manual-booking-country" className="mb-1 block">
             {o("guestCountry")}
@@ -709,7 +711,7 @@ export function ManualBookingModal({
             </span>
           </div>
         )}
-        {confirmUnavailable && (
+        {confirmUnavailable && error !== confirmBlockedMessage && (
           <p
             role={confirmBlocked ? "alert" : "status"}
             className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200 sm:col-span-2"

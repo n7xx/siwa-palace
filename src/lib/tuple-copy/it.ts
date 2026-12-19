@@ -1161,9 +1161,11 @@ export const guestData = {
   passwordHint12: "Almeno 12 caratteri",
   emailOrUsername: "Email o nome utente",
   currentPassword: "Password attuale",
-  changePasswordTitle: "Scegli la tua password",
+  changePasswordTitle: "La tua password è temporanea, scegline una nuova",
   changePasswordHint:
-    "Un amministratore ha creato questo account con una password temporanea per il primo accesso. Inserisci quella password temporanea, scegli la tua nuova password e quella temporanea smetterà di funzionare.",
+    "Un amministratore ha creato questo account con una password temporanea per il primo accesso. Inserisci quella password temporanea, scegli la tua nuova password e quella temporanea smetterà di funzionare. La nuova deve avere almeno 12 caratteri, essere diversa da quella temporanea ed essere inserita due volte esattamente uguale.",
+  passwordMismatch: "Le due nuove password non coincidono.",
+  passwordSameAsTemporary: "La nuova password deve essere diversa da quella temporanea.",
   showPassword: "Mostra password",
   hidePassword: "Nascondi password",
   forgot: "Password dimenticata?",

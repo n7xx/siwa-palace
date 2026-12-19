@@ -54,6 +54,15 @@ function AdminSettings() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Editing a field clears its own error at once, so a stale message
+  // never sits beside the corrected value (or beside a later toast).
+  const clearError = (path: string) =>
+    setErrors((prev) => {
+      if (!prev[path]) return prev;
+      const next = { ...prev };
+      delete next[path];
+      return next;
+    });
 
   const fieldError = (path: string) =>
     clientSaveError(lang, "invalid_body", path, "settings").fieldErrors[path]!;
@@ -137,7 +146,14 @@ function AdminSettings() {
     .map(([key]) => (key === "contact.map" ? `${t(key)} URL` : t(key)));
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
+    <form
+      className="mx-auto w-full max-w-5xl space-y-4"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
       <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
 
       <section className="admin-card p-4 sm:p-5">
@@ -156,7 +172,10 @@ function AdminSettings() {
               aria-describedby={errors["taxPercent"] ? "settings-tax-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.taxPercent}
-              onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
+              onChange={(e) => {
+                clearError("taxPercent");
+                setS({ ...s, taxPercent: num(e.target.value) });
+              }}
             />
             <FieldError id="settings-tax-error" message={errors["taxPercent"]} />
           </label>
@@ -170,7 +189,10 @@ function AdminSettings() {
               aria-describedby={errors["checkInTime"] ? "settings-checkin-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.checkInTime}
-              onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
+              onChange={(e) => {
+                clearError("checkInTime");
+                setS({ ...s, checkInTime: e.target.value });
+              }}
             />
             <FieldError id="settings-checkin-error" message={errors["checkInTime"]} />
           </label>
@@ -184,7 +206,10 @@ function AdminSettings() {
               aria-describedby={errors["checkOutTime"] ? "settings-checkout-error" : undefined}
               className={inputCls + " text-left tabular-nums"}
               value={s.checkOutTime}
-              onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
+              onChange={(e) => {
+                clearError("checkOutTime");
+                setS({ ...s, checkOutTime: e.target.value });
+              }}
             />
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
@@ -256,7 +281,10 @@ function AdminSettings() {
               aria-describedby={errors["contactEmail"] ? "settings-email-error" : undefined}
               className={inputCls + " text-left"}
               value={s.contact.email}
-              onChange={(e) => setS({ ...s, contact: { ...s.contact, email: e.target.value } })}
+              onChange={(e) => {
+                clearError("contactEmail");
+                setS({ ...s, contact: { ...s.contact, email: e.target.value } });
+              }}
             />
             <FieldError id="settings-email-error" message={errors["contactEmail"]} />
           </label>
@@ -284,7 +312,10 @@ function AdminSettings() {
               aria-describedby={errors["contactMapUrl"] ? "settings-map-error" : undefined}
               className={inputCls + " text-left"}
               value={s.contact.mapUrl}
-              onChange={(e) => setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } })}
+              onChange={(e) => {
+                clearError("contactMapUrl");
+                setS({ ...s, contact: { ...s.contact, mapUrl: e.target.value } });
+              }}
             />
             <FieldError id="settings-map-error" message={errors["contactMapUrl"]} />
           </label>
@@ -305,12 +336,19 @@ function AdminSettings() {
               ?.split(".")[1] as never
           }
           value={s.cancellationPolicy}
-          onChange={(v) => setS({ ...s, cancellationPolicy: v })}
+          onChange={(v) => {
+            setErrors((prev) =>
+              Object.fromEntries(
+                Object.entries(prev).filter(([key]) => !key.startsWith("cancellationPolicy")),
+              ),
+            );
+            setS({ ...s, cancellationPolicy: v });
+          }}
         />
       </section>
 
       <div className="flex flex-wrap gap-3 pt-1">
-        <Button variant="ghost" className={btnPrimary} disabled={saving || !dirty} onClick={save}>
+        <Button type="submit" variant="ghost" className={btnPrimary} disabled={saving || !dirty}>
           {t("common.save")}
         </Button>
         <Button
@@ -322,6 +360,6 @@ function AdminSettings() {
         </Button>
       </div>
       <Toast message={toast.msg} />
-    </div>
+    </form>
   );
 }

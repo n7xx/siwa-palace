@@ -62,6 +62,9 @@ export function AuthForm({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
+  const [changeFieldErrors, setChangeFieldErrors] = useState<
+    Partial<Record<"current" | "new" | "repeat", boolean | undefined>>
+  >({});
   const changeMode = (value: typeof mode) => {
     setMode(value);
     if (value === "forgot") setEmailOpen(true);
@@ -175,14 +178,27 @@ export function AuthForm({
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (
-      newPassword.length < minPasswordLength(true) ||
-      newPassword !== repeatPassword ||
-      newPassword === currentPassword
-    ) {
-      setError(ac("invalid"));
+    const invalidChange: typeof changeFieldErrors = {
+      ...(!currentPassword ? { current: true } : {}),
+      ...(newPassword.length < minPasswordLength(true) || newPassword === currentPassword
+        ? { new: true }
+        : {}),
+      ...(newPassword !== repeatPassword ? { repeat: true } : {}),
+    };
+    if (Object.keys(invalidChange).length > 0) {
+      setChangeFieldErrors(invalidChange);
+      setError(
+        newPassword.length < minPasswordLength(true)
+          ? ac("passwordHint12")
+          : newPassword === currentPassword && currentPassword
+            ? ac("passwordSameAsTemporary")
+            : ac("passwordMismatch"),
+      );
+      const first = (["current", "new", "repeat"] as const).find((f) => invalidChange[f]);
+      if (first) document.getElementById(`auth-${first}-password`)?.focus();
       return;
     }
+    setChangeFieldErrors({});
     setBusy(true);
     setError("");
     try {
@@ -329,8 +345,13 @@ export function AuthForm({
               autoComplete="current-password"
               maxLength={128}
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                setChangeFieldErrors((f) => ({ ...f, current: undefined }));
+              }}
               className={`${inputClass} mt-1.5 ps-3`}
+              aria-invalid={!!changeFieldErrors.current}
+              aria-describedby={changeFieldErrors.current ? "auth-error" : undefined}
               required
             />
           </div>
@@ -345,9 +366,17 @@ export function AuthForm({
               minLength={minPasswordLength(true)}
               maxLength={128}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                setChangeFieldErrors((f) => ({ ...f, new: undefined, repeat: undefined }));
+              }}
               className={`${inputClass} mt-1.5 ps-3`}
-              aria-describedby="auth-new-password-hint"
+              aria-invalid={!!changeFieldErrors.new}
+              aria-describedby={
+                changeFieldErrors.new
+                  ? "auth-new-password-hint auth-error"
+                  : "auth-new-password-hint"
+              }
               required
             />
             <p id="auth-new-password-hint" className="mt-2 text-xs text-muted-foreground">
@@ -364,8 +393,13 @@ export function AuthForm({
               autoComplete="new-password"
               maxLength={128}
               value={repeatPassword}
-              onChange={(e) => setRepeatPassword(e.target.value)}
+              onChange={(e) => {
+                setRepeatPassword(e.target.value);
+                setChangeFieldErrors((f) => ({ ...f, repeat: undefined }));
+              }}
               className={`${inputClass} mt-1.5 ps-3`}
+              aria-invalid={!!changeFieldErrors.repeat}
+              aria-describedby={changeFieldErrors.repeat ? "auth-error" : undefined}
               required
             />
           </div>
