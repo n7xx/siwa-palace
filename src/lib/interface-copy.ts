@@ -53,14 +53,14 @@ function ownerSegment(lang: SiteLang, segment: string): string {
     if (count === undefined) {
       return interfaceCopy(
         lang,
-        type === "twin" ? "Twin beds" : `${type[0].toUpperCase()}${type.slice(1)} bed`,
+        type === "twin" ? "Twin beds" : `${type.charAt(0).toUpperCase()}${type.slice(1)} bed`,
       );
     }
     if (count === 1) {
       const singular = `1 ${type} bed`;
       return hasInterfaceKey(singular)
         ? interfaceCopy(lang, singular)
-        : interfaceCopy(lang, `${type[0].toUpperCase()}${type.slice(1)} bed`);
+        : interfaceCopy(lang, `${type.charAt(0).toUpperCase()}${type.slice(1)} bed`);
     }
     const counted = `${count} ${type} beds`;
     if (hasInterfaceKey(counted)) return interfaceCopy(lang, counted);
