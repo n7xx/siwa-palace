@@ -499,6 +499,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invitation refusée",
   activityRoleRevoked: "Rôle retiré",
   activityUserDeleted: "Utilisateur supprimé",
+  activityUserDisabled: "Compte utilisateur désactivé",
+  activityUserEnabled: "Compte utilisateur réactivé",
   activityUserSessionsRevoked: "Sessions de l’utilisateur révoquées",
   activityAllSessionsRevoked: "Toutes les sessions révoquées",
   activityAdminClaimed: "Accès administrateur activé",
@@ -641,6 +643,22 @@ export const dashboardData = {
   guest: "Client",
   revoke: "Retirer le rôle",
   deleteUser: "Supprimer l’utilisateur",
+  accountStatus: "Statut du compte",
+  actions: "Gérer",
+  accountStatusAll: "Tous les statuts",
+  accountStatusActive: "Actif",
+  accountStatusDisabled: "Désactivé",
+  accountStatusInvited: "Invitation en attente",
+  accountStatusUnverified: "E-mail non vérifié",
+  disableAccount: "Désactiver le compte",
+  enableAccount: "Réactiver le compte",
+  disableAccountWarning:
+    "Désactiver ce compte ? La personne sera déconnectée partout et ne pourra plus se connecter tant qu'un administrateur ne réactive pas le compte. Les réservations et l'historique sont conservés.",
+  enableAccountWarning:
+    "Réactiver ce compte ? La personne pourra se reconnecter avec son mot de passe actuel ou son compte Google.",
+  accountDisabledDone: "Compte désactivé. Toutes les sessions ont été fermées.",
+  accountEnabledDone: "Compte réactivé.",
+  noAccountsForStatus: "Aucun compte avec ce statut.",
   passwordConfirm: "Confirmez avec votre mot de passe",
   googleConfirm: "Confirmer avec Google",
   googleConfirmHint:
@@ -813,6 +831,10 @@ export const dashboardData = {
     "c’est le dernier compte Admin, il ne peut donc pas être retiré ou supprimé. Donnez d’abord Admin à un autre compte.",
   saveErrorCannotDeleteSelf:
     "vous ne pouvez pas supprimer votre propre compte connecté. Demandez à un autre Admin de le faire.",
+  saveErrorAccountDisabled:
+    "Ce compte est désactivé et ne peut pas se connecter. Réactivez-le d'abord si cette personne doit retrouver l'accès.",
+  saveErrorCannotDisableSelf:
+    "Vous ne pouvez pas désactiver le compte avec lequel vous êtes connecté. Demandez à un autre administrateur.",
   saveErrorInvitation:
     "cette invitation est expirée, déjà utilisée ou non révocable. Actualisez la liste et créez-en une nouvelle si besoin.",
   saveErrorMessageStatus:
@@ -1134,6 +1156,8 @@ export const guestData = {
   busy: "Veuillez patienter…",
   invalid: "Vérifiez votre e-mail, nom et mot de passe.",
   wrong: "E-mail ou mot de passe incorrect, ou confirmation requise.",
+  accountDisabled:
+    "Ce compte a été désactivé. Contactez l'hôtel si vous pensez qu'il s'agit d'une erreur.",
   error: "Une erreur est survenue. Réessayez.",
   expired: "Ce lien est invalide ou expiré. Demandez-en un nouveau.",
   newPassword: "Nouveau mot de passe",

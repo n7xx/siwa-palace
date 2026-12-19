@@ -27,6 +27,11 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
+  // Reversible account disable (#61, migration 0031). Mapped here so the
+  // Better Auth session-create hook can read it through the internal
+  // adapter on the sign-in transaction's own connection.
+  disabledAt: tsOpt("disabled_at"),
+  disabledBy: text("disabled_by"),
 });
 
 export const session = pgTable("session", {

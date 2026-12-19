@@ -496,6 +496,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invitación rechazada",
   activityRoleRevoked: "Rol eliminado",
   activityUserDeleted: "Usuario eliminado",
+  activityUserDisabled: "Cuenta de usuario desactivada",
+  activityUserEnabled: "Cuenta de usuario reactivada",
   activityUserSessionsRevoked: "Sesiones del usuario revocadas",
   activityAllSessionsRevoked: "Todas las sesiones revocadas",
   activityAdminClaimed: "Acceso de administrador activado",
@@ -637,6 +639,22 @@ export const dashboardData = {
   guest: "Huésped",
   revoke: "Quitar rol",
   deleteUser: "Eliminar usuario",
+  accountStatus: "Estado de la cuenta",
+  actions: "Acciones",
+  accountStatusAll: "Todos los estados",
+  accountStatusActive: "Activa",
+  accountStatusDisabled: "Desactivada",
+  accountStatusInvited: "Invitación pendiente",
+  accountStatusUnverified: "Correo no verificado",
+  disableAccount: "Desactivar cuenta",
+  enableAccount: "Reactivar cuenta",
+  disableAccountWarning:
+    "¿Desactivar esta cuenta? La persona cerrará sesión en todas partes y no podrá iniciar sesión hasta que un administrador reactive la cuenta. Las reservas y el historial se conservan.",
+  enableAccountWarning:
+    "¿Reactivar esta cuenta? La persona podrá iniciar sesión de nuevo con su contraseña actual o su cuenta de Google.",
+  accountDisabledDone: "Cuenta desactivada. Se cerraron todas las sesiones.",
+  accountEnabledDone: "Cuenta reactivada.",
+  noAccountsForStatus: "No hay cuentas con este estado.",
   passwordConfirm: "Confirma con tu contraseña",
   googleConfirm: "Confirmar con Google",
   googleConfirmHint:
@@ -803,6 +821,10 @@ export const dashboardData = {
     "esta es la última cuenta Admin, por lo que no puede quitarse ni eliminarse. Da Admin primero a otra cuenta.",
   saveErrorCannotDeleteSelf:
     "no puedes eliminar tu propia cuenta con la que iniciaste sesión. Pide a otro Admin que lo haga.",
+  saveErrorAccountDisabled:
+    "Esta cuenta está desactivada y no puede iniciar sesión. Reactívala primero si esta persona debe recuperar el acceso.",
+  saveErrorCannotDisableSelf:
+    "No puedes desactivar la cuenta con la que iniciaste sesión. Pide a otro administrador que lo haga.",
   saveErrorInvitation:
     "esta invitación está caducada, ya usada o ya no puede revocarse. Actualiza la lista y crea una nueva si hace falta.",
   saveErrorMessageStatus:
@@ -1121,6 +1143,8 @@ export const guestData = {
   busy: "Espera…",
   invalid: "Revisa el correo, nombre y contraseña.",
   wrong: "Correo o contraseña incorrectos, o falta confirmar el correo.",
+  accountDisabled:
+    "Esta cuenta ha sido desactivada. Contacta con el hotel si crees que es un error.",
   error: "Algo salió mal. Inténtalo de nuevo.",
   expired: "El enlace no es válido o ha caducado. Solicita otro.",
   newPassword: "Nueva contraseña",

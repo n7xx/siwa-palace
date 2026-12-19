@@ -82,8 +82,8 @@ describe("Google reauth and team profiles", () => {
     expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(false);
     expect(reauthPasswordFieldVisible(undefined)).toBe(true);
     expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
-    // Delete, revoke-sessions, create-user and reset-password dialogs.
-    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(4);
+    // Delete, revoke, create-user, reset-password and disable/enable dialogs.
+    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(5);
     expect(usersPage).toContain("(!googleGrant && !showReauthPassword)");
     // The delete form must not look like a login form to password
     // managers: no autofill of the actor's own email/password pair.

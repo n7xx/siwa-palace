@@ -23,6 +23,7 @@ import {
 import { todayUtc } from "../booking.js";
 import { AUDIT_RETENTION_DAYS, auditCsv, auditWhere, parseAuditFilters } from "../audit-logs.js";
 import { GALLERY_CATEGORY_SLUG_PATTERN, slugifyGalleryCategory } from "../gallery-categories.js";
+import { deriveAccountStatus, isAccountStatus } from "../account-status.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -1922,10 +1923,48 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
   });
 
+  // Account status (#62): one of active / disabled / invited /
+  // unverified, derived in account-status.ts from these raw fields.
+  const pendingInvitationExists = `EXISTS (
+             SELECT 1 FROM invitations pending_invite
+              WHERE pending_invite.status = 'pending'
+                AND (pending_invite.intended_user_id = u.id
+                     OR lower(pending_invite.email) = lower(u.email))
+           )`;
+  const accountStatusWhere = (status: string): string => {
+    switch (status) {
+      case "disabled":
+        return "u.disabled_at IS NOT NULL";
+      case "invited":
+        return `u.disabled_at IS NULL AND ${pendingInvitationExists}`;
+      case "active":
+        return `u.disabled_at IS NULL AND NOT ${pendingInvitationExists}
+                AND (u.email_verified OR tc.user_id IS NOT NULL)`;
+      case "unverified":
+        return `u.disabled_at IS NULL AND NOT ${pendingInvitationExists}
+                AND NOT u.email_verified AND tc.user_id IS NULL`;
+      default:
+        return "true";
+    }
+  };
+  const presentUserRow = (row: Record<string, unknown>) => ({
+    ...row,
+    account_status: deriveAccountStatus({
+      disabledAt: row["disabled_at"] as Date | string | null,
+      hasPendingInvitation: row["has_pending_invitation"] === true,
+      emailVerified: row["email_verified"] === true,
+      hasTeamCredential: row["credential_kind"] != null,
+    }),
+    avatar_display_url: ctx.storage.resolvePublicUrl(
+      String(row["avatar_url"] || row["image"] || ""),
+    ),
+  });
+
   const teamProfileSelect = `
     SELECT u.id, u.name,
            CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
-           u.email_verified, u.image, u.created_at, u.updated_at,
+           u.email_verified, u.image, u.created_at, u.updated_at, u.disabled_at,
+           ${pendingInvitationExists} AS has_pending_invitation,
            tc.username, tc.credential_kind,
            COALESCE(tc.must_change_password, false) AS must_change_password,
            COALESCE(p.full_name, '') AS full_name,
@@ -1948,17 +1987,19 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   app.get("/api/admin/users", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    const status = (req.query as { status?: unknown }).status;
+    if (status !== undefined && !isAccountStatus(status)) {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_value"));
+    }
     const { limit, offset } = pagination(req);
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
+        ${status ? `WHERE ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     return {
-      items: rows.rows.map((row) => ({
-        ...row,
-        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
-      })),
+      items: rows.rows.map((row) => presentUserRow(row)),
       limit,
       offset,
     };
@@ -1970,9 +2011,14 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   app.get("/api/admin/team-profiles", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
+    const status = (req.query as { status?: unknown }).status;
+    if (status !== undefined && !isAccountStatus(status)) {
+      return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_value"));
+    }
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
         WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
+        ${status ? `AND ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id
         ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 WHEN bool_or(r.role = 'staff') THEN 1 ELSE 2 END,
                  lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
@@ -1980,14 +2026,13 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     );
     return {
       items: rows.rows.map((row) => ({
-        ...row,
+        ...presentUserRow(row),
         // A pending forced password change is the account owner's and
         // admins' business, not the whole team's.
         must_change_password:
           identity.roles.includes("admin") || row.id === identity.userId
             ? row.must_change_password
             : false,
-        avatar_display_url: ctx.storage.resolvePublicUrl(row.avatar_url || row.image || ""),
       })),
     };
   });
@@ -2096,14 +2141,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         [id],
       );
       await client.query("COMMIT");
-      return {
-        item: {
-          ...saved.rows[0],
-          avatar_display_url: ctx.storage.resolvePublicUrl(
-            saved.rows[0].avatar_url || saved.rows[0].image || "",
-          ),
-        },
-      };
+      return { item: presentUserRow(saved.rows[0]) };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;

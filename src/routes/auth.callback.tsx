@@ -81,7 +81,9 @@ function CallbackPage() {
   return (
     <PageShell footerBookingCta={false}>
       <div className="mx-auto max-w-md px-5 py-20 text-center">
-        <p role={failed ? "alert" : "status"}>{ac(failed ? "error" : "busy")}</p>
+        <p role={failed ? "alert" : "status"}>
+          {ac(failed ? (error && /disabled/i.test(error) ? "accountDisabled" : "error") : "busy")}
+        </p>
         {failed && (
           <Button asChild variant="outline" className="mt-6">
             <Link to="/auth" search={{ next: safeReturnPath(returnTarget) }}>

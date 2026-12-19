@@ -134,7 +134,10 @@ export async function currentIdentity(
       new Date(capMs),
     ]);
   }
-  const [roles, credential] = await Promise.all([
+  const [accountState, roles, credential] = await Promise.all([
+    pool.query<{ disabled_at: Date | null }>(`SELECT disabled_at FROM "user" WHERE id = $1`, [
+      result.user.id,
+    ]),
     pool.query<{ role: Role }>(`SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`, [
       result.user.id,
     ]),
@@ -148,6 +151,16 @@ export async function currentIdentity(
       [result.user.id],
     ),
   ]);
+  // Disabled accounts (#61) hold no identity even if a session row
+  // survived: disabling deletes sessions in its transaction, and this
+  // per-request re-check closes the race where a sign-in minted a
+  // session just before the disable committed. All of the account's
+  // sessions are deleted so the cookie is dead everywhere, not only
+  // on this request.
+  if (!accountState.rows[0] || accountState.rows[0].disabled_at) {
+    await pool.query(`DELETE FROM session WHERE user_id = $1`, [result.user.id]);
+    return null;
+  }
   const teamCredential = credential.rows[0] ?? null;
   return {
     userId: result.user.id,

@@ -495,6 +495,8 @@ export const dashboardData = {
   activityInvitationRejected: "Invito rifiutato",
   activityRoleRevoked: "Ruolo rimosso",
   activityUserDeleted: "Utente eliminato",
+  activityUserDisabled: "Account utente disattivato",
+  activityUserEnabled: "Account utente riattivato",
   activityUserSessionsRevoked: "Sessioni dell’utente revocate",
   activityAllSessionsRevoked: "Tutte le sessioni revocate",
   activityAdminClaimed: "Accesso amministratore attivato",
@@ -635,6 +637,22 @@ export const dashboardData = {
   guest: "Ospite",
   revoke: "Rimuovi ruolo",
   deleteUser: "Elimina utente",
+  accountStatus: "Stato dell'account",
+  actions: "Azioni",
+  accountStatusAll: "Tutti gli stati",
+  accountStatusActive: "Attivo",
+  accountStatusDisabled: "Disattivato",
+  accountStatusInvited: "Invito in attesa",
+  accountStatusUnverified: "Email non verificata",
+  disableAccount: "Disattiva account",
+  enableAccount: "Riattiva account",
+  disableAccountWarning:
+    "Disattivare questo account? La persona verrà disconnessa ovunque e non potrà accedere finché un amministratore non riattiva l'account. Prenotazioni e cronologia restano conservate.",
+  enableAccountWarning:
+    "Riattivare questo account? La persona potrà accedere di nuovo con la password attuale o con l'account Google.",
+  accountDisabledDone: "Account disattivato. Tutte le sessioni sono state chiuse.",
+  accountEnabledDone: "Account riattivato.",
+  noAccountsForStatus: "Nessun account con questo stato.",
   passwordConfirm: "Conferma con la tua password",
   googleConfirm: "Conferma con Google",
   googleConfirmHint:
@@ -805,6 +823,10 @@ export const dashboardData = {
     "questo è l’ultimo account Admin, quindi non può essere rimosso o eliminato. Dai prima Admin a un altro account.",
   saveErrorCannotDeleteSelf:
     "non puoi eliminare il tuo account con cui sei connesso. Chiedi a un altro Admin di farlo.",
+  saveErrorAccountDisabled:
+    "Questo account è disattivato e non può accedere. Riattivalo prima se questa persona deve riavere l'accesso.",
+  saveErrorCannotDisableSelf:
+    "Non puoi disattivare l'account con cui hai effettuato l'accesso. Chiedi a un altro amministratore.",
   saveErrorInvitation:
     "questo invito è scaduto, già usato o non più revocabile. Aggiorna l’elenco e creane uno nuovo se serve.",
   saveErrorMessageStatus:
@@ -1125,6 +1147,8 @@ export const guestData = {
   busy: "Attendi…",
   invalid: "Controlla email, nome e password.",
   wrong: "Email o password errata, oppure email da confermare.",
+  accountDisabled:
+    "Questo account è stato disattivato. Contatta l'hotel se ritieni che si tratti di un errore.",
   error: "Si è verificato un errore. Riprova.",
   expired: "Link non valido o scaduto. Richiedine uno nuovo.",
   newPassword: "Nuova password",

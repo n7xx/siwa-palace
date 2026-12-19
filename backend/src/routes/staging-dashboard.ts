@@ -135,7 +135,19 @@ export function registerStagingDashboardRoutes(app: FastifyInstance, ctx: RouteC
         ? response.headers.getSetCookie()
         : [response.headers.get("set-cookie")].filter(Boolean);
     for (const cookie of setCookies) reply.header("set-cookie", cookie as string);
-    if (!response.ok) return deny(reply, 401, "invalid_credentials");
+    if (!response.ok) {
+      // The staging identity can be disabled like any account (#61);
+      // this route never clears disabled_at, so the session hook
+      // refusal is surfaced instead of a misleading credential error.
+      if (response.status === 403) {
+        const payload = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { code?: unknown } | null;
+        if (payload?.code === "ACCOUNT_DISABLED") return deny(reply, 403, "account_disabled");
+      }
+      return deny(reply, 401, "invalid_credentials");
+    }
     return {
       ok: true,
       user: {

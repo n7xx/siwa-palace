@@ -2,7 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { UserPlus, Trash2, Send, Pencil, ShieldCheck, Upload } from "lucide-react";
+import {
+  UserPlus,
+  Trash2,
+  Send,
+  Pencil,
+  ShieldCheck,
+  Upload,
+  UserX,
+  UserCheck,
+} from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -18,6 +27,8 @@ import {
   apiListUsers,
   apiReauth,
   apiDeleteUser,
+  apiDisableUser,
+  apiEnableUser,
   apiRevokeInvitation,
   apiResendInvitation,
   apiResendPendingInvitations,
@@ -30,6 +41,7 @@ import {
   apiStartGoogleReauth,
   apiCompleteGoogleReauth,
   apiSocialSignInUrl,
+  type ApiAccountStatus,
   type ApiTeamProfile,
   type ApiTeamProfileInput,
 } from "@/lib/api/contracts";
@@ -62,6 +74,8 @@ type Role = "admin" | "staff" | "viewer";
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
   | { challenge: string; kind: "delete"; userId: string; email: string }
+  | { challenge: string; kind: "disable"; userId: string; email: string }
+  | { challenge: string; kind: "enable"; userId: string; email: string }
   | { challenge: string; kind: "revoke"; userId: string; role: Role }
   | { challenge: string; kind: "create" }
   | { challenge: string; kind: "reset"; userId: string; identifier: string };
@@ -95,6 +109,12 @@ function UsersPage() {
   const [pendingDelete, setPendingDelete] = useState<{ userId: string; email: string } | null>(
     null,
   );
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    userId: string;
+    email: string;
+    disabled: boolean;
+  } | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | ApiAccountStatus>("all");
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -144,6 +164,8 @@ function UsersPage() {
           phone: u.phone,
           country: u.country,
           created_at: u.createdAt,
+          accountStatus: u.accountStatus,
+          disabledAt: u.disabledAt,
         })),
         roles: users.flatMap((u) =>
           u.roles.map((r) => ({ id: `${u.id}:${r}`, user_id: u.id, role: r })),
@@ -187,6 +209,12 @@ function UsersPage() {
         if (action.kind === "delete") {
           setPendingDelete({ userId: action.userId, email: action.email });
           setDeleteConfirm(action.email);
+        } else if (action.kind === "disable" || action.kind === "enable") {
+          setPendingStatusChange({
+            userId: action.userId,
+            email: action.email,
+            disabled: action.kind === "disable",
+          });
         } else if (action.kind === "revoke") {
           setPendingRevoke({ userId: action.userId, role: action.role });
         } else if (action.kind === "reset") {
@@ -358,6 +386,8 @@ function UsersPage() {
   const startGoogleReauth = async (
     action:
       | { kind: "delete"; userId: string; email: string }
+      | { kind: "disable"; userId: string; email: string }
+      | { kind: "enable"; userId: string; email: string }
       | { kind: "revoke"; userId: string; role: Role }
       | { kind: "create" }
       | { kind: "reset"; userId: string; identifier: string },
@@ -567,12 +597,88 @@ function UsersPage() {
     }
   };
 
+  const confirmStatusChange = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingStatusChange || busyRef.current) return;
+    if (!googleGrant && !reauthPassword) {
+      if (showReauthPassword) {
+        setErrors((prev) => ({
+          ...prev,
+          password: clientSaveError(lang, "reauth_required", "password").fieldErrors["password"]!,
+        }));
+      }
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant = googleGrant || (await apiReauth(reauthPassword, "admin"));
+      if (pendingStatusChange.disabled) {
+        await apiDisableUser(pendingStatusChange.userId, grant);
+      } else {
+        await apiEnableUser(pendingStatusChange.userId, grant);
+      }
+      toast.success(
+        dc(pendingStatusChange.disabled ? "accountDisabledDone" : "accountEnabledDone"),
+      );
+      setPendingStatusChange(null);
+      setReauthPassword("");
+      setGoogleGrant("");
+      await refresh();
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, { context: "users" });
+      setErrors((prev) => ({
+        ...prev,
+        ...info.fieldErrors,
+        ...(showReauthPassword &&
+        (info.code.includes("reauth") || info.status === 401 || info.status === 403)
+          ? { password: info.message }
+          : {}),
+      }));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const statusLabel = (status: ApiAccountStatus) =>
+    dc(
+      (
+        {
+          active: "accountStatusActive",
+          disabled: "accountStatusDisabled",
+          invited: "accountStatusInvited",
+          unverified: "accountStatusUnverified",
+        } as const
+      )[status],
+    );
+  const statusBadge = (status: ApiAccountStatus) => (
+    <span
+      className={`inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium ${
+        status === "disabled"
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
+          : status === "active"
+            ? "border-border bg-secondary"
+            : "border-border bg-muted text-muted-foreground"
+      }`}
+    >
+      {statusLabel(status)}
+    </span>
+  );
+
   const data = q.data;
-  const team = data?.teamProfiles ?? [];
-  const guests = data
+  const teamAll = data?.teamProfiles ?? [];
+  const guestsAll = data
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
     : [];
-  const pending = data ? data.invites.filter((i) => !i.accepted_at) : [];
+  const pendingAll = data ? data.invites.filter((i) => !i.accepted_at) : [];
+  const team =
+    statusFilter === "all"
+      ? teamAll
+      : teamAll.filter((profile) => profile.accountStatus === statusFilter);
+  const guests =
+    statusFilter === "all" ? guestsAll : guestsAll.filter((p) => p.accountStatus === statusFilter);
+  const pending = statusFilter === "all" || statusFilter === "invited" ? pendingAll : [];
 
   return (
     <div className="max-w-6xl">
@@ -1028,6 +1134,100 @@ function UsersPage() {
           </p>
         </form>
       )}
+      {pendingStatusChange && (
+        <form
+          key={`${pendingStatusChange.userId}-${pendingStatusChange.disabled ? "disable" : "enable"}`}
+          autoComplete="off"
+          onSubmit={confirmStatusChange}
+          className={`mt-6 grid gap-3 rounded-lg border bg-card p-5 ${
+            pendingStatusChange.disabled ? "border-destructive/50" : "border-border"
+          }`}
+        >
+          <p className="text-sm font-medium">
+            {dc(pendingStatusChange.disabled ? "disableAccount" : "enableAccount")}:{" "}
+            <span dir="ltr">{pendingStatusChange.email}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {dc(pendingStatusChange.disabled ? "disableAccountWarning" : "enableAccountWarning")}
+          </p>
+          {showReauthPassword && (
+            <label className="text-sm">
+              {dc("passwordConfirm")}
+              <input
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                value={reauthPassword}
+                aria-invalid={errors["password"] ? true : undefined}
+                aria-describedby={errors["password"] ? "status-password-error" : undefined}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                required={!googleGrant}
+              />
+              <FieldError id="status-password-error" message={errors["password"]} />
+            </label>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {googleGrant ? dc("googleConfirmed") : dc("googleConfirmHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void startGoogleReauth({
+                  kind: pendingStatusChange.disabled ? "disable" : "enable",
+                  userId: pendingStatusChange.userId,
+                  email: pendingStatusChange.email,
+                })
+              }
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
+            <Button
+              type="submit"
+              variant={pendingStatusChange.disabled ? "destructive" : "default"}
+              disabled={busy || (!googleGrant && !showReauthPassword)}
+            >
+              {pendingStatusChange.disabled ? <UserX /> : <UserCheck />}
+              {dc(pendingStatusChange.disabled ? "disableAccount" : "enableAccount")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setPendingStatusChange(null);
+                setReauthPassword("");
+                setGoogleGrant("");
+              }}
+            >
+              {dc("cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
+      <div className="mt-8 flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          {dc("accountStatus")}
+          <select
+            id="account-status-filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | ApiAccountStatus)}
+            className={inputCls + " mt-1 min-w-52"}
+          >
+            <option value="all">{dc("accountStatusAll")}</option>
+            <option value="active">{dc("accountStatusActive")}</option>
+            <option value="disabled">{dc("accountStatusDisabled")}</option>
+            <option value="invited">{dc("accountStatusInvited")}</option>
+            <option value="unverified">{dc("accountStatusUnverified")}</option>
+          </select>
+        </label>
+        <p className="pb-2 text-sm text-muted-foreground" role="status">
+          {team.length + guests.length + pending.length}
+        </p>
+      </div>
       {pending.length > 0 && (
         <section className="mt-8">
           <div className="flex flex-wrap items-center gap-3">
@@ -1070,6 +1270,7 @@ function UsersPage() {
               <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
                 <span className="font-medium">{i.email}</span>
                 <span className="text-muted-foreground">{dc(i.role)}</span>
+                {statusBadge("invited")}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1160,6 +1361,10 @@ function UsersPage() {
                 </div>
                 <dl className="mt-4 grid gap-2 text-sm">
                   <div>
+                    <dt className="text-xs text-muted-foreground">{dc("accountStatus")}</dt>
+                    <dd className="mt-1">{statusBadge(profile.accountStatus)}</dd>
+                  </div>
+                  <div>
                     <dt className="text-xs text-muted-foreground">{dc("phone")}</dt>
                     <dd dir="ltr">{profile.phone || "—"}</dd>
                   </div>
@@ -1231,6 +1436,31 @@ function UsersPage() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className={
+                        profile.accountStatus === "disabled" ? undefined : "text-destructive"
+                      }
+                      disabled={busy}
+                      onClick={() => {
+                        setPendingStatusChange({
+                          userId: profile.id,
+                          email: profile.username ?? profile.email,
+                          disabled: profile.accountStatus !== "disabled",
+                        });
+                        setReauthPassword("");
+                        setGoogleGrant("");
+                      }}
+                    >
+                      {profile.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
+                      {dc(
+                        profile.accountStatus === "disabled" ? "enableAccount" : "disableAccount",
+                      )}
+                    </Button>
+                  )}
+                  {role.isAdmin && profile.id !== role.userId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
                       className="text-destructive"
                       disabled={busy}
                       onClick={() => {
@@ -1250,6 +1480,11 @@ function UsersPage() {
             );
           })}
         </div>
+        {!q.isLoading && team.length === 0 && (
+          <p className="mt-4 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            {dc("noAccountsForStatus")}
+          </p>
+        )}
         {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
       </section>
       {editingProfile && (
@@ -1343,11 +1578,30 @@ function UsersPage() {
           <h2 className="text-lg font-semibold">{dc("guests")}</h2>
           {data && guests.length === 0 ? (
             <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-              {dc("noGuests")}
+              {dc(statusFilter === "all" ? "noGuests" : "noAccountsForStatus")}
             </p>
           ) : (
             <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-start text-xs text-muted-foreground">
+                    <th scope="col" className="p-4 font-medium">
+                      {dc("fullName")}
+                    </th>
+                    <th scope="col" className="p-4 font-medium">
+                      {dc("phone")} · {dc("country")}
+                    </th>
+                    <th scope="col" className="p-4 font-medium">
+                      {dc("history")}
+                    </th>
+                    <th scope="col" className="p-4 font-medium">
+                      {dc("accountStatus")}
+                    </th>
+                    <th scope="col" className="p-4 text-end font-medium">
+                      {dc("actions")}
+                    </th>
+                  </tr>
+                </thead>
                 <tbody>
                   {guests.map((p) => (
                     <tr key={p.id} className="border-t border-border first:border-0">
@@ -1359,14 +1613,36 @@ function UsersPage() {
                         {p.phone || "—"} · {p.country || "—"}
                       </td>
                       <td className="p-4 tabular-nums">{bookingsByEmail.get(p.email) ?? 0}</td>
+                      <td className="p-4">{statusBadge(p.accountStatus)}</td>
                       <td className="p-4 text-end">
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busy || !p.email}
+                          disabled={busy || !p.email || p.accountStatus === "disabled"}
                           onClick={() => void createInvitation(p.email, "staff")}
                         >
                           {dc("staff")}
+                        </Button>{" "}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className={
+                            p.accountStatus === "disabled" ? undefined : "text-destructive"
+                          }
+                          disabled={busy}
+                          onClick={() => {
+                            setPendingStatusChange({
+                              userId: p.id,
+                              email: p.email,
+                              disabled: p.accountStatus !== "disabled",
+                            });
+                            setReauthPassword("");
+                            setGoogleGrant("");
+                          }}
+                        >
+                          {p.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
+                          {dc(p.accountStatus === "disabled" ? "enableAccount" : "disableAccount")}
                         </Button>{" "}
                         <Button
                           type="button"

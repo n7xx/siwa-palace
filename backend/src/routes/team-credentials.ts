@@ -412,12 +412,31 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       asResponse: true,
     });
     if (!target || !response.ok) {
-      await audit(ctx.pool, target?.id ?? null, "auth.team_login_failed", target?.id ?? null, {
-        identifierKind: isEmail ? "email" : "username",
-        identifierHash: hashToken(identifier),
-        ipHash: hashToken(ip),
-      });
-      return deny(reply, 401, "invalid_credentials");
+      // A disabled account (#61) fails inside Better Auth's session
+      // hook only after the password proof succeeded, so naming it
+      // here is safe and tells the team member what to do next.
+      let disabled = false;
+      if (target && response.status === 403) {
+        const payload = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { code?: unknown } | null;
+        disabled = payload?.code === "ACCOUNT_DISABLED";
+      }
+      await audit(
+        ctx.pool,
+        target?.id ?? null,
+        disabled ? "auth.team_login_disabled" : "auth.team_login_failed",
+        target?.id ?? null,
+        {
+          identifierKind: isEmail ? "email" : "username",
+          identifierHash: hashToken(identifier),
+          ipHash: hashToken(ip),
+        },
+      );
+      return disabled
+        ? deny(reply, 403, "account_disabled")
+        : deny(reply, 401, "invalid_credentials");
     }
     const setCookies =
       typeof response.headers.getSetCookie === "function"

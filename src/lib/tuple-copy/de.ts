@@ -496,6 +496,8 @@ export const dashboardData = {
   activityInvitationRejected: "Einladung abgelehnt",
   activityRoleRevoked: "Rolle entfernt",
   activityUserDeleted: "Benutzer gelöscht",
+  activityUserDisabled: "Benutzerkonto deaktiviert",
+  activityUserEnabled: "Benutzerkonto reaktiviert",
   activityUserSessionsRevoked: "Benutzersitzungen widerrufen",
   activityAllSessionsRevoked: "Alle Sitzungen widerrufen",
   activityAdminClaimed: "Admin-Zugriff aktiviert",
@@ -637,6 +639,22 @@ export const dashboardData = {
   guest: "Gast",
   revoke: "Rolle entfernen",
   deleteUser: "Benutzer löschen",
+  accountStatus: "Kontostatus",
+  actions: "Aktionen",
+  accountStatusAll: "Alle Status",
+  accountStatusActive: "Aktiv",
+  accountStatusDisabled: "Deaktiviert",
+  accountStatusInvited: "Einladung ausstehend",
+  accountStatusUnverified: "E-Mail nicht bestätigt",
+  disableAccount: "Konto deaktivieren",
+  enableAccount: "Konto reaktivieren",
+  disableAccountWarning:
+    "Dieses Konto deaktivieren? Die Person wird überall abgemeldet und kann sich erst wieder anmelden, wenn ein Admin das Konto reaktiviert. Buchungen und Verlauf bleiben erhalten.",
+  enableAccountWarning:
+    "Dieses Konto reaktivieren? Die Person kann sich wieder mit ihrem bisherigen Passwort oder Google-Konto anmelden.",
+  accountDisabledDone: "Konto deaktiviert. Alle Sitzungen wurden abgemeldet.",
+  accountEnabledDone: "Konto reaktiviert.",
+  noAccountsForStatus: "Keine Konten mit diesem Status.",
   passwordConfirm: "Mit Ihrem Passwort bestätigen",
   googleConfirm: "Mit Google bestätigen",
   googleConfirmHint:
@@ -815,6 +833,10 @@ export const dashboardData = {
     "dies ist das letzte Admin-Konto und kann nicht entfernt oder gelöscht werden. Geben Sie zuerst einem anderen Konto Admin.",
   saveErrorCannotDeleteSelf:
     "Sie können Ihr eigenes angemeldetes Konto nicht löschen. Bitten Sie einen anderen Admin darum.",
+  saveErrorAccountDisabled:
+    "Dieses Konto ist deaktiviert und kann sich nicht anmelden. Reaktivieren Sie es zuerst, wenn diese Person wieder Zugang erhalten soll.",
+  saveErrorCannotDisableSelf:
+    "Sie können das Konto, mit dem Sie angemeldet sind, nicht deaktivieren. Bitten Sie einen anderen Admin darum.",
   saveErrorInvitation:
     "diese Einladung ist abgelaufen, bereits verwendet oder nicht mehr widerrufbar. Laden Sie die Liste neu und erstellen Sie bei Bedarf eine neue.",
   saveErrorMessageStatus:
@@ -1139,6 +1161,8 @@ export const guestData = {
   busy: "Bitte warten…",
   invalid: "Prüfen Sie E-Mail, Name und Passwort.",
   wrong: "E-Mail oder Passwort falsch, oder E-Mail noch nicht bestätigt.",
+  accountDisabled:
+    "Dieses Konto wurde deaktiviert. Bitte kontaktieren Sie das Hotel, wenn Sie glauben, dass dies ein Fehler ist.",
   error: "Ein Fehler ist aufgetreten. Versuchen Sie es erneut.",
   expired: "Dieser Link ist ungültig oder abgelaufen. Fordern Sie einen neuen an.",
   newPassword: "Neues Passwort",
