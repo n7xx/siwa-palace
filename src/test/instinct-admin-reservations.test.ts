@@ -33,6 +33,7 @@ describe("Instinct admin reservations batch", () => {
     expect(reservationFinance(data, pending).balanceMinor).toBeGreaterThan(0);
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(page).toContain('const blocked = to === "confirmed" && balanceMinor > 0');
+    expect(page).toContain('res.status === "cancelled" ? "—" : price(financial.balanceMinor)');
   });
 
   it("archives only finished reservations with no payments, never deletes", () => {

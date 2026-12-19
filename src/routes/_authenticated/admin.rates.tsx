@@ -307,7 +307,8 @@ function RatesPage() {
                         p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
                       }
                     >
-                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}
+                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}{" "}
+                      {dc(p.active ? "deactivate" : "activate")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -317,13 +318,16 @@ function RatesPage() {
                       disabled={busy}
                       onClick={() => setPendingArchive(p)}
                     >
-                      <Archive size={16} />
+                      <Archive size={16} /> {dc("archiveRatePlan")}
                     </Button>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
                   <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
                     <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
+                  </span>
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                    {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
                   </span>
                   <span className="font-medium text-foreground">
                     <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
@@ -582,7 +586,23 @@ function RatesPage() {
       )}
       {pendingArchive && (
         <ConfirmDialog
-          message={dc("archiveRatePlanConfirm").replace("{name}", planName(pendingArchive))}
+          message={`${dc("archiveRatePlanConfirm").replace("{name}", planName(pendingArchive))}${
+            pendingArchive.active &&
+            !data.ratePlans.some(
+              (x) =>
+                x.id !== pendingArchive.id &&
+                x.categoryId === pendingArchive.categoryId &&
+                x.active &&
+                !x.archived,
+            )
+              ? ` ${dc("deactivateRatePlanLastConfirm")
+                  .replace("{name}", planName(pendingArchive))
+                  .replace(
+                    "{rooms}",
+                    formatNumber(lang, roomsInCategory(pendingArchive.categoryId)),
+                  )}`
+              : ""
+          }`}
           confirmLabel={dc("archiveRatePlan")}
           busy={busy}
           onCancel={() => setPendingArchive(null)}
