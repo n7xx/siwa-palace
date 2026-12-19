@@ -19,11 +19,14 @@ export function reservationPaymentState(data: BookingData, reservation: Reservat
       (payment === "deposit" && depositMinor > 0));
   const targetMinor =
     payment === "full_prepay" ? totalMinor : payment === "deposit" ? depositMinor : 0;
-  const dueNowMinor = valid ? Math.max(0, targetMinor - financial.net) : 0;
-  const outstandingMinor = valid ? Math.max(0, totalMinor - financial.net) : 0;
   const active = ["pending", "awaiting_payment", "payment_failed", "confirmed"].includes(
     reservation.status,
   );
+  // A cancelled (or otherwise finished) booking owes nothing: never
+  // surface a due/outstanding/property balance for it, even when part
+  // of the price was never collected. Paid/refunded stay auditable.
+  const dueNowMinor = valid && active ? Math.max(0, targetMinor - financial.net) : 0;
+  const outstandingMinor = valid && active ? Math.max(0, totalMinor - financial.net) : 0;
   const state = !valid
     ? "invalid"
     : !active

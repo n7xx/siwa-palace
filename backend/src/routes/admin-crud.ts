@@ -1823,6 +1823,42 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
   });
 
+  // Restore reverses soft archive only; the row was never deleted.
+  app.post("/api/admin/reservations/:id/restore", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    try {
+      const outcome = await writeWithAudit(ctx, async (client) => {
+        const found = await client.query<{ archived_at: string | Date | null }>(
+          `SELECT archived_at FROM reservations WHERE id = $1 FOR UPDATE`,
+          [id],
+        );
+        const row = found.rows[0];
+        if (!row) return { kind: "not_found" as const };
+        if (!row.archived_at) {
+          const current = await client.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
+          return { kind: "already" as const, item: current.rows[0] };
+        }
+        const updated = await client.query(
+          `UPDATE reservations
+              SET archived_at = NULL, archived_by = NULL, updated_at = now()
+            WHERE id = $1
+            RETURNING *`,
+          [id],
+        );
+        await audit(client, identity.userId, "reservation.restored", id, {});
+        return { kind: "restored" as const, item: updated.rows[0] };
+      });
+      if (outcome.kind === "not_found") return deny(reply, 404, "reservation_not_found");
+      return { item: outcome.item };
+    } catch (error) {
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
+      throw error;
+    }
+  });
+
   app.patch("/api/admin/reservations/:id", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

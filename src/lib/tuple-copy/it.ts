@@ -1228,6 +1228,8 @@ export const opsData = {
     "Archiviare questa prenotazione? Passerà in Archiviate e non sarà eliminata.",
   reservationArchived: "Prenotazione archiviata",
   archivedReservations: "Archiviate",
+  restoreReservation: "Ripristina prenotazione",
+  reservationRestored: "Prenotazione ripristinata",
   archiveBlockedPayments:
     "Questa prenotazione ha registrazioni di pagamento e non può essere archiviata. Resta negli elenchi per la traccia dei pagamenti.",
   total: "Totale",

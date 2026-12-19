@@ -62,6 +62,8 @@ export const opsData = {
   archiveReservationConfirm: "Archive this reservation? It moves to Archived and is not deleted.",
   reservationArchived: "Reservation archived",
   archivedReservations: "Archived",
+  restoreReservation: "Restore reservation",
+  reservationRestored: "Reservation restored",
   archiveBlockedPayments:
     "This reservation has payment records, so it cannot be archived. It stays in the lists for the money trail.",
   total: "Total",
