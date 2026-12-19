@@ -61,56 +61,80 @@ export function Captcha({
 }) {
   const rc = useReservationCopy();
   const labelId = useId();
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
-  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let id: string | undefined;
     let cancelled = false;
     cb.current("");
-    setFailed(false);
+    setState("loading");
     loadScript()
       .then(() => {
         if (cancelled || !ref.current || !window.turnstile) return;
+        ref.current.replaceChildren();
+        let failed = false;
         id = window.turnstile.render(ref.current, {
           sitekey: siteKey,
           action,
-          size: "flexible",
-          appearance: "always",
-          callback: (t: string) => cb.current(t),
+          theme: "auto",
+          size: window.innerWidth < 340 ? "compact" : "flexible",
+          callback: (t: string) => {
+            setState("ready");
+            cb.current(t);
+          },
+          "before-interactive-callback": () => setState("ready"),
           "expired-callback": () => cb.current(""),
-          "error-callback": () => {
+          "timeout-callback": () => {
+            failed = true;
+            setState("error");
             cb.current("");
-            setFailed(true);
+          },
+          "unsupported-callback": () => {
+            failed = true;
+            setState("error");
+            cb.current("");
+          },
+          "error-callback": () => {
+            failed = true;
+            setState("error");
+            cb.current("");
           },
         });
+        if (!failed) setState("ready");
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) setState("error");
         cb.current("");
       });
     return () => {
       cancelled = true;
       if (id && window.turnstile) window.turnstile.remove(id);
+      ref.current?.replaceChildren();
     };
   }, [siteKey, action, resetKey]);
   return (
     <div
       role="group"
       aria-labelledby={labelId}
-      className="w-full max-w-full overflow-hidden rounded-xl border border-border bg-muted/30 p-3"
+      aria-busy={state === "loading"}
+      className="max-w-full rounded-xl border border-border bg-muted/30 p-3"
     >
       <p id={labelId} className="mb-2 text-sm font-medium">
         {rc("captchaLabel")}
       </p>
       <div
         ref={ref}
-        className="min-h-[65px] w-full max-w-full overflow-hidden [&_iframe]:max-w-full"
+        className={
+          state === "loading"
+            ? "min-h-[65px] max-w-full animate-pulse overflow-hidden rounded-lg bg-muted"
+            : "min-h-[65px] max-w-full overflow-hidden rounded-lg"
+        }
       />
-      {failed && (
+      {state === "error" && (
         <p role="alert" className="mt-2 text-sm text-destructive">
-          {rc("captcha_unavailable")}
+          {rc("captcha")}
         </p>
       )}
     </div>

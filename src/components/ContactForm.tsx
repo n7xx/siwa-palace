@@ -206,6 +206,7 @@ export function ContactForm() {
               id="contact-website"
               name="website"
               type="text"
+              data-honeypot="true"
               tabIndex={-1}
               autoComplete="off"
               value={honeypot}

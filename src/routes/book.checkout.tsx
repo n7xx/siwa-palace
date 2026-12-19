@@ -594,6 +594,7 @@ function CheckoutPage() {
                     id="g-website"
                     name="website"
                     type="text"
+                    data-honeypot="true"
                     tabIndex={-1}
                     autoComplete="off"
                     value={honeypot}
