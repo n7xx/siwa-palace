@@ -9,6 +9,7 @@ import { fetchApiSiteData } from "@/lib/api/public-data";
 import { connectedSiteData } from "@/lib/dashboard-data";
 import { seedBookingData } from "./fixtures/booking-fixture";
 import { seedData } from "@/lib/store";
+import { localePrefixRedirect } from "@/lib/security-headers.server";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -180,5 +181,23 @@ describe("Instinct #42 contact settings source", () => {
       const tuple = readFileSync(`src/lib/tuple-copy/${lang}.ts`, "utf8");
       expect(tuple).toContain('"Opening your account"');
     }
+  });
+});
+
+describe("Instinct #11 locale-prefixed routes", () => {
+  it("redirects known routes and leaves unknown/API paths alone", () => {
+    const r = localePrefixRedirect(new Request("https://siwapalace.com/en/rooms?x=1"));
+    expect(r?.status).toBe(308);
+    expect(r?.headers.get("location")).toBe("https://siwapalace.com/rooms?x=1");
+    expect(
+      localePrefixRedirect(new Request("https://siwapalace.com/ar/book/checkout"))?.headers.get(
+        "location",
+      ),
+    ).toContain("/book/checkout");
+    expect(localePrefixRedirect(new Request("https://siwapalace.com/en/nope"))).toBeNull();
+    expect(
+      localePrefixRedirect(new Request("https://siwapalace.com/en/api/public/site")),
+    ).toBeNull();
+    expect(localePrefixRedirect(new Request("https://siwapalace.com/api/nope"))).toBeNull();
   });
 });

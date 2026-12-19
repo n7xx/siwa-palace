@@ -10,6 +10,7 @@ import {
   crawlerResponse,
   isSoft404Path,
   isStagingOnlyPath,
+  localePrefixRedirect,
 } from "./lib/security-headers.server";
 import { stagingAccessResponse } from "./lib/staging-access.server";
 
@@ -62,6 +63,8 @@ export default {
       // never start Google sign-in successfully.
       const canonicalRedirect = canonicalHostRedirect(request);
       if (canonicalRedirect) return applySecurityHeaders(canonicalRedirect, request);
+      const localeRedirect = localePrefixRedirect(request);
+      if (localeRedirect) return applySecurityHeaders(localeRedirect, request);
       // Same-origin /api goes to the independent backend on the private
       // network (allowlisted proxy; see lib/api/proxy.server.ts). Everything
       // else is the SSR app. The backend address never reaches the browser.

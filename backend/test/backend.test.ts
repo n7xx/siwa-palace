@@ -140,10 +140,11 @@ before(async () => {
     "0033_reservation_change_requests.sql",
     "0034_reauth_operation_binding.sql",
     "0035_offline_pending_hold.sql",
+    "0036_guest_support_chat.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 35);
+  assert.equal(second.alreadyApplied.length, 36);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
