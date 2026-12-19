@@ -239,16 +239,10 @@ export function profileFormIsDirty(
 
 // ---------- Email change (Instinct 68) ----------
 //
-// Assumed backend contract, built in parallel:
-//   POST /api/admin/users/:id/email-change { email }
-//   header x-reauth-grant, bound to action "change_email" + subjectId
-//   response { ok, pendingEmail, expiresAt }
-// The shared contracts module does not know the change_email action
-// yet (its ReauthAction union and grant parser would reject it), and
-// this change may not edit contracts or the proxy allowlist, so the
-// three calls live here with the same shape checking the contracts
-// helpers do. When the parallel work lands, these should fold into
-// src/lib/api/contracts.ts and the proxy must allowlist the route.
+// Backend contract (Instinct 68): POST /api/admin/users/:id/email-change
+// { email } with x-reauth-grant bound to change_email + subjectId.
+// Admins mint with purpose "admin"; staff changing their own email
+// mint with purpose "sensitive". Response { ok, status, email, expiresAt }.
 
 export interface EmailChangeResult {
   pendingEmail: string;
@@ -279,16 +273,20 @@ export function parseChangeEmailGrant(value: unknown, subjectId: string): string
 export async function apiMintChangeEmailGrant(
   password: string,
   subjectId: string,
+  purpose: "admin" | "sensitive" = "admin",
 ): Promise<string> {
   const value = await apiJson<unknown>("/reauth", {
-    json: { password, purpose: "admin", action: "change_email", subjectId },
+    json: { password, purpose, action: "change_email", subjectId },
   });
   return parseChangeEmailGrant(value, subjectId);
 }
 
-export async function apiStartChangeEmailGoogleReauth(subjectId: string): Promise<string> {
+export async function apiStartChangeEmailGoogleReauth(
+  subjectId: string,
+  purpose: "admin" | "sensitive" = "admin",
+): Promise<string> {
   const value = await apiJson<unknown>("/reauth/google/start", {
-    json: { purpose: "admin", action: "change_email", subjectId },
+    json: { purpose, action: "change_email", subjectId },
   });
   if (!isRecordValue(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
     throw new Error("invalid_response");
@@ -317,14 +315,14 @@ export async function apiRequestEmailChange(
   if (
     !isRecordValue(value) ||
     value["ok"] !== true ||
-    typeof value["pendingEmail"] !== "string" ||
-    !value["pendingEmail"] ||
+    typeof value["email"] !== "string" ||
+    !value["email"] ||
     typeof value["expiresAt"] !== "string" ||
     !value["expiresAt"]
   ) {
     throw new Error("invalid_response");
   }
-  return { pendingEmail: value["pendingEmail"], expiresAt: value["expiresAt"] };
+  return { pendingEmail: value["email"], expiresAt: value["expiresAt"] };
 }
 
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
@@ -933,7 +931,10 @@ function UsersPage() {
     try {
       const challenge =
         action.kind === "email_change"
-          ? await apiStartChangeEmailGoogleReauth(action.userId)
+          ? await apiStartChangeEmailGoogleReauth(
+              action.userId,
+              role.isAdmin ? "admin" : "sensitive",
+            )
           : await apiStartGoogleReauth(
               action.kind === "delete"
                 ? { action: "delete_user", subjectId: action.userId }
@@ -1192,7 +1193,11 @@ function UsersPage() {
     try {
       const grant =
         boundGoogleGrant("change_email", editingProfile.id) ||
-        (await apiMintChangeEmailGrant(emailChangePassword, editingProfile.id));
+        (await apiMintChangeEmailGrant(
+          emailChangePassword,
+          editingProfile.id,
+          role.isAdmin ? "admin" : "sensitive",
+        ));
       const result = await apiRequestEmailChange(editingProfile.id, newEmailNormalized, grant);
       setEmailChangeResult(result);
       setNewEmail("");

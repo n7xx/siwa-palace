@@ -224,3 +224,48 @@ export async function apiSetSupportConversationStatus(
     { method: "PATCH", json: { status } },
   );
 }
+
+export async function apiGetGuestSupportChat(
+  token: string,
+  options: { limit?: number; beforeSeq?: number } = {},
+): Promise<ApiSupportThread> {
+  return parseThread(
+    await apiJson<unknown>(`/support-chat/guest${threadQuery(options)}`, {
+      headers: { "x-support-guest-token": token },
+    }),
+  );
+}
+
+export async function apiSendGuestSupportMessage(input: {
+  body: string;
+  clientRequestId: string;
+  token?: string | undefined;
+  name?: string | undefined;
+  email?: string | undefined;
+  captchaToken?: string | undefined;
+}): Promise<{ message: ApiSupportMessage; guestToken?: string }> {
+  const value = await apiJson<unknown>("/support-chat/guest/messages", {
+    ...(input.token ? { headers: { "x-support-guest-token": input.token } } : {}),
+    json: {
+      body: input.body,
+      clientRequestId: input.clientRequestId,
+      ...(input.name ? { name: input.name } : {}),
+      ...(input.email ? { email: input.email } : {}),
+      ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
+    },
+  });
+  if (!isApiRecord(value)) throw invalidApiResponse();
+  return {
+    message: parseMessage(value["message"]),
+    ...(typeof value["guestToken"] === "string" ? { guestToken: value["guestToken"] } : {}),
+  };
+}
+
+export async function apiMarkGuestSupportChatRead(token: string): Promise<number> {
+  const value = await apiJson<unknown>("/support-chat/guest/read", {
+    headers: { "x-support-guest-token": token },
+    json: {},
+  });
+  if (!isApiRecord(value)) throw invalidApiResponse();
+  return parseCount(value["unreadCount"]);
+}

@@ -696,6 +696,12 @@ export const dashboardData = {
   emailChangeExpires: "Link expires",
   emailChangeSame: "That is already the current email.",
   emailChangeInvalid: "Enter a valid email address.",
+  emailChangeConfirmHint:
+    "Confirm this is your new email. After confirming, all sessions for this account are signed out and you sign in with the new email.",
+  emailChangeConfirmButton: "Confirm new email",
+  emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
+  emailChangeConfirmFailed:
+    "This link is invalid, expired, or already used. Request a new link from your profile.",
   googleReauthExpiredGeneric:
     "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Активен",

@@ -677,6 +677,12 @@ export const dashboardData = {
   emailChangeExpires: "اللينك ينتهي في",
   emailChangeSame: "ده الإيميل الحالي أصلًا.",
   emailChangeInvalid: "اكتب إيميل صحيح.",
+  emailChangeConfirmHint:
+    "أكد إن ده إيميلك الجديد. بعد التأكيد كل جلسات الحساب هتتقفل وهتسجل دخول بالإيميل الجديد.",
+  emailChangeConfirmButton: "أكد الإيميل الجديد",
+  emailChangeConfirmed: "الإيميل اتأكد. سجل دخول بالإيميل الجديد.",
+  emailChangeConfirmFailed:
+    "اللينك ده غير صحيح أو منتهي أو اتستخدم قبل كده. اطلب لينك جديد من البروفايل.",
   googleReauthExpiredGeneric:
     "انتهى تأكيد الهوية، فمفيش حاجة اتبعتت. أكد هويتك بـ Google تاني وكمل. بياناتك محفوظة زي ما هي.",
   accountStatusActive: "نشط",

@@ -27,6 +27,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthIndexRouteImport } from './routes/auth.index'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthEmailChangeRouteImport } from './routes/auth.email-change'
 import { Route as AuthInviteRouteImport } from './routes/auth.invite'
 import { Route as BookIndexRouteImport } from './routes/book.index'
 import { Route as BookCheckoutRouteImport } from './routes/book.checkout'
@@ -137,6 +138,11 @@ const AuthIndexRoute = AuthIndexRouteImport.update({
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthEmailChangeRoute = AuthEmailChangeRouteImport.update({
+  id: '/auth/email-change',
+  path: '/auth/email-change',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthInviteRoute = AuthInviteRouteImport.update({
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/email-change': typeof AuthEmailChangeRoute
   '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/email-change': typeof AuthEmailChangeRoute
   '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -359,6 +367,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/email-change': typeof AuthEmailChangeRoute
   '/auth/invite': typeof AuthInviteRoute
   '/book/checkout': typeof BookCheckoutRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -402,6 +411,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/auth/callback'
+    | '/auth/email-change'
     | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account'
     | '/auth/callback'
+    | '/auth/email-change'
     | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/auth/callback'
+    | '/auth/email-change'
     | '/auth/invite'
     | '/book/checkout'
     | '/rooms/$roomId'
@@ -524,6 +536,7 @@ export interface RootRouteChildren {
   StagingDashboardRoute: typeof StagingDashboardRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthEmailChangeRoute: typeof AuthEmailChangeRoute
   AuthInviteRoute: typeof AuthInviteRoute
   RoomsRoomIdRoute: typeof RoomsRoomIdRoute
   AuthIndexRoute: typeof AuthIndexRoute
@@ -656,6 +669,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/email-change': {
+      id: '/auth/email-change'
+      path: '/auth/email-change'
+      fullPath: '/auth/email-change'
+      preLoaderRoute: typeof AuthEmailChangeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/invite': {
@@ -899,6 +919,7 @@ const rootRouteChildren: RootRouteChildren = {
   StagingDashboardRoute: StagingDashboardRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  AuthEmailChangeRoute: AuthEmailChangeRoute,
   AuthInviteRoute: AuthInviteRoute,
   RoomsRoomIdRoute: RoomsRoomIdRoute,
   AuthIndexRoute: AuthIndexRoute,

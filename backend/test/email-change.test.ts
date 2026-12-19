@@ -117,7 +117,7 @@ before(async () => {
     captchaVerifier: async (token) => token === "valid-captcha",
   });
   const first = await runMigrations(built.pool);
-  assert.ok(first.applied.includes("0036_email_change_requests.sql"), first.applied.join(","));
+  assert.ok(first.applied.includes("0037_email_change_requests.sql"), first.applied.join(","));
   // Same pool/secret, but no mail provider: email change must refuse.
   unconfigured = buildApp(config, { pool: built.pool });
 

@@ -197,11 +197,12 @@ describe("Instinct 90 edit-profile Save stays disabled until an actual change", 
 });
 
 describe("Instinct 68 email change in edit profile", () => {
-  it("posts the assumed contract with the reauth grant header", async () => {
+  it("posts the backend contract with the reauth grant header", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
         ok: true,
-        pendingEmail: "new@example.com",
+        status: "pending_verification",
+        email: "new@example.com",
         expiresAt: "2026-12-20T00:00:00.000Z",
       }),
     );

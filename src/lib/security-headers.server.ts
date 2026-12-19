@@ -16,6 +16,69 @@ export { contentSecurityPolicy };
 const PERMISSIONS_POLICY =
   "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
+const LOCALE_PREFIXES = new Set([
+  "ar",
+  "en",
+  "fr",
+  "de",
+  "it",
+  "es",
+  "ru",
+  "en-GB",
+  "nl",
+  "es-AR",
+  "es-MX",
+  "pt-PT",
+  "pt-BR",
+  "no",
+  "fi",
+  "sv",
+  "da",
+  "cs",
+  "hu",
+  "ro",
+  "ja",
+  "zh-CN",
+  "zh-TW",
+  "pl",
+  "el",
+  "tr",
+  "bg",
+  "ko",
+  "lv",
+  "uk",
+  "hi",
+  "id",
+  "ms",
+  "th",
+  "et",
+  "hr",
+  "lt",
+  "sk",
+  "sr",
+  "sl",
+  "vi",
+  "tl",
+  "is",
+]);
+const KNOWN_ROUTE =
+  /^\/(?:about|account|admin(?:\/(?:audit|deposits|emails|gallery|integrations|inventory|messages|payments|rates|reservations|rooms|settings|support|users))?|auth(?:\/(?:callback|invite))?|book(?:\/(?:checkout|confirmation\/[^/]+|room\/[^/]+))?|contact|destination|faq|gallery|image-sources|manage|privacy|reset-password|rooms(?:\/[^/]+)?|terms)?\/?$/;
+
+/** Redirect /en/rooms style URLs to the canonical unprefixed route. */
+export function localePrefixRedirect(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const match = /^\/([^/]+)(\/.*)?$/.exec(url.pathname);
+  if (!match || !LOCALE_PREFIXES.has(match[1] ?? "")) return null;
+  const rest = match[2] ?? "/";
+  if (!KNOWN_ROUTE.test(rest)) return null;
+  url.pathname = rest;
+  return new Response(null, {
+    status: 308,
+    headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
+  });
+}
+
 export function isStagingRequest(
   request: Request,
   env: Record<string, string | undefined> = process.env,

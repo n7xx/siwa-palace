@@ -275,6 +275,7 @@ export const reservations = pgTable("reservations", {
   children: integer("children").notNull().default(0),
   guestName: text("guest_name").notNull(),
   guestEmail: text("guest_email"),
+  guestLastReadSeq: bigint("guest_last_read_seq", { mode: "number" }).notNull().default(0),
   guestPhone: text("guest_phone").notNull().default(""),
   guestCountry: text("guest_country").notNull().default(""),
   guestArrivalTime: text("guest_arrival_time").notNull().default(""),
@@ -462,9 +463,12 @@ export const payments = pgTable("payments", {
 export const supportConversations = pgTable("support_conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
   customerUserId: text("customer_user_id")
-    .notNull()
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
+  guestTokenHash: text("guest_token_hash").unique(),
+  guestName: text("guest_name"),
+  guestEmail: text("guest_email"),
+  guestLastReadSeq: bigint("guest_last_read_seq", { mode: "number" }).notNull().default(0),
   status: text("status").notNull().default("open"),
   lastMessageAt: tsOpt("last_message_at"),
   lastMessageSeq: bigint("last_message_seq", { mode: "number" }).notNull().default(0),
@@ -478,9 +482,7 @@ export const supportMessages = pgTable("support_messages", {
   conversationId: uuid("conversation_id")
     .notNull()
     .references(() => supportConversations.id, { onDelete: "cascade" }),
-  senderUserId: text("sender_user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
+  senderUserId: text("sender_user_id").references(() => user.id, { onDelete: "cascade" }),
   senderRole: text("sender_role").notNull(),
   body: text("body").notNull(),
   clientRequestId: uuid("client_request_id"),

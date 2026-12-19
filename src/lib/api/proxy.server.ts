@@ -86,6 +86,9 @@ const EXACT_ROUTES = new Set([
   "GET /api/me/support-chat/unread-count",
   "POST /api/me/support-chat/messages",
   "POST /api/me/support-chat/read",
+  "GET /api/support-chat/guest",
+  "POST /api/support-chat/guest/messages",
+  "POST /api/support-chat/guest/read",
   "GET /api/admin/support-chat/conversations",
   "GET /api/admin/support-chat/unread-count",
   "GET /api/me/events",
@@ -277,6 +280,7 @@ const REQUEST_HEADERS = [
   // opaque, caller-minted values the backend hashes before storage;
   // they are not credentials for any other service.
   "x-reauth-grant",
+  "x-support-guest-token",
   "idempotency-key",
   // SSE resume cursor; an opaque event id minted by the backend.
   "last-event-id",

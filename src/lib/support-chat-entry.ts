@@ -1,7 +1,7 @@
 export const SUPPORT_CHAT_OPEN_EVENT = "siwa:open-support-chat";
 export const SUPPORT_CHAT_RETURN_PATH = "/contact?support=open";
 
-export type SupportChatEntryKind = "hidden" | "customer" | "staff" | "signin";
+export type SupportChatEntryKind = "hidden" | "customer" | "staff" | "guest";
 
 export function supportChatEntryKind(input: {
   loading: boolean;
@@ -14,7 +14,7 @@ export function supportChatEntryKind(input: {
   if (input.pathname === "/auth" || input.pathname.startsWith("/auth/")) return "hidden";
   if (input.roles.length > 0) return "staff";
   if (input.user?.emailVerified) return "customer";
-  return "signin";
+  return "guest";
 }
 
 export function requestSupportChatOpen() {

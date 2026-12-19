@@ -26,17 +26,17 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
   const { pathname } = useLocation();
   const kind = supportChatEntryKind({ loading, user, roles, pathname });
 
-  if (variant === "floating" && kind === "customer") {
+  if (variant === "floating" && (kind === "customer" || kind === "guest")) {
     return (
       <Suspense fallback={null}>
-        <LazySupportChatWidget />
+        <LazySupportChatWidget guest={kind === "guest"} />
       </Suspense>
     );
   }
   if (kind === "hidden") return null;
 
   const action =
-    kind === "customer" ? (
+    kind === "customer" || kind === "guest" ? (
       <Button
         type="button"
         size="lg"

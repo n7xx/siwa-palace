@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -52,6 +53,18 @@ export const supportMessageSchema = z
   })
   .strict();
 
+export const guestSupportMessageSchema = supportMessageSchema
+  .extend({
+    name: z.string().trim().min(1).max(100).optional(),
+    email: z.string().trim().email().max(254).optional(),
+    captchaToken: z.string().min(1).max(4096).optional(),
+  })
+  .strict();
+
+export function hashGuestSupportToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 const readSchema = z
   .object({ upToSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional() })
   .strict();
@@ -60,7 +73,10 @@ const statusSchema = z.object({ status: z.enum(["open", "closed"]) }).strict();
 
 interface ConversationRow {
   id: string;
-  customer_user_id: string;
+  customer_user_id: string | null;
+  guest_name?: string | null;
+  guest_email?: string | null;
+  guest_last_read_seq?: string;
   status: "open" | "closed";
   last_message_at: Date | null;
   last_message_seq: string;
@@ -72,7 +88,7 @@ interface MessageRow {
   id: string;
   seq: string;
   conversation_id: string;
-  sender_user_id: string;
+  sender_user_id: string | null;
   sender_role: "customer" | "staff";
   body: string;
   created_at: Date;
@@ -168,18 +184,25 @@ function parseBeforeSeq(value: unknown): number | undefined | null {
 async function insertMessage(
   client: PoolClient,
   conversation: ConversationRow,
-  identity: Identity,
+  identity: Identity | null,
   senderRole: "customer" | "staff",
   body: string,
   clientRequestId?: string,
 ): Promise<{ message: MessageRow; replay: boolean }> {
   if (clientRequestId) {
-    const existing = await client.query<MessageRow>(
-      `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
-         FROM support_messages
-        WHERE sender_user_id = $1 AND client_request_id = $2`,
-      [identity.userId, clientRequestId],
-    );
+    const existing = identity
+      ? await client.query<MessageRow>(
+          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+             FROM support_messages
+            WHERE sender_user_id = $1 AND client_request_id = $2`,
+          [identity.userId, clientRequestId],
+        )
+      : await client.query<MessageRow>(
+          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+             FROM support_messages
+            WHERE conversation_id = $1 AND sender_user_id IS NULL AND client_request_id = $2`,
+          [conversation.id, clientRequestId],
+        );
     const found = existing.rows[0];
     if (found) {
       if (found.conversation_id !== conversation.id) {
@@ -195,7 +218,7 @@ async function insertMessage(
        (conversation_id, sender_user_id, sender_role, body, client_request_id)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at`,
-    [conversation.id, identity.userId, senderRole, body, clientRequestId ?? null],
+    [conversation.id, identity?.userId ?? null, senderRole, body, clientRequestId ?? null],
   );
   const message = inserted.rows[0] as MessageRow;
   await client.query(
@@ -204,6 +227,7 @@ async function insertMessage(
       WHERE id = $1`,
     [conversation.id, message.created_at, message.seq],
   );
+  if (!identity) return { message, replay: false };
   // The sender has by definition read up to their own message.
   await client.query(
     `INSERT INTO support_conversation_reads (conversation_id, user_id, last_read_seq)
@@ -413,6 +437,135 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     }
   });
 
+  // ---------- Guest (optional name/email, token-owned thread) ----------
+  const guestConversation = async (token: unknown) => {
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const found = await ctx.pool.query<ConversationRow>(
+      `SELECT id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
+              last_message_seq::text AS last_message_seq, created_at, updated_at
+         FROM support_conversations WHERE guest_token_hash = $1`,
+      [hashGuestSupportToken(token)],
+    );
+    return found.rows[0] ?? null;
+  };
+
+  app.get("/api/support-chat/guest", async (req, reply) => {
+    const conversation = await guestConversation(req.headers["x-support-guest-token"]);
+    if (!conversation) return deny(reply, 404, "support_conversation_not_found");
+    const query = req.query as { limit?: string; beforeSeq?: string };
+    const beforeSeq = parseBeforeSeq(query.beforeSeq);
+    if (beforeSeq === null) return deny(reply, 400, "invalid_cursor");
+    const { limit } = parsePagination(query, 50);
+    const page = await listMessages(ctx.pool, conversation.id, limit, beforeSeq);
+    const unreadResult = await ctx.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM support_messages
+        WHERE conversation_id = $1 AND sender_role = 'staff' AND seq > $2`,
+      [conversation.id, Number(conversation.guest_last_read_seq ?? 0)],
+    );
+    return {
+      conversation: publicConversation(conversation),
+      messages: page.messages,
+      unreadCount: Number(unreadResult.rows[0]?.count ?? 0),
+      hasMore: page.hasMore,
+    };
+  });
+
+  app.post("/api/support-chat/guest/messages", async (req, reply) => {
+    const parsed = guestSupportMessageSchema.safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_support_message", parsed.error);
+    const ip = clientIp(req);
+    const allowed = await consumeRateLimit(ctx.pool, `support-chat:guest-ip:${ip}`, 20, 300);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const suppliedToken = req.headers["x-support-guest-token"];
+    let conversation = await guestConversation(suppliedToken);
+    let guestToken: string | undefined;
+    if (!conversation) {
+      if (suppliedToken) return deny(reply, 404, "support_conversation_not_found");
+      if (!ctx.captchaVerifier) return deny(reply, 503, "captcha_not_configured");
+      if (!parsed.data.captchaToken) return deny(reply, 400, "captcha_required");
+      const captchaOk = await ctx.captchaVerifier(parsed.data.captchaToken, ip).catch(() => false);
+      if (!captchaOk) return deny(reply, 403, "captcha_failed");
+      guestToken = randomBytes(32).toString("base64url");
+    }
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (!conversation) {
+        const inserted = await client.query<ConversationRow>(
+          `INSERT INTO support_conversations (guest_token_hash, guest_name, guest_email)
+           VALUES ($1, $2, $3)
+           RETURNING id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
+                     last_message_seq::text AS last_message_seq, created_at, updated_at`,
+          [
+            hashGuestSupportToken(guestToken as string),
+            parsed.data.name ?? null,
+            parsed.data.email ?? null,
+          ],
+        );
+        conversation = inserted.rows[0] as ConversationRow;
+      } else {
+        const locked = await client.query<ConversationRow>(
+          `SELECT id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
+                  last_message_seq::text AS last_message_seq, created_at, updated_at
+             FROM support_conversations WHERE id = $1 FOR UPDATE`,
+          [conversation.id],
+        );
+        conversation = locked.rows[0] as ConversationRow;
+        if (parsed.data.name || parsed.data.email) {
+          await client.query(
+            `UPDATE support_conversations
+                SET guest_name = COALESCE($2, guest_name),
+                    guest_email = COALESCE($3, guest_email), updated_at = now()
+              WHERE id = $1`,
+            [conversation.id, parsed.data.name ?? null, parsed.data.email ?? null],
+          );
+        }
+      }
+      const { message, replay } = await insertMessage(
+        client,
+        conversation,
+        null,
+        "customer",
+        parsed.data.body,
+        parsed.data.clientRequestId,
+      );
+      if (!replay) await emitEvent(client, "staff", "support_inbox", "created", conversation.id);
+      await client.query("COMMIT");
+      return reply.code(replay ? 200 : 201).send({
+        message: publicMessage(message),
+        conversationId: conversation.id,
+        replay,
+        ...(guestToken ? { guestToken } : {}),
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { statusCode?: number }).statusCode === 409) {
+        return deny(reply, 409, "client_request_id_reused");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/api/support-chat/guest/read", async (req, reply) => {
+    const conversation = await guestConversation(req.headers["x-support-guest-token"]);
+    if (!conversation) return deny(reply, 404, "support_conversation_not_found");
+    const parsed = readSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_read_request", parsed.error);
+    const target = Math.min(
+      parsed.data.upToSeq ?? Number(conversation.last_message_seq),
+      Number(conversation.last_message_seq),
+    );
+    await ctx.pool.query(
+      `UPDATE support_conversations
+          SET guest_last_read_seq = GREATEST(guest_last_read_seq, $2), updated_at = now()
+        WHERE id = $1`,
+      [conversation.id, target],
+    );
+    return { ok: true, unreadCount: 0, lastReadSeq: target };
+  });
+
   // ---------- Staff / admin inbox ----------
   app.get("/api/admin/support-chat/conversations", async (req, reply) => {
     const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
@@ -430,8 +583,8 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const rows = await ctx.pool.query(
       `SELECT c.id, c.status, c.last_message_at, c.last_message_seq::text AS last_message_seq,
               c.created_at, c.updated_at,
-              u.email AS customer_email,
-              COALESCE(NULLIF(p.full_name, ''), '') AS customer_name,
+              COALESCE(u.email, c.guest_email, '') AS customer_email,
+              COALESCE(NULLIF(p.full_name, ''), c.guest_name, '') AS customer_name,
               last.body AS last_message_body,
               last.sender_role AS last_message_sender_role,
               (SELECT count(*)::int FROM support_messages m
@@ -440,7 +593,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
                     (SELECT last_read_seq FROM support_conversation_reads
                       WHERE conversation_id = c.id AND user_id = $3), 0)) AS unread_count
          FROM support_conversations c
-         JOIN "user" u ON u.id = c.customer_user_id
+         LEFT JOIN "user" u ON u.id = c.customer_user_id
          LEFT JOIN profiles p ON p.id = c.customer_user_id
          LEFT JOIN support_messages last
            ON last.conversation_id = c.id AND last.seq = c.last_message_seq
@@ -498,10 +651,10 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const found = await ctx.pool.query(
       `SELECT c.id, c.customer_user_id, c.status, c.last_message_at,
               c.last_message_seq::text AS last_message_seq, c.created_at, c.updated_at,
-              u.email AS customer_email,
+              COALESCE(u.email, c.guest_email, '') AS customer_email,
               COALESCE(NULLIF(p.full_name, ''), '') AS customer_name
          FROM support_conversations c
-         JOIN "user" u ON u.id = c.customer_user_id
+         LEFT JOIN "user" u ON u.id = c.customer_user_id
          LEFT JOIN profiles p ON p.id = c.customer_user_id
         WHERE c.id = $1`,
       [id],
@@ -563,14 +716,16 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
         parsed.data.clientRequestId,
       );
       if (!replay) {
-        await emitEvent(
-          client,
-          "customer",
-          "support_chat",
-          "created",
-          conversation.id,
-          conversation.customer_user_id,
-        );
+        if (conversation.customer_user_id) {
+          await emitEvent(
+            client,
+            "customer",
+            "support_chat",
+            "created",
+            conversation.id,
+            conversation.customer_user_id,
+          );
+        }
         await emitEvent(client, "staff", "support_inbox", "updated", conversation.id);
         await audit(client, identity.userId, "support_chat.staff_reply", conversation.id, {
           messageSeq: Number(message.seq),
@@ -629,14 +784,16 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       );
       if (advanced) {
         await emitEvent(client, "staff", "support_inbox", "seen", conversation.id);
-        await emitEvent(
-          client,
-          "customer",
-          "support_chat",
-          "seen",
-          conversation.id,
-          conversation.customer_user_id,
-        );
+        if (conversation.customer_user_id) {
+          await emitEvent(
+            client,
+            "customer",
+            "support_chat",
+            "seen",
+            conversation.id,
+            conversation.customer_user_id,
+          );
+        }
       }
       const unread = await unreadCount(client, conversation.id, identity.userId, "customer");
       await client.query("COMMIT");
@@ -676,14 +833,16 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
           [id, parsed.data.status],
         );
         await emitEvent(client, "staff", "support_inbox", "updated", id);
-        await emitEvent(
-          client,
-          "customer",
-          "support_chat",
-          "updated",
-          id,
-          conversation.customer_user_id,
-        );
+        if (conversation.customer_user_id) {
+          await emitEvent(
+            client,
+            "customer",
+            "support_chat",
+            "updated",
+            id,
+            conversation.customer_user_id,
+          );
+        }
         await audit(client, identity.userId, "support_chat.status_changed", id, {
           from: conversation.status,
           to: parsed.data.status,
