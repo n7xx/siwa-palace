@@ -30,11 +30,16 @@ export function mergeTranslations<T extends LocalizedText>(
   rec: T,
   translated: Record<string, unknown>,
   targets: SiteLang[],
+  maxLength?: number,
 ): T {
   const next: LocalizedText = { ...rec };
   for (const code of targets) {
     const value = translated[code];
-    if (typeof value === "string" && value.trim()) next[code] = value.trim();
+    if (typeof value === "string" && value.trim()) {
+      // A translation can run longer than its source; never let it
+      // exceed the field cap the backend will enforce on save.
+      next[code] = maxLength ? value.trim().slice(0, maxLength) : value.trim();
+    }
   }
   return next as T;
 }
