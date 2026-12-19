@@ -64,7 +64,7 @@ function StayPage() {
           alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
         }}
       />
-      <p className="border-b border-border bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground">
+      <p className="photo-disclosure-strip">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
 

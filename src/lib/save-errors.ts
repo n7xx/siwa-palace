@@ -214,6 +214,8 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
   }
   if (code === "duplicate") return cause(lang, "saveErrorDuplicate");
   if (root === "nightlyRateMinor") return cause(lang, "saveErrorRateRequired");
+  if (root === "minNights") return cause(lang, "saveErrorMinNights");
+  if (root === "maxNights") return cause(lang, "saveErrorMaxNights");
   if (root === "seasonalRates") return cause(lang, "saveErrorInvalidSeasons");
   if (root === "taxPercent" || root === "depositPercent") {
     return cause(lang, "saveErrorPercentRange");

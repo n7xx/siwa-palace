@@ -63,7 +63,7 @@ function AboutPage() {
           alt: story ? importedText(story.caption, lang) : c("img.shali"),
         }}
       />
-      <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
+      <p className="photo-disclosure-strip">
         {story ? l("photos") : c("gal.illustrative")}
       </p>
       <section className="about-story mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8 lg:py-28">
