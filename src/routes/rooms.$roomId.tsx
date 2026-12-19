@@ -14,6 +14,8 @@ import { useI18n, pick } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
 import { DiscountBadge } from "@/components/DiscountBadge";
+import { headlineNightlyRateMinor } from "@/lib/booking/engine";
+import type { RoomCategory } from "@/lib/booking/types";
 import { roomPreferenceCategory, roomReferencePhotos } from "@/lib/room-reference-media";
 import { formatMoney } from "@/lib/currency";
 import {
@@ -228,6 +230,7 @@ function RoomDetail() {
               originalNightlyMinor={
                 room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
               }
+              showPrices={false}
               className="mt-4"
             />
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">
@@ -252,7 +255,13 @@ function RoomDetail() {
                 <p>
                   <span className="text-muted-foreground">{c("stay.from")} </span>
                   <span className="font-display text-3xl">
-                    {formatMoney(room.baseRateUSD, lang)}
+                    {formatMoney(
+                      headlineNightlyRateMinor(
+                        room as unknown as RoomCategory,
+                        Math.round(room.baseRateUSD * 100),
+                      ) / 100,
+                      lang,
+                    )}
                   </span>
                   <span className="text-muted-foreground"> {c("stay.perNight")}</span>
                 </p>

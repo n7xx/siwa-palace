@@ -129,6 +129,18 @@ export function discountedRateMinor(originalRateMinor: number, percent: number):
 }
 
 /**
+ * Nightly price to present as the headline rate today. A future discount is
+ * advertised by its badge, but does not lower today's headline price.
+ */
+export function headlineNightlyRateMinor(
+  category: RoomCategory,
+  originalRateMinor: number,
+  today: ISODate = todayISO(),
+): number {
+  return discountedRateMinor(originalRateMinor, discountPercentForNight(category, today));
+}
+
+/**
  * The discount to advertise on the website: configured and not yet ended
  * (today is Cairo business date). Null when there is nothing truthful to
  * show, so a finished discount never keeps a badge.
