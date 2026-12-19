@@ -65,6 +65,10 @@
 .admin-content tbody tr:hover {
   background: color-mix(in oklab, var(--primary) 4%, var(--card));
 }
+.admin-content .reservation-row td {
+  padding: 18px 14px;
+  vertical-align: top;
+}
 .admin-content table th.text-end {
   text-align: end;
 }
