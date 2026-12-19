@@ -56,6 +56,8 @@ describe("Instinct batch 2 auth and checkout", () => {
       expect(source, path).toContain('hidden className="hidden"');
       expect(source, path).not.toContain("-start-[10000px]");
       expect(source, path).toContain("tabIndex={-1}");
+      expect(source, path).toContain('name="website"');
+      expect(source, path).toContain('autoComplete="off"');
     }
   });
 
@@ -64,6 +66,9 @@ describe("Instinct batch 2 auth and checkout", () => {
     expect(captcha).toContain('rc("captchaLabel")');
     expect(captcha).toContain('role="group"');
     expect(captcha).toContain("aria-labelledby={labelId}");
+    expect(captcha).toContain('size: "flexible"');
+    expect(captcha).toContain("max-w-full overflow-hidden");
+    expect(captcha).toContain('rc("captcha_unavailable")');
   });
 
   it("explains the temporary password on first sign-in in every language", () => {
