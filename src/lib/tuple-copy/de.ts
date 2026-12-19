@@ -1068,6 +1068,42 @@ export const dashboardData = {
     "eine andere Galeriekategorie verwendet diesen Namen bereits. Wählen Sie einen anderen Namen.",
   saveErrorGalleryCategorySlugImmutable:
     "der Slug einer Galeriekategorie kann nach dem Erstellen nicht geändert werden. Erstellen Sie stattdessen eine neue Kategorie.",
+  unnamedRoom: "Zimmer ohne Namen",
+  translationMissing: "Fehlt",
+  translationMissingHint: "Übersetzung fehlt. Zum Bearbeiten auswählen.",
+  showAllLanguages: "Alle Sprachen anzeigen",
+  hideExtraLanguages: "Zusätzliche Sprachen ausblenden",
+  archiveRatePlan: "Preisplan archivieren",
+  restoreRatePlan: "Preisplan wiederherstellen",
+  archivedRatePlans: "Archivierte Preispläne",
+  ratePlanArchived:
+    "Preisplan archiviert. Er ist für Buchungen ausgeblendet und kann wiederhergestellt werden.",
+  ratePlanRestored: "Preisplan wiederhergestellt.",
+  archiveRatePlanConfirm:
+    "„{name}“ archivieren? Er verschwindet von der Buchungsseite und dieser Liste. Nichts wird gelöscht; Sie können ihn unter Archivierte Preispläne wiederherstellen.",
+  deactivateRatePlanConfirm:
+    "„{name}“ deaktivieren? {rooms} Zimmer dieser Zimmerkategorie sind zu diesem Preis nicht mehr buchbar, bis Sie ihn wieder aktivieren.",
+  deactivateRatePlanLastConfirm:
+    "„{name}“ deaktivieren? Es ist der einzige aktive Preisplan dieser Zimmerkategorie, daher verschwinden {rooms} Zimmer von der Buchungsseite, bis Sie ihn wieder aktivieren.",
+  ratePlanDeactivated: "Preisplan deaktiviert.",
+  ratePlanActivated: "Preisplan aktiviert.",
+  undo: "Rückgängig",
+  depositExample: "Beispiel: {percent}% von {price} = {amount} vor der Ankunft fällig.",
+  depositSingleSourceHint:
+    "Der Anzahlungsprozentsatz wird pro Zimmerkategorie unter Preise & Richtlinien (Zimmeranzahlung) festgelegt. Nur dieser Wert gilt für Buchungen.",
+  depositSetInRoomDeposit:
+    "Legen Sie den Anzahlungsprozentsatz oben im Abschnitt Zimmeranzahlung fest. Der Plan verwendet denselben Wert.",
+  rateTooHighConfirm:
+    "Dieser Nachtpreis ({price}) ist mehr als zehnmal so hoch wie der Durchschnitt Ihrer anderen Preispläne ({average}). Trotzdem speichern?",
+  saveErrorRateTooHigh: "der Nachtpreis darf höchstens 100.000 USD betragen.",
+  saveErrorMinNights:
+    "der Mindestaufenthalt muss mindestens 1 Nacht und höchstens 60 Nächte betragen.",
+  saveErrorMaxNights:
+    "der Höchstaufenthalt muss zwischen 1 und 60 Nächten liegen und mindestens dem Mindestaufenthalt entsprechen.",
+  categorySavedRefresh:
+    "Gespeichert. Die Liste musste aktualisiert werden und wurde für Sie neu geladen.",
+  savedCheckList:
+    "Dies wurde möglicherweise bereits gespeichert. Die Liste wurde aktualisiert; prüfen Sie sie, bevor Sie erneut speichern.",
 };
 
 export const guestData = {

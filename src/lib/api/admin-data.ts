@@ -132,6 +132,7 @@ export const mapApiRate = (row: Row): RatePlan => ({
       : "pay_at_property",
   depositPercent: num(row, "deposit_percent"),
   active: row["active"] !== false,
+  archived: row["archived"] === true,
   minNights: num(row, "min_nights") || 1,
   maxNights: num(row, "max_nights") || 60,
   seasonalRates: Array.isArray(row["seasonal_rates"])
@@ -270,7 +271,8 @@ const rateBody = (p: RatePlan): Row => ({
   minNights: p.minNights ?? 1,
   maxNights: p.maxNights ?? 60,
   seasonalRates: p.seasonalRates ?? [],
-  active: p.active,
+  active: p.active && !p.archived,
+  archived: p.archived ?? false,
 });
 const blockBody = (b: InventoryBlock): Row => ({
   scope: b.scope ?? "room",

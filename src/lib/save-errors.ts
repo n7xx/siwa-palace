@@ -30,7 +30,8 @@ export interface SaveErrorInfo {
   context?: string;
 }
 
-export type SaveResult = { ok: true } | { ok: false; reason: string; error: SaveErrorInfo };
+export type SaveResult =
+  { ok: true; recovered?: boolean } | { ok: false; reason: string; error: SaveErrorInfo };
 
 export interface SaveErrorOptions {
   /** Surface that attempted the save, e.g. "inventory-category". */

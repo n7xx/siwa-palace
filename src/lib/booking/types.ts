@@ -49,6 +49,8 @@ export interface RatePlan {
   /** For payment === "deposit": percent of total due now (1-100). */
   depositPercent: number;
   active: boolean;
+  /** Soft-archived: hidden from booking and the working list, restorable, never deleted. */
+  archived?: boolean;
   sample?: boolean;
   /** Stay restrictions (nights); default 1–60. */
   minNights?: number;

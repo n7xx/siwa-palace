@@ -4,7 +4,6 @@ import {
   Pencil,
   CircleCheck,
   Circle,
-  X,
   Plus,
   Layers,
   BedDouble,
@@ -22,6 +21,7 @@ import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -109,7 +109,7 @@ function InventoryPage() {
   };
   const finish = (r: SaveResult | null, context: string, modal = false) => {
     if (!r) return r;
-    if (r.ok) show(o("saved"));
+    if (r.ok) show(r.recovered ? dc("categorySavedRefresh") : o("saved"));
     // Modal saves render the refusal under its field; only a refusal
     // with no known field also gets the one exact toast.
     else if (!modal || Object.keys(r.error.fieldErrors).length === 0) {
@@ -369,6 +369,7 @@ function InventoryPage() {
                       )}
                     </div>
                     <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
+<<<<<<< HEAD
                     {canWrite && (
                       <Button
                         variant="ghost"
@@ -381,6 +382,18 @@ function InventoryPage() {
                         <X size={16} />
                       </Button>
                     )}
+=======
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                      disabled={busy}
+                      onClick={() => setPendingDeleteBlock(b)}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+>>>>>>> origin/fix/instinct-admin-rooms-rates
                   </li>
                 );
               })}
@@ -442,11 +455,6 @@ function InventoryPage() {
                     className="aspect-[16/8] w-full object-cover"
                     loading="lazy"
                   />
-                  <span className="absolute start-3 top-3 rounded-full bg-card shadow-sm">
-                    <Badge tone={c.active ? "primary" : "neutral"} dot>
-                      {c.active ? bc("adm.inv.active") : "—"}
-                    </Badge>
-                  </span>
                   {!realPhoto && (
                     <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">
                       {ui("Placeholder — awaiting owner photos")}
@@ -456,13 +464,27 @@ function InventoryPage() {
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold">{importedText(c.name, lang) || c.id}</p>
+                      <p className="truncate font-semibold">
+                        {importedText(c.name, lang) || dc("unnamedRoom")}
+                        {data.categories.some(
+                          (x) =>
+                            x.id !== c.id &&
+                            importedText(x.name, lang) &&
+                            importedText(x.name, lang) === importedText(c.name, lang),
+                        ) ? (
+                          <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+                            ≤ {formatNumber(lang, c.maxOccupancy)} ·{" "}
+                            {dashboardCount(lang, units.length, "units")}
+                          </span>
+                        ) : null}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
                         {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
                         {dashboardCount(lang, units.length, "units")}
                       </p>
                     </div>
+<<<<<<< HEAD
                     {canWrite && (
                       <div className="flex shrink-0 gap-1">
                         <Button
@@ -502,6 +524,45 @@ function InventoryPage() {
                         </Button>
                       </div>
                     )}
+=======
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        onClick={() => setEditCat(c)}
+                      >
+                        <Pencil size={16} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        aria-pressed={c.active}
+                        disabled={busy}
+                        onClick={() => void saveCat({ ...c, active: !c.active })}
+                      >
+                        {c.active ? (
+                          <CircleCheck size={16} className="text-primary" />
+                        ) : (
+                          <Circle size={16} />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                        disabled={busy}
+                        onClick={() => tryDeleteCategory(c)}
+                      >
+                        <Trash2 size={16} />
+                      </Button>
+                    </div>
+>>>>>>> origin/fix/instinct-admin-rooms-rates
                   </div>
                   {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
                     <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
@@ -579,10 +640,12 @@ function InventoryPage() {
                   return (
                     <tr key={r.id} className={r.active ? "" : "opacity-60"}>
                       <td>
-                        <p className="font-medium">{r.label}</p>
+                        <p className="font-medium">{r.label || dc("unnamedRoom")}</p>
                         {r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}
                       </td>
-                      <td>{c ? importedText(c.name, lang) : r.categoryId}</td>
+                      <td>
+                        {c ? importedText(c.name, lang) || dc("unnamedRoom") : dc("unnamedRoom")}
+                      </td>
                       <td>
                         <div className="flex flex-wrap gap-1.5">
                           <Badge
@@ -690,7 +753,7 @@ function InventoryPage() {
       {pendingDeleteCategory && (
         <ConfirmDialog
           message={`${dc("deleteCategoryConfirm")} ${
-            importedText(pendingDeleteCategory.name, lang) || pendingDeleteCategory.id
+            importedText(pendingDeleteCategory.name, lang) || dc("unnamedRoom")
           }`}
           busy={busy}
           onCancel={() => setPendingDeleteCategory(null)}
@@ -726,6 +789,7 @@ function CategoryModal({
   const dc = useDashboardCopy();
   const { lang } = useI18n();
   const [c, setC] = useState(cat);
+  const dirty = !formValuesEqual(c, cat);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const nameError = firstLocalizedError(errors, "name");
@@ -777,6 +841,7 @@ function CategoryModal({
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
       <div className="space-y-4">
         <LocalizedField
+          maxLength={60}
           label={bc("adm.inv.category")}
           value={c.name}
           error={nameError.message}
@@ -789,6 +854,7 @@ function CategoryModal({
           }}
         />
         <LocalizedField
+          maxLength={300}
           label="Description"
           value={c.description}
           error={descriptionError.message}
@@ -869,6 +935,7 @@ function CategoryModal({
           {bc("adm.inv.amenities")}
           <input
             className={inputCls}
+            maxLength={1000}
             value={c.amenities.map(ui).join(", ")}
             aria-invalid={errors["amenities"] ? true : undefined}
             aria-describedby={errors["amenities"] ? "category-amenities-error" : undefined}
@@ -887,7 +954,7 @@ function CategoryModal({
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={saving}
+          disabled={saving || !dirty}
           onClick={() => void submit()}
         >
           {o("save")}
@@ -910,7 +977,9 @@ function RoomModal({
   const { lang } = useI18n();
   const { data } = useBooking();
   const o = useOpsCopy();
+  const dc = useDashboardCopy();
   const [r, setR] = useState(room);
+  const dirty = !formValuesEqual(r, room);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const submit = async () => {
@@ -973,7 +1042,7 @@ function RoomModal({
           >
             {data.categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {importedText(c.name, lang) || c.id}
+                {importedText(c.name, lang) || dc("unnamedRoom")}
               </option>
             ))}
           </select>
@@ -1016,7 +1085,7 @@ function RoomModal({
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={saving}
+          disabled={saving || !dirty}
           onClick={() => void submit()}
         >
           {o("save")}
@@ -1039,6 +1108,7 @@ function BlockModal({
   const { lang } = useI18n();
   const { data } = useBooking();
   const [b, setB] = useState(block);
+  const dirty = !formValuesEqual(b, block);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
@@ -1138,7 +1208,7 @@ function BlockModal({
             >
               {data.categories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {importedText(c.name, lang) || c.id}
+                  {importedText(c.name, lang) || dc("unnamedRoom")}
                 </option>
               ))}
             </select>
@@ -1187,7 +1257,7 @@ function BlockModal({
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={saving}
+          disabled={saving || !dirty}
           onClick={() => void submit()}
         >
           {o("save")}

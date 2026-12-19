@@ -48,7 +48,7 @@ interface BookingCtx {
   loaded: boolean;
   /** Staff/admin edits: applied optimistically, persisted to the database, reverted on refusal. */
   update: (fn: (d: BookingData) => BookingData) => Promise<SaveResult>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<BookingData | null>;
 }
 
 const Ctx = stableContext<BookingCtx | null>("Booking", null);
@@ -69,7 +69,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const latest = useRef(data);
   latest.current = data;
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<BookingData | null> => {
     try {
       if (!independentApiEnabled()) {
         // Booking data is independent-API only; never fall back to the
@@ -80,8 +80,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       setData(next);
       setLoaded(true);
       setError(null);
+      return next;
     } catch (e) {
       setError(e instanceof Error ? e.message : "unavailable");
+      return null;
     } finally {
       setReady(true);
     }
@@ -148,7 +150,15 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         // refusal is never announced twice.
         const { saveErrorInfo } = await import("@/lib/save-errors");
         const error = saveErrorInfo(e, lang, { context: "booking" });
-        await refresh();
+        const refreshed = await refresh();
+        // A diff save writes several rows in sequence; a later step can
+        // fail after the row the admin just created already landed, and
+        // reporting plain failure invites a duplicate retry. When the
+        // refreshed data already carries the intended catalog change,
+        // report a recovered success so the UI closes and confirms.
+        if (refreshed && intendedCatalogChangePresent(before, next, refreshed)) {
+          return { ok: true, recovered: true };
+        }
         return { ok: false, reason: error.code, error };
       }
     },
@@ -177,6 +187,51 @@ export function useBooking(): BookingCtx {
       });
       return { ok: false, reason: error.code, error };
     },
-    refresh: async () => {},
+    refresh: async () => null,
   };
+}
+
+/**
+ * True when every catalog row this save added or changed is already in
+ * the refreshed server data (matched by id for edits, by name/label for
+ * creates whose server id differs from the client id).
+ */
+function intendedCatalogChangePresent(
+  before: BookingData,
+  next: BookingData,
+  refreshed: BookingData,
+): boolean {
+  const nameOf = (row: { name: Record<string, string> }) =>
+    (row.name["en"] ?? "").trim().toLowerCase();
+  let intended = 0;
+  const checkNamed = <T extends { id: string; name: Record<string, string> }>(
+    prev: T[],
+    wanted: T[],
+    actual: T[],
+  ) => {
+    for (const row of wanted) {
+      const existing = prev.find((x) => x.id === row.id);
+      if (existing && nameOf(existing) === nameOf(row)) continue;
+      intended += 1;
+      const found = existing
+        ? actual.some((x) => x.id === row.id && nameOf(x) === nameOf(row))
+        : !prev.some((x) => nameOf(x) === nameOf(row)) &&
+          actual.some((x) => nameOf(x) === nameOf(row));
+      if (!found) return false;
+    }
+    return true;
+  };
+  if (!checkNamed(before.categories, next.categories, refreshed.categories)) return false;
+  if (!checkNamed(before.ratePlans, next.ratePlans, refreshed.ratePlans)) return false;
+  for (const room of next.rooms) {
+    const existing = before.rooms.find((x) => x.id === room.id);
+    if (existing && existing.label === room.label) continue;
+    intended += 1;
+    const found = existing
+      ? refreshed.rooms.some((x) => x.id === room.id && x.label === room.label)
+      : !before.rooms.some((x) => x.label === room.label) &&
+        refreshed.rooms.some((x) => x.label === room.label);
+    if (!found) return false;
+  }
+  return intended > 0;
 }

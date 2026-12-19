@@ -133,10 +133,14 @@ before(async () => {
     "0026_team_credentials.sql",
     "0027_room_discounts_closures.sql",
 <<<<<<< HEAD
+<<<<<<< HEAD
     "0028_reservation_archive.sql",
 =======
     "0028_viewer_role.sql",
 >>>>>>> origin/fix/instinct-permissions
+=======
+    "0028_rate_plan_archive.sql",
+>>>>>>> origin/fix/instinct-admin-rooms-rates
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);

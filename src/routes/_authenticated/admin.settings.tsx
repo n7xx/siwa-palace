@@ -15,7 +15,11 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
+<<<<<<< HEAD
 import { TriangleAlert } from "lucide-react";
+=======
+import { useDashboardCopy } from "@/lib/dashboard-copy";
+>>>>>>> origin/fix/instinct-admin-rooms-rates
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -45,7 +49,8 @@ function AdminSettings() {
   const { data, update } = useStore();
   const toast = useToast();
   // Dirty-aware sync: realtime refetches refresh untouched fields only.
-  const [s, setS, , markClean] = useSyncedForm<Settings>(data.settings);
+  const [s, setS, dirty, markClean] = useSyncedForm<Settings>(data.settings);
+  const dc = useDashboardCopy();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -57,9 +62,6 @@ function AdminSettings() {
     const local: Record<string, string> = {};
     if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100) {
       local["taxPercent"] = fieldError("taxPercent");
-    }
-    if (!Number.isFinite(s.depositPercent) || s.depositPercent < 0 || s.depositPercent > 100) {
-      local["depositPercent"] = fieldError("depositPercent");
     }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
       local["checkInTime"] = fieldError("checkInTime");
@@ -159,24 +161,6 @@ function AdminSettings() {
             <FieldError id="settings-tax-error" message={errors["taxPercent"]} />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
-            {t("admin.depositPercent")}
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              dir="ltr"
-              data-save-field="depositPercent"
-              aria-invalid={errors["depositPercent"] ? true : undefined}
-              aria-describedby={errors["depositPercent"] ? "settings-deposit-error" : undefined}
-              className={inputCls + " text-left tabular-nums"}
-              value={s.depositPercent}
-              onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
-            />
-            <FieldError id="settings-deposit-error" message={errors["depositPercent"]} />
-          </label>
-          <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkInTime")}
             <input
               type="time"
@@ -205,6 +189,9 @@ function AdminSettings() {
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
+        <p className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
+          {dc("depositSingleSourceHint")}
+        </p>
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
           <span>{t("common.children")}</span>
           <input
@@ -294,6 +281,7 @@ function AdminSettings() {
 
       <section className="admin-card p-4 sm:p-5">
         <LocalizedField
+          maxLength={1000}
           label={t("admin.cancellationPolicy")}
           multiline
           error={
@@ -310,7 +298,7 @@ function AdminSettings() {
       </section>
 
       <div className="flex flex-wrap gap-3 pt-1">
-        <Button variant="ghost" className={btnPrimary} disabled={saving} onClick={save}>
+        <Button variant="ghost" className={btnPrimary} disabled={saving || !dirty} onClick={save}>
           {t("common.save")}
         </Button>
         <Button

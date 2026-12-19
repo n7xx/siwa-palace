@@ -991,6 +991,36 @@ export const dashboardData = {
   saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
   saveErrorGalleryCategorySlugImmutable:
     "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",
+  unnamedRoom: "غرفة بدون اسم",
+  translationMissing: "ناقصة",
+  translationMissingHint: "الترجمة ناقصة. اضغط للتعديل.",
+  showAllLanguages: "اعرض كل اللغات",
+  hideExtraLanguages: "اخفي اللغات الإضافية",
+  archiveRatePlan: "أرشف خطة السعر",
+  restoreRatePlan: "رجّع خطة السعر",
+  archivedRatePlans: "خطط الأسعار المؤرشفة",
+  ratePlanArchived: "خطة السعر اتأرشفت. مخفية من الحجز وتقدر ترجعها.",
+  ratePlanRestored: "خطة السعر رجعت.",
+  archiveRatePlanConfirm:
+    "تأرشف «{name}»؟ هتختفي من صفحة الحجز ومن القائمة دي. مفيش حاجة هتتحذف؛ تقدر ترجعها من خطط الأسعار المؤرشفة.",
+  deactivateRatePlanConfirm:
+    "تعطّل «{name}»؟ {rooms} غرفة في نوع الغرفة ده مش هتتحجز بالسعر ده لحد ما تفعّلها تاني.",
+  deactivateRatePlanLastConfirm:
+    "تعطّل «{name}»؟ دي خطة السعر المفعّلة الوحيدة لنوع الغرفة ده، فـ{rooms} غرفة هتختفي من صفحة الحجز لحد ما تفعّلها تاني.",
+  ratePlanDeactivated: "خطة السعر اتعطلت.",
+  ratePlanActivated: "خطة السعر اتفعّلت.",
+  undo: "تراجع",
+  depositExample: "مثال: {percent}% من {price} = {amount} مستحق قبل الوصول.",
+  depositSingleSourceHint:
+    "نسبة العربون بتتحدد لكل نوع غرفة في الأسعار والسياسات (عربون الغرفة). دي القيمة الوحيدة المستخدمة في الحجوزات.",
+  depositSetInRoomDeposit: "حدد نسبة العربون في قسم عربون الغرفة فوق. الخطة بتستخدم نفس القيمة.",
+  rateTooHighConfirm:
+    "سعر الليلة ده ({price}) أكتر من عشرة أضعاف متوسط خطط أسعارك التانية ({average}). تحفظه برضه؟",
+  saveErrorRateTooHigh: "سعر الليلة ما يقدرش يزيد عن 100,000 دولار.",
+  saveErrorMinNights: "الحد الأدنى للإقامة ليلة واحدة على الأقل وما يزيدش عن 60 ليلة.",
+  saveErrorMaxNights: "الحد الأقصى للإقامة لازم يكون بين ليلة و60 ليلة، وما يقلش عن الحد الأدنى.",
+  categorySavedRefresh: "اتحفظ. القائمة كانت محتاجة تحديث فاتحدثت لك.",
+  savedCheckList: "ممكن يكون اتحفظ فعلًا. القائمة اتحدثت؛ شوفها قبل ما تحفظ تاني.",
 };
 
 export const guestData = {

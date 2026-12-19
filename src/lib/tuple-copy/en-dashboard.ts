@@ -622,4 +622,37 @@ export const dashboardData = {
     "another gallery category already uses this name. Choose a different name.",
   saveErrorGalleryCategorySlugImmutable:
     "a gallery category slug cannot change after creation. Create a new category instead.",
+  unnamedRoom: "Unnamed room",
+  translationMissing: "Missing",
+  translationMissingHint: "Translation missing. Select to edit.",
+  showAllLanguages: "Show all languages",
+  hideExtraLanguages: "Hide extra languages",
+  archiveRatePlan: "Archive rate plan",
+  restoreRatePlan: "Restore rate plan",
+  archivedRatePlans: "Archived rate plans",
+  ratePlanArchived: "Rate plan archived. It is hidden from booking and can be restored.",
+  ratePlanRestored: "Rate plan restored.",
+  archiveRatePlanConfirm:
+    "Archive “{name}”? It will disappear from the booking page and this list. Nothing is deleted; you can restore it from Archived rate plans.",
+  deactivateRatePlanConfirm:
+    "Deactivate “{name}”? {rooms} room(s) in this room type will no longer be bookable at this price until you activate it again.",
+  deactivateRatePlanLastConfirm:
+    "Deactivate “{name}”? It is the only active rate plan for this room type, so {rooms} room(s) will disappear from the booking page until you activate it again.",
+  ratePlanDeactivated: "Rate plan deactivated.",
+  ratePlanActivated: "Rate plan activated.",
+  undo: "Undo",
+  depositExample: "Example: {percent}% of {price} = {amount} due before arrival.",
+  depositSingleSourceHint:
+    "The deposit percent is set per room type in Rates & policies (Room deposit). That is the only value used for bookings.",
+  depositSetInRoomDeposit:
+    "Set the deposit percent in the Room deposit section above. The plan uses that same value.",
+  rateTooHighConfirm:
+    "This nightly rate ({price}) is more than ten times the average of your other rate plans ({average}). Save it anyway?",
+  saveErrorRateTooHigh: "the nightly rate cannot be more than 100,000 USD.",
+  saveErrorMinNights: "the minimum stay must be at least 1 night and no more than 60 nights.",
+  saveErrorMaxNights:
+    "the maximum stay must be between 1 and 60 nights, and at least the minimum stay.",
+  categorySavedRefresh: "Saved. The list needed a refresh, so it was reloaded for you.",
+  savedCheckList:
+    "This may already be saved. The list was refreshed; check it before saving again.",
 };

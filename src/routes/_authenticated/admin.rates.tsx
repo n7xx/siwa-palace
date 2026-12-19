@@ -5,17 +5,18 @@ import { formatNumber } from "@/lib/locales";
 import type { SeasonalRate } from "@/lib/booking/types";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
-import { Pencil, CircleCheck, Circle, X } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, CircleCheck, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useSyncedForm } from "@/lib/admin-form-sync";
+import { formValuesEqual, useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { effectiveDepositPercent, makeId } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import {
+  ConfirmDialog,
   FieldError,
   Modal,
   LocalizedField,
@@ -59,12 +60,15 @@ function RatesPage() {
   const { lang } = useI18n();
   const { data, update } = useBooking();
   const [edit, setEdit] = useState<RatePlan | null>(null);
-  const [s, setS, , markClean] = useSyncedForm(data.settings);
+  const [s, setS, settingsDirty, markClean] = useSyncedForm(data.settings);
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
-  const { msg, show } = useToast();
+  const { msg, show, actionLabel, runAction } = useToast();
   const dc = useDashboardCopy();
   const [settingsErrors, setSettingsErrors] = useState<Record<string, string>>({});
+  const [pendingDeactivate, setPendingDeactivate] = useState<RatePlan | null>(null);
+  const [pendingArchive, setPendingArchive] = useState<RatePlan | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   const o = useOpsCopy();
   const savePlan = async (p: RatePlan, modal = false): Promise<SaveResult | null> => {
@@ -88,6 +92,29 @@ function RatesPage() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  };
+
+  const planName = (p: RatePlan) => pickAdminName(p.name, lang) || dc("unnamedRoom");
+  const roomsInCategory = (categoryId: string) =>
+    data.rooms.filter((r) => r.categoryId === categoryId).length;
+  const togglePlanActive = async (p: RatePlan) => {
+    const next = { ...p, active: !p.active };
+    const r = await savePlan(next);
+    if (r?.ok) {
+      show(dc(next.active ? "ratePlanActivated" : "ratePlanDeactivated"), {
+        label: dc("undo"),
+        run: () => void savePlan(p),
+      });
+    }
+  };
+  const archivePlan = async (p: RatePlan, archived: boolean) => {
+    const r = await savePlan({ ...p, archived, active: archived ? false : p.active });
+    if (r?.ok) {
+      show(dc(archived ? "ratePlanArchived" : "ratePlanRestored"), {
+        label: dc("undo"),
+        run: () => void savePlan(p),
+      });
     }
   };
 
@@ -203,128 +230,164 @@ function RatesPage() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{bc("adm.rates.roomDepositHint")}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {data.categories.map((c) => (
-            <label key={c.id} className="block space-y-1.5 text-sm">
-              <span className="font-medium">{pickAdminName(c.name, lang)}</span>
-              <span className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  inputMode="decimal"
-                  dir="ltr"
-                  disabled={busy}
-                  className={inputCls + " text-left tabular-nums"}
-                  defaultValue={c.depositPercent ?? 0}
-                  key={`${c.id}-${c.depositPercent ?? 0}`}
-                  aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
-                  onBlur={(e) => {
-                    const value = Number(e.target.value);
-                    if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
-                  }}
-                />
-                <span aria-hidden>%</span>
-              </span>
-            </label>
-          ))}
+          {data.categories.map((c) => {
+            const examplePlan = data.ratePlans
+              .filter((p) => p.categoryId === c.id && p.active && !p.archived)
+              .sort((a, b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
+            const pct = c.depositPercent ?? 0;
+            return (
+              <label key={c.id} className="block space-y-1.5 text-sm">
+                <span className="font-medium">
+                  {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
+                </span>
+                <span className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    inputMode="decimal"
+                    dir="ltr"
+                    disabled={busy}
+                    className={inputCls + " text-left tabular-nums"}
+                    defaultValue={c.depositPercent ?? 0}
+                    key={`${c.id}-${c.depositPercent ?? 0}`}
+                    aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
+                    onBlur={(e) => {
+                      const value = Number(e.target.value);
+                      if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
+                    }}
+                  />
+                  <span aria-hidden>%</span>
+                </span>
+                {examplePlan && pct > 0 && (
+                  <span className="block text-xs text-muted-foreground">
+                    {dc("depositExample")
+                      .replace("{percent}", formatNumber(lang, pct))
+                      .replace("{price}", price(examplePlan.nightlyRateMinor))
+                      .replace(
+                        "{amount}",
+                        price(Math.round((examplePlan.nightlyRateMinor * pct) / 100)),
+                      )}
+                  </span>
+                )}
+              </label>
+            );
+          })}
         </div>
       </section>
 
       <ul className="grid gap-3 xl:grid-cols-2">
-        {data.ratePlans.map((p) => {
-          const c = data.categories.find((x) => x.id === p.categoryId);
-          return (
-            <li key={p.id} className="admin-card min-w-0 p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="min-w-0 font-medium leading-6">
-                  <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
-                    title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
-                    className={btnOutline}
-                    onClick={() => setEdit(p)}
-                  >
-                    <Pencil size={16} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
-                    aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
-                    aria-pressed={p.active}
-                    className={btnOutline}
-                    disabled={busy}
-                    onClick={() => void savePlan({ ...p, active: !p.active })}
-                  >
-                    {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}
-                  </Button>
+        {data.ratePlans
+          .filter((p) => !p.archived)
+          .map((p) => {
+            const c = data.categories.find((x) => x.id === p.categoryId);
+            return (
+              <li key={p.id} className="admin-card min-w-0 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 font-medium leading-6">
+                    <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
+                      title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
+                      className={btnOutline}
+                      onClick={() => setEdit(p)}
+                    >
+                      <Pencil size={16} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                      aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                      aria-pressed={p.active}
+                      className={btnOutline}
+                      disabled={busy}
+                      onClick={() =>
+                        p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
+                      }
+                    >
+                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      title={`${dc("archiveRatePlan")}: ${planName(p)}`}
+                      aria-label={`${dc("archiveRatePlan")}: ${planName(p)}`}
+                      className={btnOutline}
+                      disabled={busy}
+                      onClick={() => setPendingArchive(p)}
+                    >
+                      <Archive size={16} />
+                    </Button>
+                  </div>
                 </div>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
-                  <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
-                </span>
-                <span className="font-medium text-foreground">
-                  <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
-                  <span className="font-normal text-muted-foreground">
-                    / {bc("bk.results.perNight")}
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                    <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
                   </span>
-                </span>
-                <span aria-hidden>·</span>
-                <span>
-                  {bc(p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable")}
-                </span>
-                <span aria-hidden>·</span>
-                <span>
-                  {bc(
-                    p.payment === "pay_at_property"
-                      ? "bk.rate.payAtProperty"
-                      : p.payment === "deposit"
-                        ? "bk.rate.deposit"
-                        : "bk.rate.fullPrepay",
-                  )}
-                  {p.payment === "deposit" ? (
-                    <>
-                      {" "}
-                      <bdi className="tabular-nums">
-                        {formatNumber(lang, c ? effectiveDepositPercent(c, p) : p.depositPercent)}%
-                      </bdi>
-                    </>
-                  ) : null}
-                </span>
-                <span aria-hidden>·</span>
-                <span>
-                  {o("minNights")}{" "}
-                  <bdi className="tabular-nums">{formatNumber(lang, p.minNights ?? 1)}</bdi>
-                </span>
-                <span aria-hidden>·</span>
-                <span>
-                  {o("maxNights")}{" "}
-                  <bdi className="tabular-nums">{formatNumber(lang, p.maxNights ?? 60)}</bdi>
-                </span>
-              </div>
-              {(p.seasonalRates ?? []).length > 0 && (
-                <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-                  {(p.seasonalRates ?? []).map((x) => (
-                    <li key={x.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span>{o("seasons")}:</span>
-                      <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
-                      <span aria-hidden className="inline-block rtl:rotate-180">
-                        →
-                      </span>
-                      <bdi className="tabular-nums">{formatDate(x.end, lang)}</bdi>
-                      <span aria-hidden>·</span>
-                      <bdi className="tabular-nums">{price(x.nightlyRateMinor)}</bdi>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
+                  <span className="font-medium text-foreground">
+                    <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
+                    <span className="font-normal text-muted-foreground">
+                      / {bc("bk.results.perNight")}
+                    </span>
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {bc(
+                      p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable",
+                    )}
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {bc(
+                      p.payment === "pay_at_property"
+                        ? "bk.rate.payAtProperty"
+                        : p.payment === "deposit"
+                          ? "bk.rate.deposit"
+                          : "bk.rate.fullPrepay",
+                    )}
+                    {p.payment === "deposit" ? (
+                      <>
+                        {" "}
+                        <bdi className="tabular-nums">
+                          {formatNumber(lang, c ? effectiveDepositPercent(c, p) : p.depositPercent)}
+                          %
+                        </bdi>
+                      </>
+                    ) : null}
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {o("minNights")}{" "}
+                    <bdi className="tabular-nums">{formatNumber(lang, p.minNights ?? 1)}</bdi>
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {o("maxNights")}{" "}
+                    <bdi className="tabular-nums">{formatNumber(lang, p.maxNights ?? 60)}</bdi>
+                  </span>
+                </div>
+                {(p.seasonalRates ?? []).length > 0 && (
+                  <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
+                    {(p.seasonalRates ?? []).map((x) => (
+                      <li key={x.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>{o("seasons")}:</span>
+                        <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
+                        <span aria-hidden className="inline-block rtl:rotate-180">
+                          →
+                        </span>
+                        <bdi className="tabular-nums">{formatDate(x.end, lang)}</bdi>
+                        <span aria-hidden>·</span>
+                        <bdi className="tabular-nums">{price(x.nightlyRateMinor)}</bdi>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
       </ul>
       <p className="text-xs leading-5 text-muted-foreground">
         {bc("bk.review.devNote")} {ui("Existing reservations keep their original price snapshot.")}
@@ -444,17 +507,99 @@ function RatesPage() {
         <Button
           variant="ghost"
           className={btnPrimary + " mt-4"}
-          disabled={busy}
+          disabled={busy || !settingsDirty}
           onClick={() => void saveSettings()}
         >
           {ui("Save")}
         </Button>
       </section>
 
+      {data.ratePlans.some((p) => p.archived) && (
+        <section className="admin-card p-4 sm:p-5">
+          <Button
+            variant="ghost"
+            className={btnOutline}
+            aria-expanded={showArchived}
+            onClick={() => setShowArchived((v) => !v)}
+          >
+            {dc("archivedRatePlans")} (
+            {formatNumber(lang, data.ratePlans.filter((p) => p.archived).length)})
+          </Button>
+          {showArchived && (
+            <ul className="mt-3 space-y-2">
+              {data.ratePlans
+                .filter((p) => p.archived)
+                .map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0">
+                      <bdi className="font-medium">{planName(p)}</bdi>{" "}
+                      <span className="text-muted-foreground">
+                        <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi> /{" "}
+                        {bc("bk.results.perNight")}
+                      </span>
+                    </span>
+                    <Button
+                      variant="ghost"
+                      className={btnOutline}
+                      disabled={busy}
+                      aria-label={`${dc("restoreRatePlan")}: ${planName(p)}`}
+                      onClick={() => void archivePlan(p, false)}
+                    >
+                      <ArchiveRestore size={16} /> {dc("restoreRatePlan")}
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {pendingDeactivate && (
+        <ConfirmDialog
+          message={dc(
+            data.ratePlans.some(
+              (x) =>
+                x.id !== pendingDeactivate.id &&
+                x.categoryId === pendingDeactivate.categoryId &&
+                x.active &&
+                !x.archived,
+            )
+              ? "deactivateRatePlanConfirm"
+              : "deactivateRatePlanLastConfirm",
+          )
+            .replace("{name}", planName(pendingDeactivate))
+            .replace("{rooms}", formatNumber(lang, roomsInCategory(pendingDeactivate.categoryId)))}
+          confirmLabel={dc("deactivate")}
+          busy={busy}
+          onCancel={() => setPendingDeactivate(null)}
+          onConfirm={() => {
+            const p = pendingDeactivate;
+            setPendingDeactivate(null);
+            void togglePlanActive(p);
+          }}
+        />
+      )}
+      {pendingArchive && (
+        <ConfirmDialog
+          message={dc("archiveRatePlanConfirm").replace("{name}", planName(pendingArchive))}
+          confirmLabel={dc("archiveRatePlan")}
+          busy={busy}
+          onCancel={() => setPendingArchive(null)}
+          onConfirm={() => {
+            const p = pendingArchive;
+            setPendingArchive(null);
+            void archivePlan(p, true);
+          }}
+        />
+      )}
+
       {edit && (
         <PlanModal plan={edit} onSave={(p) => savePlan(p, true)} onClose={() => setEdit(null)} />
       )}
-      <Toast message={msg} />
+      <Toast message={msg} actionLabel={actionLabel} onAction={runAction} />
     </div>
   );
 }
@@ -473,7 +618,9 @@ function PlanModal({
   const { lang } = useI18n();
   const { data } = useBooking();
   const o = useOpsCopy();
+  const dc = useDashboardCopy();
   const [p, setP] = useState(plan);
+  const [confirmHighRate, setConfirmHighRate] = useState(false);
   const [usd, setUsd] = useState(plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "");
   const [seasons, setSeasons] = useState<{ start: string; end: string; usd: string }[]>(
     (plan.seasonalRates ?? []).map((x) => ({
@@ -490,16 +637,36 @@ function PlanModal({
     end: x.end,
     nightlyRateMinor: Math.round(Number(x.usd) * 100),
   }));
+  const MAX_NIGHTLY_USD = 100_000;
   const seasonsOk = parsedSeasons.every(
     (x, i) =>
       x.start &&
       x.end > x.start &&
       Number.isSafeInteger(x.nightlyRateMinor) &&
       x.nightlyRateMinor > 0 &&
+      x.nightlyRateMinor <= MAX_NIGHTLY_USD * 100 &&
       parsedSeasons.every((y, j) => j === i || !(x.start < y.end && y.start < x.end)),
   );
-  const nightsOk =
-    Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max <= 60 && min <= max;
+  const otherRates = data.ratePlans
+    .filter((x) => x.id !== plan.id && !x.archived && x.nightlyRateMinor > 0)
+    .map((x) => x.nightlyRateMinor);
+  const averageRateMinor = otherRates.length
+    ? otherRates.reduce((a, b) => a + b, 0) / otherRates.length
+    : 0;
+  const isUnusuallyHigh =
+    averageRateMinor > 0 && Number.isFinite(base) && base * 100 > averageRateMinor * 10;
+  const dirty = !formValuesEqual(
+    { p, usd, seasons },
+    {
+      p: plan,
+      usd: plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "",
+      seasons: (plan.seasonalRates ?? []).map((x) => ({
+        start: x.start,
+        end: x.end,
+        usd: String(x.nightlyRateMinor / 100),
+      })),
+    },
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const nameErrorPath = Object.keys(errors).find((key) => key.startsWith("name"));
@@ -512,14 +679,17 @@ function PlanModal({
     if (!p.categoryId) local["categoryId"] = fieldError("categoryId");
     if (!Number.isFinite(base) || base <= 0) {
       local["nightlyRateMinor"] = fieldError("nightlyRateMinor", "rate_required");
+    } else if (base > MAX_NIGHTLY_USD) {
+      local["nightlyRateMinor"] = dc("saveErrorRateTooHigh");
     }
-    if (!nightsOk) local["maxNights"] = fieldError("maxNights", "rate_plans_nights_order");
+    if (!Number.isInteger(min) || min < 1 || min > 60) {
+      local["minNights"] = dc("saveErrorMinNights");
+    }
+    if (!Number.isInteger(max) || max < 1 || max > 60 || max < min) {
+      local["maxNights"] = dc("saveErrorMaxNights");
+    }
     const roomDeposit = data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0;
-    if (
-      p.payment === "deposit" &&
-      roomDeposit <= 0 &&
-      (p.depositPercent < 1 || p.depositPercent > 100)
-    ) {
+    if (p.payment === "deposit" && roomDeposit <= 0) {
       local["depositPercent"] = fieldError("depositPercent", "deposit_required");
     }
     if (!seasonsOk) local["seasonalRates"] = fieldError("seasonalRates", "invalid_seasons");
@@ -527,12 +697,17 @@ function PlanModal({
       setErrors(local);
       return;
     }
+    if (isUnusuallyHigh && !confirmHighRate) {
+      setConfirmHighRate(true);
+      return;
+    }
     setSaving(true);
     setErrors({});
     try {
       const result = await onSave({
         ...p,
-        depositPercent: p.payment === "deposit" && roomDeposit > 0 ? roomDeposit : p.depositPercent,
+        // One deposit source: the room category percent, mirrored here.
+        depositPercent: p.payment === "deposit" ? roomDeposit : p.depositPercent,
         minNights: min,
         maxNights: max,
         nightlyRateMinor: Math.round(base * 100),
@@ -547,6 +722,7 @@ function PlanModal({
     <Modal title={bc("adm.rates.add")} onClose={onClose}>
       <div className="space-y-4">
         <LocalizedField
+          maxLength={60}
           label={bc("adm.rates.name")}
           value={p.name}
           error={nameErrorPath ? errors[nameErrorPath] : undefined}
@@ -575,13 +751,17 @@ function PlanModal({
           <input
             type="number"
             min={0.01}
+            max={100000}
             step="0.01"
             inputMode="decimal"
             required
             dir="ltr"
             className={inputCls + " text-left tabular-nums"}
             value={usd}
-            onChange={(e) => setUsd(e.target.value)}
+            onChange={(e) => {
+              setUsd(e.target.value);
+              setConfirmHighRate(false);
+            }}
             aria-invalid={errors["nightlyRateMinor"] ? true : undefined}
             aria-describedby={errors["nightlyRateMinor"] ? "plan-nightly-error" : undefined}
           />
@@ -651,24 +831,21 @@ function PlanModal({
             {bc("adm.rates.depositPct")}
             <input
               type="number"
-              min={1}
+              min={0}
               max={100}
               step="0.01"
               inputMode="decimal"
               dir="ltr"
               className={inputCls + " text-left tabular-nums"}
-              value={
-                (data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0) > 0
-                  ? data.categories.find((c) => c.id === p.categoryId)?.depositPercent
-                  : p.depositPercent
-              }
-              disabled={
-                (data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0) > 0
-              }
-              onChange={(e) => setP({ ...p, depositPercent: Number(e.target.value) })}
+              value={data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0}
+              disabled
+              readOnly
               aria-invalid={errors["depositPercent"] ? true : undefined}
               aria-describedby={errors["depositPercent"] ? "plan-deposit-error" : undefined}
             />
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {dc("depositSetInRoomDeposit")}
+            </span>
             <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
           </label>
         )}
@@ -712,6 +889,7 @@ function PlanModal({
                 <input
                   type="number"
                   min={0.01}
+                  max={100000}
                   step="0.01"
                   inputMode="decimal"
                   dir="ltr"
@@ -728,7 +906,7 @@ function PlanModal({
                 aria-label={o("remove")}
                 onClick={() => setSeasons(seasons.filter((_, j) => j !== i))}
               >
-                ×
+                {o("remove")}
               </Button>
             </div>
           ))}
@@ -742,10 +920,17 @@ function PlanModal({
             {o("addSeason")}
           </Button>
         </fieldset>
+        {confirmHighRate && isUnusuallyHigh && (
+          <p role="alert" className="rounded-lg bg-copper/15 px-3 py-2 text-sm text-foreground">
+            {dc("rateTooHighConfirm")
+              .replace("{price}", `$${formatNumber(lang, base)}`)
+              .replace("{average}", `$${formatNumber(lang, Math.round(averageRateMinor / 100))}`)}
+          </p>
+        )}
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={saving}
+          disabled={saving || !dirty}
           onClick={() => void submit()}
         >
           {ui("Save")}
