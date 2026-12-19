@@ -25,6 +25,7 @@ export const dict: Record<string, string> = {
   "bk.results.nights.few": "nuits",
   "bk.results.nights.many": "nuits",
   "bk.results.perNight": "par nuit",
+  "bk.results.avgPerNightPreTax": "en moyenne par nuit avant taxes et frais",
   "bk.results.total": "Total",
   "bk.results.available": "disponible(s)",
   "bk.results.filters": "Filtres",
