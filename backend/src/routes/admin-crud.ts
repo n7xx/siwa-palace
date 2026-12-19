@@ -65,7 +65,7 @@ const realDate = dateText.refine((value) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, "must be a real calendar date");
 
-const roomCategorySchema = z
+export const roomCategorySchema = z
   .object({
     name: localizedMax(60)
       .default({})
@@ -121,7 +121,7 @@ const seasonalRate = z
   .strict()
   .refine((value) => value.end > value.start, "season end must be after start");
 
-const ratePlanSchema = z
+export const ratePlanSchema = z
   .object({
     categoryId: idText,
     name: localizedMax(60).default({}),
@@ -1059,7 +1059,7 @@ const bookingSettingsSchema = z
   })
   .strict();
 
-const siteSettingsSchema = z
+export const siteSettingsSchema = z
   .object({
     depositPercent: z.number().min(0).max(100).optional(),
     childrenEnabled: z.boolean().optional(),
