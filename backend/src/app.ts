@@ -100,6 +100,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   const emailOutbox = new EmailOutboxDispatcher(pool, outboxMailer, {
     ...(config.email?.from ? { from: config.email.from } : {}),
     siteUrl: config.appOrigin,
+    manageLinkSecret: config.authSecret,
   });
   const turnstile = config.turnstile
     ? createTurnstileVerifier(config.turnstile, {

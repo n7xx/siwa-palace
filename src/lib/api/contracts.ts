@@ -535,21 +535,28 @@ function parseGuestView(value: unknown): ApiGuestReservationView {
   };
 }
 
+/**
+ * Exactly one proof that the booking is the guest's: the booking email,
+ * the last 4 digits of the booking phone (lookup only, view-only on the
+ * server), or the signed token from the confirmation email link.
+ */
+export type GuestLookupProof = { email: string } | { phoneLast4: string } | { token: string };
+
 export async function apiLookupReservation(
   reference: string,
-  email: string,
+  proof: GuestLookupProof,
 ): Promise<ApiGuestReservationView> {
   return parseGuestView(
-    await apiJson<unknown>("/public/reservations/lookup", { json: { reference, email } }),
+    await apiJson<unknown>("/public/reservations/lookup", { json: { reference, ...proof } }),
   );
 }
 
 export async function apiCancelReservation(
   reference: string,
-  email: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
 ): Promise<ApiGuestReservationView> {
   return parseGuestView(
-    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, email } }),
+    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, ...proof } }),
   );
 }
 

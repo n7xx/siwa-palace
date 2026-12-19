@@ -119,11 +119,21 @@ export const dict: Record<string, string> = {
   "bk.status.refund_pending": "Remboursement en attente",
   "bk.status.refunded": "Remboursée",
   "bk.manage.title": "Gérer votre réservation",
-  "bk.manage.lookup": "Saisissez votre référence et l’e-mail utilisé pour la réservation.",
+  "bk.manage.lookup":
+    "Saisissez votre référence avec l’e-mail utilisé pour la réservation ou les 4 derniers chiffres de votre téléphone de réservation. Le lien dans votre e-mail de confirmation l’ouvre directement.",
   "bk.manage.reference": "Référence (ex. SP-ABC123)",
   "bk.manage.email": "E-mail de réservation",
   "bk.manage.find": "Rechercher",
-  "bk.manage.notFound": "Aucune réservation ne correspond à cette référence et cet e-mail.",
+  "bk.manage.method": "Rechercher avec",
+  "bk.manage.methodEmail": "E-mail",
+  "bk.manage.methodPhone": "Téléphone",
+  "bk.manage.phoneLast4": "4 derniers chiffres du téléphone de réservation",
+  "bk.manage.phoneHint":
+    "Consultation uniquement. Pour annuler, utilisez votre e-mail de réservation ou le lien dans l’e-mail de confirmation.",
+  "bk.manage.cancelVerify":
+    "Vous consultez avec les chiffres de votre téléphone. Pour annuler, recherchez avec votre e-mail ou ouvrez le lien dans l’e-mail de confirmation.",
+  "bk.manage.notFound":
+    "Aucune réservation ne correspond à ces informations. Vérifiez la référence et réessayez.",
   "bk.manage.localOnly":
     "Votre réservation est conservée par l’hôtel et consultable depuis tout appareil.",
   "bk.manage.cancel": "Demander l'annulation",

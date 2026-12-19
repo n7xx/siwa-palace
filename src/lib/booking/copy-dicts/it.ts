@@ -115,11 +115,21 @@ export const dict: Record<string, string> = {
   "bk.status.refund_pending": "Rimborso in sospeso",
   "bk.status.refunded": "Rimborsata",
   "bk.manage.title": "Gestisci la prenotazione",
-  "bk.manage.lookup": "Inserisci il riferimento e l’email usata per la prenotazione.",
+  "bk.manage.lookup":
+    "Inserisci il riferimento con l’email usata per la prenotazione o con le ultime 4 cifre del telefono di prenotazione. Il link nell’email di conferma la apre direttamente.",
   "bk.manage.reference": "Riferimento (es. SP-ABC123)",
   "bk.manage.email": "Email usata in prenotazione",
   "bk.manage.find": "Trova prenotazione",
-  "bk.manage.notFound": "Nessuna prenotazione corrisponde a riferimento ed email.",
+  "bk.manage.method": "Cerca con",
+  "bk.manage.methodEmail": "Email",
+  "bk.manage.methodPhone": "Telefono",
+  "bk.manage.phoneLast4": "Ultime 4 cifre del telefono di prenotazione",
+  "bk.manage.phoneHint":
+    "Solo visualizzazione. Per annullare usa l’email di prenotazione o il link nell’email di conferma.",
+  "bk.manage.cancelVerify":
+    "Stai visualizzando con le cifre del telefono. Per annullare cerca con la tua email o apri il link nell’email di conferma.",
+  "bk.manage.notFound":
+    "Nessuna prenotazione corrisponde a questi dati. Controlla il riferimento e riprova.",
   "bk.manage.localOnly":
     "La prenotazione è conservata dall’hotel e visibile da qualsiasi dispositivo.",
   "bk.manage.cancel": "Richiedi cancellazione",

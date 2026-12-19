@@ -704,10 +704,34 @@ describe("booking contracts", () => {
         cancellable: true,
       }),
     );
-    const view = await mapApiGuestView(await apiLookupReservation("SP-ABC123", "g@example.com"));
+    const view = await mapApiGuestView(
+      await apiLookupReservation("SP-ABC123", { email: "g@example.com" }),
+    );
     expect(view.reservation.reference).toBe("SP-ABC123");
     expect(view.payments[0]?.amountMinor).toBe(100000);
     expect(view.category?.id).toBe("c1");
+  });
+
+  it("sends exactly one lookup proof: phone last-4 or signed token", async () => {
+    const { apiCancelReservation, apiLookupReservation } = await import("@/lib/api/contracts");
+    const bodies: Array<Record<string, unknown>> = [];
+    mockFetch((_url, init) => {
+      bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Response.json({
+        reservation: { id: "res1", reference: "SP-ABC123" },
+        payments: [],
+        category: null,
+        cancellable: false,
+      });
+    });
+    await apiLookupReservation("SP-ABC123", { phoneLast4: "4567" });
+    await apiLookupReservation("SP-ABC123", { token: "1893456000.signature" });
+    await apiCancelReservation("SP-ABC123", { token: "1893456000.signature" });
+    expect(bodies).toEqual([
+      { reference: "SP-ABC123", phoneLast4: "4567" },
+      { reference: "SP-ABC123", token: "1893456000.signature" },
+      { reference: "SP-ABC123", token: "1893456000.signature" },
+    ]);
   });
 
   it("requests a 365-night window and synthesizes exact visitor availability", async () => {

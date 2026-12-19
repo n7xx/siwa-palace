@@ -4,6 +4,7 @@ import { audit } from "./identity.js";
 import { boundedLimit, parsePagination } from "./pagination.js";
 import { renderBrandedEmail, type EmailDetail } from "./email-design.js";
 import { normalizeEmailLocale, translateEmail } from "./email-locale.js";
+import { signManageToken } from "./manage-link.js";
 
 /**
  * Email outbox dispatcher.
@@ -355,6 +356,8 @@ const GUEST_COPY: Record<
 export interface RenderOutboxEmailOptions {
   senderName?: string;
   siteUrl?: string;
+  /** Server secret used to sign the direct manage link; never stored. */
+  manageLinkSecret?: string;
 }
 
 /**
@@ -525,6 +528,20 @@ export function renderOutboxEmail(
   }
   if (isStaffBooking) add("Source", textField(payload, "source"));
 
+  // Direct signed manage link: possession of this email opens the booking
+  // without retyping reference + email. The token is minted at render time
+  // from the server secret and expires 30 days after checkout; it is never
+  // written to the outbox payload.
+  const manageToken =
+    !isStaffBooking && options.manageLinkSecret && reference
+      ? signManageToken(options.manageLinkSecret, reference, checkOut)
+      : null;
+  const manageUrl = `${siteUrl}/manage${
+    reference
+      ? `?ref=${encodeURIComponent(reference)}${manageToken ? `&t=${encodeURIComponent(manageToken)}` : ""}`
+      : ""
+  }`;
+
   const rendered = renderBrandedEmail({
     preheader: reference ? `${subject} · ${reference}` : `${subject} at ${senderName}, Siwa Oasis.`,
     eyebrow: isStaffBooking ? "Staff alert" : (copy?.eyebrow ?? "Siwa Palace"),
@@ -550,11 +567,13 @@ export function renderOutboxEmail(
         ? { label: "Complete payment on Tab", url: textField(payload, "payment_link_url") }
         : {
             label: tr("Manage your booking"),
-            url: `${siteUrl}/manage${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`,
+            url: manageUrl,
           },
     note: isStaffBooking
       ? "Open the owner workspace to confirm, reject or message the guest."
-      : "To view or cancel, open the link and enter your booking reference and this email address.",
+      : manageToken
+        ? "The Manage your booking link opens your reservation directly and expires 30 days after checkout. Keep this email private: anyone with the link can view or cancel the booking. You can also open Manage your booking and enter your reference with this email address, or with the last 4 digits of your booking phone to view it."
+        : "To view or cancel, open the link and enter your booking reference and this email address. To view it without the email, enter your reference and the last 4 digits of your booking phone.",
     senderName,
     siteUrl,
     locale,
@@ -680,7 +699,12 @@ export class EmailOutboxDispatcher {
   constructor(
     private readonly pool: Pool,
     readonly mailer: OutboxMailer,
-    private readonly options: { from?: string; maxAttempts?: number; siteUrl?: string } = {},
+    private readonly options: {
+      from?: string;
+      maxAttempts?: number;
+      siteUrl?: string;
+      manageLinkSecret?: string;
+    } = {},
   ) {}
 
   status(): { provider: string; configured: boolean; reason?: string } {
@@ -954,6 +978,9 @@ export class EmailOutboxDispatcher {
       const rendered = renderOutboxEmail(row.kind, row.payload ?? {}, {
         senderName,
         ...(this.options.siteUrl ? { siteUrl: this.options.siteUrl } : {}),
+        ...(this.options.manageLinkSecret
+          ? { manageLinkSecret: this.options.manageLinkSecret }
+          : {}),
       });
       if (!rendered || disabled) {
         await this.pool.query(

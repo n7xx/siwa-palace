@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { audit, hashToken, safeHashEqual } from "./identity.js";
+import { phoneLast4Matches } from "./manage-link.js";
 
 /**
  * Booking domain service: server-side pricing, category availability, holds,
@@ -2019,9 +2020,44 @@ function isCancellable(row: {
   );
 }
 
+/**
+ * How a guest proved the booking is theirs. Email and the signed email
+ * link are full manage proofs; phone last-4 is a view-only alternative
+ * for guests who lost the email, so it never unlocks cancellation and
+ * its view masks contact details instead of handing them back.
+ */
+export type GuestProof =
+  | { kind: "email"; email: string }
+  | { kind: "phone"; phoneLast4: string }
+  | { kind: "signed_link" };
+
+const maskEmail = (value: unknown): string => {
+  const email = typeof value === "string" ? value : "";
+  const at = email.indexOf("@");
+  if (at < 1) return "";
+  return `${email[0]}•••@${email.slice(at + 1)}`;
+};
+
+const maskPhone = (value: unknown): string => {
+  const digits = typeof value === "string" ? value.replace(/\D/g, "") : "";
+  return digits.length >= 4 ? `•••${digits.slice(-4)}` : "";
+};
+
+/** Contact details are only echoed back to a proof that already knows them. */
+function presentGuestRow(row: Record<string, unknown>, proof: GuestProof): Record<string, unknown> {
+  if (proof.kind !== "phone") return row;
+  return {
+    ...row,
+    guest_email: maskEmail(row.guest_email),
+    guest_phone: maskPhone(row.guest_phone),
+    guest_requests: "",
+  };
+}
+
 async function guestView(
   db: DbLike,
   reservation: Record<string, unknown>,
+  proof: GuestProof = { kind: "email", email: "" },
 ): Promise<GuestReservationView> {
   const payments = await db.query(
     `SELECT id, kind, amount_minor::text AS amount_minor, currency, status,
@@ -2035,32 +2071,51 @@ async function guestView(
     [reservation.category_id],
   );
   return {
-    reservation,
+    reservation: presentGuestRow(reservation, proof),
     payments: payments.rows as Record<string, unknown>[],
     category: category.rows[0] ?? null,
-    cancellable: isCancellable(
-      reservation as {
-        status: string;
-        check_in: string;
-        rate_plan_snapshot: { cancellation?: string } | null;
-      },
-    ),
+    // Phone last-4 is view-only: cancellation still needs the email or
+    // the signed link from the confirmation email.
+    cancellable:
+      proof.kind !== "phone" &&
+      isCancellable(
+        reservation as {
+          status: string;
+          check_in: string;
+          rate_plan_snapshot: { cancellation?: string } | null;
+        },
+      ),
   };
 }
 
-/** Reference + email lookup; guest-safe fields only, generic 404 otherwise. */
+function proofMatches(row: Record<string, unknown>, proof: GuestProof): boolean {
+  if (proof.kind === "signed_link") return true;
+  if (proof.kind === "email") {
+    return (
+      typeof row.guest_email === "string" &&
+      row.guest_email.toLowerCase() === proof.email.toLowerCase()
+    );
+  }
+  return phoneLast4Matches(String(row.guest_phone ?? ""), proof.phoneLast4);
+}
+
+/**
+ * Reference + proof lookup; guest-safe fields only, generic 404 otherwise.
+ * The signed-link proof is verified by the route before this call, so here
+ * it only needs the reference to resolve.
+ */
 export async function lookupGuestReservation(
   pool: Pool,
   reference: string,
-  email: string,
+  proof: GuestProof,
 ): Promise<GuestReservationView> {
   const result = await pool.query(
-    `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
-      WHERE reference = $1 AND guest_email = $2`,
-    [reference, email],
+    `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations WHERE reference = $1`,
+    [reference],
   );
-  if (!result.rows[0]) fail(404, "reservation_not_found");
-  return guestView(pool, result.rows[0] as Record<string, unknown>);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row || !proofMatches(row, proof)) throw new BookingError(404, "reservation_not_found");
+  return guestView(pool, row, proof);
 }
 
 /**
@@ -2072,21 +2127,24 @@ export async function lookupGuestReservation(
 export async function guestCancelReservation(
   pool: Pool,
   reference: string,
-  email: string,
+  proof: Exclude<GuestProof, { kind: "phone" }>,
 ): Promise<GuestReservationView & { alreadyCancelled: boolean }> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const probe = await client.query<{ category_id: string }>(
-      `SELECT category_id FROM reservations WHERE reference = $1 AND guest_email = $2`,
-      [reference, email],
+    const probe = await client.query(
+      `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations WHERE reference = $1`,
+      [reference],
     );
-    if (!probe.rows[0]) fail(404, "reservation_not_found");
-    await lockReservationCategory(client, probe.rows[0]?.category_id as string);
+    const probed = probe.rows[0] as Record<string, unknown> | undefined;
+    if (!probed || !proofMatches(probed, proof)) {
+      throw new BookingError(404, "reservation_not_found");
+    }
+    await lockReservationCategory(client, probed.category_id as string);
     const locked = await client.query(
       `SELECT ${GUEST_RESERVATION_COLUMNS} FROM reservations
-        WHERE reference = $1 AND guest_email = $2 FOR UPDATE`,
-      [reference, email],
+        WHERE reference = $1 FOR UPDATE`,
+      [reference],
     );
     const row = locked.rows[0] as Record<string, unknown> & {
       id: string;
@@ -2094,8 +2152,9 @@ export async function guestCancelReservation(
       check_in: string;
       rate_plan_snapshot: { cancellation?: string } | null;
     };
+    if (!row || !proofMatches(row, proof)) fail(404, "reservation_not_found");
     if (row.status === "cancelled") {
-      const view = await guestView(client, row);
+      const view = await guestView(client, row, proof);
       await client.query("COMMIT");
       return { ...view, alreadyCancelled: true };
     }
@@ -2106,7 +2165,7 @@ export async function guestCancelReservation(
       [row.id],
     );
     const next = updated.rows[0] as Record<string, unknown>;
-    await audit(client, null, "guest_cancel", row.id, { reference });
+    await audit(client, null, "guest_cancel", row.id, { reference, proof: proof.kind });
     const category = await client.query<{ name: unknown }>(
       `SELECT name FROM room_categories WHERE id = $1`,
       [next.category_id],
@@ -2131,7 +2190,7 @@ export async function guestCancelReservation(
       price: next.price,
       ratePlanSnapshot: next.rate_plan_snapshot,
     });
-    const view = await guestView(client, next);
+    const view = await guestView(client, next, proof);
     await client.query("COMMIT");
     return { ...view, alreadyCancelled: false };
   } catch (error) {

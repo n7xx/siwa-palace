@@ -117,11 +117,20 @@ export const dict: Record<string, string> = {
   "bk.status.refund_pending": "Refund pending",
   "bk.status.refunded": "Refunded",
   "bk.manage.title": "Manage your booking",
-  "bk.manage.lookup": "Enter your reservation reference and the email used for the booking.",
+  "bk.manage.lookup":
+    "Enter your reservation reference with the email used for the booking, or with the last 4 digits of your booking phone. The signed link in your confirmation email opens it directly.",
   "bk.manage.reference": "Reference (e.g. SP-ABC123)",
   "bk.manage.email": "Email used at booking",
   "bk.manage.find": "Find booking",
-  "bk.manage.notFound": "No booking matches that reference and email.",
+  "bk.manage.method": "Find it with",
+  "bk.manage.methodEmail": "Email",
+  "bk.manage.methodPhone": "Phone",
+  "bk.manage.phoneLast4": "Last 4 digits of booking phone",
+  "bk.manage.phoneHint":
+    "Viewing only. To cancel, use your booking email or the link in your confirmation email.",
+  "bk.manage.cancelVerify":
+    "You are viewing with your phone digits. To cancel, look the booking up with your email or open the link in your confirmation email.",
+  "bk.manage.notFound": "No booking matches those details. Check the reference and try again.",
   "bk.manage.localOnly":
     "Your booking is stored securely by the hotel and can be viewed from any device.",
   "bk.manage.cancel": "Request cancellation",
