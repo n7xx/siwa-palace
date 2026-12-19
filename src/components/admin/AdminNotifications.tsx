@@ -666,7 +666,6 @@ export function AdminNotifications() {
         className="relative focus-visible:ring-2"
         title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
-        title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => {

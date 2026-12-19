@@ -58,6 +58,6 @@ describe("Instinct current #15-#19", () => {
     expect(book).not.toContain('{bc("bk.results.maxPrice")} ({currency})');
     expect(book).toContain("whitespace-normal");
     expect(book).toContain("placeholder={currency}");
-    expect(book).toContain("w-48 min-w-40 max-w-full");
+    expect(book).toContain("w-full min-w-0 max-w-full sm:w-48 sm:min-w-40");
   });
 });

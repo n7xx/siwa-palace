@@ -134,7 +134,7 @@ export function Captcha({
       />
       {state === "error" && (
         <p role="alert" className="mt-2 text-sm text-destructive">
-          {rc("captcha")}
+          {rc("captcha_unavailable")}
         </p>
       )}
     </div>

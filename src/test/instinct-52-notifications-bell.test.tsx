@@ -10,6 +10,20 @@ vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({ lang: mockLang.current, dir: mockLang.current === "ar" ? "rtl" : "ltr" }),
 }));
 vi.mock("@/lib/api/config", () => ({ independentApiEnabled: () => false }));
+// The bell filters stored notifications by dashboard role (#56), so it
+// reads the staff role; render it as an admin here.
+vi.mock("@/lib/backend/roles", () => ({
+  useStaffRole: () => ({
+    loading: false,
+    roles: ["admin"],
+    isAdmin: true,
+    isStaff: true,
+    isViewer: false,
+    isDashboardUser: true,
+    canWrite: true,
+    userId: "admin-1",
+  }),
+}));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/tab-badge", () => ({
   createTabBadge: () => ({ update: vi.fn(), dispose: vi.fn() }),

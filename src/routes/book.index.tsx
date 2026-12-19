@@ -500,8 +500,8 @@ function BookPage() {
                     </select>
                   </label>
                   <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
-                    <span className="break-words">
-                      {bc("bk.results.maxPrice")} ({currency})
+                    <span className="break-words whitespace-normal">
+                      {bc("bk.results.maxPrice")}
                     </span>
                     <input
                       type="number"

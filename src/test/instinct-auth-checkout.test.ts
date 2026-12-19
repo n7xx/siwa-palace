@@ -66,7 +66,7 @@ describe("Instinct batch 2 auth and checkout", () => {
     expect(captcha).toContain('rc("captchaLabel")');
     expect(captcha).toContain('role="group"');
     expect(captcha).toContain("aria-labelledby={labelId}");
-    expect(captcha).toContain('size: "flexible"');
+    expect(captcha).toContain('window.innerWidth < 340 ? "compact" : "flexible"');
     expect(captcha).toContain("max-w-full overflow-hidden");
     expect(captcha).toContain('rc("captcha_unavailable")');
   });

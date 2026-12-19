@@ -937,9 +937,7 @@ function UsersPage() {
               type={createMode === "email" ? "email" : "text"}
               maxLength={createMode === "email" ? 254 : 32}
               value={createIdentifier}
-              aria-invalid={
-                usernameIssueMessage || errors["createIdentifier"] ? true : undefined
-              }
+              aria-invalid={usernameIssueMessage || errors["createIdentifier"] ? true : undefined}
               aria-describedby={
                 usernameIssueMessage || errors["createIdentifier"]
                   ? "create-team-identifier-error"
@@ -1629,13 +1627,15 @@ function UsersPage() {
                       {role.isAdmin && (
                         <p className="mt-2 text-xs text-muted-foreground">
                           {dc("signInMethods")}:{" "}
-                        {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
-                        {profile.credentialKind === "username"
-                          ? dc("usernameLogin")
-                          : profile.emailVerified
-                            ? dc("emailVerified")
-                            : dc("emailNotVerified")}
-                        {profile.mustChangePassword ? ` · ${dc("mustChangePasswordPending")}` : ""}
+                          {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
+                          {profile.credentialKind === "username"
+                            ? dc("usernameLogin")
+                            : profile.emailVerified
+                              ? dc("emailVerified")
+                              : dc("emailNotVerified")}
+                          {profile.mustChangePassword
+                            ? ` · ${dc("mustChangePasswordPending")}`
+                            : ""}
                         </p>
                       )}
                     </td>

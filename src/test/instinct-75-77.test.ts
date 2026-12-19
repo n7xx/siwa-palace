@@ -11,9 +11,9 @@ describe("Instinct 75-77 strict gaps", () => {
   });
   it("#75 max-price field cannot clip on narrow screens", () => {
     const book = source("src/routes/book.index.tsx");
-    expect(book).toContain("flex w-full flex-wrap items-end gap-3 sm:w-auto");
-    expect(book).toContain("min-w-0 flex-1 flex-col");
-    expect(book).toContain("w-full min-w-0 sm:w-48");
+    expect(book).toContain("grid w-full min-w-0 grid-cols-1 items-end gap-3 sm:w-auto");
+    expect(book).toContain("flex min-w-0 flex-col");
+    expect(book).toContain("w-full min-w-0 max-w-full sm:w-48");
     expect(book).not.toContain("w-48 min-w-40");
   });
 

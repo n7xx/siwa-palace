@@ -14,8 +14,8 @@ describe("Instinct 45-49", () => {
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
     expect(settings).not.toContain('t("admin.depositPercent")');
     expect(settings).toContain('dc("depositSingleSourceHint")');
-    expect(settings).toContain("data.rooms.map");
-    expect(settings).toContain("room.depositPercent ?? 0");
+    expect(settings).toContain("bookingData.categories.map");
+    expect(settings).toContain("category.depositPercent ?? 0");
   });
 
   it("#46 empty contact fields warn in settings and footer reads the same fields", () => {
