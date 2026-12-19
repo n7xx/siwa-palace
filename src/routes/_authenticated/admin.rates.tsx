@@ -659,7 +659,13 @@ function RatesPage() {
       )}
 
       {edit && (
-        <PlanModal plan={edit} onSave={(p) => savePlan(p, true)} onClose={() => setEdit(null)} />
+        <PlanModal
+          key={edit.id}
+          plan={edit}
+          existing={data.ratePlans.some((p) => p.id === edit.id)}
+          onSave={(p) => savePlan(p, true)}
+          onClose={() => setEdit(null)}
+        />
       )}
       <Toast message={msg} actionLabel={actionLabel} onAction={runAction} />
     </div>
@@ -668,10 +674,12 @@ function RatesPage() {
 
 function PlanModal({
   plan,
+  existing,
   onSave,
   onClose,
 }: {
   plan: RatePlan;
+  existing: boolean;
   onSave: (p: RatePlan) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
@@ -683,7 +691,8 @@ function PlanModal({
   const dc = useDashboardCopy();
   const [p, setP] = useState(plan);
   const [confirmHighRate, setConfirmHighRate] = useState(false);
-  const [usd, setUsd] = useState(plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "");
+  const initialUsd = existing || plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "";
+  const [usd, setUsd] = useState(initialUsd);
   const [seasons, setSeasons] = useState<{ start: string; end: string; usd: string }[]>(
     (plan.seasonalRates ?? []).map((x) => ({
       start: x.start,
@@ -745,7 +754,7 @@ function PlanModal({
     { p, usd, seasons },
     {
       p: plan,
-      usd: plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "",
+      usd: initialUsd,
       seasons: (plan.seasonalRates ?? []).map((x) => ({
         start: x.start,
         end: x.end,
@@ -771,7 +780,7 @@ function PlanModal({
     setPriceTouched(true);
     setSeasonPriceTouched(new Set(seasons.map((_, i) => i)));
     setSeasonDatesTouched(new Set(seasons.map((_, i) => i)));
-    if (!priceResult.ok) {
+    if (!priceResult.ok && !(!p.active && base === 0)) {
       local["nightlyRateMinor"] = priceErrorMessage(priceResult, false)!;
     }
     if (!Number.isInteger(min) || min < 1 || min > 60) {
@@ -815,7 +824,7 @@ function PlanModal({
     }
   };
   return (
-    <Modal title={bc("adm.rates.add")} onClose={onClose}>
+    <Modal title={existing ? dc("editRatePlan") : bc("adm.rates.add")} onClose={onClose}>
       <div className="space-y-4">
         <LocalizedField
           maxLength={60}
@@ -946,6 +955,15 @@ function PlanModal({
             <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
           </label>
         )}
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={p.active}
+            onChange={(e) => setP({ ...p, active: e.target.checked })}
+          />
+          <span>{dc(p.active ? "activeNow" : "galleryCategoryInactive")}</span>
+        </label>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
           <input
             type="checkbox"

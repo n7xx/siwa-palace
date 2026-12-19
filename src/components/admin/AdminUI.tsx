@@ -216,7 +216,20 @@ export function LocalizedField({
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
   const counterId = `${fieldId}-counter`;
-  const [edit, setEdit] = useState<SiteLang>(lang);
+  const [edit, setEdit] = useState<SiteLang>(() => {
+    const localized = value as LocalizedText;
+    if (localized[lang]?.trim()) return lang;
+    // Existing records may only have a name in another language (for
+    // example an inactive plan named "x" in English while the dashboard
+    // is Arabic). Open on a populated language instead of a blank field
+    // that makes Edit look like Add.
+    const populated = (["en", "ar"] as SiteLang[]).find((code) => localized[code]?.trim());
+    if (populated) return populated;
+    return (
+      (Object.entries(localized).find(([, text]) => text?.trim())?.[0] as SiteLang | undefined) ??
+      lang
+    );
+  });
   // A duplicate-name refusal names its language (name.ar): open that
   // tab and put focus in the exact input that must change.
   useEffect(() => {
