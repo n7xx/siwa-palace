@@ -221,6 +221,7 @@ function ownerPhoto() {
     id: "owner-photo-1",
     url: "https://cdn.example/owner-hotel.jpg",
     type: "image" as const,
+    categoryId: null,
     category: "property",
     caption: { en: "Owner hotel", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
     alt: "Owner hotel",

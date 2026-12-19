@@ -1,9 +1,10 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { Pool } from "pg";
 import { buildApp, type BuiltApp } from "../src/app.js";
 import type { AuthMail } from "../src/auth.js";
 import { runMigrations } from "../src/db/index.js";
@@ -25,6 +26,7 @@ let built: BuiltApp;
 let noCaptcha: BuiltApp;
 const mails: AuthMail[] = [];
 let pgStarted = false;
+let testDatabaseUrl = "";
 
 function asPgUser(bin: string, args: string[]): void {
   if (process.getuid?.() === 0) {
@@ -84,6 +86,7 @@ before(async () => {
     asPgUser("createdb", ["-h", SOCK, "-p", String(PORT), "-U", "postgres", "siwa_backend_test"]);
     databaseUrl = `postgresql://postgres@/siwa_backend_test?host=${SOCK}&port=${PORT}`;
   }
+  testDatabaseUrl = databaseUrl;
   const config = {
     databaseUrl,
     authSecret: "synthetic-test-secret-at-least-32-characters",
@@ -126,10 +129,11 @@ before(async () => {
     "0022_room_allocation_guard.sql",
     "0023_team_profiles_google_reauth.sql",
     "0024_support_chat.sql",
+    "0025_gallery_categories.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 24);
+  assert.equal(second.alreadyApplied.length, 25);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -262,13 +266,98 @@ async function signin(email: string) {
   return res.cookies;
 }
 
+test("migration 0025 backfills legacy gallery category strings safely", async () => {
+  const dbName = `siwa_gallery_migration_${process.pid}`;
+  const migrationUrl = new URL(testDatabaseUrl);
+  migrationUrl.pathname = `/${dbName}`;
+  const dir = mkdtempSync(join(process.env.TEST_TMP_ROOT ?? "/tmp", "siwa-migrations-"));
+  const sourceDir = join(process.cwd(), "migrations");
+  const files = readdirSync(sourceDir)
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  await built.pool.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  await built.pool.query(`CREATE DATABASE ${dbName}`);
+  const pool = new Pool({ connectionString: migrationUrl.toString() });
+  try {
+    // Apply everything before 0025, seed legacy free-text categories, then
+    // upgrade: no photograph may change group or disappear.
+    for (const file of files.filter((file) => file < "0025")) {
+      copyFileSync(join(sourceDir, file), join(dir, file));
+    }
+    await runMigrations(pool, dir);
+    const legacy: Array<[string, string]> = [
+      ["legacy-rooms-a", "Rooms"],
+      ["legacy-rooms-b", "rooms!"],
+      ["legacy-property", "property"],
+      ["legacy-salt", "Salt Lakes"],
+      ["legacy-hero", "Main image"],
+      ["legacy-arabic", "البحيرات"],
+      ["legacy-empty", ""],
+      ["legacy-custom", "Custom Group"],
+    ];
+    for (const [id, category] of legacy) {
+      await pool.query(
+        "INSERT INTO gallery_items (id, url, category, visible) VALUES ($1, $2, $3, true)",
+        [id, `https://example.invalid/${id}.jpg`, category],
+      );
+    }
+    copyFileSync(
+      join(sourceDir, "0025_gallery_categories.sql"),
+      join(dir, "0025_gallery_categories.sql"),
+    );
+    const applied = await runMigrations(pool, dir);
+    assert.deepEqual(applied.applied, ["0025_gallery_categories.sql"]);
+
+    const assigned = await pool.query<{ id: string; slug: string | null; category: string }>(
+      `SELECT item.id, category.slug, item.category
+         FROM gallery_items item
+         LEFT JOIN gallery_categories category ON category.id = item.category_id
+        ORDER BY item.id`,
+    );
+    const byId = new Map(assigned.rows.map((row) => [row.id, row]));
+    assert.equal(byId.get("legacy-rooms-a")?.slug, "rooms");
+    assert.equal(byId.get("legacy-rooms-b")?.slug, "rooms", "slug variants merge");
+    assert.equal(byId.get("legacy-property")?.slug, "property");
+    assert.equal(byId.get("legacy-salt")?.slug, "salt-lakes");
+    assert.equal(byId.get("legacy-hero")?.slug, "hero", "English label maps to the seeded slot");
+    assert.match(byId.get("legacy-arabic")?.slug ?? "", /^category-[0-9a-f]{8}$/);
+    assert.equal(byId.get("legacy-empty")?.slug, null);
+    assert.equal(byId.get("legacy-custom")?.slug, "custom-group");
+    for (const row of assigned.rows) {
+      assert.equal(row.category, row.slug ?? "", "legacy mirror stays in sync");
+    }
+    const categories = await pool.query<{ slug: string; name: Record<string, string> }>(
+      "SELECT slug, name FROM gallery_categories ORDER BY sort_order, id",
+    );
+    assert.deepEqual(
+      categories.rows.slice(0, 7).map((row) => row.slug),
+      ["hero", "experience", "about-story", "architecture", "rooms", "grounds", "surroundings"],
+    );
+    assert.equal(categories.rows.find((row) => row.slug === "rooms")?.name.ar, "الغرف");
+    assert.equal(categories.rows.find((row) => row.slug === "property")?.name.en, "The lodge");
+    assert.equal(categories.rows.find((row) => row.slug === "salt-lakes")?.name.ar, "Salt Lakes");
+
+    // Deleting a category unassigns its items and clears the legacy slug.
+    await pool.query("DELETE FROM gallery_categories WHERE slug = 'salt-lakes'");
+    const orphaned = await pool.query<{ category_id: string | null; category: string }>(
+      "SELECT category_id, category FROM gallery_items WHERE id = 'legacy-salt'",
+    );
+    assert.equal(orphaned.rows[0]?.category_id, null);
+    assert.equal(orphaned.rows[0]?.category, "");
+  } finally {
+    await pool.end();
+    await built.pool.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("health, readiness, default deny, origin guard", async () => {
   let r = await req("GET", "/healthz", { origin: null });
   assert.equal(r.status, 200);
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 24);
+  assert.equal(r.json.migrationsApplied, 25);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(

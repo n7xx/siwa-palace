@@ -26,7 +26,7 @@ import type {
   RatePlan,
   RoomCategory,
 } from "@/lib/booking/types";
-import type { GalleryItem, Settings, StoreData } from "@/lib/types";
+import type { GalleryCategory, GalleryItem, Settings, StoreData } from "@/lib/types";
 import {
   classifyPersistedMedia,
   normalizeLegacyMediaUrl,
@@ -450,6 +450,7 @@ export const mapApiGallery = (row: Row): GalleryItem => {
     // diff writes it back unchanged; public projections resolve it.
     url: rawUrl.startsWith("storage://") ? rawUrl : media.url,
     type: row["type"] === "video" ? "video" : "image",
+    categoryId: typeof row["category_id"] === "string" ? row["category_id"] : null,
     category: str(row, "category"),
     caption:
       media.isPlaceholder && caption.en === "Hotel photographs"
@@ -464,6 +465,15 @@ export const mapApiGallery = (row: Row): GalleryItem => {
     isPlaceholder: media.isPlaceholder,
   };
 };
+
+export const mapApiGalleryCategory = (row: Row): GalleryCategory => ({
+  id: str(row, "id"),
+  slug: str(row, "slug"),
+  name: l7(row["name"]),
+  description: l7(row["description"]),
+  active: row["active"] !== false,
+  order: num(row, "sort_order"),
+});
 
 const contentStatus = (value: unknown): StoreData["content"][number]["status"] =>
   value === "needs_verification" || value === "approved" || value === "published" ? value : "draft";
@@ -487,13 +497,15 @@ export function mergeAdminGalleryDisplayUrls(
 
 /** Full site data for admins: drafts included, unlike the public projection. */
 export async function fetchApiAdminSiteData(publicData: StoreData): Promise<StoreData> {
-  const [content, faqs, gallery, siteSettings, bookingSettings] = await Promise.all([
-    apiListResource("site-content"),
-    apiListResource("faqs"),
-    apiListResource("gallery-items"),
-    apiGetSettings("site-settings"),
-    apiGetSettings("booking-settings"),
-  ]);
+  const [content, faqs, gallery, galleryCategories, siteSettings, bookingSettings] =
+    await Promise.all([
+      apiListResource("site-content"),
+      apiListResource("faqs"),
+      apiListResource("gallery-items"),
+      apiListResource("gallery-categories"),
+      apiGetSettings("site-settings"),
+      apiGetSettings("booking-settings"),
+    ]);
   const settings: Settings = { ...publicData.settings };
   if (siteSettings) {
     settings.depositPercent = num(siteSettings, "deposit_percent");
@@ -532,6 +544,7 @@ export async function fetchApiAdminSiteData(publicData: StoreData): Promise<Stor
       status: contentStatus(row["status"]),
     })),
     gallery: mergeAdminGalleryDisplayUrls(gallery.map(mapApiGallery), publicData.gallery),
+    galleryCategories: galleryCategories.map(mapApiGalleryCategory),
     settings,
   };
 }
@@ -584,6 +597,24 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
   }
   for (const f of faqs.removed) await apiDeleteResource("faqs", f.id);
 
+  // Gallery categories first: an item created or reassigned in the same
+  // save may reference a category created alongside it, so client ids are
+  // remapped to server ids before items are written. Category deletions
+  // run last, after items have been reassigned or unassigned.
+  const galleryCategoryBody = (c: GalleryCategory): Row => ({
+    // Omitted when empty so the API derives it from the name.
+    ...(c.slug ? { slug: c.slug } : {}),
+    name: c.name,
+    description: c.description,
+    active: c.active,
+    sortOrder: c.order,
+  });
+  const galleryCategories = bookingDiff(before.galleryCategories, after.galleryCategories);
+  await createAll("gallery-categories", galleryCategories.added, galleryCategoryBody, remap);
+  for (const c of galleryCategories.changed) {
+    await apiPatchResource("gallery-categories", c.id, galleryCategoryBody(c));
+  }
+
   const galleryBody = (g: GalleryItem): Row => ({
     // Backend requires exactly one of url (https or storage://) /
     // storageObjectId. Placeholder and relative URLs cannot persist;
@@ -591,7 +622,10 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
     // on patch, and are refused on create.
     ...(g.url.startsWith("https://") || g.url.startsWith("storage://") ? { url: g.url } : {}),
     type: g.type,
-    category: g.category,
+    categoryId: g.categoryId ? (remap.get(g.categoryId) ?? g.categoryId) : null,
+    category: g.categoryId
+      ? (after.galleryCategories.find((c) => c.id === g.categoryId)?.slug ?? g.category)
+      : "",
     caption: g.caption,
     alt: g.alt,
     visible: g.visible,
@@ -610,6 +644,9 @@ export async function persistApiSiteDiff(before: StoreData, after: StoreData): P
     await apiPatchResource("gallery-items", g.id, galleryBody(g));
   }
   for (const g of gallery.removed) await apiDeleteResource("gallery-items", g.id);
+  for (const c of galleryCategories.removed) {
+    await apiDeleteResource("gallery-categories", c.id);
+  }
 
   const siteKeys: (keyof Settings)[] = [
     "depositPercent",

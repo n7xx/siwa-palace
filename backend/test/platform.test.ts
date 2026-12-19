@@ -1120,6 +1120,164 @@ test("storage: admin upload, magic bytes, short signed URLs, references", async 
   assert.equal(r.status, 404, "deleted object stays deleted");
 });
 
+test("gallery categories: CRUD, assignment, ordering, active, public projection", async () => {
+  // Admin-only, like the rest of website content management.
+  let r = await req("GET", "/api/admin/gallery-categories", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/admin/gallery-categories", {
+    cookie: staffCookie,
+    body: { name: { en: "Staff category" } },
+  });
+  assert.equal(r.status, 403);
+
+  // Migration 0025 seeds the historical dashboard categories in order.
+  r = await req("GET", "/api/admin/gallery-categories?limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, r.body);
+  const seededSlugs = r.json.items.map((c: { slug: string }) => c.slug);
+  assert.deepEqual(seededSlugs.slice(0, 7), [
+    "hero",
+    "experience",
+    "about-story",
+    "architecture",
+    "rooms",
+    "grounds",
+    "surroundings",
+  ]);
+  const rooms = r.json.items.find((c: { slug: string }) => c.slug === "rooms");
+  assert.equal(rooms.name.ar, "الغرف");
+
+  // Create with a derived slug, localized name/description, ordering.
+  r = await req("POST", "/api/admin/gallery-categories", {
+    cookie: adminCookie,
+    body: {
+      name: { en: "Salt Lakes", ar: "البحيرات المالحة" },
+      description: { en: "Salt lake photographs", ar: "صور البحيرات المالحة" },
+      active: true,
+      sortOrder: 5,
+    },
+  });
+  assert.equal(r.status, 201, r.body);
+  const categoryId = r.json.item.id;
+  assert.equal(r.json.item.slug, "salt-lakes");
+
+  // Duplicate slug and duplicate localized name are exact conflicts.
+  r = await req("POST", "/api/admin/gallery-categories", {
+    cookie: adminCookie,
+    body: { slug: "salt-lakes", name: { en: "Other lakes" } },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "duplicate_gallery_category_slug");
+  r = await req("POST", "/api/admin/gallery-categories", {
+    cookie: adminCookie,
+    body: { slug: "brine-pools", name: { en: "Brine pools", ar: "البحيرات المالحة" } },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "duplicate_gallery_category_name");
+
+  // The slug is immutable; name, order and active are editable.
+  r = await req("PATCH", `/api/admin/gallery-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: { slug: "renamed-lakes" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "gallery_category_slug_immutable");
+  r = await req("PATCH", `/api/admin/gallery-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: { sortOrder: 15 },
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.sort_order, 15);
+
+  // Assign by id: the legacy slug mirror stays in sync.
+  r = await req("POST", "/api/admin/gallery-items", {
+    cookie: adminCookie,
+    body: {
+      url: "https://example.invalid/salt-lake.jpg",
+      categoryId,
+      caption: { en: "Salt lake" },
+      visible: true,
+      sortOrder: 1,
+    },
+  });
+  assert.equal(r.status, 201, r.body);
+  const itemId = r.json.item.id;
+  assert.equal(r.json.item.category_id, categoryId);
+  assert.equal(r.json.item.category, "salt-lakes");
+
+  // Legacy slug-only writes resolve through the category table; unknown
+  // slugs and ids are refused instead of inventing a group.
+  r = await req("POST", "/api/admin/gallery-items", {
+    cookie: adminCookie,
+    body: { url: "https://example.invalid/grounds.jpg", category: "grounds", visible: true },
+  });
+  assert.equal(r.status, 201, r.body);
+  const legacyItemId = r.json.item.id;
+  assert.ok(r.json.item.category_id);
+  r = await req("POST", "/api/admin/gallery-items", {
+    cookie: adminCookie,
+    body: { url: "https://example.invalid/x.jpg", category: "no-such-group" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "gallery_category_not_found");
+  r = await req("POST", "/api/admin/gallery-items", {
+    cookie: adminCookie,
+    body: { url: "https://example.invalid/x.jpg", categoryId: "missing-category" },
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "gallery_category_not_found");
+
+  // Public projection: active categories in dashboard order, items assigned.
+  r = await req("GET", "/api/public/site", { origin: null });
+  assert.equal(r.status, 200);
+  const publicCategory = r.json.galleryCategories.find((c: { id: string }) => c.id === categoryId);
+  assert.ok(publicCategory, "active category is public");
+  assert.equal(publicCategory.name.ar, "البحيرات المالحة");
+  const publicItem = r.json.gallery.find((g: { id: string }) => g.id === itemId);
+  assert.equal(publicItem.category_id, categoryId);
+  assert.equal(publicItem.category_slug, "salt-lakes");
+
+  // Deactivating hides the category and its items publicly, not in admin.
+  r = await req("PATCH", `/api/admin/gallery-categories/${categoryId}`, {
+    cookie: adminCookie,
+    body: { active: false },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("GET", "/api/public/site", { origin: null });
+  assert.ok(!r.json.galleryCategories.some((c: { id: string }) => c.id === categoryId));
+  assert.ok(!r.json.gallery.some((g: { id: string }) => g.id === itemId));
+  r = await req("GET", "/api/admin/gallery-categories?active=false", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.ok(r.json.items.some((c: { id: string }) => c.id === categoryId));
+
+  // Deleting a category unassigns its items and clears the legacy slug.
+  r = await req("DELETE", `/api/admin/gallery-categories/${categoryId}`, {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 204);
+  r = await req("GET", `/api/admin/gallery-items/${itemId}`, {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.json.item.category_id, null);
+  assert.equal(r.json.item.category, "");
+
+  // Uncategorized items remain public once visible.
+  r = await req("GET", "/api/public/site", { origin: null });
+  assert.ok(r.json.gallery.some((g: { id: string }) => g.id === itemId));
+
+  await req("DELETE", `/api/admin/gallery-items/${itemId}`, { cookie: adminCookie });
+  await req("DELETE", `/api/admin/gallery-items/${legacyItemId}`, { cookie: adminCookie });
+});
+
 async function readStream(
   url: string,
   headers: Record<string, string>,

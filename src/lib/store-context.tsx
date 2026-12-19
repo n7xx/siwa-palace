@@ -11,7 +11,13 @@ import { useTableChanges } from "@/lib/backend/realtime";
 import { independentApiEnabled } from "@/lib/api/config";
 import { fetchApiSiteData } from "@/lib/api/public-data";
 
-const SITE_TABLES = ["site_content", "faqs", "gallery_items", "site_settings"] as const;
+const SITE_TABLES = [
+  "site_content",
+  "faqs",
+  "gallery_items",
+  "gallery_categories",
+  "site_settings",
+] as const;
 
 interface StoreCtx {
   data: StoreData;
@@ -29,6 +35,7 @@ const empty: StoreData = {
   rooms: [],
   bookings: [],
   gallery: [],
+  galleryCategories: [],
   content: [],
   faqs: [],
   settings: defaultSiteSettings(),

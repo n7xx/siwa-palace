@@ -309,6 +309,7 @@ export const siteData = {
   "gal.metaDescription":
     "مناظر توضيحية لطبيعة واحة سيوة لقصر سيوة: بساتين نخيل وبحيرات ملحية وعيون وكثبان وعمارة كرشيف. تظهر صور الفندق من المالك عند توفرها.",
   "gal.all": "الكل",
+  "gal.uncategorized": "من غير تصنيف",
   "gal.property": "الفندق",
   "gal.oasis": "الواحة",
   "gal.prev": "الصورة السابقة",
@@ -861,6 +862,38 @@ export const dashboardData = {
   showItem: "إظهار العنصر",
   hideItem: "إخفاء العنصر",
   saveErrorBaseRate: "الأسعار والمدفوعات بالدولار الأمريكي فقط.",
+  galleryCategories: "تصنيفات المعرض",
+  galleryCategoriesHint:
+    "التصنيفات بترتب معرض الموقع بنفس الترتيب اللي هنا بالظبط. التصنيفات النشطة بس هي اللي بتظهر للزوار، وإيقاف تصنيف بيخفي صوره من غير ما يحذفها.",
+  newGalleryCategory: "تصنيف جديد",
+  editGalleryCategory: "تعديل التصنيف",
+  galleryCategoryName: "اسم التصنيف",
+  galleryCategoryDescription: "وصف التصنيف",
+  galleryCategorySlug: "المعرّف الثابت (Slug)",
+  galleryCategorySlugHint:
+    "حروف صغيرة وأرقام وشرطات بس. ده اللي بيربط التصنيف بأماكن الصور في الموقع ومش بيتغير بعد الإنشاء.",
+  galleryCategorySlugReadOnly:
+    "المعرّف مش بيتغير بعد الإنشاء عشان أماكن الصور في الموقع تفضل مربوطة بالتصنيف ده.",
+  galleryCategoryActive: "نشط على الموقع",
+  galleryCategoryInactive: "غير نشط",
+  galleryCategoryItemCount: "{count} عنصر",
+  galleryUncategorized: "من غير تصنيف",
+  galleryCategoryDeleteConfirm:
+    "تحذف تصنيف «{name}»؟ العناصر بتاعته وعددها {count} هتبقى من غير تصنيف ومش هتتحذف.",
+  galleryCategoryNameRequired: "اكتب اسم التصنيف بلغة واحدة على الأقل.",
+  galleryCategorySlugInvalid: "استخدم حروف صغيرة وأرقام وشرطات مفردة، لحد 60 حرف.",
+  galleryCategorySlugDuplicate: "في تصنيف تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
+  galleryNoCategories: "لسه مفيش تصنيفات للمعرض. اعمل أول تصنيف وبعدين اربط الصور بيه.",
+  galleryItems: "عناصر المعرض",
+  addGalleryItem: "إضافة عنصر",
+  galleryCategoryAssign: "تعيين التصنيف",
+  saveFieldSlug: "المعرّف الثابت",
+  saveErrorGalleryCategoryNotFound: "التصنيف المختار مبقاش موجود. حدّث الصفحة واختار تصنيف تاني.",
+  saveErrorGalleryCategorySlugDuplicate:
+    "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
+  saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
+  saveErrorGalleryCategorySlugImmutable:
+    "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",
 };
 
 export const guestData = {

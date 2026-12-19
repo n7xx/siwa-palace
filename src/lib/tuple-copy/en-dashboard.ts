@@ -506,4 +506,40 @@ export const dashboardData = {
   showItem: "Show item",
   hideItem: "Hide item",
   saveErrorBaseRate: "prices and payments are USD only.",
+  galleryCategories: "Gallery categories",
+  galleryCategoriesHint:
+    "Categories structure the website gallery exactly as ordered here. Only active categories are public; deactivating one hides its photographs without deleting them.",
+  newGalleryCategory: "New category",
+  editGalleryCategory: "Edit category",
+  galleryCategoryName: "Category name",
+  galleryCategoryDescription: "Category description",
+  galleryCategorySlug: "Slug (stable identifier)",
+  galleryCategorySlugHint:
+    "Lowercase letters, numbers and hyphens. It identifies the category in media slots and cannot change after creation.",
+  galleryCategorySlugReadOnly:
+    "The slug cannot change after creation, so media slots keep resolving to this category.",
+  galleryCategoryActive: "Active on the website",
+  galleryCategoryInactive: "Inactive",
+  galleryCategoryItemCount: "{count} items",
+  galleryUncategorized: "Uncategorized",
+  galleryCategoryDeleteConfirm:
+    "Delete the category “{name}”? Its {count} items will become uncategorized, not deleted.",
+  galleryCategoryNameRequired: "Enter a category name in at least one language.",
+  galleryCategorySlugInvalid:
+    "Use lowercase letters, numbers and single hyphens, up to 60 characters.",
+  galleryCategorySlugDuplicate: "Another category already uses this slug. Choose a different one.",
+  galleryNoCategories:
+    "No gallery categories yet. Create the first category, then assign photographs to it.",
+  galleryItems: "Gallery items",
+  addGalleryItem: "Add item",
+  galleryCategoryAssign: "Assign category",
+  saveFieldSlug: "Slug",
+  saveErrorGalleryCategoryNotFound:
+    "the selected gallery category no longer exists. Refresh the page and choose a category again.",
+  saveErrorGalleryCategorySlugDuplicate:
+    "another gallery category already uses this slug. Choose a different slug.",
+  saveErrorGalleryCategoryNameDuplicate:
+    "another gallery category already uses this name. Choose a different name.",
+  saveErrorGalleryCategorySlugImmutable:
+    "a gallery category slug cannot change after creation. Create a new category instead.",
 };

@@ -80,6 +80,7 @@ export function seedData(): StoreData {
     rooms: [],
     bookings: [],
     gallery: [],
+    galleryCategories: [],
     content: seedContent(),
     faqs: [],
     settings: seedSettings(),
@@ -162,6 +163,7 @@ function validate(data: unknown): data is StoreData {
     Array.isArray(d.rooms) &&
     Array.isArray(d.bookings) &&
     Array.isArray(d.gallery) &&
+    Array.isArray(d.galleryCategories) &&
     Array.isArray(d.content) &&
     Array.isArray(d.faqs) &&
     !!d.settings

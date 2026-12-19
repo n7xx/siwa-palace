@@ -63,6 +63,7 @@ describe("Owner supplied property content import", () => {
         id: "owner-photo",
         url: "/owner.jpg",
         type: "image",
+        categoryId: null,
         category: "hero",
         caption: { en: "Owner", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
         alt: "Owner",

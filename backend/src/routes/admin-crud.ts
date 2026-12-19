@@ -15,6 +15,7 @@ import {
 } from "../payments.js";
 import { todayUtc } from "../booking.js";
 import { AUDIT_RETENTION_DAYS, auditCsv, auditWhere, parseAuditFilters } from "../audit-logs.js";
+import { GALLERY_CATEGORY_SLUG_PATTERN, slugifyGalleryCategory } from "../gallery-categories.js";
 
 /**
  * Admin CRUD for the domain tables (rooms, plans, blocks, content, gallery,
@@ -133,12 +134,51 @@ const faqSchema = z
   })
   .strict();
 
+const galleryCategoryName = localized
+  .default({})
+  .refine(
+    (value) => Object.values(value).some((name) => name.trim().length > 0),
+    "category name is required",
+  )
+  .refine(
+    (value) => Object.values(value).every((name) => name.trim().length <= 120),
+    "category name is too long",
+  );
+const galleryCategoryDescription = localized
+  .default({})
+  .refine(
+    (value) => Object.values(value).every((text) => text.trim().length <= 500),
+    "category description is too long",
+  );
+
+const galleryCategorySchema = z
+  .object({
+    // Optional at creation: derived from the English (or first Latin) name
+    // when omitted. Immutable afterwards; media slots resolve through it.
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(60)
+      .regex(GALLERY_CATEGORY_SLUG_PATTERN, "invalid slug")
+      .optional(),
+    name: galleryCategoryName,
+    description: galleryCategoryDescription,
+    active: z.boolean().default(true),
+    sortOrder: z.number().int().min(-10000).max(10000).default(0),
+  })
+  .strict();
+
 const galleryItemSchema = z
   .object({
     url: mediaRef.optional(),
     storageObjectId: z.string().uuid().optional(),
     type: z.enum(["image", "video"]).default("image"),
-    category: shortText(60).default("property"),
+    // Assignment is by category id; `category` is the legacy slug mirror
+    // kept for rollback compatibility. Either may be sent (older clients
+    // send only the slug); prepare() resolves both to one assignment.
+    categoryId: idText.nullable().optional(),
+    category: shortText(60).optional(),
     caption: localized.default({}),
     alt: shortText(300).default(""),
     visible: z.boolean().default(true),
@@ -322,6 +362,75 @@ const RESOURCES: Resource[] = [
     orderBy: "sort_order, id",
   },
   {
+    path: "gallery-categories",
+    table: "gallery_categories",
+    auditName: "gallery_category",
+    createSchema: galleryCategorySchema,
+    columns: {
+      slug: "slug",
+      name: "name",
+      description: "description",
+      active: "active",
+      sortOrder: "sort_order",
+    },
+    filters: { active: "active", slug: "slug" },
+    orderBy: "sort_order, id",
+    prepare: async (_ctx, data, existing) => {
+      const next = { ...data };
+      if (!existing && (typeof next.slug !== "string" || !next.slug)) {
+        const names = (next.name ?? {}) as Record<string, unknown>;
+        const source =
+          (typeof names.en === "string" && names.en.trim()) ||
+          Object.values(names).find(
+            (value): value is string => typeof value === "string" && value.trim().length > 0,
+          ) ||
+          "category";
+        next.slug = slugifyGalleryCategory(source);
+      }
+      return next;
+    },
+    conflictCheck: async (ctx, data, existingId) => {
+      if (existingId) {
+        const existing = await ctx.pool.query<{ slug: string }>(
+          "SELECT slug FROM gallery_categories WHERE id = $1",
+          [existingId],
+        );
+        if (existing.rows[0] && data.slug !== existing.rows[0].slug) {
+          return { code: "gallery_category_slug_immutable", path: "slug" };
+        }
+      }
+      if (typeof data.slug === "string" && data.slug) {
+        const duplicateSlug = await ctx.pool.query(
+          `SELECT 1 FROM gallery_categories
+            WHERE slug = $1 AND ($2::text IS NULL OR id <> $2) LIMIT 1`,
+          [data.slug, existingId],
+        );
+        if (duplicateSlug.rowCount) {
+          return { code: "duplicate_gallery_category_slug", path: "slug" };
+        }
+      }
+      const names = Object.entries((data.name ?? {}) as Record<string, unknown>)
+        .map(
+          ([locale, value]) =>
+            [locale, typeof value === "string" ? value.trim().toLowerCase() : ""] as const,
+        )
+        .filter(([, value]) => value.length > 0);
+      for (const [locale, normalized] of names) {
+        const duplicate = await ctx.pool.query(
+          `SELECT 1 FROM gallery_categories
+            WHERE lower(btrim(name ->> $1)) = $2
+              AND ($3::text IS NULL OR id <> $3)
+            LIMIT 1`,
+          [locale, normalized, existingId],
+        );
+        if (duplicate.rowCount) {
+          return { code: "duplicate_gallery_category_name", path: `name.${locale}` };
+        }
+      }
+      return null;
+    },
+  },
+  {
     path: "gallery-items",
     table: "gallery_items",
     auditName: "gallery_item",
@@ -330,6 +439,7 @@ const RESOURCES: Resource[] = [
       url: "url",
       storageObjectId: "storage_object_id",
       type: "type",
+      categoryId: "category_id",
       category: "category",
       caption: "caption",
       alt: "alt",
@@ -337,9 +447,9 @@ const RESOURCES: Resource[] = [
       sortOrder: "sort_order",
       isPlaceholder: "is_placeholder",
     },
-    filters: { visible: "visible", category: "category", type: "type" },
+    filters: { visible: "visible", category: "category", categoryId: "category_id", type: "type" },
     orderBy: "sort_order, id",
-    prepare: async (ctx, data) => {
+    prepare: async (ctx, data, existing) => {
       const next = { ...data };
       const storageId =
         (typeof next.storageObjectId === "string" ? next.storageObjectId : null) ??
@@ -351,6 +461,47 @@ const RESOURCES: Resource[] = [
         next.url = `storage://${object.id}`;
       } else if (typeof next.url === "string") {
         next.storageObjectId = null;
+      }
+      // Resolve the category assignment to one source of truth. An explicit
+      // categoryId (including null = uncategorized) wins; a legacy slug-only
+      // write resolves through the category table and is refused when the
+      // slug names no category, instead of silently inventing a group.
+      const categoryNotFound = () =>
+        Object.assign(new Error("gallery_category_not_found"), { status: 409 });
+      const byId = async (id: string) => {
+        const found = await ctx.pool.query<{ id: string; slug: string }>(
+          "SELECT id, slug FROM gallery_categories WHERE id = $1",
+          [id],
+        );
+        if (!found.rows[0]) throw categoryNotFound();
+        next.categoryId = found.rows[0].id;
+        next.category = found.rows[0].slug;
+      };
+      const bySlug = async (slug: string) => {
+        const found = await ctx.pool.query<{ id: string; slug: string }>(
+          "SELECT id, slug FROM gallery_categories WHERE slug = $1",
+          [slug.trim().toLowerCase()],
+        );
+        if (!found.rows[0]) throw categoryNotFound();
+        next.categoryId = found.rows[0].id;
+        next.category = found.rows[0].slug;
+      };
+      const idChanged = existing !== null && next.categoryId !== existing.category_id;
+      const slugChanged = existing !== null && next.category !== existing.category;
+      if (next.categoryId === null) {
+        next.category = "";
+      } else if (
+        typeof next.categoryId === "string" &&
+        (existing === null || idChanged || !slugChanged)
+      ) {
+        await byId(next.categoryId);
+      } else if (typeof next.category === "string" && next.category.trim()) {
+        await bySlug(next.category);
+      } else if (typeof next.categoryId === "string") {
+        await byId(next.categoryId);
+      } else {
+        next.categoryId = null;
+        next.category = "";
       }
       return next;
     },
@@ -365,6 +516,20 @@ function pgErrorStatus(
   const constraint = (error as { constraint?: string }).constraint ?? "";
   if (code === "23505" && constraint.includes("physical_rooms_label")) {
     return { status: 409, code: "duplicate_room_label", fields: fieldDetail("label", "duplicate") };
+  }
+  if (code === "23505" && constraint.includes("gallery_categories_slug")) {
+    return {
+      status: 409,
+      code: "duplicate_gallery_category_slug",
+      fields: fieldDetail("slug", "duplicate"),
+    };
+  }
+  if (code === "23505" && constraint.includes("gallery_categories_name")) {
+    return {
+      status: 409,
+      code: "duplicate_gallery_category_name",
+      fields: fieldDetail("name.en", "duplicate"),
+    };
   }
   if (code === "23505" && constraint.includes("room_categories_name")) {
     return {
@@ -612,7 +777,13 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         if (resource.prepare) {
           data = await resource.prepare(ctx, { ...merged, ...data }, existing.rows[0]);
           for (const field of Object.keys(data)) {
-            if (!(field in sent) && field !== "url" && field !== "storageObjectId") {
+            if (
+              !(field in sent) &&
+              field !== "url" &&
+              field !== "storageObjectId" &&
+              field !== "category" &&
+              field !== "categoryId"
+            ) {
               delete data[field];
             }
           }

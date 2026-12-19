@@ -8,13 +8,13 @@ import { describe, expect, it } from "vitest";
 // the hotel's published contact fields. Phone and URL fields also
 // rendered as plain text, losing tel/url semantics and the matching
 // mobile keyboard, and URL fields were spellchecked as prose.
-const surfaces: Record<string, { off: number; tel?: number; url?: number }> = {
+const surfaces: Record<string, { off: number; tel?: number; url?: number; spell?: number }> = {
   // guest name, email, phone, arrival time, requests in a manual booking
   "src/components/admin/ManualBookingModal.tsx": { off: 6, tel: 1 },
   // reply-to and staff alert addresses
   "src/routes/_authenticated/admin.emails.tsx": { off: 2 },
-  // gallery media URL and alt text
-  "src/routes/_authenticated/admin.gallery.tsx": { off: 2, url: 1 },
+  // gallery media URL, alt text, and category slug (also not prose)
+  "src/routes/_authenticated/admin.gallery.tsx": { off: 3, url: 1, spell: 2 },
   // category beds, physical room label, and inventory block reason
   "src/routes/_authenticated/admin.inventory.tsx": { off: 3 },
   // published contact email and phone
@@ -38,7 +38,9 @@ describe("admin contact input semantics", () => {
       if (expected.url) {
         expect(source.match(/type="url"/g) ?? [], path).toHaveLength(expected.url);
         expect(source.match(/inputMode="url"/g) ?? [], path).toHaveLength(expected.url);
-        expect(source.match(/spellCheck=\{false\}/g) ?? [], path).toHaveLength(expected.url);
+        expect(source.match(/spellCheck=\{false\}/g) ?? [], path).toHaveLength(
+          expected.spell ?? expected.url,
+        );
       }
     }
   });

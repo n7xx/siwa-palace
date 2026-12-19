@@ -9,6 +9,7 @@ const item = (url: string, displayUrl?: string): GalleryItem => ({
   url,
   ...(displayUrl ? { displayUrl } : {}),
   type: "image",
+  categoryId: null,
   category: "rooms",
   caption,
   alt: "Exam",

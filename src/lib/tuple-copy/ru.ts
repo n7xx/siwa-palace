@@ -310,6 +310,7 @@ export const siteData = {
   "gal.metaDescription":
     "Иллюстративные виды ландшафтов оазиса Сива для Сива Палас: пальмовые рощи, солёные озёра, источники, дюны и архитектура из кершефа. Фотографии отеля от владельца показываются, когда они доступны.",
   "gal.all": "Все",
+  "gal.uncategorized": "Без категории",
   "gal.property": "Лодж",
   "gal.oasis": "Оазис",
   "gal.prev": "Предыдущее фото",
@@ -889,6 +890,42 @@ export const dashboardData = {
   showItem: "Показать элемент",
   hideItem: "Скрыть элемент",
   saveErrorBaseRate: "Цены и платежи только в USD.",
+  galleryCategories: "Категории галереи",
+  galleryCategoriesHint:
+    "Категории задают структуру галереи на сайте точно в этом порядке. Публичны только активные категории; отключение скрывает её фотографии, не удаляя их.",
+  newGalleryCategory: "Новая категория",
+  editGalleryCategory: "Изменить категорию",
+  galleryCategoryName: "Название категории",
+  galleryCategoryDescription: "Описание категории",
+  galleryCategorySlug: "Слаг (стабильный идентификатор)",
+  galleryCategorySlugHint:
+    "Строчные буквы, цифры и дефисы. Он обозначает категорию в медиа-слотах и не меняется после создания.",
+  galleryCategorySlugReadOnly:
+    "Слаг не меняется после создания, чтобы медиа-слоты продолжали указывать на эту категорию.",
+  galleryCategoryActive: "Активна на сайте",
+  galleryCategoryInactive: "Неактивна",
+  galleryCategoryItemCount: "Элементов: {count}",
+  galleryUncategorized: "Без категории",
+  galleryCategoryDeleteConfirm:
+    "Удалить категорию «{name}»? Её элементы ({count}) станут без категории, а не будут удалены.",
+  galleryCategoryNameRequired: "Введите название категории хотя бы на одном языке.",
+  galleryCategorySlugInvalid:
+    "Используйте строчные буквы, цифры и одинарные дефисы, до 60 символов.",
+  galleryCategorySlugDuplicate: "Другая категория уже использует этот слаг. Выберите другой.",
+  galleryNoCategories:
+    "Категорий галереи пока нет. Создайте первую категорию и назначьте ей фотографии.",
+  galleryItems: "Элементы галереи",
+  addGalleryItem: "Добавить элемент",
+  galleryCategoryAssign: "Назначить категорию",
+  saveFieldSlug: "Слаг",
+  saveErrorGalleryCategoryNotFound:
+    "выбранная категория галереи больше не существует. Обновите страницу и выберите категорию снова.",
+  saveErrorGalleryCategorySlugDuplicate:
+    "другая категория галереи уже использует этот слаг. Выберите другой слаг.",
+  saveErrorGalleryCategoryNameDuplicate:
+    "другая категория галереи уже использует это название. Выберите другое название.",
+  saveErrorGalleryCategorySlugImmutable:
+    "слаг категории галереи нельзя изменить после создания. Создайте вместо этого новую категорию.",
 };
 
 export const guestData = {

@@ -155,6 +155,7 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
       "inventory-blocks",
       "site-content",
       "faqs",
+      "gallery-categories",
       "gallery-items",
     ];
     const settings = ["booking-settings", "site-settings", "notification-settings"];
@@ -327,6 +328,10 @@ describe("handleApiProxy forwarding", () => {
       ["GET", "/api/admin/events"],
       ["GET", "/api/admin/room-categories"],
       ["PATCH", "/api/admin/room-categories/abc-123"],
+      ["GET", "/api/admin/gallery-categories"],
+      ["POST", "/api/admin/gallery-categories"],
+      ["PATCH", "/api/admin/gallery-categories/abc-123"],
+      ["DELETE", "/api/admin/gallery-categories/abc-123"],
       ["DELETE", "/api/admin/gallery-items/abc-123"],
       ["PATCH", "/api/admin/site-settings"],
       ["POST", "/api/admin/payments"],

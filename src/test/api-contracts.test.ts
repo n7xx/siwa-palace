@@ -379,11 +379,22 @@ describe("public data mapping", () => {
             url: signedUrl,
             storage_object_id: "123e4567-e89b-12d3-a456-426614174000",
             type: "image",
+            category_id: "cat-rooms",
+            category_slug: "rooms",
             category: "rooms",
             caption: { en: "Exam" },
             alt: "Exam",
             sort_order: 1,
             is_placeholder: false,
+          },
+        ],
+        galleryCategories: [
+          {
+            id: "cat-rooms",
+            slug: "rooms",
+            name: { en: "Rooms", ar: "الغرف" },
+            description: { en: "Room photographs" },
+            sort_order: 50,
           },
         ],
         settings: null,
@@ -394,8 +405,18 @@ describe("public data mapping", () => {
       url: signedUrl,
       visible: true,
       isPlaceholder: false,
+      categoryId: "cat-rooms",
       category: "rooms",
     });
+    expect(site.galleryCategories).toEqual([
+      expect.objectContaining({
+        id: "cat-rooms",
+        slug: "rooms",
+        active: true,
+        order: 50,
+      }),
+    ]);
+    expect(site.galleryCategories[0]?.name.ar).toBe("الغرف");
   });
 
   it("maps public rooms and staff reservations onto BookingData", async () => {

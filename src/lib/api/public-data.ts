@@ -13,7 +13,7 @@ import {
 import type { BookingData, RatePlan, RoomCategory } from "@/lib/booking/types";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { addCalendarDays, todayISO } from "@/lib/booking/engine";
-import type { GalleryItem, Settings, StoreData } from "@/lib/types";
+import type { GalleryCategory, GalleryItem, Settings, StoreData } from "@/lib/types";
 import {
   classifyPersistedMedia,
   normalizeLegacyMediaUrl,
@@ -62,7 +62,8 @@ function toGallery(row: Record<string, unknown>): GalleryItem {
     url: media.url,
     displayUrl: media.url,
     type: row["type"] === "video" ? "video" : "image",
-    category: str(row, "category"),
+    categoryId: typeof row["category_id"] === "string" ? row["category_id"] : null,
+    category: str(row, "category_slug") || str(row, "category"),
     caption: honestCaption,
     alt:
       media.isPlaceholder && str(row, "alt") === "Hotel photographs"
@@ -71,6 +72,18 @@ function toGallery(row: Record<string, unknown>): GalleryItem {
     visible: true,
     order: num(row, "sort_order"),
     isPlaceholder: media.isPlaceholder,
+  };
+}
+
+function toGalleryCategory(row: Record<string, unknown>): GalleryCategory {
+  return {
+    id: requiredStr(row, "id"),
+    slug: str(row, "slug"),
+    name: l7(row["name"]),
+    description: l7(row["description"]),
+    // The public projection only carries active categories.
+    active: true,
+    order: num(row, "sort_order"),
   };
 }
 
@@ -113,6 +126,12 @@ export async function fetchApiSiteData(): Promise<StoreData> {
       status: "published" as const,
     })),
     gallery: rows(value, "gallery").map(toGallery),
+    // Tolerate a pre-0025 backend during a rolling deploy: no category
+    // records yet means every photograph renders uncategorized, not a
+    // broken website.
+    galleryCategories: Array.isArray(value["galleryCategories"])
+      ? rows(value, "galleryCategories").map(toGalleryCategory)
+      : [],
     settings,
   };
 }
