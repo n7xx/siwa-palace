@@ -6,6 +6,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { compressHtmlResponse } from "./lib/html-compression.server";
 import {
   applySecurityHeaders,
+  canonicalHostRedirect,
   crawlerResponse,
   isSoft404Path,
 } from "./lib/security-headers.server";
@@ -55,6 +56,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Production www canonicalizes to the apex before anything else:
+      // auth trusts only the apex origin, so a www sign-in page could
+      // never start Google sign-in successfully.
+      const canonicalRedirect = canonicalHostRedirect(request);
+      if (canonicalRedirect) return applySecurityHeaders(canonicalRedirect, request);
       // Same-origin /api goes to the independent backend on the private
       // network (allowlisted proxy; see lib/api/proxy.server.ts). Everything
       // else is the SSR app. The backend address never reaches the browser.

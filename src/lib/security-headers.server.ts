@@ -8,6 +8,7 @@
  * prevents a preview deployment from competing with the real site.
  */
 
+import { canonicalApexUrl, CANONICAL_PRODUCTION_ORIGIN } from "./canonical-host";
 import { contentSecurityPolicy } from "./content-security-policy";
 
 export { contentSecurityPolicy };
@@ -122,8 +123,32 @@ const PUBLIC_PATHS = [
   "/terms",
 ] as const;
 
-const CANONICAL_ORIGIN = "https://siwapalace.com";
+const CANONICAL_ORIGIN = CANONICAL_PRODUCTION_ORIGIN;
 const CANONICAL_HOSTS = new Set(["siwapalace.com", "www.siwapalace.com"]);
+
+/**
+ * Permanent www to apex redirect for production page loads. Auth only
+ * trusts the apex origin (backend APP_ORIGIN, Better Auth
+ * trustedOrigins and the Google callback all live there), so serving
+ * the sign-in page from www made Google sign-in start from an
+ * untrusted origin. Redirecting the navigation itself keeps cookies,
+ * sessionStorage and OAuth state on one host. Only GET/HEAD in the
+ * production environment redirect: API posts are never bounced across
+ * origins, and staging keeps its own origin untouched.
+ */
+export function canonicalHostRedirect(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): Response | null {
+  if (env["APP_ENV"]?.trim().toLowerCase() !== "production") return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const target = canonicalApexUrl(request.url);
+  if (!target) return null;
+  return new Response(null, {
+    status: 308,
+    headers: { location: target, "cache-control": "public, max-age=3600" },
+  });
+}
 
 function configuredOrigin(env: Record<string, string | undefined>): string | null {
   const configured = env["PUBLIC_SITE_URL"]?.trim() || env["VITE_SITE_URL"]?.trim();
