@@ -95,6 +95,7 @@ describe("Guest-safe booking view", () => {
     assignedTo: "staff-1",
     status: "confirmed" as const,
     checkIn: "2999-01-01",
+    checkOut: "2999-01-03",
     ratePlanSnapshot: {
       ...data.reservations[0]!.ratePlanSnapshot,
       cancellation: "flexible" as const,
@@ -121,19 +122,26 @@ describe("Guest-safe booking view", () => {
     expect(view.payments[0]?.note).toBe("");
     expect(view.payments[0]?.recordedBy).toBeNull();
   });
-  it("allows cancelling a flexible booking before arrival only", () => {
-    expect(view.cancellable).toBe(true);
-    expect(guestView({ ...res, checkIn: "2030-01-01" }, pays, null, "2030-01-01").cancellable).toBe(
-      false,
-    );
+  it("allows asking management to change a live booking, whatever its terms", () => {
+    expect(view.changeRequestable).toBe(true);
+    // Check-in day and non-refundable terms may still ask; management decides.
+    expect(
+      guestView({ ...res, checkIn: "2030-01-01", checkOut: "2030-01-03" }, pays, null, "2030-01-01")
+        .changeRequestable,
+    ).toBe(true);
     expect(
       guestView(
         { ...res, ratePlanSnapshot: { ...res.ratePlanSnapshot, cancellation: "non_refundable" } },
         pays,
         null,
         "2030-01-01",
-      ).cancellable,
+      ).changeRequestable,
+    ).toBe(true);
+    // Finished or cancelled bookings cannot ask, and phone proof never can.
+    expect(
+      guestView({ ...res, checkOut: "2030-01-01" }, pays, null, "2030-01-01").changeRequestable,
     ).toBe(false);
+    expect(guestView(res, pays, null, "2030-01-01", false).changeRequestable).toBe(false);
   });
 });
 

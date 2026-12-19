@@ -612,6 +612,7 @@ export const dashboardData = {
   mustChangePassword: "Требовать новый пароль при первом входе",
   createUser: "Создать пользователя",
   userCreated: "Сотрудник создан.",
+  newlyCreated: "Новый",
   resetPassword: "Сбросить пароль",
   passwordResetDone: "Временный пароль установлен. Все сессии завершены.",
   usernameHint:
@@ -976,6 +977,17 @@ export const dashboardData = {
     "Скидка действует только на ночи с даты начала по дату окончания включительно. 0% убирает её.",
   roomClosures: "Закрытие номеров",
   closeRooms: "Закрыть номера",
+  availabilityCalendar: "Календарь доступности",
+  availabilityCalendarHint:
+    "Свободные, забронированные, закрытые и недоступные ночи по типу номера или номеру.",
+  calendarFreeDays: "свободных дней в этом месяце",
+  calAvailable: "Свободно",
+  calPartial: "Частично доступно",
+  calBooked: "Забронировано",
+  calClosed: "Закрыто",
+  previousMonth: "Предыдущий месяц",
+  nextMonth: "Следующий месяц",
+  calendarRoom: "Номер",
   roomClosuresHint:
     "Закройте один номер, весь тип номеров или все номера на точные даты. Закрытые даты нельзя забронировать.",
   closureScope: "Закрыть",

@@ -1,5 +1,5 @@
 import type { L7, PaymentRecord, Reservation } from "./types";
-import { canTransition, todayISO } from "./engine";
+import { BLOCKING_STATUSES, todayISO } from "./engine";
 import { reservationPaymentState } from "./payment-state";
 import { emptyBookingData } from "./seed";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -8,7 +8,9 @@ export interface GuestBookingView {
   reservation: Reservation;
   payments: PaymentRecord[];
   category: { id: string; name: L7; photo: string } | null;
+  /** Legacy alias of changeRequestable. */
   cancellable: boolean;
+  changeRequestable: boolean;
   payment: ReturnType<typeof reservationPaymentState>;
 }
 
@@ -18,10 +20,13 @@ export function guestView(
   payments: PaymentRecord[],
   category: { id: string; name: unknown; photos: string[] } | null,
   today = todayISO(),
+  proofAllowsChangeRequest = true,
 ): GuestBookingView {
   const safe: Reservation = { ...reservation, notes: "", assignedTo: null };
   const safePayments = payments.map((p) => ({ ...p, note: "", recordedBy: null }));
   const data = { ...emptyBookingData(), reservations: [safe], payments: safePayments };
+  const changeRequestable =
+    proofAllowsChangeRequest && BLOCKING_STATUSES.includes(safe.status) && safe.checkOut > today;
   return {
     reservation: safe,
     payments: safePayments,
@@ -35,10 +40,8 @@ export function guestView(
               .find((photo) => photo.url && !photo.isPlaceholder)?.url ?? "",
         }
       : null,
-    cancellable:
-      canTransition(safe.status, "cancelled") &&
-      safe.ratePlanSnapshot.cancellation === "flexible" &&
-      safe.checkIn > today,
+    cancellable: changeRequestable,
+    changeRequestable,
     payment: reservationPaymentState(data, safe),
   };
 }

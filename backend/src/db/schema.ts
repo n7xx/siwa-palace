@@ -463,6 +463,30 @@ export const supportConversationReads = pgTable(
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
 );
 
+// Guest cancellation / date-change requests (0031): a request never
+// changes the reservation itself; management reviews it first.
+export const reservationChangeRequests = pgTable("reservation_change_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reservationId: text("reservation_id")
+    .notNull()
+    .references(() => reservations.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("pending"),
+  proofKind: text("proof_kind").notNull(),
+  clientRequestId: uuid("client_request_id").notNull().unique(),
+  requestedCheckIn: date("requested_check_in"),
+  requestedCheckOut: date("requested_check_out"),
+  available: boolean("available"),
+  oldTotalMinor: bigint("old_total_minor", { mode: "number" }),
+  newTotalMinor: bigint("new_total_minor", { mode: "number" }),
+  priceDifferenceMinor: bigint("price_difference_minor", { mode: "number" }),
+  contactMessageId: uuid("contact_message_id").references(() => contactMessages.id, {
+    onDelete: "set null",
+  }),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
 export const schema = {
   user,
   session,
@@ -491,4 +515,5 @@ export const schema = {
   supportConversations,
   supportMessages,
   supportConversationReads,
+  reservationChangeRequests,
 };

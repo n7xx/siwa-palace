@@ -24,6 +24,7 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
+import { validateStaySearch, type StaySearchIssue } from "@/lib/booking/search-validation";
 import {
   averageNightlyMinor,
   isPublicBookableCategory,
@@ -197,8 +198,7 @@ function BookPage() {
       rooms: s.rooms ?? 1,
     };
   });
-  const [errors, setErrors] = useState<string[]>([]);
-  const [datesError, setDatesError] = useState(false);
+  const [errors, setErrors] = useState<StaySearchIssue[]>([]);
   const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [catFilter, setCatFilter] = useState("");
@@ -221,36 +221,23 @@ function BookPage() {
     setSearched(true);
   }, [suggestedStay]);
 
-  const valid =
-    f.checkIn >= todayISO() &&
-    f.checkOut > f.checkIn &&
-    f.adults >= 1 &&
-    f.adults <= 30 &&
-    f.children >= 0 &&
-    f.children <= 10 &&
-    f.adults + f.children <= 30 &&
-    f.rooms >= 1 &&
-    f.rooms <= 10;
+  const issues = validateStaySearch(f, todayISO());
+  const valid = issues.length === 0;
+  const datesError = errors.some((x) => x.field === "checkIn" || x.field === "checkOut");
+  const guestsError = errors.some((x) => x.field !== "checkIn" && x.field !== "checkOut");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: string[] = [];
-    const badDates = !(f.checkIn >= todayISO() && f.checkOut > f.checkIn);
-    if (badDates) errs.push(bc("bk.search.errDates"));
-    if (
-      f.adults < 1 ||
-      f.adults > 30 ||
-      f.children < 0 ||
-      f.children > 10 ||
-      f.adults + f.children > 30 ||
-      f.rooms < 1 ||
-      f.rooms > 10
-    )
-      errs.push(bc("bk.search.errGuests"));
+    const errs = validateStaySearch(f, todayISO());
     setErrors(errs);
-    setDatesError(badDates);
-    if (badDates) document.getElementById("b-in")?.focus();
-    else if (errs.length > 0) document.getElementById("b-guests")?.focus();
+    const first = errs[0];
+    if (first) {
+      document
+        .getElementById(
+          first.field === "checkIn" ? "b-in" : first.field === "checkOut" ? "b-out" : "b-guests",
+        )
+        ?.focus();
+    }
     if (errs.length === 0) {
       setSearched(true);
       navigate({
@@ -353,7 +340,9 @@ function BookPage() {
                 value={f.checkIn}
                 onChange={(checkIn) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) =>
+                    prev.filter((x) => x.field !== "checkIn" && x.field !== "checkOut"),
+                  );
                   setF((p) => ({
                     ...p,
                     checkIn,
@@ -376,7 +365,7 @@ function BookPage() {
                 value={f.checkOut}
                 onChange={(checkOut) => {
                   setDatesEdited(true);
-                  setDatesError(false);
+                  setErrors((prev) => prev.filter((x) => x.field !== "checkOut"));
                   setF((p) => ({ ...p, checkOut }));
                 }}
               />
@@ -393,6 +382,8 @@ function BookPage() {
                     type="button"
                     variant="outline"
                     aria-label={bc("bk.search.guests")}
+                    aria-invalid={guestsError || undefined}
+                    aria-describedby={guestsError ? "book-search-errors" : undefined}
                     className="mt-1 h-11 w-full min-w-0 justify-between gap-2 rounded-lg border-0 bg-transparent px-0 text-start text-sm font-normal shadow-none hover:bg-transparent"
                   >
                     <span className="truncate">{guestSummary}</span>
@@ -458,7 +449,7 @@ function BookPage() {
               className="space-y-1 border-t border-border px-5 py-3 text-sm text-destructive"
             >
               {errors.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
               ))}
             </ul>
           )}
@@ -469,7 +460,11 @@ function BookPage() {
             role="alert"
             className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
           >
-            <p className="font-medium text-destructive">{bc("bk.search.errDates")}</p>
+            <ul className="space-y-1 font-medium text-destructive">
+              {issues.map((x) => (
+                <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
+              ))}
+            </ul>
             <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
           </div>
         )}

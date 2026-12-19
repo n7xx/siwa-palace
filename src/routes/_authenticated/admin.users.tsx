@@ -124,6 +124,11 @@ function UsersPage() {
   );
   const [resetPassword, setResetPassword] = useState("");
   const [resetMustChange, setResetMustChange] = useState(true);
+  const [createdUser, setCreatedUser] = useState<{
+    id: string;
+    name: string;
+    identifier: string;
+  } | null>(null);
   const gc = useGuestCopy();
 
   const q = useQuery({
@@ -417,7 +422,7 @@ function UsersPage() {
     setBusy(true);
     try {
       const grant = googleGrant || (await apiReauth(createReauthPassword, "admin"));
-      await apiCreateTeamUser(
+      const created = await apiCreateTeamUser(
         {
           name: createName.trim(),
           role: createRole,
@@ -437,8 +442,19 @@ function UsersPage() {
       setCreateDepartment("");
       setGoogleGrant("");
       setErrors((prev) => ({ ...prev, create: "" }));
-      toast.success(dc("userCreated"));
+      const createdIdentifier = created.username ? `@${created.username}` : created.email;
+      setCreatedUser({
+        id: created.id,
+        name: created.name || createName.trim(),
+        identifier: createdIdentifier,
+      });
+      toast.success(
+        `${dc("userCreated")} ${created.name || createName.trim()} (${createdIdentifier})`,
+      );
       await refresh();
+      document
+        .getElementById(`team-profile-${created.id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (error) {
       const info = showSaveErrorToast(error, lang, { context: "users" });
       setErrors((prev) => ({ ...prev, create: info.message, ...info.fieldErrors }));
@@ -568,7 +584,9 @@ function UsersPage() {
   };
 
   const data = q.data;
-  const team = data?.teamProfiles ?? [];
+  const team = [...(data?.teamProfiles ?? [])].sort((a, b) =>
+    a.id === createdUser?.id ? -1 : b.id === createdUser?.id ? 1 : 0,
+  );
   const guests = data
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
     : [];
@@ -723,6 +741,15 @@ function UsersPage() {
           {errors["create"] && (
             <p role="alert" className="text-sm text-destructive sm:col-span-2">
               {errors["create"]}
+            </p>
+          )}
+          {createdUser && (
+            <p
+              role="status"
+              className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
+            >
+              {dc("userCreated")} <strong>{createdUser.name}</strong>{" "}
+              <span dir="ltr">({createdUser.identifier})</span>
             </p>
           )}
         </form>
@@ -1109,7 +1136,16 @@ function UsersPage() {
               .join("");
             const canEdit = role.isAdmin;
             return (
-              <article key={profile.id} className="rounded-lg border border-border bg-card p-5">
+              <article
+                key={profile.id}
+                id={`team-profile-${profile.id}`}
+                data-newly-created={profile.id === createdUser?.id || undefined}
+                className={`rounded-lg border bg-card p-5 ${
+                  profile.id === createdUser?.id
+                    ? "border-copper ring-2 ring-copper/50"
+                    : "border-border"
+                }`}
+              >
                 <div className="flex items-start gap-4">
                   {profile.avatarDisplayUrl ? (
                     <img
@@ -1126,7 +1162,14 @@ function UsersPage() {
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-semibold">{displayName}</h3>
+                    <h3 className="flex items-center gap-2 font-semibold">
+                      <span className="truncate">{displayName}</span>
+                      {profile.id === createdUser?.id && (
+                        <span className="shrink-0 rounded-full bg-copper px-2 py-0.5 text-[11px] font-bold text-copper-foreground">
+                          {dc("newlyCreated")}
+                        </span>
+                      )}
+                    </h3>
                     <p className="truncate text-sm text-muted-foreground" dir="ltr">
                       {profile.username ? `@${profile.username}` : profile.email}
                     </p>

@@ -47,6 +47,7 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
+import { AvailabilityCalendar } from "@/components/admin/AvailabilityCalendar";
 import {
   clientSaveError,
   showSaveErrorToast,
@@ -289,6 +290,16 @@ function InventoryPage() {
       end: "",
       reason: "",
     });
+  const openBlockFor = (target: { scope: "room" | "category"; id: string }) =>
+    setEditBlock({
+      id: makeId("block"),
+      scope: target.scope,
+      roomId: target.scope === "room" ? target.id : null,
+      categoryId: target.scope === "category" ? target.id : null,
+      start: "",
+      end: "",
+      reason: "",
+    });
 
   return (
     <div className="space-y-6">
@@ -388,6 +399,8 @@ function InventoryPage() {
           )}
         </Panel>
       </section>
+
+      <AvailabilityCalendar canWrite={canWrite} onCloseRooms={openBlockFor} />
 
       <Panel
         title={bc("adm.inv.categories")}

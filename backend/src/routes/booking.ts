@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   BookingError,
@@ -8,7 +8,8 @@ import {
   createReservation,
   findHoldReplay,
   findReservationReplay,
-  guestCancelReservation,
+  previewGuestDateChange,
+  requestGuestReservationChange,
   isIsoDate,
   lookupGuestReservation,
   nightsBetween,
@@ -230,7 +231,7 @@ const lookupSchema = z
     "exactly one of email, phoneLast4, or token is required",
   );
 
-// Cancellation is destructive, so phone last-4 never qualifies here.
+// Change requests act on the booking, so phone last-4 never qualifies.
 const cancelSchema = z
   .object({
     reference: referenceSchema,
@@ -243,7 +244,13 @@ const cancelSchema = z
     "exactly one of email or token is required",
   );
 
-type LookupInput = z.infer<typeof lookupSchema>;
+const changeRequestSchema = cancelSchema.extend({ clientRequestId: z.string().uuid() }).strict();
+
+const dateChangeSchema = cancelSchema.extend({ checkIn: isoDate, checkOut: isoDate }).strict();
+
+const dateChangeRequestSchema = dateChangeSchema
+  .extend({ clientRequestId: z.string().uuid() })
+  .strict();
 
 /**
  * Resolve the presented proof, verifying the signed link here so the
@@ -251,7 +258,15 @@ type LookupInput = z.infer<typeof lookupSchema>;
  * expired token resolves to null and the caller answers the same generic
  * 404 as a wrong email, so the response never says which part failed.
  */
-function resolveProof(ctx: RouteContext, input: LookupInput): GuestProof | null {
+function resolveProof(
+  ctx: RouteContext,
+  input: {
+    reference: string;
+    email?: string | undefined;
+    phoneLast4?: string | undefined;
+    token?: string | undefined;
+  },
+): GuestProof | null {
   if (input.email !== undefined) return { kind: "email", email: input.email };
   if (input.phoneLast4 !== undefined) return { kind: "phone", phoneLast4: input.phoneLast4 };
   if (
@@ -531,20 +546,86 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     }
   });
 
-  app.post("/api/public/reservations/cancel", async (req, reply) => {
-    const parsed = cancelSchema.safeParse(req.body);
-    if (!parsed.success) return denyValidation(reply, 400, "invalid_cancel_request", parsed.error);
+  // Guest change requests: asking management, never acting directly.
+  // The reservation is untouched until staff/admin decide in the
+  // dashboard; no fee or policy is stated or recorded by these routes.
+  const changeProof = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    parsed: { reference: string; email?: string | undefined; token?: string | undefined },
+  ) => {
     const allowed = await consumeRateLimit(
       ctx.pool,
       `lookup:ip:${clientIp(req)}`,
       RATE_LIMITS.lookupPerIp.limit,
       RATE_LIMITS.lookupPerIp.windowSeconds,
     );
-    if (!allowed) return deny(reply, 429, "rate_limited");
-    const proof = resolveProof(ctx, parsed.data);
-    if (!proof || proof.kind === "phone") return deny(reply, 404, "reservation_not_found");
+    if (!allowed) {
+      deny(reply, 429, "rate_limited");
+      return null;
+    }
+    const proof = resolveProof(ctx, parsed);
+    if (!proof || proof.kind === "phone") {
+      deny(reply, 404, "reservation_not_found");
+      return null;
+    }
+    return proof;
+  };
+
+  app.post("/api/public/reservations/cancellation-request", async (req, reply) => {
+    const parsed = changeRequestSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_cancellation_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
     try {
-      return await guestCancelReservation(ctx.pool, parsed.data.reference, proof);
+      const result = await requestGuestReservationChange(ctx.pool, {
+        reference: parsed.data.reference,
+        proof,
+        kind: "cancellation",
+        clientRequestId: parsed.data.clientRequestId,
+      });
+      return reply.code(result.replay ? 200 : 201).send(result);
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/date-change-preview", async (req, reply) => {
+    const parsed = dateChangeSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_date_change_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
+    try {
+      return await previewGuestDateChange(
+        ctx.pool,
+        parsed.data.reference,
+        proof,
+        parsed.data.checkIn,
+        parsed.data.checkOut,
+      );
+    } catch (error) {
+      return sendBookingError(reply, error);
+    }
+  });
+
+  app.post("/api/public/reservations/date-change-request", async (req, reply) => {
+    const parsed = dateChangeRequestSchema.safeParse(req.body);
+    if (!parsed.success)
+      return denyValidation(reply, 400, "invalid_date_change_request", parsed.error);
+    const proof = await changeProof(req, reply, parsed.data);
+    if (!proof) return;
+    try {
+      const result = await requestGuestReservationChange(ctx.pool, {
+        reference: parsed.data.reference,
+        proof,
+        kind: "date_change",
+        clientRequestId: parsed.data.clientRequestId,
+        checkIn: parsed.data.checkIn,
+        checkOut: parsed.data.checkOut,
+      });
+      return reply.code(result.replay ? 200 : 201).send(result);
     } catch (error) {
       return sendBookingError(reply, error);
     }

@@ -14,6 +14,7 @@ import {
   todayISO,
 } from "@/lib/booking/engine";
 import { bookingCount, useBc } from "@/lib/booking/copy";
+import { validateStaySearch } from "@/lib/booking/search-validation";
 import {
   averageNightlyMinor,
   isPublicBookableCategory,
@@ -69,11 +70,22 @@ function RatePage() {
   const children = s.children ?? 0;
   const rooms = s.rooms ?? 1;
 
-  if (!cat || !checkIn || !checkOut || checkOut <= checkIn || checkIn < todayISO()) {
+  const issues = validateStaySearch({ checkIn, checkOut, adults, children, rooms }, todayISO());
+  if (!cat || issues.length > 0) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-          <p className="text-muted-foreground">{bc("bk.search.errDates")}</p>
+          {!cat ? (
+            <p role="alert" className="text-muted-foreground">
+              {bc("bk.search.errRoomNotFound")}
+            </p>
+          ) : (
+            <ul role="alert" className="space-y-1 text-muted-foreground">
+              {issues.map((x) => (
+                <li key={`${x.field}-${x.messageKey}`}>{bc(x.messageKey)}</li>
+              ))}
+            </ul>
+          )}
           <Link
             to="/book"
             className="mt-4 inline-block rounded-lg bg-primary px-5 py-2.5 text-sm text-primary-foreground"
