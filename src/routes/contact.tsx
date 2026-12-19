@@ -50,7 +50,9 @@ function ContactPage() {
         lead={c("contact.lead")}
         image={{ src: DEST.palms.src, srcSet: DEST.palms.srcSet, alt: c("img.palms") }}
       />
-      <p className="photo-disclosure-strip">{c("gal.illustrative")}</p>
+      <p className="photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
+        {c("gal.illustrative")}
+      </p>
       <SupportChatEntry variant="contact" />
       <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
         <aside className="min-w-0 space-y-8 lg:col-span-4">

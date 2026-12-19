@@ -509,9 +509,9 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
                     <span className="break-words whitespace-normal">
-                      {bc("bk.results.maxPrice")}
+                      {bc("bk.results.maxPrice")} ({currency})
                     </span>
                     <input
                       type="number"
@@ -524,7 +524,7 @@ function BookPage() {
                         const next = Number(e.target.value);
                         setMaxPrice(Number.isFinite(next) && next > 0 ? next : 0);
                       }}
-                      className={field + " !mt-0 w-full min-w-0 max-w-full sm:w-48 sm:min-w-40"}
+                      className={field + " !mt-0 w-full min-w-40 max-w-full sm:w-48 sm:min-w-40"}
                     />
                   </label>
                   <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">

@@ -144,11 +144,17 @@ export const ratePlanSchema = z
   })
   .strict()
   .refine((value) => value.maxNights >= value.minNights, {
-    message: "maxNights must be >= minNights",
+    message: "Maximum stay must be at least the minimum stay.",
     path: ["maxNights"],
   })
-  .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
-  .refine((value) => !value.archived || !value.active, "archived plan cannot be active");
+  .refine((value) => !value.active || value.nightlyRateMinor > 0, {
+    message: "An active rate plan needs a nightly rate.",
+    path: ["nightlyRateMinor"],
+  })
+  .refine((value) => !value.archived || !value.active, {
+    message: "An archived rate plan cannot be active.",
+    path: ["archived"],
+  });
 // Deposit percent has one source: the room category (Room deposit in
 // Rates). A deposit plan may carry 0 here when its category sets the
 // percent; the rate-plans conflict check verifies one of them is set.

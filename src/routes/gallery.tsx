@@ -287,7 +287,9 @@ function GalleryPage() {
             : c("img.salt"),
         }}
       />
-      <p className="photo-disclosure-strip">{photograph ? l("photos") : c("gal.illustrative")}</p>
+      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
+        {photograph ? l("photos") : c("gal.illustrative")}
+      </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>

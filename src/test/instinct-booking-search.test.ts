@@ -95,6 +95,7 @@ describe("Instinct batch 1: booking search and pricing", () => {
     expect(book).not.toContain('bc("bk.results.category")}: —');
     // Max price has a visible label and a wide field, not a truncated placeholder.
     expect(book).toContain("sm:w-48 sm:min-w-40");
+    expect(book).toContain("w-full min-w-40 sm:w-48");
     expect(book).not.toContain('placeholder={bc("bk.results.maxPrice")');
     // One clear CTA per card; the calendar toggle keeps its own label.
     expect(book).toContain('bc("bk.results.viewRoom")');
