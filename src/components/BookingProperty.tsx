@@ -283,29 +283,19 @@ export function ListedRoomCard({ room }: { room: Room }) {
             {importedText(room.name, lang)}
           </Link>
         </h3>
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-secondary/20 p-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
-              {l("rooms")}
-            </p>
-            <p className="mt-2 text-sm font-medium">
-              {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
-            </p>
-          </div>
-          <div className="min-w-0 border-s border-border ps-3">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div
+          className={`mt-4 grid gap-3 rounded-md bg-secondary/20 p-3 ${spec.areaM2 ? "grid-cols-2" : "grid-cols-1"}`}
+        >
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
+            {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
+          </p>
+          {spec.areaM2 ? (
+            <p className="flex min-w-0 items-center gap-2 border-s border-border ps-3 text-sm font-medium">
               <Ruler size={16} className="shrink-0 text-copper" aria-hidden />
-              {l("area")}
+              <bdi>{spec.areaM2} m²</bdi>
             </p>
-            <p className="mt-2 text-sm font-medium">
-              {spec.areaM2 ? (
-                <bdi>{spec.areaM2} m²</bdi>
-              ) : (
-                <span className="text-muted-foreground">{l("areaUnknown")}</span>
-              )}
-            </p>
-          </div>
+          ) : null}
         </div>
         <DiscountBadge
           category={room}
@@ -314,9 +304,11 @@ export function ListedRoomCard({ room }: { room: Room }) {
           }
           className="mt-4 self-start"
         />
-        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-          {importedText(room.description, lang)}
-        </p>
+        {importedText(room.description, lang) && (
+          <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+            {importedText(room.description, lang)}
+          </p>
+        )}
         <ul className="mt-4 grid gap-2 text-xs">
           {spec.amenities
             .filter((key) => ["privateBathroom", "gardenView", "nonSmoking"].includes(key))
@@ -332,10 +324,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
             })}
         </ul>
         <div className="mt-auto pt-5">
-          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-            {l("roomNote")}
-          </p>
-          <div className="mt-5 grid gap-2">
+          <div className="grid gap-2 border-t border-border pt-5">
             <Button
               asChild
               variant="hospitality"

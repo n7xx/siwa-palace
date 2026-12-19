@@ -55,7 +55,7 @@ export const Route = createFileRoute("/rooms/$roomId")({
     scripts: [
       breadcrumbJsonLd(`/rooms/${params.roomId}`, "Room", {
         path: "/rooms",
-        name: "Accommodation",
+        name: "Rooms",
       }),
     ],
   }),
@@ -103,29 +103,30 @@ function RoomDetail() {
                       : "threeBeds",
                 )}
               </p>
-              <p className="mt-3 text-sm text-muted-foreground">
-                {specification.areaM2 ? (
-                  <>
-                    {l("area")} · {specification.areaM2} m²
-                  </>
-                ) : (
-                  l("areaUnknown")
-                )}
-              </p>
-              <p className="mt-6 leading-relaxed text-muted-foreground">
-                {importedText(room.description, lang)}
-              </p>
-              <h2 className="mt-8 border-t border-border pt-5 text-lg font-medium">
-                {c("stay.amenities")}
-              </h2>
-              <ul className="mt-4 space-y-3 text-sm">
-                {room.amenities.map((amenity) => (
-                  <li key={amenity} className="border-b border-border pb-3">
-                    {importedText({ en: amenity }, lang) || ui(amenity)}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{l("roomNote")}</p>
+              {specification.areaM2 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {l("area")} · {specification.areaM2} m²
+                </p>
+              ) : null}
+              {importedText(room.description, lang) && (
+                <p className="mt-6 leading-relaxed text-muted-foreground">
+                  {importedText(room.description, lang)}
+                </p>
+              )}
+              {room.amenities.length > 0 && (
+                <>
+                  <h2 className="mt-8 border-t border-border pt-5 text-lg font-medium">
+                    {c("stay.amenities")}
+                  </h2>
+                  <ul className="mt-4 space-y-3 text-sm">
+                    {room.amenities.map((amenity) => (
+                      <li key={amenity} className="border-b border-border pb-3">
+                        {importedText({ en: amenity }, lang) || ui(amenity)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {specification.key.startsWith("deluxe") && (
                 <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                   {l("capacityNote")}
@@ -170,16 +171,6 @@ function RoomDetail() {
               <p className="mt-6 leading-relaxed text-muted-foreground">
                 {c("room.preferenceNote")}
               </p>
-              <h2 className="mt-8 border-t border-border pt-6 text-lg font-medium">
-                {c("room.confirm")}
-              </h2>
-              <ul className="mt-4 space-y-4 text-sm text-muted-foreground">
-                {(["room.layout", "stay.amenities", "search.note"] as const).map((key) => (
-                  <li key={key} className="border-b border-border pb-4">
-                    {c(key)}
-                  </li>
-                ))}
-              </ul>
               <RoomTypeAvailability
                 capacity={preference === "single" ? 1 : preference === "double" ? 2 : 3}
               />
@@ -224,7 +215,9 @@ function RoomDetail() {
             <p className="text-sm text-copper">
               {c(`room.${room.category}`)} · {c("stay.sleeps")} {room.capacity}
             </p>
-            <h1 className="mt-3 font-display text-5xl">{pick(room.name, lang)}</h1>
+            <h1 className="mt-3 font-display text-5xl">
+              {pick(room.name, lang) || c(`room.${room.category}`)}
+            </h1>
             <DiscountBadge
               category={room}
               originalNightlyMinor={
@@ -233,9 +226,11 @@ function RoomDetail() {
               showPrices={false}
               className="mt-4"
             />
-            <p className="mt-6 text-lg leading-relaxed text-foreground/80">
-              {pick(room.description, lang)}
-            </p>
+            {pick(room.description, lang) && (
+              <p className="mt-6 text-lg leading-relaxed text-foreground/80">
+                {pick(room.description, lang)}
+              </p>
+            )}
             {room.amenities.length > 0 && (
               <>
                 <h2 className="mt-10 text-xs uppercase tracking-[0.24em] text-muted-foreground">

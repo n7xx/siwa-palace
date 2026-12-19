@@ -166,10 +166,15 @@ function ManagePage() {
             <CalendarDays size={24} aria-hidden />
           </span>
           <p className="max-w-md text-lg leading-relaxed">{bc("bk.manage.lookup")}</p>
-          <p className="mt-5 flex max-w-md items-start gap-3 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
-            <Info className="mt-0.5 size-4 shrink-0 text-copper" aria-hidden />
-            {rc("paymentNote")}
-          </p>
+          <details className="mt-5 max-w-md border-t border-border pt-5">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary">
+              <Info className="size-4 shrink-0 text-copper" aria-hidden />
+              {bc("bk.manage.payments")}
+            </summary>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {rc("paymentNote")}
+            </p>
+          </details>
           <Button
             asChild
             variant="link"

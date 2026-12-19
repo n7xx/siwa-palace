@@ -139,8 +139,7 @@ export const siteData = {
   "footer.guest": "Your stay",
   "footer.backTop": "Back to top",
   "footer.preferences": "Your preferences",
-  "room.photoNote":
-    "Room photographs are awaiting owner upload. Placeholder images are shown until then and do not depict the rooms.",
+  "room.photoNote": "Illustrative photo, not Siwa Palace.",
   "room.photoBadge": "Placeholder · awaiting owner photos",
   "room.photos": "Room gallery",
   "room.viewPhotos": "View photos & details",
@@ -154,12 +153,10 @@ export const siteData = {
   "room.single": "Single room",
   "room.double": "Double room",
   "room.triple": "Triple room",
-  "room.preferenceNote":
-    "Enquiry preferences, not confirmed room listings. Ask the lodge about photos, bed layout, room size, amenities and rates.",
+  "room.preferenceNote": "Choose a room type and check availability for your dates.",
   "room.confirm": "Details to confirm with the lodge",
   "room.layout": "Bed layout & room size",
-  "gal.awaiting":
-    "Property photographs are awaiting owner uploads. The collection below illustrates Siwa Oasis, not the hotel.",
+  "gal.awaiting": "Illustrative views of Siwa Oasis, not the hotel.",
   "contact.formTitle": "Let’s start a conversation",
   "contact.formNote":
     "Send your message to the hotel team. It is saved for the team, and any reply goes to the email address you provide.",
@@ -183,7 +180,7 @@ export const siteData = {
   "dest.safetyBody":
     "Confirm local access and transport before setting out. Use a local guide for desert excursions, carry drinking water and sun protection, and respect fragile ruins and local customs.",
   "nav.home": "Home",
-  "nav.stay": "Stay",
+  "nav.stay": "Rooms",
   "nav.destination": "Siwa Oasis",
   "nav.gallery": "Gallery",
   "nav.about": "About",
@@ -204,8 +201,7 @@ export const siteData = {
   "search.rooms": "Rooms",
   "search.submit": "Check & request",
   "search.invalid": "Departure must be after arrival.",
-  "search.note":
-    "Rooms, prices and availability shown here come from the hotel booking system. A reservation is confirmed only when its status says Confirmed.",
+  "search.note": "A reservation is confirmed only when its status says Confirmed.",
   "home.introEyebrow": "Welcome",
   "home.introTitle": "An oasis lodge, in an oasis like no other",
   "home.introBody":
@@ -216,11 +212,11 @@ export const siteData = {
   "home.pillar2Body": "Hundreds of springs feed the date and olive groves of the oasis.",
   "home.pillar3": "The edge of the Sand Sea",
   "home.pillar3Body": "Golden dunes begin just beyond the oasis gardens.",
-  "home.stayEyebrow": "Accommodation",
+  "home.stayEyebrow": "Rooms",
   "home.stayTitle": "Stay with us",
   "home.stayBody":
     "Choose your dates and guests to see the rooms and prices currently open for booking, then submit a reservation and follow its status.",
-  "home.stayCta": "View accommodation",
+  "home.stayCta": "View rooms",
   "home.storyEyebrow": "Built from the land",
   "home.storyTitle": "The craft of kershef",
   "home.storyBody":
@@ -266,10 +262,9 @@ export const siteData = {
   "prac.pack": "What to bring",
   "prac.packBody":
     "Sun protection, comfortable shoes for sand and earthen paths, swimwear for springs and salt lakes, and some cash — card acceptance in the oasis is limited.",
-  "stay.title": "Accommodation",
-  "stay.lead":
-    "Rooms, prices and availability below are the options currently published in the hotel booking system. Your reservation details show the terms that apply.",
-  "stay.roomsTitle": "Our rooms",
+  "stay.title": "Rooms",
+  "stay.lead": "Rooms, prices and availability currently published by the hotel.",
+  "stay.roomsTitle": "Rooms",
   "stay.howTitle": "How booking works",
   "stay.how1": "Choose your dates, number of guests and any room preference.",
   "stay.how2": "Review the room, price, cancellation and payment terms, then enter your details.",
@@ -278,12 +273,13 @@ export const siteData = {
   "stay.sleeps": "Sleeps",
   "stay.from": "From",
   "stay.perNight": "per night",
-  "stay.rateNote": "All prices and payments are in USD only.",
+  "stay.rateNote":
+    "All prices and payments are in USD only. No card is charged on this website; the rate you choose shows what is due before arrival and what, if anything, remains to pay at the hotel.",
   "stay.request": "Request this room",
   "stay.details": "View room",
   "stay.amenities": "In the room",
   "stay.notFound": "This room is no longer listed.",
-  "stay.back": "Back to accommodation",
+  "stay.back": "Back to rooms",
   "req.title": "Request a stay",
   "req.lead":
     "Complete the form to prepare your request. It is not sent automatically — you will send it to the lodge yourself, and the lodge will confirm availability and rates.",
@@ -374,6 +370,7 @@ export const siteData = {
   "footer.tagline": "Ecolodges Houses in Siwa Oasis, Egypt.",
   "footer.imagery":
     "Images labelled 'Siwa Oasis' are illustrative of the destination and do not depict the property.",
+  "footer.imageSources": "Image sources",
   "footer.explore": "Explore",
   "footer.follow": "Follow",
   "footer.owner": "Owner sign-in",

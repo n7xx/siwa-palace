@@ -62,9 +62,11 @@ export function RoomCard({ room }: { room: Room }) {
           <Users size={16} aria-hidden />
           {c("stay.sleeps")} {room.capacity}
         </p>
-        <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">
-          {pick(room.description, lang)}
-        </p>
+        {pick(room.description, lang) && (
+          <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">
+            {pick(room.description, lang)}
+          </p>
+        )}
         {room.amenities.length > 0 && (
           <div className="mt-5 border-t border-border pt-4">
             <h4 className="text-sm font-medium">{c("stay.amenities")}</h4>
@@ -93,9 +95,7 @@ export function RoomCard({ room }: { room: Room }) {
               </span>{" "}
               {c("stay.perNight")}
             </p>
-          ) : (
-            <p className="mb-4 text-sm text-muted-foreground">{c("search.note")}</p>
-          )}
+          ) : null}
           {(room.depositPercent ?? 0) > 0 && (
             <p className="mb-4 inline-flex rounded-full bg-copper/10 px-3 py-1.5 text-sm font-medium text-copper">
               {bc("bk.rate.roomDeposit")}: {room.depositPercent}%

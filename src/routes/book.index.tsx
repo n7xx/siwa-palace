@@ -638,7 +638,9 @@ function BookPage() {
                 })}
               </ul>
             )}
-            <p className="mt-6 text-xs text-muted-foreground">{bc("common.money.devNote")}</p>
+            <p className="mt-6 max-w-3xl border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+              {bc("common.money.devNote")}
+            </p>
           </div>
         )}
       </section>

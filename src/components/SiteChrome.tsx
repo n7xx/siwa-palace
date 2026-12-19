@@ -28,8 +28,6 @@ import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import brandLogo from "@/assets/siwa-logo-128.webp";
 import developerLogo from "@/assets/4-creative-logo.webp";
-import { EDITORIAL_CREDITS } from "@/lib/editorial-media";
-import { ROOM_REFERENCE_CREDITS } from "@/lib/room-reference-media";
 import { useTheme } from "@/lib/theme";
 import { listingRecord, useListingCopy } from "@/lib/booking-listing-copy";
 import { AccountControl } from "@/components/AccountControl";
@@ -416,8 +414,8 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             </div>
             <Button
               asChild
-              variant="outline"
-              className="h-12 shrink-0 rounded-lg border-footer-accent bg-transparent px-6 text-footer-accent hover:bg-footer-accent hover:text-footer"
+              variant="link"
+              className="h-auto min-h-11 shrink-0 px-0 text-footer-accent underline-offset-4 hover:text-footer-foreground"
             >
               <Link to="/book">
                 {c("nav.enquire")}
@@ -577,12 +575,14 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             <ArrowUp aria-hidden size={16} />
           </Button>
         </div>
-        <p className="max-w-3xl pb-2 text-xs leading-relaxed text-footer-muted">
-          {c("footer.imagery")}
-        </p>
         <p className="max-w-3xl pb-5 text-xs leading-relaxed text-footer-muted">
-          {[...new Set([...EDITORIAL_CREDITS, ...ROOM_REFERENCE_CREDITS])].join(" · ")}. Resized and
-          converted to WebP.
+          {c("footer.imagery")}{" "}
+          <Link
+            to="/image-sources"
+            className="font-medium text-footer-accent underline-offset-4 hover:underline"
+          >
+            {c("footer.imageSources") || "Image sources"}
+          </Link>
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-footer-border py-5 text-xs text-footer-muted">
           <span>
@@ -603,6 +603,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             <span className="text-[13px] font-medium tracking-[0.01em] text-footer-muted transition-colors group-hover:text-footer-foreground">
               {c("footer.developedBy")}
             </span>
+            <span className="text-[13px] font-semibold text-footer-foreground">4 Creative</span>
             <img
               src={developerLogo}
               alt="4 Creative"
