@@ -63,7 +63,7 @@ describe("Instinct 50-54 strict re-audit", () => {
     expect(ui).toContain("counterId");
     expect(ui).not.toContain('text-muted-foreground" aria-hidden>');
     const merged = mergeTranslations<Record<string, string>>({ ar: "غرفة" }, { en: "x".repeat(90) }, ["en"], 60);
-    expect(merged.en).toHaveLength(60);
+    expect(merged["en"]).toHaveLength(60);
   });
 
   it("#54 manage page leads with one short line, payment details collapsed above the form", () => {
