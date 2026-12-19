@@ -1176,6 +1176,18 @@ export const opsData = {
   preview: "Preis & Verfügbarkeit prüfen",
   create: "Buchung anlegen",
   created: "Buchung angelegt",
+  viewReservation: "Buchung ansehen",
+  createAnother: "Weitere Buchung anlegen",
+  done: "Fertig",
+  archiveReservation: "Buchung archivieren",
+  archiveReservationHint:
+    "Archivieren blendet diese abgeschlossene Buchung aus den Arbeitslisten aus und behält sie unter Archiviert. Nichts wird gelöscht. Nur Buchungen ohne Zahlungsdatensätze können archiviert werden.",
+  archiveReservationConfirm:
+    "Diese Buchung archivieren? Sie wird nach Archiviert verschoben und nicht gelöscht.",
+  reservationArchived: "Buchung archiviert",
+  archivedReservations: "Archiviert",
+  archiveBlockedPayments:
+    "Diese Buchung hat Zahlungsdatensätze und kann nicht archiviert werden. Sie bleibt für die Geldspur in den Listen.",
   total: "Gesamt",
   changeDates: "Daten ändern",
   oldTotal: "Bisheriger Betrag",

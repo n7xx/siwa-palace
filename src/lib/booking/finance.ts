@@ -19,13 +19,18 @@ export function reservationFinance(data: BookingData, reservation: Reservation) 
   // matching the backend ledger gate.
   const settledNet = net - pendingRefund;
   const active = BLOCKING_STATUSES.includes(reservation.status);
+  // A cancelled reservation owes nothing: its balance is zero and it is
+  // excluded from every balance total built on this helper, even when
+  // part of the price was never collected. Money actually collected
+  // still shows in collected/net so refunds stay auditable.
+  const cancelled = reservation.status === "cancelled";
   return {
     collected,
     refunded,
     pendingRefund,
     net,
     settledNet,
-    balanceMinor: Math.max(0, reservation.price.totalMinor - settledNet),
+    balanceMinor: cancelled ? 0 : Math.max(0, reservation.price.totalMinor - settledNet),
     outstanding: active ? Math.max(0, reservation.price.totalMinor - settledNet) : 0,
     refundAvailable: Math.max(0, net - pendingRefund),
     booked: active ? reservation.price.totalMinor : 0,

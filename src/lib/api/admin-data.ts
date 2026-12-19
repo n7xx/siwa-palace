@@ -317,6 +317,8 @@ export async function persistApiBookingDiff(
       nights: next.nights,
       price: next.price,
       updatedAt: next.updatedAt,
+      // Server-set by the dedicated archive route; never sent in a diff.
+      archivedAt: next.archivedAt,
     };
     if (!same(allowed, next)) throw new Error("api_reservation_patch_not_implemented");
   }

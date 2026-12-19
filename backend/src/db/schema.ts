@@ -251,6 +251,8 @@ export const reservations = pgTable("reservations", {
   sourceChannel: text("source_channel").notNull().default("website"),
   externalReference: text("external_reference"),
   commissionMinor: bigint("commission_minor", { mode: "number" }).notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by").references(() => user.id, { onDelete: "set null" }),
   clientRequestId: uuid("client_request_id").unique(),
   requestFingerprint: text("request_fingerprint"),
   createdAt: ts("created_at"),

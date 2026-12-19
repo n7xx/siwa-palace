@@ -53,6 +53,17 @@ export const opsData = {
   preview: "Check price & availability",
   create: "Create booking",
   created: "Booking created",
+  viewReservation: "View reservation",
+  createAnother: "Create another booking",
+  done: "Done",
+  archiveReservation: "Archive reservation",
+  archiveReservationHint:
+    "Archiving hides this finished reservation from the working lists and keeps it under Archived. Nothing is deleted. Only reservations with no payment records can be archived.",
+  archiveReservationConfirm: "Archive this reservation? It moves to Archived and is not deleted.",
+  reservationArchived: "Reservation archived",
+  archivedReservations: "Archived",
+  archiveBlockedPayments:
+    "This reservation has payment records, so it cannot be archived. It stays in the lists for the money trail.",
   total: "Total",
   changeDates: "Change dates",
   oldTotal: "Current total",

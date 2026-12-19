@@ -1097,6 +1097,17 @@ export const opsData = {
   preview: "راجع السعر والتوفر",
   create: "إنشاء الحجز",
   created: "تم إنشاء الحجز",
+  viewReservation: "عرض الحجز",
+  createAnother: "إنشاء حجز تاني",
+  done: "تم",
+  archiveReservation: "أرشفة الحجز",
+  archiveReservationHint:
+    "الأرشفة بتخفي الحجز المنتهي ده من القوائم الشغالة وبتخليه موجود تحت المؤرشفة. مفيش حاجة بتتحذف. الأرشفة متاحة بس للحجوزات اللي مفيش عليها أي مدفوعات.",
+  archiveReservationConfirm: "تأرشف الحجز ده؟ هيتنقل للمؤرشفة ومش هيتحذف.",
+  reservationArchived: "تمت أرشفة الحجز",
+  archivedReservations: "المؤرشفة",
+  archiveBlockedPayments:
+    "الحجز ده عليه مدفوعات مسجلة، فمش ممكن يتأرشف. هيفضل في القوائم عشان تتبع الفلوس.",
   total: "الإجمالي",
   changeDates: "تغيير التواريخ",
   oldTotal: "الإجمالي الحالي",

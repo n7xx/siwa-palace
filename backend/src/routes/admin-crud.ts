@@ -1738,6 +1738,62 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     return { item: rows.rows[0] };
   });
 
+  // Soft archive only: there is deliberately no DELETE route for a
+  // reservation. An admin may archive a finished reservation
+  // (cancelled, expired or payment failed) that has no payment records
+  // at all; anything live, confirmed, or with money on it is refused
+  // so the working lists never hide a booking or a money trail.
+  app.post("/api/admin/reservations/:id/archive", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    try {
+      const outcome = await writeWithAudit(ctx, async (client) => {
+        const found = await client.query<{
+          status: string;
+          archived_at: string | Date | null;
+        }>(`SELECT status, archived_at FROM reservations WHERE id = $1 FOR UPDATE`, [id]);
+        const row = found.rows[0];
+        if (!row) return { kind: "not_found" as const };
+        if (row.archived_at) {
+          const current = await client.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
+          return { kind: "already" as const, item: current.rows[0] };
+        }
+        if (!["cancelled", "expired", "payment_failed"].includes(row.status)) {
+          return { kind: "not_archivable" as const };
+        }
+        const payments = await client.query(
+          `SELECT 1 FROM payments WHERE reservation_id = $1 LIMIT 1`,
+          [id],
+        );
+        if (payments.rowCount) return { kind: "has_payments" as const };
+        const updated = await client.query(
+          `UPDATE reservations
+              SET archived_at = now(), archived_by = $2, updated_at = now()
+            WHERE id = $1
+            RETURNING *`,
+          [id, identity.userId],
+        );
+        await audit(client, identity.userId, "reservation.archived", id, {
+          status: row.status,
+        });
+        return { kind: "archived" as const, item: updated.rows[0] };
+      });
+      if (outcome.kind === "not_found") return deny(reply, 404, "reservation_not_found");
+      if (outcome.kind === "not_archivable") {
+        return deny(reply, 409, "reservation_not_archivable");
+      }
+      if (outcome.kind === "has_payments") {
+        return deny(reply, 409, "reservation_has_payments");
+      }
+      return { item: outcome.item };
+    } catch (error) {
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
+      throw error;
+    }
+  });
+
   app.patch("/api/admin/reservations/:id", async (req, reply) => {
     const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

@@ -42,6 +42,7 @@ import {
   addCalendarDays,
   bookingVisibilityIssues,
   calendarBookedRooms,
+  isPendingReservationStatus,
   isSellableRoom,
   todayISO,
 } from "@/lib/booking/engine";
@@ -123,7 +124,9 @@ function AdminOverview() {
     (r) => ACTIVE.includes(r.status) && r.checkOut === today,
   );
   const upcoming = bk.reservations.filter((r) => ACTIVE.includes(r.status) && r.checkIn > today);
-  const pending = bk.reservations.filter((r) => r.status === "pending");
+  const pending = bk.reservations.filter(
+    (r) => !r.archivedAt && isPendingReservationStatus(r.status),
+  );
   const hidden = bk.categories.filter(
     (c) => c.active && bookingVisibilityIssues(bk, c.id).length > 0,
   );
@@ -136,7 +139,8 @@ function AdminOverview() {
     },
   });
   const newMessages = newMessagesQuery.data ?? 0;
-  const recent = [...bk.reservations]
+  const recent = bk.reservations
+    .filter((r) => !r.archivedAt)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
   const catName = (id: string) => {
