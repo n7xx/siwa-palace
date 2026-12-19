@@ -9,6 +9,7 @@ import {
   canonicalHostRedirect,
   crawlerResponse,
   isSoft404Path,
+  isStagingOnlyPath,
 } from "./lib/security-headers.server";
 import { stagingAccessResponse } from "./lib/staging-access.server";
 
@@ -72,6 +73,19 @@ export default {
       if (isSoft404Path(request)) {
         return applySecurityHeaders(
           new Response(renderErrorPage(404), {
+            status: 404,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+          request,
+        );
+      }
+      // The staging dashboard sign-in page exists only in staging; in
+      // production (and every other environment) it is a plain 404, so
+      // guests never reach an internal sign-in surface. In staging the
+      // private staging gate below protects it.
+      if (isStagingOnlyPath(request)) {
+        return applySecurityHeaders(
+          new Response(request.method === "HEAD" ? null : renderErrorPage(404), {
             status: 404,
             headers: { "content-type": "text/html; charset=utf-8" },
           }),
