@@ -132,10 +132,13 @@ before(async () => {
     "0025_gallery_categories.sql",
     "0026_team_credentials.sql",
     "0027_room_discounts_closures.sql",
+    "0028_reservation_archive.sql",
+    "0029_viewer_role.sql",
+    "0030_rate_plan_archive.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 27);
+  assert.equal(second.alreadyApplied.length, 30);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -369,7 +372,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 27);
+  assert.equal(r.json.migrationsApplied, 30);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1179,14 +1182,18 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(del.status, 200, "Google grant deletes another admin without a password");
 
-  // Team profiles: staff can view the directory and edit only themselves;
-  // admins can edit every staff/admin profile. Guests are not team profiles.
+  // Team profiles: the directory is admin-only (Users is hidden from
+  // staff); staff can still edit only themselves through the profile
+  // endpoint, and admins can edit every team profile.
   await built.pool.query(
     `INSERT INTO user_roles (user_id, role) VALUES ($1, 'staff') ON CONFLICT DO NOTHING`,
     [staffRow.rows[0].id],
   );
   staffCookie = await signin("staff@siwa.test");
   r = await req("GET", "/api/admin/team-profiles", { cookie: staffCookie, origin: null });
+  assert.equal(r.status, 403, "staff cannot open the Users directory");
+  assert.equal(r.json.error, "admin_required");
+  r = await req("GET", "/api/admin/team-profiles", { cookie: adminCookie, origin: null });
   assert.equal(r.status, 200);
   assert.ok(r.json.items.some((item) => item.id === adminId));
   assert.ok(r.json.items.some((item) => item.id === staffRow.rows[0].id));
@@ -1431,7 +1438,6 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     ["GET", "/api/admin/reservations"],
     ["GET", "/api/admin/contact-messages"],
     ["GET", "/api/admin/payments"],
-    ["GET", "/api/admin/team-profiles"],
     ["GET", "/api/admin/room-categories"],
     ["GET", "/api/admin/physical-rooms"],
     ["GET", "/api/admin/rate-plans"],
@@ -1443,6 +1449,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   }
   for (const [method, url, body] of [
     ["GET", "/api/admin/users", undefined],
+    ["GET", "/api/admin/team-profiles", undefined],
     ["GET", "/api/admin/invitations", undefined],
     ["GET", "/api/admin/audit-events", undefined],
     ["GET", "/api/admin/ops/status", undefined],
@@ -1495,6 +1502,91 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 400);
   assert.equal(r.json.error, "assignee_not_staff");
+
+  // Viewer role: operational reads yes, every write refused with the
+  // specific viewer_read_only code, administration admin_required.
+  const viewerPassword = "Synthetic-Viewer-123!";
+  r = await createTeamUser({
+    name: "Viewer User",
+    role: "viewer",
+    username: "viewer.user",
+    password: viewerPassword,
+    mustChangePassword: false,
+  });
+  assert.equal(r.status, 201, `create viewer: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.user.role, "viewer");
+  const viewerId = r.json.user.id;
+  r = await req("POST", "/api/auth/team/sign-in", {
+    body: { identifier: "viewer.user", password: viewerPassword },
+  });
+  assert.equal(r.status, 200);
+  const viewerCookie = r.cookies;
+  r = await req("GET", "/api/me", { cookie: viewerCookie, origin: null });
+  assert.deepEqual(r.json.roles, ["viewer"]);
+  for (const url of [
+    "/api/admin/dashboard",
+    "/api/admin/reservations",
+    "/api/admin/contact-messages",
+    "/api/admin/payments",
+    "/api/admin/room-categories",
+    "/api/admin/physical-rooms",
+    "/api/admin/rate-plans",
+    "/api/admin/inventory-blocks",
+    "/api/admin/exchange-rates",
+    "/api/admin/support-chat/conversations",
+    "/api/admin/support-chat/unread-count",
+  ]) {
+    r = await req("GET", url, { cookie: viewerCookie, origin: null });
+    assert.equal(r.status, 200, `viewer may GET ${url}`);
+  }
+  for (const [method, url, body] of [
+    ["POST", "/api/admin/reservations", {}],
+    ["PATCH", "/api/admin/reservations/nonexistent/status", { status: "confirmed" }],
+    ["POST", "/api/admin/reservations/nonexistent/collect-balance", {}],
+    ["POST", "/api/admin/inventory-blocks", {}],
+    ["DELETE", "/api/admin/inventory-blocks/nonexistent", undefined],
+    ["PATCH", "/api/admin/contact-messages/nonexistent/status", { status: "read" }],
+    ["DELETE", "/api/admin/contact-messages/nonexistent", undefined],
+    ["POST", "/api/admin/support-chat/conversations/nonexistent/messages", { body: "hi" }],
+    ["POST", "/api/admin/support-chat/conversations/nonexistent/read", {}],
+    ["POST", "/api/admin/translate", { text: "hi", source: "en", targets: ["ar"] }],
+    ["PATCH", `/api/admin/users/${viewerId}/profile`, { phone: "+201333333333" }],
+  ] as const) {
+    r = await req(method, url, {
+      cookie: viewerCookie,
+      ...(body === undefined ? {} : { body }),
+    });
+    assert.equal(r.status, 403, `viewer may not ${method} ${url}`);
+    assert.equal(r.json.error, "viewer_read_only", `viewer ${method} ${url} is specific`);
+  }
+  for (const url of [
+    "/api/admin/users",
+    "/api/admin/team-profiles",
+    "/api/admin/invitations",
+    "/api/admin/audit-events",
+    "/api/admin/booking-settings",
+    "/api/admin/tab-receipts",
+  ]) {
+    r = await req("GET", url, { cookie: viewerCookie, origin: null });
+    assert.equal(r.status, 403, `viewer may not GET ${url}`);
+    assert.equal(r.json.error, "admin_required", `viewer GET ${url} is specific`);
+  }
+  // Inviting a viewer works, and revoking the viewer role works.
+  r = await req("POST", "/api/admin/invitations", {
+    cookie: adminCookie,
+    body: { email: "viewer-invite@siwa.test", role: "viewer" },
+  });
+  assert.equal(r.status, 201, `invite viewer: ${JSON.stringify(r.json)}`);
+  assert.equal(r.json.role, "viewer");
+  r = await req("POST", "/api/admin/roles/revoke", {
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": await adminGrant() },
+    body: { userId: viewerId, role: "viewer" },
+  });
+  assert.equal(r.status, 200, "admin can revoke the viewer role");
+  r = await req("GET", "/api/admin/reservations", { cookie: viewerCookie, origin: null });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "dashboard_access_required");
 
   // Email admin account: dashboard immediately, mailbox NOT verified.
   const emailAdminPassword = "Synthetic-Email-Admin-123!";
@@ -1603,7 +1695,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   await built.pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [deskId]);
   r = await req("GET", "/api/admin/reservations", { cookie: deskCookie, origin: null });
   assert.equal(r.status, 403);
-  assert.equal(r.json.error, "staff_required");
+  assert.equal(r.json.error, "dashboard_access_required");
   const teamAudit = await built.pool.query(
     `SELECT action FROM audit_events WHERE action IN
        ('team_user.created', 'team_user.password_reset', 'auth.team_login', 'auth.password_changed')`,

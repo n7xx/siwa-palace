@@ -13,8 +13,21 @@ export function useBc(): (key: string) => string {
   return (key: string) => bookingCopy(lang, key);
 }
 
-/** Format USD minor units. The legacy currency argument is ignored so no other operational currency can leak into the UI. */
+/**
+ * Format USD minor units. The legacy currency argument is ignored so no
+ * other operational currency can leak into the UI: prices and payments
+ * are USD only, never EGP. Arabic gets one stable form
+ * ("2.28 دولار أمريكي") instead of the bidi-marked "2.28 US$" that
+ * Intl produces and that renders scrambled inside RTL text.
+ */
 export function formatMinor(minor: number, lang: SiteLang, _currency = "USD"): string {
+  if (lang === "ar") {
+    const amount = new Intl.NumberFormat(intlLocale(lang), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(minor / 100);
+    return `${amount} دولار أمريكي`;
+  }
   return new Intl.NumberFormat(intlLocale(lang), {
     style: "currency",
     currency: "USD",
@@ -23,17 +36,26 @@ export function formatMinor(minor: number, lang: SiteLang, _currency = "USD"): s
   }).format(minor / 100);
 }
 
-/** Count label with CLDR plural form for nights/guests in the dashboard. */
+/** Count label with CLDR plural form (1 night / 2 nights, ليلة / ليلتان / 3 ليالٍ). */
 export function bookingCount(
   lang: SiteLang,
   count: number,
-  key: "bk.results.nights" | "bk.search.guests",
+  key:
+    | "bk.results.nights"
+    | "bk.search.guests"
+    | "bk.search.rooms"
+    | "bk.search.adults"
+    | "bk.search.children",
 ): string {
   return formatCount(lang, count, {
     one: bookingCopy(lang, `${key}.one`),
     two: bookingCopy(lang, `${key}.two`),
     few: bookingCopy(lang, `${key}.few`),
     many: bookingCopy(lang, `${key}.many`),
-    other: bookingCopy(lang, key),
+    // The base key is a field label ("Rooms"), not a counted noun, so the
+    // CLDR "other" category (English plurals) uses the many form, and
+    // Arabic zero ("0 أطفال") uses the few form.
+    other: bookingCopy(lang, `${key}.many`),
+    zero: bookingCopy(lang, `${key}.few`),
   });
 }

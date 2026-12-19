@@ -71,6 +71,7 @@ export const interfaceData = {
   "Server resting note":
     "Bitte versuchen Sie es gleich erneut oder kehren Sie zur Startseite zurück.",
   "Explore rooms": "Zimmer ansehen",
+  "Opening your account": "Ihr Konto wird geöffnet…",
   "Missing translation": "Übersetzung nicht verfügbar",
   "Wi-Fi": "WLAN",
   Fan: "Ventilator",
@@ -78,6 +79,23 @@ export const interfaceData = {
   "Private bathroom": "Eigenes Bad",
   Terrace: "Terrasse",
   "1 single bed": "1 Einzelbett",
+  "1 double bed": "1 Doppelbett",
+  "Double bed": "Doppelbett",
+  "King bed": "Kingsize-Bett",
+  "1 king bed": "1 Kingsize-Bett",
+  "Queen bed": "Queensize-Bett",
+  "1 queen bed": "1 Queensize-Bett",
+  "Single bed": "Einzelbett",
+  "2 single beds": "2 Einzelbetten",
+  "Twin beds": "Einzelbetten",
+  "3 single beds": "3 Einzelbetten",
+  "Bunk bed": "Etagenbett",
+  "Sofa bed": "Schlafsofa",
+  Photo: "Foto",
+  "Pexels License": "Pexels-Lizenz",
+  "public domain": "gemeinfrei",
+  via: "über",
+  "Resized and converted to WebP.": "Verkleinert und in WebP umgewandelt.",
   "2 twin beds": "2 Einzelbetten",
   "3 beds": "3 Betten",
   "Sample · routine maintenance": "Beispiel · Routinewartung",
@@ -143,6 +161,26 @@ export const siteData = {
   "room.photoNote":
     "Zimmerfotos werden noch vom Eigentümer hochgeladen. Bis dahin werden Platzhalterbilder gezeigt, die die Zimmer nicht darstellen.",
   "room.photoBadge": "Platzhalter · Eigentümerfotos folgen",
+  "room.refAlt1":
+    "Vorübergehendes Illustrationsfoto: ein Doppelbett mit warmem Licht am Bett, nicht Siwa Palace",
+  "room.refAlt2":
+    "Vorübergehendes Illustrationsfoto: ein Bett und eine warme Nachttischlampe, nicht Siwa Palace",
+  "room.refAlt3":
+    "Vorübergehendes Illustrationsfoto: ein Hotelzimmer mit zwei Einzelbetten, nicht Siwa Palace",
+  "room.refAlt4":
+    "Vorübergehendes Illustrationsfoto: ein Doppelzimmer im Morgenlicht, nicht Siwa Palace",
+  "room.refAlt5":
+    "Vorübergehendes Illustrationsfoto: ein mit Textilien ausgekleidetes Wüstencamp-Schlafzimmer, nicht Siwa Palace",
+  "room.refAlt6":
+    "Vorübergehendes Illustrationsfoto: ein Holzzimmer mit Himmelbett, nicht Siwa Palace",
+  "room.refAlt7":
+    "Vorübergehendes Illustrationsfoto: ein warm beleuchtetes Doppelschlafzimmer, nicht Siwa Palace",
+  "room.refAlt8":
+    "Vorübergehendes Illustrationsfoto: ein geräumiges Holzzimmer mit zwei Einzelbetten, nicht Siwa Palace",
+  "room.refAlt9":
+    "Vorübergehendes Illustrationsfoto: ein Sitzbereich in einem Wüstencamp-Schlafzimmer, nicht Siwa Palace",
+  "room.refAlt10":
+    "Vorübergehendes Illustrationsfoto: zwei Einzelbetten unter einer geflochtenen Lampe, nicht Siwa Palace",
   "room.photos": "Zimmergalerie",
   "room.viewPhotos": "Fotos und Details ansehen",
   "room.enlarge": "Foto vergrößern",
@@ -182,7 +220,7 @@ export const siteData = {
   "dest.safetyBody":
     "Zugang und Transport prüfen. Für die Wüste einen lokalen Guide nutzen, Wasser und Sonnenschutz mitnehmen und Ruinen sowie Bräuche respektieren.",
   "nav.home": "Start",
-  "nav.stay": "Aufenthalt",
+  "nav.stay": "Zimmer",
   "nav.destination": "Oase Siwa",
   "nav.gallery": "Galerie",
   "nav.about": "Über uns",
@@ -215,11 +253,11 @@ export const siteData = {
   "home.pillar2Body": "Hunderte Quellen speisen die Dattel- und Olivenhaine.",
   "home.pillar3": "Am Rand des Sandmeers",
   "home.pillar3Body": "Goldene Dünen beginnen direkt hinter den Gärten.",
-  "home.stayEyebrow": "Unterkunft",
+  "home.stayEyebrow": "Zimmer",
   "home.stayTitle": "Bei uns wohnen",
   "home.stayBody":
     "Wählen Sie Daten und Gäste, um aktuell buchbare Zimmer und Preise zu sehen, senden Sie dann eine Reservierung und verfolgen Sie ihren Status.",
-  "home.stayCta": "Unterkunft ansehen",
+  "home.stayCta": "Zimmer ansehen",
   "home.storyEyebrow": "Aus dem Land gebaut",
   "home.storyTitle": "Die Kunst des Kershef",
   "home.storyBody":
@@ -263,10 +301,10 @@ export const siteData = {
   "prac.pack": "Was mitnehmen",
   "prac.packBody":
     "Sonnenschutz, bequeme Schuhe, Badesachen für Quellen und Salzseen sowie Bargeld — Kartenzahlung ist begrenzt.",
-  "stay.title": "Unterkunft",
+  "stay.title": "Zimmer",
   "stay.lead":
     "Zimmer, Preise und Verfügbarkeit unten sind die aktuell im Buchungssystem veröffentlichten Optionen. Ihre Reservierungsdetails zeigen die geltenden Bedingungen.",
-  "stay.roomsTitle": "Unsere Zimmer",
+  "stay.roomsTitle": "Zimmer",
   "stay.howTitle": "So funktioniert die Buchung",
   "stay.how1": "Wählen Sie Daten, Gästezahl und Zimmerwunsch.",
   "stay.how2":
@@ -281,7 +319,7 @@ export const siteData = {
   "stay.details": "Zimmer ansehen",
   "stay.amenities": "Im Zimmer",
   "stay.notFound": "Dieses Zimmer ist nicht mehr gelistet.",
-  "stay.back": "Zurück zur Unterkunft",
+  "stay.back": "Zurück zu den Zimmern",
   "req.title": "Aufenthalt anfragen",
   "req.lead":
     "Füllen Sie das Formular aus. Die Anfrage wird nicht automatisch gesendet — Sie senden sie selbst, die Lodge bestätigt Verfügbarkeit und Preise.",
@@ -372,6 +410,7 @@ export const siteData = {
   "faq.more": "Mehr von der Lodge",
   "footer.tagline": "Ecolodges in der Oase Siwa, Ägypten.",
   "footer.imagery": "Mit „Oase Siwa“ markierte Bilder illustrieren das Ziel, nicht die Unterkunft.",
+  "footer.imageSources": "Bildquellen",
   "footer.explore": "Entdecken",
   "footer.follow": "Folgen",
   "footer.owner": "Eigentümerbereich",
@@ -594,6 +633,7 @@ export const dashboardData = {
   role: "Rolle",
   admin: "Administrator",
   staff: "Mitarbeiter",
+  viewer: "Betrachter",
   guest: "Gast",
   revoke: "Rolle entfernen",
   deleteUser: "Benutzer löschen",
@@ -623,6 +663,8 @@ export const dashboardData = {
     "Vollständiges Dashboard, Benutzer, Rollen, Inhalte, Preise, Zahlungen und Einstellungen",
   staffPermissions:
     "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil",
+  viewerPermissions:
+    "Nur Lesen: Reservierungen, Anzahlungen, Bestand, Zahlungen, Nachrichten und Support",
   saveProfile: "Profil speichern",
   profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",
@@ -641,6 +683,12 @@ export const dashboardData = {
   accessHint:
     "Bitten Sie einen Administrator, Ihre E-Mail einzuladen, und melden Sie sich erneut an.",
   adminOnly: "Nur Administratoren können diesen Bereich ändern.",
+  forbiddenTitle: "Sie haben keinen Zugriff auf diese Seite",
+  forbiddenHint:
+    "{page} ist nur für Administratoren. Ihre Rolle ist {role}; hier wurde nichts geändert. Gehen Sie zurück zur Übersicht oder bitten Sie einen Administrator um Zugriff.",
+  readOnlyBanner:
+    "Nur-Lese-Zugriff: Sie können dieses Dashboard ansehen, aber Ihre Betrachter-Rolle kann nichts ändern. Bitten Sie einen Administrator um Mitarbeiterzugriff, wenn Sie Änderungen brauchen.",
+  backToOverview: "Zurück zur Übersicht",
   loadError: "Hoteldaten konnten nicht geladen werden. Bitte erneut versuchen.",
   upload: "Foto hochladen",
   uploading: "Wird hochgeladen…",
@@ -719,6 +767,16 @@ export const dashboardData = {
     "die maximale Nächtezahl ist kleiner als die minimale. Machen Sie das Maximum gleich oder größer als das Minimum.",
   saveErrorPermission:
     "Ihr Konto darf diese Änderung nicht vornehmen. Bitten Sie einen Admin, Ihre Rolle zu prüfen.",
+  saveErrorViewerReadOnly:
+    "Ihre Betrachter-Rolle ist nur zum Lesen; diese Änderung wurde nicht gespeichert. Bitten Sie einen Administrator, sie vorzunehmen oder Ihnen Mitarbeiterzugriff zu geben.",
+  saveErrorDashboardAccessRequired:
+    "Ihr Konto hat keine Dashboard-Rolle; diese Daten können nicht geöffnet werden. Bitten Sie einen Administrator um eine Einladung als Betrachter, Mitarbeiter oder Administrator.",
+  saveErrorProfileEditForbidden:
+    "Sie können nur Ihr eigenes Teamprofil bearbeiten. Bitten Sie einen Administrator, eine andere Person zu bearbeiten.",
+  saveErrorCustomerRoomLocked:
+    "Das bei der Buchung zugewiesene Zimmer kann weder von Mitarbeitern noch von Administratoren geändert werden. Erstellen Sie eine neue Buchung, wenn das Zimmer wechseln muss.",
+  saveErrorCustomerDataAdminOnly:
+    "Vom Gast angegebene Buchungsdaten kann nur ein Administrator korrigieren. Bitten Sie einen Administrator um diese Korrektur.",
   saveErrorRateLimited:
     "zu viele Speicherungsversuche in kurzer Zeit. Warten Sie einige Minuten und drücken Sie dann einmal Speichern.",
   saveErrorPayloadTooLarge:
@@ -804,6 +862,13 @@ export const dashboardData = {
   saveErrorMediaSize: "diese Datei ist größer als 10 MB. Wählen Sie eine kleinere Datei.",
   saveErrorMediaType:
     "dieser Dateityp wird nicht unterstützt. Wählen Sie JPG, PNG, WebP, AVIF, MP4 oder WebM.",
+  uploadHint: "Bilder: JPG, PNG, WebP oder AVIF bis 10 MB. Videos: MP4 oder WebM bis 50 MB.",
+  uploadAvatarHint: "Bild: JPG, PNG, WebP oder AVIF bis 10 MB.",
+  saveErrorFileTooLarge:
+    "diese Datei ist zu groß. Bilder dürfen bis 10 MB und Videos bis 50 MB groß sein. Wählen Sie eine kleinere Datei.",
+  saveErrorMediaMismatch:
+    "der Inhalt dieser Datei entspricht nicht ihrem Typ. Exportieren Sie sie erneut als JPG, PNG, WebP, AVIF, MP4 oder WebM und laden Sie die neue Datei hoch.",
+  saveErrorMediaEmpty: "diese Datei ist leer. Wählen Sie eine Datei mit einem Bild oder Video.",
   saveFieldName: "Name",
   saveFieldDescription: "Beschreibung",
   saveFieldMaxOccupancy: "Maximale Belegung",
@@ -1003,6 +1068,42 @@ export const dashboardData = {
     "eine andere Galeriekategorie verwendet diesen Namen bereits. Wählen Sie einen anderen Namen.",
   saveErrorGalleryCategorySlugImmutable:
     "der Slug einer Galeriekategorie kann nach dem Erstellen nicht geändert werden. Erstellen Sie stattdessen eine neue Kategorie.",
+  unnamedRoom: "Zimmer ohne Namen",
+  translationMissing: "Fehlt",
+  translationMissingHint: "Übersetzung fehlt. Zum Bearbeiten auswählen.",
+  showAllLanguages: "Alle Sprachen anzeigen",
+  hideExtraLanguages: "Zusätzliche Sprachen ausblenden",
+  archiveRatePlan: "Preisplan archivieren",
+  restoreRatePlan: "Preisplan wiederherstellen",
+  archivedRatePlans: "Archivierte Preispläne",
+  ratePlanArchived:
+    "Preisplan archiviert. Er ist für Buchungen ausgeblendet und kann wiederhergestellt werden.",
+  ratePlanRestored: "Preisplan wiederhergestellt.",
+  archiveRatePlanConfirm:
+    "„{name}“ archivieren? Er verschwindet von der Buchungsseite und dieser Liste. Nichts wird gelöscht; Sie können ihn unter Archivierte Preispläne wiederherstellen.",
+  deactivateRatePlanConfirm:
+    "„{name}“ deaktivieren? {rooms} Zimmer dieser Zimmerkategorie sind zu diesem Preis nicht mehr buchbar, bis Sie ihn wieder aktivieren.",
+  deactivateRatePlanLastConfirm:
+    "„{name}“ deaktivieren? Es ist der einzige aktive Preisplan dieser Zimmerkategorie, daher verschwinden {rooms} Zimmer von der Buchungsseite, bis Sie ihn wieder aktivieren.",
+  ratePlanDeactivated: "Preisplan deaktiviert.",
+  ratePlanActivated: "Preisplan aktiviert.",
+  undo: "Rückgängig",
+  depositExample: "Beispiel: {percent}% von {price} = {amount} vor der Ankunft fällig.",
+  depositSingleSourceHint:
+    "Der Anzahlungsprozentsatz wird pro Zimmerkategorie unter Preise & Richtlinien (Zimmeranzahlung) festgelegt. Nur dieser Wert gilt für Buchungen.",
+  depositSetInRoomDeposit:
+    "Legen Sie den Anzahlungsprozentsatz oben im Abschnitt Zimmeranzahlung fest. Der Plan verwendet denselben Wert.",
+  rateTooHighConfirm:
+    "Dieser Nachtpreis ({price}) ist mehr als zehnmal so hoch wie der Durchschnitt Ihrer anderen Preispläne ({average}). Trotzdem speichern?",
+  saveErrorRateTooHigh: "der Nachtpreis darf höchstens 100.000 USD betragen.",
+  saveErrorMinNights:
+    "der Mindestaufenthalt muss mindestens 1 Nacht und höchstens 60 Nächte betragen.",
+  saveErrorMaxNights:
+    "der Höchstaufenthalt muss zwischen 1 und 60 Nächten liegen und mindestens dem Mindestaufenthalt entsprechen.",
+  categorySavedRefresh:
+    "Gespeichert. Die Liste musste aktualisiert werden und wurde für Sie neu geladen.",
+  savedCheckList:
+    "Dies wurde möglicherweise bereits gespeichert. Die Liste wurde aktualisiert; prüfen Sie sie, bevor Sie erneut speichern.",
 };
 
 export const guestData = {
@@ -1023,7 +1124,7 @@ export const guestData = {
   currentPassword: "Aktuelles Passwort",
   changePasswordTitle: "Eigenes Passwort wählen",
   changePasswordHint:
-    "Dieses Konto wurde mit einem temporären Passwort erstellt. Legen Sie Ihr eigenes fest, um fortzufahren.",
+    "Ein Admin hat dieses Konto mit einem temporären Passwort für Ihre erste Anmeldung erstellt. Geben Sie dieses temporäre Passwort ein, wählen Sie Ihr eigenes neues Passwort, und das temporäre funktioniert danach nicht mehr.",
   showPassword: "Passwort anzeigen",
   hidePassword: "Passwort verbergen",
   forgot: "Passwort vergessen?",
@@ -1034,7 +1135,7 @@ export const guestData = {
   confirmNote: "Bestätigen Sie Ihre E-Mail über den Link, um Ihr Konto zu erstellen.",
   resend: "Bestätigung erneut senden",
   back: "Zurück zur Anmeldung",
-  guest: "Als Gast fortfahren",
+  temporaryPassword: "Temporäres Passwort, das Sie erhalten haben",
   busy: "Bitte warten…",
   invalid: "Prüfen Sie E-Mail, Name und Passwort.",
   wrong: "E-Mail oder Passwort falsch, oder E-Mail noch nicht bestätigt.",
@@ -1072,7 +1173,7 @@ export const guestData = {
   noCountries: "Keine Länder gefunden.",
   chooseCountry: "Land auswählen",
   backendPending:
-    "Gästekonten warten auf die Backend-Anbindung und sind noch nicht verfügbar. Sie können weiterhin als Gast stöbern und buchen.",
+    "Konten sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut oder kontaktieren Sie das Hotel für eine Buchung.",
 };
 
 export const opsData = {
@@ -1130,6 +1231,18 @@ export const opsData = {
   preview: "Preis & Verfügbarkeit prüfen",
   create: "Buchung anlegen",
   created: "Buchung angelegt",
+  viewReservation: "Buchung ansehen",
+  createAnother: "Weitere Buchung anlegen",
+  done: "Fertig",
+  archiveReservation: "Buchung archivieren",
+  archiveReservationHint:
+    "Archivieren blendet diese abgeschlossene Buchung aus den Arbeitslisten aus und behält sie unter Archiviert. Nichts wird gelöscht. Nur Buchungen ohne Zahlungsdatensätze können archiviert werden.",
+  archiveReservationConfirm:
+    "Diese Buchung archivieren? Sie wird nach Archiviert verschoben und nicht gelöscht.",
+  reservationArchived: "Buchung archiviert",
+  archivedReservations: "Archiviert",
+  archiveBlockedPayments:
+    "Diese Buchung hat Zahlungsdatensätze und kann nicht archiviert werden. Sie bleibt für die Geldspur in den Listen.",
   total: "Gesamt",
   changeDates: "Daten ändern",
   oldTotal: "Bisheriger Betrag",
@@ -1329,6 +1442,7 @@ export const reservationData = {
   confirmCancel: "Diese Buchung stornieren? Nicht umkehrbar.",
   invalid: "Bitte prüfen Sie die Angaben.",
   rate_limited: "Zu viele Versuche. Bitte warten Sie einige Minuten.",
+  captchaLabel: "Sicherheitsprüfung (Cloudflare Turnstile)",
   captcha: "Bitte schließen Sie die Sicherheitsprüfung ab.",
   captcha_unavailable:
     "Online-Anfragen sind vorübergehend nicht verfügbar. Bitte kontaktieren Sie das Hotel telefonisch oder per E-Mail.",
@@ -1344,7 +1458,7 @@ export const reservationData = {
 export const listingData = {
   name: "Siwa Palace Lodge",
   overview: "Das Hotel",
-  rooms: "Zimmer und Betten",
+  rooms: "Zimmer",
   facilities: "Ausstattung",
   policies: "Hausregeln",
   photos: "Hotelfotos",

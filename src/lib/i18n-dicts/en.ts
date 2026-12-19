@@ -162,6 +162,9 @@ export const dict: Record<string, string> = {
   "admin.taxPercent": "Tax / fee % (0 = not configured)",
   "admin.depositPercent": "Deposit % (0 = not configured)",
   "admin.contactDetails": "Contact details",
+  "admin.contactMissingTitle": "Contact details are incomplete",
+  "admin.contactMissingBody":
+    "The footer and contact page only show contact details entered here. Fill in the missing owner details below; nothing is published until you save real values.",
   "admin.checkInTime": "Check-in time",
   "admin.checkOutTime": "Check-out time",
   "admin.cancellationPolicy": "Cancellation policy",

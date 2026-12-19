@@ -2,7 +2,7 @@
 export const listingData = {
   name: "Siwa Palace Lodge",
   overview: "The hotel",
-  rooms: "Rooms & beds",
+  rooms: "Rooms",
   facilities: "Facilities",
   policies: "House rules",
   photos: "Hotel photographs",

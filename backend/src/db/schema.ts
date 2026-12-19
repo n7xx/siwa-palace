@@ -89,7 +89,7 @@ export const userRoles = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check("user_roles_role_check", sql`${t.role} in ('admin', 'staff')`),
+    check("user_roles_role_check", sql`${t.role} in ('admin', 'staff', 'viewer')`),
   ],
 );
 
@@ -213,6 +213,7 @@ export const ratePlans = pgTable("rate_plans", {
   maxNights: integer("max_nights").notNull().default(60),
   seasonalRates: jsonb("seasonal_rates").notNull().default([]),
   active: boolean("active").notNull().default(true),
+  archived: boolean("archived").notNull().default(false),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
@@ -251,6 +252,8 @@ export const reservations = pgTable("reservations", {
   sourceChannel: text("source_channel").notNull().default("website"),
   externalReference: text("external_reference"),
   commissionMinor: bigint("commission_minor", { mode: "number" }).notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by").references(() => user.id, { onDelete: "set null" }),
   clientRequestId: uuid("client_request_id").unique(),
   requestFingerprint: text("request_fingerprint"),
   createdAt: ts("created_at"),

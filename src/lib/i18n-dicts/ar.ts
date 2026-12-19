@@ -159,6 +159,9 @@ export const dict: Record<string, string> = {
   "admin.taxPercent": "نسبة الضريبة / الرسوم (0 = غير معدّة)",
   "admin.depositPercent": "نسبة العربون (0 = غير معدّة)",
   "admin.contactDetails": "بيانات الاتصال",
+  "admin.contactMissingTitle": "بيانات التواصل ناقصة",
+  "admin.contactMissingBody":
+    "الفوتر وصفحة التواصل بيظهروا بس البيانات اللي بتتكتب هنا. كمّل بيانات المالك الناقصة تحت، ومفيش حاجة هتتنشر غير لما تحفظ قيم حقيقية.",
   "admin.checkInTime": "وقت تسجيل الوصول",
   "admin.checkOutTime": "وقت تسجيل المغادرة",
   "admin.cancellationPolicy": "سياسة الإلغاء",

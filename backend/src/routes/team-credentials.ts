@@ -106,7 +106,7 @@ export function teamPasswordIssue(
 const createTeamUserSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    role: z.enum(["staff", "admin"]),
+    role: z.enum(["viewer", "staff", "admin"]),
     username: z.string().trim().min(3).max(32).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
     password: z.string().min(1).max(256),
@@ -146,7 +146,7 @@ const resetPasswordSchema = z
 
 export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteContext): void {
   /**
-   * Create a staff/admin account directly. Admin-only, reauth-gated
+   * Create a viewer/staff/admin account directly. Admin-only, reauth-gated
    * (creating an admin is a persistence primitive, like deleting one),
    * rate-limited, and atomic: user, Better Auth credential account
    * (scrypt hash via hashPassword), team credential, profile, role and

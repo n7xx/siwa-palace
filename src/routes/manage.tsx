@@ -1,7 +1,7 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
@@ -18,6 +18,7 @@ import {
   CalendarDays,
   Hash,
   Mail,
+  Phone,
   Search,
   Printer,
   X,
@@ -26,13 +27,19 @@ import {
 } from "lucide-react";
 import { useCopy } from "@/lib/site-copy";
 import { independentApiEnabled } from "@/lib/api/config";
-import { apiCancelReservation, apiLookupReservation } from "@/lib/api/contracts";
+import {
+  apiCancelReservation,
+  apiLookupReservation,
+  type GuestLookupProof,
+} from "@/lib/api/contracts";
 import { mapApiGuestView } from "@/lib/api/mappers";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/manage")({
-  validateSearch: (s: Record<string, unknown>): { ref?: string } =>
-    typeof s["ref"] === "string" ? { ref: s["ref"] } : {},
+  validateSearch: (s: Record<string, unknown>): { ref?: string; t?: string } => ({
+    ...(typeof s["ref"] === "string" ? { ref: s["ref"] } : {}),
+    ...(typeof s["t"] === "string" ? { t: s["t"] } : {}),
+  }),
   head: () => ({
     meta: [
       ...brandImageMetadata(),
@@ -41,7 +48,7 @@ export const Route = createFileRoute("/manage")({
       {
         name: "description",
         content:
-          "Find, review or cancel your Siwa Palace reservation with your reference and email.",
+          "Find, review or cancel your Siwa Palace reservation with your reference and email, the last 4 digits of your booking phone, or the signed link in your confirmation email.",
       },
       { property: "og:title", content: "Manage your booking — Siwa Palace" },
       {
@@ -65,25 +72,27 @@ function ManagePage() {
   const { refresh } = useBooking();
   const search = Route.useSearch();
   const [ref, setRef] = useState(search.ref ?? "");
+  const [method, setMethod] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
+  const [phoneLast4, setPhoneLast4] = useState("");
   const [view, setView] = useState<GuestBookingView | null>(null);
+  // The proof that opened the current view; cancellation reuses it instead
+  // of trusting contact details echoed back in the view.
+  const [proof, setProof] = useState<GuestLookupProof | null>(null);
   const [error, setError] = useState("");
   const [lookupFailed, setLookupFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const signedLinkTried = useRef(false);
 
-  const lookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
+  const runLookup = async (reference: string, presented: GuestLookupProof) => {
     setBusy(true);
     setError("");
     setLookupFailed(false);
     setNotice("");
     try {
-      const reference = ref.trim().toUpperCase();
-      const address = email.trim().toLowerCase();
       const result = independentApiEnabled()
-        ? await apiLookupReservation(reference, address).then(
+        ? await apiLookupReservation(reference, presented).then(
             async (view) => ({ ok: true as const, value: await mapApiGuestView(view) }),
             (error: unknown) => ({
               ok: false as const,
@@ -96,15 +105,20 @@ function ManagePage() {
         : { ok: false as const, error: "not_found" as const };
       if (result.ok) {
         setView(result.value);
-        rememberGuestLookup(result.value.reservation.reference, email);
+        setProof(presented);
+        if ("email" in presented) {
+          rememberGuestLookup(result.value.reservation.reference, presented.email);
+        }
       } else {
         setView(null);
+        setProof(null);
         setLookupFailed(true);
         setError(result.error === "rate_limited" ? rc("rate_limited") : bc("bk.manage.notFound"));
         document.getElementById("m-ref")?.focus();
       }
     } catch {
       setView(null);
+      setProof(null);
       setLookupFailed(true);
       setError(bc("bk.manage.notFound"));
       document.getElementById("m-ref")?.focus();
@@ -113,16 +127,48 @@ function ManagePage() {
     }
   };
 
+  const lookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const reference = ref.trim().toUpperCase();
+    const presented: GuestLookupProof =
+      method === "email"
+        ? { email: email.trim().toLowerCase() }
+        : { phoneLast4: phoneLast4.replace(/\D/g, "") };
+    await runLookup(reference, presented);
+  };
+
+  // Signed link from the confirmation email: open the booking directly,
+  // then strip the token from the address bar so it does not linger in
+  // history, screenshots, or shared URLs. The token only ever travels in
+  // the lookup POST body after this first load.
+  useEffect(() => {
+    if (signedLinkTried.current || !search.ref || !search.t) return;
+    signedLinkTried.current = true;
+    const reference = search.ref.trim().toUpperCase();
+    const token = search.t;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("t");
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* address bar cleanup is best effort */
+    }
+    void runLookup(reference, { token });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.ref, search.t]);
+
   const res = view?.reservation ?? null;
   const payments = view?.payments ?? [];
 
   const cancel = async () => {
-    if (!res || busy || !window.confirm(rc("confirmCancel"))) return;
+    if (!res || !proof || "phoneLast4" in proof || busy || !window.confirm(rc("confirmCancel")))
+      return;
     setBusy(true);
     setError("");
     try {
       const result = independentApiEnabled()
-        ? await apiCancelReservation(res.reference, res.guest.email).then(
+        ? await apiCancelReservation(res.reference, proof).then(
             async (view) => ({ ok: true as const, value: await mapApiGuestView(view) }),
             (error: unknown) => ({
               ok: false as const,
@@ -166,10 +212,15 @@ function ManagePage() {
             <CalendarDays size={24} aria-hidden />
           </span>
           <p className="max-w-md text-lg leading-relaxed">{bc("bk.manage.lookup")}</p>
-          <p className="mt-5 flex max-w-md items-start gap-3 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
-            <Info className="mt-0.5 size-4 shrink-0 text-copper" aria-hidden />
-            {rc("paymentNote")}
-          </p>
+          <details className="mt-5 max-w-md border-t border-border pt-5">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary">
+              <Info className="size-4 shrink-0 text-copper" aria-hidden />
+              {bc("bk.manage.payments")}
+            </summary>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {rc("paymentNote")}
+            </p>
+          </details>
           <Button
             asChild
             variant="link"
@@ -208,32 +259,96 @@ function ManagePage() {
                 />
               </div>
             </div>
-            <div>
-              <label className={label} htmlFor="m-email">
-                {bc("bk.manage.email")}
-              </label>
-              <div className="relative">
-                <Mail
-                  className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
-                  aria-hidden
-                />
-                <input
-                  id="m-email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={254}
-                  required
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setLookupFailed(false);
-                    setError("");
-                  }}
-                  aria-describedby={lookupFailed ? "manage-error" : undefined}
-                  className={field}
-                />
+            <fieldset>
+              <legend className={label}>{bc("bk.manage.method")}</legend>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                {(
+                  [
+                    ["email", bc("bk.manage.methodEmail")],
+                    ["phone", bc("bk.manage.methodPhone")],
+                  ] as const
+                ).map(([value, text]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={method === value}
+                    onClick={() => {
+                      setMethod(value);
+                      setLookupFailed(false);
+                      setError("");
+                    }}
+                    className={`min-h-11 rounded-md border px-3 py-2 text-sm font-medium ${
+                      method === value
+                        ? "border-copper bg-secondary/60 text-foreground"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    {text}
+                  </button>
+                ))}
               </div>
-            </div>
+            </fieldset>
+            {method === "email" ? (
+              <div>
+                <label className={label} htmlFor="m-email">
+                  {bc("bk.manage.email")}
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <input
+                    id="m-email"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setLookupFailed(false);
+                      setError("");
+                    }}
+                    aria-describedby={lookupFailed ? "manage-error" : undefined}
+                    className={field}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className={label} htmlFor="m-phone">
+                  {bc("bk.manage.phoneLast4")}
+                </label>
+                <div className="relative">
+                  <Phone
+                    className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <input
+                    id="m-phone"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    pattern="[0-9]{4}"
+                    maxLength={4}
+                    required
+                    value={phoneLast4}
+                    onChange={(e) => {
+                      setPhoneLast4(e.target.value.replace(/\D/g, "").slice(0, 4));
+                      setLookupFailed(false);
+                      setError("");
+                    }}
+                    aria-describedby={lookupFailed ? "manage-error" : "m-phone-hint"}
+                    className={`${field} font-mono tracking-[0.3em]`}
+                  />
+                </div>
+                <p id="m-phone-hint" className="mt-2 text-xs text-muted-foreground">
+                  {bc("bk.manage.phoneHint")}
+                </p>
+              </div>
+            )}
             <Button
               type="submit"
               disabled={busy}
@@ -332,7 +447,9 @@ function ManagePage() {
                 ) : (
                   res.status !== "cancelled" && (
                     <p className="text-xs text-muted-foreground">
-                      {bc("bk.manage.notCancellable")}
+                      {proof && "phoneLast4" in proof
+                        ? bc("bk.manage.cancelVerify")
+                        : bc("bk.manage.notCancellable")}
                     </p>
                   )
                 )}

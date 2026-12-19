@@ -21,6 +21,7 @@ import {
   apiSetContactMessageStatus,
 } from "@/lib/api/contracts";
 import { showSaveErrorToast } from "@/lib/save-errors";
+import { useStaffRole } from "@/lib/backend/roles";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
   head: () => ({
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/_authenticated/admin/messages")({
 type Status = "new" | "read" | "archived";
 
 function MessagesPage() {
+  const { canWrite } = useStaffRole();
   const o = useOpsCopy();
   const { lang } = useI18n();
   const qc = useQueryClient();
@@ -103,7 +105,7 @@ function MessagesPage() {
     }, "message-delete");
   const expand = (id: string, status: string) => {
     setOpen(open === id ? null : id);
-    if (status === "new") void setStatus(id, "read");
+    if (canWrite && status === "new") void setStatus(id, "read");
   };
 
   return (
@@ -173,39 +175,43 @@ function MessagesPage() {
                       </a>
                     </Button>
                   )}
-                  {m.status !== "archived" ? (
-                    <Button
-                      variant="ghost"
-                      className={btnOutline}
-                      onClick={() => void setStatus(m.id, "archived")}
-                    >
-                      {o("archive")}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      className={btnOutline}
-                      onClick={() => void setStatus(m.id, "read")}
-                    >
-                      {o("restore")}
-                    </Button>
+                  {canWrite && (
+                    <>
+                      {m.status !== "archived" ? (
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          onClick={() => void setStatus(m.id, "archived")}
+                        >
+                          {o("archive")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          onClick={() => void setStatus(m.id, "read")}
+                        >
+                          {o("restore")}
+                        </Button>
+                      )}
+                      {m.status === "read" && (
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          onClick={() => void setStatus(m.id, "new")}
+                        >
+                          {o("msg_new")}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        className={btnDanger}
+                        onClick={() => setConfirmDelete(m.id)}
+                      >
+                        {o("remove")}
+                      </Button>
+                    </>
                   )}
-                  {m.status === "read" && (
-                    <Button
-                      variant="ghost"
-                      className={btnOutline}
-                      onClick={() => void setStatus(m.id, "new")}
-                    >
-                      {o("msg_new")}
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    className={btnDanger}
-                    onClick={() => setConfirmDelete(m.id)}
-                  >
-                    {o("remove")}
-                  </Button>
                 </div>
               </div>
             )}

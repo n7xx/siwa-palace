@@ -17,7 +17,7 @@ export const guestData = {
   currentPassword: "Current password",
   changePasswordTitle: "Choose your own password",
   changePasswordHint:
-    "This account was created with a temporary password. Set your own password to continue to the dashboard.",
+    "An admin created this account with a temporary password for your first sign-in. Enter that temporary password, choose your own new password, and the temporary one will stop working.",
   showPassword: "Show password",
   hidePassword: "Hide password",
   forgot: "Forgot your password?",
@@ -28,7 +28,7 @@ export const guestData = {
   confirmNote: "Confirm your email using the link to finish creating your account.",
   resend: "Resend confirmation",
   back: "Back to sign in",
-  guest: "Continue as a guest",
+  temporaryPassword: "Temporary password you were given",
   busy: "Please wait…",
   invalid: "Check your email, name and password.",
   wrong: "Email or password is incorrect, or your email needs confirmation.",
@@ -66,5 +66,5 @@ export const guestData = {
   noCountries: "No countries found.",
   chooseCountry: "Select a country",
   backendPending:
-    "Guest accounts are awaiting backend integration and are not available yet. You can still browse and book as a guest.",
+    "Accounts are not available right now. Please try again later, or contact the hotel to book.",
 };

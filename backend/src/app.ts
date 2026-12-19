@@ -100,6 +100,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   const emailOutbox = new EmailOutboxDispatcher(pool, outboxMailer, {
     ...(config.email?.from ? { from: config.email.from } : {}),
     siteUrl: config.appOrigin,
+    manageLinkSecret: config.authSecret,
   });
   const turnstile = config.turnstile
     ? createTurnstileVerifier(config.turnstile, {
@@ -266,9 +267,12 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
       // Client errors are expected traffic: warn without a stack, and
       // keep stable machine codes without echoing parser internals.
       req.log.warn({ status, code: (error as { code?: string }).code }, "client error");
+      const isUpload = new URL(req.url, config.appOrigin).pathname === "/api/admin/storage/objects";
       const code =
         status === 413
-          ? "payload_too_large"
+          ? isUpload
+            ? "file_too_large"
+            : "payload_too_large"
           : status === 415
             ? "unsupported_media_type"
             : status === 429

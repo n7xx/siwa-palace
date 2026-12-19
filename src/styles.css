@@ -808,6 +808,17 @@ h3 {
   }
 }
 
+/* Floating support button: clear of the mobile dock and the safe area. */
+.support-floating {
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 767px) {
+  .support-floating {
+    /* 72px dock + its 10px offset + a 14px gap, above the safe area. */
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Mobile app dock: fixed tracks, a lifted booking action, and safe-area clearance. */
 .mobile-bottom-nav {
   position: fixed;

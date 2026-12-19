@@ -171,7 +171,7 @@ describe("Uploads, invitations and payment labels", () => {
     expect(mediaFileProblem({ type: "image/jpeg", size: 10 * 1024 * 1024 + 1 })).toBe("size");
     expect(mediaFileProblem({ type: "application/pdf", size: 10 })).toBe("type");
   });
-  it("invites only admin or staff roles with a normalized email", () => {
+  it("invites only admin, staff or viewer roles with a normalized email", () => {
     expect(inviteSchema.parse({ email: " Owner@Hotel.EG ", role: "admin" }).email).toBe(
       "owner@hotel.eg",
     );

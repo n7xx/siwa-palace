@@ -3,6 +3,7 @@ import test from "node:test";
 import { createProviderAuthMailer } from "../src/auth.js";
 import { EMAIL_BRAND, renderBrandedEmail } from "../src/email-design.js";
 import { DISPATCHABLE_KINDS, MockOutboxMailer, renderOutboxEmail } from "../src/email.js";
+import { verifyManageToken } from "../src/manage-link.js";
 
 const payload = {
   reference: "SP-PREVIEW",
@@ -171,4 +172,26 @@ test("email locale: customer language localizes title labels cta subject", () =>
   );
   assert.ok(ja);
   assert.ok(ja.html.length > 1000);
+});
+
+test("email design: confirmation carries a signed direct manage link, staff mail does not", () => {
+  const secret = "synthetic-manage-link-secret-at-least-32-chars";
+  const rendered = renderOutboxEmail("confirmed", payload, {
+    siteUrl: "https://staging.siwapalace.com",
+    manageLinkSecret: secret,
+  });
+  assert.ok(rendered);
+  const match = /\/manage\?ref=SP-PREVIEW(?:&amp;|&)t=([0-9]+\.[A-Za-z0-9_-]+)/.exec(rendered.html);
+  assert.ok(match, "signed manage link present");
+  const token = match[1] as string;
+  const beforeCheckout = Math.floor(Date.parse("2027-01-18T00:00:00Z") / 1000);
+  assert.equal(verifyManageToken(secret, "SP-PREVIEW", token, beforeCheckout), true);
+  assert.match(rendered.text, /expires 30 days after checkout/);
+  assert.match(rendered.text, /last 4 digits of your booking phone/);
+  const staff = renderOutboxEmail("staff_new_booking", payload, {
+    siteUrl: "https://staging.siwapalace.com",
+    manageLinkSecret: secret,
+  });
+  assert.ok(staff);
+  assert.doesNotMatch(staff.html, /\/manage\?ref=/);
 });

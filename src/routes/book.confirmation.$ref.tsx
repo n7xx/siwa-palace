@@ -57,7 +57,7 @@ function ConfirmationPage() {
     setError("");
     try {
       const result = independentApiEnabled()
-        ? await apiLookupReservation(ref, address).then(
+        ? await apiLookupReservation(ref, { email: address }).then(
             async (view) => ({ ok: true as const, value: await mapApiGuestView(view) }),
             (error: unknown) => ({
               ok: false as const,

@@ -15,6 +15,8 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
+import { TriangleAlert } from "lucide-react";
+import { useDashboardCopy } from "@/lib/dashboard-copy";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -44,7 +46,8 @@ function AdminSettings() {
   const { data, update } = useStore();
   const toast = useToast();
   // Dirty-aware sync: realtime refetches refresh untouched fields only.
-  const [s, setS, , markClean] = useSyncedForm<Settings>(data.settings);
+  const [s, setS, dirty, markClean] = useSyncedForm<Settings>(data.settings);
+  const dc = useDashboardCopy();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -56,9 +59,6 @@ function AdminSettings() {
     const local: Record<string, string> = {};
     if (!Number.isFinite(s.taxPercent) || s.taxPercent < 0 || s.taxPercent > 100) {
       local["taxPercent"] = fieldError("taxPercent");
-    }
-    if (!Number.isFinite(s.depositPercent) || s.depositPercent < 0 || s.depositPercent > 100) {
-      local["depositPercent"] = fieldError("depositPercent");
     }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.checkInTime)) {
       local["checkInTime"] = fieldError("checkInTime");
@@ -120,6 +120,18 @@ function AdminSettings() {
   };
 
   const num = (v: string) => (v === "" ? 0 : Number(v));
+  // Empty contact fields are an owner-fill task, never invented: warn
+  // here so a blank footer/contact page is explained, not silent.
+  const missingContact = (
+    [
+      ["contact.phone", s.contact.phone],
+      ["contact.email", s.contact.email],
+      ["contact.address", s.contact.address],
+      ["contact.map", s.contact.mapUrl],
+    ] as const
+  )
+    .filter(([, value]) => !value.trim())
+    .map(([key]) => (key === "contact.map" ? `${t(key)} URL` : t(key)));
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
@@ -144,24 +156,6 @@ function AdminSettings() {
               onChange={(e) => setS({ ...s, taxPercent: num(e.target.value) })}
             />
             <FieldError id="settings-tax-error" message={errors["taxPercent"]} />
-          </label>
-          <label className="block space-y-1.5 text-sm font-medium">
-            {t("admin.depositPercent")}
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              dir="ltr"
-              data-save-field="depositPercent"
-              aria-invalid={errors["depositPercent"] ? true : undefined}
-              aria-describedby={errors["depositPercent"] ? "settings-deposit-error" : undefined}
-              className={inputCls + " text-left tabular-nums"}
-              value={s.depositPercent}
-              onChange={(e) => setS({ ...s, depositPercent: num(e.target.value) })}
-            />
-            <FieldError id="settings-deposit-error" message={errors["depositPercent"]} />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.checkInTime")}
@@ -192,6 +186,9 @@ function AdminSettings() {
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
+        <p className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
+          {dc("depositSingleSourceHint")}
+        </p>
         <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
           <span>{t("common.children")}</span>
           <input
@@ -205,6 +202,19 @@ function AdminSettings() {
 
       <section className="admin-card p-4 sm:p-5">
         <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
+        {missingContact.length > 0 && (
+          <div
+            role="alert"
+            className="mt-4 flex gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900 dark:text-amber-100"
+          >
+            <TriangleAlert aria-hidden size={18} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">{t("admin.contactMissingTitle")}</p>
+              <p>{t("admin.contactMissingBody")}</p>
+              <p className="font-medium">{missingContact.join(" · ")}</p>
+            </div>
+          </div>
+        )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm">
             {t("contact.phone")}
@@ -268,6 +278,7 @@ function AdminSettings() {
 
       <section className="admin-card p-4 sm:p-5">
         <LocalizedField
+          maxLength={1000}
           label={t("admin.cancellationPolicy")}
           multiline
           error={
@@ -284,7 +295,7 @@ function AdminSettings() {
       </section>
 
       <div className="flex flex-wrap gap-3 pt-1">
-        <Button variant="ghost" className={btnPrimary} disabled={saving} onClick={save}>
+        <Button variant="ghost" className={btnPrimary} disabled={saving || !dirty} onClick={save}>
           {t("common.save")}
         </Button>
         <Button

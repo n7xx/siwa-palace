@@ -16,3 +16,46 @@ body:before{content:"";position:fixed;inset:0;opacity:.18;background:repeating-l
 <p class="en">${notFound ? "This page does not exist." : "The oasis gate is resting for a moment. Please try again shortly."}</p><div class="rule" aria-hidden="true">◆ ⵣ ◆</div>
 <div class="actions">${notFound ? '<a class="primary" href="/rooms">شوف الغرف</a>' : '<a class="primary" href="">حاول مرة تانية</a>'}<a class="secondary" href="/">العودة للرئيسية</a></div></main></body></html>`;
 }
+
+/**
+ * A direct navigation to an unknown path must always land on the styled
+ * Siwa 404, never on a raw framework "Not found" body. The router's own
+ * notFoundComponent already renders styled HTML; this guard only replaces
+ * a 404 whose body is not HTML (or is the bare raw text), for page
+ * navigations only. API responses and non-404s pass through untouched,
+ * and HEAD keeps an empty body.
+ */
+export async function normalizeRawNotFoundResponse(
+  response: Response,
+  request: Request,
+): Promise<Response> {
+  if (response.status !== 404) return response;
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  let pathname: string;
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch {
+    return response;
+  }
+  if (pathname === "/api" || pathname.startsWith("/api/")) return response;
+  const accept = request.headers.get("accept") ?? "";
+  if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("text/html")) {
+    const body = await response
+      .clone()
+      .text()
+      .catch(() => "");
+    const trimmed = body.trim();
+    // Styled router 404s are full documents; only the bare raw text is replaced.
+    if (trimmed.length > 64 || !/^(404\s*)?not found\.?$/i.test(trimmed)) return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(request.method === "HEAD" ? null : renderErrorPage(404), {
+    status: 404,
+    headers,
+  });
+}

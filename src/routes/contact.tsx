@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { useInterfaceCopy } from "@/lib/interface-copy";
+import { ownerAddressOrNull } from "@/lib/photo-credit";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -61,9 +62,7 @@ function ContactPage() {
             <p className="mt-3 leading-relaxed text-muted-foreground">
               Siwa Palace
               <br />
-              {ct.address && ct.address !== "Marsa Matrouh–Siwa Road, 51714 Siwa, Egypt"
-                ? ct.address
-                : c("contact.locationBody")}
+              {ownerAddressOrNull(ct.address) ?? c("contact.locationBody")}
             </p>
             {ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557") && (
               <Button asChild variant="link" className="mt-3 px-0">

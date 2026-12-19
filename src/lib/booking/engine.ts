@@ -176,6 +176,45 @@ export function closureCoversRoom(
 /** Statuses that block inventory. */
 export const BLOCKING_STATUSES: ReservationStatus[] = ["pending", "awaiting_payment", "confirmed"];
 
+/**
+ * Pending classification for staff work queues: a reservation is pending
+ * while it still needs a payment or confirmation decision. That covers
+ * a fresh request, one waiting on its payment deadline, and one whose
+ * payment failed and can be retried. Confirmed and terminal statuses
+ * (cancelled, expired, refund pending/done) are never pending.
+ */
+export const PENDING_RESERVATION_STATUSES: ReservationStatus[] = [
+  "pending",
+  "awaiting_payment",
+  "payment_failed",
+];
+
+export function isPendingReservationStatus(status: ReservationStatus): boolean {
+  return PENDING_RESERVATION_STATUSES.includes(status);
+}
+
+/**
+ * Soft-archive capability: only a finished, unpaid reservation may be
+ * archived. Live or confirmed bookings and anything with a payment
+ * record stay in the working lists; archiving never deletes the row.
+ */
+export const ARCHIVABLE_RESERVATION_STATUSES: ReservationStatus[] = [
+  "cancelled",
+  "expired",
+  "payment_failed",
+];
+
+export function canArchiveReservation(
+  reservation: Pick<Reservation, "status" | "archivedAt">,
+  paymentCount: number,
+): boolean {
+  return (
+    !reservation.archivedAt &&
+    paymentCount === 0 &&
+    ARCHIVABLE_RESERVATION_STATUSES.includes(reservation.status)
+  );
+}
+
 /** Valid reservation state transitions (centralized state machine). */
 export const TRANSITIONS: Record<ReservationStatus, ReservationStatus[]> = {
   pending: ["awaiting_payment", "confirmed", "cancelled", "expired"],

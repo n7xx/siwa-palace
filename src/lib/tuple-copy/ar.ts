@@ -70,6 +70,7 @@ export const interfaceData = {
   "Oasis gate resting": "بوابة الواحة بتستريح لحظة",
   "Server resting note": "حاول تاني بعد شوية، أو ارجع للرئيسية وكمل رحلتك.",
   "Explore rooms": "شوف الغرف",
+  "Opening your account": "بنفتح حسابك…",
   "Missing translation": "الترجمة مش متاحة",
   "Wi-Fi": "إنترنت لاسلكي",
   Fan: "مروحة",
@@ -77,6 +78,23 @@ export const interfaceData = {
   "Private bathroom": "حمام خاص",
   Terrace: "تراس",
   "1 single bed": "سرير فردي واحد",
+  "1 double bed": "سرير مزدوج واحد",
+  "Double bed": "سرير مزدوج",
+  "King bed": "سرير كينج",
+  "1 king bed": "سرير كينج واحد",
+  "Queen bed": "سرير كوين",
+  "1 queen bed": "سرير كوين واحد",
+  "Single bed": "سرير فردي",
+  "2 single beds": "سريران فرديان",
+  "Twin beds": "أسرّة فردية",
+  "3 single beds": "ثلاثة أسرّة فردية",
+  "Bunk bed": "سرير بطابقين",
+  "Sofa bed": "أريكة سرير",
+  Photo: "صورة",
+  "Pexels License": "رخصة Pexels",
+  "public domain": "ملكية عامة",
+  via: "عبر",
+  "Resized and converted to WebP.": "تم تغيير الحجم والتحويل إلى WebP.",
   "2 twin beds": "سريران فرديان",
   "3 beds": "ثلاثة أسرّة",
   "Sample · routine maintenance": "تجريبي · صيانة دورية",
@@ -138,9 +156,18 @@ export const siteData = {
   "footer.guest": "إقامتك",
   "footer.backTop": "العودة للأعلى",
   "footer.preferences": "تفضيلاتك",
-  "room.photoNote":
-    "صور الغرف بانتظار رفعها من المالك. تظهر صور مؤقتة حتى ذلك الحين ولا تصور الغرف.",
+  "room.photoNote": "صورة توضيحية، مش من الفندق.",
   "room.photoBadge": "صورة مؤقتة · بانتظار صور المالك",
+  "room.refAlt1": "صورة توضيحية مؤقتة: سرير مزدوج بإضاءة دافئة بجانب السرير، وليست لقصر سيوة",
+  "room.refAlt2": "صورة توضيحية مؤقتة: سرير ومصباح دافئ بجانب السرير، وليست لقصر سيوة",
+  "room.refAlt3": "صورة توضيحية مؤقتة: غرفة فندق بسريرين فرديين، وليست لقصر سيوة",
+  "room.refAlt4": "صورة توضيحية مؤقتة: غرفة مزدوجة في ضوء الصباح، وليست لقصر سيوة",
+  "room.refAlt5": "صورة توضيحية مؤقتة: غرفة نوم مخيم صحراوي مبطنة بالنسيج، وليست لقصر سيوة",
+  "room.refAlt6": "صورة توضيحية مؤقتة: غرفة خشبية بسرير ذي مظلة، وليست لقصر سيوة",
+  "room.refAlt7": "صورة توضيحية مؤقتة: غرفة نوم مزدوجة بإضاءة دافئة، وليست لقصر سيوة",
+  "room.refAlt8": "صورة توضيحية مؤقتة: غرفة خشبية واسعة بسريرين فرديين، وليست لقصر سيوة",
+  "room.refAlt9": "صورة توضيحية مؤقتة: منطقة جلوس في غرفة نوم بمخيم صحراوي، وليست لقصر سيوة",
+  "room.refAlt10": "صورة توضيحية مؤقتة: سريران فرديان تحت مصباح منسوج، وليست لقصر سيوة",
   "room.photos": "معرض صور الغرفة",
   "room.viewPhotos": "شاهد الصور والتفاصيل",
   "room.enlarge": "تكبير الصورة",
@@ -153,12 +180,10 @@ export const siteData = {
   "room.single": "غرفة فردية",
   "room.double": "غرفة مزدوجة",
   "room.triple": "غرفة ثلاثية",
-  "room.preferenceNote":
-    "تفضيلات للاستفسار وليست غرفًا مؤكدة. اسأل الفندق عن الصور وترتيب الأسرّة والمساحة والمرافق والأسعار.",
+  "room.preferenceNote": "اختار نوع الغرفة وشوف التوفر في تواريخك.",
   "room.confirm": "تفاصيل تُؤكّد مع الفندق",
   "room.layout": "ترتيب الأسرّة ومساحة الغرفة",
-  "gal.awaiting":
-    "صور الفندق بانتظار رفعها من المالك. المجموعة أدناه توضيحية لواحة سيوة وليست للفندق.",
+  "gal.awaiting": "صور توضيحية لواحة سيوة، مش للفندق.",
   "contact.formTitle": "لنبدأ محادثة",
   "contact.formNote":
     "أرسل رسالتك إلى فريق الفندق. تُحفظ الرسالة لدى الفريق، وأي رد يصل إلى البريد الإلكتروني الذي تدخله.",
@@ -181,7 +206,7 @@ export const siteData = {
   "dest.safetyBody":
     "تحقق من الوصول والمواصلات قبل الانطلاق. استعِن بدليل محلي لرحلات الصحراء واحمل ماءً وواقي الشمس واحترم الآثار والعادات المحلية.",
   "nav.home": "الرئيسية",
-  "nav.stay": "الإقامة",
+  "nav.stay": "الغرف",
   "nav.destination": "واحة سيوة",
   "nav.gallery": "المعرض",
   "nav.about": "عن الفندق",
@@ -202,8 +227,7 @@ export const siteData = {
   "search.rooms": "الغرف",
   "search.submit": "تحقّق واطلب",
   "search.invalid": "يجب أن يكون تاريخ المغادرة بعد الوصول.",
-  "search.note":
-    "الغرف والأسعار والتوفر المعروضة هنا تأتي من نظام حجز الفندق. لا يكون الحجز مؤكدًا إلا عندما تظهر حالته «مؤكد».",
+  "search.note": "الحجز مؤكد بس لما حالته تبقى «مؤكد».",
   "home.introEyebrow": "أهلًا بكم",
   "home.introTitle": "فندق في واحة لا تشبه غيرها",
   "home.introBody":
@@ -214,11 +238,11 @@ export const siteData = {
   "home.pillar2Body": "مئات العيون تروي بساتين التمر والزيتون في الواحة.",
   "home.pillar3": "حافة بحر الرمال",
   "home.pillar3Body": "تبدأ الكثبان الذهبية خلف بساتين الواحة مباشرةً.",
-  "home.stayEyebrow": "الإقامة",
+  "home.stayEyebrow": "الغرف",
   "home.stayTitle": "أقم معنا",
   "home.stayBody":
     "اختر التواريخ وعدد الضيوف لعرض الغرف والأسعار المفتوحة للحجز حاليًا، ثم أرسل الحجز وتابع حالته.",
-  "home.stayCta": "استعرض الإقامة",
+  "home.stayCta": "استعرض الغرف",
   "home.storyEyebrow": "مبنيّ من الأرض",
   "home.storyTitle": "حِرفة الكرشيف",
   "home.storyBody":
@@ -260,10 +284,9 @@ export const siteData = {
   "prac.pack": "ماذا تحضر",
   "prac.packBody":
     "واقي الشمس، وحذاء مريح للرمال والممرات الترابية، وملابس سباحة للعيون والبحيرات، وبعض النقود؛ فقبول البطاقات محدود في الواحة.",
-  "stay.title": "الإقامة",
-  "stay.lead":
-    "الغرف والأسعار والتوفر أدناه هي الخيارات المنشورة حاليًا في نظام حجز الفندق. وتوضح تفاصيل حجزك الشروط التي تسري عليه.",
-  "stay.roomsTitle": "غرفنا",
+  "stay.title": "الغرف",
+  "stay.lead": "الغرف والأسعار والتوفر المنشورة حاليًا من الفندق.",
+  "stay.roomsTitle": "الغرف",
   "stay.howTitle": "كيف يتم الحجز",
   "stay.how1": "اختر تواريخك وعدد الضيوف وأي تفضيل للغرف.",
   "stay.how2": "راجع الغرفة والسعر وشروط الإلغاء والدفع، ثم أدخل بياناتك.",
@@ -272,12 +295,13 @@ export const siteData = {
   "stay.sleeps": "يتّسع لـ",
   "stay.from": "ابتداءً من",
   "stay.perNight": "لليلة",
-  "stay.rateNote": "كل الأسعار والمدفوعات بالدولار الأمريكي فقط.",
+  "stay.rateNote":
+    "كل الأسعار والمدفوعات بالدولار الأمريكي فقط. مفيش بطاقة بتتخصم على الموقع؛ السعر اللي تختاره بيبين المستحق قبل الوصول والباقي، لو فيه، اللي يتدفع في الفندق.",
   "stay.request": "اطلب هذه الغرفة",
   "stay.details": "عرض الغرفة",
   "stay.amenities": "في الغرفة",
   "stay.notFound": "لم تعد هذه الغرفة معروضة.",
-  "stay.back": "العودة إلى الإقامة",
+  "stay.back": "العودة إلى الغرف",
   "req.title": "اطلب إقامة",
   "req.lead":
     "أكمل النموذج لتجهيز طلبك. لا يُرسل تلقائيًا — سترسله بنفسك إلى الفندق، وسيؤكّد الفندق التوفّر والأسعار.",
@@ -366,6 +390,7 @@ export const siteData = {
   "faq.more": "المزيد من الفندق",
   "footer.tagline": "بيوت إيكولودج في واحة سيوة، مصر.",
   "footer.imagery": "الصور المعنونة «واحة سيوة» توضيحية للوجهة ولا تُظهر الفندق.",
+  "footer.imageSources": "مصادر الصور",
   "footer.explore": "استكشف",
   "footer.follow": "تابعنا",
   "footer.owner": "دخول المالك",
@@ -586,6 +611,7 @@ export const dashboardData = {
   role: "الدور",
   admin: "مدير",
   staff: "موظف",
+  viewer: "مشاهد",
   guest: "ضيف",
   revoke: "إزالة الصلاحية",
   deleteUser: "حذف المستخدم",
@@ -612,6 +638,7 @@ export const dashboardData = {
   adminPermissions:
     "الداشبورد بالكامل والمستخدمون والأدوار والمحتوى والأسعار والمدفوعات والإعدادات",
   staffPermissions: "الحجوزات والعربون والمخزون والمدفوعات والرسائل والبروفايل الشخصي",
+  viewerPermissions: "للقراءة فقط: الحجوزات والعربون والمخزون والمدفوعات والرسائل والدعم",
   saveProfile: "حفظ البروفايل",
   profileSaved: "اتحفظ البروفايل.",
   cancel: "إلغاء",
@@ -628,6 +655,12 @@ export const dashboardData = {
   accessDenied: "المكان ده لموظفي قصر سيوة بس.",
   accessHint: "اطلب من المدير يدعو إيميلك وبعدين سجل دخول تاني.",
   adminOnly: "المدير بس يقدر يعدل القسم ده.",
+  forbiddenTitle: "مش مسموح لك تفتح الصفحة دي",
+  forbiddenHint:
+    "{page} للأدمن فقط. صلاحيتك {role}، فمفيش حاجة اتغيرت هنا. ارجع للنظرة العامة أو اطلب من أدمن يديك صلاحية.",
+  readOnlyBanner:
+    "صلاحية قراءة فقط: تقدر تشوف الداشبورد، لكن صلاحية المشاهد ما تقدرش تغير أي حاجة. اطلب من أدمن صلاحية موظف لو محتاج تعديل.",
+  backToOverview: "ارجع للنظرة العامة",
   loadError: "بيانات الفندق ما اتحملتش. راجع الاتصال وحاول تاني.",
   upload: "رفع صورة",
   uploading: "جاري الرفع…",
@@ -695,6 +728,16 @@ export const dashboardData = {
     "خطة العربون لازم يكون فيها نسبة عربون أكبر من صفر. اكتب النسبة أو اختار نوع دفع تاني.",
   saveErrorNightsOrder: "أقصى عدد ليالي أقل من أقل عدد ليالي. خلي الأقصى مساوي للأقل أو أكبر منه.",
   saveErrorPermission: "حسابك مش مسموح له يعمل التعديل ده. اطلب من أدمن يراجع صلاحيتك.",
+  saveErrorViewerReadOnly:
+    "صلاحية المشاهد للقراءة فقط، فالتعديل ده ما اتحفظش. اطلب من أدمن يعمله أو يديك صلاحية موظف.",
+  saveErrorDashboardAccessRequired:
+    "حسابك مالوش صلاحية داشبورد، فالبيانات دي ما ينفعش تتفتح. اطلب من أدمن يدعوك كمشاهد أو موظف أو أدمن.",
+  saveErrorProfileEditForbidden:
+    "تقدر تعدل بروفايل الفريق بتاعك بس. اطلب من أدمن يعدل بروفايل حد تاني.",
+  saveErrorCustomerRoomLocked:
+    "الغرفة اللي اتعينت وقت إنشاء الحجز ما ينفعش تتغير من موظف أو أدمن. اعمل حجز جديد لو الغرفة لازم تتغير.",
+  saveErrorCustomerDataAdminOnly:
+    "بيانات الحجز اللي العميل كتبها ما يصححهاش غير أدمن. اطلب من أدمن يعمل التصحيح ده.",
   saveErrorRateLimited:
     "حصلت محاولات حفظ كتير في وقت قصير. استنى كام دقيقة وبعدين اضغط حفظ مرة واحدة.",
   saveErrorPayloadTooLarge: "البيانات أو الملف المرسل كبير زيادة. قلّل الحجم وحاول تاني.",
@@ -759,6 +802,12 @@ export const dashboardData = {
   saveErrorStorageObject: "الملف المرفوع المختار ما بقاش موجود. ارفعه تاني قبل الحفظ.",
   saveErrorMediaSize: "الملف ده أكبر من 10 MB. اختار ملف أصغر.",
   saveErrorMediaType: "نوع الملف ده مش مدعوم. اختار JPG أو PNG أو WebP أو AVIF أو MP4 أو WebM.",
+  uploadHint: "الصور: JPG أو PNG أو WebP أو AVIF حتى 10 MB. الفيديو: MP4 أو WebM حتى 50 MB.",
+  uploadAvatarHint: "صورة: JPG أو PNG أو WebP أو AVIF حتى 10 MB.",
+  saveErrorFileTooLarge: "الملف ده كبير زيادة. الصور حتى 10 MB والفيديو حتى 50 MB. اختار ملف أصغر.",
+  saveErrorMediaMismatch:
+    "محتوى الملف ده مش مطابق لنوعه. صدّره تاني بصيغة JPG أو PNG أو WebP أو AVIF أو MP4 أو WebM وارفع الملف الجديد.",
+  saveErrorMediaEmpty: "الملف ده فاضي. اختار ملف فيه صورة أو فيديو.",
   saveFieldName: "الاسم",
   saveFieldDescription: "الوصف",
   saveFieldMaxOccupancy: "أقصى سعة",
@@ -942,6 +991,36 @@ export const dashboardData = {
   saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
   saveErrorGalleryCategorySlugImmutable:
     "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",
+  unnamedRoom: "غرفة بدون اسم",
+  translationMissing: "ناقصة",
+  translationMissingHint: "الترجمة ناقصة. اضغط للتعديل.",
+  showAllLanguages: "اعرض كل اللغات",
+  hideExtraLanguages: "اخفي اللغات الإضافية",
+  archiveRatePlan: "أرشف خطة السعر",
+  restoreRatePlan: "رجّع خطة السعر",
+  archivedRatePlans: "خطط الأسعار المؤرشفة",
+  ratePlanArchived: "خطة السعر اتأرشفت. مخفية من الحجز وتقدر ترجعها.",
+  ratePlanRestored: "خطة السعر رجعت.",
+  archiveRatePlanConfirm:
+    "تأرشف «{name}»؟ هتختفي من صفحة الحجز ومن القائمة دي. مفيش حاجة هتتحذف؛ تقدر ترجعها من خطط الأسعار المؤرشفة.",
+  deactivateRatePlanConfirm:
+    "تعطّل «{name}»؟ {rooms} غرفة في نوع الغرفة ده مش هتتحجز بالسعر ده لحد ما تفعّلها تاني.",
+  deactivateRatePlanLastConfirm:
+    "تعطّل «{name}»؟ دي خطة السعر المفعّلة الوحيدة لنوع الغرفة ده، فـ{rooms} غرفة هتختفي من صفحة الحجز لحد ما تفعّلها تاني.",
+  ratePlanDeactivated: "خطة السعر اتعطلت.",
+  ratePlanActivated: "خطة السعر اتفعّلت.",
+  undo: "تراجع",
+  depositExample: "مثال: {percent}% من {price} = {amount} مستحق قبل الوصول.",
+  depositSingleSourceHint:
+    "نسبة العربون بتتحدد لكل نوع غرفة في الأسعار والسياسات (عربون الغرفة). دي القيمة الوحيدة المستخدمة في الحجوزات.",
+  depositSetInRoomDeposit: "حدد نسبة العربون في قسم عربون الغرفة فوق. الخطة بتستخدم نفس القيمة.",
+  rateTooHighConfirm:
+    "سعر الليلة ده ({price}) أكتر من عشرة أضعاف متوسط خطط أسعارك التانية ({average}). تحفظه برضه؟",
+  saveErrorRateTooHigh: "سعر الليلة ما يقدرش يزيد عن 100,000 دولار.",
+  saveErrorMinNights: "الحد الأدنى للإقامة ليلة واحدة على الأقل وما يزيدش عن 60 ليلة.",
+  saveErrorMaxNights: "الحد الأقصى للإقامة لازم يكون بين ليلة و60 ليلة، وما يقلش عن الحد الأدنى.",
+  categorySavedRefresh: "اتحفظ. القائمة كانت محتاجة تحديث فاتحدثت لك.",
+  savedCheckList: "ممكن يكون اتحفظ فعلًا. القائمة اتحدثت؛ شوفها قبل ما تحفظ تاني.",
 };
 
 export const guestData = {
@@ -962,7 +1041,7 @@ export const guestData = {
   currentPassword: "كلمة المرور الحالية",
   changePasswordTitle: "اختر كلمة المرور الخاصة بك",
   changePasswordHint:
-    "الحساب ده اتعمل بكلمة مرور مؤقتة. عيّن كلمة مرورك الخاصة عشان تكمل للداشبورد.",
+    "الأدمن عمل الحساب ده بكلمة مرور مؤقتة لأول دخول. اكتب كلمة المرور المؤقتة، واختار كلمة مرور جديدة خاصة بيك، والمؤقتة هتقف بعدها.",
   showPassword: "إظهار كلمة المرور",
   hidePassword: "إخفاء كلمة المرور",
   forgot: "نسيت كلمة المرور؟",
@@ -973,7 +1052,7 @@ export const guestData = {
   confirmNote: "أكد بريدك من الرابط الموجود في الرسالة لإكمال إنشاء حسابك.",
   resend: "إعادة إرسال التأكيد",
   back: "العودة لتسجيل الدخول",
-  guest: "المتابعة كضيف",
+  temporaryPassword: "كلمة المرور المؤقتة اللي استلمتها",
   busy: "يرجى الانتظار…",
   invalid: "راجع البريد والاسم وكلمة المرور.",
   wrong: "البريد أو كلمة المرور غير صحيحة، أو يحتاج البريد إلى تأكيد.",
@@ -1010,8 +1089,7 @@ export const guestData = {
   searchCountry: "ابحث عن دولة",
   noCountries: "لم يتم العثور على دول.",
   chooseCountry: "اختر دولة",
-  backendPending:
-    "حسابات الضيوف بانتظار ربط الخادم وغير متاحة حالياً. يمكنك مواصلة التصفح والحجز كضيف.",
+  backendPending: "الحسابات غير متاحة حالياً. حاول مرة تانية بعد شوية، أو تواصل مع الفندق للحجز.",
 };
 
 export const opsData = {
@@ -1067,6 +1145,17 @@ export const opsData = {
   preview: "راجع السعر والتوفر",
   create: "إنشاء الحجز",
   created: "تم إنشاء الحجز",
+  viewReservation: "عرض الحجز",
+  createAnother: "إنشاء حجز تاني",
+  done: "تم",
+  archiveReservation: "أرشفة الحجز",
+  archiveReservationHint:
+    "الأرشفة بتخفي الحجز المنتهي ده من القوائم الشغالة وبتخليه موجود تحت المؤرشفة. مفيش حاجة بتتحذف. الأرشفة متاحة بس للحجوزات اللي مفيش عليها أي مدفوعات.",
+  archiveReservationConfirm: "تأرشف الحجز ده؟ هيتنقل للمؤرشفة ومش هيتحذف.",
+  reservationArchived: "تمت أرشفة الحجز",
+  archivedReservations: "المؤرشفة",
+  archiveBlockedPayments:
+    "الحجز ده عليه مدفوعات مسجلة، فمش ممكن يتأرشف. هيفضل في القوائم عشان تتبع الفلوس.",
   total: "الإجمالي",
   changeDates: "تغيير التواريخ",
   oldTotal: "الإجمالي الحالي",
@@ -1261,6 +1350,7 @@ export const reservationData = {
   confirmCancel: "تلغي الحجز ده؟ مش هينفع ترجعه.",
   invalid: "راجع البيانات وحاول تاني.",
   rate_limited: "محاولات كتير. استنى دقايق وحاول تاني.",
+  captchaLabel: "التحقق الأمني (Cloudflare Turnstile)",
   captcha: "من فضلك كمّل التحقق الأمني.",
   captcha_unavailable: "الطلبات أونلاين مش متاحة مؤقتًا. من فضلك كلّم الفندق بالتليفون أو الإيميل.",
   stay_length: "السعر ده محتاج عدد ليالي مختلف. عدّل التواريخ.",
@@ -1275,7 +1365,7 @@ export const reservationData = {
 export const listingData = {
   name: "قصر سيوة",
   overview: "عن الفندق",
-  rooms: "الغرف والأسرّة",
+  rooms: "الغرف",
   facilities: "المرافق",
   policies: "سياسات الإقامة",
   photos: "صور الفندق",

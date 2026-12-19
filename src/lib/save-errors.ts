@@ -30,7 +30,8 @@ export interface SaveErrorInfo {
   context?: string;
 }
 
-export type SaveResult = { ok: true } | { ok: false; reason: string; error: SaveErrorInfo };
+export type SaveResult =
+  { ok: true; recovered?: boolean } | { ok: false; reason: string; error: SaveErrorInfo };
 
 export interface SaveErrorOptions {
   /** Surface that attempted the save, e.g. "inventory-category". */
@@ -314,6 +315,10 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   rate_plans_nights_order: "saveErrorNightsOrder",
   admin_required: "saveErrorAdminRequired",
   staff_required: "saveErrorStaffRequired",
+  viewer_read_only: "saveErrorViewerReadOnly",
+  dashboard_access_required: "saveErrorDashboardAccessRequired",
+  customer_room_locked: "saveErrorCustomerRoomLocked",
+  customer_data_admin_only: "saveErrorCustomerDataAdminOnly",
   email_unverified: "saveErrorEmailUnverified",
   local_email_unverified: "saveErrorEmailUnverified",
   provider_email_unverified: "saveErrorEmailUnverified",
@@ -329,7 +334,11 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   outbox_row_not_found: "saveErrorOutboxNotFound",
   rate_limited: "saveErrorRateLimited",
   untrusted_origin: "saveErrorOrigin",
-  unsupported_media_type: "saveErrorUnsupportedMedia",
+  unsupported_media_type: "saveErrorMediaType",
+  file_too_large: "saveErrorFileTooLarge",
+  payload_too_large: "saveErrorFileTooLarge",
+  content_type_mismatch: "saveErrorMediaMismatch",
+  empty_file: "saveErrorMediaEmpty",
   media_size: "saveErrorMediaSize",
   media_type: "saveErrorMediaType",
   media_backend_not_configured: "saveErrorMediaBackend",
@@ -351,7 +360,7 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   password_matches_identifier: "saveErrorInvalid",
   password_change_required: "saveErrorReauth",
   profile_field_admin_only: "saveErrorAdminRequired",
-  profile_edit_forbidden: "saveErrorPermission",
+  profile_edit_forbidden: "saveErrorProfileEditForbidden",
   team_user_not_found: "saveErrorNotFound",
   cannot_reset_self: "saveErrorInvalid",
   current_password_incorrect: "saveErrorReauth",
@@ -428,6 +437,11 @@ const CODE_FIELDS: Record<string, string> = {
   api_gallery_url_not_persistable: "url",
   media_size: "file",
   media_type: "file",
+  file_too_large: "file",
+  payload_too_large: "file",
+  content_type_mismatch: "file",
+  empty_file: "file",
+  unsupported_media_type: "file",
   storage_object_not_found: "url",
   object_not_found: "url",
 };

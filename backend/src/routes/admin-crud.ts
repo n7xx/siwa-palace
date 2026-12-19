@@ -1,6 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { audit, deny, requireAdmin, requireStaff, type Identity } from "../identity.js";
+import {
+  audit,
+  deny,
+  requireAdmin,
+  requireDashboardRead,
+  requireStaff,
+  type Identity,
+} from "../identity.js";
 import { parseStorageRef } from "../storage.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
@@ -32,6 +39,13 @@ import { GALLERY_CATEGORY_SLUG_PATTERN, slugifyGalleryCategory } from "../galler
 const localized = z
   .record(z.string().min(2).max(16), z.string().max(4000))
   .refine((value) => Object.keys(value).length <= 50, "too many locales");
+/** Localized owner text with a per-language length cap (name 60, description 300, policy 1000). */
+const localizedMax = (max: number) =>
+  z
+    .record(z.string().min(2).max(16), z.string().max(max))
+    .refine((value) => Object.keys(value).length <= 50, "too many locales");
+/** Hard ceiling for one night: 100,000 USD in minor units. A typo can no longer publish a 999,999 USD plan. */
+export const MAX_NIGHTLY_RATE_MINOR = 100_000 * 100;
 const shortText = (max: number) => z.string().trim().max(max);
 const idText = z.string().trim().min(1).max(128);
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -52,13 +66,13 @@ const realDate = dateText.refine((value) => {
 
 const roomCategorySchema = z
   .object({
-    name: localized
+    name: localizedMax(60)
       .default({})
       .refine(
         (value) => Object.values(value).some((name) => name.trim().length > 0),
         "category name is required",
       ),
-    description: localized.default({}),
+    description: localizedMax(300).default({}),
     maxOccupancy: z.number().int().min(1).max(20).default(2),
     beds: shortText(200).default(""),
     amenities: z.array(shortText(120)).max(100).default([]),
@@ -101,7 +115,7 @@ const seasonalRate = z
   .object({
     start: dateText,
     end: dateText,
-    nightlyRateMinor: z.number().int().positive().max(1_000_000_000_000),
+    nightlyRateMinor: z.number().int().positive().max(MAX_NIGHTLY_RATE_MINOR),
   })
   .strict()
   .refine((value) => value.end > value.start, "season end must be after start");
@@ -109,8 +123,8 @@ const seasonalRate = z
 const ratePlanSchema = z
   .object({
     categoryId: idText,
-    name: localized.default({}),
-    nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+    name: localizedMax(60).default({}),
+    nightlyRateMinor: z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).default(0),
     cancellation: z.enum(["flexible", "non_refundable"]).default("flexible"),
     payment: z.enum(["pay_at_property", "deposit", "full_prepay"]).default("pay_at_property"),
     depositPercent: z.number().min(0).max(100).default(0),
@@ -118,14 +132,17 @@ const ratePlanSchema = z
     maxNights: z.number().int().min(1).max(60).default(60),
     seasonalRates: z.array(seasonalRate).max(50).default([]),
     active: z.boolean().default(true),
+    // Soft archive: hidden from booking and the working list, restorable,
+    // never a hard delete (reservations reference the plan).
+    archived: z.boolean().default(false),
   })
   .strict()
   .refine((value) => value.maxNights >= value.minNights, "maxNights must be >= minNights")
   .refine((value) => !value.active || value.nightlyRateMinor > 0, "active plan needs a rate")
-  .refine(
-    (value) => value.payment !== "deposit" || value.depositPercent > 0,
-    "deposit plan needs a deposit percent",
-  );
+  .refine((value) => !value.archived || !value.active, "archived plan cannot be active");
+// Deposit percent has one source: the room category (Room deposit in
+// Rates). A deposit plan may carry 0 here when its category sets the
+// percent; the rate-plans conflict check verifies one of them is set.
 
 const inventoryBlockSchema = z
   .object({
@@ -384,9 +401,20 @@ const RESOURCES: Resource[] = [
       maxNights: "max_nights",
       seasonalRates: "seasonal_rates",
       active: "active",
+      archived: "archived",
     },
-    filters: { categoryId: "category_id", active: "active" },
+    filters: { categoryId: "category_id", active: "active", archived: "archived" },
     orderBy: "id",
+    conflictCheck: async (ctx, data) => {
+      if (data.payment !== "deposit") return null;
+      if (typeof data.depositPercent === "number" && data.depositPercent > 0) return null;
+      const category = await ctx.pool.query(
+        `SELECT deposit_percent FROM room_categories WHERE id = $1`,
+        [data.categoryId],
+      );
+      const roomDeposit = Number(category.rows[0]?.deposit_percent ?? 0);
+      return roomDeposit > 0 ? null : { code: "deposit_required", path: "depositPercent" };
+    },
   },
   {
     path: "inventory-blocks",
@@ -700,7 +728,7 @@ async function guard(
     : requireAdmin(ctx.auth, ctx.pool, req, reply);
 }
 
-/** Read guard: staffRead resources open list/detail to staff, never writes. */
+/** Read guard: staffRead resources open list/detail to viewer/staff/admin, never writes. */
 async function readGuard(
   ctx: RouteContext,
   resource: Resource,
@@ -708,7 +736,7 @@ async function readGuard(
   reply: FastifyReply,
 ): Promise<Identity | null> {
   return resource.staff || resource.staffRead
-    ? requireStaff(ctx.auth, ctx.pool, req, reply)
+    ? requireDashboardRead(ctx.auth, ctx.pool, req, reply)
     : requireAdmin(ctx.auth, ctx.pool, req, reply);
 }
 
@@ -1039,7 +1067,7 @@ const siteSettingsSchema = z
       .max(2048)
       .refine((value) => value === "" || /^https:\/\//.test(value), "https only")
       .optional(),
-    cancellationPolicy: localized.optional(),
+    cancellationPolicy: localizedMax(1000).optional(),
   })
   .strict();
 
@@ -1225,7 +1253,7 @@ const collectDepositBalanceSchema = z
  */
 function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/payments", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = pagination(req);
     const query = req.query as { reservationId?: unknown };
@@ -1246,7 +1274,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   });
 
   app.get("/api/admin/payments/:id", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
@@ -1685,7 +1713,7 @@ const reservationPatchSchema = z
 
 function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/dashboard", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const isAdmin = identity.roles.includes("admin");
     // Hotel business date is Africa/Cairo, not the database session zone:
@@ -1720,7 +1748,8 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
            (SELECT count(*)::text FROM gallery_items WHERE visible) AS visible_gallery,
            (SELECT count(*)::text FROM storage_objects) AS storage_objects,
            (SELECT count(*)::text FROM user_roles WHERE role = 'admin') AS admins,
-           (SELECT count(*)::text FROM user_roles WHERE role = 'staff') AS staff`,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'staff') AS staff,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'viewer') AS viewers`,
       );
       result.adminCounts = Object.fromEntries(
         Object.entries(adminCounts.rows[0] ?? {}).map(([key, value]) => [key, Number(value)]),
@@ -1730,12 +1759,68 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   });
 
   app.get("/api/admin/reservations/:id", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
     if (!rows.rows[0]) return deny(reply, 404, "reservation_not_found");
     return { item: rows.rows[0] };
+  });
+
+  // Soft archive only: there is deliberately no DELETE route for a
+  // reservation. An admin may archive a finished reservation
+  // (cancelled, expired or payment failed) that has no payment records
+  // at all; anything live, confirmed, or with money on it is refused
+  // so the working lists never hide a booking or a money trail.
+  app.post("/api/admin/reservations/:id/archive", async (req, reply) => {
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    try {
+      const outcome = await writeWithAudit(ctx, async (client) => {
+        const found = await client.query<{
+          status: string;
+          archived_at: string | Date | null;
+        }>(`SELECT status, archived_at FROM reservations WHERE id = $1 FOR UPDATE`, [id]);
+        const row = found.rows[0];
+        if (!row) return { kind: "not_found" as const };
+        if (row.archived_at) {
+          const current = await client.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
+          return { kind: "already" as const, item: current.rows[0] };
+        }
+        if (!["cancelled", "expired", "payment_failed"].includes(row.status)) {
+          return { kind: "not_archivable" as const };
+        }
+        const payments = await client.query(
+          `SELECT 1 FROM payments WHERE reservation_id = $1 LIMIT 1`,
+          [id],
+        );
+        if (payments.rowCount) return { kind: "has_payments" as const };
+        const updated = await client.query(
+          `UPDATE reservations
+              SET archived_at = now(), archived_by = $2, updated_at = now()
+            WHERE id = $1
+            RETURNING *`,
+          [id, identity.userId],
+        );
+        await audit(client, identity.userId, "reservation.archived", id, {
+          status: row.status,
+        });
+        return { kind: "archived" as const, item: updated.rows[0] };
+      });
+      if (outcome.kind === "not_found") return deny(reply, 404, "reservation_not_found");
+      if (outcome.kind === "not_archivable") {
+        return deny(reply, 409, "reservation_not_archivable");
+      }
+      if (outcome.kind === "has_payments") {
+        return deny(reply, 409, "reservation_has_payments");
+      }
+      return { item: outcome.item };
+    } catch (error) {
+      const mapped = pgErrorStatus(error);
+      if (mapped) return deny(reply, mapped.status, mapped.code, mapped.fields);
+      throw error;
+    }
   });
 
   app.patch("/api/admin/reservations/:id", async (req, reply) => {
@@ -1879,16 +1964,17 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     };
   });
 
-  // Every staff/admin profile. Staff may view the team directory; only an
-  // admin may edit another person, while staff may edit their own profile.
+  // Every team profile, admin-only: the Users section is hidden from
+  // staff and viewer accounts, so the directory behind it is too. Staff
+  // may still edit their own profile through the PATCH below.
   app.get("/api/admin/team-profiles", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
         WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
         GROUP BY u.id, p.id, tc.user_id
-        ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 ELSE 1 END,
+        ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 WHEN bool_or(r.role = 'staff') THEN 1 ELSE 2 END,
                  lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
         LIMIT 500`,
     );

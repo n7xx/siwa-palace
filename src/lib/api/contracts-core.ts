@@ -10,7 +10,11 @@ import { ApiError, apiJson } from "./client";
  * visitor preload the whole admin/account contract surface too.
  */
 
-export type ApiRole = "admin" | "staff";
+export type ApiRole = "admin" | "staff" | "viewer";
+
+export function isApiRole(value: unknown): value is ApiRole {
+  return value === "admin" || value === "staff" || value === "viewer";
+}
 
 export interface ApiUser {
   id: string;
@@ -73,7 +77,7 @@ export function parseApiMe(value: unknown): ApiMe | null {
   const rolesRaw = value["roles"];
   const providersRaw = value["providers"];
   if (!Array.isArray(rolesRaw) || !Array.isArray(providersRaw)) throw invalidApiResponse();
-  const roles = rolesRaw.filter((r): r is ApiRole => r === "admin" || r === "staff");
+  const roles = rolesRaw.filter(isApiRole);
   if (roles.length !== rolesRaw.length) throw invalidApiResponse();
   const providers = providersRaw.filter((p): p is string => typeof p === "string");
   if (providers.length !== providersRaw.length) throw invalidApiResponse();

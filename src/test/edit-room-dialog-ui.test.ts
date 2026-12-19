@@ -12,9 +12,9 @@ describe("edit room dialog UI", () => {
     expect(adminUi).toContain("rounded-xl border border-border bg-card/40");
   });
 
-  it("uses the room name as the dialog title and keeps the UUID as a subtitle", () => {
+  it("uses the room name as the dialog title and hides the UUID (Instinct #29)", () => {
     expect(rooms).toContain("roomName(editing)");
-    expect(rooms).toContain("subtitle={isNew ? undefined : editing.id}");
+    expect(rooms).not.toContain("subtitle={isNew ? undefined : editing.id}");
     expect(rooms).not.toContain('`${t("common.edit")} ${editing.id}`');
   });
 

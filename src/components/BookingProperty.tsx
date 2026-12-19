@@ -15,12 +15,7 @@ import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
 import { useI18n } from "@/lib/i18n";
 import { useCopy } from "@/lib/site-copy";
-import {
-  importedText,
-  listingRecord,
-  useListingCopy,
-  type ListingCopyKey,
-} from "@/lib/booking-listing-copy";
+import { importedText, useListingCopy, type ListingCopyKey } from "@/lib/booking-listing-copy";
 import { listedRoom, listingPhoto } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
@@ -30,6 +25,7 @@ import { DEST } from "@/lib/editorial-media";
 import { galleryDisplayUrl } from "@/lib/media";
 import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
 import { DiscountBadge } from "./DiscountBadge";
+import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -114,10 +110,7 @@ export function PropertyOverview() {
               <h2 className="mt-3 font-display text-4xl sm:text-5xl">{l("name")}</h2>
               <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
                 <MapPin className="mt-0.5 shrink-0 text-copper" size={17} aria-hidden />
-                {data.settings.contact.address &&
-                data.settings.contact.address !== listingRecord("address").en
-                  ? data.settings.contact.address
-                  : c("contact.locationBody")}
+                {ownerAddressOrNull(data.settings.contact.address) ?? c("contact.locationBody")}
               </p>
             </div>
           </div>
@@ -153,7 +146,7 @@ export function PropertyOverview() {
                           {c(photo.caption)}
                         </span>
                         <span className="mt-1 block text-[10px] leading-snug opacity-80">
-                          {photo.credit}
+                          {localizePhotoCredit(photo.credit, lang)}
                         </span>
                       </span>
                       {i === 0 && (
@@ -283,29 +276,19 @@ export function ListedRoomCard({ room }: { room: Room }) {
             {importedText(room.name, lang)}
           </Link>
         </h3>
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-secondary/20 p-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
-              {l("rooms")}
-            </p>
-            <p className="mt-2 text-sm font-medium">
-              {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
-            </p>
-          </div>
-          <div className="min-w-0 border-s border-border ps-3">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div
+          className={`mt-4 grid gap-3 rounded-md bg-secondary/20 p-3 ${spec.areaM2 ? "grid-cols-2" : "grid-cols-1"}`}
+        >
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
+            {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
+          </p>
+          {spec.areaM2 ? (
+            <p className="flex min-w-0 items-center gap-2 border-s border-border ps-3 text-sm font-medium">
               <Ruler size={16} className="shrink-0 text-copper" aria-hidden />
-              {l("area")}
+              <bdi>{spec.areaM2} m²</bdi>
             </p>
-            <p className="mt-2 text-sm font-medium">
-              {spec.areaM2 ? (
-                <bdi>{spec.areaM2} m²</bdi>
-              ) : (
-                <span className="text-muted-foreground">{l("areaUnknown")}</span>
-              )}
-            </p>
-          </div>
+          ) : null}
         </div>
         <DiscountBadge
           category={room}
@@ -314,9 +297,11 @@ export function ListedRoomCard({ room }: { room: Room }) {
           }
           className="mt-4 self-start"
         />
-        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-          {importedText(room.description, lang)}
-        </p>
+        {importedText(room.description, lang) && (
+          <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+            {importedText(room.description, lang)}
+          </p>
+        )}
         <ul className="mt-4 grid gap-2 text-xs">
           {spec.amenities
             .filter((key) => ["privateBathroom", "gardenView", "nonSmoking"].includes(key))
@@ -332,10 +317,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
             })}
         </ul>
         <div className="mt-auto pt-5">
-          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-            {l("roomNote")}
-          </p>
-          <div className="mt-5 grid gap-2">
+          <div className="grid gap-2 border-t border-border pt-5">
             <Button
               asChild
               variant="hospitality"

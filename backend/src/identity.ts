@@ -5,7 +5,21 @@ import type { Pool, PoolClient } from "pg";
 import { isIP } from "node:net";
 import { ABSOLUTE_SESSION_CAP_SECONDS, type Auth } from "./auth.js";
 
-export type Role = "admin" | "staff";
+export type Role = "admin" | "staff" | "viewer";
+
+/** Dashboard read access: any granted team role, viewer included. */
+export function canReadDashboard(roles: readonly Role[]): boolean {
+  return roles.length > 0;
+}
+
+/** Dashboard write access: viewer is read-only by design. */
+export function canWriteDashboard(roles: readonly Role[]): boolean {
+  return roles.includes("admin") || roles.includes("staff");
+}
+
+export function isViewerOnly(roles: readonly Role[]): boolean {
+  return roles.includes("viewer") && !canWriteDashboard(roles);
+}
 
 export interface Identity {
   userId: string;
@@ -223,16 +237,18 @@ export async function requireAccountVerified(
   return identity;
 }
 
-export async function requireStaff(
+async function requireDashboardRole(
   auth: Auth,
   pool: Pool,
   req: FastifyRequest,
   reply: FastifyReply,
+  allowed: (identity: Identity) => boolean,
+  denial: (identity: Identity) => string,
 ): Promise<Identity | null> {
   const identity = await requireAuth(auth, pool, req, reply);
   if (!identity) return null;
-  if (!identity.roles.includes("staff") && !identity.roles.includes("admin")) {
-    deny(reply, 403, "staff_required");
+  if (!allowed(identity)) {
+    deny(reply, 403, denial(identity));
     return null;
   }
   if (identity.mustChangePassword) {
@@ -246,27 +262,62 @@ export async function requireStaff(
   return identity;
 }
 
+/**
+ * Read guard for operational dashboard data. Viewer, staff and admin may
+ * read; an account with no team role gets a specific denial instead of a
+ * generic forbidden.
+ */
+export async function requireDashboardRead(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  return requireDashboardRole(
+    auth,
+    pool,
+    req,
+    reply,
+    (identity) => canReadDashboard(identity.roles),
+    () => "dashboard_access_required",
+  );
+}
+
+/**
+ * Write guard for operational dashboard data. A viewer-only account is
+ * refused with viewer_read_only so the UI can explain the exact cause;
+ * an account with no team role is refused with staff_required.
+ */
+export async function requireStaff(
+  auth: Auth,
+  pool: Pool,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Identity | null> {
+  return requireDashboardRole(
+    auth,
+    pool,
+    req,
+    reply,
+    (identity) => canWriteDashboard(identity.roles),
+    (identity) => (isViewerOnly(identity.roles) ? "viewer_read_only" : "staff_required"),
+  );
+}
+
 export async function requireAdmin(
   auth: Auth,
   pool: Pool,
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<Identity | null> {
-  const identity = await requireAuth(auth, pool, req, reply);
-  if (!identity) return null;
-  if (!identity.roles.includes("admin")) {
-    deny(reply, 403, "admin_required");
-    return null;
-  }
-  if (identity.mustChangePassword) {
-    deny(reply, 403, "password_change_required");
-    return null;
-  }
-  if (!identity.dashboardVerified) {
-    deny(reply, 403, "email_unverified");
-    return null;
-  }
-  return identity;
+  return requireDashboardRole(
+    auth,
+    pool,
+    req,
+    reply,
+    (identity) => identity.roles.includes("admin"),
+    () => "admin_required",
+  );
 }
 
 /**

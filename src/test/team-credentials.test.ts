@@ -135,8 +135,11 @@ describe("admin-created team credentials", () => {
     expect(form).toContain('id="auth-current-password"');
     expect(form).toContain('id="auth-new-password"');
     expect(form).toContain("apiChangePassword(currentPassword, newPassword)");
-    // Staging login remains build-gated, never part of the production form.
-    expect(form).toContain('showStagingDashboardLogin && mode === "signin"');
+    // Staging login lives on its own staging-only page, never in the guest form.
+    expect(form).not.toContain("staging-dashboard");
+    expect(read("src/components/StagingDashboardLogin.tsx")).toContain(
+      "if (!showStagingDashboardLogin)",
+    );
   });
 
   it("users page creates username or email accounts and resets team passwords", () => {

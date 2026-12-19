@@ -3,6 +3,7 @@ import { ApiError, apiFetch, apiJson } from "./client";
 import {
   invalidApiResponse as invalidResponse,
   isApiRecord as isRecord,
+  isApiRole,
   optionalApiString as optionalString,
   requireApiString as requireString,
   type ApiGuestReservationView,
@@ -346,7 +347,7 @@ export async function apiAcceptInvitation(token: string): Promise<ApiRole> {
   const value = await apiJson<unknown>("/invitations/accept", {
     json: { token, accept: true },
   });
-  if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
+  if (!isRecord(value) || !isApiRole(value["role"])) {
     throw invalidResponse();
   }
   return value["role"];
@@ -535,21 +536,28 @@ function parseGuestView(value: unknown): ApiGuestReservationView {
   };
 }
 
+/**
+ * Exactly one proof that the booking is the guest's: the booking email,
+ * the last 4 digits of the booking phone (lookup only, view-only on the
+ * server), or the signed token from the confirmation email link.
+ */
+export type GuestLookupProof = { email: string } | { phoneLast4: string } | { token: string };
+
 export async function apiLookupReservation(
   reference: string,
-  email: string,
+  proof: GuestLookupProof,
 ): Promise<ApiGuestReservationView> {
   return parseGuestView(
-    await apiJson<unknown>("/public/reservations/lookup", { json: { reference, email } }),
+    await apiJson<unknown>("/public/reservations/lookup", { json: { reference, ...proof } }),
   );
 }
 
 export async function apiCancelReservation(
   reference: string,
-  email: string,
+  proof: Exclude<GuestLookupProof, { phoneLast4: string }>,
 ): Promise<ApiGuestReservationView> {
   return parseGuestView(
-    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, email } }),
+    await apiJson<unknown>("/public/reservations/cancel", { json: { reference, ...proof } }),
   );
 }
 
@@ -746,7 +754,7 @@ export interface ApiInvitationCreated {
 }
 
 function parseInvitationCreated(value: unknown): ApiInvitationCreated {
-  if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
+  if (!isRecord(value) || !isApiRole(value["role"])) {
     throw invalidResponse();
   }
   const deliveryRaw = value["delivery"];
@@ -1161,6 +1169,18 @@ export async function apiPatchAdminReservation(
   });
 }
 
+/**
+ * Soft-archive a finished reservation with no payment records. The
+ * backend refuses live/confirmed rows and anything with payments, and
+ * the row is kept (there is no reservation delete route).
+ */
+export async function apiArchiveAdminReservation(id: string): Promise<void> {
+  await apiJson<unknown>(`/admin/reservations/${encodeURIComponent(id)}/archive`, {
+    method: "POST",
+    json: {},
+  });
+}
+
 export interface ApiDashboardCounts {
   /** Hotel business date (Africa/Cairo) the counts were computed for. */
   businessDate?: string;
@@ -1229,9 +1249,7 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
     mustChangePassword: row["must_change_password"] === true,
     emailVerified: row["email_verified"] === true,
     createdAt: optionalString(row, "created_at"),
-    roles: Array.isArray(row["roles"])
-      ? row["roles"].filter((r): r is ApiRole => r === "admin" || r === "staff")
-      : [],
+    roles: Array.isArray(row["roles"]) ? row["roles"].filter(isApiRole) : [],
     providers: Array.isArray(row["providers"])
       ? row["providers"].filter((provider): provider is string => typeof provider === "string")
       : [],
@@ -1269,7 +1287,7 @@ export interface ApiCreatedTeamUser {
   verificationEmailSent: boolean;
 }
 
-/** Create a staff/admin account directly (admin + reauth grant). */
+/** Create a viewer/staff/admin account directly (admin + reauth grant). */
 export async function apiCreateTeamUser(
   input: ApiCreateTeamUserInput,
   grant: string,
@@ -1281,7 +1299,7 @@ export async function apiCreateTeamUser(
   if (!isRecord(value) || !isRecord(value["user"])) throw invalidResponse();
   const user = value["user"];
   if (
-    (user["role"] !== "admin" && user["role"] !== "staff") ||
+    !isApiRole(user["role"]) ||
     (user["credentialKind"] !== "username" && user["credentialKind"] !== "email")
   ) {
     throw invalidResponse();
@@ -1362,7 +1380,7 @@ export interface ApiAdminInvitation {
 export async function apiListInvitations(): Promise<ApiAdminInvitation[]> {
   const rows = await apiListAll("/admin/invitations");
   return rows.map((row) => {
-    if (row["role"] !== "admin" && row["role"] !== "staff") throw invalidResponse();
+    if (!isApiRole(row["role"])) throw invalidResponse();
     return {
       id: requireString(row, "id"),
       email: optionalString(row, "email"),
@@ -1384,6 +1402,27 @@ export interface ApiUploadedObject {
   signedUrl: string;
 }
 
+export const UPLOAD_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
+export const UPLOAD_VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
+export const UPLOAD_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const UPLOAD_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Distinct client-side upload refusal, mirroring the backend codes, so an
+ * empty, unsupported or oversized file is explained before any request.
+ * Returns the stable error code, or null when the file may be uploaded.
+ */
+export function uploadValidationCode(file: Pick<File, "type" | "size">): string | null {
+  const isImage = (UPLOAD_IMAGE_TYPES as readonly string[]).includes(file.type);
+  const isVideo = (UPLOAD_VIDEO_TYPES as readonly string[]).includes(file.type);
+  if (!isImage && !isVideo) return "unsupported_media_type";
+  if (file.size === 0) return "empty_file";
+  if (file.size > (isVideo ? UPLOAD_MAX_VIDEO_BYTES : UPLOAD_MAX_IMAGE_BYTES)) {
+    return "file_too_large";
+  }
+  return null;
+}
+
 /**
  * Upload one image/video. The backend validates magic bytes against the
  * declared type and caps size; the returned storage:// reference is what
@@ -1391,6 +1430,14 @@ export interface ApiUploadedObject {
  * it to a fresh signed URL per response).
  */
 export async function apiUploadStorageObject(file: File): Promise<ApiUploadedObject> {
+  const invalid = uploadValidationCode(file);
+  if (invalid) {
+    throw new ApiError(
+      invalid === "file_too_large" ? 413 : invalid === "empty_file" ? 400 : 415,
+      invalid,
+      invalid,
+    );
+  }
   const response = await apiFetch(
     `/admin/storage/objects?filename=${encodeURIComponent(file.name)}`,
     {

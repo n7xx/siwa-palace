@@ -25,7 +25,7 @@ export function BookingJourney() {
           const content = (
             <>
               <span
-                className={`journey-number ${n === active ? "bg-copper text-copper-foreground" : n < active ? "border border-primary/30 bg-secondary text-primary" : "border border-border bg-background text-muted-foreground"}`}
+                className={`journey-number ${n === active ? "bg-copper text-copper-foreground" : n < active ? "border border-primary/50 bg-secondary text-primary dark:border-primary/70 dark:text-foreground" : "border border-input bg-background text-muted-foreground dark:border-foreground/45 dark:bg-secondary dark:text-foreground"}`}
               >
                 {n < active ? <Check className="size-4" aria-hidden /> : n}
               </span>
@@ -54,7 +54,7 @@ export function BookingJourney() {
               {i < 3 && (
                 <span
                   aria-hidden
-                  className={`journey-connector ${n < active ? "bg-primary/50" : "bg-border"}`}
+                  className={`journey-connector ${n < active ? "bg-primary/60 dark:bg-primary/80" : "bg-border dark:bg-foreground/40"}`}
                 />
               )}
             </li>

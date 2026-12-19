@@ -9,6 +9,7 @@ import {
   hashToken,
   newToken,
   requireAdmin,
+  requireDashboardRead,
   requireStaff,
 } from "../identity.js";
 import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
@@ -24,11 +25,11 @@ import {
   validateTabReceiptAllocations,
 } from "../tab-ledger.js";
 
-const INVITE_TTL_SECONDS = { staff: 72 * 3600, admin: 24 * 3600 } as const;
+const INVITE_TTL_SECONDS = { viewer: 72 * 3600, staff: 72 * 3600, admin: 24 * 3600 } as const;
 
 const invitationSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
-  role: z.enum(["staff", "admin"]),
+  role: z.enum(["viewer", "staff", "admin"]),
 });
 
 type InvitationDelivery =
@@ -37,7 +38,7 @@ type InvitationDelivery =
 
 const roleRevokeSchema = z.object({
   userId: z.string().min(1).max(128),
-  role: z.enum(["staff", "admin"]),
+  role: z.enum(["viewer", "staff", "admin"]),
 });
 
 const tabPaymentLinkSchema = z
@@ -137,7 +138,7 @@ const translateSchema = z
 type InvitationRecord = {
   id: string;
   email: string;
-  role: "staff" | "admin";
+  role: "viewer" | "staff" | "admin";
   expires_at: Date;
 };
 
@@ -716,7 +717,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   });
 
   app.get("/api/admin/reservations", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const query = req.query as { status?: unknown; limit?: string; offset?: string };
     if (query.status !== undefined && typeof query.status !== "string") {
@@ -1642,7 +1643,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
   });
 
   app.get("/api/admin/contact-messages", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const query = req.query as { status?: unknown; limit?: string; offset?: string };
     if (query.status !== undefined && typeof query.status !== "string") {

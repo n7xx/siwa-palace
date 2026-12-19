@@ -10,6 +10,7 @@ import { apiCreateTabReceipt, apiTabReceipts, apiVoidTabReceipt } from "@/lib/ap
 import { useStaffRole } from "@/lib/backend/roles";
 import { tabLedgerCopy, type TabLedgerCopyKey } from "@/lib/tab-ledger-copy";
 import { toCsv } from "@/lib/csv";
+import { showSaveErrorToast } from "@/lib/save-errors";
 
 function moneyToMinor(value: string): number {
   const normalized = value.trim().replace(",", ".");
@@ -71,12 +72,12 @@ export function TabLedgerPanel() {
       setSelected({});
       await qc.invalidateQueries({ queryKey: ["tab-receipts"] });
     },
-    onError: () => toast.error(copy("invalid")),
+    onError: (error) => showSaveErrorToast(error, lang, { context: "tab-receipt" }),
   });
   const voidReceipt = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => apiVoidTabReceipt(id, reason),
     onSuccess: async () => qc.invalidateQueries({ queryKey: ["tab-receipts"] }),
-    onError: () => toast.error(copy("invalid")),
+    onError: (error) => showSaveErrorToast(error, lang, { context: "tab-receipt-void" }),
   });
 
   if (!role.isAdmin) return <p className="rounded-lg border p-6 text-sm">{copy("adminOnly")}</p>;

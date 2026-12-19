@@ -3,6 +3,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useBooking } from "@/lib/booking/db";
@@ -75,6 +76,14 @@ function AdminRooms() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<RoomCategory | "all">("all");
   const [editing, setEditing] = useState<Room | null>(null);
+  const [editingInitial, setEditingInitial] = useState<Room | null>(null);
+  const openEditor = (room: Room, isNewRoom: boolean) => {
+    setEditing(structuredClone(room));
+    setEditingInitial(structuredClone(room));
+    setIsNew(isNewRoom);
+    setFieldErrors({});
+    setError("");
+  };
   const [isNew, setIsNew] = useState(false);
   const [toDelete, setToDelete] = useState<Room | null>(null);
   const [error, setError] = useState("");
@@ -101,9 +110,15 @@ function AdminRooms() {
     }
   };
 
-  const roomName = (r: Room) =>
-    importedText(r.name, lang) || pickAdminName(r.name, lang, t(`rooms.${r.category}`));
-  const shortId = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
+  const roomName = (r: Room) => {
+    const name = importedText(r.name, lang) || pickAdminName(r.name, lang, "");
+    // A hex/uuid-looking name is an identifier, not a name: show a
+    // human fallback with the room type instead.
+    if (!name || /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(name) || /^[0-9a-f]{24,}$/i.test(name)) {
+      return `${dc("unnamedRoom")} · ${t(`rooms.${r.category}`)}`;
+    }
+    return name;
+  };
   const rooms = data.rooms.filter(
     (r) =>
       (cat === "all" || r.category === cat) &&
@@ -145,6 +160,8 @@ function AdminRooms() {
     }
     if (!Number.isFinite(editing.baseRateUSD) || editing.baseRateUSD < 0) {
       local["baseRateUSD"] = fieldError("baseRateUSD");
+    } else if (editing.baseRateUSD > 100_000) {
+      local["baseRateUSD"] = dc("saveErrorRateTooHigh");
     }
     if (
       !Number.isFinite(editing.depositPercent ?? 0) ||
@@ -237,14 +254,7 @@ function AdminRooms() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{t("admin.rooms")}</h1>
-        <Button
-          variant="ghost"
-          className={btnPrimary}
-          onClick={() => {
-            setEditing(newRoom());
-            setIsNew(true);
-          }}
-        >
+        <Button variant="ghost" className={btnPrimary} onClick={() => openEditor(newRoom(), true)}>
           + {t("admin.newRoom")}
         </Button>
       </div>
@@ -308,13 +318,6 @@ function AdminRooms() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-words font-semibold leading-6">{roomName(r)}</p>
-                    <p
-                      dir="ltr"
-                      title={r.id}
-                      className="mt-0.5 text-start font-mono text-[11px] text-muted-foreground"
-                    >
-                      {shortId(r.id)}
-                    </p>
                   </div>
                   <Button
                     variant="ghost"
@@ -379,12 +382,7 @@ function AdminRooms() {
                     variant="ghost"
                     className={`${btnOutline} flex-1`}
                     aria-label={`${dc("editRoom")}: ${roomName(r)}`}
-                    onClick={() => {
-                      setEditing(structuredClone(r));
-                      setIsNew(false);
-                      setFieldErrors({});
-                      setError("");
-                    }}
+                    onClick={() => openEditor(r, false)}
                   >
                     {t("common.edit")}
                   </Button>
@@ -450,13 +448,6 @@ function AdminRooms() {
                   >
                     <td className="px-4 py-3">
                       <p className="break-words font-medium leading-6">{roomName(r)}</p>
-                      <p
-                        dir="ltr"
-                        title={r.id}
-                        className="mt-0.5 text-start font-mono text-[11px] text-muted-foreground"
-                      >
-                        {shortId(r.id)}
-                      </p>
                     </td>
                     <td className="px-3 py-3">
                       <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
@@ -511,12 +502,7 @@ function AdminRooms() {
                           variant="ghost"
                           className={btnOutline}
                           aria-label={`${dc("editRoom")}: ${roomName(r)}`}
-                          onClick={() => {
-                            setEditing(structuredClone(r));
-                            setIsNew(false);
-                            setFieldErrors({});
-                            setError("");
-                          }}
+                          onClick={() => openEditor(r, false)}
                         >
                           {t("common.edit")}
                         </Button>
@@ -536,11 +522,11 @@ function AdminRooms() {
       {editing && (
         <Modal
           title={isNew ? t("admin.newRoom") : `${t("common.edit")} ${roomName(editing)}`}
-          subtitle={isNew ? undefined : editing.id}
           onClose={() => setEditing(null)}
         >
           <div className="space-y-5">
             <LocalizedField
+              maxLength={60}
               label={t("admin.roomName")}
               error={
                 fieldErrors[Object.keys(fieldErrors).find((key) => key.startsWith("name")) ?? ""]
@@ -554,6 +540,7 @@ function AdminRooms() {
               onChange={(v) => setEditing({ ...editing, name: v })}
             />
             <LocalizedField
+              maxLength={300}
               label={ui("Description")}
               multiline
               error={
@@ -622,6 +609,7 @@ function AdminRooms() {
                 <input
                   type="number"
                   min={0}
+                  max={100000}
                   step="0.01"
                   inputMode="decimal"
                   dir="ltr"
@@ -709,6 +697,7 @@ function AdminRooms() {
               {t("room.amenities")} ({ui("comma separated")})
               <input
                 className={`${inputCls} mt-2`}
+                maxLength={1000}
                 value={editing.amenities.join(", ")}
                 onChange={(e) =>
                   setEditing({
@@ -772,7 +761,7 @@ function AdminRooms() {
                       onClick={() => moveImg(i, -1)}
                       aria-label={ui("Move up")}
                     >
-                      ↑
+                      ↑ {ui("Move up")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -781,7 +770,7 @@ function AdminRooms() {
                       onClick={() => moveImg(i, 1)}
                       aria-label={ui("Move down")}
                     >
-                      ↓
+                      ↓ {ui("Move down")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -795,7 +784,7 @@ function AdminRooms() {
                       }
                       aria-label={ui("Remove")}
                     >
-                      ✕
+                      ✕ {ui("Remove")}
                     </Button>
                   </div>
                 ))}
@@ -837,7 +826,12 @@ function AdminRooms() {
               <Button variant="ghost" className={btnOutline} onClick={() => setEditing(null)}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="ghost" className={btnPrimary} onClick={save}>
+              <Button
+                variant="ghost"
+                className={btnPrimary}
+                disabled={busy || formValuesEqual(editing, editingInitial)}
+                onClick={save}
+              >
                 {t("common.save")}
               </Button>
             </div>
@@ -847,7 +841,8 @@ function AdminRooms() {
 
       {toDelete && (
         <ConfirmDialog
-          message={t("admin.deleteConfirm")}
+          message={`${t("admin.deleteConfirm")} ${roomName(toDelete)}`}
+          confirmLabel={t("common.delete")}
           busy={busy}
           onCancel={() => setToDelete(null)}
           onConfirm={() =>

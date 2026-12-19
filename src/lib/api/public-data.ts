@@ -101,6 +101,11 @@ export async function fetchApiSiteData(): Promise<StoreData> {
         maxOccupancyPerRoom: num(settingsRow, "max_occupancy_per_room") || 3,
         contact: {
           ...defaults.contact,
+          // Phone/email are owner-entered in admin settings and exposed
+          // by /public/site; the footer and contact page read them from
+          // here, so they no longer depend on the booking-rooms fetch.
+          phone: str(settingsRow, "contact_phone"),
+          email: str(settingsRow, "contact_email"),
           address: str(settingsRow, "contact_address"),
           mapUrl: str(settingsRow, "contact_map_url"),
         },
