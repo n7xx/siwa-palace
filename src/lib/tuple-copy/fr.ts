@@ -598,6 +598,7 @@ export const dashboardData = {
   role: "Rôle",
   admin: "Administrateur",
   staff: "Équipe",
+  viewer: "Lecteur",
   guest: "Client",
   revoke: "Retirer le rôle",
   deleteUser: "Supprimer l’utilisateur",
@@ -626,6 +627,8 @@ export const dashboardData = {
   adminPermissions:
     "Tableau de bord complet, utilisateurs, rôles, contenu, tarifs, paiements et paramètres",
   staffPermissions: "Réservations, acomptes, inventaire, paiements, messages et profil personnel",
+  viewerPermissions:
+    "Lecture seule : réservations, acomptes, inventaire, paiements, messages et assistance",
   saveProfile: "Enregistrer le profil",
   profileSaved: "Profil enregistré.",
   cancel: "Annuler",
@@ -643,6 +646,12 @@ export const dashboardData = {
   accessDenied: "Cet espace est réservé à l’équipe de Siwa Palace.",
   accessHint: "Demandez à un administrateur d’inviter votre e-mail, puis reconnectez-vous.",
   adminOnly: "Seuls les administrateurs peuvent modifier cette section.",
+  forbiddenTitle: "Vous n’avez pas accès à cette page",
+  forbiddenHint:
+    "{page} est réservé aux administrateurs. Votre rôle est {role} ; rien n’a été modifié ici. Revenez à l’aperçu ou demandez l’accès à un administrateur.",
+  readOnlyBanner:
+    "Accès en lecture seule : vous pouvez consulter ce tableau de bord, mais votre rôle Lecteur ne peut rien modifier. Demandez un accès Équipe à un administrateur si nécessaire.",
+  backToOverview: "Retour à l’aperçu",
   loadError: "Impossible de charger les données. Réessayez.",
   upload: "Téléverser une photo",
   uploading: "Téléversement…",
@@ -719,6 +728,16 @@ export const dashboardData = {
     "le maximum de nuits est inférieur au minimum. Rendez le maximum égal ou supérieur au minimum.",
   saveErrorPermission:
     "votre compte n’est pas autorisé à faire ce changement. Demandez à un admin de vérifier votre rôle.",
+  saveErrorViewerReadOnly:
+    "votre rôle Lecteur est en lecture seule ; ce changement n’a pas été enregistré. Demandez à un administrateur de le faire ou de vous donner un accès Équipe.",
+  saveErrorDashboardAccessRequired:
+    "votre compte n’a aucun rôle dans le tableau de bord ; ces données ne peuvent pas être ouvertes. Demandez à un administrateur de vous inviter comme Lecteur, Équipe ou Administrateur.",
+  saveErrorProfileEditForbidden:
+    "vous ne pouvez modifier que votre propre profil d’équipe. Demandez à un administrateur de modifier une autre personne.",
+  saveErrorCustomerRoomLocked:
+    "la chambre attribuée à la création de cette réservation ne peut être changée ni par l’équipe ni par un administrateur. Créez une nouvelle réservation si la chambre doit changer.",
+  saveErrorCustomerDataAdminOnly:
+    "seul un administrateur peut corriger les informations de réservation fournies par le client. Demandez cette correction à un administrateur.",
   saveErrorRateLimited:
     "trop de tentatives d’enregistrement en peu de temps. Attendez quelques minutes, puis appuyez une fois sur Enregistrer.",
   saveErrorPayloadTooLarge:

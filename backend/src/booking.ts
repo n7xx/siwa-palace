@@ -1476,11 +1476,11 @@ function newReference(): string {
  * because the role can be revoked between guard and commit.
  */
 async function assertStaffActor(client: PoolClient, actorId: string): Promise<void> {
-  const actor = await client.query(
-    `SELECT 1 FROM user_roles
-      WHERE user_id = $1 AND role IN ('staff', 'admin') FOR SHARE`,
+  const actor = await client.query<{ role: string }>(
+    `SELECT role FROM user_roles WHERE user_id = $1 FOR SHARE`,
     [actorId],
   );
+  const actorRoles = actor.rows.map((row) => row.role);
   const verified = await client.query<{ trusted: boolean }>(
     `SELECT (u.email_verified OR tc.user_id IS NOT NULL)
               AND COALESCE(tc.must_change_password, false) = false AS trusted
@@ -1488,7 +1488,10 @@ async function assertStaffActor(client: PoolClient, actorId: string): Promise<vo
       WHERE u.id = $1 FOR SHARE OF u`,
     [actorId],
   );
-  if (!actor.rowCount || !verified.rows[0]?.trusted) {
+  if (!actorRoles.some((role) => role === "staff" || role === "admin")) {
+    fail(403, actorRoles.includes("viewer") ? "viewer_read_only" : "staff_required");
+  }
+  if (!verified.rows[0]?.trusted) {
     fail(403, "staff_required");
   }
 }

@@ -204,6 +204,7 @@ export const dashboardData = {
   role: "Role",
   admin: "Admin",
   staff: "Staff",
+  viewer: "Viewer",
   guest: "Guest",
   revoke: "Remove role",
   deleteUser: "Delete user",
@@ -231,6 +232,7 @@ export const dashboardData = {
   emailNotVerified: "Email not verified",
   adminPermissions: "Full dashboard, users, roles, content, rates, payments and settings",
   staffPermissions: "Reservations, deposits, inventory, payments, messages and own profile",
+  viewerPermissions: "Read-only: reservations, deposits, inventory, payments, messages and support",
   saveProfile: "Save profile",
   profileSaved: "Profile saved.",
   cancel: "Cancel",
@@ -247,6 +249,12 @@ export const dashboardData = {
   accessDenied: "This area is for Siwa Palace staff.",
   accessHint: "Ask an admin to invite your email address, then sign in again.",
   adminOnly: "Only admins can change this section.",
+  forbiddenTitle: "You do not have access to this page",
+  forbiddenHint:
+    "{page} is admin-only. Your role is {role}, so nothing here was changed. Go back to the overview or ask an admin for access.",
+  readOnlyBanner:
+    "Read-only access: you can view this dashboard, but your Viewer role cannot change anything. Ask an admin if you need Staff access.",
+  backToOverview: "Back to overview",
   loadError: "The hotel data could not be loaded. Check the connection and try again.",
   upload: "Upload photo",
   uploading: "Uploading…",
@@ -322,6 +330,16 @@ export const dashboardData = {
     "maximum nights is lower than minimum nights. Make maximum nights equal to or greater than minimum nights.",
   saveErrorPermission:
     "your account is not allowed to make this change. Ask an admin to check your role.",
+  saveErrorViewerReadOnly:
+    "your Viewer role is read-only, so this change was not saved. Ask an admin to make it or grant you Staff access.",
+  saveErrorDashboardAccessRequired:
+    "your account has no dashboard role, so this data cannot be opened. Ask an admin to invite you as Viewer, Staff or Admin.",
+  saveErrorProfileEditForbidden:
+    "you can only edit your own team profile. Ask an admin to edit another person.",
+  saveErrorCustomerRoomLocked:
+    "the room assigned when this booking was created cannot be changed by staff or admins. Create a new booking if the room must change.",
+  saveErrorCustomerDataAdminOnly:
+    "customer-supplied booking details can only be corrected by an admin. Ask an admin to make this correction.",
   saveErrorRateLimited:
     "too many save attempts were made in a short time. Wait a few minutes, then press Save once.",
   saveErrorPayloadTooLarge:

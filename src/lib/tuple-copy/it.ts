@@ -592,6 +592,7 @@ export const dashboardData = {
   role: "Ruolo",
   admin: "Amministratore",
   staff: "Staff",
+  viewer: "Visualizzatore",
   guest: "Ospite",
   revoke: "Rimuovi ruolo",
   deleteUser: "Elimina utente",
@@ -620,6 +621,8 @@ export const dashboardData = {
   adminPermissions:
     "Dashboard completa, utenti, ruoli, contenuti, tariffe, pagamenti e impostazioni",
   staffPermissions: "Prenotazioni, acconti, inventario, pagamenti, messaggi e profilo personale",
+  viewerPermissions:
+    "Sola lettura: prenotazioni, acconti, inventario, pagamenti, messaggi e assistenza",
   saveProfile: "Salva profilo",
   profileSaved: "Profilo salvato.",
   cancel: "Annulla",
@@ -637,6 +640,12 @@ export const dashboardData = {
   accessDenied: "Quest’area è riservata allo staff di Siwa Palace.",
   accessHint: "Chiedi a un amministratore di invitare la tua email, poi accedi di nuovo.",
   adminOnly: "Solo gli amministratori possono modificare questa sezione.",
+  forbiddenTitle: "Non hai accesso a questa pagina",
+  forbiddenHint:
+    "{page} è riservata agli amministratori. Il tuo ruolo è {role}; qui non è stato modificato nulla. Torna alla panoramica o chiedi l’accesso a un amministratore.",
+  readOnlyBanner:
+    "Accesso in sola lettura: puoi vedere questa dashboard, ma il ruolo Visualizzatore non può modificare nulla. Chiedi a un amministratore l’accesso Staff se ti serve modificare.",
+  backToOverview: "Torna alla panoramica",
   loadError: "Impossibile caricare i dati. Riprova.",
   upload: "Carica foto",
   uploading: "Caricamento…",
@@ -711,6 +720,16 @@ export const dashboardData = {
     "il massimo di notti è inferiore al minimo. Rendi il massimo uguale o superiore al minimo.",
   saveErrorPermission:
     "il tuo account non è autorizzato a fare questa modifica. Chiedi a un admin di controllare il tuo ruolo.",
+  saveErrorViewerReadOnly:
+    "il tuo ruolo Visualizzatore è di sola lettura; questa modifica non è stata salvata. Chiedi a un amministratore di farla o di darti l’accesso Staff.",
+  saveErrorDashboardAccessRequired:
+    "il tuo account non ha un ruolo nella dashboard; questi dati non possono essere aperti. Chiedi a un amministratore di invitarti come Visualizzatore, Staff o Amministratore.",
+  saveErrorProfileEditForbidden:
+    "puoi modificare solo il tuo profilo team. Chiedi a un amministratore di modificare un’altra persona.",
+  saveErrorCustomerRoomLocked:
+    "la camera assegnata alla creazione della prenotazione non può essere cambiata da staff o amministratori. Crea una nuova prenotazione se la camera deve cambiare.",
+  saveErrorCustomerDataAdminOnly:
+    "solo un amministratore può correggere i dati di prenotazione forniti dal cliente. Chiedi questa correzione a un amministratore.",
   saveErrorRateLimited:
     "troppi tentativi di salvataggio in poco tempo. Attendi alcuni minuti, poi premi Salva una volta.",
   saveErrorPayloadTooLarge:

@@ -23,6 +23,7 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { pickAdminName, useI18n } from "@/lib/i18n";
 import { formatNumber } from "@/lib/locales";
 import { showSaveErrorToast } from "@/lib/save-errors";
+import { useStaffRole } from "@/lib/backend/roles";
 
 export const Route = createFileRoute("/_authenticated/admin/deposits")({
   head: () => ({
@@ -182,6 +183,7 @@ function DepositBalanceRow({
 }) {
   const bc = useBc();
   const dc = useDashboardCopy();
+  const { canWrite } = useStaffRole();
   const { lang } = useI18n();
   const [amount, setAmount] = useState(() => (remainingMinor / 100).toFixed(2));
   const [method, setMethod] = useState<Exclude<PaymentMethod, "online_gateway">>("cash");
@@ -293,66 +295,68 @@ function DepositBalanceRow({
           </div>
         </dl>
       </div>
-      <form
-        onSubmit={(event) => void collect(event)}
-        className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
-      >
-        <label className="text-xs font-semibold text-muted-foreground">
-          {dc("amount")} (USD)
-          <input
-            type="number"
-            min="0.01"
-            max={(remainingMinor / 100).toFixed(2)}
-            step="0.01"
-            inputMode="decimal"
-            required
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            className={
-              inputCls +
-              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium tabular-nums shadow-sm sm:text-sm"
-            }
-          />
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground">
-          {dc("method")}
-          <select
-            value={method}
-            onChange={(event) =>
-              setMethod(event.target.value as Exclude<PaymentMethod, "online_gateway">)
-            }
-            className={
-              inputCls +
-              " mt-1.5 min-h-11 bg-background px-3 text-base font-medium shadow-sm sm:text-sm"
-            }
-          >
-            {PAYMENT_METHODS.map((item) => (
-              <option key={item} value={item}>
-                {dc(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
-          {dc("note")}
-          <input
-            value={note}
-            maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
-            className={
-              inputCls + " mt-1.5 min-h-11 bg-background px-3 text-base shadow-sm sm:text-sm"
-            }
-          />
-        </label>
-        <Button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 w-full text-sm font-semibold sm:col-span-2"
+      {canWrite && (
+        <form
+          onSubmit={(event) => void collect(event)}
+          className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
         >
-          <Wallet />
-          {bc(busy ? "adm.dep.collecting" : "adm.dep.collect")}
-        </Button>
-      </form>
+          <label className="text-xs font-semibold text-muted-foreground">
+            {dc("amount")} (USD)
+            <input
+              type="number"
+              min="0.01"
+              max={(remainingMinor / 100).toFixed(2)}
+              step="0.01"
+              inputMode="decimal"
+              required
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className={
+                inputCls +
+                " mt-1.5 min-h-11 bg-background px-3 text-base font-medium tabular-nums shadow-sm sm:text-sm"
+              }
+            />
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            {dc("method")}
+            <select
+              value={method}
+              onChange={(event) =>
+                setMethod(event.target.value as Exclude<PaymentMethod, "online_gateway">)
+              }
+              className={
+                inputCls +
+                " mt-1.5 min-h-11 bg-background px-3 text-base font-medium shadow-sm sm:text-sm"
+              }
+            >
+              {PAYMENT_METHODS.map((item) => (
+                <option key={item} value={item}>
+                  {dc(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">
+            {dc("note")}
+            <input
+              value={note}
+              maxLength={500}
+              onChange={(event) => setNote(event.target.value)}
+              className={
+                inputCls + " mt-1.5 min-h-11 bg-background px-3 text-base shadow-sm sm:text-sm"
+              }
+            />
+          </label>
+          <Button
+            type="submit"
+            disabled={busy}
+            className="min-h-11 w-full text-sm font-semibold sm:col-span-2"
+          >
+            <Wallet />
+            {bc(busy ? "adm.dep.collecting" : "adm.dep.collect")}
+          </Button>
+        </form>
+      )}
     </li>
   );
 }

@@ -106,6 +106,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback(
     async (fn: (d: StoreData) => StoreData) => {
+      if (!isAdmin) {
+        const { saveErrorInfo } = await import("@/lib/save-errors");
+        const error = saveErrorInfo(new Error("admin_required"), lang, {
+          context: "website",
+        });
+        return { ok: false, reason: error.code, error };
+      }
       const previous = connectedSiteData(latest.current, booking);
       const next = fn(previous);
       const updatedBooking = applySiteChanges(booking, previous, next);
@@ -135,7 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return { ok: false, reason: error.code, error };
       }
     },
-    [booking, updateBooking, refresh, lang],
+    [booking, updateBooking, refresh, lang, isAdmin],
   );
 
   return (

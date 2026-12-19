@@ -594,6 +594,7 @@ export const dashboardData = {
   role: "Rolle",
   admin: "Administrator",
   staff: "Mitarbeiter",
+  viewer: "Betrachter",
   guest: "Gast",
   revoke: "Rolle entfernen",
   deleteUser: "Benutzer löschen",
@@ -623,6 +624,8 @@ export const dashboardData = {
     "Vollständiges Dashboard, Benutzer, Rollen, Inhalte, Preise, Zahlungen und Einstellungen",
   staffPermissions:
     "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil",
+  viewerPermissions:
+    "Nur Lesen: Reservierungen, Anzahlungen, Bestand, Zahlungen, Nachrichten und Support",
   saveProfile: "Profil speichern",
   profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",
@@ -641,6 +644,12 @@ export const dashboardData = {
   accessHint:
     "Bitten Sie einen Administrator, Ihre E-Mail einzuladen, und melden Sie sich erneut an.",
   adminOnly: "Nur Administratoren können diesen Bereich ändern.",
+  forbiddenTitle: "Sie haben keinen Zugriff auf diese Seite",
+  forbiddenHint:
+    "{page} ist nur für Administratoren. Ihre Rolle ist {role}; hier wurde nichts geändert. Gehen Sie zurück zur Übersicht oder bitten Sie einen Administrator um Zugriff.",
+  readOnlyBanner:
+    "Nur-Lese-Zugriff: Sie können dieses Dashboard ansehen, aber Ihre Betrachter-Rolle kann nichts ändern. Bitten Sie einen Administrator um Mitarbeiterzugriff, wenn Sie Änderungen brauchen.",
+  backToOverview: "Zurück zur Übersicht",
   loadError: "Hoteldaten konnten nicht geladen werden. Bitte erneut versuchen.",
   upload: "Foto hochladen",
   uploading: "Wird hochgeladen…",
@@ -719,6 +728,16 @@ export const dashboardData = {
     "die maximale Nächtezahl ist kleiner als die minimale. Machen Sie das Maximum gleich oder größer als das Minimum.",
   saveErrorPermission:
     "Ihr Konto darf diese Änderung nicht vornehmen. Bitten Sie einen Admin, Ihre Rolle zu prüfen.",
+  saveErrorViewerReadOnly:
+    "Ihre Betrachter-Rolle ist nur zum Lesen; diese Änderung wurde nicht gespeichert. Bitten Sie einen Administrator, sie vorzunehmen oder Ihnen Mitarbeiterzugriff zu geben.",
+  saveErrorDashboardAccessRequired:
+    "Ihr Konto hat keine Dashboard-Rolle; diese Daten können nicht geöffnet werden. Bitten Sie einen Administrator um eine Einladung als Betrachter, Mitarbeiter oder Administrator.",
+  saveErrorProfileEditForbidden:
+    "Sie können nur Ihr eigenes Teamprofil bearbeiten. Bitten Sie einen Administrator, eine andere Person zu bearbeiten.",
+  saveErrorCustomerRoomLocked:
+    "Das bei der Buchung zugewiesene Zimmer kann weder von Mitarbeitern noch von Administratoren geändert werden. Erstellen Sie eine neue Buchung, wenn das Zimmer wechseln muss.",
+  saveErrorCustomerDataAdminOnly:
+    "Vom Gast angegebene Buchungsdaten kann nur ein Administrator korrigieren. Bitten Sie einen Administrator um diese Korrektur.",
   saveErrorRateLimited:
     "zu viele Speicherungsversuche in kurzer Zeit. Warten Sie einige Minuten und drücken Sie dann einmal Speichern.",
   saveErrorPayloadTooLarge:

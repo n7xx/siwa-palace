@@ -370,6 +370,10 @@ function formatPlainValue(key: string, value: unknown, lang: string): string {
     if (value === "[redacted]") return ar ? "مخفي لحماية الخصوصية" : "Hidden for privacy";
     if (value === "staff" && ["role", "roles", "actorRole"].includes(key))
       return ar ? "موظف" : "Staff member";
+    if (value === "viewer" && ["role", "roles", "actorRole"].includes(key))
+      return ar ? "مشاهد" : "Viewer";
+    if (value === "admin" && ["role", "roles", "actorRole"].includes(key))
+      return ar ? "مدير" : "Admin";
     const known = VALUE_LABELS[value];
     if (known) return ar ? known[0] : known[1];
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {

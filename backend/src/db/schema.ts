@@ -89,7 +89,7 @@ export const userRoles = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check("user_roles_role_check", sql`${t.role} in ('admin', 'staff')`),
+    check("user_roles_role_check", sql`${t.role} in ('admin', 'staff', 'viewer')`),
   ],
 );
 

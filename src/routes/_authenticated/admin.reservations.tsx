@@ -113,6 +113,7 @@ const STATUSES: ReservationStatus[] = [
 ];
 
 function ReservationsPage() {
+  const { canWrite } = useStaffRole();
   const ui = useInterfaceCopy();
   const { price } = usePriceDisplay();
   const bc = useBc();
@@ -345,10 +346,12 @@ function ReservationsPage() {
         description={dc("emptyHint")}
         actions={
           <>
-            <Button onClick={() => setCreating(true)}>
-              <Plus />
-              {o("newBooking")}
-            </Button>
+            {canWrite && (
+              <Button onClick={() => setCreating(true)}>
+                <Plus />
+                {o("newBooking")}
+              </Button>
+            )}
             <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}>
               <Download />
               {bc("adm.res.export")}
@@ -474,10 +477,12 @@ function ReservationsPage() {
               title={bc("adm.res.empty")}
               hint={dc("emptyHint")}
               action={
-                <Button onClick={() => setCreating(true)}>
-                  <Plus />
-                  {o("newBooking")}
-                </Button>
+                canWrite ? (
+                  <Button onClick={() => setCreating(true)}>
+                    <Plus />
+                    {o("newBooking")}
+                  </Button>
+                ) : undefined
               }
             />
           ) : (
@@ -621,7 +626,9 @@ function ReservationsPage() {
                                   : undefined
                               }
                               value=""
-                              disabled={statusBusyId === r.id || transitions.length === 0}
+                              disabled={
+                                !canWrite || statusBusyId === r.id || transitions.length === 0
+                              }
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => {
                                 e.stopPropagation();
@@ -1295,73 +1302,77 @@ function ReservationDetail({
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
 
-      <section className="mt-4 rounded-2xl border border-border bg-muted/30 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {bc("adm.res.transition")}:
-          </span>
-          {TRANSITIONS[res.status].map((to) => {
-            const blocked = to === "confirmed" && confirmBlocked;
-            return (
-              <Button
-                variant="ghost"
-                key={to}
-                disabled={busy || blocked}
-                aria-describedby={blocked ? "confirm-blocked-balance" : undefined}
-                title={blocked ? confirmBlockedMessage : undefined}
-                onClick={() => setStatus(to)}
-                className={btnOutline}
-              >
-                {bc(`bk.status.${to}`)}
-              </Button>
-            );
-          })}
-          {TRANSITIONS[res.status].length === 0 && (
-            <span className="text-xs text-muted-foreground">—</span>
-          )}
-        </div>
-        {confirmBlocked && TRANSITIONS[res.status].includes("confirmed") && (
-          <p
-            id="confirm-blocked-balance"
-            role="alert"
-            className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
-          >
-            {confirmBlockedMessage}
-          </p>
-        )}
-        {existingConfirmedBalance && (
-          <p
-            role="alert"
-            className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
-          >
-            {existingConfirmedMessage}
-          </p>
-        )}
-      </section>
-
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-sm">
-          {dc("assignee")}
-          <select
-            value={res.assignedTo ?? ""}
-            disabled={busy}
-            onChange={(e) =>
-              void save((r) => ({ ...r, assignedTo: e.target.value || null }), dc("saved"))
-            }
-            className={inputCls + " mt-1 w-auto"}
-          >
-            <option value="">{dc("unassigned")}</option>
-            {team.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-            {res.assignedTo && !team.some((t) => t.id === res.assignedTo) && (
-              <option value={res.assignedTo}>{staffName(res.assignedTo)}</option>
+      {role.canWrite && (
+        <section className="mt-4 rounded-2xl border border-border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {bc("adm.res.transition")}:
+            </span>
+            {TRANSITIONS[res.status].map((to) => {
+              const blocked = to === "confirmed" && confirmBlocked;
+              return (
+                <Button
+                  variant="ghost"
+                  key={to}
+                  disabled={busy || blocked}
+                  aria-describedby={blocked ? "confirm-blocked-balance" : undefined}
+                  title={blocked ? confirmBlockedMessage : undefined}
+                  onClick={() => setStatus(to)}
+                  className={btnOutline}
+                >
+                  {bc(`bk.status.${to}`)}
+                </Button>
+              );
+            })}
+            {TRANSITIONS[res.status].length === 0 && (
+              <span className="text-xs text-muted-foreground">—</span>
             )}
-          </select>
-        </label>
-      </div>
+          </div>
+          {confirmBlocked && TRANSITIONS[res.status].includes("confirmed") && (
+            <p
+              id="confirm-blocked-balance"
+              role="alert"
+              className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
+            >
+              {confirmBlockedMessage}
+            </p>
+          )}
+          {existingConfirmedBalance && (
+            <p
+              role="alert"
+              className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium leading-6 text-amber-800 dark:text-amber-200"
+            >
+              {existingConfirmedMessage}
+            </p>
+          )}
+        </section>
+      )}
+
+      {role.canWrite && (
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-sm">
+            {dc("assignee")}
+            <select
+              value={res.assignedTo ?? ""}
+              disabled={busy}
+              onChange={(e) =>
+                void save((r) => ({ ...r, assignedTo: e.target.value || null }), dc("saved"))
+              }
+              className={inputCls + " mt-1 w-auto"}
+            >
+              <option value="">{dc("unassigned")}</option>
+              {team.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+              {res.assignedTo && !team.some((t) => t.id === res.assignedTo) && (
+                <option value={res.assignedTo}>{staffName(res.assignedTo)}</option>
+              )}
+            </select>
+          </label>
+        </div>
+      )}
 
       {canReschedule && role.isAdmin && (
         <div className="mt-4 rounded-md border border-border p-3">
@@ -1443,7 +1454,7 @@ function ReservationDetail({
         </div>
       )}
 
-      {["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
+      {role.canWrite && ["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
         <section
           className="mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
           aria-label={o("tabTitle")}
@@ -1898,19 +1909,22 @@ function ReservationDetail({
         rows={3}
         maxLength={4000}
         value={notes}
+        readOnly={!role.canWrite}
         onChange={(e) => setNotes(e.target.value)}
         className={inputCls}
       />
-      <Button
-        variant="ghost"
-        disabled={busy || notes === res.notes}
-        onClick={() =>
-          void save((r) => ({ ...r, notes }), dc("saved")).then((ok) => ok && markNotesClean())
-        }
-        className={btnOutline + " mt-2"}
-      >
-        {dc("saveNotes")}
-      </Button>
+      {role.canWrite && (
+        <Button
+          variant="ghost"
+          disabled={busy || notes === res.notes}
+          onClick={() =>
+            void save((r) => ({ ...r, notes }), dc("saved")).then((ok) => ok && markNotesClean())
+          }
+          className={btnOutline + " mt-2"}
+        >
+          {dc("saveNotes")}
+        </Button>
+      )}
 
       <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">
         {bc("bk.manage.payments")}
