@@ -24,6 +24,7 @@ import {
   ScrollText,
   PiggyBank,
   MessageCircle,
+  CalendarOff,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -82,6 +83,14 @@ const NAV = [
     to: "/admin/inventory",
     key: "adm.inv.title",
     icon: BedDouble,
+    group: "operations",
+    staff: true,
+  },
+  {
+    to: "/admin/inventory",
+    hash: "room-closures",
+    key: "dash.roomClosures",
+    icon: CalendarOff,
     group: "operations",
     staff: true,
   },
@@ -261,6 +270,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
     }
   };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const hash = useRouterState({ select: (s) => s.location.hash });
   const rawNotificationCounts = useSidebarNotificationCounts();
   // Support-chat unread is server state per staff member, not just bell
   // events: seed the sidebar badge from the API so it is right on load.
@@ -289,7 +299,10 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
             ? dc(key.slice(5) as "users")
             : t(key);
   const nav = NAV.filter((n) => isAdmin || ("staff" in n && n.staff));
-  const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
+  const active =
+    NAV.find(
+      (n) => n.to === pathname && ("hash" in n ? n.hash === hash : hash !== "room-closures"),
+    ) ?? NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
   // Sections backed by the booking/site stores must not paint zeroed
   // stats or empty lists before their first read lands, nor a silently
   // empty page when it fails. Query-backed sections (messages, users,
@@ -364,9 +377,10 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
                   .filter((n) => n.group === group)
                   .map((n) => (
                     <Link
-                      key={n.to}
+                      key={`${n.to}#${"hash" in n ? n.hash : ""}`}
                       to={n.to}
-                      activeOptions={{ exact: true }}
+                      {...("hash" in n ? { hash: n.hash } : {})}
+                      activeOptions={{ exact: true, includeHash: true }}
                       title={label(n.key)}
                       aria-label={
                         notificationCounts[n.to]
@@ -482,9 +496,10 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
         >
           {nav.map((n) => (
             <Link
-              key={n.to}
+              key={`${n.to}#${"hash" in n ? n.hash : ""}`}
               to={n.to}
-              activeOptions={{ exact: true }}
+              {...("hash" in n ? { hash: n.hash } : {})}
+              activeOptions={{ exact: true, includeHash: true }}
               aria-label={
                 notificationCounts[n.to]
                   ? `${label(n.key)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
