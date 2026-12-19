@@ -218,9 +218,6 @@ function GalleryPage() {
     ownerVisible.reduce((sum, group) => sum + group.items.length, 0) +
     supplementaryVisible.reduce((sum, group) => sum + group.items.length, 0);
   const hasOwner = ownerVisible.some((group) => group.items.some((item) => item.kind === "owner"));
-  const hasReferences = [...ownerVisible, ...supplementaryVisible].some((group) =>
-    group.items.some((item) => item.kind === "reference"),
-  );
   // A category deactivated or emptied while selected must not strand the
   // visitor on an empty filter.
   useEffect(() => {
@@ -290,7 +287,7 @@ function GalleryPage() {
             : c("img.salt"),
         }}
       />
-      <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
+      <p className="border-b border-border bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
@@ -304,11 +301,6 @@ function GalleryPage() {
             {visibleCount} · {c("nav.gallery")}
           </p>
         </div>
-        {hasReferences && (
-          <p className="mb-8 border-y border-border py-5 text-sm text-muted-foreground">
-            {c("room.photoNote")}
-          </p>
-        )}
         {ownerVisible.length > 0 && (
           <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={c("nav.gallery")}>
             <Button

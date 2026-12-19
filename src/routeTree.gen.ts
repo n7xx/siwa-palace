@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DestinationRouteImport } from './routes/destination'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as ImageSourcesRouteImport } from './routes/image-sources'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -85,6 +86,11 @@ const FaqRoute = FaqRouteImport.update({
 const GalleryRoute = GalleryRouteImport.update({
   id: '/gallery',
   path: '/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageSourcesRoute = ImageSourcesRouteImport.update({
+  id: '/image-sources',
+  path: '/image-sources',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManageRoute = ManageRouteImport.update({
@@ -256,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/destination': typeof DestinationRoute
   '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
+  '/image-sources': typeof ImageSourcesRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/destination': typeof DestinationRoute
   '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
+  '/image-sources': typeof ImageSourcesRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/destination': typeof DestinationRoute
   '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
+  '/image-sources': typeof ImageSourcesRoute
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -375,6 +384,7 @@ export interface FileRouteTypes {
     | '/destination'
     | '/faq'
     | '/gallery'
+    | '/image-sources'
     | '/manage'
     | '/privacy'
     | '/reset-password'
@@ -413,6 +423,7 @@ export interface FileRouteTypes {
     | '/destination'
     | '/faq'
     | '/gallery'
+    | '/image-sources'
     | '/manage'
     | '/privacy'
     | '/reset-password'
@@ -452,6 +463,7 @@ export interface FileRouteTypes {
     | '/destination'
     | '/faq'
     | '/gallery'
+    | '/image-sources'
     | '/manage'
     | '/privacy'
     | '/reset-password'
@@ -493,6 +505,7 @@ export interface RootRouteChildren {
   DestinationRoute: typeof DestinationRoute
   FaqRoute: typeof FaqRoute
   GalleryRoute: typeof GalleryRoute
+  ImageSourcesRoute: typeof ImageSourcesRoute
   ManageRoute: typeof ManageRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -560,6 +573,13 @@ declare module '@tanstack/react-router' {
       path: '/gallery'
       fullPath: '/gallery'
       preLoaderRoute: typeof GalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-sources': {
+      id: '/image-sources'
+      path: '/image-sources'
+      fullPath: '/image-sources'
+      preLoaderRoute: typeof ImageSourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage': {
@@ -852,6 +872,7 @@ const rootRouteChildren: RootRouteChildren = {
   DestinationRoute: DestinationRoute,
   FaqRoute: FaqRoute,
   GalleryRoute: GalleryRoute,
+  ImageSourcesRoute: ImageSourcesRoute,
   ManageRoute: ManageRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,

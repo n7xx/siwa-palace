@@ -121,6 +121,7 @@ const PUBLIC_PATHS = [
   "/contact",
   "/privacy",
   "/terms",
+  "/image-sources",
 ] as const;
 
 const CANONICAL_ORIGIN = CANONICAL_PRODUCTION_ORIGIN;

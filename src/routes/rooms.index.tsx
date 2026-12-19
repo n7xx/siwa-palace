@@ -13,7 +13,7 @@ import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { Button } from "@/components/ui/button";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
-import { BedDouble, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { BedDouble, ArrowUpRight } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { ListedRoomCard } from "@/components/BookingProperty";
 import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
@@ -26,19 +26,18 @@ export const Route = createFileRoute("/rooms/")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/rooms").meta,
-      { title: "Accommodation — Siwa Palace, Siwa Oasis" },
+      { title: "Rooms — Siwa Palace, Siwa Oasis" },
       {
         name: "description",
-        content:
-          "See accommodation currently published by Siwa Palace Ecolodges Houses in Siwa Oasis.",
+        content: "See rooms currently published by Siwa Palace Ecolodges Houses in Siwa Oasis.",
       },
       ...pageSocialMetadata(
-        "Accommodation — Siwa Palace",
+        "Rooms — Siwa Palace",
         "Request a stay at Siwa Palace Ecolodges Houses, Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/rooms").links,
-    scripts: [breadcrumbJsonLd("/rooms", "Accommodation")],
+    scripts: [breadcrumbJsonLd("/rooms", "Rooms")],
   }),
   component: StayPage,
 });
@@ -58,14 +57,14 @@ function StayPage() {
       <PageIntro
         eyebrow={l("name")}
         title={l("rooms")}
-        lead={l("roomNote")}
+        lead={c("stay.lead")}
         image={{
           src: galleryDisplayUrl(photograph) || DEST.dusk.src,
           srcSet: photograph ? undefined : DEST.dusk.srcSet,
           alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
         }}
       />
-      <p className="bg-secondary px-5 py-3 text-center text-xs text-muted-foreground">
+      <p className="border-b border-border bg-secondary px-5 py-3 text-center text-xs text-secondary-foreground">
         {photograph ? l("photos") : c("gal.illustrative")}
       </p>
 
@@ -74,7 +73,6 @@ function StayPage() {
           <p className="section-eyebrow">{c("req.room")}</p>
           <h2 className="mt-3 font-display text-4xl">{c("home.stayTitle")}</h2>
           <p className="mt-4 max-w-3xl text-muted-foreground">{c("room.preferenceNote")}</p>
-          <p className="mt-3 text-sm text-muted-foreground">{c("room.photoNote")}</p>
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {(["single", "double", "triple"] as const).map((category, i) => {
               const photos = roomReferencePhotos(category);
@@ -106,15 +104,7 @@ function StayPage() {
                         {c(`room.${category}`)}
                       </Link>
                     </h3>
-                    <p className="mt-3 text-sm text-muted-foreground">{c("room.confirm")}</p>
-                    <ul className="my-5 space-y-3 text-sm">
-                      {(["room.layout", "stay.amenities", "search.note"] as const).map((k) => (
-                        <li key={k} className="flex gap-2">
-                          <CheckCircle2 size={16} className="shrink-0 text-primary" aria-hidden />
-                          {c(k)}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="my-5" />
                     <Button asChild variant="hospitality" className="mt-auto h-12 w-full">
                       <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>
                         {c("room.viewPhotos")}

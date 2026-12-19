@@ -218,7 +218,7 @@ export const siteData = {
   "dest.safetyBody":
     "Verifica accesso e trasporti. Nel deserto usa una guida locale, porta acqua e protezione solare e rispetta rovine e usanze.",
   "nav.home": "Home",
-  "nav.stay": "Soggiorno",
+  "nav.stay": "Camere",
   "nav.destination": "Oasi di Siwa",
   "nav.gallery": "Galleria",
   "nav.about": "Chi siamo",
@@ -251,11 +251,11 @@ export const siteData = {
   "home.pillar2Body": "Centinaia di sorgenti alimentano palmeti e uliveti.",
   "home.pillar3": "Ai margini del Mare di Sabbia",
   "home.pillar3Body": "Le dune dorate iniziano oltre i giardini dell'oasi.",
-  "home.stayEyebrow": "Alloggio",
+  "home.stayEyebrow": "Camere",
   "home.stayTitle": "Soggiorna con noi",
   "home.stayBody":
     "Scegli date e ospiti per vedere camere e prezzi attualmente prenotabili, poi invia una prenotazione e seguine lo stato.",
-  "home.stayCta": "Vedi l'alloggio",
+  "home.stayCta": "Vedi le camere",
   "home.storyEyebrow": "Costruito con la terra",
   "home.storyTitle": "L'arte del kershef",
   "home.storyBody":
@@ -299,10 +299,10 @@ export const siteData = {
   "prac.pack": "Cosa portare",
   "prac.packBody":
     "Protezione solare, scarpe comode, costume per sorgenti e laghi salati e contanti: le carte sono poco accettate.",
-  "stay.title": "Alloggio",
+  "stay.title": "Camere",
   "stay.lead":
     "Camere, prezzi e disponibilità qui sotto sono le opzioni attualmente pubblicate nel sistema di prenotazione. I dettagli della prenotazione indicano le condizioni applicabili.",
-  "stay.roomsTitle": "Le nostre camere",
+  "stay.roomsTitle": "Camere",
   "stay.howTitle": "Come prenotare",
   "stay.how1": "Scegli date, ospiti ed eventuali preferenze.",
   "stay.how2":
@@ -317,7 +317,7 @@ export const siteData = {
   "stay.details": "Vedi camera",
   "stay.amenities": "In camera",
   "stay.notFound": "Questa camera non è più disponibile.",
-  "stay.back": "Torna all'alloggio",
+  "stay.back": "Torna alle camere",
   "req.title": "Richiedi un soggiorno",
   "req.lead":
     "Compila il modulo per preparare la richiesta. Non viene inviata automaticamente: la invierai tu e il lodge confermerà.",
@@ -408,6 +408,7 @@ export const siteData = {
   "faq.more": "Altro dal lodge",
   "footer.tagline": "Ecolodge nell'oasi di Siwa, Egitto.",
   "footer.imagery": "Le immagini «Oasi di Siwa» illustrano la destinazione, non la struttura.",
+  "footer.imageSources": "Fonti delle immagini",
   "footer.explore": "Esplora",
   "footer.follow": "Seguici",
   "footer.owner": "Area proprietario",
@@ -1378,7 +1379,7 @@ export const reservationData = {
 export const listingData = {
   name: "Siwa Palace Lodge",
   overview: "L’hotel",
-  rooms: "Camere e letti",
+  rooms: "Camere",
   facilities: "Servizi",
   policies: "Regole della struttura",
   photos: "Foto dell’hotel",
