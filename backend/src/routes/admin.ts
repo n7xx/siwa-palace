@@ -636,7 +636,6 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         "admin",
         PRIVILEGED_REAUTH_TTL_SECONDS,
         undefined,
-        { action: disabled ? "disable_user" : "enable_user", subjectId: id },
       ))
     ) {
       return deny(reply, 403, "admin_reauth_required");
