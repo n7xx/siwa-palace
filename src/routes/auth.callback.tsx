@@ -1,11 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { postSignInPath, safeReturnPath, AUTH_RETURN_KEY } from "@/lib/auth-rules";
-import { useStaffRole } from "@/lib/backend/roles";
 
 export const Route = createFileRoute("/auth/callback")({
   validateSearch: (search: Record<string, unknown>): { next?: string; error?: string } => ({
@@ -26,35 +25,66 @@ export const Route = createFileRoute("/auth/callback")({
   }),
   component: CallbackPage,
 });
+
+const MAX_IDENTITY_ATTEMPTS = 3;
+
 function CallbackPage() {
   const { next, error } = Route.useSearch();
-  const { user, loading } = useGuestAuth();
-  const role = useStaffRole();
+  const { user, roles, loading, refreshIdentity } = useGuestAuth();
   const ac = useGuestCopy();
   const navigate = useNavigate();
   const [failed, setFailed] = useState(!!error);
+  const [attempt, setAttempt] = useState(0);
+  const navigatedRef = useRef(false);
+  const returnTarget =
+    next ?? (typeof window === "undefined" ? null : sessionStorage.getItem(AUTH_RETURN_KEY));
+
   useEffect(() => {
-    if (error) return;
-    if (user && !loading && !user.emailVerified) {
+    if (error || navigatedRef.current) return;
+    if (user && !user.emailVerified) {
       setFailed(true);
       return;
     }
-    if (user && !loading && !role.loading) {
-      const target = postSignInPath(next ?? sessionStorage.getItem(AUTH_RETURN_KEY), role.isStaff);
+    if (user) {
+      // SSR identity already carries the user and roles. Do not keep the
+      // callback spinning behind a second /api/me refresh: that refresh
+      // is only a re-verification and was the visible production hang.
+      navigatedRef.current = true;
+      const target = postSignInPath(returnTarget, roles.length > 0);
       sessionStorage.removeItem(AUTH_RETURN_KEY);
       void navigate({ href: target, replace: true });
       return;
     }
-    const timer = window.setTimeout(() => setFailed(true), 15_000);
-    return () => window.clearTimeout(timer);
-  }, [user, loading, role.loading, role.isStaff, navigate, next, error]);
+    if (loading) return;
+    if (attempt >= MAX_IDENTITY_ATTEMPTS) {
+      setFailed(true);
+      return;
+    }
+    // The session cookie is set on the OAuth redirect immediately before
+    // this page. Re-check identity a few times with a short bounded
+    // timeout instead of waiting one long 15s timer with no progress.
+    let cancelled = false;
+    const timer = window.setTimeout(
+      () => {
+        void refreshIdentity(4_000).finally(() => {
+          if (!cancelled) setAttempt((value) => value + 1);
+        });
+      },
+      attempt === 0 ? 0 : 750,
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [user, roles, loading, attempt, navigate, returnTarget, error, refreshIdentity]);
+
   return (
     <PageShell footerBookingCta={false}>
       <div className="mx-auto max-w-md px-5 py-20 text-center">
         <p role={failed ? "alert" : "status"}>{ac(failed ? "error" : "busy")}</p>
         {failed && (
           <Button asChild variant="outline" className="mt-6">
-            <Link to="/auth" search={{ next: "/account" }}>
+            <Link to="/auth" search={{ next: safeReturnPath(returnTarget) }}>
               {ac("back")}
             </Link>
           </Button>
