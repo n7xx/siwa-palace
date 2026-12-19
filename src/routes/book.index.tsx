@@ -29,7 +29,6 @@ import {
   isPublicBookableCategory,
   isPublicBookablePlan,
 } from "@/lib/booking/public-search";
-import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
@@ -572,20 +571,7 @@ function BookPage() {
                       className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
                     >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <RoomPhotoLink
-                          to="/book/room/$categoryId"
-                          params={{ categoryId: cat.id }}
-                          search={{
-                            checkIn: f.checkIn,
-                            checkOut: f.checkOut,
-                            adults: f.adults,
-                            children: f.children,
-                            rooms: f.rooms,
-                          }}
-                          name={pick(cat.name, lang)}
-                          hasRealPhoto={!!realPhoto}
-                          className="group relative min-h-52 overflow-hidden bg-secondary"
-                        >
+                        <div className="group relative min-h-52 overflow-hidden bg-secondary">
                           {photo && (
                             <img
                               src={photo}
@@ -599,7 +585,7 @@ function BookPage() {
                               {siteCopy("room.photoBadge")}
                             </span>
                           )}
-                        </RoomPhotoLink>
+                        </div>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
