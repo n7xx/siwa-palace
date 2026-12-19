@@ -3,6 +3,7 @@ import { ApiError, apiFetch, apiJson } from "./client";
 import {
   invalidApiResponse as invalidResponse,
   isApiRecord as isRecord,
+  isApiRole,
   optionalApiString as optionalString,
   requireApiString as requireString,
   type ApiGuestReservationView,
@@ -346,7 +347,7 @@ export async function apiAcceptInvitation(token: string): Promise<ApiRole> {
   const value = await apiJson<unknown>("/invitations/accept", {
     json: { token, accept: true },
   });
-  if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
+  if (!isRecord(value) || !isApiRole(value["role"])) {
     throw invalidResponse();
   }
   return value["role"];
@@ -753,7 +754,7 @@ export interface ApiInvitationCreated {
 }
 
 function parseInvitationCreated(value: unknown): ApiInvitationCreated {
-  if (!isRecord(value) || (value["role"] !== "admin" && value["role"] !== "staff")) {
+  if (!isRecord(value) || !isApiRole(value["role"])) {
     throw invalidResponse();
   }
   const deliveryRaw = value["delivery"];
@@ -1248,9 +1249,7 @@ function parseApiAdminUser(row: Record<string, unknown>): ApiAdminUser {
     mustChangePassword: row["must_change_password"] === true,
     emailVerified: row["email_verified"] === true,
     createdAt: optionalString(row, "created_at"),
-    roles: Array.isArray(row["roles"])
-      ? row["roles"].filter((r): r is ApiRole => r === "admin" || r === "staff")
-      : [],
+    roles: Array.isArray(row["roles"]) ? row["roles"].filter(isApiRole) : [],
     providers: Array.isArray(row["providers"])
       ? row["providers"].filter((provider): provider is string => typeof provider === "string")
       : [],
@@ -1288,7 +1287,7 @@ export interface ApiCreatedTeamUser {
   verificationEmailSent: boolean;
 }
 
-/** Create a staff/admin account directly (admin + reauth grant). */
+/** Create a viewer/staff/admin account directly (admin + reauth grant). */
 export async function apiCreateTeamUser(
   input: ApiCreateTeamUserInput,
   grant: string,
@@ -1300,7 +1299,7 @@ export async function apiCreateTeamUser(
   if (!isRecord(value) || !isRecord(value["user"])) throw invalidResponse();
   const user = value["user"];
   if (
-    (user["role"] !== "admin" && user["role"] !== "staff") ||
+    !isApiRole(user["role"]) ||
     (user["credentialKind"] !== "username" && user["credentialKind"] !== "email")
   ) {
     throw invalidResponse();
@@ -1381,7 +1380,7 @@ export interface ApiAdminInvitation {
 export async function apiListInvitations(): Promise<ApiAdminInvitation[]> {
   const rows = await apiListAll("/admin/invitations");
   return rows.map((row) => {
-    if (row["role"] !== "admin" && row["role"] !== "staff") throw invalidResponse();
+    if (!isApiRole(row["role"])) throw invalidResponse();
     return {
       id: requireString(row, "id"),
       email: optionalString(row, "email"),

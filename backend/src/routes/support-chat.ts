@@ -6,6 +6,7 @@ import {
   clientIp,
   consumeRateLimit,
   deny,
+  requireDashboardRead,
   requireStaff,
   requireVerified,
   type Identity,
@@ -21,7 +22,9 @@ import type { RouteContext } from "./context.js";
  * Boundaries:
  * - Customer routes never take a conversation id; the conversation is
  *   resolved from the session user, so there is no id to tamper with.
- * - Staff routes require a verified staff/admin session on every request.
+ * - Inbox reads require a verified dashboard session (viewer included);
+ *   sends, read cursors and status changes require staff/admin, so a
+ *   viewer is refused with viewer_read_only.
  * - Bodies are plain text (strict schema, no attachment fields), trimmed,
  *   1..2000 chars, no control characters besides newline/tab.
  * - Sends are idempotent per (sender, clientRequestId) and rate limited
@@ -412,7 +415,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
 
   // ---------- Staff / admin inbox ----------
   app.get("/api/admin/support-chat/conversations", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const query = req.query as { limit?: string; offset?: string; status?: string };
     if (query.status !== undefined && query.status !== "open" && query.status !== "closed") {
@@ -469,7 +472,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
   });
 
   app.get("/api/admin/support-chat/unread-count", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const result = await ctx.pool.query<{ count: string }>(
       `SELECT count(*)::text AS count
@@ -484,7 +487,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
   });
 
   app.get("/api/admin/support-chat/conversations/:id/messages", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");

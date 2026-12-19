@@ -58,7 +58,7 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
   component: UsersPage,
 });
 
-type Role = "admin" | "staff";
+type Role = "admin" | "staff" | "viewer";
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
   | { challenge: string; kind: "delete"; userId: string; email: string }
@@ -128,7 +128,7 @@ function UsersPage() {
 
   const q = useQuery({
     queryKey: ["admin-users", "api", role.isAdmin],
-    enabled: role.isStaff,
+    enabled: role.isAdmin,
     queryFn: async () => {
       const [teamProfiles, users, invitations] = await Promise.all([
         apiListTeamProfiles(),
@@ -231,7 +231,7 @@ function UsersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role.isAdmin]);
 
-  if (!role.isStaff) return <p className="text-sm text-muted-foreground">{dc("adminOnly")}</p>;
+  if (!role.isAdmin) return <p className="text-sm text-muted-foreground">{dc("forbiddenTitle")}</p>;
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
   const run = async (fn: () => PromiseLike<{ error: unknown }>, context = "users") => {
     if (busyRef.current) return false;
@@ -643,6 +643,7 @@ function UsersPage() {
               onChange={(e) => setCreateRole(e.target.value as Role)}
               className={inputCls + " mt-1"}
             >
+              <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
@@ -754,6 +755,7 @@ function UsersPage() {
               onChange={(e) => setNewRole(e.target.value as Role)}
               className={inputCls + " mt-1"}
             >
+              <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
@@ -1105,7 +1107,7 @@ function UsersPage() {
               .slice(0, 2)
               .map((part) => part[0]?.toUpperCase())
               .join("");
-            const canEdit = role.isAdmin || profile.id === role.userId;
+            const canEdit = role.isAdmin;
             return (
               <article key={profile.id} className="rounded-lg border border-border bg-card p-5">
                 <div className="flex items-start gap-4">
@@ -1176,7 +1178,9 @@ function UsersPage() {
                     <dd>
                       {profile.roles.includes("admin")
                         ? dc("adminPermissions")
-                        : dc("staffPermissions")}
+                        : profile.roles.includes("staff")
+                          ? dc("staffPermissions")
+                          : dc("viewerPermissions")}
                     </dd>
                   </div>
                   <div>

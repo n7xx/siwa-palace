@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { clientIp, consumeRateLimit, deny, requireStaff } from "../identity.js";
+import { clientIp, consumeRateLimit, deny, requireDashboardRead } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
@@ -37,7 +37,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
   // Dashboard converter only. Same-origin proxy because CSP forbids the
   // browser calling the provider directly; staff auth keeps it off the website.
   app.get("/api/admin/exchange-rates", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     try {
       const { payload, stale } = await exchangeRateCache.get();

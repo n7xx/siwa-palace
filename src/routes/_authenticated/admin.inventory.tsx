@@ -24,6 +24,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
+import { useStaffRole } from "@/lib/backend/roles";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { closureCoversRoom, isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
@@ -82,6 +83,7 @@ function InventoryPage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data, update } = useBooking();
+  const { canWrite } = useStaffRole();
   const [editCat, setEditCat] = useState<RoomCategory | null>(null);
   const [editRoom, setEditRoom] = useState<PhysicalRoom | null>(null);
   const [editBlock, setEditBlock] = useState<InventoryBlock | null>(null);
@@ -294,10 +296,12 @@ function InventoryPage() {
         title={bc("adm.inv.title")}
         description={dc("liveHint")}
         actions={
-          <Button size="sm" onClick={openNewBlock}>
-            <CalendarOff />
-            {dc("closeRooms")}
-          </Button>
+          canWrite ? (
+            <Button size="sm" onClick={openNewBlock}>
+              <CalendarOff />
+              {dc("closeRooms")}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -330,10 +334,12 @@ function InventoryPage() {
           icon={CalendarOff}
           bodyClassName="p-2"
           action={
-            <Button size="sm" onClick={openNewBlock}>
-              <CalendarOff />
-              {dc("closeRooms")}
-            </Button>
+            canWrite ? (
+              <Button size="sm" onClick={openNewBlock}>
+                <CalendarOff />
+                {dc("closeRooms")}
+              </Button>
+            ) : undefined
           }
         >
           <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">{dc("roomClosuresHint")}</p>
@@ -363,16 +369,18 @@ function InventoryPage() {
                       )}
                     </div>
                     <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                      disabled={busy}
-                      onClick={() => setPendingDeleteBlock(b)}
-                    >
-                      <X size={16} />
-                    </Button>
+                    {canWrite && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        aria-label={`${dc("deleteBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                        disabled={busy}
+                        onClick={() => setPendingDeleteBlock(b)}
+                      >
+                        <X size={16} />
+                      </Button>
+                    )}
                   </li>
                 );
               })}
@@ -385,24 +393,26 @@ function InventoryPage() {
         title={bc("adm.inv.categories")}
         icon={Layers}
         action={
-          <Button
-            size="sm"
-            onClick={() =>
-              setEditCat({
-                id: makeId("cat"),
-                name: emptyL(),
-                description: emptyL(),
-                maxOccupancy: 2,
-                beds: "",
-                amenities: [],
-                photos: [],
-                active: true,
-              })
-            }
-          >
-            <Plus />
-            {bc("adm.inv.addCategory")}
-          </Button>
+          canWrite ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                setEditCat({
+                  id: makeId("cat"),
+                  name: emptyL(),
+                  description: emptyL(),
+                  maxOccupancy: 2,
+                  beds: "",
+                  amenities: [],
+                  photos: [],
+                  active: true,
+                })
+              }
+            >
+              <Plus />
+              {bc("adm.inv.addCategory")}
+            </Button>
+          ) : undefined
         }
       >
         <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
@@ -453,43 +463,45 @@ function InventoryPage() {
                         {dashboardCount(lang, units.length, "units")}
                       </p>
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
-                        title={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
-                        onClick={() => setEditCat(c)}
-                      >
-                        <Pencil size={16} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
-                        aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
-                        aria-pressed={c.active}
-                        disabled={busy}
-                        onClick={() => void saveCat({ ...c, active: !c.active })}
-                      >
-                        {c.active ? (
-                          <CircleCheck size={16} className="text-primary" />
-                        ) : (
-                          <Circle size={16} />
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
-                        aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
-                        disabled={busy}
-                        onClick={() => tryDeleteCategory(c)}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    </div>
+                    {canWrite && (
+                      <div className="flex shrink-0 gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          title={`${dc("editCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          onClick={() => setEditCat(c)}
+                        >
+                          <Pencil size={16} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
+                          aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || c.id}`}
+                          aria-pressed={c.active}
+                          disabled={busy}
+                          onClick={() => void saveCat({ ...c, active: !c.active })}
+                        >
+                          {c.active ? (
+                            <CircleCheck size={16} className="text-primary" />
+                          ) : (
+                            <Circle size={16} />
+                          )}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || c.id}`}
+                          disabled={busy}
+                          onClick={() => tryDeleteCategory(c)}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
                     <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
@@ -521,23 +533,25 @@ function InventoryPage() {
         icon={DoorOpen}
         bodyClassName="p-0"
         action={
-          <Button
-            size="sm"
-            disabled={data.categories.length === 0}
-            onClick={() =>
-              setEditRoom({
-                id: makeId("room"),
-                categoryId: data.categories[0]?.id ?? "",
-                label: "",
-                active: true,
-                status: "in_service",
-                notes: "",
-              })
-            }
-          >
-            <Plus />
-            {bc("adm.inv.addRoom")}
-          </Button>
+          canWrite ? (
+            <Button
+              size="sm"
+              disabled={data.categories.length === 0}
+              onClick={() =>
+                setEditRoom({
+                  id: makeId("room"),
+                  categoryId: data.categories[0]?.id ?? "",
+                  label: "",
+                  active: true,
+                  status: "in_service",
+                  notes: "",
+                })
+              }
+            >
+              <Plus />
+              {bc("adm.inv.addRoom")}
+            </Button>
+          ) : undefined
         }
       >
         {data.rooms.length === 0 ? (
@@ -587,41 +601,45 @@ function InventoryPage() {
                         </div>
                       </td>
                       <td className="text-end whitespace-nowrap">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${dc("editRoom")}: ${r.label}`}
-                          title={`${dc("editRoom")}: ${r.label}`}
-                          onClick={() => setEditRoom(r)}
-                        >
-                          <Pencil size={16} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
-                          aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
-                          aria-pressed={r.active}
-                          disabled={busy}
-                          onClick={() => void saveRoom({ ...r, active: !r.active })}
-                        >
-                          {r.active ? (
-                            <CircleCheck size={16} className="text-primary" />
-                          ) : (
-                            <Circle size={16} />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          title={`${dc("deleteRoom")}: ${r.label}`}
-                          aria-label={`${dc("deleteRoom")}: ${r.label}`}
-                          disabled={busy}
-                          onClick={() => setPendingDeleteRoom(r)}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
+                        {canWrite && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${dc("editRoom")}: ${r.label}`}
+                              title={`${dc("editRoom")}: ${r.label}`}
+                              onClick={() => setEditRoom(r)}
+                            >
+                              <Pencil size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                              aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                              aria-pressed={r.active}
+                              disabled={busy}
+                              onClick={() => void saveRoom({ ...r, active: !r.active })}
+                            >
+                              {r.active ? (
+                                <CircleCheck size={16} className="text-primary" />
+                              ) : (
+                                <Circle size={16} />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              title={`${dc("deleteRoom")}: ${r.label}`}
+                              aria-label={`${dc("deleteRoom")}: ${r.label}`}
+                              disabled={busy}
+                              onClick={() => setPendingDeleteRoom(r)}
+                            >
+                              <Trash2 size={16} />
+                            </Button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   );

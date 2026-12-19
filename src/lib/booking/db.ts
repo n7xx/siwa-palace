@@ -57,7 +57,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const { lang } = useI18n();
   const { user } = useGuestAuth();
   const role = useStaffRole();
-  const staff = role.isStaff;
+  // Read scope includes viewer; write scope does not.
+  const staff = role.isDashboardUser;
+  const canWrite = role.canWrite;
+  const isViewer = role.isViewer;
   const admin = role.isAdmin;
   const [data, setData] = useState<BookingData>(() => emptyBookingData());
   const [ready, setReady] = useState(false);
@@ -116,11 +119,13 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       const before = latest.current;
       const next = fn(before);
       if (next === before) return { ok: true };
-      if (!staff) {
+      if (!canWrite) {
         const { saveErrorInfo } = await import("@/lib/save-errors");
-        const error = saveErrorInfo(new Error("row-level security"), lang, {
-          context: "booking",
-        });
+        const error = saveErrorInfo(
+          new Error(isViewer ? "viewer_read_only" : "dashboard_access_required"),
+          lang,
+          { context: "booking" },
+        );
         return { ok: false, reason: error.code, error };
       }
       setData(next);
@@ -147,7 +152,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         return { ok: false, reason: error.code, error };
       }
     },
-    [staff, refresh, lang],
+    [canWrite, isViewer, refresh, lang],
   );
 
   return createElement(

@@ -633,6 +633,7 @@ export const dashboardData = {
   role: "Rol",
   admin: "Administrador",
   staff: "Personal",
+  viewer: "Lector",
   guest: "Huésped",
   revoke: "Quitar rol",
   deleteUser: "Eliminar usuario",
@@ -660,6 +661,7 @@ export const dashboardData = {
   emailNotVerified: "Correo no verificado",
   adminPermissions: "Panel completo, usuarios, roles, contenido, tarifas, pagos y ajustes",
   staffPermissions: "Reservas, depósitos, inventario, pagos, mensajes y perfil propio",
+  viewerPermissions: "Solo lectura: reservas, depósitos, inventario, pagos, mensajes y soporte",
   saveProfile: "Guardar perfil",
   profileSaved: "Perfil guardado.",
   cancel: "Cancelar",
@@ -677,6 +679,12 @@ export const dashboardData = {
   accessDenied: "Esta área es para el personal de Siwa Palace.",
   accessHint: "Pide a un administrador que invite tu correo y vuelve a iniciar sesión.",
   adminOnly: "Solo los administradores pueden cambiar esta sección.",
+  forbiddenTitle: "No tienes acceso a esta página",
+  forbiddenHint:
+    "{page} es solo para administradores. Tu rol es {role}; aquí no se cambió nada. Vuelve al resumen o pide acceso a un administrador.",
+  readOnlyBanner:
+    "Acceso de solo lectura: puedes ver este panel, pero tu rol Lector no puede cambiar nada. Pide a un administrador acceso de Personal si necesitas editar.",
+  backToOverview: "Volver al resumen",
   loadError: "No se pudieron cargar los datos. Inténtalo de nuevo.",
   upload: "Subir foto",
   uploading: "Subiendo…",
@@ -750,6 +758,16 @@ export const dashboardData = {
     "el máximo de noches es menor que el mínimo. Haz que el máximo sea igual o mayor que el mínimo.",
   saveErrorPermission:
     "tu cuenta no tiene permiso para hacer este cambio. Pide a un admin que revise tu rol.",
+  saveErrorViewerReadOnly:
+    "tu rol Lector es de solo lectura; este cambio no se guardó. Pide a un administrador que lo haga o que te dé acceso de Personal.",
+  saveErrorDashboardAccessRequired:
+    "tu cuenta no tiene rol en el panel; estos datos no se pueden abrir. Pide a un administrador que te invite como Lector, Personal o Administrador.",
+  saveErrorProfileEditForbidden:
+    "solo puedes editar tu propio perfil de equipo. Pide a un administrador que edite a otra persona.",
+  saveErrorCustomerRoomLocked:
+    "la habitación asignada al crear esta reserva no puede cambiarla el personal ni un administrador. Crea una reserva nueva si la habitación debe cambiar.",
+  saveErrorCustomerDataAdminOnly:
+    "solo un administrador puede corregir los datos de reserva indicados por el cliente. Pide esta corrección a un administrador.",
   saveErrorRateLimited:
     "demasiados intentos de guardado en poco tiempo. Espera unos minutos y pulsa Guardar una vez.",
   saveErrorPayloadTooLarge:

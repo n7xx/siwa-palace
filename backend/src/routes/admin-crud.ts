@@ -1,6 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { audit, deny, requireAdmin, requireStaff, type Identity } from "../identity.js";
+import {
+  audit,
+  deny,
+  requireAdmin,
+  requireDashboardRead,
+  requireStaff,
+  type Identity,
+} from "../identity.js";
 import { parseStorageRef } from "../storage.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
@@ -700,7 +707,7 @@ async function guard(
     : requireAdmin(ctx.auth, ctx.pool, req, reply);
 }
 
-/** Read guard: staffRead resources open list/detail to staff, never writes. */
+/** Read guard: staffRead resources open list/detail to viewer/staff/admin, never writes. */
 async function readGuard(
   ctx: RouteContext,
   resource: Resource,
@@ -708,7 +715,7 @@ async function readGuard(
   reply: FastifyReply,
 ): Promise<Identity | null> {
   return resource.staff || resource.staffRead
-    ? requireStaff(ctx.auth, ctx.pool, req, reply)
+    ? requireDashboardRead(ctx.auth, ctx.pool, req, reply)
     : requireAdmin(ctx.auth, ctx.pool, req, reply);
 }
 
@@ -1225,7 +1232,7 @@ const collectDepositBalanceSchema = z
  */
 function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/payments", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { limit, offset } = pagination(req);
     const query = req.query as { reservationId?: unknown };
@@ -1246,7 +1253,7 @@ function registerPaymentRoutes(app: FastifyInstance, ctx: RouteContext): void {
   });
 
   app.get("/api/admin/payments/:id", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
@@ -1685,7 +1692,7 @@ const reservationPatchSchema = z
 
 function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.get("/api/admin/dashboard", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const isAdmin = identity.roles.includes("admin");
     // Hotel business date is Africa/Cairo, not the database session zone:
@@ -1720,7 +1727,8 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
            (SELECT count(*)::text FROM gallery_items WHERE visible) AS visible_gallery,
            (SELECT count(*)::text FROM storage_objects) AS storage_objects,
            (SELECT count(*)::text FROM user_roles WHERE role = 'admin') AS admins,
-           (SELECT count(*)::text FROM user_roles WHERE role = 'staff') AS staff`,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'staff') AS staff,
+           (SELECT count(*)::text FROM user_roles WHERE role = 'viewer') AS viewers`,
       );
       result.adminCounts = Object.fromEntries(
         Object.entries(adminCounts.rows[0] ?? {}).map(([key, value]) => [key, Number(value)]),
@@ -1730,7 +1738,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
   });
 
   app.get("/api/admin/reservations/:id", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     const rows = await ctx.pool.query(`SELECT * FROM reservations WHERE id = $1`, [id]);
@@ -1935,16 +1943,17 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     };
   });
 
-  // Every staff/admin profile. Staff may view the team directory; only an
-  // admin may edit another person, while staff may edit their own profile.
+  // Every team profile, admin-only: the Users section is hidden from
+  // staff and viewer accounts, so the directory behind it is too. Staff
+  // may still edit their own profile through the PATCH below.
   app.get("/api/admin/team-profiles", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
         WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
         GROUP BY u.id, p.id, tc.user_id
-        ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 ELSE 1 END,
+        ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 WHEN bool_or(r.role = 'staff') THEN 1 ELSE 2 END,
                  lower(COALESCE(NULLIF(p.full_name, ''), u.name, u.email)), u.id
         LIMIT 500`,
     );

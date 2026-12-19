@@ -99,7 +99,11 @@ describe("Google reauth and team profiles", () => {
     expect(usersPage).toContain('dc("editProfile")');
     expect(usersPage).toContain("apiUploadStorageObject");
     expect(usersPage).toContain('profile.roles.includes("admin")');
+    // Users is admin-only: hidden from staff/viewer nav.
     expect(adminLayout).toContain(
+      'to: "/admin/users", key: "dash.users", icon: Users, group: "tools"',
+    );
+    expect(adminLayout).not.toContain(
       'to: "/admin/users", key: "dash.users", icon: Users, group: "tools", staff: true',
     );
   });

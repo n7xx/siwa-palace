@@ -25,9 +25,12 @@ import {
   PiggyBank,
   MessageCircle,
   CalendarOff,
+  Eye,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
+import { adminPageAccess, canSeeAdminNavItem } from "@/lib/admin-access";
+import type { ApiRole } from "@/lib/api/contracts-core";
 import { useGuestAuth } from "@/lib/auth-context";
 import { useBooking } from "@/lib/booking/db";
 import { useStore } from "@/lib/store-context";
@@ -113,15 +116,16 @@ const NAV = [
   { to: "/admin/rooms", key: "admin.rooms", icon: Hotel, group: "website" },
   { to: "/admin/gallery", key: "admin.gallery", icon: Images, group: "website" },
   { to: "/admin/settings", key: "admin.settings", icon: Settings, group: "tools" },
-  { to: "/admin/users", key: "dash.users", icon: Users, group: "tools", staff: true },
+  { to: "/admin/users", key: "dash.users", icon: Users, group: "tools" },
   { to: "/admin/emails", key: "ops.emails", icon: Mail, group: "tools" },
   { to: "/admin/integrations", key: "admin.integrations", icon: Plug, group: "tools" },
   { to: "/admin/audit", key: "dash.auditLogs", icon: ScrollText, group: "tools" },
 ] as const;
-/** Staff only see operations pages; admin-only pages show a notice even when opened by direct link. */
-function canOpen(page: (typeof NAV)[number] | undefined, isAdmin: boolean) {
-  return isAdmin || !page || ("staff" in page && page.staff);
-}
+/**
+ * Staff and viewer only see operations pages in nav. Admin-only pages
+ * (Users included) are hidden there and answered with a specific
+ * forbidden page on a direct link. See src/lib/admin-access.ts.
+ */
 function useSidebarNotificationCounts(): Record<string, number> {
   const [counts, setCounts] = useState<Record<string, number>>(() => {
     try {
@@ -215,7 +219,7 @@ function AdminLayout() {
         …
       </div>
     );
-  if (!role.isStaff)
+  if (!role.isDashboardUser)
     return (
       <div className="grid min-h-screen place-items-center bg-background px-5">
         <div className="max-w-md text-center">
@@ -241,9 +245,17 @@ function AdminLayout() {
         />
       </div>
     );
-  return <AdminShell isAdmin={role.isAdmin} />;
+  return <AdminShell isAdmin={role.isAdmin} isViewer={role.isViewer} roles={role.roles} />;
 }
-function AdminShell({ isAdmin }: { isAdmin: boolean }) {
+function AdminShell({
+  isAdmin,
+  isViewer,
+  roles,
+}: {
+  isAdmin: boolean;
+  isViewer: boolean;
+  roles: ApiRole[];
+}) {
   const { signOut, user } = useGuestAuth();
   useDashboardLive();
   const booking = useBooking();
@@ -298,7 +310,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
           : key.startsWith("dash.")
             ? dc(key.slice(5) as "users")
             : t(key);
-  const nav = NAV.filter((n) => isAdmin || ("staff" in n && n.staff));
+  const nav = NAV.filter((n) => canSeeAdminNavItem(n.to, roles));
   const active =
     NAV.find(
       (n) => n.to === pathname && ("hash" in n ? n.hash === hash : hash !== "room-closures"),
@@ -404,7 +416,7 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium">{email}</p>
                 <p className="text-[11px] text-muted-foreground">
-                  {dc(isAdmin ? "admin" : "staff")}
+                  {dc(isAdmin ? "admin" : isViewer ? "viewer" : "staff")}
                 </p>
               </div>
             </div>
@@ -535,11 +547,33 @@ function AdminShell({ isAdmin }: { isAdmin: boolean }) {
           tabIndex={-1}
           className="admin-content admin-rise mx-auto max-w-[1440px] p-4 outline-none lg:p-8"
         >
-          {!canOpen(active, isAdmin) ? (
-            <div className="grid min-h-[40vh] place-items-center text-center">
-              <div>
-                <ShieldAlert className="mx-auto text-copper" size={28} aria-hidden />
-                <p className="mt-3 text-sm text-muted-foreground">{dc("adminOnly")}</p>
+          {isViewer && adminPageAccess(pathname, roles) === "allowed" && (
+            <p
+              role="status"
+              className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-secondary/60 px-4 py-3 text-sm text-muted-foreground"
+            >
+              <Eye size={16} className="mt-0.5 shrink-0" aria-hidden />
+              {dc("readOnlyBanner")}
+            </p>
+          )}
+          {adminPageAccess(pathname, roles) === "forbidden" ? (
+            <div className="grid min-h-[50vh] place-items-center px-5 text-center">
+              <div className="max-w-md">
+                <ShieldAlert className="mx-auto text-copper" size={36} aria-hidden />
+                <h1 className="mt-4 font-display text-3xl">{dc("forbiddenTitle")}</h1>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  {dc("forbiddenHint")
+                    .replace("{page}", active ? label(active.key) : dc("workspace"))
+                    .replace("{role}", dc(isAdmin ? "admin" : isViewer ? "viewer" : "staff"))}
+                </p>
+                <div className="mt-6 flex justify-center gap-3">
+                  <Button asChild>
+                    <Link to="/admin">{dc("backToOverview")}</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/">{t("admin.backToSite")}</Link>
+                  </Button>
+                </div>
               </div>
             </div>
           ) : gateLoading ? (

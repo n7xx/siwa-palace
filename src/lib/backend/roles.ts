@@ -1,12 +1,34 @@
 import { useGuestAuth } from "@/lib/auth-context";
 import { independentApiEnabled } from "@/lib/api/config";
-import { fetchApiMe } from "@/lib/api/contracts-core";
+import { fetchApiMe, type ApiRole } from "@/lib/api/contracts-core";
 
 export interface StaffRole {
   loading: boolean;
+  roles: ApiRole[];
   isAdmin: boolean;
+  /** Write-capable team member (admin or staff). Viewer is not staff. */
   isStaff: boolean;
+  /** Read-only dashboard role, with no write-capable role alongside it. */
+  isViewer: boolean;
+  /** Any team role: may open the dashboard and read operational data. */
+  isDashboardUser: boolean;
+  /** May mutate dashboard data (admin or staff, never viewer-only). */
+  canWrite: boolean;
   userId: string | null;
+}
+
+/** Pure role derivation, shared by the hook and its tests. */
+export function deriveStaffRole(roles: readonly ApiRole[]): Omit<StaffRole, "loading" | "userId"> {
+  const isAdmin = roles.includes("admin");
+  const canWrite = isAdmin || roles.includes("staff");
+  return {
+    roles: [...roles],
+    isAdmin,
+    isStaff: canWrite,
+    isViewer: roles.includes("viewer") && !canWrite,
+    isDashboardUser: roles.length > 0,
+    canWrite,
+  };
 }
 
 /**
@@ -17,12 +39,10 @@ export interface StaffRole {
  */
 export function useStaffRole(): StaffRole {
   const { user, roles: identityRoles, loading } = useGuestAuth();
-  const roles: string[] = independentApiEnabled() ? identityRoles : [];
-  const isAdmin = roles.includes("admin");
+  const roles: ApiRole[] = independentApiEnabled() ? identityRoles : [];
   return {
     loading,
-    isAdmin,
-    isStaff: isAdmin || roles.includes("staff"),
+    ...deriveStaffRole(roles),
     userId: user?.id ?? null,
   };
 }

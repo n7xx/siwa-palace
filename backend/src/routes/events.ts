@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import { clientIp, currentIdentity, deny } from "../identity.js";
+import { canReadDashboard, clientIp, currentIdentity, deny } from "../identity.js";
 import type { RouteContext } from "./context.js";
 import { EventHubFullError } from "../events.js";
 
 /**
  * SSE endpoints. The public stream carries only published/visible/active
  * invalidations plus subject-free occupancy changes; the admin stream
- * requires a verified staff/admin session (admins also receive admin-audience
+ * requires a verified dashboard session, viewer included (admins also receive admin-audience
  * events) and is re-validated on every heartbeat so role/session revocation
  * terminates a live stream. Event payloads never contain row data or PII.
  */
@@ -37,8 +37,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (identity.mustChangePassword) return deny(reply, 403, "password_change_required");
     if (!identity.dashboardVerified) return deny(reply, 403, "email_unverified");
     const isAdmin = identity.roles.includes("admin");
-    if (!isAdmin && !identity.roles.includes("staff")) {
-      return deny(reply, 403, "staff_required");
+    if (!canReadDashboard(identity.roles)) {
+      return deny(reply, 403, "dashboard_access_required");
     }
     const lastEventId =
       String(req.headers["last-event-id"] ?? "") ||
@@ -56,9 +56,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: RouteContext): vo
             !fresh.dashboardVerified
           )
             return false;
-          return isAdmin
-            ? fresh.roles.includes("admin")
-            : fresh.roles.includes("staff") || fresh.roles.includes("admin");
+          return isAdmin ? fresh.roles.includes("admin") : canReadDashboard(fresh.roles);
         },
       });
     } catch (error) {

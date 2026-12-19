@@ -20,6 +20,7 @@ import {
   type ApiSupportMessage,
   type SupportConversationStatus,
 } from "@/lib/api/support-chat";
+import { useStaffRole } from "@/lib/backend/roles";
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
   head: () => ({
@@ -49,6 +50,7 @@ const LIST_KEY = ["support-chat", "admin", "conversations"] as const;
  * current even if the stream is silently down.
  */
 function SupportInboxPage() {
+  const { canWrite } = useStaffRole();
   const copy = useSupportChatCopy();
   const { lang } = useI18n();
   const qc = useQueryClient();
@@ -114,7 +116,7 @@ function SupportInboxPage() {
   // Opening (or receiving into) a thread marks it read for this staff
   // member only; other staff keep their own unread counts.
   useEffect(() => {
-    if (!selectedId || threadUnread === 0) return;
+    if (!canWrite || !selectedId || threadUnread === 0) return;
     void apiMarkSupportConversationRead(selectedId)
       .then(() => {
         void qc.invalidateQueries({ queryKey: LIST_KEY });
@@ -124,7 +126,7 @@ function SupportInboxPage() {
         });
       })
       .catch(() => undefined);
-  }, [selectedId, threadUnread, qc]);
+  }, [canWrite, selectedId, threadUnread, qc]);
 
   const messages = useMemo(() => {
     const latest = thread?.messages ?? [];
@@ -339,16 +341,18 @@ function SupportInboxPage() {
                         : copy("closedStatus")}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void toggleStatus()}
-                  >
-                    {thread.conversation.status === "open"
-                      ? copy("closeConversation")
-                      : copy("reopenConversation")}
-                  </Button>
+                  {canWrite && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void toggleStatus()}
+                    >
+                      {thread.conversation.status === "open"
+                        ? copy("closeConversation")
+                        : copy("reopenConversation")}
+                    </Button>
+                  )}
                 </header>
                 <SupportChatThread
                   messages={messages}
@@ -360,6 +364,7 @@ function SupportInboxPage() {
                   onLoadOlder={() => void loadOlder()}
                   loadingOlder={loadingOlder}
                   placeholder={copy("replyPlaceholder")}
+                  readOnly={!canWrite}
                 />
               </>
             )}

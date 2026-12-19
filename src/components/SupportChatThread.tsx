@@ -24,6 +24,7 @@ export function SupportChatThread({
   loadingOlder,
   placeholder,
   autoFocus = false,
+  readOnly = false,
 }: {
   messages: ApiSupportMessage[];
   ownRole: SupportSenderRole;
@@ -35,6 +36,8 @@ export function SupportChatThread({
   loadingOlder?: boolean;
   placeholder: string;
   autoFocus?: boolean;
+  /** Viewer role: thread stays readable, composer is not rendered. */
+  readOnly?: boolean;
 }) {
   const copy = useSupportChatCopy();
   const { lang } = useI18n();
@@ -126,46 +129,48 @@ export function SupportChatThread({
           );
         })}
       </div>
-      <div className="shrink-0 border-t border-border p-3">
-        {(sendError || tooLong) && (
-          <p role="alert" className="mb-2 text-sm text-destructive">
-            {tooLong ? copy("tooLong") : sendError}
+      {!readOnly && (
+        <div className="shrink-0 border-t border-border p-3">
+          {(sendError || tooLong) && (
+            <p role="alert" className="mb-2 text-sm text-destructive">
+              {tooLong ? copy("tooLong") : sendError}
+            </p>
+          )}
+          <div className="flex items-end gap-2">
+            <label className="sr-only" htmlFor={`support-chat-input-${ownRole}`}>
+              {placeholder}
+            </label>
+            <textarea
+              id={`support-chat-input-${ownRole}`}
+              value={draft}
+              autoFocus={autoFocus}
+              rows={2}
+              maxLength={SUPPORT_MESSAGE_MAX_CHARS + 200}
+              placeholder={placeholder}
+              className="min-h-11 flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              disabled={!trimmed || tooLong || sending}
+              aria-label={copy("send")}
+              onClick={() => void submit()}
+            >
+              <Send aria-hidden />
+              <span className="hidden sm:inline">{sending ? copy("sending") : copy("send")}</span>
+            </Button>
+          </div>
+          <p className="mt-1.5 text-end text-[11px] text-muted-foreground" aria-hidden>
+            {trimmed.length}/{SUPPORT_MESSAGE_MAX_CHARS}
           </p>
-        )}
-        <div className="flex items-end gap-2">
-          <label className="sr-only" htmlFor={`support-chat-input-${ownRole}`}>
-            {placeholder}
-          </label>
-          <textarea
-            id={`support-chat-input-${ownRole}`}
-            value={draft}
-            autoFocus={autoFocus}
-            rows={2}
-            maxLength={SUPPORT_MESSAGE_MAX_CHARS + 200}
-            placeholder={placeholder}
-            className="min-h-11 flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            disabled={!trimmed || tooLong || sending}
-            aria-label={copy("send")}
-            onClick={() => void submit()}
-          >
-            <Send aria-hidden />
-            <span className="hidden sm:inline">{sending ? copy("sending") : copy("send")}</span>
-          </Button>
         </div>
-        <p className="mt-1.5 text-end text-[11px] text-muted-foreground" aria-hidden>
-          {trimmed.length}/{SUPPORT_MESSAGE_MAX_CHARS}
-        </p>
-      </div>
+      )}
     </div>
   );
 }
