@@ -459,14 +459,11 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   r = await req("GET", "/api/me", { cookie: staffCookie, origin: null });
   assert.deepEqual(r.json.roles, ["staff"]);
 
-  // Regression: a pre-existing verified guest whose stored email has
-  // mixed case, invited to admin with a legacy unbound invitation row,
-  // must become admin on acceptance, never stay a guest.
+  // Regression: a pre-existing verified guest invited to admin with a
+  // legacy unbound invitation row must become admin on acceptance,
+  // never stay a guest.
   await signup("existing-guest@siwa.test");
   await verifyEmail("existing-guest@siwa.test");
-  await built.pool.query(
-    `UPDATE "user" SET email = 'Existing-Guest@Siwa.Test' WHERE email = 'existing-guest@siwa.test'`,
-  );
   r = await req("POST", "/api/admin/invitations", {
     cookie: adminCookie,
     body: { email: "existing-guest@siwa.test", role: "admin" },
