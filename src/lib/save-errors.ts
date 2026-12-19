@@ -281,6 +281,24 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   conflict_unique: "saveErrorDuplicate",
   conflict_reference: "saveErrorReference",
   conflict_constraint: "saveErrorConstraint",
+  invalid_discount_window: "saveErrorDiscountWindow",
+  invalid_deposit_percent: "saveErrorPercentRange",
+  invalid_closure_scope: "saveErrorClosureTarget",
+  google_account_not_linked: "saveErrorReauth",
+  google_reauth_required: "saveErrorReauth",
+  password_not_set: "saveErrorReauth",
+  bootstrap_already_claimed: "saveErrorDuplicate",
+  client_request_id_reused: "saveErrorDuplicate",
+  idempotency_conflict: "saveErrorDuplicate",
+  deposit_balance_not_available: "saveErrorReservationNotPayable",
+  registered_customer_required: "saveErrorEmailUnverified",
+  tab_allocation_exceeds_payment: "saveErrorPaymentExceeds",
+  tab_receipt_already_voided: "saveErrorPaymentImmutable",
+  tab_receipt_reference_conflict: "saveErrorTabReference",
+  sold_out: "saveErrorDoubleRoom",
+  room_unavailable: "saveErrorDoubleRoom",
+  category_unavailable: "saveErrorDoubleRoom",
+  rate_unavailable: "saveErrorRateRequired",
   inventory_block_overlap: "saveErrorInventoryOverlap",
   category_has_rooms: "saveErrorCategoryHasRooms",
   category_has_bookings: "saveErrorCategoryHasBookings",
@@ -532,7 +550,10 @@ export function saveErrorInfo(
     message = cause(lang, "saveErrorNotFound");
     message = message.charAt(0).toUpperCase() + message.slice(1);
   } else if (raw.status === 409) {
-    message = cause(lang, "saveErrorConstraint");
+    message = fill(cause(lang, "saveErrorUnknown"), {
+      status: String(raw.status),
+      code: raw.code,
+    });
     message = message.charAt(0).toUpperCase() + message.slice(1);
   } else if (raw.status === 413) {
     message = cause(lang, "saveErrorPayloadTooLarge");
