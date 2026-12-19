@@ -11,8 +11,14 @@ import {
   nightsBetween,
   pruneHolds,
   quote,
+  todayISO,
 } from "@/lib/booking/engine";
-import { useBc } from "@/lib/booking/copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
+import {
+  averageNightlyMinor,
+  isPublicBookableCategory,
+  isPublicBookablePlan,
+} from "@/lib/booking/public-search";
 import { validateBookSearch } from "./book";
 import { RoomAvailabilityCalendar } from "@/components/booking/RoomAvailabilityCalendar";
 import { Button } from "@/components/ui/button";
@@ -54,14 +60,16 @@ function RatePage() {
   const { data: raw } = useBooking();
   const data = pruneHolds(raw);
 
-  const cat = data.categories.find((c) => c.id === categoryId);
+  // Public page only: test/sample inventory is never offered to visitors
+  // (the dashboard still lists it for staff to clean up).
+  const cat = data.categories.find((c) => c.id === categoryId && isPublicBookableCategory(c));
   const checkIn = s.checkIn ?? "";
   const checkOut = s.checkOut ?? "";
   const adults = s.adults ?? 2;
   const children = s.children ?? 0;
   const rooms = s.rooms ?? 1;
 
-  if (!cat || !checkIn || !checkOut || checkOut <= checkIn) {
+  if (!cat || !checkIn || !checkOut || checkOut <= checkIn || checkIn < todayISO()) {
     return (
       <PageShell>
         <div className="mx-auto max-w-2xl px-5 py-24 text-center">
@@ -79,7 +87,7 @@ function RatePage() {
 
   const nights = nightsBetween(checkIn, checkOut);
   const available = categoryAvailability(data, cat.id, checkIn, checkOut);
-  const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && p.active);
+  const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && isPublicBookablePlan(p));
 
   return (
     <PageShell>
@@ -92,9 +100,10 @@ function RatePage() {
         <p className="text-[10px] uppercase tracking-[0.22em] text-copper">{bc("bk.rate.title")}</p>
         <h1 className="mt-2 font-display text-3xl">{pick(cat.name, lang)}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {formatDate(checkIn, lang)} → {formatDate(checkOut, lang)} · {nights}{" "}
-          {bc("bk.results.nights")} · {adults + children} {bc("bk.review.guests")} · {rooms}{" "}
-          {bc("bk.search.rooms")} · {available} {bc("bk.results.available")}
+          {formatDate(checkIn, lang)} → {formatDate(checkOut, lang)} ·{" "}
+          {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
+          {bookingCount(lang, adults + children, "bk.search.guests")} ·{" "}
+          {bookingCount(lang, rooms, "bk.search.rooms")} · {available} {bc("bk.results.available")}
         </p>
 
         <RoomAvailabilityCalendar
@@ -172,7 +181,15 @@ function RatePage() {
                       )}
                       <p className="font-display text-2xl">{price(p.totalMinor)}</p>
                       <p className="text-xs text-muted-foreground">
-                        {price(plan.nightlyRateMinor)} {bc("bk.results.perNight")}
+                        {bc("bk.results.from")} {price(averageNightlyMinor(p, nights, rooms))}{" "}
+                        {bc("bk.results.perNight")} · {bc("bk.results.total")}{" "}
+                        {bookingCount(lang, nights, "bk.results.nights")}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {bc("bk.review.subtotal")}: {price(p.subtotalMinor)}
+                        {p.taxMinor > 0 &&
+                          ` · ${bc("bk.review.tax")} (${p.taxPercent}%): ${price(p.taxMinor)}`}
+                        {p.feesMinor > 0 && ` · ${bc("bk.review.fees")}: ${price(p.feesMinor)}`}
                       </p>
                       {p.depositMinor > 0 && (
                         <>

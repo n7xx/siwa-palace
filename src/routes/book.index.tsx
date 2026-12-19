@@ -23,7 +23,12 @@ import {
   quote,
   todayISO,
 } from "@/lib/booking/engine";
-import { useBc } from "@/lib/booking/copy";
+import { bookingCount, useBc } from "@/lib/booking/copy";
+import {
+  averageNightlyMinor,
+  isPublicBookableCategory,
+  isPublicBookablePlan,
+} from "@/lib/booking/public-search";
 import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
@@ -263,9 +268,11 @@ function BookPage() {
   const results = useMemo(() => {
     if (!searched || !valid) return [];
     return data.categories
-      .filter((c) => c.active)
+      .filter(isPublicBookableCategory)
       .map((cat) => {
-        const plans = data.ratePlans.filter((p) => p.categoryId === cat.id && p.active);
+        const plans = data.ratePlans.filter(
+          (p) => p.categoryId === cat.id && isPublicBookablePlan(p),
+        );
         const cheapest = plans
           .map((p) =>
             quote({
@@ -294,7 +301,8 @@ function BookPage() {
         (r) =>
           !maxPrice ||
           (r.cheapest.ok &&
-            (convert(r.cheapest.price.totalMinor / nights) ?? Infinity) <= maxPrice * 100),
+            (convert(averageNightlyMinor(r.cheapest.price, nights, f.rooms)) ?? Infinity) <=
+              maxPrice * 100),
       )
       .filter((r) => r.cat.maxOccupancy * f.rooms >= f.adults + f.children)
       .sort((a, b) => {
@@ -305,11 +313,16 @@ function BookPage() {
       });
   }, [searched, valid, data, f, catFilter, maxPrice, sort, nights, convert]);
 
+  const publicCategories = data.categories.filter(isPublicBookableCategory);
+  const showFilters =
+    ready &&
+    publicCategories.length > 0 &&
+    (results.length > 0 || catFilter !== "" || maxPrice > 0);
   const field =
     "w-auto rounded-lg border border-input bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
   const label =
     "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-muted-foreground";
-  const guestSummary = `${f.adults} ${bc("bk.search.adults")} · ${f.children} ${bc("bk.search.children")} · ${f.rooms} ${bc("bk.search.rooms")}`;
+  const guestSummary = `${bookingCount(lang, f.adults, "bk.search.adults")} · ${bookingCount(lang, f.children, "bk.search.children")} · ${bookingCount(lang, f.rooms, "bk.search.rooms")}`;
 
   return (
     <PageShell>
@@ -444,50 +457,66 @@ function BookPage() {
           )}
         </form>
 
+        {searched && !valid && (
+          <div
+            role="alert"
+            className="mt-10 rounded-lg border border-dashed border-border p-8 text-center"
+          >
+            <p className="font-medium text-destructive">{bc("bk.search.errDates")}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
+          </div>
+        )}
+
         {searched && valid && (
           <div className="mt-10 min-h-[57rem] sm:min-h-[40rem] lg:min-h-[31rem]">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-display text-2xl">
-                {bc("bk.results.title")} · {nights} {bc("bk.results.nights")}
+                {bc("bk.results.title")} · {bookingCount(lang, nights, "bk.results.nights")}
               </h2>
-              <div className="flex flex-wrap gap-3">
-                <select
-                  aria-label={bc("bk.results.category")}
-                  value={catFilter}
-                  onChange={(e) => setCatFilter(e.target.value)}
-                  className={field + " !mt-0 w-auto"}
-                >
-                  <option value="">{bc("bk.results.category")}: —</option>
-                  {data.categories
-                    .filter((c) => c.active)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {pick(c.name, lang)}
-                      </option>
-                    ))}
-                </select>
-                <input
-                  aria-label={bc("bk.results.maxPrice")}
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  inputMode="decimal"
-                  placeholder={bc("bk.results.maxPrice") + " (" + currency + ")"}
-                  value={maxPrice || ""}
-                  onChange={(e) => setMaxPrice(Number(e.target.value))}
-                  className={field + " !mt-0 w-36"}
-                />
-                <select
-                  aria-label={bc("bk.results.sort")}
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as typeof sort)}
-                  className={field + " !mt-0 w-auto"}
-                >
-                  <option value="priceAsc">{bc("bk.results.sortPriceAsc")}</option>
-                  <option value="priceDesc">{bc("bk.results.sortPriceDesc")}</option>
-                  <option value="capacity">{bc("bk.results.sortCapacity")}</option>
-                </select>
-              </div>
+              {showFilters && (
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    {bc("bk.results.category")}
+                    <select
+                      value={catFilter}
+                      onChange={(e) => setCatFilter(e.target.value)}
+                      className={field + " !mt-0 w-auto max-w-full"}
+                    >
+                      <option value="">{bc("bk.results.allCategories")}</option>
+                      {publicCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {pick(c.name, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    {bc("bk.results.maxPrice")} ({currency})
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      inputMode="decimal"
+                      placeholder={currency}
+                      value={maxPrice || ""}
+                      onChange={(e) => setMaxPrice(Number(e.target.value))}
+                      className={field + " !mt-0 w-48 min-w-40"}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    {bc("bk.results.sort")}
+                    <select
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value as typeof sort)}
+                      className={field + " !mt-0 w-auto max-w-full"}
+                    >
+                      <option value="priceAsc">{bc("bk.results.sortPriceAsc")}</option>
+                      <option value="priceDesc">{bc("bk.results.sortPriceDesc")}</option>
+                      <option value="capacity">{bc("bk.results.sortCapacity")}</option>
+                    </select>
+                  </label>
+                </div>
+              )}
             </div>
 
             {!ready ? (
@@ -495,14 +524,15 @@ function BookPage() {
                 <div className="h-[26rem] animate-pulse rounded-lg border border-border bg-card sm:h-80" />
                 <div className="h-[26rem] animate-pulse rounded-lg border border-border bg-card sm:h-80" />
               </div>
-            ) : data.categories.length === 0 ? (
+            ) : publicCategories.length === 0 ? (
               <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
                 {bc("bk.results.noInventory")}
               </p>
             ) : results.length === 0 ? (
-              <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
-                {bc("bk.results.none")}
-              </p>
+              <div className="mt-8 rounded-lg border border-dashed border-border p-8 text-center">
+                <p className="text-muted-foreground">{bc("bk.results.none")}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
+              </div>
             ) : (
               <ul className="mt-6 space-y-5">
                 {results.map(({ cat, cheapest, available }) => {
@@ -554,11 +584,6 @@ function BookPage() {
                                 {pick(cat.name, lang)}
                               </h3>
                               <DiscountBadge category={cat} />
-                              {cat.sample && (
-                                <span className="rounded-md border border-primary/20 bg-secondary/45 px-2 py-1 text-[10px] font-medium uppercase text-primary">
-                                  {bc("bk.results.sample")}
-                                </span>
-                              )}
                             </div>
                             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                               {pick(cat.description, lang)}
@@ -583,7 +608,7 @@ function BookPage() {
                               <div className="lg:text-end">
                                 <p className="text-xs leading-relaxed text-muted-foreground">
                                   {bc("bk.results.from")}{" "}
-                                  {price(Math.round(cheapest.price.totalMinor / nights))}{" "}
+                                  {price(averageNightlyMinor(cheapest.price, nights, f.rooms))}{" "}
                                   {bc("bk.results.perNight")}
                                 </p>
                                 {(cheapest.price.discountMinor ?? 0) > 0 && (
@@ -600,8 +625,20 @@ function BookPage() {
                                   {price(cheapest.price.totalMinor)}
                                 </p>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                  {bc("bk.results.total")} · {nights} {bc("bk.results.nights")}
+                                  {bc("bk.results.total")} ·{" "}
+                                  {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
+                                  {bookingCount(lang, f.rooms, "bk.search.rooms")}
                                 </p>
+                                {(cheapest.price.taxMinor > 0 || cheapest.price.feesMinor > 0) && (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {bc("bk.review.subtotal")}:{" "}
+                                    {price(cheapest.price.subtotalMinor)}
+                                    {cheapest.price.taxMinor > 0 &&
+                                      ` · ${bc("bk.review.tax")} (${cheapest.price.taxPercent}%): ${price(cheapest.price.taxMinor)}`}
+                                    {cheapest.price.feesMinor > 0 &&
+                                      ` · ${bc("bk.review.fees")}: ${price(cheapest.price.feesMinor)}`}
+                                  </p>
+                                )}
                               </div>
                             )}
                             <Button
@@ -620,7 +657,7 @@ function BookPage() {
                                   rooms: f.rooms,
                                 }}
                               >
-                                {bc("bk.results.seeAvailability")}
+                                {bc("bk.results.viewRoom")}
                                 <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
                               </Link>
                             </Button>

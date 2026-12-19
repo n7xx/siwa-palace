@@ -14,6 +14,13 @@ export interface BookSearch {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Real calendar date only: 2026-02-31 must not reach the search form. */
+function isRealISODate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function boundedInteger(value: unknown, min: number, max: number): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
     ? value
@@ -22,8 +29,8 @@ function boundedInteger(value: unknown, min: number, max: number): number | unde
 
 export function validateBookSearch(s: Record<string, unknown>): BookSearch {
   const out: BookSearch = {};
-  if (typeof s["checkIn"] === "string" && ISO_DATE.test(s["checkIn"])) out.checkIn = s["checkIn"];
-  if (typeof s["checkOut"] === "string" && ISO_DATE.test(s["checkOut"]))
+  if (typeof s["checkIn"] === "string" && isRealISODate(s["checkIn"])) out.checkIn = s["checkIn"];
+  if (typeof s["checkOut"] === "string" && isRealISODate(s["checkOut"]))
     out.checkOut = s["checkOut"];
   const adults = boundedInteger(s["adults"], 1, 30);
   if (adults !== undefined) out.adults = adults;
