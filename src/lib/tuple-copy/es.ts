@@ -1104,9 +1104,11 @@ export const guestData = {
   passwordHint12: "Al menos 12 caracteres",
   emailOrUsername: "Correo o nombre de usuario",
   currentPassword: "Contraseña actual",
-  changePasswordTitle: "Elige tu contraseña",
+  changePasswordTitle: "Tu contraseña es temporal, elige una nueva",
   changePasswordHint:
-    "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar.",
+    "Un administrador creó esta cuenta con una contraseña temporal para tu primer inicio de sesión. Escribe esa contraseña temporal, elige tu propia contraseña nueva y la temporal dejará de funcionar. La nueva debe tener al menos 12 caracteres, ser distinta de la temporal y escribirse dos veces exactamente igual.",
+  passwordMismatch: "Las dos contraseñas nuevas no coinciden.",
+  passwordSameAsTemporary: "La nueva contraseña debe ser distinta de la temporal.",
   showPassword: "Mostrar contraseña",
   hidePassword: "Ocultar contraseña",
   forgot: "¿Olvidaste tu contraseña?",

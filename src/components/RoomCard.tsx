@@ -90,9 +90,9 @@ export function RoomCard({ room }: { room: Room }) {
           {room.baseRateUSD > 0 ? (
             <p className="mb-4 text-sm">
               {c("stay.from")}{" "}
-              <span className="font-display text-2xl">
+              <bdi className="font-display text-2xl">
                 {formatMoney((headlineNightlyMinor ?? 0) / 100, lang)}
-              </span>{" "}
+              </bdi>{" "}
               {c("stay.perNight")}
             </p>
           ) : null}

@@ -1122,9 +1122,11 @@ export const guestData = {
   passwordHint12: "Mindestens 12 Zeichen",
   emailOrUsername: "E-Mail oder Benutzername",
   currentPassword: "Aktuelles Passwort",
-  changePasswordTitle: "Eigenes Passwort wählen",
+  changePasswordTitle: "Ihr Passwort ist temporär, wählen Sie ein neues",
   changePasswordHint:
-    "Ein Admin hat dieses Konto mit einem temporären Passwort für Ihre erste Anmeldung erstellt. Geben Sie dieses temporäre Passwort ein, wählen Sie Ihr eigenes neues Passwort, und das temporäre funktioniert danach nicht mehr.",
+    "Ein Admin hat dieses Konto mit einem temporären Passwort für Ihre erste Anmeldung erstellt. Geben Sie dieses temporäre Passwort ein, wählen Sie Ihr eigenes neues Passwort, und das temporäre funktioniert danach nicht mehr. Das neue Passwort muss mindestens 12 Zeichen lang sein, sich vom temporären unterscheiden und zweimal genau gleich eingegeben werden.",
+  passwordMismatch: "Die beiden neuen Passwörter stimmen nicht überein.",
+  passwordSameAsTemporary: "Das neue Passwort muss sich vom temporären unterscheiden.",
   showPassword: "Passwort anzeigen",
   hidePassword: "Passwort verbergen",
   forgot: "Passwort vergessen?",
