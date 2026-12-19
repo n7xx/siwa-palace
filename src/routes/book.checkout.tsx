@@ -414,9 +414,7 @@ function CheckoutPage() {
             <p role="status" className="text-sm text-muted-foreground">
               {rc("loading")}
             </p>
-          ) : !accountReady ? (
-            <p className="text-sm text-muted-foreground">{bc("bk.account.body")}</p>
-          ) : (
+          ) : !accountReady ? null : (
             <form onSubmit={(e) => void createReservation(e)} noValidate className="relative">
               <fieldset className="grid gap-5 sm:grid-cols-2">
                 <div>

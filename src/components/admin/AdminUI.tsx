@@ -211,6 +211,7 @@ export function LocalizedField({
   const d = useDashboardCopy();
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
+  const counterId = `${fieldId}-counter`;
   const [edit, setEdit] = useState<SiteLang>(lang);
   // A duplicate-name refusal names its language (name.ar): open that
   // tab and put focus in the exact input that must change.
@@ -250,7 +251,14 @@ export function LocalizedField({
       const result = await translateWithGoogle(text, source, targets);
       // Merge into the newest value so typing that happened meanwhile is kept.
       const fresh = translationTargets(latest.current as LocalizedText, source, overwrite);
-      onChange(mergeTranslations(latest.current, result.translations, overwrite ? targets : fresh));
+      onChange(
+        mergeTranslations(
+          latest.current,
+          result.translations,
+          overwrite ? targets : fresh,
+          maxLength,
+        ),
+      );
       const key: DashboardKey =
         result.failed.length === 0
           ? "translatedAll"
@@ -269,7 +277,8 @@ export function LocalizedField({
     // carries both; the label element still focuses the field.
     "aria-label": `${label} (${languageName(edit)})`,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-describedby":
+      [error ? errorId : null, maxLength ? counterId : null].filter(Boolean).join(" ") || undefined,
     dir,
     className: inputCls,
     value: rec[edit] ?? "",
@@ -363,7 +372,7 @@ export function LocalizedField({
         <input {...fieldProps} />
       )}
       {maxLength ? (
-        <p className="mt-1 text-end text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+        <p id={counterId} className="mt-1 text-end text-[11px] tabular-nums text-muted-foreground">
           {formatNumber(lang, (rec[edit] ?? "").length)} / {formatNumber(lang, maxLength)}
         </p>
       ) : null}

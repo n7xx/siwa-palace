@@ -47,6 +47,11 @@ export function bookingCount(
     | "bk.search.adults"
     | "bk.search.children",
 ): string {
+  // Arabic dual/singular already carry the number: "ليلة واحدة" and
+  // "ليلتان", never "١ ليلة" or "٢ ليلتان".
+  if (lang === "ar" && (count === 1 || count === 2)) {
+    return bookingCopy(lang, `${key}.${count === 1 ? "one" : "two"}`);
+  }
   return formatCount(lang, count, {
     one: bookingCopy(lang, `${key}.one`),
     two: bookingCopy(lang, `${key}.two`),

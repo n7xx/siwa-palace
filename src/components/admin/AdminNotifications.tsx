@@ -646,6 +646,7 @@ export function AdminNotifications() {
         variant="ghost"
         size="icon"
         aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
+        title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => {

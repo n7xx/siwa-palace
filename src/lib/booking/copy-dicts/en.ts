@@ -119,6 +119,7 @@ export const dict: Record<string, string> = {
   "bk.manage.title": "Manage your booking",
   "bk.manage.lookup":
     "Enter your reservation reference with the email used for the booking, or with the last 4 digits of your booking phone. The signed link in your confirmation email opens it directly.",
+  "bk.manage.short": "You will need your booking reference and email.",
   "bk.manage.reference": "Reference (e.g. SP-ABC123)",
   "bk.manage.email": "Email used at booking",
   "bk.manage.find": "Find booking",
