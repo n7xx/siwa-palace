@@ -154,6 +154,14 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     const calendar = source("src/components/admin/AvailabilityCalendar.tsx");
     expect(calendar).toContain("calendarFreeDays");
     expect(calendar).toContain("onCloseRooms");
+    // Dashboard uses the exact shared website booking calendar shell:
+    // DayPicker weekday row and compact cells, not a custom stacked grid.
+    expect(calendar).toContain('from "@/components/ui/calendar"');
+    expect(calendar).toContain("numberOfMonths={mobile ? 1 : 2}");
+    expect(calendar).toContain("max-w-[760px] [--cell-size:2rem] sm:[--cell-size:2.5rem]");
+    expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
+    expect(calendar).not.toContain("grid grid-cols-7");
+    expect(calendar).not.toContain("min-h-14");
   });
 
   it("#72 created user gets a named success message and a highlighted first card", () => {
