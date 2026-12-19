@@ -8,7 +8,8 @@ import { useStaffRole } from "@/lib/backend/roles";
 import { GuestPropertyBackdrop } from "@/components/GuestPropertyBackdrop";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/site-copy";
-import { ArrowLeft } from "lucide-react";
+import { useGuestCopy } from "@/lib/guest-copy";
+import { ArrowLeft, MapPin } from "lucide-react";
 
 interface AuthSearch {
   next?: string;
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/auth/")({
 });
 function AuthPage() {
   const c = useCopy();
+  const ac = useGuestCopy();
   const search = Route.useSearch();
   const next = search.next ?? "/account";
   const mode = search.mode ?? "signin";
@@ -55,6 +57,9 @@ function AuthPage() {
       void navigate({ href: postSignInPath(next, role.isStaff), replace: true });
     }
   }, [user, loading, role.loading, role.isStaff, next, navigate]);
+  const checkingSession =
+    loading ||
+    (!!user && !user.mustChangePassword && (role.loading || user.emailVerified || role.isStaff));
   return (
     <PageShell footerBookingCta={false}>
       <section className="guest-auth-scene relative isolate overflow-hidden bg-ink">
@@ -77,7 +82,13 @@ function AuthPage() {
               <div className="mb-5 flex justify-center">
                 <BrandLogo className="h-14 w-14" />
               </div>
-              <AuthForm next={next} initialMode={mode} />
+              {checkingSession ? (
+                <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+                  {ac("busy")}
+                </p>
+              ) : (
+                <AuthForm next={next} initialMode={mode} />
+              )}
             </div>
           </div>
         </div>
