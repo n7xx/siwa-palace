@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { CalendarDays, CalendarOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { Panel } from "@/components/admin/DashboardUI";
 import { useBooking } from "@/lib/booking/db";
 import { todayISO } from "@/lib/booking/engine";
@@ -9,26 +11,29 @@ import {
   roomCalendarMonth,
   shiftMonth,
   type CalendarDayStatus,
+  type CategoryCalendarDay,
+  type RoomCalendarDay,
 } from "@/lib/booking/availability-calendar";
+import { useCalendarLocale } from "@/lib/booking/calendar-copy";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 import { formatDate } from "@/lib/currency";
-import { localeFor } from "@/lib/currency";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-const STATUS_CLASS: Record<CalendarDayStatus, string> = {
-  available: "border-primary/40 bg-primary/10 text-foreground",
-  partial: "border-copper/50 bg-copper/15 text-foreground",
-  booked: "border-destructive/40 bg-destructive/10 text-foreground",
-  closed: "border-border bg-muted text-muted-foreground",
-  out_of_service: "border-border bg-background text-muted-foreground line-through",
+const STATUS_DOT: Record<CalendarDayStatus, string> = {
+  available: "bg-primary",
+  partial: "bg-copper",
+  booked: "bg-destructive",
+  closed: "bg-muted-foreground",
+  out_of_service: "bg-border",
 };
 
 /**
- * Monthly availability calendar for Rooms & inventory: pick a room type
- * or one room and see free, partly available, booked, closed and
- * out-of-service nights, with a free-day count and a shortcut into the
- * existing close-rooms flow for the selected type or room.
+ * Monthly availability calendar for Rooms & inventory. It deliberately
+ * uses the same DayPicker calendar, cell size, caption, weekday row and
+ * status colours as the public website booking calendar, while keeping
+ * the dashboard room type / room selector and availability counts.
  */
 export function AvailabilityCalendar({
   canWrite,
@@ -39,40 +44,49 @@ export function AvailabilityCalendar({
 }) {
   const dc = useDashboardCopy();
   const { lang } = useI18n();
+  const locale = useCalendarLocale();
+  const mobile = useIsMobile();
   const { data } = useBooking();
   const [mode, setMode] = useState<"category" | "room">("category");
   const [categoryId, setCategoryId] = useState("");
   const [roomId, setRoomId] = useState("");
-  const [month, setMonth] = useState(() => todayISO().slice(0, 7));
+  const [month, setMonth] = useState<Date>(() => parseISO(`${todayISO().slice(0, 7)}-01`));
 
   const selectedCategory =
     data.categories.find((c) => c.id === categoryId) ?? data.categories[0] ?? null;
   const selectedRoom = data.rooms.find((r) => r.id === roomId) ?? data.rooms[0] ?? null;
+  const monthKey = format(month, "yyyy-MM");
+  const visibleMonths = mobile ? [monthKey] : [monthKey, shiftMonth(monthKey, 1)];
 
-  const categoryDays = useMemo(
-    () => (selectedCategory ? categoryCalendarMonth(data, selectedCategory.id, month) : []),
-    [data, selectedCategory, month],
+  const categoryDays = useMemo<CategoryCalendarDay[]>(
+    () =>
+      selectedCategory
+        ? visibleMonths.flatMap((key) => categoryCalendarMonth(data, selectedCategory.id, key))
+        : [],
+    // visibleMonths is derived from monthKey/mobile; listing those keeps
+    // the memo stable without an array identity changing every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, selectedCategory, monthKey, mobile],
   );
-  const roomDays = useMemo(
-    () => (selectedRoom ? roomCalendarMonth(data, selectedRoom, month) : []),
-    [data, selectedRoom, month],
+  const roomDays = useMemo<RoomCalendarDay[]>(
+    () =>
+      selectedRoom
+        ? visibleMonths.flatMap((key) => roomCalendarMonth(data, selectedRoom, key))
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, selectedRoom, monthKey, mobile],
   );
   const days = mode === "category" ? categoryDays : roomDays;
-  const freeDays = days.filter(
+  const dayByDate = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
+  const categoryDayByDate = useMemo(
+    () => new Map(categoryDays.map((day) => [day.date, day])),
+    [categoryDays],
+  );
+  const currentMonthDays = days.filter((day) => day.date.startsWith(monthKey));
+  const freeDays = currentMonthDays.filter(
     (day) => day.status === "available" || day.status === "partial",
   ).length;
 
-  const monthLabel = new Intl.DateTimeFormat(localeFor(lang), {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${month}-01T00:00:00Z`));
-  const weekdayLabels = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(localeFor(lang), { weekday: "short", timeZone: "UTC" }).format(
-      new Date(Date.UTC(2024, 0, 1 + i)),
-    ),
-  );
-  const firstWeekday = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
   const statusLabel = (status: CalendarDayStatus) =>
     status === "available"
       ? dc("calAvailable")
@@ -83,6 +97,8 @@ export function AvailabilityCalendar({
           : status === "closed"
             ? dc("calClosed")
             : dc("outOfService");
+  const hasStatus = (status: CalendarDayStatus) => (date: Date) =>
+    dayByDate.get(format(date, "yyyy-MM-dd"))?.status === status;
 
   if (data.categories.length === 0 && data.rooms.length === 0) return null;
 
@@ -142,83 +158,90 @@ export function AvailabilityCalendar({
             ))}
           </select>
         )}
-        <div className="ms-auto flex items-center gap-2">
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label={dc("previousMonth")}
-            onClick={() => setMonth((m) => shiftMonth(m, -1))}
-          >
-            <ChevronLeft className="rtl:rotate-180" aria-hidden />
-          </Button>
-          <span className="min-w-36 text-center font-medium">{monthLabel}</span>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label={dc("nextMonth")}
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
-          >
-            <ChevronRight className="rtl:rotate-180" aria-hidden />
-          </Button>
-        </div>
+        <p role="status" className="ms-auto text-sm font-medium">
+          {freeDays} {dc("calendarFreeDays")}
+        </p>
       </div>
 
-      <p role="status" className="mt-3 text-sm font-medium">
-        {freeDays} {dc("calendarFreeDays")}
-      </p>
-
-      <div className="mt-3 grid grid-cols-7 gap-1.5" role="grid" aria-label={monthLabel}>
-        {weekdayLabels.map((label) => (
-          <div key={label} className="pb-1 text-center text-[11px] text-muted-foreground">
-            {label}
-          </div>
-        ))}
-        {Array.from({ length: firstWeekday }, (_, i) => (
-          <div key={`blank-${i}`} aria-hidden />
-        ))}
-        {days.map((day) => {
-          const categoryDay =
-            mode === "category" ? categoryDays.find((d) => d.date === day.date) : null;
-          const detail = categoryDay
-            ? `${statusLabel(day.status)} · ${categoryDay.freeRooms}/${categoryDay.totalRooms}`
-            : statusLabel(day.status);
-          return (
-            <div
-              key={day.date}
-              role="gridcell"
-              title={`${formatDate(day.date, lang)} · ${detail}`}
-              aria-label={`${formatDate(day.date, lang)} · ${detail}`}
-              data-status={day.status}
-              className={`min-h-14 rounded-md border p-1.5 text-sm ${STATUS_CLASS[day.status]} ${
-                day.date === todayISO() ? "ring-2 ring-copper" : ""
-              }`}
-            >
-              <span className="font-semibold">{Number(day.date.slice(8))}</span>
-              {categoryDay && (
-                <span className="mt-1 block text-[11px] text-muted-foreground">
-                  {categoryDay.freeRooms}/{categoryDay.totalRooms}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
         {(["available", "partial", "booked", "closed", "out_of_service"] as const).map((status) => (
-          <span key={status} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={`size-3 rounded border ${STATUS_CLASS[status]}`} />
+          <span key={status} className="flex items-center gap-1.5">
+            <span aria-hidden className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
             {statusLabel(status)}
           </span>
         ))}
-        {canWrite && (
+      </div>
+
+      <div className="availability-calendar mt-5 border-y border-border bg-background/50 py-4">
+        <Calendar
+          mode="single"
+          numberOfMonths={mobile ? 1 : 2}
+          month={month}
+          onMonthChange={setMonth}
+          locale={locale}
+          dir={lang === "ar" ? "rtl" : "ltr"}
+          showOutsideDays={false}
+          className="pointer-events-auto mx-auto w-full max-w-[760px] [--cell-size:2rem] sm:[--cell-size:2.5rem]"
+          classNames={{
+            root: "w-full",
+            months: "relative grid w-full gap-8 md:grid-cols-2",
+            month: "flex w-full flex-col gap-4",
+            today: "rounded-md ring-1 ring-inset ring-copper",
+          }}
+          modifiers={{
+            available: hasStatus("available"),
+            partial: hasStatus("partial"),
+            booked: hasStatus("booked"),
+            closed: hasStatus("closed"),
+            outOfService: hasStatus("out_of_service"),
+          }}
+          modifiersClassNames={{
+            available: "[&_button]:text-primary [&_button]:bg-primary/5",
+            partial: "[&_button]:text-copper [&_button]:bg-copper/15",
+            booked:
+              "[&_button]:!text-destructive [&_button]:!bg-destructive/15 [&_button]:disabled:opacity-100",
+            closed: "[&_button]:text-muted-foreground [&_button]:bg-muted",
+            outOfService:
+              "[&_button]:text-muted-foreground [&_button]:line-through [&_button]:opacity-60",
+          }}
+          components={{
+            DayButton: (props) => {
+              const date = format(props.day.date, "yyyy-MM-dd");
+              const day = dayByDate.get(date);
+              const categoryDay = mode === "category" ? categoryDayByDate.get(date) : undefined;
+              const detail = day
+                ? categoryDay
+                  ? `${statusLabel(day.status)} · ${categoryDay.freeRooms}/${categoryDay.totalRooms}`
+                  : statusLabel(day.status)
+                : "";
+              const label = `${formatDate(date, lang)}${detail ? ` · ${detail}` : ""}`;
+              return (
+                <CalendarDayButton
+                  {...props}
+                  aria-label={label}
+                  title={label}
+                  data-status={day?.status}
+                  data-date={date}
+                >
+                  <span className="leading-none">{props.day.date.getDate()}</span>
+                  {categoryDay && (
+                    <span className="text-[9px] leading-none text-muted-foreground">
+                      {categoryDay.freeRooms}/{categoryDay.totalRooms}
+                    </span>
+                  )}
+                </CalendarDayButton>
+              );
+            },
+          }}
+        />
+      </div>
+
+      {canWrite && (
+        <div className="mt-4 flex justify-end">
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="ms-auto"
             onClick={() =>
               mode === "category" && selectedCategory
                 ? onCloseRooms({ scope: "category", id: selectedCategory.id })
@@ -230,8 +253,8 @@ export function AvailabilityCalendar({
             <CalendarOff aria-hidden />
             {dc("closeRooms")}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </Panel>
   );
 }
