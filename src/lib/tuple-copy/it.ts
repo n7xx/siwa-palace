@@ -313,6 +313,7 @@ export const siteData = {
   "gal.metaDescription":
     "Vedute illustrative dei paesaggi dell'oasi di Siwa per Siwa Palace: palmeti, laghi salati, sorgenti, dune e architettura in kershef. Le fotografie dell'hotel fornite dal proprietario sono mostrate quando disponibili.",
   "gal.all": "Tutte",
+  "gal.uncategorized": "Senza categoria",
   "gal.property": "Il lodge",
   "gal.oasis": "L'oasi",
   "gal.prev": "Immagine precedente",
@@ -898,6 +899,42 @@ export const dashboardData = {
   showItem: "Mostra elemento",
   hideItem: "Nascondi elemento",
   saveErrorBaseRate: "Prezzi e pagamenti sono solo in USD.",
+  galleryCategories: "Categorie della galleria",
+  galleryCategoriesHint:
+    "Le categorie strutturano la galleria del sito esattamente in questo ordine. Solo le categorie attive sono pubbliche; disattivarne una nasconde le sue foto senza eliminarle.",
+  newGalleryCategory: "Nuova categoria",
+  editGalleryCategory: "Modifica categoria",
+  galleryCategoryName: "Nome della categoria",
+  galleryCategoryDescription: "Descrizione della categoria",
+  galleryCategorySlug: "Slug (identificativo stabile)",
+  galleryCategorySlugHint:
+    "Lettere minuscole, numeri e trattini. Identifica la categoria negli spazi media e non può cambiare dopo la creazione.",
+  galleryCategorySlugReadOnly:
+    "Lo slug non può cambiare dopo la creazione, così gli spazi media continuano a puntare a questa categoria.",
+  galleryCategoryActive: "Attiva sul sito",
+  galleryCategoryInactive: "Non attiva",
+  galleryCategoryItemCount: "{count} elementi",
+  galleryUncategorized: "Senza categoria",
+  galleryCategoryDeleteConfirm:
+    "Eliminare la categoria «{name}»? I suoi {count} elementi diventeranno senza categoria, senza essere eliminati.",
+  galleryCategoryNameRequired: "Inserisci un nome di categoria in almeno una lingua.",
+  galleryCategorySlugInvalid:
+    "Usa lettere minuscole, numeri e trattini singoli, fino a 60 caratteri.",
+  galleryCategorySlugDuplicate: "Un’altra categoria usa già questo slug. Scegline uno diverso.",
+  galleryNoCategories:
+    "Nessuna categoria della galleria. Crea la prima categoria, poi assegnale le foto.",
+  galleryItems: "Elementi della galleria",
+  addGalleryItem: "Aggiungi elemento",
+  galleryCategoryAssign: "Assegna categoria",
+  saveFieldSlug: "Slug della categoria",
+  saveErrorGalleryCategoryNotFound:
+    "la categoria della galleria selezionata non esiste più. Aggiorna la pagina e scegli di nuovo una categoria.",
+  saveErrorGalleryCategorySlugDuplicate:
+    "un’altra categoria della galleria usa già questo slug. Scegli uno slug diverso.",
+  saveErrorGalleryCategoryNameDuplicate:
+    "un’altra categoria della galleria usa già questo nome. Scegli un nome diverso.",
+  saveErrorGalleryCategorySlugImmutable:
+    "lo slug di una categoria della galleria non può cambiare dopo la creazione. Crea invece una nuova categoria.",
 };
 
 export const guestData = {

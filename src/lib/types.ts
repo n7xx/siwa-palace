@@ -48,6 +48,21 @@ export interface Booking {
   source: "guest" | "manual";
 }
 
+/**
+ * Dashboard-managed gallery category. The slug is the stable identifier
+ * media slots resolve through and never changes after creation; name and
+ * description are localized owner text. Only active categories, in this
+ * order, structure the website gallery.
+ */
+export interface GalleryCategory {
+  id: string;
+  slug: string;
+  name: Record<Lang, string>;
+  description: Record<Lang, string>;
+  active: boolean;
+  order: number;
+}
+
 export interface GalleryItem {
   sample?: boolean;
   id: string;
@@ -55,6 +70,9 @@ export interface GalleryItem {
   /** Short-lived signed URL for public rendering; url stays durable for saves. */
   displayUrl?: string;
   type: "image" | "video";
+  /** Assigned gallery category, or null when uncategorized. */
+  categoryId: string | null;
+  /** Legacy slug mirror of the assigned category, kept for media slots. */
   category: string;
   caption: Record<Lang, string>;
   alt: string;
@@ -100,6 +118,7 @@ export interface StoreData {
   rooms: Room[];
   bookings: Booking[];
   gallery: GalleryItem[];
+  galleryCategories: GalleryCategory[];
   content: ContentBlock[];
   faqs: FAQ[];
   settings: Settings;

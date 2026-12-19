@@ -307,11 +307,30 @@ export const faqs = pgTable("faqs", {
   updatedAt: ts("updated_at"),
 });
 
+// Dashboard-managed gallery categories (0025). The slug is the stable
+// identifier media slots resolve through; names/descriptions are localized
+// owner text. Deleting a category unassigns its items (SET NULL).
+export const galleryCategories = pgTable("gallery_categories", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: jsonb("name").notNull().default({}),
+  description: jsonb("description").notNull().default({}),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
 export const galleryItems = pgTable("gallery_items", {
   id: text("id").primaryKey(),
   url: text("url").notNull(),
   storageObjectId: uuid("storage_object_id"),
   type: text("type").notNull().default("image"),
+  categoryId: text("category_id").references(() => galleryCategories.id, {
+    onDelete: "set null",
+  }),
+  // Legacy slug mirror of categoryId, kept in sync by the API for rollback
+  // compatibility until a later contract migration drops it.
   category: text("category").notNull().default("property"),
   caption: jsonb("caption").notNull().default({}),
   alt: text("alt").notNull().default(""),
@@ -391,7 +410,7 @@ export const payments = pgTable("payments", {
   createdAt: ts("created_at"),
 });
 
-// Text-only support chat (0024): one conversation per verified customer,
+// Text-only support chat (0025): one conversation per verified customer,
 // per-user read cursors so staff unread counts stay individual.
 export const supportConversations = pgTable("support_conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -454,6 +473,7 @@ export const schema = {
   inventoryHolds,
   siteContent,
   faqs,
+  galleryCategories,
   galleryItems,
   contactMessages,
   storageObjects,

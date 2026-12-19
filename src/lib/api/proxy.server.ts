@@ -127,6 +127,7 @@ const CRUD_RESOURCES = [
   "inventory-blocks",
   "site-content",
   "faqs",
+  "gallery-categories",
   "gallery-items",
 ] as const;
 for (const resource of CRUD_RESOURCES) {

@@ -3,13 +3,21 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
-import type { GalleryItem } from "@/lib/types";
+import type { GalleryCategory, GalleryItem } from "@/lib/types";
+import {
+  GALLERY_CATEGORY_SLUG_PATTERN,
+  galleryCategoryLabel,
+  galleryItemCategory,
+  moveOrdered,
+  slugifyGalleryCategory,
+  sortGalleryCategories,
+} from "@/lib/gallery-categories";
 import { importedText } from "@/lib/booking-listing-copy";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import {
@@ -49,18 +57,26 @@ function AdminGallery() {
   const { t, lang } = useI18n();
   const { data, update } = useStore();
   const toast = useToast();
+  const dc = useDashboardCopy();
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [toDelete, setToDelete] = useState<GalleryItem | null>(null);
+  const [editingCategory, setEditingCategory] = useState<GalleryCategory | null>(null);
+  const [categoryIsNew, setCategoryIsNew] = useState(false);
+  const [categorySlugTouched, setCategorySlugTouched] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<GalleryCategory | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [categoryFieldErrors, setCategoryFieldErrors] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(false);
   // One in-flight write at a time; success toast only after it lands.
   const guarded = async (
     fn: () => Promise<SaveResult>,
     onOk?: () => void,
     context = "gallery",
     modal = false,
+    onFieldErrors: (errors: Record<string, string>) => void = setFieldErrors,
   ) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -69,7 +85,7 @@ function AdminGallery() {
       const result = await fn();
       if (result.ok) onOk?.();
       else if (modal && Object.keys(result.error.fieldErrors).length) {
-        setFieldErrors(result.error.fieldErrors);
+        onFieldErrors(result.error.fieldErrors);
       } else {
         showSaveErrorToast(result.error, lang, { context });
       }
@@ -79,9 +95,22 @@ function AdminGallery() {
     }
   };
 
-  const items = [...data.gallery].sort((a, b) => a.order - b.order);
-  const dc = useDashboardCopy();
-  const [uploading, setUploading] = useState(false);
+  const categories = sortGalleryCategories(data.galleryCategories);
+  const items = [...data.gallery].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  const categoryOf = (item: GalleryItem) => galleryItemCategory(categories, item);
+  const itemsIn = (categoryId: string | null) =>
+    items.filter((item) => (categoryOf(item)?.id ?? null) === categoryId);
+  // Dashboard groups mirror the website structure, plus inactive categories
+  // and a trailing uncategorized group so nothing is ever unreachable.
+  const groups: { category: GalleryCategory | null; items: GalleryItem[] }[] = [
+    ...categories.map((category) => ({ category, items: itemsIn(category.id) })),
+    ...(itemsIn(null).length > 0 ? [{ category: null, items: itemsIn(null) }] : []),
+  ];
+  const categoryName = (category: GalleryCategory) =>
+    pickAdminName(category.name, lang, galleryCategoryLabel(category, lang));
+  const itemCountLabel = (count: number) =>
+    dc("galleryCategoryItemCount").replace("{count}", String(count));
+
   const onUpload = async (file: File) => {
     if (!editing) return;
     setUploading(true);
@@ -105,18 +134,76 @@ function AdminGallery() {
     }
   };
 
-  const move = (id: string, dir: -1 | 1) => {
-    const idx = items.findIndex((g) => g.id === id);
-    const j = idx + dir;
-    if (j < 0 || j >= items.length) return;
-    const arr = [...items];
-    const a = arr[idx],
-      b = arr[j];
-    if (!a || !b) return;
-    arr[idx] = b;
-    arr[j] = a;
-    const reordered = arr.map((g, i) => ({ ...g, order: i + 1 }));
-    void guarded(() => update((d) => ({ ...d, gallery: reordered })));
+  const assignItem = (item: GalleryItem, categoryId: string | null): GalleryItem => {
+    const currentId = categoryOf(item)?.id ?? null;
+    return {
+      ...item,
+      categoryId,
+      category: categories.find((c) => c.id === categoryId)?.slug ?? "",
+      // A moved item joins the end of its new group instead of colliding
+      // with the order it held in the old one.
+      order:
+        categoryId === currentId
+          ? item.order
+          : itemsIn(categoryId)
+              .filter((entry) => entry.id !== item.id)
+              .reduce((max, entry) => Math.max(max, entry.order), 0) + 1,
+    };
+  };
+
+  const moveItem = (groupItems: GalleryItem[], id: string, dir: -1 | 1) => {
+    const reordered = moveOrdered(groupItems, id, dir);
+    if (reordered === groupItems) return;
+    const byId = new Map(reordered.map((item) => [item.id, item]));
+    void guarded(() =>
+      update((d) => ({ ...d, gallery: d.gallery.map((g) => byId.get(g.id) ?? g) })),
+    );
+  };
+
+  const moveCategory = (id: string, dir: -1 | 1) => {
+    const reordered = moveOrdered(categories, id, dir);
+    if (reordered === categories) return;
+    void guarded(
+      () => update((d) => ({ ...d, galleryCategories: reordered })),
+      undefined,
+      "gallery-category-order",
+    );
+  };
+
+  const openNewItem = (categoryId?: string | null) => {
+    const fallback =
+      categories.find((c) => c.slug === "rooms" && c.active) ??
+      categories.find((c) => c.active) ??
+      null;
+    const assigned =
+      categoryId === undefined ? fallback : (categories.find((c) => c.id === categoryId) ?? null);
+    setEditing({
+      id: crypto.randomUUID(),
+      url: "",
+      type: "image",
+      categoryId: assigned?.id ?? null,
+      category: assigned?.slug ?? "",
+      caption: emptyL(),
+      alt: "",
+      visible: true,
+      order: items.reduce((max, item) => Math.max(max, item.order), 0) + 1,
+      isPlaceholder: true,
+    });
+    setIsNew(true);
+    setFieldErrors({});
+  };
+
+  const openEditItem = (item: GalleryItem) => {
+    // Normalize a legacy slug-only assignment to its category id so the
+    // select shows the real group and saving persists the id.
+    const resolved = categoryOf(item);
+    setEditing(
+      resolved
+        ? { ...structuredClone(item), categoryId: resolved.id, category: resolved.slug }
+        : structuredClone(item),
+    );
+    setIsNew(false);
+    setFieldErrors({});
   };
 
   const save = () => {
@@ -149,113 +236,466 @@ function AdminGallery() {
     );
   };
 
+  const openNewCategory = () => {
+    setEditingCategory({
+      id: crypto.randomUUID(),
+      slug: "",
+      name: emptyL(),
+      description: emptyL(),
+      active: true,
+      order: categories.reduce((max, c) => Math.max(max, c.order), 0) + 1,
+    });
+    setCategoryIsNew(true);
+    setCategorySlugTouched(false);
+    setCategoryFieldErrors({});
+  };
+
+  const saveCategory = () => {
+    if (!editingCategory) return;
+    const errors: Record<string, string> = {};
+    if (!Object.values(editingCategory.name).some((name) => name.trim())) {
+      errors["name"] = dc("galleryCategoryNameRequired");
+    }
+    const slug = slugifyGalleryCategory(editingCategory.slug);
+    if (categoryIsNew && editingCategory.slug.trim()) {
+      // An empty slug is derived by the API from the name (with a stable
+      // hash fallback for non-Latin names); a typed slug must be valid.
+      if (!slug || !GALLERY_CATEGORY_SLUG_PATTERN.test(slug)) {
+        errors["slug"] = dc("galleryCategorySlugInvalid");
+      } else if (categories.some((c) => c.slug === slug)) {
+        errors["slug"] = dc("galleryCategorySlugDuplicate");
+      }
+    }
+    if (Object.keys(errors).length) {
+      setCategoryFieldErrors(errors);
+      return;
+    }
+    const category: GalleryCategory = {
+      ...editingCategory,
+      slug: categoryIsNew ? slug : editingCategory.slug,
+      order: Number.isFinite(editingCategory.order) ? Math.trunc(editingCategory.order) : 0,
+    };
+    setCategoryFieldErrors({});
+    void guarded(
+      () =>
+        update((d) => ({
+          ...d,
+          galleryCategories: categoryIsNew
+            ? [...d.galleryCategories, category]
+            : d.galleryCategories.map((c) => (c.id === category.id ? category : c)),
+        })),
+      () => {
+        setEditingCategory(null);
+        toast.show(t("admin.settingsSaved"));
+      },
+      "gallery-category-save",
+      true,
+      setCategoryFieldErrors,
+    );
+  };
+
+  const categoryOptions = (selectedId: string | null) => (
+    <>
+      <option value="">{dc("galleryUncategorized")}</option>
+      {categories.map((category) => (
+        <option key={category.id} value={category.id}>
+          {categoryName(category)}
+          {category.active ? "" : ` (${dc("galleryCategoryInactive")})`}
+        </option>
+      ))}
+      {selectedId && !categories.some((c) => c.id === selectedId) && (
+        <option value={selectedId}>{dc("galleryUncategorized")}</option>
+      )}
+    </>
+  );
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
-        <Button
-          variant="ghost"
-          className={btnPrimary}
-          onClick={() => {
-            setEditing({
-              id: crypto.randomUUID(),
-              url: "",
-              type: "image",
-              category: "rooms",
-              caption: emptyL(),
-              alt: "",
-              visible: true,
-              order: items.length + 1,
-              isPlaceholder: true,
-            });
-            setIsNew(true);
-          }}
-        >
+        <Button variant="ghost" className={btnPrimary} onClick={() => openNewItem()}>
           + {t("admin.newGalleryItem")}
         </Button>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((g) => (
-          <div key={g.id} className="overflow-hidden rounded-md border border-border bg-card">
-            <div className="aspect-video">
-              {g.url && !g.isPlaceholder ? (
-                <GalleryMediaPreview
-                  url={g.url}
-                  type={g.type}
-                  alt={importedText(g.caption, lang)}
-                  placeholderLabel={pick(g.caption, lang)}
-                />
-              ) : (
-                <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
+      <section aria-labelledby="gallery-categories-heading" className="mt-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <h2 id="gallery-categories-heading" className="font-display text-2xl font-semibold">
+              {dc("galleryCategories")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{dc("galleryCategoriesHint")}</p>
+          </div>
+          <Button variant="ghost" className={btnPrimary} onClick={openNewCategory}>
+            + {dc("newGalleryCategory")}
+          </Button>
+        </div>
+        {categories.length === 0 ? (
+          <p className="mt-4 border-y border-border py-6 text-sm text-muted-foreground">
+            {dc("galleryNoCategories")}
+          </p>
+        ) : (
+          <ol className="mt-4 divide-y divide-border border-y border-border">
+            {categories.map((category, index) => (
+              <li key={category.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <span className="w-8 shrink-0 text-sm tabular-nums text-muted-foreground">
+                  #{index + 1}
+                </span>
+                <div className="min-w-48 flex-1">
+                  <p className="text-sm font-medium">{categoryName(category)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    <span dir="ltr" className="font-mono">
+                      {category.slug}
+                    </span>{" "}
+                    · {itemCountLabel(itemsIn(category.id).length)} ·{" "}
+                    {category.active ? dc("galleryCategoryActive") : dc("galleryCategoryInactive")}
+                  </p>
+                  {pick(category.description, lang) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {pick(category.description, lang)}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    variant="ghost"
+                    className={btnOutline}
+                    disabled={busy || index === 0}
+                    onClick={() => moveCategory(category.id, -1)}
+                    aria-label={`${ui("Move up")}: ${categoryName(category)}`}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={btnOutline}
+                    disabled={busy || index === categories.length - 1}
+                    onClick={() => moveCategory(category.id, 1)}
+                    aria-label={`${ui("Move down")}: ${categoryName(category)}`}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={btnOutline}
+                    disabled={busy}
+                    aria-pressed={category.active}
+                    aria-label={`${dc(category.active ? "deactivate" : "activate")}: ${categoryName(category)}`}
+                    onClick={() =>
+                      void guarded(
+                        () =>
+                          update((d) => ({
+                            ...d,
+                            galleryCategories: d.galleryCategories.map((c) =>
+                              c.id === category.id ? { ...c, active: !c.active } : c,
+                            ),
+                          })),
+                        undefined,
+                        "gallery-category-active",
+                      )
+                    }
+                  >
+                    {dc(category.active ? "deactivate" : "activate")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={btnOutline}
+                    aria-label={`${t("common.edit")}: ${categoryName(category)}`}
+                    onClick={() => {
+                      setEditingCategory(structuredClone(category));
+                      setCategoryIsNew(false);
+                      setCategorySlugTouched(true);
+                      setCategoryFieldErrors({});
+                    }}
+                  >
+                    {t("common.edit")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={btnDanger}
+                    aria-label={`${t("common.delete")}: ${categoryName(category)}`}
+                    onClick={() => setCategoryToDelete(category)}
+                  >
+                    {t("common.delete")}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section aria-labelledby="gallery-items-heading" className="mt-10">
+        <h2 id="gallery-items-heading" className="font-display text-2xl font-semibold">
+          {dc("galleryItems")}
+        </h2>
+        {groups.map((group) => (
+          <div key={group.category?.id ?? "uncategorized"} className="mt-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold">
+                {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  · {itemCountLabel(group.items.length)}
+                  {group.category && !group.category.active
+                    ? ` · ${dc("galleryCategoryInactive")}`
+                    : ""}
+                </span>
+              </h3>
+              {group.category && (
+                <Button
+                  variant="ghost"
+                  className={btnOutline}
+                  onClick={() => openNewItem(group.category?.id)}
+                >
+                  + {dc("addGalleryItem")}
+                </Button>
               )}
             </div>
-            <div className="p-3">
-              <p className="text-sm font-medium">{importedText(g.caption, lang) || "—"}</p>
-              <p className="text-xs capitalize text-muted-foreground">
-                {ui(g.category)} · #{g.order} · {g.visible ? t("admin.visible") : "—"}
-                {g.isPlaceholder ? ` · ${t("common.placeholderPhoto")}` : ""}
+            {group.category && pick(group.category.description, lang) && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {pick(group.category.description, lang)}
               </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <Button
-                  variant="ghost"
-                  className={btnOutline}
-                  onClick={() => move(g.id, -1)}
-                  aria-label={ui("Move up")}
-                >
-                  ↑
-                </Button>
-                <Button
-                  variant="ghost"
-                  className={btnOutline}
-                  onClick={() => move(g.id, 1)}
-                  aria-label={ui("Move down")}
-                >
-                  ↓
-                </Button>
-                <Button
-                  variant="ghost"
-                  className={btnOutline}
-                  disabled={busy}
-                  aria-pressed={g.visible}
-                  aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
-                  title={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
-                  onClick={() =>
-                    void guarded(
-                      () =>
-                        update((d) => ({
-                          ...d,
-                          gallery: d.gallery.map((x) =>
-                            x.id === g.id ? { ...x, visible: !x.visible } : x,
-                          ),
-                        })),
-                      undefined,
-                      "gallery-visibility",
-                    )
-                  }
-                >
-                  {g.visible ? "👁" : "○"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  className={btnOutline}
-                  aria-label={`${t("common.edit")}: ${importedText(g.caption, lang) || g.id}`}
-                  onClick={() => {
-                    setEditing(structuredClone(g));
-                    setIsNew(false);
-                    setFieldErrors({});
-                  }}
-                >
-                  {t("common.edit")}
-                </Button>
-                <Button variant="ghost" className={btnDanger} onClick={() => setToDelete(g)}>
-                  {t("common.delete")}
-                </Button>
+            )}
+            {group.items.length === 0 ? (
+              <p className="mt-3 border-y border-border py-5 text-sm text-muted-foreground">
+                {itemCountLabel(0)}
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((g, index) => (
+                  <div
+                    key={g.id}
+                    className="overflow-hidden rounded-md border border-border bg-card"
+                  >
+                    <div className="aspect-video">
+                      {g.url && !g.isPlaceholder ? (
+                        <GalleryMediaPreview
+                          url={g.url}
+                          type={g.type}
+                          alt={importedText(g.caption, lang)}
+                          placeholderLabel={pick(g.caption, lang)}
+                        />
+                      ) : (
+                        <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <p className="text-sm font-medium">{importedText(g.caption, lang) || "—"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
+                        · #{index + 1} · {g.visible ? t("admin.visible") : "—"}
+                        {g.isPlaceholder ? ` · ${t("common.placeholderPhoto")}` : ""}
+                      </p>
+                      <label className="mt-3 block text-xs text-muted-foreground">
+                        {dc("galleryCategoryAssign")}
+                        <select
+                          className={inputCls + " mt-1"}
+                          disabled={busy}
+                          value={categoryOf(g)?.id ?? ""}
+                          aria-label={`${dc("galleryCategoryAssign")}: ${importedText(g.caption, lang) || g.id}`}
+                          onChange={(e) =>
+                            void guarded(
+                              () =>
+                                update((d) => ({
+                                  ...d,
+                                  gallery: d.gallery.map((x) =>
+                                    x.id === g.id ? assignItem(x, e.target.value || null) : x,
+                                  ),
+                                })),
+                              undefined,
+                              "gallery-assign-category",
+                            )
+                          }
+                        >
+                          {categoryOptions(categoryOf(g)?.id ?? null)}
+                        </select>
+                      </label>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          disabled={busy || index === 0}
+                          onClick={() => moveItem(group.items, g.id, -1)}
+                          aria-label={ui("Move up")}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          disabled={busy || index === group.items.length - 1}
+                          onClick={() => moveItem(group.items, g.id, 1)}
+                          aria-label={ui("Move down")}
+                        >
+                          ↓
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          disabled={busy}
+                          aria-pressed={g.visible}
+                          aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
+                          title={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
+                          onClick={() =>
+                            void guarded(
+                              () =>
+                                update((d) => ({
+                                  ...d,
+                                  gallery: d.gallery.map((x) =>
+                                    x.id === g.id ? { ...x, visible: !x.visible } : x,
+                                  ),
+                                })),
+                              undefined,
+                              "gallery-visibility",
+                            )
+                          }
+                        >
+                          {g.visible ? "👁" : "○"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className={btnOutline}
+                          aria-label={`${t("common.edit")}: ${importedText(g.caption, lang) || g.id}`}
+                          onClick={() => openEditItem(g)}
+                        >
+                          {t("common.edit")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className={btnDanger}
+                          onClick={() => setToDelete(g)}
+                        >
+                          {t("common.delete")}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         ))}
-      </div>
+        {items.length === 0 && categories.length > 0 && (
+          <p className="mt-4 text-sm text-muted-foreground">{itemCountLabel(0)}</p>
+        )}
+      </section>
+
+      {editingCategory && (
+        <Modal
+          title={categoryIsNew ? dc("newGalleryCategory") : dc("editGalleryCategory")}
+          onClose={() => setEditingCategory(null)}
+        >
+          <div className="space-y-4">
+            <LocalizedField
+              label={dc("galleryCategoryName")}
+              error={
+                categoryFieldErrors[
+                  Object.keys(categoryFieldErrors).find((key) => key.startsWith("name")) ?? ""
+                ]
+              }
+              errorLang={
+                Object.keys(categoryFieldErrors)
+                  .find((key) => key.startsWith("name."))
+                  ?.split(".")[1] as never
+              }
+              value={editingCategory.name}
+              onChange={(v) =>
+                setEditingCategory((cur) =>
+                  cur
+                    ? {
+                        ...cur,
+                        name: v,
+                        slug:
+                          categoryIsNew && !categorySlugTouched
+                            ? slugifyGalleryCategory(
+                                v.en || Object.values(v).find((x) => x.trim()) || "",
+                              )
+                            : cur.slug,
+                      }
+                    : cur,
+                )
+              }
+            />
+            <LocalizedField
+              label={dc("galleryCategoryDescription")}
+              multiline
+              error={
+                categoryFieldErrors[
+                  Object.keys(categoryFieldErrors).find((key) => key.startsWith("description")) ??
+                    ""
+                ]
+              }
+              errorLang={
+                Object.keys(categoryFieldErrors)
+                  .find((key) => key.startsWith("description."))
+                  ?.split(".")[1] as never
+              }
+              value={editingCategory.description}
+              onChange={(v) => setEditingCategory({ ...editingCategory, description: v })}
+            />
+            <label className="block text-sm">
+              {dc("galleryCategorySlug")}
+              <input
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={60}
+                readOnly={!categoryIsNew}
+                aria-invalid={categoryFieldErrors["slug"] ? true : undefined}
+                aria-describedby={
+                  categoryFieldErrors["slug"] ? "gallery-category-slug-error" : undefined
+                }
+                className={inputCls + " mt-1 font-mono"}
+                value={editingCategory.slug}
+                onChange={(e) => {
+                  setCategorySlugTouched(true);
+                  setEditingCategory({ ...editingCategory, slug: e.target.value });
+                }}
+              />
+              <FieldError id="gallery-category-slug-error" message={categoryFieldErrors["slug"]} />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {categoryIsNew ? dc("galleryCategorySlugHint") : dc("galleryCategorySlugReadOnly")}
+              </span>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">
+                {dc("saveFieldSortOrder")}
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  className={inputCls + " mt-1"}
+                  value={editingCategory.order}
+                  onChange={(e) =>
+                    setEditingCategory({ ...editingCategory, order: Number(e.target.value) })
+                  }
+                />
+              </label>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={editingCategory.active}
+                  onChange={(e) =>
+                    setEditingCategory({ ...editingCategory, active: e.target.checked })
+                  }
+                />
+                {dc("galleryCategoryActive")}
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button
+                variant="ghost"
+                className={btnOutline}
+                onClick={() => setEditingCategory(null)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button variant="ghost" className={btnPrimary} disabled={busy} onClick={saveCategory}>
+                {t("common.save")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {editing && (
         <Modal title={t("admin.newGalleryItem")} onClose={() => setEditing(null)}>
@@ -332,23 +772,23 @@ function AdminGallery() {
                 {t("admin.category")}
                 <select
                   className={inputCls}
-                  value={editing.category}
-                  onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+                  value={editing.categoryId ?? ""}
+                  aria-invalid={
+                    fieldErrors["categoryId"] || fieldErrors["category"] ? true : undefined
+                  }
+                  aria-describedby={
+                    fieldErrors["categoryId"] || fieldErrors["category"]
+                      ? "gallery-category-error"
+                      : undefined
+                  }
+                  onChange={(e) => setEditing(assignItem(editing, e.target.value || null))}
                 >
-                  {[
-                    "hero",
-                    "experience",
-                    "about-story",
-                    "architecture",
-                    "rooms",
-                    "grounds",
-                    "surroundings",
-                  ].map((c) => (
-                    <option key={c} value={c}>
-                      {ui(c)}
-                    </option>
-                  ))}
+                  {categoryOptions(editing.categoryId)}
                 </select>
+                <FieldError
+                  id="gallery-category-error"
+                  message={fieldErrors["categoryId"] ?? fieldErrors["category"]}
+                />
               </label>
             </div>
             <label className="block text-sm">
@@ -395,6 +835,34 @@ function AdminGallery() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {categoryToDelete && (
+        <ConfirmDialog
+          message={dc("galleryCategoryDeleteConfirm")
+            .replace("{name}", categoryName(categoryToDelete))
+            .replace("{count}", String(itemsIn(categoryToDelete.id).length))}
+          busy={busy}
+          onCancel={() => setCategoryToDelete(null)}
+          onConfirm={() =>
+            void guarded(
+              () =>
+                update((d) => ({
+                  ...d,
+                  galleryCategories: d.galleryCategories.filter(
+                    (c) => c.id !== categoryToDelete.id,
+                  ),
+                  gallery: d.gallery.map((g) =>
+                    galleryItemCategory(d.galleryCategories, g)?.id === categoryToDelete.id
+                      ? { ...g, categoryId: null, category: "" }
+                      : g,
+                  ),
+                })),
+              () => setCategoryToDelete(null),
+              "gallery-category-delete",
+            )
+          }
+        />
       )}
 
       {toDelete && (

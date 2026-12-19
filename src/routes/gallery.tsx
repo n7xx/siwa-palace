@@ -19,6 +19,7 @@ import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
@@ -52,12 +53,20 @@ interface Item {
   h?: number | undefined;
   alt: string;
   caption: string;
-  group: "property" | "oasis" | "reference";
-  room?: boolean;
+  /** Owner items carry their dashboard category; the rest are supplementary. */
+  kind: "owner" | "room" | "reference" | "oasis";
+  categoryLabel?: string;
   credit?: string;
   source?: string;
 }
-type Filter = "all" | "property" | "rooms" | "oasis";
+interface DisplayGroup {
+  key: string;
+  title: string;
+  description?: string;
+  items: Item[];
+}
+/** "all", a gallery category id, or the trailing uncategorized group. */
+type Filter = string;
 
 function GalleryPage() {
   const ui = useInterfaceCopy();
@@ -89,24 +98,43 @@ function GalleryPage() {
   // and return focus to the thumbnail on close like the Radix dialogs do.
   useFocusTrap(open !== null, lightboxRef);
 
-  const all = useMemo<Item[]>(() => {
-    const owner: Item[] = data.gallery
-      .filter(
-        (g) =>
-          g.visible &&
-          isRenderableMediaUrl(galleryDisplayUrl(g)) &&
-          !g.isPlaceholder &&
-          g.type === "image",
-      )
-      .sort((a, b) => a.order - b.order)
-      .map((g) => ({
-        id: g.id,
-        src: galleryDisplayUrl(g),
-        alt: importedText(g.caption, lang),
-        caption: importedText(g.caption, lang),
-        group: g.sample ? "reference" : "property",
-        room: g.category === "rooms",
-      }));
+  // Owner photographs grouped and filtered by the dashboard gallery
+  // categories exactly as structured there: active categories in dashboard
+  // order, items in item order, uncategorized last. Room photographs,
+  // licensed room references and illustrative oasis views are not gallery
+  // items, so they stay in their own clearly labeled supplementary groups
+  // after the dashboard groups instead of inventing extra categories.
+  const { ownerGroups, supplementaryGroups } = useMemo(() => {
+    const renderable = data.gallery.filter(
+      (g) =>
+        g.visible &&
+        isRenderableMediaUrl(galleryDisplayUrl(g)) &&
+        !g.isPlaceholder &&
+        g.type === "image",
+    );
+    const ownerGroups: DisplayGroup[] = groupGalleryItems(data.galleryCategories, renderable).map(
+      (group) => {
+        const title = group.category
+          ? galleryCategoryLabel(group.category, lang)
+          : c("gal.uncategorized");
+        return {
+          key: group.category?.id ?? "uncategorized",
+          title,
+          ...(group.category && pick(group.category.description, lang)
+            ? { description: pick(group.category.description, lang) }
+            : {}),
+          items: group.items.map((g) => ({
+            id: g.id,
+            src: galleryDisplayUrl(g),
+            alt: importedText(g.caption, lang) || g.alt,
+            caption: importedText(g.caption, lang),
+            kind: g.sample ? ("reference" as const) : ("owner" as const),
+            categoryLabel: title,
+          })),
+        };
+      },
+    );
+    const ownerSrcs = new Set(ownerGroups.flatMap((group) => group.items.map((i) => i.src)));
     const roomPhotos: Item[] = data.rooms
       .filter((room) => room.active)
       .flatMap((room) =>
@@ -117,10 +145,10 @@ function GalleryPage() {
             src: photo.url,
             alt: importedText(room.name, lang),
             caption: importedText(room.name, lang),
-            group: room.sample ? ("reference" as const) : ("property" as const),
-            room: true,
+            kind: room.sample ? ("reference" as const) : ("room" as const),
           })),
-      );
+      )
+      .filter((item) => !ownerSrcs.has(item.src));
     // Temporary licensed room references join the gallery only while no
     // owner room photograph exists, so real owner photos replace them
     // instead of mixing with illustrative stock.
@@ -135,11 +163,10 @@ function GalleryPage() {
             h: photo.h,
             alt: photo.alt,
             caption: photo.alt,
-            group: "reference" as const,
-            room: true,
+            kind: "reference" as const,
             credit: photo.credit,
             source: photo.source,
-          }));
+          })).filter((item) => !ownerSrcs.has(item.src));
     const dest: Item[] = DEST_LIST.map((d) => ({
       id: d.id,
       src: d.src,
@@ -148,22 +175,56 @@ function GalleryPage() {
       h: d.h,
       alt: c(d.caption),
       caption: c(d.caption),
-      group: "oasis",
+      kind: "oasis" as const,
       credit: d.credit,
       ...(d.source ? { source: d.source } : {}),
-    }));
-    return [...roomPhotos, ...owner, ...references, ...dest].filter(
-      (item, index, collection) =>
-        collection.findIndex((other) => other.src === item.src) === index,
-    );
-  }, [data.gallery, data.rooms, lang, c]);
-  const visible = all.filter((item) => !failedSrcs.has(item.src));
-  const items =
+    })).filter((item) => !ownerSrcs.has(item.src));
+    const supplementaryGroups: DisplayGroup[] = [
+      ...(roomPhotos.length + references.length > 0
+        ? [
+            {
+              key: "supplementary-rooms",
+              title: c("room.photos"),
+              items: [...roomPhotos, ...references],
+            },
+          ]
+        : []),
+      ...(dest.length > 0
+        ? [{ key: "supplementary-oasis", title: c("gal.oasis"), items: dest }]
+        : []),
+    ];
+    return { ownerGroups, supplementaryGroups };
+  }, [data.gallery, data.galleryCategories, data.rooms, lang, c]);
+
+  const visibleGroups = (groups: DisplayGroup[]) =>
+    groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !failedSrcs.has(item.src)),
+      }))
+      .filter((group) => group.items.length > 0);
+  const ownerVisible = visibleGroups(ownerGroups);
+  const supplementaryVisible = visibleGroups(supplementaryGroups);
+  const displayedGroups =
     filter === "all"
-      ? visible
-      : visible.filter((i) => (filter === "rooms" ? i.room : i.group === filter));
-  const hasOwner = visible.some((i) => i.group === "property");
-  const hasReferences = visible.some((i) => i.group === "reference" && i.room);
+      ? [...ownerVisible, ...supplementaryVisible]
+      : ownerVisible.filter((group) => group.key === filter);
+  const items = displayedGroups.flatMap((group) => group.items);
+  const visibleCount =
+    ownerVisible.reduce((sum, group) => sum + group.items.length, 0) +
+    supplementaryVisible.reduce((sum, group) => sum + group.items.length, 0);
+  const hasOwner = ownerVisible.some((group) => group.items.some((item) => item.kind === "owner"));
+  const hasReferences = [...ownerVisible, ...supplementaryVisible].some((group) =>
+    group.items.some((item) => item.kind === "reference"),
+  );
+  // A category deactivated or emptied while selected must not strand the
+  // visitor on an empty filter.
+  useEffect(() => {
+    if (filter !== "all" && !ownerVisible.some((group) => group.key === filter)) {
+      setFilter("all");
+      setOpen(null);
+    }
+  }, [filter, ownerVisible]);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
 
   const step = useCallback(
@@ -234,7 +295,7 @@ function GalleryPage() {
           </div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Camera size={20} aria-hidden />
-            {visible.length} · {c("nav.gallery")}
+            {visibleCount} · {c("nav.gallery")}
           </p>
         </div>
         {hasReferences && (
@@ -242,76 +303,97 @@ function GalleryPage() {
             {c("room.photoNote")}
           </p>
         )}
-        {
-          <div className="mb-8 flex flex-wrap gap-2" role="group">
-            {(["all", "rooms", "property", "oasis"] as const).map((k) => (
+        {ownerVisible.length > 0 && (
+          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={c("nav.gallery")}>
+            <Button
+              variant={filter === "all" ? "default" : "outline"}
+              aria-pressed={filter === "all"}
+              onClick={() => {
+                setOpen(null);
+                setFilter("all");
+              }}
+              className="h-11"
+            >
+              {c("gal.all")}
+            </Button>
+            {ownerVisible.map((group) => (
               <Button
-                key={k}
-                variant={filter === k ? "default" : "outline"}
-                aria-pressed={filter === k}
+                key={group.key}
+                variant={filter === group.key ? "default" : "outline"}
+                aria-pressed={filter === group.key}
                 onClick={() => {
                   setOpen(null);
-                  setFilter(k);
+                  setFilter(group.key);
                 }}
                 className="h-11"
               >
-                {c(
-                  k === "all"
-                    ? "gal.all"
-                    : k === "rooms"
-                      ? "room.photos"
-                      : k === "property"
-                        ? "gal.property"
-                        : "gal.oasis",
-                )}
+                {group.title}
               </Button>
             ))}
           </div>
-        }
+        )}
         {items.length === 0 && (
           <p className="border-y border-border py-12 text-muted-foreground">{c("gal.awaiting")}</p>
         )}
-        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
-          {items.map((it, i) => (
-            <figure key={it.id} className="mb-4 break-inside-avoid">
-              <Button
-                variant="ghost"
-                onClick={() => setOpen(i)}
-                className="gallery-photo group relative block h-auto w-full overflow-hidden bg-sand p-0"
-                aria-label={`${c("gal.open")}: ${it.alt}`}
-              >
-                <img
-                  src={it.src}
-                  srcSet={it.srcSet}
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  width={it.w}
-                  height={it.h}
-                  alt={it.alt}
-                  // The PageIntro hero is this page's LCP image and the
-                  // grid starts below it, so eager grid photos only
-                  // compete with the hero for bandwidth on slow links.
-                  loading="lazy"
-                  decoding="async"
-                  onError={() => onImageError(it)}
-                  className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
-                />
-                <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
-                  <Maximize2 size={18} aria-hidden />
-                </span>
-              </Button>
-              <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
-                <span>{it.caption}</span>
-                <span className="text-[10px] leading-relaxed">
-                  {it.group === "reference"
-                    ? `${c("room.photoBadge")}${it.credit ? ` · ${it.credit}` : ""}`
-                    : it.group === "oasis"
-                      ? c("gal.illustrative")
-                      : ui("Siwa Palace")}
-                </span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        {displayedGroups.map((group) => (
+          <section key={group.key} aria-label={group.title} className="mb-14 last:mb-0">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <h3 className="font-display text-3xl">{group.title}</h3>
+                {group.description && (
+                  <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+                    {group.description}
+                  </p>
+                )}
+              </div>
+              <p className="text-sm tabular-nums text-muted-foreground">{group.items.length}</p>
+            </div>
+            <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
+              {group.items.map((it) => {
+                const i = items.indexOf(it);
+                return (
+                  <figure key={it.id} className="mb-4 break-inside-avoid">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setOpen(i)}
+                      className="gallery-photo group relative block h-auto w-full overflow-hidden bg-sand p-0"
+                      aria-label={`${c("gal.open")}: ${it.alt}`}
+                    >
+                      <img
+                        src={it.src}
+                        srcSet={it.srcSet}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        width={it.w}
+                        height={it.h}
+                        alt={it.alt}
+                        // The PageIntro hero is this page's LCP image and the
+                        // grid starts below it, so eager grid photos only
+                        // compete with the hero for bandwidth on slow links.
+                        loading="lazy"
+                        decoding="async"
+                        onError={() => onImageError(it)}
+                        className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
+                      />
+                      <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
+                        <Maximize2 size={18} aria-hidden />
+                      </span>
+                    </Button>
+                    <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
+                      <span>{it.caption}</span>
+                      <span className="text-[10px] leading-relaxed">
+                        {it.kind === "reference"
+                          ? `${c("room.photoBadge")}${it.credit ? ` · ${it.credit}` : ""}`
+                          : it.kind === "oasis"
+                            ? c("gal.illustrative")
+                            : (it.categoryLabel ?? ui("Siwa Palace"))}
+                      </span>
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </section>
 
       {cur && (
@@ -398,8 +480,9 @@ function GalleryPage() {
           <p className="shrink-0 px-5 pb-6 text-center text-sm text-ink-foreground/80">
             <span className="line-clamp-3">
               {cur.caption}
-              {cur.group !== "property" &&
-                ` · ${c(cur.group === "reference" ? "room.photoBadge" : "gal.illustrative")}`}
+              {cur.kind === "reference" && ` · ${c("room.photoBadge")}`}
+              {cur.kind === "oasis" && ` · ${c("gal.illustrative")}`}
+              {cur.categoryLabel && ` · ${cur.categoryLabel}`}
               {cur.credit && ` · ${cur.credit}`}
             </span>
           </p>

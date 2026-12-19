@@ -947,6 +947,7 @@ export type ApiCrudResource =
   | "inventory-blocks"
   | "site-content"
   | "faqs"
+  | "gallery-categories"
   | "gallery-items";
 
 function parseItems(value: unknown): Record<string, unknown>[] {

@@ -25,6 +25,10 @@ export function backendErrorKey(error: unknown): string {
   const m = error instanceof Error ? error.message : String(error);
   for (const k of [
     "duplicate_category_name",
+    "duplicate_gallery_category_name",
+    "duplicate_gallery_category_slug",
+    "gallery_category_not_found",
+    "gallery_category_slug_immutable",
     "duplicate_room_label",
     "inventory_block_overlap",
     "invalid_status_transition",

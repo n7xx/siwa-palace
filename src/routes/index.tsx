@@ -13,6 +13,7 @@ import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
 import { RoomCard } from "@/components/RoomCard";
 import {
   ArrowDown,
@@ -81,12 +82,16 @@ function HomePage() {
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample).slice(0, 4);
-  const ownerImpressions = data.gallery
-    .filter(
-      (photo) => photo.visible && !photo.sample && galleryDisplayUrl(photo) && !photo.isPlaceholder,
-    )
-    .sort((a, b) => a.order - b.order)
-    .slice(0, 5);
+  const ownerImpressions = sortGalleryItemsForDisplay(
+    data.galleryCategories,
+    data.gallery.filter(
+      (photo) =>
+        isGalleryItemPublic(data.galleryCategories, photo) &&
+        !photo.sample &&
+        galleryDisplayUrl(photo) &&
+        !photo.isPlaceholder,
+    ),
+  ).slice(0, 5);
   const editorialImpressions = [
     DEST.dakrourDay,
     DEST.zeitoun,

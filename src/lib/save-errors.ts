@@ -55,6 +55,7 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   label: "saveFieldLabel",
   categoryId: "saveFieldCategory",
   category: "saveFieldCategory",
+  slug: "saveFieldSlug",
   status: "saveFieldStatus",
   notes: "saveFieldNotes",
   note: "saveFieldNotes",
@@ -189,6 +190,15 @@ function withField(lang: SiteLang, path: string, causeText: string): string {
 function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): string {
   const { path, code } = detail;
   const root = path.split(".")[0] ?? "";
+  if (topCode === "duplicate_gallery_category_name") {
+    return cause(lang, "saveErrorGalleryCategoryNameDuplicate");
+  }
+  if (topCode === "duplicate_gallery_category_slug" || (code === "duplicate" && root === "slug")) {
+    return cause(lang, "saveErrorGalleryCategorySlugDuplicate");
+  }
+  if (topCode === "gallery_category_slug_immutable") {
+    return cause(lang, "saveErrorGalleryCategorySlugImmutable");
+  }
   if (topCode === "duplicate_category_name" || (code === "duplicate" && root === "name")) {
     return cause(lang, "saveErrorDuplicateCategory");
   }
@@ -251,6 +261,10 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
 
 const CODE_CAUSES: Record<string, DashboardKey> = {
   duplicate_category_name: "saveErrorDuplicateCategory",
+  duplicate_gallery_category_name: "saveErrorGalleryCategoryNameDuplicate",
+  duplicate_gallery_category_slug: "saveErrorGalleryCategorySlugDuplicate",
+  gallery_category_not_found: "saveErrorGalleryCategoryNotFound",
+  gallery_category_slug_immutable: "saveErrorGalleryCategorySlugImmutable",
   duplicate_room_label: "saveErrorDuplicateRoom",
   conflict_unique: "saveErrorDuplicate",
   conflict_reference: "saveErrorReference",

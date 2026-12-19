@@ -28,6 +28,7 @@ const contactSchema = z.object({
 export const PUBLIC_CONTENT_LIMIT = 500;
 export const PUBLIC_FAQ_LIMIT = 500;
 export const PUBLIC_GALLERY_LIMIT = 1_000;
+export const PUBLIC_GALLERY_CATEGORY_LIMIT = 200;
 export const PUBLIC_CATEGORY_LIMIT = 200;
 export const PUBLIC_RATE_PLAN_LIMIT = 500;
 const exchangeRateCache = new ExchangeRateCache();
@@ -50,7 +51,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
   });
 
   app.get("/api/public/site", async () => {
-    const [content, faqs, gallery, settings] = await Promise.all([
+    const [content, faqs, gallery, galleryCategories, settings] = await Promise.all([
       ctx.pool.query(
         `SELECT key, title, body, sort_order FROM site_content
           WHERE status = 'published' ORDER BY sort_order, key LIMIT $1`,
@@ -62,10 +63,26 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
         [PUBLIC_FAQ_LIMIT],
       ),
       ctx.pool.query(
-        `SELECT id, url, storage_object_id, type, category, caption, alt,
-                sort_order, is_placeholder
-           FROM gallery_items WHERE visible = true ORDER BY sort_order, id LIMIT $1`,
+        // Visible items in dashboard structure order: category order first
+        // (uncategorized last), then the item order inside its category.
+        // Items assigned to an inactive category are not public at all.
+        `SELECT item.id, item.url, item.storage_object_id, item.type,
+                item.category_id, category.slug AS category_slug, item.category,
+                item.caption, item.alt, item.sort_order, item.is_placeholder
+           FROM gallery_items item
+           LEFT JOIN gallery_categories category ON category.id = item.category_id
+          WHERE item.visible = true
+            AND (item.category_id IS NULL OR category.active = true)
+          ORDER BY COALESCE(category.sort_order, 2147483647),
+                   item.sort_order, item.id
+          LIMIT $1`,
         [PUBLIC_GALLERY_LIMIT],
+      ),
+      ctx.pool.query(
+        `SELECT id, slug, name, description, sort_order
+           FROM gallery_categories WHERE active = true
+          ORDER BY sort_order, id LIMIT $1`,
+        [PUBLIC_GALLERY_CATEGORY_LIMIT],
       ),
       ctx.pool.query(
         `SELECT deposit_percent, children_enabled,
@@ -85,6 +102,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
           ? ctx.storage.signPath(String(item.storage_object_id))
           : ctx.storage.resolvePublicUrl(item.url),
       })),
+      galleryCategories: galleryCategories.rows,
       settings: settings.rows[0] ?? null,
     };
   });

@@ -149,7 +149,7 @@ outbox worker gate (U12); booking writes never depend on it.
   `?lastEventId=`), send `ready`/`resync` control events and heartbeats, and
   the staff stream closes when the session or role is revoked.
 - Admin CRUD: `room-categories`, `physical-rooms`, `rate-plans`,
-  `site-content`, `faqs`, `gallery-items` (admin), `inventory-blocks`
+  `site-content`, `faqs`, `gallery-categories`, `gallery-items` (admin), `inventory-blocks`
   (staff, overlap-checked), singleton `booking-settings` / `site-settings` /
   `notification-settings` (admin GET/PATCH), `payments` (admin
   create/read/status; USD only; refunds capped at the un-refunded remainder;

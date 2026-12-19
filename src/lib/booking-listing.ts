@@ -165,6 +165,7 @@ export function importListingEditorial(data: StoreData): StoreData {
     id: `listing-photo-${id}`,
     url: listingPhoto(id),
     type: "image",
+    categoryId: null,
     category:
       id === 928885334
         ? "hero"

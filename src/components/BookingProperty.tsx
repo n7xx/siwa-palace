@@ -28,6 +28,7 @@ import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
 import { DEST } from "@/lib/editorial-media";
 import { galleryDisplayUrl } from "@/lib/media";
+import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -91,12 +92,16 @@ export function PropertyOverview() {
   const c = useCopy();
   const { data } = useStore();
   const { lang } = useI18n();
-  const photos = data.gallery
-    .filter(
-      (photo) => photo.visible && !photo.sample && galleryDisplayUrl(photo) && !photo.isPlaceholder,
-    )
-    .sort((a, b) => a.order - b.order)
-    .slice(0, 5);
+  const photos = sortGalleryItemsForDisplay(
+    data.galleryCategories,
+    data.gallery.filter(
+      (photo) =>
+        isGalleryItemPublic(data.galleryCategories, photo) &&
+        !photo.sample &&
+        galleryDisplayUrl(photo) &&
+        !photo.isPlaceholder,
+    ),
+  ).slice(0, 5);
   return (
     <>
       <PropertySectionNav />

@@ -50,6 +50,7 @@ const ROUTES: Record<string, string> = {
   rate_plans: "/admin/rates",
   inventory_blocks: "/admin/inventory",
   gallery_items: "/admin/gallery",
+  gallery_categories: "/admin/gallery",
   site_content: "/admin/settings",
   faqs: "/admin/settings",
   site_settings: "/admin/settings",

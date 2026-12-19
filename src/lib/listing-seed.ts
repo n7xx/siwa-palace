@@ -5,6 +5,7 @@ export const LISTING_SEED_TABLES = [
   "room_categories",
   "site_content",
   "faqs",
+  "gallery_categories",
   "gallery_items",
   "site_settings",
   "booking_settings",
@@ -43,6 +44,29 @@ export function listingSeedAllowExisting(value: string | undefined): boolean {
 export function buildListingSeedRows(booking: BookingData, editorial: StoreData) {
   const s = editorial.settings;
   const b = booking.settings;
+  // Categories the editorial model already carries, plus a deterministic
+  // record for any legacy slug its gallery items still reference, so seeded
+  // items are assigned by id exactly like dashboard-managed ones.
+  const categories = [...editorial.galleryCategories];
+  for (const item of editorial.gallery) {
+    if (
+      item.category &&
+      !categories.some((c) => c.id === item.categoryId || c.slug === item.category)
+    ) {
+      categories.push({
+        id: `gallery-category-${item.category}`,
+        slug: item.category,
+        name: { en: item.category, ar: "", fr: "", de: "", it: "", es: "", ru: "" },
+        description: { en: "", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
+        active: true,
+        order: categories.length + 1,
+      });
+    }
+  }
+  const categoryIdFor = (slug: string, categoryId: string | null) =>
+    categories.find((c) => c.id === categoryId)?.id ??
+    categories.find((c) => c.slug === slug)?.id ??
+    null;
   return {
     room_categories: booking.categories.map((c, i) => ({
       id: c.id,
@@ -70,10 +94,19 @@ export function buildListingSeedRows(booking: BookingData, editorial: StoreData)
       status: f.status,
       sort_order: i,
     })),
+    gallery_categories: categories.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      description: c.description,
+      active: c.active,
+      sort_order: c.order,
+    })),
     gallery_items: editorial.gallery.map((g) => ({
       id: g.id,
       url: g.url,
       type: g.type,
+      category_id: categoryIdFor(g.category, g.categoryId),
       category: g.category,
       caption: g.caption,
       alt: g.alt,
