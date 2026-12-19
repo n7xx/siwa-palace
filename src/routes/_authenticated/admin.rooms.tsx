@@ -55,6 +55,9 @@ function newRoom(): Room {
     inventory: 1,
     baseRateUSD: 0,
     depositPercent: 0,
+    discountPercent: 0,
+    discountStartDate: null,
+    discountEndDate: null,
     amenities: [],
     images: [],
     active: true,
@@ -150,6 +153,18 @@ function AdminRooms() {
     ) {
       local["depositPercent"] = fieldError("depositPercent");
     }
+    const discountPercent = editing.discountPercent ?? 0;
+    if (
+      !Number.isFinite(discountPercent) ||
+      discountPercent < 0 ||
+      discountPercent > 100 ||
+      (discountPercent > 0 &&
+        (!editing.discountStartDate ||
+          !editing.discountEndDate ||
+          editing.discountEndDate < editing.discountStartDate))
+    ) {
+      local["discountPercent"] = fieldError("discountPercent");
+    }
     if (Object.keys(local).length) {
       setFieldErrors(local);
       setError("");
@@ -160,11 +175,17 @@ function AdminRooms() {
     setFieldErrors({});
     setError("");
     try {
+      const normalized: Room = {
+        ...editing,
+        discountPercent,
+        discountStartDate: discountPercent > 0 ? editing.discountStartDate : null,
+        discountEndDate: discountPercent > 0 ? editing.discountEndDate : null,
+      };
       const result = await update((d) => ({
         ...d,
         rooms: isNew
-          ? [...d.rooms, editing]
-          : d.rooms.map((r) => (r.id === editing.id ? editing : r)),
+          ? [...d.rooms, normalized]
+          : d.rooms.map((r) => (r.id === editing.id ? normalized : r)),
       }));
       if (!result.ok) {
         if (Object.keys(result.error.fieldErrors).length) {
@@ -183,11 +204,15 @@ function AdminRooms() {
   };
 
   const tryDelete = (r: Room) => {
+    if (booking.rooms.some((room) => room.categoryId === r.id)) {
+      toast.show(dc("saveErrorCategoryHasRooms"));
+      return;
+    }
     if (
       data.bookings.some((b) => b.roomId === r.id) ||
       booking.reservations.some((b) => b.categoryId === r.id)
     ) {
-      toast.show(t("admin.deleteBlocked"));
+      toast.show(dc("saveErrorCategoryHasBookings"));
       return;
     }
     setToDelete(r);
@@ -447,6 +472,11 @@ function AdminRooms() {
                           {t("booking.deposit")}: {r.depositPercent}%
                         </span>
                       )}
+                      {(r.discountPercent ?? 0) > 0 && r.discountStartDate && r.discountEndDate && (
+                        <span className="mt-1 inline-block rounded-full bg-copper px-2 py-0.5 text-xs font-bold text-copper-foreground">
+                          {r.discountPercent}% · {r.discountStartDate} → {r.discountEndDate}
+                        </span>
+                      )}
                     </td>
                     {hasRange && (
                       <td className="px-3 py-3 text-center tabular-nums">
@@ -626,6 +656,54 @@ function AdminRooms() {
                 />
                 <FieldError id="room-deposit-error" message={fieldErrors["depositPercent"]} />
               </label>
+            </div>
+            <div className="rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  {dc("discountPercent")}
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    inputMode="decimal"
+                    dir="ltr"
+                    className={`${inputCls} h-11 text-left tabular-nums`}
+                    value={editing.discountPercent ?? 0}
+                    onChange={(e) =>
+                      setEditing({ ...editing, discountPercent: Number(e.target.value) })
+                    }
+                    aria-invalid={fieldErrors["discountPercent"] ? true : undefined}
+                    aria-describedby={
+                      fieldErrors["discountPercent"] ? "room-discount-error" : undefined
+                    }
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  {dc("discountStart")}
+                  <input
+                    type="date"
+                    className={`${inputCls} h-11`}
+                    value={editing.discountStartDate ?? ""}
+                    onChange={(e) =>
+                      setEditing({ ...editing, discountStartDate: e.target.value || null })
+                    }
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  {dc("discountEnd")}
+                  <input
+                    type="date"
+                    className={`${inputCls} h-11`}
+                    value={editing.discountEndDate ?? ""}
+                    onChange={(e) =>
+                      setEditing({ ...editing, discountEndDate: e.target.value || null })
+                    }
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{dc("discountHint")}</p>
+              <FieldError id="room-discount-error" message={fieldErrors["discountPercent"]} />
             </div>
             <label className="block rounded-xl border border-border bg-card/40 p-3 text-sm font-medium sm:p-4">
               {t("room.amenities")} ({ui("comma separated")})

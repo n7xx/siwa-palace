@@ -156,6 +156,11 @@ export const dict: Record<string, string> = {
   "adm.dep.partialCollected": "Payment collected. A balance still remains.",
   "adm.dep.search": "Search reference, guest or email",
   "bk.rate.roomDeposit": "Room deposit",
+  "bk.discount.off": "off",
+  "bk.discount.until": "for nights until",
+  "bk.discount.original": "Original price",
+  "bk.discount.youSave": "You save",
+  "bk.discount.applies": "Discount applies to nights in the discount window only.",
   "adm.rates.roomDepositHint":
     "Set one deposit percentage for each room. It is shown on the website and used in checkout.",
   "adm.inv.title": "Rooms & inventory",

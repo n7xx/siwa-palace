@@ -146,6 +146,13 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     amenities: strArray(row, "amenities"),
     photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
     depositPercent: num(row, "deposit_percent"),
+    discountPercent: num(row, "discount_percent"),
+    discountStartDate:
+      typeof row["discount_start_date"] === "string"
+        ? row["discount_start_date"].slice(0, 10)
+        : null,
+    discountEndDate:
+      typeof row["discount_end_date"] === "string" ? row["discount_end_date"].slice(0, 10) : null,
     active: true,
   };
 }

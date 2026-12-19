@@ -9,6 +9,7 @@ import { useCopy } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { Button } from "@/components/ui/button";
+import { DiscountBadge } from "./DiscountBadge";
 
 export function RoomCard({ room }: { room: Room }) {
   const ui = useInterfaceCopy();
@@ -70,6 +71,13 @@ export function RoomCard({ room }: { room: Room }) {
           </div>
         )}
         <div className="mt-auto pt-6">
+          <DiscountBadge
+            category={room}
+            originalNightlyMinor={
+              room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
+            }
+            className="mb-4 self-start"
+          />
           {room.baseRateUSD > 0 ? (
             <p className="mb-4 text-sm">
               {c("stay.from")}{" "}

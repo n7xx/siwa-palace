@@ -13,6 +13,10 @@ export interface RoomCategory {
   photos: string[];
   /** Room-level deposit percentage (0-100); authoritative for deposit rate plans. */
   depositPercent?: number;
+  /** Discount percent (0-100) for nights inside the inclusive window below. */
+  discountPercent?: number;
+  discountStartDate?: ISODate | null | undefined;
+  discountEndDate?: ISODate | null | undefined;
   active: boolean;
   sample?: boolean;
 }
@@ -60,11 +64,16 @@ export interface SeasonalRate {
   label?: string;
 }
 
+export type ClosureScope = "room" | "category" | "all";
+
 export interface InventoryBlock {
   id: string;
-  roomId: string;
-  start: ISODate; // inclusive
-  end: ISODate; // exclusive
+  /** What is closed: one physical room, a whole category, or all rooms. */
+  scope?: ClosureScope;
+  roomId: string | null;
+  categoryId?: string | null | undefined;
+  start: ISODate; // first closed night, inclusive
+  end: ISODate; // reopening date, exclusive
   reason: string;
 }
 
@@ -89,12 +98,20 @@ export interface GuestInfo {
 
 export interface NightlyRate {
   date: ISODate;
+  /** Payable rate after any category discount. */
   rateMinor: number;
+  originalRateMinor?: number;
+  discountPercent?: number;
 }
 
 export interface PriceBreakdown {
   currency: "USD";
   nightly: NightlyRate[];
+  originalSubtotalMinor?: number;
+  discountMinor?: number;
+  discountPercent?: number;
+  discountStartDate?: ISODate;
+  discountEndDate?: ISODate;
   subtotalMinor: number;
   taxPercent: number;
   taxMinor: number;
@@ -142,6 +159,9 @@ export interface Reservation {
     payment: PaymentKind;
     paymentChoice?: PaymentChoice | null;
     depositPercent?: number;
+    discountPercent?: number;
+    discountStartDate?: ISODate;
+    discountEndDate?: ISODate;
     categoryId?: string;
     roomIds?: string[];
     roomLabels?: string[];

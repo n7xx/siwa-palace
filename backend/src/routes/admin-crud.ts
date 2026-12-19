@@ -45,6 +45,11 @@ const mediaRef = z
     "must be a storage:// reference or an https URL",
   );
 
+const realDate = dateText.refine((value) => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, "must be a real calendar date");
+
 const roomCategorySchema = z
   .object({
     name: localized
@@ -59,10 +64,28 @@ const roomCategorySchema = z
     amenities: z.array(shortText(120)).max(100).default([]),
     photos: z.array(mediaRef).max(100).default([]),
     depositPercent: z.number().min(0).max(100).default(0),
+    // Discount window: percent applies to nights from start through end,
+    // inclusive. Zero percent is "no discount" and carries no dates.
+    discountPercent: z.number().min(0).max(100).default(0),
+    discountStartDate: realDate.nullable().default(null),
+    discountEndDate: realDate.nullable().default(null),
     active: z.boolean().default(true),
     sortOrder: z.number().int().min(-10000).max(10000).default(0),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.discountPercent === 0
+        ? value.discountStartDate === null && value.discountEndDate === null
+        : value.discountStartDate !== null &&
+          value.discountEndDate !== null &&
+          value.discountEndDate >= value.discountStartDate,
+    {
+      message:
+        "discount needs a percent above 0 with a start date on or before its end date, or 0 with no dates",
+      path: ["discountPercent"],
+    },
+  );
 
 const physicalRoomSchema = z
   .object({
@@ -106,13 +129,27 @@ const ratePlanSchema = z
 
 const inventoryBlockSchema = z
   .object({
-    roomId: idText,
-    startDate: dateText,
-    endDate: dateText,
+    // Manual closure scope: one physical room, a whole category, or all
+    // rooms. Closed nights are [startDate, endDate); endDate reopens.
+    scope: z.enum(["room", "category", "all"]).default("room"),
+    roomId: idText.nullable().default(null),
+    categoryId: idText.nullable().default(null),
+    startDate: realDate,
+    endDate: realDate,
     reason: shortText(300).default(""),
   })
   .strict()
-  .refine((value) => value.endDate > value.startDate, "endDate must be after startDate");
+  .refine((value) => value.endDate > value.startDate, {
+    message: "endDate (reopening date) must be after startDate",
+    path: ["endDate"],
+  })
+  .refine(
+    (value) =>
+      (value.scope === "room" && value.roomId !== null && value.categoryId === null) ||
+      (value.scope === "category" && value.roomId === null && value.categoryId !== null) ||
+      (value.scope === "all" && value.roomId === null && value.categoryId === null),
+    { message: "closure scope needs exactly its room or category target", path: ["scope"] },
+  );
 
 const contentStatus = z.enum(["draft", "needs_verification", "approved", "published"]);
 const siteContentSchema = z
@@ -216,6 +253,8 @@ interface Resource {
     data: Record<string, unknown>,
     existingId: string | null,
   ) => Promise<string | { code: string; path: string } | null>;
+  /** Pre-delete guard inside the delete transaction; return an error code. */
+  deleteGuard?: (client: import("pg").PoolClient, id: string) => Promise<string | null>;
 }
 
 const RESOURCES: Resource[] = [
@@ -233,10 +272,30 @@ const RESOURCES: Resource[] = [
       amenities: "amenities",
       photos: "photos",
       depositPercent: "deposit_percent",
+      discountPercent: "discount_percent",
+      discountStartDate: "discount_start_date",
+      discountEndDate: "discount_end_date",
       active: "active",
       sortOrder: "sort_order",
     },
     filters: { active: "active" },
+    deleteGuard: async (client, id) => {
+      const rooms = await client.query(
+        `SELECT 1 FROM physical_rooms WHERE category_id = $1 LIMIT 1`,
+        [id],
+      );
+      if (rooms.rowCount) return "category_has_rooms";
+      const bookings = await client.query(
+        `SELECT 1 FROM reservations WHERE category_id = $1
+         UNION ALL SELECT 1 FROM inventory_holds WHERE category_id = $1 LIMIT 1`,
+        [id],
+      );
+      if (bookings.rowCount) return "category_has_bookings";
+      const plans = await client.query(`SELECT 1 FROM rate_plans WHERE category_id = $1 LIMIT 1`, [
+        id,
+      ]);
+      return plans.rowCount ? "category_has_rate_plans" : null;
+    },
     orderBy: "sort_order, id",
     conflictCheck: async (ctx, data, existingId) => {
       const names = Object.entries((data.name ?? {}) as Record<string, unknown>)
@@ -285,6 +344,28 @@ const RESOURCES: Resource[] = [
       );
       return duplicate.rowCount ? { code: "duplicate_room_label", path: "label" } : null;
     },
+    deleteGuard: async (client, id) => {
+      const active = await client.query(
+        `SELECT 1 FROM reservations r
+          WHERE r.status IN ('pending', 'awaiting_payment', 'confirmed')
+            AND (r.room_id = $1 OR EXISTS (
+              SELECT 1 FROM reservation_room_assignments a
+               WHERE a.reservation_id = r.id AND a.room_id = $1))
+         UNION ALL
+         SELECT 1 FROM inventory_holds h
+           JOIN inventory_hold_room_assignments a ON a.hold_id = h.id
+          WHERE a.room_id = $1 AND h.status = 'active' AND h.expires_at > now()
+         LIMIT 1`,
+        [id],
+      );
+      if (active.rowCount) return "room_has_active_bookings";
+      const history = await client.query(
+        `SELECT 1 FROM reservation_room_assignments WHERE room_id = $1
+         UNION ALL SELECT 1 FROM reservations WHERE room_id = $1 LIMIT 1`,
+        [id],
+      );
+      return history.rowCount ? "room_has_booking_history" : null;
+    },
   },
   {
     path: "rate-plans",
@@ -314,20 +395,50 @@ const RESOURCES: Resource[] = [
     staff: true,
     createSchema: inventoryBlockSchema,
     columns: {
+      scope: "scope",
       roomId: "room_id",
+      categoryId: "category_id",
       startDate: "start_date",
       endDate: "end_date",
       reason: "reason",
     },
-    filters: { roomId: "room_id" },
+    filters: { roomId: "room_id", categoryId: "category_id", scope: "scope" },
     orderBy: "start_date, id",
     insertExtra: (identity) => ({ created_by: identity.userId }),
     conflictCheck: async (ctx, data, existingId) => {
+      const scope = typeof data.scope === "string" ? data.scope : "room";
+      const roomId = typeof data.roomId === "string" ? data.roomId : null;
+      const categoryId = typeof data.categoryId === "string" ? data.categoryId : null;
+      if (scope === "room") {
+        const room = await ctx.pool.query(`SELECT 1 FROM physical_rooms WHERE id = $1`, [roomId]);
+        if (!room.rowCount) return { code: "closure_room_not_found", path: "roomId" };
+      }
+      if (scope === "category") {
+        const category = await ctx.pool.query(`SELECT 1 FROM room_categories WHERE id = $1`, [
+          categoryId,
+        ]);
+        if (!category.rowCount) return { code: "closure_category_not_found", path: "categoryId" };
+      }
+      // Refuse a closure that overlaps an existing closure covering any of
+      // the same rooms, so reopening one closure can never silently leave
+      // another one the admin forgot about.
       const overlap = await ctx.pool.query(
-        `SELECT 1 FROM inventory_blocks
-          WHERE room_id = $1 AND start_date < $3 AND end_date > $2
-            AND ($4::text IS NULL OR id <> $4) LIMIT 1`,
-        [data.roomId, data.startDate, data.endDate, existingId],
+        `SELECT 1 FROM inventory_blocks b
+          WHERE b.start_date < $3::date AND b.end_date > $2::date
+            AND ($4::text IS NULL OR b.id <> $4)
+            AND (
+              $5::text = 'all' OR b.scope = 'all'
+              OR ($5::text = 'room' AND (
+                    b.room_id = $1
+                    OR (b.scope = 'category' AND b.category_id =
+                          (SELECT category_id FROM physical_rooms WHERE id = $1))))
+              OR ($5::text = 'category' AND (
+                    b.category_id = $6
+                    OR EXISTS (SELECT 1 FROM physical_rooms pr
+                                WHERE pr.id = b.room_id AND pr.category_id = $6)))
+            )
+          LIMIT 1`,
+        [roomId, data.startDate, data.endDate, existingId, scope, categoryId],
       );
       return overlap.rowCount ? "inventory_block_overlap" : null;
     },
@@ -540,6 +651,9 @@ function pgErrorStatus(
   }
   if (code === "23505") return { status: 409, code: "conflict_unique" };
   if (code === "23503" || code === "23001") return { status: 409, code: "conflict_reference" };
+  if (constraint === "room_allocation_no_overlap") {
+    return { status: 409, code: "inventory_block_overlap" };
+  }
   if (code === "23514" || code === "23P01") return { status: 409, code: "conflict_constraint" };
   if (code === "22P02") return { status: 400, code: "invalid_id" };
   if (/invalid_seasons|overlapping_seasons/.test(message)) {
@@ -628,7 +742,7 @@ async function writeWithAudit<T>(
  * client resent those fields. Normalize only values taken from the stored
  * row; values the client sent are still validated strictly.
  */
-const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent"]);
+const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent", "discountPercent"]);
 function normalizeExisting(field: string, value: unknown): unknown {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (NUMERIC_EXISTING_FIELDS.has(field) && typeof value === "string") return Number(value);
@@ -760,6 +874,17 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
         if (merged.storageObjectId === null) delete merged.storageObjectId;
         if (merged.url === null) delete merged.url;
       }
+      // Clearing a discount by sending only discountPercent: 0 also clears
+      // its stored window; a zero percent never keeps stale dates.
+      if (
+        resource.path === "room-categories" &&
+        sent.discountPercent === 0 &&
+        sent.discountStartDate === undefined &&
+        sent.discountEndDate === undefined
+      ) {
+        merged.discountStartDate = null;
+        merged.discountEndDate = null;
+      }
       const parsed = resource.createSchema.safeParse(merged);
       if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
       const unknownFields = Object.keys(sent).filter((field) => !(field in resource.columns));
@@ -774,6 +899,16 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       try {
         let data: Record<string, unknown> = {};
         for (const field of Object.keys(sent)) data[field] = parsed.data[field];
+        if (resource.path === "room-categories" && sent.discountPercent === 0) {
+          data.discountStartDate = parsed.data.discountStartDate;
+          data.discountEndDate = parsed.data.discountEndDate;
+        }
+        if (resource.path === "inventory-blocks") {
+          // Scope and its target move together: write the whole validated
+          // shape so switching room/category/all cannot leave a stale
+          // room_id or category_id behind.
+          for (const field of Object.keys(resource.columns)) data[field] = parsed.data[field];
+        }
         if (resource.prepare) {
           data = await resource.prepare(ctx, { ...merged, ...data }, existing.rows[0]);
           for (const field of Object.keys(data)) {
@@ -825,6 +960,10 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const { id } = req.params as { id: string };
       try {
         const deleted = await writeWithAudit(ctx, async (client) => {
+          const guardCode = await resource.deleteGuard?.(client, id);
+          if (guardCode) {
+            throw Object.assign(new Error(guardCode), { status: 409 });
+          }
           const result = await client.query(
             `DELETE FROM ${resource.table} WHERE id = $1 RETURNING id`,
             [id],

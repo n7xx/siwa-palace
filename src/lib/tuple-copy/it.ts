@@ -700,7 +700,7 @@ export const dashboardData = {
   saveErrorConstraint:
     "questa modifica viola una regola dei dati, come date, importi o collegamenti. Controlla valori e record collegati, poi riprova.",
   saveErrorInventoryOverlap:
-    "queste date chiuse si sovrappongono a un blocco esistente per la stessa camera. Cambia le date o elimina prima il blocco esistente.",
+    "queste date chiuse si sovrappongono a una chiusura esistente che copre le stesse camere, o a una prenotazione temporanea. Cambia le date o elimina prima la chiusura esistente.",
   saveErrorInvalidSeasons:
     "un prezzo stagionale ha date non valide o sovrapposte, oppure prezzo zero. Ogni stagione deve iniziare prima di finire, senza sovrapposizioni, con prezzo sopra zero.",
   saveErrorRateRequired:
@@ -913,6 +913,41 @@ export const dashboardData = {
   activate: "Attiva",
   deactivate: "Disattiva",
   deleteBlock: "Elimina date chiuse",
+  discountPercent: "Sconto % (0 = nessuno sconto)",
+  discountStart: "Inizio sconto (prima notte scontata)",
+  discountEnd: "Fine sconto (ultima notte scontata)",
+  discountHint:
+    "Lo sconto vale solo per le notti dalla data di inizio alla data di fine inclusa. Imposta 0% per rimuoverlo.",
+  closureScope: "Chiudi",
+  closureRoom: "Una camera",
+  closureCategory: "Intero tipo di camera",
+  closureAll: "Tutte le camere",
+  reopenDate: "Riapre il",
+  closedFrom: "Chiuso dal",
+  deleteRoom: "Elimina camera",
+  deleteCategory: "Elimina tipo di camera",
+  deleteRoomConfirm:
+    "Eliminare definitivamente questa camera? Anche le sue date chiuse saranno rimosse.",
+  deleteCategoryConfirm:
+    "Eliminare definitivamente questo tipo di camera? Solo se non ha camere fisiche.",
+  saveFieldDiscountPercent: "Sconto %",
+  saveFieldDiscountStart: "Data inizio sconto",
+  saveFieldDiscountEnd: "Data fine sconto",
+  saveFieldScope: "Ambito chiusura",
+  saveErrorDiscountWindow:
+    "uno sconto sopra 0% richiede una data di inizio non successiva alla fine; 0% rimuove sconto e date.",
+  saveErrorCategoryHasRooms:
+    "questo tipo di camera ha ancora camere fisiche. Eliminale o spostale prima.",
+  saveErrorCategoryHasBookings:
+    "questo tipo di camera ha prenotazioni e non può essere eliminato. Disattivalo invece.",
+  saveErrorCategoryHasRatePlans:
+    "questo tipo di camera ha ancora piani tariffari. Eliminali prima.",
+  saveErrorRoomHasActiveBookings:
+    "questa camera ha una prenotazione attiva e non può ancora essere eliminata.",
+  saveErrorRoomHasHistory:
+    "questa camera ha uno storico prenotazioni e non può essere eliminata. Disattivala invece.",
+  saveErrorClosureTarget:
+    "la camera o il tipo scelto per questa chiusura non esiste più. Scegline un altro.",
   showItem: "Mostra elemento",
   hideItem: "Nascondi elemento",
   saveErrorBaseRate: "Prezzi e pagamenti sono solo in USD.",
@@ -1318,10 +1353,12 @@ export const listingData = {
   spring: "Bagno termale",
   breakfast: "Colazione",
   pets: "Animali ammessi gratuitamente",
-  double: "Camera doppia",
-  triple: "Camera tripla",
+  single: "Singola",
+  double: "Doppia",
+  triple: "Tripla",
   deluxeDouble: "Camera doppia deluxe",
   deluxeTriple: "Camera tripla deluxe",
+  oneBed: "1 letto singolo",
   twoBeds: "2 letti singoli",
   threeBeds: "3 letti singoli",
   roomNote:

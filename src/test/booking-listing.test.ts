@@ -18,9 +18,20 @@ describe("Owner supplied property content import", () => {
   beforeAll(async () => {
     await loadAllTupleCopy();
   });
-  it("imports four listed types with 2, 3, 2 and 3 single beds", () => {
-    expect(listedRooms.map((room) => room.beds)).toEqual([2, 3, 2, 3]);
-    expect(listedRooms.map((room) => room.areaM2)).toEqual([10, 15, null, null]);
+  it("imports the real Single, Double and Triple categories", () => {
+    expect(listedRooms.map((room) => room.id)).toEqual([
+      "listing-single",
+      "listing-double",
+      "listing-triple",
+    ]);
+    expect(listedRooms.map((room) => room.beds)).toEqual([1, 2, 3]);
+    expect(listedRooms.map((room) => room.areaM2)).toEqual([null, 10, 15]);
+    const after = importListingBooking(seedBookingData());
+    expect(after.categories.slice(-3).map((c) => c.name.en)).toEqual([
+      "Single",
+      "Double",
+      "Triple",
+    ]);
   });
   it("does not turn listing descriptions into saleable stock or invented prices", () => {
     const before = seedBookingData();
@@ -48,11 +59,11 @@ describe("Owner supplied property content import", () => {
     );
   });
   it("preserves owner changes to the selected-language text", async () => {
-    expect(importedText({ en: "Double room", ar: "اسم الغرفة من المالك" }, "ar")).toBe(
+    expect(importedText({ en: "Double", ar: "اسم الغرفة من المالك" }, "ar")).toBe(
       "اسم الغرفة من المالك",
     );
     await loadExtraLang("ja");
-    expect(importedText({ en: "Double room" }, "ja")).toBeTruthy();
+    expect(importedText({ en: "Double" }, "ja")).toBeTruthy();
     expect(importedText({ en: "New owner text" }, "ja")).toBe("");
   });
   it("preserves owner contact information and hero priority", () => {
@@ -80,8 +91,7 @@ describe("Owner supplied property content import", () => {
     expect(listingSource.photoIds).toHaveLength(63);
     expect(listedRoomPhotos("listing-double")).toHaveLength(4);
     expect(listedRoomPhotos("listing-triple")).toHaveLength(2);
-    expect(listedRoomPhotos("listing-deluxe-double")).toHaveLength(5);
-    expect(listedRoomPhotos("listing-deluxe-triple")).toHaveLength(5);
+    expect(listedRoomPhotos("listing-single")).toHaveLength(0);
     expect(
       listedRoomPhotos("listing-double").every((photo) => photo.url.includes("placeholder")),
     ).toBe(true);
