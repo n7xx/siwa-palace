@@ -18,6 +18,7 @@ import room09 from "@/assets/siwa-room-reference-09.webp";
 import room09768 from "@/assets/siwa-room-reference-09-768.webp";
 import room10 from "@/assets/siwa-room-reference-10.webp";
 import type { RoomCategory } from "./types";
+import type { CopyKey } from "./site-copy";
 
 /**
  * Temporary illustrative room photographs approved by the owner until real
@@ -35,6 +36,8 @@ export interface RoomReferencePhoto {
   w: number;
   h: number;
   alt: string;
+  /** Site-copy key for the localized alt/caption text. */
+  altKey: CopyKey;
   credit: string;
   source: string;
 }
@@ -49,6 +52,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 750,
     alt: "Temporary illustrative photo of a double bed with warm bedside lighting, not Siwa Palace",
+    altKey: "room.refAlt1",
     credit: pexelsCredit("Faheem Ahamad"),
     source: "https://www.pexels.com/photo/elegant-hotel-room-with-cozy-bedding-40624417/",
   },
@@ -59,6 +63,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1124,
     h: 750,
     alt: "Temporary illustrative photo of a bed and warm bedside lamp, not Siwa Palace",
+    altKey: "room.refAlt2",
     credit: pexelsCredit("Curtis Adams"),
     source: "https://www.pexels.com/photo/lamp-by-hotel-room-bed-14715787/",
   },
@@ -69,6 +74,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 750,
     alt: "Temporary illustrative photo of a twin-bed hotel room, not Siwa Palace",
+    altKey: "room.refAlt3",
     credit: pexelsCredit("Engin Akyurt"),
     source: "https://www.pexels.com/photo/a-warm-and-comfortable-place-3688261/",
   },
@@ -79,6 +85,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 750,
     alt: "Temporary illustrative photo of a double room in morning light, not Siwa Palace",
+    altKey: "room.refAlt4",
     credit: pexelsCredit("Eliezer Muller"),
     source: "https://www.pexels.com/photo/cozy-modern-hotel-room-with-morning-light-36162677/",
   },
@@ -89,6 +96,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 749,
     alt: "Temporary illustrative photo of a textile-lined desert camp bedroom, not Siwa Palace",
+    altKey: "room.refAlt5",
     credit: pexelsCredit("Prince Desert Camp"),
     source: "https://www.pexels.com/photo/a-bedroom-with-textile-ceiling-and-wall-9497620/",
   },
@@ -99,6 +107,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1124,
     h: 750,
     alt: "Temporary illustrative photo of a wooden room with a canopy bed, not Siwa Palace",
+    altKey: "room.refAlt6",
     credit: pexelsCredit("Quang Nguyen Vinh"),
     source: "https://www.pexels.com/photo/sheer-curtain-over-a-wooden-bed-14025908/",
   },
@@ -109,6 +118,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 750,
     alt: "Temporary illustrative photo of a warmly lit double bedroom, not Siwa Palace",
+    altKey: "room.refAlt7",
     credit: pexelsCredit("Optical Chemist"),
     source: "https://www.pexels.com/photo/cozy-bedroom-interior-with-warm-lighting-36583428/",
   },
@@ -119,6 +129,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1124,
     h: 750,
     alt: "Temporary illustrative photo of a spacious wooden twin room, not Siwa Palace",
+    altKey: "room.refAlt8",
     credit: pexelsCredit("Quang Nguyen Vinh"),
     source: "https://www.pexels.com/photo/twin-bedroom-in-hotel-room-14025032/",
   },
@@ -129,6 +140,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 1125,
     h: 749,
     alt: "Temporary illustrative photo of a desert camp bedroom seating area, not Siwa Palace",
+    altKey: "room.refAlt9",
     credit: pexelsCredit("Prince Desert Camp"),
     source: "https://www.pexels.com/photo/bedroom-interior-in-glamping-tent-9497611/",
   },
@@ -139,6 +151,7 @@ export const ROOM_REFERENCES: RoomReferencePhoto[] = [
     w: 501,
     h: 750,
     alt: "Temporary illustrative photo of twin beds under a woven lamp, not Siwa Palace",
+    altKey: "room.refAlt10",
     credit: pexelsCredit("Luis Zambrano"),
     source: "https://www.pexels.com/photo/two-beds-in-bedroom-16436954/",
   },

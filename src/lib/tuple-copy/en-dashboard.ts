@@ -399,6 +399,13 @@ export const dashboardData = {
     "the selected uploaded file no longer exists. Upload it again before saving.",
   saveErrorMediaSize: "this file is larger than 10 MB. Choose a smaller file.",
   saveErrorMediaType: "this file type is not supported. Choose JPG, PNG, WebP, AVIF, MP4, or WebM.",
+  uploadHint: "Images: JPG, PNG, WebP or AVIF up to 10 MB. Videos: MP4 or WebM up to 50 MB.",
+  uploadAvatarHint: "Image: JPG, PNG, WebP or AVIF up to 10 MB.",
+  saveErrorFileTooLarge:
+    "this file is too large. Images can be up to 10 MB and videos up to 50 MB. Choose a smaller file.",
+  saveErrorMediaMismatch:
+    "this file content does not match its type. Export it again as JPG, PNG, WebP, AVIF, MP4 or WebM, then upload the new file.",
+  saveErrorMediaEmpty: "this file is empty. Choose a file that contains an image or video.",
   saveFieldName: "Name",
   saveFieldDescription: "Description",
   saveFieldMaxOccupancy: "Maximum occupancy",

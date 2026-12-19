@@ -1384,6 +1384,27 @@ export interface ApiUploadedObject {
   signedUrl: string;
 }
 
+export const UPLOAD_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
+export const UPLOAD_VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
+export const UPLOAD_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const UPLOAD_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Distinct client-side upload refusal, mirroring the backend codes, so an
+ * empty, unsupported or oversized file is explained before any request.
+ * Returns the stable error code, or null when the file may be uploaded.
+ */
+export function uploadValidationCode(file: Pick<File, "type" | "size">): string | null {
+  const isImage = (UPLOAD_IMAGE_TYPES as readonly string[]).includes(file.type);
+  const isVideo = (UPLOAD_VIDEO_TYPES as readonly string[]).includes(file.type);
+  if (!isImage && !isVideo) return "unsupported_media_type";
+  if (file.size === 0) return "empty_file";
+  if (file.size > (isVideo ? UPLOAD_MAX_VIDEO_BYTES : UPLOAD_MAX_IMAGE_BYTES)) {
+    return "file_too_large";
+  }
+  return null;
+}
+
 /**
  * Upload one image/video. The backend validates magic bytes against the
  * declared type and caps size; the returned storage:// reference is what
@@ -1391,6 +1412,14 @@ export interface ApiUploadedObject {
  * it to a fresh signed URL per response).
  */
 export async function apiUploadStorageObject(file: File): Promise<ApiUploadedObject> {
+  const invalid = uploadValidationCode(file);
+  if (invalid) {
+    throw new ApiError(
+      invalid === "file_too_large" ? 413 : invalid === "empty_file" ? 400 : 415,
+      invalid,
+      invalid,
+    );
+  }
   const response = await apiFetch(
     `/admin/storage/objects?filename=${encodeURIComponent(file.name)}`,
     {

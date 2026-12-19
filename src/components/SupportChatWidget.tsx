@@ -153,7 +153,7 @@ export function SupportChatWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 end-4 z-[60] flex flex-col items-end gap-3">
+    <div className="support-floating fixed end-4 z-[60] flex flex-col items-end gap-3">
       {open && (
         <section
           role="dialog"

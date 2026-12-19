@@ -464,7 +464,7 @@ function UsersPage() {
       toast.success(dc("passwordResetDone"));
       await refresh();
     } catch (error) {
-      showSaveErrorToast(error, lang, { context: "users" });
+      showSaveErrorToast(error, lang, { context: "users-avatar", fieldPath: "file" });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -1273,9 +1273,13 @@ function UsersPage() {
               <span className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2">
                 <Upload size={16} /> {dc("upload")}
               </span>
+              <span id="avatar-file-hint" className="mt-1 block text-xs text-muted-foreground">
+                {dc("uploadAvatarHint")}
+              </span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/avif"
+                aria-describedby="avatar-file-hint"
                 className="sr-only"
                 disabled={busy}
                 onChange={(e) => void uploadAvatar(e.target.files?.[0])}
