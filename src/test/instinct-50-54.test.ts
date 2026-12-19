@@ -62,7 +62,12 @@ describe("Instinct 50-54 strict re-audit", () => {
     const ui = read("src/components/admin/AdminUI.tsx");
     expect(ui).toContain("counterId");
     expect(ui).not.toContain('text-muted-foreground" aria-hidden>');
-    const merged = mergeTranslations<Record<string, string>>({ ar: "غرفة" }, { en: "x".repeat(90) }, ["en"], 60);
+    const merged = mergeTranslations<Record<string, string>>(
+      { ar: "غرفة" },
+      { en: "x".repeat(90) },
+      ["en"],
+      60,
+    );
     expect(merged["en"]).toHaveLength(60);
   });
 
