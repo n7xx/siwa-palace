@@ -24,7 +24,9 @@ describe("instinct batch 5 admin rooms/rates", () => {
   it("#10 caps the nightly rate at 100,000 USD on server and client, with a 10x-average confirm", () => {
     expect(crud()).toContain("MAX_NIGHTLY_RATE_MINOR = 100_000 * 100");
     expect(crud()).toContain("max(MAX_NIGHTLY_RATE_MINOR)");
-    expect(crud()).not.toContain("nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000)");
+    expect(crud()).not.toContain(
+      "nightlyRateMinor: z.number().int().min(0).max(1_000_000_000_000)",
+    );
     expect(rates()).toContain("MAX_NIGHTLY_USD = 100_000");
     expect(rates()).toContain("averageRateMinor * 10");
     expect(rates()).toContain('dc("rateTooHighConfirm")');
@@ -76,7 +78,7 @@ describe("instinct batch 5 admin rooms/rates", () => {
 
   it("#37 deactivating asks first with impact and offers undo", () => {
     expect(rates()).toContain("pendingDeactivate");
-    expect(rates()).toContain('deactivateRatePlanLastConfirm');
+    expect(rates()).toContain("deactivateRatePlanLastConfirm");
     expect(rates()).toContain('label: dc("undo")');
   });
 
