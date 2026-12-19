@@ -22,6 +22,8 @@ export const opsData = {
   payUnpaid: "Nothing yet",
   payDeposit: "Deposit paid",
   payFull: "Paid in full",
+  externalConfirmBlocked:
+    "External booking: confirmation opens only when the balance is zero. Still due: {amount}.",
   payCustom: "Custom amount",
   amountReceived: "Amount received (USD)",
   paymentMethod: "Payment method",

@@ -995,6 +995,8 @@ export const opsData = {
   payUnpaid: "Noch nichts",
   payDeposit: "Anzahlung bezahlt",
   payFull: "Vollständig bezahlt",
+  externalConfirmBlocked:
+    "Externe Buchung: Bestätigung ist erst bei null Restbetrag möglich. Noch offen: {amount}.",
   payCustom: "Eigener Betrag",
   amountReceived: "Erhaltener Betrag (USD)",
   paymentMethod: "Zahlungsart",

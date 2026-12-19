@@ -8,10 +8,10 @@ import { useI18n } from "@/lib/i18n";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { apiAuditLogs, apiExportAuditLogs } from "@/lib/api/contracts";
 import {
-  auditChanges,
+  auditDetailLines,
   emptyAuditFilters,
-  formatAuditValue,
-  redactAudit,
+  plainAuditAction,
+  plainAuditEntity,
   type AuditLogFilters,
 } from "@/lib/audit-logs";
 
@@ -73,7 +73,13 @@ function AuditPage() {
         <option value="">{dc("auditAll")}</option>
         {values.map((v) => (
           <option key={v} value={v}>
-            {key === "action" ? activityLabel(dc, v) : v}
+            {key === "action"
+              ? lang === "ar" || lang === "en"
+                ? plainAuditAction(v, lang)
+                : activityLabel(dc, v)
+              : key === "entity"
+                ? plainAuditEntity(v, lang)
+                : v}
           </option>
         ))}
       </select>
@@ -137,80 +143,91 @@ function AuditPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             {formatNumber(lang, q.data.total)} {dc("auditResults")}
           </p>
-          <div className="mt-3 overflow-x-auto rounded-md border border-border bg-card">
-            <table className="w-full min-w-[900px] text-start text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="p-3 text-start">{dc("auditWhen")}</th>
-                  <th className="p-3 text-start">{dc("auditActor")}</th>
-                  <th className="p-3 text-start">{dc("auditAction")}</th>
-                  <th className="p-3 text-start">{dc("auditEntity")}</th>
-                  <th className="p-3 text-start">{dc("auditChange")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {q.data.items.map((row) => {
-                  const changes = auditChanges(row.detail);
-                  return (
-                    <tr key={row.id} className="border-b border-border align-top last:border-0">
-                      <td className="whitespace-nowrap p-3">
-                        {formatDateTime(lang, row.createdAt, { timeZone: "Africa/Cairo" })}
-                        <div className="text-xs text-muted-foreground">#{row.id}</div>
-                      </td>
-                      <td className="p-3">
-                        <div>{row.actorName || row.actorEmail || row.actorId || "—"}</div>
-                        {row.actorEmail && (
-                          <div className="text-xs text-muted-foreground" dir="ltr">
+          <div className="mt-3 grid gap-3">
+            {q.data.items.map((row) => {
+              const lines = auditDetailLines(row.detail, lang);
+              const actor =
+                row.actorName ||
+                row.actorEmail ||
+                (row.actorId === "maintenance-worker"
+                  ? lang === "ar"
+                    ? "النظام"
+                    : "System"
+                  : row.actorId
+                    ? lang === "ar"
+                      ? "مستخدم مسجل"
+                      : "Signed-in user"
+                    : lang === "ar"
+                      ? "النظام"
+                      : "System");
+              return (
+                <article
+                  key={row.id}
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h2 className="text-base font-semibold leading-7">
+                      {lang === "ar" || lang === "en"
+                        ? plainAuditAction(row.action, lang)
+                        : activityLabel(dc, row.action)}
+                    </h2>
+                    <time className="text-sm tabular-nums text-muted-foreground">
+                      {formatDateTime(lang, row.createdAt, { timeZone: "Africa/Cairo" })}
+                    </time>
+                  </div>
+                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+                    <div className="rounded-xl bg-muted/40 p-3">
+                      <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {dc("auditActor")}
+                      </dt>
+                      <dd className="mt-1 font-medium">
+                        <bdi>{actor}</bdi>
+                        {row.actorEmail && row.actorName && (
+                          <span
+                            className="block text-xs font-normal text-muted-foreground"
+                            dir="ltr"
+                          >
                             {row.actorEmail}
-                          </div>
+                          </span>
                         )}
-                      </td>
-                      <td className="p-3">
-                        {activityLabel(dc, row.action)}
-                        <div className="text-xs text-muted-foreground" dir="ltr">
-                          {row.action}
-                        </div>
-                      </td>
-                      <td className="p-3">
-                        {row.entity}
-                        <div className="max-w-48 break-all text-xs text-muted-foreground" dir="ltr">
-                          {row.subjectId || "—"}
-                        </div>
-                      </td>
-                      <td className="p-3">
-                        {changes.length ? (
-                          changes.map((c, i) => (
-                            <div key={i} className="mb-2">
-                              <strong>{c.field}</strong>
-                              <div className="grid gap-1 text-xs sm:grid-cols-2">
-                                <span className="rounded bg-muted p-2">
-                                  <b>{dc("auditBefore")}:</b> {formatAuditValue(c.before)}
-                                </span>
-                                <span className="rounded bg-muted p-2">
-                                  <b>{dc("auditAfter")}:</b> {formatAuditValue(c.after)}
-                                </span>
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <details>
-                            <summary className="cursor-pointer">{dc("auditDetails")}</summary>
-                            <pre
-                              className="mt-2 max-w-md whitespace-pre-wrap break-all text-xs"
-                              dir="ltr"
-                            >
-                              {JSON.stringify(redactAudit(row.detail), null, 2)}
-                            </pre>
-                          </details>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-muted/40 p-3">
+                      <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {dc("auditEntity")}
+                      </dt>
+                      <dd className="mt-1 font-medium">{plainAuditEntity(row.entity, lang)}</dd>
+                    </div>
+                    <div className="rounded-xl bg-muted/40 p-3">
+                      <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {dc("auditSubject")}
+                      </dt>
+                      <dd className="mt-1 break-all font-medium" dir="ltr">
+                        {row.subjectId || "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {dc("auditDetails")}
+                  </h3>
+                  <dl className="mt-2 grid gap-x-6 gap-y-2 text-sm leading-6 sm:grid-cols-2">
+                    {lines.map((line, index) => (
+                      <div
+                        key={`${line.label}-${index}`}
+                        className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border/60 pb-2"
+                      >
+                        <dt className="text-muted-foreground">{line.label}</dt>
+                        <dd className="max-w-full break-words text-end font-medium">
+                          <bdi>{line.value}</bdi>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </article>
+              );
+            })}
             {q.data.items.length === 0 && (
-              <p className="p-6 text-center text-sm text-muted-foreground">
+              <p className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
                 {dc("auditNoResults")}
               </p>
             )}

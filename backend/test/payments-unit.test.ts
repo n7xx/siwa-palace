@@ -72,6 +72,12 @@ test("confirmation due: pay_at_property free, deposit/full gated, legacy fallbac
     confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }, { payment: "deposit" }),
     null,
   );
+  // External OTA stays need a zero balance whatever the snapshot says;
+  // other offline channels keep the deposit workflow.
+  assert.equal(confirmationDueMinor(price, { payment: "pay_at_property" }, "booking_com"), 200000);
+  assert.equal(confirmationDueMinor(price, { payment: "deposit" }, "expedia"), 200000);
+  assert.equal(confirmationDueMinor(price, { payment: "deposit" }, "whatsapp"), 50000);
+  assert.equal(confirmationDueMinor({ totalMinor: 0 }, {}, "booking_com"), null);
   assert.equal(reservationTotalMinor({ totalMinor: "200000" }), 200000);
   assert.equal(reservationTotalMinor({}), null);
   assert.equal(reservationTotalMinor(null), null);

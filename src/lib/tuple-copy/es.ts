@@ -982,6 +982,8 @@ export const opsData = {
   payUnpaid: "Nada todavía",
   payDeposit: "Depósito pagado",
   payFull: "Pagado por completo",
+  externalConfirmBlocked:
+    "Reserva externa: la confirmación solo se abre con saldo cero. Pendiente: {amount}.",
   payCustom: "Importe personalizado",
   amountReceived: "Importe recibido (USD)",
   paymentMethod: "Método de pago",

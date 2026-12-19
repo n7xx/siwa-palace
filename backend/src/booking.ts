@@ -1550,6 +1550,17 @@ export async function createReservation(
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
     }
+    // External OTA stays (Booking.com / Expedia) cannot be created already
+    // confirmed while money is still outstanding: the balance must be zero.
+    // A deposit or unpaid OTA entry stays pending until it is settled.
+    if (
+      input.source === "staff" &&
+      input.status === "confirmed" &&
+      (sourceChannel === "booking_com" || sourceChannel === "expedia") &&
+      (input.initialPayment?.amountMinor ?? 0) < price.totalMinor
+    ) {
+      fail(409, "payment_required_before_confirmation");
+    }
     if (input.source === "staff" && input.paymentChoice === "deposit") {
       const configuredDeposit = price.depositMinor;
       const depositMinor =
