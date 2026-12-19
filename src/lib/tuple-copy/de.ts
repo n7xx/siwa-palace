@@ -71,6 +71,7 @@ export const interfaceData = {
   "Server resting note":
     "Bitte versuchen Sie es gleich erneut oder kehren Sie zur Startseite zurück.",
   "Explore rooms": "Zimmer ansehen",
+  "Opening your account": "Ihr Konto wird geöffnet…",
   "Missing translation": "Übersetzung nicht verfügbar",
   "Wi-Fi": "WLAN",
   Fan: "Ventilator",

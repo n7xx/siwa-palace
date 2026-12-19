@@ -2,7 +2,7 @@ import "./lib/error-capture";
 
 import { handleApiProxy, isApiProxyRequest } from "./lib/api/proxy.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import { normalizeRawNotFoundResponse, renderErrorPage } from "./lib/error-page";
 import { compressHtmlResponse } from "./lib/html-compression.server";
 import {
   applySecurityHeaders,
@@ -87,10 +87,13 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return compressHtmlResponse(
+      // Direct entry to /auth and /account is served by the router; an
+      // unknown path must still show the styled 404, never raw text.
+      const normalized = await normalizeRawNotFoundResponse(
+        await normalizeCatastrophicSsrResponse(response),
         request,
-        applySecurityHeaders(await normalizeCatastrophicSsrResponse(response), request),
       );
+      return compressHtmlResponse(request, applySecurityHeaders(normalized, request));
     } catch (error) {
       console.error(error);
       return applySecurityHeaders(
