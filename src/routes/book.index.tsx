@@ -497,7 +497,7 @@ function BookPage() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
                     {bc("bk.results.maxPrice")} ({currency})
                     <input
                       type="number"
@@ -507,7 +507,7 @@ function BookPage() {
                       placeholder={currency}
                       value={maxPrice || ""}
                       onChange={(e) => setMaxPrice(Number(e.target.value))}
-                      className={field + " !mt-0 w-48 min-w-40"}
+                      className={field + " !mt-0 w-full min-w-40 sm:w-48"}
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">

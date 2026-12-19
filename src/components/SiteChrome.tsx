@@ -400,7 +400,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
   const footerLink =
     "inline-flex min-h-11 items-center gap-2 text-sm text-footer-muted transition-colors hover:text-footer-accent focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent";
   return (
-    <footer className="bg-footer text-footer-foreground [&_select>option]:bg-footer [&_select>option]:text-footer-foreground">
+    <footer className="support-safe-footer bg-footer text-footer-foreground [&_select>option]:bg-footer [&_select>option]:text-footer-foreground">
       {showBookingCta && (
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="flex flex-col justify-between gap-6 border-b border-footer-border py-10 md:flex-row md:items-center md:py-12">
