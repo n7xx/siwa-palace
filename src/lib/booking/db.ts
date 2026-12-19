@@ -77,6 +77,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         throw new Error("independent_api_disabled");
       }
       const next = await fetchApiBookingData(staff, admin);
+      // Keep the synchronous snapshot current too: an action chained
+      // immediately after refresh (for example toast Undo) must diff
+      // against the refreshed server rows, not the pre-refresh render.
+      latest.current = next;
       setData(next);
       setLoaded(true);
       setError(null);
@@ -130,6 +134,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
         );
         return { ok: false, reason: error.code, error };
       }
+      latest.current = next;
       setData(next);
       try {
         if (!independentApiEnabled()) {
