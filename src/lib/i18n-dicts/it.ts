@@ -126,6 +126,8 @@ export const dict: Record<string, string> = {
   "admin.content": "Contenuti",
   "admin.gallery": "Galleria",
   "admin.settings": "Impostazioni",
+  "admin.unsavedChanges": "Modifiche non salvate",
+  "admin.taxAndTimes": "Tassa e orari di check-in",
   "admin.integrations": "Integrazioni",
   "admin.backToSite": "Torna al sito",
   "admin.metric.totalRooms": "Camere configurate",
