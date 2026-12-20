@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiOpsStatus } from "@/lib/api/contracts";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({
@@ -116,7 +117,25 @@ function AdminIntegrations() {
   ];
   return (
     <div className="max-w-3xl">
-      <h1 className="font-display text-3xl font-semibold">{t("admin.integrations")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{t("admin.integrations")}</h1>
+        <AdminExportButtons
+          section="integrations"
+          title={t("admin.integrations")}
+          filename="siwa-palace-integrations"
+          dateRange={false}
+          sheets={() => [
+            {
+              name: t("admin.integrations"),
+              columns:
+                lang === "ar"
+                  ? ["الخدمة", "الحالة", "متصلة", "ملاحظة"]
+                  : ["Service", "Status", "Connected", "Note"],
+              rows: live.map((item) => [item.name, item.status, item.ok, item.note]),
+            },
+          ]}
+        />
+      </div>
       <ul className="mt-6 divide-y divide-border rounded-md border border-border bg-card">
         {live.map((i) => (
           <li key={i.name} className="p-5">

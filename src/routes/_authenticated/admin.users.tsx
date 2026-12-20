@@ -53,6 +53,8 @@ import {
   type ReauthAction,
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { inExportRange } from "@/lib/admin-export";
 import { apiJson } from "@/lib/api/client";
 import {
   deleteConfirmationIdentifiers,
@@ -1462,9 +1464,92 @@ function UsersPage() {
 
   return (
     <div className="max-w-6xl">
-      <h1 className="font-display text-3xl font-semibold">
-        {dc(role.isAdmin ? "users" : "teamProfiles")}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">
+          {dc(role.isAdmin ? "users" : "teamProfiles")}
+        </h1>
+        <AdminExportButtons
+          section="users"
+          title={dc(role.isAdmin ? "users" : "teamProfiles")}
+          filename="siwa-palace-users"
+          sheets={(range) => [
+            {
+              name: dc("teamProfiles"),
+              columns:
+                lang === "ar"
+                  ? [
+                      "الاسم",
+                      "الإيميل",
+                      "اسم المستخدم",
+                      "الأدوار",
+                      "الحالة",
+                      "الموبايل",
+                      "الدولة",
+                      "المسمى",
+                      "القسم",
+                      "تاريخ الإنشاء",
+                    ]
+                  : [
+                      "Name",
+                      "Email",
+                      "Username",
+                      "Roles",
+                      "Status",
+                      "Phone",
+                      "Country",
+                      "Job title",
+                      "Department",
+                      "Created",
+                    ],
+              rows: team
+                .filter((u) => inExportRange(u.createdAt, range))
+                .map((u) => [
+                  u.fullName || u.name,
+                  u.email,
+                  u.username ?? "",
+                  u.roles.join(", "),
+                  u.accountStatus,
+                  u.phone,
+                  u.country,
+                  u.jobTitle,
+                  u.department,
+                  u.createdAt,
+                ]),
+            },
+            ...(role.isAdmin
+              ? [
+                  {
+                    name: lang === "ar" ? "الضيوف" : "Guests",
+                    columns:
+                      lang === "ar"
+                        ? ["الاسم", "الإيميل", "الموبايل", "الدولة", "الحالة", "تاريخ الإنشاء"]
+                        : ["Name", "Email", "Phone", "Country", "Status", "Created"],
+                    rows: guests
+                      .filter((u) => inExportRange(u.created_at, range))
+                      .map((u) => [
+                        u.full_name || u.name,
+                        u.email,
+                        u.phone,
+                        u.country,
+                        u.accountStatus,
+                        u.created_at,
+                      ]),
+                  },
+                  {
+                    name: lang === "ar" ? "الدعوات المعلقة" : "Pending invitations",
+                    columns:
+                      lang === "ar"
+                        ? ["الإيميل", "الدور", "تاريخ الإنشاء"]
+                        : ["Email", "Role", "Created"],
+                    rows: pending
+                      .filter((i) => inExportRange(i.created_at, range))
+                      .map((i) => [i.email, i.role, i.created_at]),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}

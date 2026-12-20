@@ -31,6 +31,8 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 import { validateRatePriceInput, validateSeasonalDates } from "@/lib/rate-price-validation";
 import { ratePlanWithUndoneState, resolveRatePlanForUndo } from "@/lib/rate-plan-undo";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { ratesSheets } from "@/lib/admin-export-sheets";
 
 export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({
@@ -250,29 +252,38 @@ function RatesPage() {
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{bc("adm.rates.title")}</h1>
-        <Button
-          variant="ghost"
-          className={btnPrimary}
-          disabled={data.categories.length === 0}
-          onClick={() =>
-            setEdit({
-              id: makeId("rate"),
-              categoryId: data.categories[0]?.id ?? "",
-              name: emptyL(),
-              nightlyRateMinor: 0,
-              cancellation: "flexible",
-              payment: "pay_at_property",
-              depositPercent: 0,
-              active: true,
-              isTest: false,
-              minNights: 1,
-              maxNights: 60,
-              seasonalRates: [],
-            })
-          }
-        >
-          {bc("adm.rates.add")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            section="rates"
+            title={bc("adm.rates.title")}
+            filename="siwa-palace-rates-policies"
+            dateRange={false}
+            sheets={() => ratesSheets(data, lang)}
+          />
+          <Button
+            variant="ghost"
+            className={btnPrimary}
+            disabled={data.categories.length === 0}
+            onClick={() =>
+              setEdit({
+                id: makeId("rate"),
+                categoryId: data.categories[0]?.id ?? "",
+                name: emptyL(),
+                nightlyRateMinor: 0,
+                cancellation: "flexible",
+                payment: "pay_at_property",
+                depositPercent: 0,
+                active: true,
+                isTest: false,
+                minNights: 1,
+                maxNights: 60,
+                seasonalRates: [],
+              })
+            }
+          >
+            {bc("adm.rates.add")}
+          </Button>
+        </div>
       </div>
 
       <section className="admin-card p-4 sm:p-5" aria-labelledby="room-deposit-title">

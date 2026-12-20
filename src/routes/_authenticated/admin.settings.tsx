@@ -19,6 +19,7 @@ import {
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { TriangleAlert } from "lucide-react";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -154,7 +155,33 @@ function AdminSettings() {
         save();
       }}
     >
-      <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
+        <AdminExportButtons
+          section="settings"
+          title={t("admin.settings")}
+          filename="siwa-palace-settings"
+          dateRange={false}
+          sheets={() => [
+            {
+              name: t("admin.settings"),
+              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
+              rows: Object.entries(data.settings).map(([key, value]) => [
+                key,
+                typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
+              ]),
+            },
+            {
+              name: lang === "ar" ? "سياسات الحجز" : "Booking policies",
+              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
+              rows: Object.entries(bookingData.settings).map(([key, value]) => [
+                key,
+                String(value ?? ""),
+              ]),
+            },
+          ]}
+        />
+      </div>
 
       <section className="admin-card p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2">

@@ -14,6 +14,7 @@ import {
   plainAuditEntity,
   type AuditLogFilters,
 } from "@/lib/audit-logs";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 
 export const Route = createFileRoute("/_authenticated/admin/audit")({ component: AuditPage });
 const PAGE = 50;
@@ -95,10 +96,72 @@ function AuditPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{dc("auditLogsHint")}</p>
         </div>
-        <button className={btnPrimary} disabled={exporting} onClick={() => void download()}>
-          <Download size={16} />
-          {dc("auditExport")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            section="audit"
+            title={dc("auditLogs")}
+            filename="siwa-palace-audit-logs"
+            sheets={async (range) => {
+              const exportFilters = {
+                ...filters,
+                from: range.from || filters.from,
+                to: range.to || filters.to,
+              };
+              const rows = [];
+              for (let pageOffset = 0; pageOffset < 5000; pageOffset += 100) {
+                const page = await apiAuditLogs(exportFilters, 100, pageOffset);
+                rows.push(...page.items);
+                if (rows.length >= page.total || page.items.length < 100) break;
+              }
+              return [
+                {
+                  name: dc("auditLogs"),
+                  columns:
+                    lang === "ar"
+                      ? [
+                          "التاريخ والوقت",
+                          "المنفذ",
+                          "الإيميل",
+                          "الإجراء",
+                          "الكيان",
+                          "المعرف",
+                          "التفاصيل",
+                        ]
+                      : [
+                          "Date and time",
+                          "Actor",
+                          "Email",
+                          "Action",
+                          "Entity",
+                          "Subject",
+                          "Details",
+                        ],
+                  rows: rows.map((row) => [
+                    formatDateTime(lang, row.createdAt, {
+                      dateStyle: "full",
+                      timeStyle: "medium",
+                      timeZone: "Africa/Cairo",
+                    }),
+                    row.actorName || row.actorEmail || row.actorId || "",
+                    row.actorEmail || "",
+                    lang === "ar" || lang === "en"
+                      ? plainAuditAction(row.action, lang)
+                      : activityLabel(dc, row.action),
+                    plainAuditEntity(row.entity, lang),
+                    row.subjectId || "",
+                    auditDetailLines(row.detail, lang)
+                      .map((line) => `${line.label}: ${line.value}`)
+                      .join("; "),
+                  ]),
+                },
+              ];
+            }}
+          />
+          <button className={btnPrimary} disabled={exporting} onClick={() => void download()}>
+            <Download size={16} />
+            CSV
+          </button>
+        </div>
       </div>
       {q.data && (
         <p className="mt-4 rounded-md border border-border bg-card p-4 text-sm">

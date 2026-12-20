@@ -2297,6 +2297,24 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     return { items: rows.rows, limit, offset };
   });
 
+  app.post("/api/admin/exports/audit", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const parsed = z
+      .object({
+        section: z.string().trim().min(1).max(80),
+        format: z.enum(["xlsx", "pdf"]),
+        rows: z.number().int().min(0).max(1_000_000),
+        from: realDate.nullable().optional(),
+        to: realDate.nullable().optional(),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_body", parsed.error);
+    await audit(ctx.pool, identity.userId, "dashboard.exported", null, parsed.data);
+    return { ok: true };
+  });
+
   app.get("/api/admin/audit-events", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

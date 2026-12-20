@@ -113,6 +113,7 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/users",
   "POST /api/admin/users",
   "GET /api/admin/team-profiles",
+  "POST /api/admin/exports/audit",
   "GET /api/admin/audit-events",
   "GET /api/admin/events",
   "GET /api/admin/payments",

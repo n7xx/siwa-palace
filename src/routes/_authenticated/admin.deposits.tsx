@@ -24,6 +24,8 @@ import { pickAdminName, useI18n } from "@/lib/i18n";
 import { formatNumber } from "@/lib/locales";
 import { showSaveErrorToast } from "@/lib/save-errors";
 import { useStaffRole } from "@/lib/backend/roles";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { reservationSheet } from "@/lib/admin-export-sheets";
 
 export const Route = createFileRoute("/_authenticated/admin/deposits")({
   head: () => ({
@@ -98,7 +100,26 @@ function DepositsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
-      <PageHeader title={bc("adm.dep.title")} description={bc("adm.dep.description")} />
+      <PageHeader
+        title={bc("adm.dep.title")}
+        description={bc("adm.dep.description")}
+        actions={
+          <AdminExportButtons
+            section="deposits"
+            title={bc("adm.dep.title")}
+            filename="siwa-palace-deposits"
+            sheets={(range) => [
+              reservationSheet(
+                data,
+                rows.map((row) => row.reservation),
+                lang,
+                range,
+                bc("adm.dep.title"),
+              ),
+            ]}
+          />
+        }
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label={bc("adm.dep.guests")}

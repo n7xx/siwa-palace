@@ -51,7 +51,7 @@ const ROUTES: Record<string, string> = {
   room_categories: "/admin/inventory",
   physical_rooms: "/admin/inventory",
   rate_plans: "/admin/rates",
-  inventory_blocks: "/admin/inventory",
+  inventory_blocks: "/admin/closures",
   gallery_items: "/admin/gallery",
   gallery_categories: "/admin/gallery",
   site_content: "/admin/settings",

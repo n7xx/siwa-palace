@@ -20,7 +20,7 @@ import { formatDate } from "@/lib/currency";
 import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
@@ -47,6 +47,8 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { inExportRange } from "@/lib/admin-export";
 import {
   AvailabilityCalendar,
   SelectAllToggle,
@@ -82,7 +84,12 @@ export const Route = createFileRoute("/_authenticated/admin/inventory")({
   component: InventoryPage,
 });
 
-function InventoryPage() {
+export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "closures" } = {}) {
+  const closuresMode = mode === "closures";
+  useEffect(() => {
+    if (!closuresMode && window.location.hash === "#room-closures")
+      window.location.replace("/admin/closures");
+  }, [closuresMode]);
   const ui = useInterfaceCopy();
   const bc = useBc();
   const l = useListingCopy();
@@ -387,498 +394,600 @@ function InventoryPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={bc("adm.inv.title")}
-        description={dc("liveHint")}
+        title={closuresMode ? dc("roomClosures") : bc("adm.inv.title")}
+        description={closuresMode ? dc("roomClosuresHint") : dc("liveHint")}
         actions={
-          canWrite ? (
-            <Button size="sm" onClick={openNewBlock}>
-              <CalendarOff />
-              {dc("closeRooms")}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={dc("roomTypes")}
-          value={`${data.categories.filter((c) => c.active).length} / ${data.categories.length}`}
-          hint={bc("adm.inv.active")}
-          icon={Layers}
-          tone="neutral"
-        />
-        <StatCard label={dc("inService")} value={inService} icon={BedDouble} />
-        <StatCard
-          label={dc("outOfService")}
-          value={outOfService}
-          icon={Wrench}
-          tone={outOfService ? "danger" : "neutral"}
-        />
-        <StatCard
-          label={dc("closedNow")}
-          value={closedToday}
-          icon={CalendarOff}
-          tone={closedToday ? "copper" : "neutral"}
-        />
-      </div>
-
-      <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
-        <Panel
-          title={dc("roomClosures")}
-          icon={CalendarOff}
-          bodyClassName="p-2"
-          action={
-            canWrite ? (
+          <div className="flex flex-wrap gap-2">
+            <AdminExportButtons
+              section={closuresMode ? "closures" : "inventory"}
+              title={closuresMode ? dc("roomClosures") : bc("adm.inv.title")}
+              filename={closuresMode ? "siwa-palace-closures" : "siwa-palace-inventory"}
+              sheets={(range) =>
+                closuresMode
+                  ? [
+                      {
+                        name: dc("roomClosures"),
+                        columns: [
+                          dc("closureScope"),
+                          dc("closedFrom"),
+                          dc("reopenDate"),
+                          lang === "ar" ? "السبب" : "Reason",
+                        ],
+                        rows: sortedBlocks
+                          .filter((b) => inExportRange(b.start, range))
+                          .map((b) => [closureLabel(b), b.start, b.end, b.reason]),
+                      },
+                    ]
+                  : [
+                      {
+                        name: bc("adm.inv.categories"),
+                        columns: [
+                          bc("adm.inv.category"),
+                          lang === "ar" ? "السعة" : "Capacity",
+                          lang === "ar" ? "الغرف" : "Rooms",
+                          bc("adm.inv.active"),
+                          dc("testDataBadge"),
+                        ],
+                        rows: data.categories.map((c) => [
+                          importedText(c.name, lang) || dc("unnamedRoom"),
+                          c.maxOccupancy,
+                          data.rooms.filter((r) => r.categoryId === c.id).length,
+                          c.active,
+                          !!c.isTest,
+                        ]),
+                      },
+                      {
+                        name: bc("adm.inv.rooms"),
+                        columns: [
+                          bc("adm.inv.label"),
+                          bc("adm.inv.category"),
+                          bc("adm.pay.status"),
+                          lang === "ar" ? "ملاحظات" : "Notes",
+                        ],
+                        rows: data.rooms.map((r) => [
+                          r.label,
+                          importedText(
+                            data.categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" },
+                            lang,
+                          ),
+                          r.active
+                            ? o(`rs_${r.status ?? "in_service"}`)
+                            : dc("galleryCategoryInactive"),
+                          r.notes,
+                        ]),
+                      },
+                    ]
+              }
+            />
+            {closuresMode && canWrite ? (
               <Button size="sm" onClick={openNewBlock}>
                 <CalendarOff />
                 {dc("closeRooms")}
               </Button>
-            ) : undefined
-          }
-        >
-          <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">{dc("roomClosuresHint")}</p>
-          {sortedBlocks.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{dc("noBlocks")}</p>
-          ) : (
-            <>
-              {canWrite && (
-                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-                  <SelectAllToggle
-                    checked={sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length}
-                    indeterminate={
-                      selectedBlocks.size > 0 && selectedBlocks.size < sortedBlocks.length
-                    }
-                    selectLabel={dc("closureSelectAll")}
-                    clearLabel={dc("closureClearSelection")}
-                    onToggle={() =>
-                      setSelectedBlocks(
-                        selectedBlocks.size === sortedBlocks.length
-                          ? new Set()
-                          : new Set(sortedBlocks.map((b) => b.id)),
-                      )
-                    }
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!selectedBlocks.size || busy}
-                    onClick={() => setPendingReopenSelected(true)}
-                  >
-                    <DoorOpen size={16} />
-                    {dc("closureReopenSelected")}
+            ) : null}
+          </div>
+        }
+      />
+
+      {!closuresMode && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label={dc("roomTypes")}
+            value={`${data.categories.filter((c) => c.active).length} / ${data.categories.length}`}
+            hint={bc("adm.inv.active")}
+            icon={Layers}
+            tone="neutral"
+          />
+          <StatCard label={dc("inService")} value={inService} icon={BedDouble} />
+          <StatCard
+            label={dc("outOfService")}
+            value={outOfService}
+            icon={Wrench}
+            tone={outOfService ? "danger" : "neutral"}
+          />
+          <StatCard
+            label={dc("closedNow")}
+            value={closedToday}
+            icon={CalendarOff}
+            tone={closedToday ? "copper" : "neutral"}
+          />
+        </div>
+      )}
+
+      {closuresMode && (
+        <>
+          <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
+            <Panel
+              title={dc("roomClosures")}
+              icon={CalendarOff}
+              bodyClassName="p-2"
+              action={
+                canWrite ? (
+                  <Button size="sm" onClick={openNewBlock}>
+                    <CalendarOff />
+                    {dc("closeRooms")}
                   </Button>
-                </div>
-              )}
-              <ul>
-                {sortedBlocks.map((b) => {
-                  const r = data.rooms.find((x) => x.id === b.roomId);
-                  const phase =
-                    b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
-                  return (
-                    <li
-                      key={b.id}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
-                    >
-                      {canWrite && (
-                        <input
-                          type="checkbox"
-                          className="size-5 shrink-0 accent-current"
-                          aria-label={`${dc("closureReopenSelected")}: ${closureLabel(b)}`}
-                          checked={selectedBlocks.has(b.id)}
-                          onChange={(e) =>
-                            setSelectedBlocks((prev) => {
-                              const next = new Set(prev);
-                              if (e.target.checked) next.add(b.id);
-                              else next.delete(b.id);
-                              return next;
-                            })
-                          }
-                        />
-                      )}
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                        <CalendarOff size={16} />
+                ) : undefined
+              }
+            >
+              <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">
+                {dc("roomClosuresHint")}
+              </p>
+              {sortedBlocks.length === 0 ? (
+                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  {dc("noBlocks")}
+                </p>
+              ) : (
+                <>
+                  {canWrite && (
+                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <SelectAllToggle
+                        checked={
+                          sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length
+                        }
+                        indeterminate={
+                          selectedBlocks.size > 0 && selectedBlocks.size < sortedBlocks.length
+                        }
+                        selectLabel={dc("closureSelectAll")}
+                        clearLabel={dc("closureClearSelection")}
+                        onToggle={() =>
+                          setSelectedBlocks(
+                            selectedBlocks.size === sortedBlocks.length
+                              ? new Set()
+                              : new Set(sortedBlocks.map((b) => b.id)),
+                          )
+                        }
+                      />
+                      <span className="text-sm text-muted-foreground">
+                        {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">
-                          {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
-                          {fmt(b.end)}
-                        </p>
-                        {b.reason && (
-                          <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
-                        )}
-                      </div>
-                      <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
-                      {canWrite && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                            disabled={busy}
-                            onClick={() => setEditBlock({ ...b })}
-                          >
-                            <Pencil size={16} />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                            disabled={busy}
-                            onClick={() => setPendingDeleteBlock(b)}
-                          >
-                            <DoorOpen size={16} />
-                            {dc("openBlockDays")}
-                          </Button>
-                        </>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </Panel>
-      </section>
-
-      <AvailabilityCalendar canWrite={canWrite} onCloseRooms={closeFromCalendar} />
-
-      <section id="room-categories" className="scroll-mt-24" aria-label={bc("adm.inv.categories")}>
-        <Panel
-          title={bc("adm.inv.categories")}
-          icon={Layers}
-          action={
-            canWrite ? (
-              <Button
-                size="sm"
-                onClick={() =>
-                  setEditCat({
-                    id: makeId("cat"),
-                    name: emptyL(),
-                    description: emptyL(),
-                    maxOccupancy: 2,
-                    beds: "",
-                    amenities: [],
-                    photos: [],
-                    active: true,
-                    isTest: false,
-                  })
-                }
-              >
-                <Plus />
-                {bc("adm.inv.addCategory")}
-              </Button>
-            ) : undefined
-          }
-        >
-          <p className="mb-4 text-sm text-muted-foreground">{dc("roomCategoriesHint")}</p>
-          <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-            {data.categories.map((c) => {
-              const units = data.rooms.filter((r) => r.categoryId === c.id);
-              const realPhoto = c.photos
-                .map((url) => classifyPersistedMedia(url, false))
-                .find((media) => media.url && !media.isPlaceholder);
-              return (
-                <li
-                  key={c.id}
-                  className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}
-                >
-                  <div className="relative">
-                    <img
-                      src={
-                        realPhoto?.url ??
-                        roomReferencePhotos(
-                          c.maxOccupancy === 1
-                            ? "single"
-                            : c.maxOccupancy === 2
-                              ? "double"
-                              : "triple",
-                        )[0]?.url
-                      }
-                      alt={realPhoto ? importedText(c.name, lang) : ""}
-                      className="aspect-[16/8] w-full object-cover"
-                      loading="lazy"
-                    />
-                    {!realPhoto && (
-                      <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">
-                        {ui("Placeholder — awaiting owner photos")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold">
-                          {importedText(c.name, lang) || dc("unnamedRoom")}
-                          {data.categories.some(
-                            (x) =>
-                              x.id !== c.id &&
-                              importedText(x.name, lang) &&
-                              importedText(x.name, lang) === importedText(c.name, lang),
-                          ) ? (
-                            <span className="ms-1.5 text-xs font-normal text-muted-foreground">
-                              <bdi dir="ltr">#{c.id.slice(0, 6)}</bdi>
-                            </span>
-                          ) : null}
-                        </p>
-                        {c.isTest && (
-                          <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
-                            {dc("testDataBadge")}
-                          </span>
-                        )}
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
-                          {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
-                          {dashboardCount(lang, units.length, "units")}
-                        </p>
-                      </div>
-                      {canWrite && (
-                        <div className="flex shrink-0 gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            onClick={() => setEditCat(c)}
-                          >
-                            <Pencil size={16} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            aria-pressed={c.active}
-                            disabled={busy}
-                            onClick={() => void saveCat({ ...c, active: !c.active })}
-                          >
-                            {c.active ? (
-                              <CircleCheck size={16} className="text-primary" />
-                            ) : (
-                              <Circle size={16} />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                            disabled={busy}
-                            onClick={() => tryDeleteCategory(c)}
-                          >
-                            <Trash2 size={16} />
-                            {dc("deleteCategory")}
-                          </Button>
-                        </div>
-                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!selectedBlocks.size || busy}
+                        onClick={() => setPendingReopenSelected(true)}
+                      >
+                        <DoorOpen size={16} />
+                        {dc("closureReopenSelected")}
+                      </Button>
                     </div>
-                    {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
-                      <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
-                        {c.discountPercent}% · {fmt(c.discountStartDate)} → {fmt(c.discountEndDate)}
-                      </p>
-                    )}
-                    <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                      {listedRoom(c.id)
-                        ? `${l(listedRoom(c.id)?.beds === 1 ? "oneBed" : listedRoom(c.id)?.beds === 2 ? "twoBeds" : "threeBeds")} · ${l("roomNote")}`
-                        : [ownerLabel(lang, c.beds), ...c.amenities.map((a) => ownerLabel(lang, a))]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </p>
-                    <div className="mt-auto pt-3">
-                      <BookingVisibilityNote categoryId={c.id} />
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {data.categories.length === 0 && (
-            <EmptyState icon={Layers} title={bc("adm.inv.categories")} />
-          )}
-        </Panel>
-      </section>
-
-      <section id="physical-rooms" className="scroll-mt-24" aria-label={bc("adm.inv.rooms")}>
-        <Panel
-          title={bc("adm.inv.rooms")}
-          icon={DoorOpen}
-          bodyClassName="p-0"
-          action={
-            canWrite ? (
-              <Button
-                size="sm"
-                disabled={data.categories.length === 0}
-                onClick={() =>
-                  setEditRoom({
-                    id: makeId("room"),
-                    categoryId: data.categories[0]?.id ?? "",
-                    label: "",
-                    active: true,
-                    status: "in_service",
-                    notes: "",
-                  })
-                }
-              >
-                <Plus />
-                {bc("adm.inv.addRoom")}
-              </Button>
-            ) : undefined
-          }
-        >
-          <p className="px-5 pt-4 text-sm text-muted-foreground">{dc("physicalRoomsHint")}</p>
-          {data.rooms.length === 0 ? (
-            <EmptyState icon={DoorOpen} title={dc("noRoomsYet")} />
-          ) : (
-            <>
-              <ul className="grid gap-3 p-4 md:hidden">
-                {data.rooms.map((r) => {
-                  const c = data.categories.find((x) => x.id === r.categoryId);
-                  const st = r.status ?? "in_service";
-                  return (
-                    <li key={r.id} className="rounded-xl border border-border bg-background/40 p-4">
-                      <p className="text-xs text-muted-foreground">{bc("adm.inv.label")}</p>
-                      <p className="break-words text-lg font-semibold">
-                        {r.label || dc("unnamedRoom")}
-                      </p>
-                      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <dt className="text-xs text-muted-foreground">
-                            {bc("adm.inv.category")}
-                          </dt>
-                          <dd className="mt-0.5 font-medium">
-                            {c
-                              ? importedText(c.name, lang) || dc("unnamedRoom")
-                              : dc("unnamedRoom")}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-muted-foreground">{bc("adm.pay.status")}</dt>
-                          <dd className="mt-0.5 font-medium">
-                            {r.active ? o(`rs_${st}`) : dc("galleryCategoryInactive")}
-                          </dd>
-                        </div>
-                      </dl>
-                      {canWrite && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <Button variant="outline" size="sm" onClick={() => setEditRoom(r)}>
-                            <Pencil size={16} /> {dc("editRoom")}
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setPendingDeleteRoom(r)}
-                          >
-                            <Trash2 size={16} /> {dc("deleteRoom")}
-                          </Button>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="admin-scroll hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead>
-                    <tr>
-                      <th>{bc("adm.inv.label")}</th>
-                      <th>{bc("adm.inv.category")}</th>
-                      <th>{bc("adm.pay.status")}</th>
-                      <th className="text-end">
-                        <span className="sr-only">{dc("actions")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.rooms.map((r) => {
-                      const c = data.categories.find((x) => x.id === r.categoryId);
-                      const closed = data.blocks.find(
-                        (b) => closureCoversRoom(b, r) && b.start <= today && b.end > today,
-                      );
-                      const st = r.status ?? "in_service";
+                  )}
+                  <ul>
+                    {sortedBlocks.map((b) => {
+                      const r = data.rooms.find((x) => x.id === b.roomId);
+                      const phase =
+                        b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
                       return (
-                        <tr key={r.id} className={r.active ? "" : "opacity-60"}>
-                          <td>
-                            <p className="font-medium">{r.label || dc("unnamedRoom")}</p>
-                            {r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}
-                          </td>
-                          <td>
-                            {c
-                              ? importedText(c.name, lang) || dc("unnamedRoom")
-                              : dc("unnamedRoom")}
-                          </td>
-                          <td>
-                            <div className="flex flex-wrap gap-1.5">
-                              <Badge
-                                tone={
-                                  !r.active ? "neutral" : st === "in_service" ? "primary" : "danger"
-                                }
-                                dot
-                              >
-                                {r.active ? o(`rs_${st}`) : dc("galleryCategoryInactive")}
-                              </Badge>
-                              {closed && (
-                                <Badge tone="copper">
-                                  {dc("closedNow")} → {fmt(closed.end)}
-                                </Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="text-end whitespace-nowrap">
-                            {canWrite && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`${dc("editRoom")}: ${r.label}`}
-                                  title={`${dc("editRoom")}: ${r.label}`}
-                                  onClick={() => setEditRoom(r)}
-                                >
-                                  <Pencil size={16} />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
-                                  aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
-                                  aria-pressed={r.active}
-                                  disabled={busy}
-                                  onClick={() => void saveRoom({ ...r, active: !r.active })}
-                                >
-                                  {r.active ? (
-                                    <CircleCheck size={16} className="text-primary" />
-                                  ) : (
-                                    <Circle size={16} />
-                                  )}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  title={`${dc("deleteRoom")}: ${r.label}`}
-                                  aria-label={`${dc("deleteRoom")}: ${r.label}`}
-                                  disabled={busy}
-                                  onClick={() => setPendingDeleteRoom(r)}
-                                >
-                                  <Trash2 size={16} />
-                                  {dc("deleteRoom")}
-                                </Button>
-                              </>
+                        <li
+                          key={b.id}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+                        >
+                          {canWrite && (
+                            <input
+                              type="checkbox"
+                              className="size-5 shrink-0 accent-current"
+                              aria-label={`${dc("closureReopenSelected")}: ${closureLabel(b)}`}
+                              checked={selectedBlocks.has(b.id)}
+                              onChange={(e) =>
+                                setSelectedBlocks((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(b.id);
+                                  else next.delete(b.id);
+                                  return next;
+                                })
+                              }
+                            />
+                          )}
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
+                            <CalendarOff size={16} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">
+                              {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} ·{" "}
+                              {dc("reopenDate")} {fmt(b.end)}
+                            </p>
+                            {b.reason && (
+                              <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                          <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>
+                            {dc(phase)}
+                          </Badge>
+                          {canWrite && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                                disabled={busy}
+                                onClick={() => setEditBlock({ ...b })}
+                              >
+                                <Pencil size={16} />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                                disabled={busy}
+                                onClick={() => setPendingDeleteBlock(b)}
+                              >
+                                <DoorOpen size={16} />
+                                {dc("openBlockDays")}
+                              </Button>
+                            </>
+                          )}
+                        </li>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </Panel>
-      </section>
+                  </ul>
+                </>
+              )}
+            </Panel>
+          </section>
+
+          <AvailabilityCalendar canWrite={canWrite} onCloseRooms={closeFromCalendar} />
+        </>
+      )}
+
+      {!closuresMode && (
+        <>
+          <section
+            id="room-categories"
+            className="scroll-mt-24"
+            aria-label={bc("adm.inv.categories")}
+          >
+            <Panel
+              title={bc("adm.inv.categories")}
+              icon={Layers}
+              action={
+                canWrite ? (
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      setEditCat({
+                        id: makeId("cat"),
+                        name: emptyL(),
+                        description: emptyL(),
+                        maxOccupancy: 2,
+                        beds: "",
+                        amenities: [],
+                        photos: [],
+                        active: true,
+                        isTest: false,
+                      })
+                    }
+                  >
+                    <Plus />
+                    {bc("adm.inv.addCategory")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              <p className="mb-4 text-sm text-muted-foreground">{dc("roomCategoriesHint")}</p>
+              <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                {data.categories.map((c) => {
+                  const units = data.rooms.filter((r) => r.categoryId === c.id);
+                  const realPhoto = c.photos
+                    .map((url) => classifyPersistedMedia(url, false))
+                    .find((media) => media.url && !media.isPlaceholder);
+                  return (
+                    <li
+                      key={c.id}
+                      className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}
+                    >
+                      <div className="relative">
+                        <img
+                          src={
+                            realPhoto?.url ??
+                            roomReferencePhotos(
+                              c.maxOccupancy === 1
+                                ? "single"
+                                : c.maxOccupancy === 2
+                                  ? "double"
+                                  : "triple",
+                            )[0]?.url
+                          }
+                          alt={realPhoto ? importedText(c.name, lang) : ""}
+                          className="aspect-[16/8] w-full object-cover"
+                          loading="lazy"
+                        />
+                        {!realPhoto && (
+                          <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">
+                            {ui("Placeholder — awaiting owner photos")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">
+                              {importedText(c.name, lang) || dc("unnamedRoom")}
+                              {data.categories.some(
+                                (x) =>
+                                  x.id !== c.id &&
+                                  importedText(x.name, lang) &&
+                                  importedText(x.name, lang) === importedText(c.name, lang),
+                              ) ? (
+                                <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+                                  <bdi dir="ltr">#{c.id.slice(0, 6)}</bdi>
+                                </span>
+                              ) : null}
+                            </p>
+                            {c.isTest && (
+                              <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                                {dc("testDataBadge")}
+                              </span>
+                            )}
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
+                              {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
+                              {dashboardCount(lang, units.length, "units")}
+                            </p>
+                          </div>
+                          {canWrite && (
+                            <div className="flex shrink-0 gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                onClick={() => setEditCat(c)}
+                              >
+                                <Pencil size={16} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                aria-pressed={c.active}
+                                disabled={busy}
+                                onClick={() => void saveCat({ ...c, active: !c.active })}
+                              >
+                                {c.active ? (
+                                  <CircleCheck size={16} className="text-primary" />
+                                ) : (
+                                  <Circle size={16} />
+                                )}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                                disabled={busy}
+                                onClick={() => tryDeleteCategory(c)}
+                              >
+                                <Trash2 size={16} />
+                                {dc("deleteCategory")}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                        {(c.discountPercent ?? 0) > 0 &&
+                          c.discountStartDate &&
+                          c.discountEndDate && (
+                            <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
+                              {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
+                              {fmt(c.discountEndDate)}
+                            </p>
+                          )}
+                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                          {listedRoom(c.id)
+                            ? `${l(listedRoom(c.id)?.beds === 1 ? "oneBed" : listedRoom(c.id)?.beds === 2 ? "twoBeds" : "threeBeds")} · ${l("roomNote")}`
+                            : [
+                                ownerLabel(lang, c.beds),
+                                ...c.amenities.map((a) => ownerLabel(lang, a)),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                        </p>
+                        <div className="mt-auto pt-3">
+                          <BookingVisibilityNote categoryId={c.id} />
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {data.categories.length === 0 && (
+                <EmptyState icon={Layers} title={bc("adm.inv.categories")} />
+              )}
+            </Panel>
+          </section>
+
+          <section id="physical-rooms" className="scroll-mt-24" aria-label={bc("adm.inv.rooms")}>
+            <Panel
+              title={bc("adm.inv.rooms")}
+              icon={DoorOpen}
+              bodyClassName="p-0"
+              action={
+                canWrite ? (
+                  <Button
+                    size="sm"
+                    disabled={data.categories.length === 0}
+                    onClick={() =>
+                      setEditRoom({
+                        id: makeId("room"),
+                        categoryId: data.categories[0]?.id ?? "",
+                        label: "",
+                        active: true,
+                        status: "in_service",
+                        notes: "",
+                      })
+                    }
+                  >
+                    <Plus />
+                    {bc("adm.inv.addRoom")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              <p className="px-5 pt-4 text-sm text-muted-foreground">{dc("physicalRoomsHint")}</p>
+              {data.rooms.length === 0 ? (
+                <EmptyState icon={DoorOpen} title={dc("noRoomsYet")} />
+              ) : (
+                <>
+                  <ul className="grid gap-3 p-4 md:hidden">
+                    {data.rooms.map((r) => {
+                      const c = data.categories.find((x) => x.id === r.categoryId);
+                      const st = r.status ?? "in_service";
+                      return (
+                        <li
+                          key={r.id}
+                          className="rounded-xl border border-border bg-background/40 p-4"
+                        >
+                          <p className="text-xs text-muted-foreground">{bc("adm.inv.label")}</p>
+                          <p className="break-words text-lg font-semibold">
+                            {r.label || dc("unnamedRoom")}
+                          </p>
+                          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                            <div>
+                              <dt className="text-xs text-muted-foreground">
+                                {bc("adm.inv.category")}
+                              </dt>
+                              <dd className="mt-0.5 font-medium">
+                                {c
+                                  ? importedText(c.name, lang) || dc("unnamedRoom")
+                                  : dc("unnamedRoom")}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs text-muted-foreground">
+                                {bc("adm.pay.status")}
+                              </dt>
+                              <dd className="mt-0.5 font-medium">
+                                {r.active ? o(`rs_${st}`) : dc("galleryCategoryInactive")}
+                              </dd>
+                            </div>
+                          </dl>
+                          {canWrite && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              <Button variant="outline" size="sm" onClick={() => setEditRoom(r)}>
+                                <Pencil size={16} /> {dc("editRoom")}
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => setPendingDeleteRoom(r)}
+                              >
+                                <Trash2 size={16} /> {dc("deleteRoom")}
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="admin-scroll hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[640px] text-sm">
+                      <thead>
+                        <tr>
+                          <th>{bc("adm.inv.label")}</th>
+                          <th>{bc("adm.inv.category")}</th>
+                          <th>{bc("adm.pay.status")}</th>
+                          <th className="text-end">
+                            <span className="sr-only">{dc("actions")}</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.rooms.map((r) => {
+                          const c = data.categories.find((x) => x.id === r.categoryId);
+                          const closed = data.blocks.find(
+                            (b) => closureCoversRoom(b, r) && b.start <= today && b.end > today,
+                          );
+                          const st = r.status ?? "in_service";
+                          return (
+                            <tr key={r.id} className={r.active ? "" : "opacity-60"}>
+                              <td>
+                                <p className="font-medium">{r.label || dc("unnamedRoom")}</p>
+                                {r.notes && (
+                                  <p className="text-xs text-muted-foreground">{r.notes}</p>
+                                )}
+                              </td>
+                              <td>
+                                {c
+                                  ? importedText(c.name, lang) || dc("unnamedRoom")
+                                  : dc("unnamedRoom")}
+                              </td>
+                              <td>
+                                <div className="flex flex-wrap gap-1.5">
+                                  <Badge
+                                    tone={
+                                      !r.active
+                                        ? "neutral"
+                                        : st === "in_service"
+                                          ? "primary"
+                                          : "danger"
+                                    }
+                                    dot
+                                  >
+                                    {r.active ? o(`rs_${st}`) : dc("galleryCategoryInactive")}
+                                  </Badge>
+                                  {closed && (
+                                    <Badge tone="copper">
+                                      {dc("closedNow")} → {fmt(closed.end)}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="text-end whitespace-nowrap">
+                                {canWrite && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`${dc("editRoom")}: ${r.label}`}
+                                      title={`${dc("editRoom")}: ${r.label}`}
+                                      onClick={() => setEditRoom(r)}
+                                    >
+                                      <Pencil size={16} />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                                      aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
+                                      aria-pressed={r.active}
+                                      disabled={busy}
+                                      onClick={() => void saveRoom({ ...r, active: !r.active })}
+                                    >
+                                      {r.active ? (
+                                        <CircleCheck size={16} className="text-primary" />
+                                      ) : (
+                                        <Circle size={16} />
+                                      )}
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                      title={`${dc("deleteRoom")}: ${r.label}`}
+                                      aria-label={`${dc("deleteRoom")}: ${r.label}`}
+                                      disabled={busy}
+                                      onClick={() => setPendingDeleteRoom(r)}
+                                    >
+                                      <Trash2 size={16} />
+                                      {dc("deleteRoom")}
+                                    </Button>
+                                  </>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </Panel>
+          </section>
+        </>
+      )}
 
       {editCat && (
         <CategoryModal

@@ -22,6 +22,8 @@ import {
 } from "@/lib/api/contracts";
 import { showSaveErrorToast } from "@/lib/save-errors";
 import { useStaffRole } from "@/lib/backend/roles";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { inExportRange } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/_authenticated/admin/messages")({
   head: () => ({
@@ -110,7 +112,34 @@ function MessagesPage() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="font-display text-3xl font-semibold">{o("messages")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{o("messages")}</h1>
+        <AdminExportButtons
+          section="messages"
+          title={o("messages")}
+          filename="siwa-palace-messages"
+          sheets={(range) => [
+            {
+              name: o("messages"),
+              columns:
+                lang === "ar"
+                  ? ["التاريخ", "الحالة", "الاسم", "الإيميل", "الموبايل", "الموضوع", "الرسالة"]
+                  : ["Date", "Status", "Name", "Email", "Phone", "Subject", "Message"],
+              rows: list
+                .filter((m) => inExportRange(m.created_at, range))
+                .map((m) => [
+                  m.created_at,
+                  m.status,
+                  m.name,
+                  m.email,
+                  m.phone,
+                  m.subject,
+                  m.message,
+                ]),
+            },
+          ]}
+        />
+      </div>
       <div className="mt-4 flex flex-wrap gap-2" role="group">
         {(["new", "read", "archived", ""] as const).map((s) => (
           <Button

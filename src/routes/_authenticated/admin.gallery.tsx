@@ -35,6 +35,7 @@ import {
   btnDanger,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery")({
   head: () => ({
@@ -325,9 +326,49 @@ function AdminGallery() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
-        <Button variant="ghost" className={btnPrimary} onClick={() => openNewItem()}>
-          + {t("admin.newGalleryItem")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            section="gallery"
+            title={t("admin.gallery")}
+            filename="siwa-palace-gallery"
+            dateRange={false}
+            sheets={() => [
+              {
+                name: dc("galleryCategories"),
+                columns:
+                  lang === "ar"
+                    ? ["الفئة", "الرابط", "نشطة", "الترتيب", "عدد العناصر"]
+                    : ["Category", "Slug", "Active", "Order", "Items"],
+                rows: categories.map((c) => [
+                  categoryName(c),
+                  c.slug,
+                  c.active,
+                  c.order,
+                  itemsIn(c.id).length,
+                ]),
+              },
+              {
+                name: t("admin.gallery"),
+                columns:
+                  lang === "ar"
+                    ? ["النوع", "الفئة", "الوصف", "النص البديل", "ظاهر", "الترتيب", "الرابط"]
+                    : ["Type", "Category", "Caption", "Alt", "Visible", "Order", "URL"],
+                rows: items.map((item) => [
+                  item.type,
+                  categoryOf(item) ? categoryName(categoryOf(item)!) : "",
+                  pickAdminName(item.caption, lang),
+                  item.alt,
+                  item.visible,
+                  item.order,
+                  item.url,
+                ]),
+              },
+            ]}
+          />
+          <Button variant="ghost" className={btnPrimary} onClick={() => openNewItem()}>
+            + {t("admin.newGalleryItem")}
+          </Button>
+        </div>
       </div>
 
       <section aria-labelledby="gallery-categories-heading" className="mt-8">

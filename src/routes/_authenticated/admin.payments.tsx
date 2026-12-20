@@ -18,6 +18,8 @@ import { paymentBaseMinor } from "@/lib/booking/payment-currency";
 import { TabLedgerPanel } from "@/components/admin/TabLedgerPanel";
 import { tabLedgerCopy } from "@/lib/tab-ledger-copy";
 import { toCsv } from "@/lib/csv";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { paymentSheet } from "@/lib/admin-export-sheets";
 export const Route = createFileRoute("/_authenticated/admin/payments")({
   head: () => ({
     meta: [
@@ -97,10 +99,18 @@ function PaymentsPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{bc("adm.pay.title")}</h1>
-        <Button variant="outline" onClick={download} disabled={!rows.length}>
-          <Download />
-          {dc("export")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            section="payments"
+            title={bc("adm.pay.title")}
+            filename="siwa-palace-payments"
+            sheets={(range) => [paymentSheet(data, rows, lang, range)]}
+          />
+          <Button variant="outline" onClick={download} disabled={!rows.length}>
+            <Download />
+            CSV
+          </Button>
+        </div>
       </div>
       <div className="mt-6 flex gap-2" role="tablist" aria-label={bc("adm.pay.title")}>
         <Button
