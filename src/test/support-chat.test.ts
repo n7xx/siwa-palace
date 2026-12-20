@@ -291,7 +291,7 @@ describe("professional support chat redesign", () => {
     expect(inbox).toContain("avatarColor");
     expect(inbox).toContain("conversation.unreadCount > 99");
     expect(inbox).toContain("bg-emerald-500");
-    expect(inbox).toContain("lg:grid-cols-[390px_minmax(0,1fr)]");
+    expect(inbox).toContain("xl:grid-cols-[360px_minmax(0,1fr)_300px]");
     expect(supportChatCopy("ar", "searchConversations")).toContain("المحادثات");
   });
 
