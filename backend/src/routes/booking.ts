@@ -108,6 +108,7 @@ const guestFields = {
     .refine((value) => isValidPhone(value), "Enter a valid phone number.")
     .default(""),
   country: z.string().trim().max(80).default(""),
+  nationality: z.string().trim().max(80).default(""),
   arrivalTime: z
     .string()
     .trim()

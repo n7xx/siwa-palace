@@ -86,6 +86,7 @@ export function ManualBookingModal({
     email: "",
     phone: "",
     country: "",
+    nationality: "",
     arrivalTime: "",
     requests: "",
   });
@@ -254,6 +255,7 @@ export function ManualBookingModal({
         // this normalization and remains the authority.
         phone: normalizePhone(f.phone, f.country || "EG") ?? f.phone.trim(),
         country: f.country,
+        nationality: f.nationality,
         arrivalTime: f.arrivalTime,
         requests: f.requests,
       };
@@ -636,6 +638,16 @@ export function ManualBookingModal({
             id="manual-booking-country"
             value={f.country}
             onChange={(country) => set("country", country)}
+          />
+        </div>
+        <div className="text-sm">
+          <label htmlFor="manual-booking-nationality" className="mb-1 block">
+            {lang === "ar" ? "الجنسية" : "Nationality"}
+          </label>
+          <CountryPicker
+            id="manual-booking-nationality"
+            value={f.nationality}
+            onChange={(nationality) => set("nationality", nationality)}
           />
         </div>
         <label className="text-sm">

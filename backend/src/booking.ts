@@ -133,6 +133,7 @@ export interface GuestInput {
   email: string;
   phone: string;
   country: string;
+  nationality?: string;
   arrivalTime: string;
   requests: string;
 }
@@ -2018,11 +2019,11 @@ export async function createReservation(
               guest_country, guest_arrival_time, guest_requests, guest_user_id,
               status, price, rate_plan_snapshot, notes, assigned_to, source,
               source_channel, external_reference, commission_minor,
-              commission_percent, collection_method, payout_due_date,
+              commission_percent, collection_method, payout_due_date, guest_nationality,
               client_request_id, request_fingerprint, payment_due_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-                   $27, $28, $29, $30, $31, $32)
+                   $27, $28, $29, $30, $31, $32, $33)
            RETURNING id, reference`,
           [
             reference,
@@ -2054,6 +2055,7 @@ export async function createReservation(
             input.commissionPercent ?? null,
             input.collectionMethod ?? "property",
             null,
+            input.guest.nationality ?? "",
             input.clientRequestId,
             fingerprint,
             paymentDueAt,
@@ -3167,6 +3169,7 @@ const GUEST_DETAIL_COLUMNS: Record<keyof GuestInput, string> = {
   email: "guest_email",
   phone: "guest_phone",
   country: "guest_country",
+  nationality: "guest_nationality",
   arrivalTime: "guest_arrival_time",
   requests: "guest_requests",
 };
