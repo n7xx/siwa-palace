@@ -106,17 +106,19 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
       faqs: faqs.rows,
       // Stored media is private: visible gallery rows get a fresh
       // short-lived signed URL per response, never a permanent link.
-      gallery: gallery.rows.map((item: Record<string, unknown>) => ({
-        ...item,
-        srcSet: Array.isArray((item.caption as { srcSetRefs?: unknown })?.srcSetRefs)
-          ? (item.caption as { srcSetRefs: { ref: string; width: number }[] }).srcSetRefs
-              .map((v) => `${ctx.storage.resolvePublicUrl(v.ref)} ${v.width}w`)
-              .join(", ")
-          : undefined,
-        url: item.storage_object_id
-          ? ctx.storage.signPath(String(item.storage_object_id))
-          : ctx.storage.resolvePublicUrl(item.url),
-      })),
+      gallery: await Promise.all(
+        gallery.rows.map(async (item: Record<string, unknown>) => ({
+          ...item,
+          srcSet: Array.isArray((item.caption as { srcSetRefs?: unknown })?.srcSetRefs)
+            ? (item.caption as { srcSetRefs: { ref: string; width: number }[] }).srcSetRefs
+                .map((v) => `${ctx.storage.resolvePublicUrl(v.ref)} ${v.width}w`)
+                .join(", ")
+            : undefined,
+          url: item.storage_object_id
+            ? ctx.storage.signPath(String(item.storage_object_id))
+            : (await ctx.storage.resolvePublicUrls([item.url]))[0],
+        })),
+      ),
       galleryCategories: galleryCategories.rows,
       settings: settings.rows[0] ?? null,
     };
@@ -174,15 +176,22 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     // defense in depth for staff-shaped data.
     const publicCategories = categories.rows.filter((category) => !isTestMarkedName(category.name));
     const publicPlans = plans.rows.filter((plan) => !isTestMarkedName(plan.name));
+    const resolvedRoomPhotos = new Map<string, unknown[]>();
+    await Promise.all(
+      physicalRooms.rows.map(async (room: Record<string, unknown>) => {
+        resolvedRoomPhotos.set(
+          String(room.id),
+          Array.isArray(room.photos) ? await ctx.storage.resolvePublicUrls(room.photos) : [],
+        );
+      }),
+    );
     return {
       categories: publicCategories.map((category) => {
         const rooms = physicalRooms.rows
           .filter((room) => room.category_id === category.id)
           .map((room) => ({
             ...room,
-            photos: Array.isArray(room.photos)
-              ? room.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
-              : room.photos,
+            photos: resolvedRoomPhotos.get(String(room.id)) ?? [],
           }));
         const roomPhotos = rooms.flatMap((room) => (Array.isArray(room.photos) ? room.photos : []));
         return {

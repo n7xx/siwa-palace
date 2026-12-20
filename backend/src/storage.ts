@@ -120,6 +120,11 @@ const SIGNED_DOWNLOAD_PATH =
  * into a gallery/category row) must be re-signed by the public
  * projection instead of being served expired forever.
  */
+export function parseLegacyStoragePath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = /^storage:\/\/site-media\/(?:[^/?#]+\/)*([^/?#]+)$/.exec(value.trim());
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
 export function parseSignedDownloadRef(value: unknown): string | null {
   if (typeof value !== "string") return null;
   return SIGNED_DOWNLOAD_PATH.exec(value.trim())?.[1]?.toLowerCase() ?? null;
@@ -254,7 +259,25 @@ export class StorageService {
    */
   resolvePublicUrl(value: unknown): unknown {
     const id = parseStorageRef(value) ?? parseSignedDownloadRef(value);
-    return id ? this.signPath(id) : value;
+    if (id) return this.signPath(id);
+    // Never leak an unresolved durable/legacy storage reference publicly.
+    return typeof value === "string" && value.startsWith("storage://") ? "" : value;
+  }
+  async resolvePublicUrls(values: unknown[]): Promise<unknown[]> {
+    const keys = [...new Set(values.map(parseLegacyStoragePath).filter(Boolean) as string[])];
+    const byKey = new Map<string, string>();
+    if (keys.length) {
+      const rows = await this.pool.query<{ id: string; object_key: string }>(
+        `SELECT id, object_key FROM storage_objects WHERE bucket=$1 AND object_key = ANY($2::text[])`,
+        [STORAGE_BUCKET, keys],
+      );
+      for (const row of rows.rows) byKey.set(row.object_key, row.id);
+    }
+    return values.map((value) => {
+      const key = parseLegacyStoragePath(value);
+      const id = key ? byKey.get(key) : undefined;
+      return id ? this.signPath(id) : this.resolvePublicUrl(value);
+    });
   }
 
   async getObject(id: string): Promise<StorageObjectRow | null> {

@@ -1,4 +1,5 @@
 import { pick, type SiteLang } from "./i18n";
+import { isExtraLang, tx } from "./locales";
 import type { GalleryCategory, GalleryItem } from "./types";
 
 /**
@@ -38,9 +39,90 @@ export function sortGalleryCategories(categories: GalleryCategory[]): GalleryCat
  * group heading must never render blank, so a missing translation falls
  * back to English, then any entered language, then the humanized slug.
  */
+const KNOWN_CATEGORY_LABELS: Record<string, Partial<Record<string, string>>> = {
+  hero: {
+    en: "Main image",
+    ar: "الصورة الرئيسية",
+    fr: "Image principale",
+    de: "Hauptbild",
+    it: "Immagine principale",
+    es: "Imagen principal",
+    ru: "Главное изображение",
+  },
+  experience: {
+    en: "Experience",
+    ar: "التجربة",
+    fr: "Expérience",
+    de: "Erlebnis",
+    it: "Esperienza",
+    es: "Experiencia",
+    ru: "Впечатления",
+  },
+  "about-story": {
+    en: "About the hotel",
+    ar: "عن الفندق",
+    fr: "À propos de l’hôtel",
+    de: "Über das Hotel",
+    it: "Chi siamo",
+    es: "Sobre el hotel",
+    ru: "Об отеле",
+  },
+  architecture: {
+    en: "Architecture",
+    ar: "العمارة",
+    fr: "Architecture",
+    de: "Architektur",
+    it: "Architettura",
+    es: "Arquitectura",
+    ru: "Архитектура",
+  },
+  rooms: {
+    en: "Rooms",
+    ar: "الغرف",
+    fr: "Chambres",
+    de: "Zimmer",
+    it: "Camere",
+    es: "Habitaciones",
+    ru: "Номера",
+  },
+  grounds: {
+    en: "Grounds",
+    ar: "محيط الفندق",
+    fr: "Extérieurs",
+    de: "Außenbereich",
+    it: "Esterni",
+    es: "Exteriores",
+    ru: "Территория",
+  },
+  surroundings: {
+    en: "Surroundings",
+    ar: "المنطقة المحيطة",
+    fr: "Environs",
+    de: "Umgebung",
+    it: "Dintorni",
+    es: "Alrededores",
+    ru: "Окрестности",
+  },
+  "destination-trip": {
+    en: "Trip programme",
+    ar: "برنامج الرحلة",
+    fr: "Programme du voyage",
+    de: "Reiseprogramm",
+    it: "Programma del viaggio",
+    es: "Programa del viaje",
+    ru: "Программа поездки",
+  },
+};
+export function isInternalMediaSlotSlug(slug: string): boolean {
+  return slug.startsWith("destination-") || slug.startsWith("home-");
+}
 export function galleryCategoryLabel(category: GalleryCategory, lang: SiteLang): string {
+  const entered = pick(category.name, lang);
+  if (entered) return entered;
+  const known = KNOWN_CATEGORY_LABELS[category.slug];
+  if (known?.[lang]) return known[lang]!;
+  if (known?.["en"] && isExtraLang(lang)) return tx(lang, known["en"]!);
   return (
-    pick(category.name, lang) ||
     category.name.en?.trim() ||
     Object.values(category.name)
       .find((value) => value?.trim())
@@ -113,13 +195,17 @@ export function groupGalleryItems(
   categories: GalleryCategory[],
   items: GalleryItem[],
 ): GalleryGroup[] {
-  const active = sortGalleryCategories(categories.filter((c) => c.active));
+  const active = sortGalleryCategories(
+    categories.filter((c) => c.active && !isInternalMediaSlotSlug(c.slug)),
+  );
   const groups: GalleryGroup[] = active.map((category) => ({ category, items: [] }));
   const byId = new Map(groups.map((group) => [group.category?.id, group]));
   const uncategorized: GalleryItem[] = [];
   for (const item of items) {
     if (!isGalleryItemPublic(categories, item)) continue;
     const category = galleryItemCategory(categories, item);
+    if (category && isInternalMediaSlotSlug(category.slug)) continue;
+    if (!category && item.category && isInternalMediaSlotSlug(item.category)) continue;
     const group = category ? byId.get(category.id) : undefined;
     if (group) group.items.push(item);
     else uncategorized.push(item);

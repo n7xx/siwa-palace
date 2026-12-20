@@ -12,8 +12,13 @@ import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
-import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
-import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  resolveMedia,
+  resolveMediaItems,
+  MEDIA_SLOTS,
+} from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
 import {
   ArrowDown,
@@ -83,15 +88,13 @@ function HomePage() {
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest).slice(0, 4);
-  const ownerImpressions = sortGalleryItemsForDisplay(
-    data.galleryCategories,
-    data.gallery.filter(
-      (photo) =>
-        isGalleryItemPublic(data.galleryCategories, photo) &&
-        !photo.sample &&
-        galleryDisplayUrl(photo) &&
-        !photo.isPlaceholder,
-    ),
+  const curatedImpressions = resolveMediaItems(data, MEDIA_SLOTS.homeImpressions).filter(
+    (photo) => !photo.sample && galleryDisplayUrl(photo),
+  );
+  const ownerImpressions = (
+    curatedImpressions.length > 0
+      ? curatedImpressions
+      : resolveMediaItems(data, MEDIA_SLOTS.aboutStory)
   ).slice(0, 5);
   const editorialImpressions = [
     DEST.dakrourDay,
@@ -107,7 +110,7 @@ function HomePage() {
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
         <img
           src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
-          srcSet={ownerHero ? undefined : DEST.hero.srcSet}
+          srcSet={ownerHero ? gallerySrcSet(ownerHero) : DEST.hero.srcSet}
           sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
           width={1600}
@@ -580,7 +583,7 @@ function HomePage() {
       >
         <img
           src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
-          srcSet={ownerHero ? undefined : DEST.hero.srcSet}
+          srcSet={ownerHero ? gallerySrcSet(ownerHero) : DEST.hero.srcSet}
           sizes="100vw"
           alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
           width={1600}

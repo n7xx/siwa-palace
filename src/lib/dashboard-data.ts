@@ -23,14 +23,17 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       label: r.label,
       description: r.description ?? { en: "", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
       amenities: r.amenities ?? [],
-      images: (r.photos ?? []).map((url, i) => {
+      images: (r.photos ?? []).flatMap((url, i) => {
+        if (url.startsWith("storage://")) return [];
         const media = classifyPersistedMedia(url, false);
-        return {
-          id: `${r.id}-${i}`,
-          url: media.url,
-          alt: r.photoAlts?.[i]?.trim() || r.label,
-          isPlaceholder: media.isPlaceholder,
-        };
+        return [
+          {
+            id: `${r.id}-${i}`,
+            url: media.url,
+            alt: r.photoAlts?.[i]?.trim() || r.label,
+            isPlaceholder: media.isPlaceholder,
+          },
+        ];
       }),
       beds: r.beds ?? "",
       sizeSqm: r.sizeSqm ?? null,

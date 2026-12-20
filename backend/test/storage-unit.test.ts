@@ -42,3 +42,15 @@ test("resolvePublicUrl passes ordinary https media through unchanged", () => {
   assert.equal(parseSignedDownloadRef("https://images.example.com/pool.jpg"), null);
   assert.equal(parseSignedDownloadRef(`/api/storage/objects/not-a-uuid/download`), null);
 });
+test("legacy storage paths resolve by object key and never leak unresolved", async () => {
+  const pool = {
+    query: async () => ({ rows: [{ id: objectId, object_key: "import-abc.webp" }] }),
+  } as unknown as Pool;
+  const svc = new StorageService(pool, {
+    authSecret: "test-auth-secret-at-least-32-characters",
+    storageRoot: "/tmp/siwa-storage-unit",
+  } as BackendConfig);
+  const [resolved] = await svc.resolvePublicUrls(["storage://site-media/rooms/import-abc.webp"]);
+  assert.match(String(resolved), new RegExp(`^/api/storage/objects/${objectId}/download`));
+  assert.equal(svc.resolvePublicUrl("storage://site-media/rooms/missing.webp"), "");
+});

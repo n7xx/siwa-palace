@@ -289,6 +289,9 @@ function TripSection() {
 function DestinationPage() {
   const c = useCopy();
   const { copy: trip } = useTripCopy();
+  const { data } = useStore();
+  const ownerHero = resolveMedia(data, "destination-shali");
+  const ownerHeroUrl = galleryDisplayUrl(ownerHero);
   const { ready, failed, fallback, text } = useDestinationCopy();
   if (failed)
     throw new Error("The Siwa destination guide could not be loaded. Please reload the page.");
@@ -299,14 +302,15 @@ function DestinationPage() {
         title={c("nav.destination")}
         {...(ready ? { lead: text("lead") } : {})}
         image={{
-          src: HERO.src,
-          srcSet: HERO.srcSet,
-          alt: `${c("img.shali")} — ${c("gal.illustrative")}`,
+          src: ownerHeroUrl || HERO.src,
+          srcSet: ownerHeroUrl ? gallerySrcSet(ownerHero) : HERO.srcSet,
+          alt: c("img.shali"),
         }}
       />
       <div className="photo-disclosure-strip illustrative-strip">
         <p className="mx-auto max-w-7xl">
-          {c("img.shali")} · {c("gal.illustrative")}
+          {c("img.shali")}
+          {ownerHeroUrl ? "" : ` · ${c("gal.illustrative")}`}
         </p>
       </div>
       {fallback && (
