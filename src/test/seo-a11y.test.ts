@@ -50,7 +50,7 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("offers");
     expect(serialized).not.toContain("makesOffer");
     expect(serialized).toContain("ReserveAction");
-    expect(graph[1]).toHaveProperty("image", "https://siwapalace.com/og-share-v2.jpg");
+    expect(graph[1]).toHaveProperty("image", "https://siwapalace.com/og-share-v2.webp");
     expect(graph[1]).toHaveProperty("numberOfRooms", 15);
   });
 
