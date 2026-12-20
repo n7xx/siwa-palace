@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal, inputCls, btnOutline, btnPrimary } from "@/components/admin/AdminUI";
 import { useBc } from "@/lib/booking/copy";
@@ -12,14 +12,14 @@ import { usePriceDisplay } from "@/lib/use-price-display";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiCreateStaffReservation } from "@/lib/api/contracts";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, apiJson } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
 import { canConfirmWithBalance } from "@/lib/booking/payment-state";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { canonicalRoomCategories } from "@/lib/room-categories";
 import { normalizePhone } from "@/lib/phone";
-import { CALENDAR_COLOR_MEANINGS, DEFAULT_CALENDAR_COLOR } from "@/lib/calendar-colors";
+import { CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } from "@/lib/calendar-colors";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
@@ -100,6 +100,16 @@ export function ManualBookingModal({
     Partial<Record<"checkIn" | "checkOut" | "name" | "email", boolean>>
   >({});
   const [busy, setBusy] = useState(false);
+  const [colorLabels, setColorLabels] = useState<{ color: string; label: string }[]>([]);
+  const [colorOpen, setColorOpen] = useState(false);
+  const [addingColor, setAddingColor] = useState(false);
+  const [newColorLabel, setNewColorLabel] = useState("");
+  const [newColor, setNewColor] = useState<string>(CALENDAR_COLORS[1]);
+  useEffect(() => {
+    apiJson<{ labels: { color: string; label: string }[] }>("/admin/calendar-colors")
+      .then((r) => setColorLabels(r.labels))
+      .catch(() => undefined);
+  }, []);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((p) => ({ ...p, [k]: v }));
     setError("");
@@ -634,32 +644,125 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
-        <label className="text-sm sm:col-span-2">
-          {lang === "ar" ? "لون الحجز في الكاليندر" : "Calendar colour"}
-          <span className="mt-1 flex items-center gap-2">
+        <div className="relative text-sm sm:col-span-2">
+          <span className="font-bold">
+            {lang === "ar" ? "لون الحجز في الكاليندر" : "Calendar colour"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setColorOpen((v) => !v)}
+            className={inputCls + " mt-1 flex w-full items-center gap-2 text-start"}
+            aria-expanded={colorOpen}
+          >
             <span
               aria-hidden
               className="size-6 shrink-0 rounded-full border border-black/20"
               style={{ backgroundColor: f.calendarColor }}
             />
-            <select
-              value={f.calendarColor}
-              onChange={(e) => set("calendarColor", e.target.value)}
-              className={inputCls + " flex-1"}
-            >
-              {CALENDAR_COLOR_MEANINGS.map((m) => (
-                <option key={m.color} value={m.color}>
-                  {lang === "ar" ? m.ar : m.en}
-                </option>
+            <span className="flex-1 font-bold">
+              {f.calendarColor === DEFAULT_CALENDAR_COLOR
+                ? "Normal"
+                : (colorLabels.find((l) => l.color === f.calendarColor)?.label ?? "Normal")}
+            </span>
+            <span aria-hidden>▾</span>
+          </button>
+          {colorOpen && (
+            <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-4 py-3 text-start font-bold hover:bg-secondary"
+                onClick={() => {
+                  set("calendarColor", DEFAULT_CALENDAR_COLOR);
+                  setColorOpen(false);
+                }}
+              >
+                <span
+                  className="size-7 rounded-full border border-black/20"
+                  style={{ backgroundColor: DEFAULT_CALENDAR_COLOR }}
+                />
+                Normal
+              </button>
+              {colorLabels.map((l) => (
+                <button
+                  key={l.color}
+                  type="button"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-start font-bold hover:bg-secondary"
+                  onClick={() => {
+                    set("calendarColor", l.color);
+                    setColorOpen(false);
+                  }}
+                >
+                  <span
+                    className="size-7 rounded-full border border-black/20"
+                    style={{ backgroundColor: l.color }}
+                  />
+                  {l.label}
+                </button>
               ))}
-            </select>
-          </span>
-          <span className="mt-1 block text-xs text-muted-foreground">
-            {lang === "ar"
-              ? "كل لون معين لحاجة، اختار من القايمة والحجز هيظهر في الكاليندر بنفس اللون."
-              : "Each colour is assigned to a meaning; pick from the list."}
-          </span>
-        </label>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 border-t border-border px-4 py-3 text-start font-extrabold text-copper hover:bg-secondary"
+                onClick={() => {
+                  setAddingColor(true);
+                  setColorOpen(false);
+                }}
+              >
+                + {lang === "ar" ? "إضافة لون ومعنى جديد" : "Add colour and meaning"}
+              </button>
+            </div>
+          )}
+          {addingColor && (
+            <div className="mt-2 rounded-2xl border border-copper/40 bg-secondary/40 p-3">
+              <input
+                value={newColorLabel}
+                onChange={(e) => setNewColorLabel(e.target.value)}
+                placeholder={lang === "ar" ? "اكتب المعنى، مثلا شركات" : "Meaning, e.g. Companies"}
+                className={inputCls + " w-full"}
+                maxLength={60}
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                {CALENDAR_COLORS.slice(1).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={c}
+                    onClick={() => setNewColor(c)}
+                    className={
+                      "size-9 rounded-full border-2 " +
+                      (newColor === c
+                        ? "scale-110 border-foreground ring-2 ring-copper"
+                        : "border-white/50")
+                    }
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  type="button"
+                  disabled={!newColorLabel.trim()}
+                  onClick={async () => {
+                    await apiJson("/admin/calendar-colors", {
+                      json: { color: newColor, label: newColorLabel.trim() },
+                    }).catch(() => undefined);
+                    setColorLabels((prev) => [
+                      ...prev.filter((l) => l.color !== newColor),
+                      { color: newColor, label: newColorLabel.trim() },
+                    ]);
+                    set("calendarColor", newColor);
+                    setAddingColor(false);
+                    setNewColorLabel("");
+                  }}
+                >
+                  {lang === "ar" ? "حفظ واختيار" : "Save and select"}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setAddingColor(false)}>
+                  {lang === "ar" ? "إلغاء" : "Cancel"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
         <label className="text-sm">
           {o("guestName")}
           <input

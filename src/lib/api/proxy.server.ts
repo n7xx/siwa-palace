@@ -112,6 +112,8 @@ const EXACT_ROUTES = new Set([
   "POST /api/admin/roles/revoke",
   "GET /api/admin/reservations",
   "GET /api/admin/channel-accounts",
+  "GET /api/admin/calendar-colors",
+  "POST /api/admin/calendar-colors",
   "POST /api/admin/reservations",
   "GET /api/admin/contact-messages",
   "GET /api/admin/dashboard",
