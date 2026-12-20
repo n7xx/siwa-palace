@@ -87,9 +87,9 @@ describe("Instinct admin reservations batch", () => {
     expect(fullDetail.match(/bc\("adm\.res\.paid"\)/g)).toHaveLength(1);
     expect(fullDetail.match(/dc\("balance"\)/g)).toHaveLength(1);
     expect(fullDetail.match(/o\("source"\)/g)).toHaveLength(1);
-    // Tab due/deadline live only in the copy-fields grid, not a summary strip too.
+    // Tab amount is prominent in header plus copy field, per owner simplification request.
     expect(detail).not.toContain('o("tabDueNow")');
-    expect(detail.match(/o\("tabAmountDue"\)/g)).toHaveLength(1);
+    expect(detail.match(/o\("tabAmountDue"\)/g)).toHaveLength(2);
   });
 
   it("keeps an offline success step with view, create-another and done actions", () => {
