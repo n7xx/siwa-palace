@@ -640,16 +640,6 @@ export function ManualBookingModal({
             onChange={(country) => set("country", country)}
           />
         </div>
-        <div className="text-sm">
-          <label htmlFor="manual-booking-nationality" className="mb-1 block">
-            {lang === "ar" ? "الجنسية" : "Nationality"}
-          </label>
-          <CountryPicker
-            id="manual-booking-nationality"
-            value={f.nationality}
-            onChange={(nationality) => set("nationality", nationality)}
-          />
-        </div>
         <label className="text-sm">
           {o("arrivalTime")}
           <input

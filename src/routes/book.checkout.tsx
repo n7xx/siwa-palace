@@ -532,16 +532,6 @@ function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <label className={label} htmlFor="g-nationality">
-                    {lang === "ar" ? "الجنسية" : "Nationality"}
-                  </label>
-                  <CountryPicker
-                    id="g-nationality"
-                    value={g.nationality ?? ""}
-                    onChange={(nationality) => set("nationality", nationality)}
-                  />
-                </div>
-                <div>
                   <label className={label} htmlFor="g-arr">
                     {bc("bk.details.arrival")}
                   </label>

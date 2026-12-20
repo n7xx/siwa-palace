@@ -60,6 +60,7 @@ export const guestSupportMessageSchema = supportMessageSchema
   .extend({
     name: z.string().trim().min(1).max(100).optional(),
     email: z.string().trim().email().max(254).optional(),
+    nationality: z.string().trim().min(1).max(80).optional(),
     captchaToken: z.string().min(1).max(4096).optional(),
   })
   .strict();
@@ -496,14 +497,15 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       await client.query("BEGIN");
       if (!conversation) {
         const inserted = await client.query<ConversationRow>(
-          `INSERT INTO support_conversations (guest_token_hash, guest_name, guest_email)
-           VALUES ($1, $2, $3)
+          `INSERT INTO support_conversations (guest_token_hash, guest_name, guest_email, guest_nationality)
+           VALUES ($1, $2, $3, $4)
            RETURNING id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
                      last_message_seq::text AS last_message_seq, created_at, updated_at`,
           [
             hashGuestSupportToken(guestToken as string),
             parsed.data.name ?? null,
             parsed.data.email ?? null,
+            parsed.data.nationality ?? null,
           ],
         );
         conversation = inserted.rows[0] as ConversationRow;
@@ -515,13 +517,19 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
           [conversation.id],
         );
         conversation = locked.rows[0] as ConversationRow;
-        if (parsed.data.name || parsed.data.email) {
+        if (parsed.data.name || parsed.data.email || parsed.data.nationality) {
           await client.query(
             `UPDATE support_conversations
                 SET guest_name = COALESCE($2, guest_name),
-                    guest_email = COALESCE($3, guest_email), updated_at = now()
+                    guest_email = COALESCE($3, guest_email),
+                    guest_nationality = COALESCE($4, guest_nationality), updated_at = now()
               WHERE id = $1`,
-            [conversation.id, parsed.data.name ?? null, parsed.data.email ?? null],
+            [
+              conversation.id,
+              parsed.data.name ?? null,
+              parsed.data.email ?? null,
+              parsed.data.nationality ?? null,
+            ],
           );
         }
       }
@@ -588,6 +596,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       `SELECT c.id, c.status, c.last_message_at, c.last_message_seq::text AS last_message_seq,
               c.created_at, c.updated_at,
               COALESCE(u.email, c.guest_email, '') AS customer_email,
+              COALESCE(c.guest_nationality, '') AS customer_nationality,
               COALESCE(CASE WHEN p.full_name ~ '\\S' THEN p.full_name END, CASE WHEN u.name ~ '\\S' THEN u.name END, c.guest_name, '') AS customer_name,
               last.body AS last_message_body,
               last.sender_role AS last_message_sender_role,
@@ -612,6 +621,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
         id: row.id,
         status: row.status,
         customerEmail: row.customer_email,
+        customerNationality: row.customer_nationality,
         customerName: row.customer_name,
         lastMessageAt: row.last_message_at,
         lastMessageSeq: Number(row.last_message_seq),
@@ -657,6 +667,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       `SELECT c.id, c.customer_user_id, c.status, c.last_message_at,
               c.last_message_seq::text AS last_message_seq, c.created_at, c.updated_at,
               COALESCE(u.email, c.guest_email, '') AS customer_email,
+              COALESCE(c.guest_nationality, '') AS customer_nationality,
               COALESCE(CASE WHEN p.full_name ~ '\\S' THEN p.full_name END, CASE WHEN u.name ~ '\\S' THEN u.name END, c.guest_name, '') AS customer_name
          FROM support_conversations c
          LEFT JOIN "user" u ON u.id = c.customer_user_id
@@ -674,6 +685,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       conversation: {
         ...publicConversation(conversation as ConversationRow),
         customerEmail: conversation.customer_email,
+        customerNationality: conversation.customer_nationality,
         customerName: conversation.customer_name,
       },
       messages: page.messages,
