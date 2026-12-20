@@ -1229,6 +1229,9 @@ export const dashboardData = {
   archiveRatePlan: "Preisplan archivieren",
   restoreRatePlan: "Preisplan wiederherstellen",
   archivedRatePlans: "Archivierte Preispläne",
+  searchRatePlans: "Preispläne oder Zimmertypen suchen",
+  showTestData: "Testdaten anzeigen",
+  noRatePlansMatch: "Keine Preispläne entsprechen den Filtern.",
   ratePlanArchived:
     "Preisplan archiviert. Er ist für Buchungen ausgeblendet und kann wiederhergestellt werden.",
   ratePlanRestored: "Preisplan wiederhergestellt.",
