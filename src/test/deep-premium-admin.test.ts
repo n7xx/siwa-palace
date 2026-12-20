@@ -34,6 +34,11 @@ describe("deep premium admin redesign", () => {
     expect(users).not.toContain("min-w-[980px]");
     expect(css).toContain(".team-profile-actions {");
     expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(css).toContain(
+      ".team-profiles-table {\n  width: 100%;\n  min-width: 0;\n  table-layout: fixed;\n}",
+    );
+    expect(css).not.toContain(".team-profiles-table {\n  min-width: 54rem;\n}");
+    expect(css).toContain(".team-profile-actions-cell {\n  width: 30%;\n  min-width: 0;\n}");
     expect(arabic).toContain('adminPermissions: "كل الداشبورد والإعدادات"');
     expect(arabic).toContain('viewerPermissions: "قراءة فقط"');
   });
