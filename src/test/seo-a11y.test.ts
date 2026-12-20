@@ -267,7 +267,7 @@ describe("LCP image loading", () => {
     const guide = sourceFile("lib/destination/guide.ts");
     expect(guide).toContain("siwa-shali-768.webp");
     expect(guide).toContain("srcSet:");
-    expect(sourceFile("routes/destination.tsx")).toContain("srcSet: HERO.srcSet");
+    expect(sourceFile("routes/destination.tsx")).toContain("gallerySrcSet(ownerHero)");
     for (const route of ["about.tsx", "rooms.index.tsx", "contact.tsx", "gallery.tsx"]) {
       expect(sourceFile(`routes/${route}`), route).toContain("srcSet:");
     }
