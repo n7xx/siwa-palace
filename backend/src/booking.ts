@@ -447,6 +447,13 @@ export function quotePrice(
   const roomRateFor = (season: SeasonalRate | undefined, occupancy: number): number => {
     const seasonalOccupancy = season?.occupancyRates?.[String(occupancy) as "1" | "2" | "3"];
     if (seasonalOccupancy && seasonalOccupancy > 0) return seasonalOccupancy;
+    // A season covering the night wins over the base occupancy table so a
+    // dashboard seasonal price raises Eid/season booking prices.
+    if (season) {
+      if (season.perPersonRateMinor && season.perPersonRateMinor > 0)
+        return season.perPersonRateMinor * occupancy;
+      if (season.nightlyRateMinor > 0) return season.nightlyRateMinor;
+    }
     const explicit = occupancyRates[String(occupancy) as "1" | "2" | "3"];
     if (explicit && explicit > 0) return explicit;
     if (pricingMode === "per_person") {
