@@ -1534,6 +1534,7 @@ export type ReservationSourceChannel =
   | "email"
   | "messenger"
   | "whatsapp"
+  | "instagram"
   | "booking_com"
   | "expedia"
   | "other";
@@ -1552,6 +1553,8 @@ export interface CreateReservationInput extends StayInput {
   sourceChannel?: ReservationSourceChannel;
   externalReference?: string | null;
   commissionMinor?: number;
+  commissionPercent?: number | null;
+  collectionMethod?: "property" | "platform" | "virtual_card" | "bank_transfer";
   initialPayment?: InitialReservationPayment | null;
   status: "pending" | "confirmed";
   roomId: string | null;
@@ -2008,10 +2011,11 @@ export async function createReservation(
               guest_country, guest_arrival_time, guest_requests, guest_user_id,
               status, price, rate_plan_snapshot, notes, assigned_to, source,
               source_channel, external_reference, commission_minor,
+              commission_percent, collection_method, payout_due_date,
               client_request_id, request_fingerprint, payment_due_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-                   $27, $28, $29)
+                   $27, $28, $29, $30, $31, $32)
            RETURNING id, reference`,
           [
             reference,
@@ -2040,6 +2044,9 @@ export async function createReservation(
             sourceChannel,
             externalReference,
             commissionMinor,
+            input.commissionPercent ?? null,
+            input.collectionMethod ?? "property",
+            null,
             input.clientRequestId,
             fingerprint,
             paymentDueAt,

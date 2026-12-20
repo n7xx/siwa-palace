@@ -10,6 +10,7 @@ export const opsData = {
   src_email: "Email",
   src_messenger: "Messenger",
   src_whatsapp: "WhatsApp",
+  src_instagram: "Instagram",
   src_booking_com: "Booking.com",
   src_expedia: "Expedia",
   src_other: "Other",

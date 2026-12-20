@@ -548,7 +548,15 @@ export async function apiCreateReservation(input: {
 }
 
 export type ApiSourceChannel =
-  "phone" | "walk_in" | "email" | "messenger" | "whatsapp" | "booking_com" | "expedia" | "other";
+  | "phone"
+  | "walk_in"
+  | "email"
+  | "messenger"
+  | "whatsapp"
+  | "instagram"
+  | "booking_com"
+  | "expedia"
+  | "other";
 
 /**
  * Staff-created offline booking (Messenger, WhatsApp, walk-in, OTA).
@@ -564,6 +572,8 @@ export async function apiCreateStaffReservation(input: {
   sourceChannel: ApiSourceChannel;
   externalReference?: string;
   commissionMinor?: number;
+  commissionPercent?: number | null;
+  collectionMethod?: "property" | "platform" | "virtual_card" | "bank_transfer";
   initialPayment?: {
     amountMinor: number;
     method: "cash" | "card_terminal" | "bank_transfer" | "other";
@@ -582,6 +592,8 @@ export async function apiCreateStaffReservation(input: {
         sourceChannel: input.sourceChannel,
         externalReference: input.externalReference ?? "",
         commissionMinor: input.commissionMinor ?? 0,
+        commissionPercent: input.commissionPercent ?? null,
+        collectionMethod: input.collectionMethod ?? "property",
         initialPayment: input.initialPayment ?? null,
         notes: input.notes,
       },

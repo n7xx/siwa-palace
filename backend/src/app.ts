@@ -32,6 +32,7 @@ import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
+import { registerChannelAccountRoutes } from "./routes/channel-accounts.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
 import { registerUserTrashRoutes } from "./routes/user-trash.js";
@@ -473,6 +474,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
     captchaTestMode: config.turnstile?.mode === "test",
   };
   registerPublicRoutes(app, ctx);
+  registerChannelAccountRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
   registerEmailChangeRoutes(app, ctx);

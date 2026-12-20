@@ -217,6 +217,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "Personne en attente d’acompte",
   "adm.res.depositStillDue": "Acompte restant dû",
   "adm.dep.title": "Acomptes",
+  "adm.accounts.title": "Comptes",
   "adm.dep.description": "Clients ayant payé leur acompte et dont le solde reste à encaisser.",
   "adm.dep.empty": "Aucun solde d’acompte en attente",
   "adm.dep.emptyHint":

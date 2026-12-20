@@ -211,6 +211,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "Nessuno in attesa di caparra",
   "adm.res.depositStillDue": "Caparra ancora dovuta",
   "adm.dep.title": "Caparre",
+  "adm.accounts.title": "Conti",
   "adm.dep.description": "Ospiti che hanno pagato la caparra e hanno ancora un saldo da incassare.",
   "adm.dep.empty": "Nessun saldo caparra in attesa",
   "adm.dep.emptyHint":

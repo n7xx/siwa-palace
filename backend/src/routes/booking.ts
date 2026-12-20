@@ -169,6 +169,7 @@ const staffReservationSchema = staffStaySchema
         "email",
         "messenger",
         "whatsapp",
+        "instagram",
         "booking_com",
         "expedia",
         "other",
@@ -176,6 +177,10 @@ const staffReservationSchema = staffStaySchema
       .default("other"),
     externalReference: z.string().trim().max(120).default(""),
     commissionMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
+    commissionPercent: z.number().min(0).max(100).nullable().default(null),
+    collectionMethod: z
+      .enum(["property", "platform", "virtual_card", "bank_transfer"])
+      .default("property"),
     initialPayment: z
       .object({
         amountMinor: z.number().int().positive().max(1_000_000_000_000),
@@ -712,6 +717,8 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       sourceChannel: parsed.data.sourceChannel,
       externalReference: parsed.data.externalReference || null,
       commissionMinor: parsed.data.commissionMinor,
+      commissionPercent: parsed.data.commissionPercent,
+      collectionMethod: parsed.data.collectionMethod,
       initialPayment: parsed.data.initialPayment,
       status: parsed.data.status,
       roomId: parsed.data.roomId ?? null,

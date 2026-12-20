@@ -205,6 +205,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "مفيش حد مستني يدفع عربون",
   "adm.res.depositStillDue": "العربون المتبقي",
   "adm.dep.title": "العربون والمتبقي",
+  "adm.accounts.title": "الحسابات",
   "adm.dep.description": "الضيوف اللي دفعوا العربون ولسه عليهم باقي يتحصل.",
   "adm.dep.empty": "مفيش أرصدة عربون مستنية",
   "adm.dep.emptyHint": "أول ما الضيف يغطي العربون، الباقي هيفضل هنا لحد ما يتحصل.",
