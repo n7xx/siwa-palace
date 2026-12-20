@@ -109,8 +109,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
       gallery: gallery.rows.map((item: Record<string, unknown>) => ({
         ...item,
         srcSet: Array.isArray((item.caption as { srcSetRefs?: unknown })?.srcSetRefs)
-          ? (item.caption as any).srcSetRefs
-              .map((v: any) => `${ctx.storage.resolvePublicUrl(v.ref)} ${v.width}w`)
+          ? (item.caption as { srcSetRefs: { ref: string; width: number }[] }).srcSetRefs
+              .map((v) => `${ctx.storage.resolvePublicUrl(v.ref)} ${v.width}w`)
               .join(", ")
           : undefined,
         url: item.storage_object_id
