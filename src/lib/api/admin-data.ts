@@ -117,6 +117,7 @@ export const mapApiRoom = (row: Row): PhysicalRoom => ({
   description: l7(row["description"]),
   amenities: strArray(row, "amenities"),
   photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+  photoAlts: strArray(row, "photo_alts"),
   beds: str(row, "beds"),
   sizeSqm: row["size_sqm"] === null || row["size_sqm"] === undefined ? null : num(row, "size_sqm"),
   floorLabel: str(row, "floor_label"),
@@ -258,7 +259,8 @@ const categoryBody = (c: RoomCategory, sortOrder: number): Row => ({
   beds: c.beds,
   amenities: c.amenities,
   // Category photos must be https or storage:// refs (backend mediaRef).
-  photos: c.photos.filter((url) => url.startsWith("https://") || url.startsWith("storage://")),
+  // Categories are fixed and have no photos; photos belong to physical rooms.
+  photos: [],
   depositPercent: c.depositPercent ?? 0,
   discountPercent: c.discountPercent ?? 0,
   discountStartDate: (c.discountPercent ?? 0) > 0 ? (c.discountStartDate ?? null) : null,
@@ -276,6 +278,10 @@ const roomBody = (r: PhysicalRoom): Row => ({
   photos: (r.photos ?? []).filter(
     (url) => url.startsWith("https://") || url.startsWith("storage://"),
   ),
+  photoAlts: (r.photos ?? [])
+    .map((url, index) => ({ url, alt: r.photoAlts?.[index] ?? "" }))
+    .filter(({ url }) => url.startsWith("https://") || url.startsWith("storage://"))
+    .map(({ alt }) => alt),
   beds: r.beds ?? "",
   sizeSqm: r.sizeSqm ?? null,
   floorLabel: r.floorLabel ?? "",

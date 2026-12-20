@@ -22,7 +22,7 @@ describe("live Staging defect regressions", () => {
 
   it("disambiguates duplicate inventory names without repeating occupancy or a dash status", () => {
     const inventory = read("src/routes/_authenticated/admin.inventory.tsx");
-    expect(inventory).toContain("#{c.id.slice(0, 6)}");
+    expect(inventory).not.toContain("#{c.id.slice(0, 6)}");
     expect(inventory).toContain('<span className="sr-only">{dc("actions")}</span>');
     expect(inventory).not.toContain('{r.active ? o(`rs_${st}`) : "—"}');
     expect(inventory).toContain('dc("galleryCategoryInactive")');

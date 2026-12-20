@@ -51,7 +51,7 @@ describe("Instinct 50-54 strict re-audit", () => {
   });
 
   it("#53 admin field caps hold in UI, translations and backend, with a described counter", () => {
-    expect(read("src/routes/_authenticated/admin.inventory.tsx")).toContain("maxLength={60}");
+    expect(read("src/routes/_authenticated/admin.inventory.tsx")).not.toContain("maxLength={60}");
     expect(read("src/routes/_authenticated/admin.inventory.tsx")).toContain("maxLength={300}");
     expect(read("src/routes/_authenticated/admin.rates.tsx")).toContain("maxLength={60}");
     expect(read("src/routes/_authenticated/admin.settings.tsx")).toContain("maxLength={1000}");

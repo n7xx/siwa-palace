@@ -17,10 +17,13 @@ export function mediaFileProblem(file: { type: string; size: number }): "type" |
  * stored). With the cutover flag off there is no media backend, so the
  * upload fails closed instead of falling back to the legacy client.
  */
-export async function uploadSiteMedia(file: File): Promise<string> {
+export async function uploadSiteMedia(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<string> {
   const problem = mediaFileProblem(file);
   if (problem) throw new Error(`media_${problem}`);
   if (!independentApiEnabled()) throw new Error("media_backend_not_configured");
   const { apiUploadStorageObject } = await import("@/lib/api/contracts");
-  return (await apiUploadStorageObject(file)).ref;
+  return (await apiUploadStorageObject(file, onProgress)).ref;
 }

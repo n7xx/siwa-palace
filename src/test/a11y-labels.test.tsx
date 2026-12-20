@@ -45,7 +45,7 @@ describe("accessible names for form fields", () => {
     expect(phone).toContain('aria-label={ac("searchCountry")}');
 
     const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
-    expect(inventory).toContain('dc("categoryPhotos")');
+    expect(inventory).not.toContain('dc("categoryPhotos")');
   });
 
   it("ties checkout field errors to their inputs and focuses the first invalid field", () => {

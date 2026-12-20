@@ -98,7 +98,7 @@ describe("instinct batch 5 admin rooms/rates", () => {
   it("#49 name/description/policy fields cap at 60/300/1000 with counters", () => {
     expect(adminUi()).toContain("maxLength");
     expect(rates()).toContain("maxLength={60}");
-    expect(inventory()).toContain("maxLength={60}");
+    expect(inventory()).not.toContain("maxLength={60}");
     expect(inventory()).toContain("maxLength={300}");
     expect(settings()).toContain("maxLength={1000}");
     expect(crud()).toContain("localizedMax(60)");

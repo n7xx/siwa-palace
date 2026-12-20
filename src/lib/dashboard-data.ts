@@ -28,7 +28,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
         return {
           id: `${r.id}-${i}`,
           url: media.url,
-          alt: r.label,
+          alt: r.photoAlts?.[i]?.trim() || r.label,
           isPlaceholder: media.isPlaceholder,
         };
       }),
@@ -53,20 +53,7 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       discountStartDate: c.discountStartDate ?? null,
       discountEndDate: c.discountEndDate ?? null,
       amenities: c.amenities,
-      images: [
-        ...roomPhotos,
-        ...c.photos
-          .map((url, i) => {
-            const media = classifyPersistedMedia(url, false);
-            return {
-              id: `${c.id}-${i}`,
-              url: media.url,
-              alt: c.name.en,
-              isPlaceholder: media.isPlaceholder,
-            };
-          })
-          .filter((image) => !roomPhotos.some((roomImage) => roomImage.url === image.url)),
-      ],
+      images: roomPhotos,
       active: c.active,
       isTest: c.isTest ?? false,
       sample: c.sample ?? false,
