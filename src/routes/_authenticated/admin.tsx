@@ -387,13 +387,13 @@ function AdminShell({
         {!collapsed && (
           <label className="mx-3 mt-3 flex min-h-12 items-center gap-2 rounded-2xl border border-border bg-card/80 px-3 shadow-inner focus-within:border-copper/70 focus-within:ring-4 focus-within:ring-copper/15">
             <Search size={17} className="shrink-0 text-copper" aria-hidden />
-            <span className="sr-only">{dc("usersSearch")}</span>
+            <span className="sr-only">{dc("navSearch")}</span>
             <input
               type="search"
               value={navSearch}
               onChange={(event) => setNavSearch(event.target.value)}
-              placeholder={dc("usersSearchPlaceholder")}
-              aria-label={dc("usersSearch")}
+              placeholder={dc("navSearchPlaceholder")}
+              aria-label={dc("navSearch")}
               className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -445,7 +445,7 @@ function AdminShell({
             ))}
           {!collapsed && visibleNav.length === 0 && (
             <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm font-bold text-muted-foreground">
-              {dc("usersSearchNoResults")}
+              {dc("navSearchNoResults")}
             </p>
           )}
         </nav>

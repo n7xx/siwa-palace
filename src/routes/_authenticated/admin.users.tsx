@@ -2572,7 +2572,7 @@ function UsersPage() {
             {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
           </p>
         )}
-        {q.isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
+        {q.isLoading && <AdminDataGate state="loading" />}
       </section>
       {editingProfile && (
         <form

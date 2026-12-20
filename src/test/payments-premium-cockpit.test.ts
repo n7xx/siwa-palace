@@ -21,8 +21,8 @@ describe("premium payments finance cockpit", () => {
     expect(source).toContain("focus-visible:ring-4 focus-visible:ring-copper/40");
     expect(source).toContain('type="search"');
     expect(source).toContain("onChange={(e) => setQuery(e.target.value)}");
-    expect(source).toContain("onChange={(e) => setKind(e.target.value)}");
-    expect(source).toContain("onChange={(e) => setStatus(e.target.value)}");
+    expect(source).toContain("onClick={() => setKind(option.value)}");
+    expect(source).toContain("onClick={() => setStatus(value)}");
   });
 
   it("renders a divided KPI panel with relative bars from real finance data", () => {
@@ -36,12 +36,12 @@ describe("premium payments finance cockpit", () => {
   });
 
   it("renders dense ledger rows with guest initial, status and amount hierarchy", () => {
-    expect(source).toContain("guestName?.charAt(0)");
+    expect(source).toContain("r?.guest.name?.trim()?.charAt(0)");
     expect(source).toContain("hover:bg-secondary/60 focus-within:bg-secondary/60");
-    expect(source).toContain("dark:bg-rose-950");
-    expect(source).toContain("dark:bg-amber-950");
-    expect(source).toContain("dark:bg-emerald-950");
-    expect(source).toContain("text-end text-base font-extrabold tabular-nums");
+    expect(source).toContain("dark:bg-rose-950/50");
+    expect(source).toContain("#fef3c7");
+    expect(source).toContain("dark:bg-emerald-950/50");
+    expect(source).toContain("text-xl font-extrabold tabular-nums");
     expect(source).toContain('to="/admin/reservations"');
   });
 

@@ -140,7 +140,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
   const [roomStatusFilter, setRoomStatusFilter] = useState("all");
   const [roomSort, setRoomSort] = useState<"name" | "category" | "status">("name");
   const [showLegacyRooms, setShowLegacyRooms] = useState(false);
-  const [showArchive, setShowArchive] = useState(false);
+  const [showArchive, setShowArchive] = useState(true);
   const busyRef = useRef(false);
   const { msg, show } = useToast();
 
@@ -570,6 +570,14 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     ]
               }
             />
+            {!closuresMode ? (
+              <Button asChild variant="outline" size="sm">
+                <a href="#rooms-categories-archive">
+                  <Archive />
+                  {dc("archiveRoomsCategories")} ({formatNumber(lang, archiveCount)})
+                </a>
+              </Button>
+            ) : null}
             {closuresMode && canWrite ? (
               <Button
                 size="sm"
@@ -644,44 +652,12 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
           </div>
 
           <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
-            <Panel
-              title={dc("roomClosures")}
-              icon={CalendarOff}
-              bodyClassName="p-4 sm:p-5"
-              action={
-                canWrite ? (
-                  <Button
-                    size="sm"
-                    className="min-h-11 rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-                    onClick={openNewBlock}
-                  >
-                    <CalendarOff />
-                    {dc("closeRooms")}
-                  </Button>
-                ) : undefined
-              }
-            >
+            <Panel title={dc("roomClosures")} icon={CalendarOff} bodyClassName="p-4 sm:p-5">
               <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
                 {dc("roomClosuresHint")}
               </p>
               {sortedBlocks.length === 0 ? (
-                <EmptyState
-                  icon={DoorOpen}
-                  title={dc("noBlocks")}
-                  hint={dc("roomClosuresHint")}
-                  action={
-                    canWrite ? (
-                      <Button
-                        size="sm"
-                        className="min-h-11 rounded-full px-5 font-extrabold"
-                        onClick={openNewBlock}
-                      >
-                        <CalendarOff />
-                        {dc("closeRooms")}
-                      </Button>
-                    ) : undefined
-                  }
-                />
+                <EmptyState icon={DoorOpen} title={dc("noBlocks")} hint={dc("roomClosuresHint")} />
               ) : (
                 <>
                   {canWrite && (
@@ -865,6 +841,171 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
 
       {!closuresMode && (
         <>
+          <section
+            id="rooms-categories-archive"
+            className="scroll-mt-24"
+            aria-label={dc("archiveRoomsCategories")}
+          >
+            <Panel
+              title={dc("archiveRoomsCategories")}
+              icon={Archive}
+              bodyClassName="p-4 sm:p-5"
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 rounded-full px-4 font-extrabold"
+                  aria-expanded={showArchive}
+                  aria-controls="rooms-categories-archive-content"
+                  onClick={() => setShowArchive((value) => !value)}
+                >
+                  <Archive size={16} aria-hidden />
+                  {dc(showArchive ? "hideArchive" : "showArchive")} (
+                  {formatNumber(lang, archiveCount)})
+                </Button>
+              }
+            >
+              <p className="text-sm font-semibold leading-6 text-foreground/90">
+                {dc("archiveRoomsCategoriesHint")}
+              </p>
+              {showArchive && (
+                <div id="rooms-categories-archive-content" className="mt-5 space-y-6">
+                  {archiveCount === 0 ? (
+                    <EmptyState icon={Archive} title={dc("archiveEmpty")} />
+                  ) : (
+                    <>
+                      <div>
+                        <h3 className="text-base font-extrabold text-foreground">
+                          {dc("archivedCategories")} (
+                          {formatNumber(lang, archivedCategories.length)})
+                        </h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {dc("archiveCategoryFixedHint")}
+                        </p>
+                        <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
+                          {archivedCategories.map((category) => {
+                            const name = importedText(category.name, lang) || dc("unnamedRoom");
+                            const roomCount = data.rooms.filter(
+                              (room) => room.categoryId === category.id,
+                            ).length;
+                            const restorable = restorableCategoryKind(category);
+                            return (
+                              <li
+                                key={category.id}
+                                className="flex flex-wrap items-center gap-3 px-4 py-3.5"
+                              >
+                                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
+                                  <Layers size={18} aria-hidden />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="break-words font-extrabold text-foreground">
+                                    <bdi>{name}</bdi>
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    ≤ {formatNumber(lang, category.maxOccupancy)} ·{" "}
+                                    {dashboardCount(lang, roomCount, "units")}
+                                  </p>
+                                </div>
+                                <Badge tone="neutral">{dc("archivedCategories")}</Badge>
+                                {canWrite &&
+                                  (restorable ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      className="min-h-11 rounded-full px-4 font-extrabold"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void saveCat({
+                                          ...category,
+                                          photos: [],
+                                          archived: false,
+                                          active: true,
+                                        })
+                                      }
+                                    >
+                                      <ArchiveRestore size={16} aria-hidden />
+                                      {dc("restoreCategory")}
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs font-bold text-muted-foreground">
+                                      {dc("restoreUnavailable")}
+                                    </span>
+                                  ))}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 className="text-base font-extrabold text-foreground">
+                          {dc("archivedRooms")} ({formatNumber(lang, archivedRooms.length)})
+                        </h3>
+                        <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
+                          {archivedRooms.map((room) => {
+                            const target = restoreTargetForRoom(room);
+                            const targetName = target
+                              ? importedText(target.name, lang) || dc("unnamedRoom")
+                              : null;
+                            return (
+                              <li
+                                key={room.id}
+                                className="flex flex-wrap items-center gap-3 px-4 py-3.5"
+                              >
+                                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
+                                  <DoorOpen size={18} aria-hidden />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="break-words font-extrabold text-foreground">
+                                    <bdi>{room.label || dc("unnamedRoom")}</bdi>
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    <bdi>{roomCategoryName(room)}</bdi> ·{" "}
+                                    {room.active
+                                      ? o(`rs_${room.status ?? "in_service"}`)
+                                      : dc("galleryCategoryInactive")}
+                                  </p>
+                                </div>
+                                <Badge tone="neutral">
+                                  {isLegacyRoom(room) ? dc("legacyRoom") : dc("archivedRooms")}
+                                </Badge>
+                                {canWrite &&
+                                  (target && targetName ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      className="min-h-11 rounded-full px-4 font-extrabold"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void saveRoom({
+                                          ...room,
+                                          categoryId: target.id,
+                                          active: true,
+                                          status: "in_service",
+                                        })
+                                      }
+                                    >
+                                      <ArchiveRestore size={16} aria-hidden />
+                                      {dc("restoreRoomTo")} <bdi>{targetName}</bdi>
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs font-bold text-muted-foreground">
+                                      {dc("restoreUnavailable")}
+                                    </span>
+                                  ))}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </Panel>
+          </section>
+
           <section
             id="room-categories"
             className="scroll-mt-24"
@@ -1076,171 +1217,6 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
               </ul>
               {categories.length === 0 && (
                 <EmptyState icon={Layers} title={bc("adm.inv.categories")} />
-              )}
-            </Panel>
-          </section>
-
-          <section
-            id="rooms-categories-archive"
-            className="scroll-mt-24"
-            aria-label={dc("archiveRoomsCategories")}
-          >
-            <Panel
-              title={dc("archiveRoomsCategories")}
-              icon={Archive}
-              bodyClassName="p-4 sm:p-5"
-              action={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11 rounded-full px-4 font-extrabold"
-                  aria-expanded={showArchive}
-                  aria-controls="rooms-categories-archive-content"
-                  onClick={() => setShowArchive((value) => !value)}
-                >
-                  <Archive size={16} aria-hidden />
-                  {dc(showArchive ? "hideArchive" : "showArchive")} (
-                  {formatNumber(lang, archiveCount)})
-                </Button>
-              }
-            >
-              <p className="text-sm font-semibold leading-6 text-foreground/90">
-                {dc("archiveRoomsCategoriesHint")}
-              </p>
-              {showArchive && (
-                <div id="rooms-categories-archive-content" className="mt-5 space-y-6">
-                  {archiveCount === 0 ? (
-                    <EmptyState icon={Archive} title={dc("archiveEmpty")} />
-                  ) : (
-                    <>
-                      <div>
-                        <h3 className="text-base font-extrabold text-foreground">
-                          {dc("archivedCategories")} (
-                          {formatNumber(lang, archivedCategories.length)})
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {dc("archiveCategoryFixedHint")}
-                        </p>
-                        <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
-                          {archivedCategories.map((category) => {
-                            const name = importedText(category.name, lang) || dc("unnamedRoom");
-                            const roomCount = data.rooms.filter(
-                              (room) => room.categoryId === category.id,
-                            ).length;
-                            const restorable = restorableCategoryKind(category);
-                            return (
-                              <li
-                                key={category.id}
-                                className="flex flex-wrap items-center gap-3 px-4 py-3.5"
-                              >
-                                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
-                                  <Layers size={18} aria-hidden />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words font-extrabold text-foreground">
-                                    <bdi>{name}</bdi>
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    ≤ {formatNumber(lang, category.maxOccupancy)} ·{" "}
-                                    {dashboardCount(lang, roomCount, "units")}
-                                  </p>
-                                </div>
-                                <Badge tone="neutral">{dc("archivedCategories")}</Badge>
-                                {canWrite &&
-                                  (restorable ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      className="min-h-11 rounded-full px-4 font-extrabold"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void saveCat({
-                                          ...category,
-                                          photos: [],
-                                          archived: false,
-                                          active: true,
-                                        })
-                                      }
-                                    >
-                                      <ArchiveRestore size={16} aria-hidden />
-                                      {dc("restoreCategory")}
-                                    </Button>
-                                  ) : (
-                                    <span className="text-xs font-bold text-muted-foreground">
-                                      {dc("restoreUnavailable")}
-                                    </span>
-                                  ))}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-
-                      <div>
-                        <h3 className="text-base font-extrabold text-foreground">
-                          {dc("archivedRooms")} ({formatNumber(lang, archivedRooms.length)})
-                        </h3>
-                        <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
-                          {archivedRooms.map((room) => {
-                            const target = restoreTargetForRoom(room);
-                            const targetName = target
-                              ? importedText(target.name, lang) || dc("unnamedRoom")
-                              : null;
-                            return (
-                              <li
-                                key={room.id}
-                                className="flex flex-wrap items-center gap-3 px-4 py-3.5"
-                              >
-                                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
-                                  <DoorOpen size={18} aria-hidden />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words font-extrabold text-foreground">
-                                    <bdi>{room.label || dc("unnamedRoom")}</bdi>
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    <bdi>{roomCategoryName(room)}</bdi> ·{" "}
-                                    {room.active
-                                      ? o(`rs_${room.status ?? "in_service"}`)
-                                      : dc("galleryCategoryInactive")}
-                                  </p>
-                                </div>
-                                <Badge tone="neutral">
-                                  {isLegacyRoom(room) ? dc("legacyRoom") : dc("archivedRooms")}
-                                </Badge>
-                                {canWrite &&
-                                  (target && targetName ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      className="min-h-11 rounded-full px-4 font-extrabold"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void saveRoom({
-                                          ...room,
-                                          categoryId: target.id,
-                                          active: true,
-                                          status: "in_service",
-                                        })
-                                      }
-                                    >
-                                      <ArchiveRestore size={16} aria-hidden />
-                                      {dc("restoreRoomTo")} <bdi>{targetName}</bdi>
-                                    </Button>
-                                  ) : (
-                                    <span className="text-xs font-bold text-muted-foreground">
-                                      {dc("restoreUnavailable")}
-                                    </span>
-                                  ))}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    </>
-                  )}
-                </div>
               )}
             </Panel>
           </section>

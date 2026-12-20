@@ -25,8 +25,10 @@ describe("premium operations dashboard pages", () => {
     expect(ui).toContain("rounded-[1.75rem] border border-border/80 bg-card p-5");
     expect(ui).toContain("from-copper/20 via-transparent to-secondary/60");
     expect(ui).toContain("Siwa Palace");
-    expect(ui).toContain("min-h-36 overflow-hidden rounded-[1.5rem] border border-border bg-card");
-    expect(ui).toContain('data-stat-card="solid"');
+    expect(ui).toContain(
+      "min-h-32 flex-col overflow-hidden rounded-[1.5rem] border border-border bg-card",
+    );
+    expect(ui).toContain('data-stat-card="compact"');
     expect(ui).not.toContain("shadow-[");
     expect(ui).not.toContain("hover:-translate-y");
     expect(ui).toContain("admin-segmented-scroll");
@@ -45,7 +47,7 @@ describe("premium operations dashboard pages", () => {
     expect(inventory).toContain("icon={CalendarOff}");
     expect(inventory).toContain("rounded-[1.75rem] border bg-card");
     expect(inventory).not.toMatch(/shadow-(?!none)/);
-    expect(inventory.match(/dc\("closeRooms"\)/g)).toHaveLength(4);
+    expect(inventory.match(/dc\("closeRooms"\)/g)).toHaveLength(2);
     expect(inventory).toContain('aria-label={`${dc("legacyRoom")}:');
     expect(inventory).toContain('{bc("adm.inv.rooms")}:{" "}');
     const calendar = read("src/components/admin/AvailabilityCalendar.tsx");

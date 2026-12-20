@@ -6,13 +6,12 @@ const gallery = readFileSync("src/routes/_authenticated/admin.gallery.tsx", "utf
 const settings = readFileSync("src/routes/_authenticated/admin.settings.tsx", "utf8");
 
 describe("messages, gallery and settings premium UI", () => {
-  it("gives messages a premium header, status chips and segmented filters", () => {
-    expect(messages).toContain("rounded-[1.75rem]");
-    expect(messages).toContain("from-copper/20");
+  it("gives messages a master detail inbox with status chips and filters", () => {
+    expect(messages).toContain('data-deep-premium="messages"');
+    expect(messages).toContain("lg:grid-cols-[390px_minmax(0,1fr)]");
     expect(messages).toContain("statusChipStyle");
     expect(messages).toContain("#fef3c7");
-    expect(messages).toContain("rounded-full border border-border/80 bg-secondary/50");
-    expect(messages).toContain("hover:-translate-y-px");
+    expect(messages).toContain("sticky top-3");
   });
 
   it("gives gallery premium category and item cards with visibility chips", () => {
@@ -27,7 +26,8 @@ describe("messages, gallery and settings premium UI", () => {
     expect(settings).toContain("rounded-[1.75rem]");
     expect(settings).toContain('t("admin.unsavedChanges")');
     expect(settings).toContain('t("admin.taxAndTimes")');
-    expect(settings).toContain("sticky bottom-4");
+    expect(settings).toContain("sticky bottom-3");
+    expect(settings).toContain("pb-32");
     expect(settings).toContain("#dcfce7");
   });
 

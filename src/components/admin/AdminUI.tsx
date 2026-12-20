@@ -174,15 +174,69 @@ export function AdminDataGate({
 }) {
   const { lang } = useI18n();
   const o = useOpsCopy();
+  const d = useDashboardCopy();
   const [retrying, setRetrying] = useState(false);
   if (state === "loading")
     return (
       <div
         role="status"
         aria-busy="true"
-        className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground"
+        aria-label={d("liveConnecting")}
+        data-premium-loading="true"
+        className="min-h-[40vh] space-y-4"
       >
-        <LoaderCircle aria-hidden className="size-6 animate-spin" />
+        <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 sm:p-7">
+          <div
+            className="absolute inset-0 bg-gradient-to-br from-copper/15 via-transparent to-secondary/50"
+            aria-hidden
+          />
+          <div className="relative flex items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
+              <LoaderCircle
+                aria-hidden
+                className="size-6 animate-spin motion-reduce:animate-none"
+              />
+            </span>
+            <div className="min-w-0 flex-1 space-y-2" aria-hidden>
+              <div className="h-3 w-28 animate-pulse rounded-full bg-copper/35 motion-reduce:animate-none" />
+              <div className="h-7 w-56 max-w-full animate-pulse rounded-full bg-foreground/15 motion-reduce:animate-none" />
+              <div className="h-3 w-80 max-w-full animate-pulse rounded-full bg-muted-foreground/25 motion-reduce:animate-none" />
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden>
+          {[0, 1, 2, 3].map((item) => (
+            <div
+              key={item}
+              className="min-h-32 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="h-3 w-24 animate-pulse rounded-full bg-muted-foreground/30 motion-reduce:animate-none" />
+                <div className="size-10 animate-pulse rounded-2xl bg-copper/25 motion-reduce:animate-none" />
+              </div>
+              <div className="mt-8 h-8 w-20 animate-pulse rounded-full bg-foreground/15 motion-reduce:animate-none" />
+              <div className="mt-3 h-3 w-32 animate-pulse rounded-full bg-muted-foreground/25 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+        <div
+          className="space-y-3 rounded-[1.75rem] border border-border/80 bg-card p-5"
+          aria-hidden
+        >
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="flex items-center gap-3 rounded-2xl border border-border/60 bg-secondary/35 px-4 py-3"
+            >
+              <div className="size-10 shrink-0 animate-pulse rounded-2xl bg-copper/25 motion-reduce:animate-none" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3.5 w-48 max-w-full animate-pulse rounded-full bg-foreground/15 motion-reduce:animate-none" />
+                <div className="h-3 w-72 max-w-full animate-pulse rounded-full bg-muted-foreground/25 motion-reduce:animate-none" />
+              </div>
+              <div className="h-7 w-20 shrink-0 animate-pulse rounded-full bg-copper/20 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   return (
