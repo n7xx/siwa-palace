@@ -213,6 +213,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "No one is awaiting a deposit",
   "adm.res.depositStillDue": "Deposit still due",
   "adm.dep.title": "Deposits",
+  "adm.accounts.title": "Accounts",
   "adm.dep.description": "Guests who paid their deposit and still have a balance to collect.",
   "adm.dep.empty": "No deposit balances waiting",
   "adm.dep.emptyHint":

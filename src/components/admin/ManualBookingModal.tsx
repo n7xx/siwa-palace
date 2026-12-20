@@ -75,6 +75,8 @@ export function ManualBookingModal({
     source: "whatsapp" as (typeof SOURCES)[number],
     externalReference: "",
     commission: "",
+    commissionPercent: "",
+    collectionMethod: "property" as "property" | "platform" | "virtual_card" | "bank_transfer",
     paymentState: "unpaid" as "unpaid" | "deposit" | "full" | "custom",
     amountReceived: "",
     paymentMethod: "cash" as (typeof PAYMENT_METHODS)[number],
@@ -147,7 +149,11 @@ export function ManualBookingModal({
         : f.paymentState === "custom" && Number.isSafeInteger(customAmountMinor)
           ? customAmountMinor
           : 0;
-  const commissionMinor = Math.round(Number(f.commission || 0) * 100);
+  const commissionPercent = f.commissionPercent === "" ? null : Number(f.commissionPercent);
+  const commissionMinor =
+    commissionPercent !== null && Number.isFinite(commissionPercent)
+      ? Math.round((totalMinor * commissionPercent) / 100)
+      : Math.round(Number(f.commission || 0) * 100);
   const otaSource = f.source === "booking_com" || f.source === "expedia";
   const balanceMinor = Math.max(0, totalMinor - paidMinor);
   // Mirror the server snapshot policy: a partial payment becomes a
@@ -276,6 +282,8 @@ export function ManualBookingModal({
             sourceChannel: f.source,
             externalReference: f.externalReference.trim(),
             commissionMinor,
+            commissionPercent,
+            collectionMethod: f.collectionMethod,
             initialPayment:
               paidMinor > 0 ? { amountMinor: paidMinor, method: f.paymentMethod, note: "" } : null,
             notes: f.notes,
@@ -363,6 +371,8 @@ export function ManualBookingModal({
       status: "pending",
       externalReference: "",
       commission: "",
+      commissionPercent: "",
+      collectionMethod: "property" as "property" | "platform" | "virtual_card" | "bank_transfer",
       paymentState: "unpaid",
       amountReceived: "",
       notes: "",
@@ -720,6 +730,36 @@ export function ManualBookingModal({
             />
           </label>
         )}
+        <label className="text-sm">
+          {lang === "ar" ? "نسبة العمولة %" : "Commission %"}
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            inputMode="decimal"
+            value={f.commissionPercent}
+            onChange={(e) => set("commissionPercent", e.target.value)}
+            className={inputCls + " mt-1"}
+          />
+        </label>
+        <label className="text-sm">
+          {lang === "ar" ? "طريقة التحصيل" : "Collection method"}
+          <select
+            value={f.collectionMethod}
+            onChange={(e) => set("collectionMethod", e.target.value as typeof f.collectionMethod)}
+            className={inputCls + " mt-1"}
+          >
+            <option value="property">
+              {lang === "ar" ? "يتحصل في الفندق" : "Collect at property"}
+            </option>
+            <option value="platform">
+              {lang === "ar" ? "المنصة تحصل وتبعت" : "Platform collects and pays out"}
+            </option>
+            <option value="virtual_card">{lang === "ar" ? "كارت افتراضي" : "Virtual card"}</option>
+            <option value="bank_transfer">{lang === "ar" ? "تحويل بنكي" : "Bank transfer"}</option>
+          </select>
+        </label>
         <label className="text-sm">
           {o("commission")}
           <input

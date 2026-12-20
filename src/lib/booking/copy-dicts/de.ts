@@ -212,6 +212,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "Niemand wartet auf eine Anzahlung",
   "adm.res.depositStillDue": "Noch fällige Anzahlung",
   "adm.dep.title": "Anzahlungen",
+  "adm.accounts.title": "Konten",
   "adm.dep.description":
     "Gäste, die ihre Anzahlung bezahlt haben und noch einen Restbetrag offen haben.",
   "adm.dep.empty": "Keine offenen Anzahlungsbeträge",

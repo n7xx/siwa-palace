@@ -208,6 +208,7 @@ export const dict: Record<string, string> = {
   "adm.res.noAwaitingDeposit": "Никто не ожидает депозит",
   "adm.res.depositStillDue": "Депозит к оплате",
   "adm.dep.title": "Депозиты",
+  "adm.accounts.title": "Счета",
   "adm.dep.description": "Гости, оплатившие депозит и имеющие остаток к получению.",
   "adm.dep.empty": "Нет ожидающих остатков по депозитам",
   "adm.dep.emptyHint": "Когда гость покроет депозит, остаток останется здесь до его получения.",
