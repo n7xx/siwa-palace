@@ -99,7 +99,10 @@ npm test   # config unit tests + integration tests on a disposable
   for non-admin targets only; admin-on-admin actions and permanent
   deletion always need separate fresh bound reauth. User deletion is
   a 30-day trash with restore and trash-only permanent delete
-  (`docs/user-management-security.md`).
+  (`docs/user-management-security.md`). Admin passkey step-up
+  (0043) mints the same bound reauth grants as password/Google,
+  including `open_sudo`; the plugin sign-in endpoints stay
+  unreachable (`docs/passkey-stepup.md`).
 - Invitation/bootstrap/reauth tokens are stored only as SHA-256 hashes.
 - Public endpoints expose published/visible/active projections only.
 - Contact and public booking/hold creation fail closed until a captcha

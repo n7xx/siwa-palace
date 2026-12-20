@@ -13,7 +13,7 @@ import {
 } from "@/lib/api/contracts";
 
 /**
- * Admin passkey management (backend 0041), rendered inside account
+ * Admin passkey management (backend 0043), rendered inside account
  * security for admins only. Registration needs a fresh session on the
  * backend; a refusal says to sign in again instead of failing mute.
  * Deleting a passkey never removes the Google/password fallback.

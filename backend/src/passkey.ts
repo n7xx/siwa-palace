@@ -1,5 +1,5 @@
 /**
- * Passkey step-up configuration and binding rules (migration 0041).
+ * Passkey step-up configuration and binding rules (migration 0043).
  *
  * Enrollment uses the official Better Auth passkey plugin
  * (@better-auth/passkey, version-matched to better-auth), which stores
@@ -47,6 +47,10 @@ export function passkeyRpConfig(appOrigin: string): PasskeyRpConfig {
 /** Admin operations a passkey step-up grant can be bound to. */
 export const PASSKEY_STEPUP_ADMIN_ACTIONS = [
   "delete_user",
+  "delete_admin_user",
+  "permanent_delete_user",
+  "restore_user",
+  "open_sudo",
   "revoke_role",
   "create_user",
   "reset_password",
@@ -57,31 +61,32 @@ export const PASSKEY_STEPUP_ADMIN_ACTIONS = [
 export type PasskeyStepUpAdminAction = (typeof PASSKEY_STEPUP_ADMIN_ACTIONS)[number];
 
 /**
- * What a step-up proves. `admin` binds to one existing reauth action
- * and subject (create_user has no subject yet); `sudo` is the Sudo
- * Mode integration point and binds to action `sudo_open` with no
- * subject, minting a grant the sudo branch consumes exactly once.
+ * What a step-up proves: one bound admin operation under the single
+ * purpose 'admin', exactly like a password or Google confirmation.
+ * Opening Sudo Mode is action `open_sudo` with no subject; deleting
+ * another admin is `delete_admin_user` bound to that admin, distinct
+ * from the non-admin `delete_user`. create_user and open_sudo are the
+ * subjectless bindings; every other action must name its target.
  */
-export type PasskeyStepUpBinding =
-  | { purpose: "sudo"; action: "sudo_open"; subjectId: null }
-  | { purpose: "admin"; action: PasskeyStepUpAdminAction; subjectId: string | null };
+export type PasskeyStepUpBinding = {
+  purpose: "admin";
+  action: PasskeyStepUpAdminAction;
+  subjectId: string | null;
+};
+
+const SUBJECTLESS_ACTIONS: ReadonlySet<string> = new Set(["create_user", "open_sudo"]);
 
 export function validPasskeyStepUpBinding(input: {
   purpose: string;
   action?: string | undefined;
   subjectId?: string | undefined;
 }): PasskeyStepUpBinding | null {
-  if (input.purpose === "sudo") {
-    if (input.action !== undefined && input.action !== "sudo_open") return null;
-    if (input.subjectId !== undefined) return null;
-    return { purpose: "sudo", action: "sudo_open", subjectId: null };
-  }
   if (input.purpose !== "admin") return null;
   if (!(PASSKEY_STEPUP_ADMIN_ACTIONS as readonly string[]).includes(input.action ?? "")) {
     return null;
   }
   const action = input.action as PasskeyStepUpAdminAction;
-  if (action === "create_user") {
+  if (SUBJECTLESS_ACTIONS.has(action)) {
     return input.subjectId === undefined ? { purpose: "admin", action, subjectId: null } : null;
   }
   if (!input.subjectId) return null;

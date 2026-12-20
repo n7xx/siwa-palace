@@ -40,10 +40,12 @@ import type { RouteContext } from "./context.js";
  * - DELETE /api/admin/users/:id/permanent    hard delete, trash only
  *
  * Opening sudo takes either an x-reauth-grant header bound to
- * action=open_sudo (minted by POST /api/reauth with the local password,
- * or by the Google reauth start/complete flow) or the local password
- * directly in the body when the admin has one. Scope is fixed to
- * 'user-management'; any other scope is refused before a proof is spent.
+ * purpose=admin + action=open_sudo (minted by POST /api/reauth with the
+ * local password, by the Google reauth start/complete flow, or by the
+ * passkey step-up start/complete flow; one contract for all three) or
+ * the local password directly in the body when the admin has one.
+ * Scope is fixed to 'user-management'; any other scope is refused
+ * before a proof is spent.
  */
 
 const sudoOpenSchema = z
@@ -90,15 +92,21 @@ function confirmationIdentifier(
 }
 
 export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext): void {
-  async function sudoMethods(userId: string): Promise<{ password: boolean; google: boolean }> {
-    const rows = await ctx.pool.query<{ provider_id: string; has_password: boolean }>(
-      `SELECT provider_id, password IS NOT NULL AS has_password
-         FROM account WHERE user_id = $1`,
-      [userId],
-    );
+  async function sudoMethods(
+    userId: string,
+  ): Promise<{ password: boolean; google: boolean; passkey: boolean }> {
+    const [rows, passkeys] = await Promise.all([
+      ctx.pool.query<{ provider_id: string; has_password: boolean }>(
+        `SELECT provider_id, password IS NOT NULL AS has_password
+           FROM account WHERE user_id = $1`,
+        [userId],
+      ),
+      ctx.pool.query(`SELECT 1 FROM passkey WHERE user_id = $1 LIMIT 1`, [userId]),
+    ]);
     return {
       password: rows.rows.some((row) => row.provider_id === "credential" && row.has_password),
       google: rows.rows.some((row) => row.provider_id === "google"),
+      passkey: passkeys.rowCount === 1,
     };
   }
 
@@ -143,6 +151,7 @@ export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext)
       );
       if (!consumed) return deny(reply, 403, "admin_reauth_required");
       if (consumed.providerId === "google") authMethod = "google";
+      else if (consumed.providerId === "passkey") authMethod = "passkey";
       else if (consumed.providerId === null) authMethod = "password";
       else return deny(reply, 403, "admin_reauth_required");
     } else {
@@ -221,6 +230,7 @@ export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext)
         remainingSeconds: SUDO_TTL_SECONDS,
         ttlSeconds: SUDO_TTL_SECONDS,
         authMethod,
+        methods: await sudoMethods(identity.userId),
       };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -247,7 +257,18 @@ export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext)
           reason: "explicit",
         })
       : 0;
-    return { ok: true, active: false, scope: SUDO_SCOPE, closed: closed > 0 };
+    return {
+      ok: true,
+      active: false,
+      scope: SUDO_SCOPE,
+      openedAt: null,
+      expiresAt: null,
+      remainingSeconds: 0,
+      ttlSeconds: SUDO_TTL_SECONDS,
+      authMethod: null,
+      closed: closed > 0,
+      methods: await sudoMethods(identity.userId),
+    };
   });
 
   app.get("/api/admin/users/trash", async (req, reply) => {
@@ -266,7 +287,7 @@ export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext)
         `SELECT u.id, u.name,
                 CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
                 u.email_verified, u.created_at, u.disabled_at,
-                u.deleted_at, u.deleted_by, u.purge_after,
+                u.deleted_at, u.deleted_by, deleter.name AS deleted_by_name, u.purge_after,
                 tc.username, tc.credential_kind,
                 COALESCE(tc.must_change_password, false) AS must_change_password,
                 COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
@@ -274,8 +295,9 @@ export function registerSudoTrashRoutes(app: FastifyInstance, ctx: RouteContext)
            FROM "user" u
            LEFT JOIN team_credentials tc ON tc.user_id = u.id
            LEFT JOIN user_roles r ON r.user_id = u.id
+           LEFT JOIN "user" deleter ON deleter.id = u.deleted_by
           WHERE u.deleted_at IS NOT NULL
-          GROUP BY u.id, tc.user_id
+          GROUP BY u.id, tc.user_id, deleter.name
           ORDER BY u.deleted_at DESC, u.id
           LIMIT $1 OFFSET $2`,
         [limit, offset],

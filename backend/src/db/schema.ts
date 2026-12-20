@@ -182,7 +182,7 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   usedAt: tsOpt("used_at"),
 });
 
-// Better Auth passkey plugin credential table (0041). Field names match
+// Better Auth passkey plugin credential table (0043). Field names match
 // the plugin model exactly (credentialID, publicKey, ...); the plugin
 // server API writes it during registration behind our admin-only
 // routes, and step-up verification reads it. publicKey is a public key,
@@ -203,7 +203,7 @@ export const passkey = pgTable("passkey", {
   aaguid: text("aaguid"),
 });
 
-// Purpose-bound passkey step-up challenges (0041): one assertion, one
+// Purpose-bound passkey step-up challenges (0043): one assertion, one
 // admin, one session, one action/subject, two minutes, single attempt.
 export const passkeyStepupChallenges = pgTable("passkey_stepup_challenges", {
   id: uuid("id").primaryKey().defaultRandom(),

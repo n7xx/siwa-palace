@@ -296,25 +296,22 @@ export type ReauthPurpose = "sensitive" | "admin" | "link";
 
 /** Admin operation a reauth grant is bound to (backend 0034). */
 export type ReauthAction =
-  | "sudo_user_management"
-  | "permanent_delete_user"
   | "delete_user"
+  | "delete_admin_user"
+  | "permanent_delete_user"
+  | "restore_user"
+  | "open_sudo"
   | "revoke_role"
   | "create_user"
   | "reset_password"
   | "disable_user"
   | "enable_user"
-  | "change_email"
-  // Sudo Mode integration point (backend 0041): only a passkey
-  // step-up with purpose "sudo" mints a grant bound to this action.
-  | "sudo_open";
+  | "change_email";
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; omitted only for create_user and sudo opening. */
+  /** Target user id; omitted only for create_user and open_sudo. */
   subjectId?: string;
-  /** Sudo window scope; only "user-management" exists today. */
-  scope?: "user-management";
 }
 
 export interface BoundReauthGrant {
@@ -324,16 +321,17 @@ export interface BoundReauthGrant {
 }
 
 const REAUTH_ACTIONS: readonly string[] = [
-  "sudo_user_management",
-  "permanent_delete_user",
   "delete_user",
+  "delete_admin_user",
+  "permanent_delete_user",
+  "restore_user",
+  "open_sudo",
   "revoke_role",
   "create_user",
   "reset_password",
   "disable_user",
   "enable_user",
   "change_email",
-  "sudo_open",
 ];
 
 function parseBoundGrant(value: unknown): BoundReauthGrant {
@@ -371,7 +369,6 @@ export async function apiReauth(
         ? {
             action: binding.action,
             ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
-            ...(binding.scope ? { scope: binding.scope } : {}),
           }
         : {}),
     },
@@ -393,7 +390,6 @@ export async function apiStartGoogleReauth(
       purpose,
       action: binding.action,
       ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
-      ...(binding.scope ? { scope: binding.scope } : {}),
     },
   });
   if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
@@ -409,7 +405,7 @@ export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundR
   return parseBoundGrant(value);
 }
 
-// ---------- Admin passkey step-up (backend 0041) ----------
+// ---------- Admin passkey step-up (backend 0043) ----------
 
 /** Own passkey as listed by the backend; never carries key material. */
 export interface ApiPasskey {
@@ -469,24 +465,23 @@ export async function apiDeletePasskey(id: string): Promise<void> {
 }
 
 /**
- * What a passkey step-up proves: one bound admin operation, or
- * opening Sudo Mode. The grant it returns is the same single-use
- * bound reauth grant Google/password mint, so existing consumers
- * spend it unchanged; a sudo grant is spent by the sudo branch.
+ * What a passkey step-up proves: one bound admin operation under the
+ * single purpose "admin", identical to a password/Google confirmation
+ * (opening Sudo Mode is action "open_sudo", deleting another admin is
+ * "delete_admin_user" bound to that admin). The grant it returns is
+ * the same single-use bound reauth grant, spent unchanged.
  */
-export type PasskeyStepUpRequest =
-  { purpose: "sudo" } | { purpose: "admin"; binding: ReauthBinding };
+export interface PasskeyStepUpRequest {
+  binding: ReauthBinding;
+}
 
 export async function apiPasskeyStepUp(request: PasskeyStepUpRequest): Promise<BoundReauthGrant> {
   const started = await apiJson<unknown>("/reauth/passkey/start", {
-    json:
-      request.purpose === "sudo"
-        ? { purpose: "sudo" }
-        : {
-            purpose: "admin",
-            action: request.binding.action,
-            ...(request.binding.subjectId ? { subjectId: request.binding.subjectId } : {}),
-          },
+    json: {
+      purpose: "admin",
+      action: request.binding.action,
+      ...(request.binding.subjectId ? { subjectId: request.binding.subjectId } : {}),
+    },
   });
   if (
     !isRecord(started) ||
@@ -504,8 +499,8 @@ export async function apiPasskeyStepUp(request: PasskeyStepUpRequest): Promise<B
     json: { challengeId: started["challengeId"], response },
   });
   const grant = parseBoundGrant(value);
-  const expectedAction = request.purpose === "sudo" ? "sudo_open" : request.binding.action;
-  const expectedSubject = request.purpose === "sudo" ? null : (request.binding.subjectId ?? null);
+  const expectedAction = request.binding.action;
+  const expectedSubject = request.binding.subjectId ?? null;
   if (grant.action !== expectedAction || grant.subjectId !== expectedSubject) {
     throw invalidResponse();
   }

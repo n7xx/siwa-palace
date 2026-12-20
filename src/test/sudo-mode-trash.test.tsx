@@ -6,12 +6,14 @@ import { I18nProvider } from "@/lib/i18n";
 import { isAllowedApiRoute } from "@/lib/api/proxy.server";
 import {
   apiCloseSudoMode,
+  apiCompleteSudoModeGoogleReauth,
   apiGetSudoMode,
   apiListTrashUsers,
   apiOpenSudoModeWithPassword,
   apiPermanentDeleteUser,
   apiRestoreTrashUser,
   apiStartPermanentDeleteGoogleReauth,
+  apiStartRestoreGoogleReauth,
   apiStartSudoModeGoogleReauth,
   formatSudoCountdown,
   parseSudoModeStatus,
@@ -51,9 +53,8 @@ const ACTIVE = {
 };
 
 describe("sudo mode status and countdown", () => {
-  it("parses the contract status and wrapped variants", () => {
+  it("parses the contract status", () => {
     expect(parseSudoModeStatus(ACTIVE)).toEqual(ACTIVE);
-    expect(parseSudoModeStatus({ sudo: ACTIVE })).toEqual(ACTIVE);
     expect(
       parseSudoModeStatus({
         active: false,
@@ -88,33 +89,56 @@ describe("sudo mode status and countdown", () => {
 });
 
 describe("trash parsing and days remaining", () => {
-  it("parses trashed users with optional fields", () => {
-    expect(
-      parseTrashUsers({
-        users: [
-          {
-            id: "u1",
-            name: "Mona",
-            email: "mona@example.com",
-            username: "mona",
-            role: "staff",
-            deletedAt: "2026-12-08T10:00:00.000Z",
-            purgeAfter: "2027-01-07T10:00:00.000Z",
-            deletedByName: "Admin One",
-          },
-          {
-            id: "u2",
-            name: "",
-            email: "guest@example.com",
-            username: null,
-            role: null,
-            deletedAt: "2026-12-19T10:00:00.000Z",
-            purgeAfter: "2027-01-18T10:00:00.000Z",
-          },
-        ],
-      }),
-    ).toHaveLength(2);
-    expect(() => parseTrashUsers({ users: [{ id: "u3" }] })).toThrow();
+  it("parses trashed users from the backend items shape", () => {
+    const parsed = parseTrashUsers({
+      items: [
+        {
+          id: "u1",
+          name: "Mona",
+          email: "",
+          username: "mona",
+          roles: ["staff"],
+          deleted_at: "2026-12-08T10:00:00.000Z",
+          purge_after: "2027-01-07T10:00:00.000Z",
+          deleted_by_name: "Admin One",
+          confirmation_identifier: "mona",
+        },
+        {
+          id: "u2",
+          name: "",
+          email: "guest@example.com",
+          username: null,
+          roles: [],
+          deleted_at: "2026-12-19T10:00:00.000Z",
+          purge_after: "2027-01-18T10:00:00.000Z",
+          deleted_by_name: null,
+          confirmation_identifier: "guest@example.com",
+        },
+        {
+          id: "u3",
+          name: "Admin Two",
+          email: "admin2@example.com",
+          username: null,
+          roles: ["admin", "staff"],
+          deleted_at: "2026-12-19T10:00:00.000Z",
+          purge_after: "2027-01-18T10:00:00.000Z",
+          confirmation_identifier: "admin2@example.com",
+        },
+      ],
+      total: 3,
+      retentionDays: 30,
+    });
+    expect(parsed).toHaveLength(3);
+    expect(parsed[0]).toMatchObject({
+      role: "staff",
+      roles: ["staff"],
+      deletedByName: "Admin One",
+      confirmationIdentifier: "mona",
+    });
+    expect(parsed[1]?.role).toBeNull();
+    expect(parsed[2]?.role).toBe("admin");
+    expect(() => parseTrashUsers({ items: [{ id: "u4" }] })).toThrow();
+    expect(() => parseTrashUsers({ users: [] })).toThrow();
     expect(() => parseTrashUsers({})).toThrow();
   });
 
@@ -128,24 +152,39 @@ describe("trash parsing and days remaining", () => {
 
 describe("sudo/trash API adapter", () => {
   it("calls the contract endpoints with the documented payloads", async () => {
+    const closed = { ...ACTIVE, active: false, expiresAt: null };
+    const grantBody = (action: string, subjectId: string | null = null) => ({
+      grant: `grant-${action}`,
+      purpose: "admin",
+      action,
+      subjectId,
+    });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(ACTIVE))
-      .mockResolvedValueOnce(jsonResponse({ ...ACTIVE, active: false, expiresAt: null }))
-      .mockResolvedValueOnce(jsonResponse(ACTIVE))
-      .mockResolvedValueOnce(jsonResponse({ challenge: "challenge-sudo" }))
-      .mockResolvedValueOnce(jsonResponse({ users: [] }))
-      .mockResolvedValueOnce(jsonResponse({ ok: true }))
+      .mockResolvedValueOnce(jsonResponse(ACTIVE)) // GET status
+      .mockResolvedValueOnce(jsonResponse(closed)) // POST close
+      .mockResolvedValueOnce(jsonResponse(grantBody("open_sudo"))) // password reauth
+      .mockResolvedValueOnce(jsonResponse(ACTIVE)) // POST open (password grant)
+      .mockResolvedValueOnce(jsonResponse({ challenge: "challenge-sudo" })) // google start
+      .mockResolvedValueOnce(jsonResponse(grantBody("open_sudo"))) // google complete
+      .mockResolvedValueOnce(jsonResponse(ACTIVE)) // POST open (google grant)
+      .mockResolvedValueOnce(jsonResponse({ items: [] })) // trash list
+      .mockResolvedValueOnce(jsonResponse({ ok: true })) // restore via sudo
+      .mockResolvedValueOnce(jsonResponse({ ok: true })) // restore with grant
+      .mockResolvedValueOnce(jsonResponse({ challenge: "challenge-restore" }))
       .mockResolvedValueOnce(jsonResponse({ challenge: "challenge-permanent" }))
-      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+      .mockResolvedValueOnce(jsonResponse({ ok: true })); // permanent delete
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(apiGetSudoMode()).resolves.toEqual(ACTIVE);
     await apiCloseSudoMode();
     await expect(apiOpenSudoModeWithPassword("correct horse")).resolves.toEqual(ACTIVE);
     await expect(apiStartSudoModeGoogleReauth()).resolves.toBe("challenge-sudo");
+    await expect(apiCompleteSudoModeGoogleReauth("challenge-sudo")).resolves.toEqual(ACTIVE);
     await expect(apiListTrashUsers()).resolves.toEqual([]);
     await apiRestoreTrashUser("user 1");
+    await apiRestoreTrashUser("user-2", "grant-restore_user");
+    await expect(apiStartRestoreGoogleReauth("user-2")).resolves.toBe("challenge-restore");
     await expect(apiStartPermanentDeleteGoogleReauth("user-9")).resolves.toBe(
       "challenge-permanent",
     );
@@ -159,46 +198,65 @@ describe("sudo/trash API adapter", () => {
         : undefined,
       headers: new Headers((init as RequestInit)?.headers),
     }));
-    expect(calls[0]).toMatchObject({ url: "/api/admin/users/sudo-mode", method: "GET" });
-    expect(calls[1]).toMatchObject({ url: "/api/admin/users/sudo-mode/close", method: "POST" });
+    expect(calls[0]).toMatchObject({ url: "/api/admin/sudo/status", method: "GET" });
+    expect(calls[1]).toMatchObject({
+      url: "/api/admin/sudo/close",
+      method: "POST",
+      body: { scope: "user-management" },
+    });
     expect(calls[2]?.url).toBe("/api/reauth");
     expect(calls[2]?.body).toEqual({
       password: "correct horse",
       purpose: "admin",
-      action: "sudo_user_management",
-      scope: "user-management",
+      action: "open_sudo",
     });
-    expect(calls[3]?.url).toBe("/api/reauth/google/start");
-    expect(calls[3]?.body).toEqual({
-      purpose: "admin",
-      action: "sudo_user_management",
-      scope: "user-management",
+    expect(calls[3]).toMatchObject({
+      url: "/api/admin/sudo/open",
+      method: "POST",
+      body: { scope: "user-management" },
     });
-    expect(calls[4]).toMatchObject({ url: "/api/admin/users/trash", method: "GET" });
-    expect(calls[5]).toMatchObject({
+    expect(calls[3]?.headers.get("x-reauth-grant")).toBe("grant-open_sudo");
+    expect(calls[4]?.url).toBe("/api/reauth/google/start");
+    expect(calls[4]?.body).toEqual({ purpose: "admin", action: "open_sudo" });
+    expect(calls[5]?.url).toBe("/api/reauth/google/complete");
+    expect(calls[6]).toMatchObject({ url: "/api/admin/sudo/open", method: "POST" });
+    expect(calls[6]?.headers.get("x-reauth-grant")).toBe("grant-open_sudo");
+    expect(calls[7]).toMatchObject({ url: "/api/admin/users/trash", method: "GET" });
+    expect(calls[8]).toMatchObject({
       url: "/api/admin/users/user%201/restore",
       method: "POST",
     });
-    expect(calls[6]?.body).toEqual({
+    expect(calls[8]?.headers.get("x-reauth-grant")).toBeNull();
+    expect(calls[9]?.headers.get("x-reauth-grant")).toBe("grant-restore_user");
+    expect(calls[10]?.body).toEqual({
+      purpose: "admin",
+      action: "restore_user",
+      subjectId: "user-2",
+    });
+    expect(calls[11]?.body).toEqual({
       purpose: "admin",
       action: "permanent_delete_user",
       subjectId: "user-9",
     });
-    expect(calls[7]).toMatchObject({
+    expect(calls[12]).toMatchObject({
       url: "/api/admin/users/user-9/permanent",
       method: "DELETE",
       body: { confirmation: "mona@example.com" },
     });
-    expect(calls[7]?.headers.get("x-reauth-grant")).toBe("grant-1");
+    expect(calls[12]?.headers.get("x-reauth-grant")).toBe("grant-1");
   });
 
   it("allowlists exactly the new routes through the proxy", () => {
-    expect(isAllowedApiRoute("GET", "/api/admin/users/sudo-mode")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/admin/users/sudo-mode/close")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/sudo/status")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/sudo/open")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/sudo/close")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/users/sudo-mode")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/admin/users/sudo-mode/close")).toBe(false);
+    expect(isAllowedApiRoute("GET", "/api/admin/sudo/open")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/users/trash")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/users/user-1/restore")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/admin/users/user-1/permanent")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/admin/users/sudo-mode")).toBe(false);
+    expect(isAllowedApiRoute("DELETE", "/api/admin/sudo/status")).toBe(false);
     expect(isAllowedApiRoute("DELETE", "/api/admin/users/trash")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/users/user-1/restore")).toBe(false);
     expect(isAllowedApiRoute("POST", "/api/admin/users/user-1/permanent")).toBe(false);
@@ -214,23 +272,26 @@ describe("sudo banner and trash rendering", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (String(url).endsWith("/sudo-mode")) {
+        if (String(url).endsWith("/sudo/status")) {
           return jsonResponse({ ...ACTIVE, expiresAt });
         }
         if (String(url).endsWith("/trash")) {
           return jsonResponse({
-            users: [
+            items: [
               {
                 id: "u1",
                 name: "Mona Staff",
-                email: "mona@example.com",
+                email: "",
                 username: "mona",
-                role: "staff",
-                deletedAt,
-                purgeAfter,
-                deletedByName: "Admin One",
+                roles: ["staff"],
+                deleted_at: deletedAt,
+                purge_after: purgeAfter,
+                deleted_by_name: "Admin One",
+                confirmation_identifier: "mona",
               },
             ],
+            total: 1,
+            retentionDays: 30,
           });
         }
         return jsonResponse({ ok: true });
@@ -243,7 +304,7 @@ describe("sudo banner and trash rendering", () => {
           <UserManagementSudoProvider enabled showReauthPassword googleKind="sudo">
             <SudoModeBanner />
           </UserManagementSudoProvider>
-          <UserManagementSudoProvider enabled showReauthPassword googleKind="permanent">
+          <UserManagementSudoProvider enabled showReauthPassword googleKind="trash">
             <TrashUsersSection />
           </UserManagementSudoProvider>
         </I18nProvider>
@@ -272,11 +333,11 @@ describe("sudo banner and trash rendering", () => {
     });
   });
 
-  it("locks trash actions while sudo is closed and offers opening", async () => {
+  it("offers passkey opening while closed and fresh-confirmation trash actions", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (String(url).endsWith("/sudo-mode")) {
+        if (String(url).endsWith("/sudo/status")) {
           return jsonResponse({
             active: false,
             expiresAt: null,
@@ -285,17 +346,21 @@ describe("sudo banner and trash rendering", () => {
           });
         }
         return jsonResponse({
-          users: [
+          items: [
             {
               id: "u1",
               name: "Guest One",
               email: "guest@example.com",
               username: null,
-              role: "guest",
-              deletedAt: new Date().toISOString(),
-              purgeAfter: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+              roles: [],
+              deleted_at: new Date().toISOString(),
+              purge_after: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+              deleted_by_name: null,
+              confirmation_identifier: "guest@example.com",
             },
           ],
+          total: 1,
+          retentionDays: 30,
         });
       }),
     );
@@ -306,7 +371,7 @@ describe("sudo banner and trash rendering", () => {
           <UserManagementSudoProvider enabled showReauthPassword={false} googleKind="sudo">
             <SudoModeBanner />
           </UserManagementSudoProvider>
-          <UserManagementSudoProvider enabled showReauthPassword={false} googleKind="permanent">
+          <UserManagementSudoProvider enabled showReauthPassword={false} googleKind="trash">
             <TrashUsersSection />
           </UserManagementSudoProvider>
         </I18nProvider>
@@ -318,11 +383,20 @@ describe("sudo banner and trash rendering", () => {
       await screen.findByRole("button", { name: new RegExp(enDashboard.sudoOpen) }),
     ).toBeTruthy();
     expect(screen.getByText(enDashboard.sudoPasskeyHint)).toBeTruthy();
+    // The passkey button actually opens sudo; it is not a hint only.
+    expect(
+      screen.getByRole("button", { name: new RegExp(enDashboard.passkeyConfirm) }),
+    ).toBeTruthy();
     expect(await screen.findByText("Guest One")).toBeTruthy();
     expect(screen.getByText(enDashboard.trashLockedHint)).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: new RegExp(enDashboard.trashRestore) }),
-    ).toHaveProperty("disabled", true);
+    // Outside sudo the restore action opens the fresh-confirmation
+    // dialog instead of being locked out.
+    const restoreButton = screen.getByRole("button", {
+      name: new RegExp(enDashboard.trashRestore),
+    });
+    expect(restoreButton).toHaveProperty("disabled", false);
+    fireEvent.click(restoreButton);
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 });
 
@@ -343,6 +417,11 @@ describe("delete dialog copy", () => {
     expect(usersPage).toContain('dc("moveUserToTrash")');
     expect(usersPage).toContain('dc("sudoDeleteSeparate")');
     expect(usersPage).toContain('dc("userMovedToTrash")');
+    expect(usersPage).toContain('"delete_admin_user"');
+    expect(usersPage).toContain("deleteCoveredBySudo");
+    expect(component).toContain("apiOpenSudoModeWithPasskey");
+    expect(component).toContain('action: "restore_user"');
+    expect(component).toContain('action: "permanent_delete_user"');
     expect(component).toContain('role="timer"');
     expect(component).toContain('role="alertdialog"');
     expect(component).toContain("shadow-none");

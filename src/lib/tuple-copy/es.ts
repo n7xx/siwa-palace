@@ -794,11 +794,11 @@ export const dashboardData = {
   sudoRetry: "Intentar de nuevo",
   saveErrorSudoRequired: "La gestión de usuarios está cerrada. Ábrela arriba e inténtalo de nuevo.",
   sudoPasskeyHint:
-    "Hay una clave de acceso disponible para esta cuenta, pero la confirmación con clave de acceso aún no está lista aquí. Usa Google o tu contraseña si aparecen.",
+    "Puedes abrir la gestión de usuarios con tu clave de acceso, o usar Google o tu contraseña si aparecen.",
   sudoNoMethod:
     "No hay ningún método de confirmación disponible para esta cuenta, así que la gestión de usuarios no se puede abrir aquí.",
   sudoDeleteSeparate:
-    "Incluso con la gestión de usuarios abierta, eliminar una cuenta, especialmente un administrador, sigue necesitando su propia confirmación separada: escribe el nombre de usuario o el correo y confirma tu identidad otra vez.",
+    "Eliminar a otro administrador siempre necesita su propia confirmación nueva, incluso con la gestión de usuarios abierta. Las demás cuentas necesitan escribir el nombre de usuario o el correo, y una confirmación nueva solo con la gestión de usuarios cerrada.",
   moveUserToTrash: "Mover a la papelera",
   userMovedToTrash: "Usuario movido a la papelera por 30 días.",
   trashTitle: "Papelera",
@@ -807,7 +807,7 @@ export const dashboardData = {
   trashEmpty: "La papelera está vacía. Las cuentas eliminadas aparecerán aquí durante 30 días.",
   trashLoadError: "No se pudo cargar la papelera.",
   trashLockedHint:
-    "Abre la gestión de usuarios arriba para restaurar cuentas o eliminarlas definitivamente.",
+    "La gestión de usuarios está cerrada, así que restaurar o eliminar definitivamente una cuenta pedirá una confirmación nueva. Restaurar a un administrador siempre la pide.",
   trashDeletedAt: "Movido a la papelera",
   trashPurgeAfter: "Eliminado definitivamente después de",
   trashDeletedBy: "Eliminado por",

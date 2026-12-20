@@ -21,7 +21,7 @@ export type SudoScope = typeof SUDO_SCOPE;
 export const SUDO_TTL_SECONDS = 10 * 60;
 export const USER_TRASH_RETENTION_DAYS = 30;
 
-export type SudoAuthMethod = "password" | "google";
+export type SudoAuthMethod = "password" | "google" | "passkey";
 export type SudoCloseReason =
   | "explicit"
   | "expired"

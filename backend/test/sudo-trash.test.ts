@@ -51,7 +51,7 @@ interface Json {
   expiresAt?: string;
   remainingSeconds?: number;
   authMethod?: string;
-  methods?: { password: boolean; google: boolean };
+  methods?: { password: boolean; google: boolean; passkey: boolean };
   items?: Array<Record<string, unknown>>;
   user?: { id: string; email?: string; username?: string | null } | null;
   trashed?: boolean;
@@ -299,6 +299,7 @@ test("sudo status/open/close: scope, proof, session binding, audit", async () =>
   assert.equal(r.status, 200);
   assert.equal(r.json.active, false);
   assert.equal(r.json.methods?.password, true);
+  assert.equal(r.json.methods?.passkey, false, "no passkey registered yet");
 
   r = await req("GET", "/api/admin/sudo/status?scope=payments", {
     cookie: adminCookie,
@@ -328,6 +329,7 @@ test("sudo status/open/close: scope, proof, session binding, audit", async () =>
 
   const opened = await openSudo();
   assert.equal(opened.json.authMethod, "password");
+  assert.equal(opened.json.methods?.password, true, "open returns the full status shape");
   assert.ok((opened.json.remainingSeconds ?? 0) > 590);
   assert.ok((opened.json.remainingSeconds ?? 0) <= 600);
   const expiresInMs = new Date(opened.json.expiresAt as string).getTime() - Date.now();

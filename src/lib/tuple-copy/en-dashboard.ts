@@ -349,11 +349,11 @@ export const dashboardData = {
   sudoRetry: "Try again",
   saveErrorSudoRequired: "User management is closed. Open it above, then try again.",
   sudoPasskeyHint:
-    "A passkey is available on this account, but passkey confirmation is not ready here yet. Use Google or your password if shown.",
+    "You can open user management with your passkey, or use Google or your password if shown.",
   sudoNoMethod:
     "No confirmation method is available for this account, so user management cannot be opened here.",
   sudoDeleteSeparate:
-    "Even while user management is open, deleting an account, especially an admin, still needs its own separate confirmation: type the username or email and confirm your identity again.",
+    "Deleting another admin always needs its own fresh confirmation, even while user management is open. Other accounts need the typed username or email, and a fresh confirmation only while user management is closed.",
   moveUserToTrash: "Move to Trash",
   userMovedToTrash: "User moved to Trash for 30 days.",
   trashTitle: "Trash",
@@ -361,7 +361,8 @@ export const dashboardData = {
     "Deleted accounts stay here for 30 days. Restore one to bring it back, or delete it permanently before its time runs out.",
   trashEmpty: "Trash is empty. Deleted accounts will appear here for 30 days.",
   trashLoadError: "Trash could not be loaded.",
-  trashLockedHint: "Open user management above to restore accounts or delete them permanently.",
+  trashLockedHint:
+    "User management is closed, so restoring or permanently deleting an account will ask for a fresh confirmation. Restoring an admin always does.",
   trashDeletedAt: "Moved to Trash",
   trashPurgeAfter: "Deleted permanently after",
   trashDeletedBy: "Deleted by",

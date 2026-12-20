@@ -1,48 +1,44 @@
 import { apiJson } from "./client";
-import { apiReauth, apiStartGoogleReauth } from "./contracts";
+import {
+  apiCompleteGoogleReauth,
+  apiPasskeyStepUp,
+  apiReauth,
+  apiStartGoogleReauth,
+} from "./contracts";
 
 /**
- * Sudo Mode + Trash client adapter (frontend half of the approved plan).
+ * Sudo Mode + Trash client adapter (final integrated contract,
+ * docs/user-management-security.md + docs/passkey-stepup.md).
  *
- * Contract consumed from the backend branch:
- * - GET    /api/admin/users/sudo-mode        -> SudoModeStatus
- * - POST   /api/admin/users/sudo-mode/close  -> SudoModeStatus
- * - GET    /api/admin/users/trash            -> { users: TrashUser[] }
- * - POST   /api/admin/users/:id/restore      -> { ok: true, ... }
- * - DELETE /api/admin/users/:id/permanent    -> { ok: true, ... }
- * - DELETE /api/admin/users/:id              -> move to trash (existing
+ * - GET    /api/admin/sudo/status           -> SudoModeStatus
+ * - POST   /api/admin/sudo/open             -> SudoModeStatus
+ * - POST   /api/admin/sudo/close            -> SudoModeStatus
+ * - GET    /api/admin/users/trash           -> { items: TrashUser[] }
+ * - POST   /api/admin/users/:id/restore     -> { ok: true, ... }
+ * - DELETE /api/admin/users/:id/permanent   -> { ok: true, ... }
+ * - DELETE /api/admin/users/:id             -> move to trash (existing
  *   route, apiDeleteUser in contracts.ts; the account is kept in Trash
  *   for 30 days instead of being erased at once)
  *
- * Opening Sudo Mode reuses the existing reauth machinery, adapted with
- * an explicit purpose and scope so the confirmation cannot be spent on
- * anything else:
- * - Password: POST /api/reauth with
- *   { password, purpose: "admin", action: "sudo_user_management",
- *     scope: "user-management" }
- * - Google: POST /api/reauth/google/start with
- *   { purpose: "admin", action: "sudo_user_management",
- *     scope: "user-management" }, then the existing Google redirect and
- *   POST /api/reauth/google/complete { challenge }.
- * A successful opening confirmation is expected to open the sudo window
- * on the server (session-bound) and answer with the SudoModeStatus,
- * either bare or wrapped as { sudo: status } / { status }. A bare
- * { grant } answer is also accepted: the adapter then re-reads
- * GET /sudo-mode, which must report the opened window. There is no
- * separate "open" endpoint in this contract.
+ * One reauth contract for every proof: purpose "admin" plus the bound
+ * action. Opening Sudo Mode is action "open_sudo" (subjectless),
+ * minted by password (POST /api/reauth), Google
+ * (POST /api/reauth/google/start + /complete) or passkey
+ * (POST /api/reauth/passkey/start + /complete), then spent exactly
+ * once as the x-reauth-grant header on POST /api/admin/sudo/open,
+ * which binds the ten-minute window to the current session.
  *
- * Permanent deletion from Trash follows the existing delete pattern:
- * a fresh, single-use reauth grant bound to
- * action "permanent_delete_user" + subjectId (password via /reauth,
- * Google via /reauth/google/start + complete), sent as the
- * x-reauth-grant header, plus the typed confirmation in the JSON body
- * as { confirmation }. Restore and permanent deletion are expected to
- * require an active sudo window on the server; the UI also gates them.
+ * Restore: a non-admin restore may ride an active sudo window or a
+ * fresh "restore_user" grant; restoring an admin always needs the
+ * fresh grant, even inside sudo. Permanent deletion always needs a
+ * fresh "permanent_delete_user" grant bound to the target plus the
+ * typed confirmation identifier; sudo never substitutes.
  */
 
 export const SUDO_SCOPE = "user-management" as const;
-export const SUDO_REAUTH_ACTION = "sudo_user_management" as const;
+export const SUDO_REAUTH_ACTION = "open_sudo" as const;
 export const PERMANENT_DELETE_REAUTH_ACTION = "permanent_delete_user" as const;
+export const RESTORE_REAUTH_ACTION = "restore_user" as const;
 /** Days a deleted account stays restorable in Trash. */
 export const TRASH_RETENTION_DAYS = 30;
 
@@ -64,10 +60,14 @@ export interface TrashUser {
   name: string;
   email: string;
   username: string | null;
+  /** Highest-privilege role for the label, or null for a guest. */
   role: string | null;
+  roles: string[];
   deletedAt: string;
   purgeAfter: string;
   deletedByName: string | null;
+  /** Exact identifier the admin types to permanently delete. */
+  confirmationIdentifier: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -83,31 +83,21 @@ function optionalString(value: unknown): string | null {
 }
 
 /**
- * Parse a sudo status payload. Accepts the bare contract object and
- * the wrapped variants { sudo } / { status } so the parallel backend
- * branch has one obvious shape to align to without breaking the UI.
- * An active window without a parseable expiry is refused: the UI must
- * never show an open window it cannot count down.
+ * Parse the sudo status payload. An active window without a parseable
+ * expiry is refused: the UI must never show an open window it cannot
+ * count down.
  */
 export function parseSudoModeStatus(value: unknown): SudoModeStatus {
-  const row = isRecord(value)
-    ? isRecord(value["sudo"])
-      ? value["sudo"]
-      : isRecord(value["status"])
-        ? value["status"]
-        : value
-    : null;
-  if (!row || typeof row["active"] !== "boolean") throw invalidResponse();
-  const scope = row["scope"];
-  if (scope !== undefined && scope !== SUDO_SCOPE) throw invalidResponse();
-  const expiresAt = optionalString(row["expiresAt"]);
-  if (row["active"] && (!expiresAt || Number.isNaN(Date.parse(expiresAt)))) {
+  if (!isRecord(value) || typeof value["active"] !== "boolean") throw invalidResponse();
+  if (value["scope"] !== SUDO_SCOPE) throw invalidResponse();
+  const expiresAt = optionalString(value["expiresAt"]);
+  if (value["active"] && (!expiresAt || Number.isNaN(Date.parse(expiresAt)))) {
     throw invalidResponse();
   }
-  const methods = isRecord(row["methods"]) ? row["methods"] : {};
+  const methods = isRecord(value["methods"]) ? value["methods"] : {};
   return {
-    active: row["active"],
-    expiresAt: row["active"] ? expiresAt : null,
+    active: value["active"],
+    expiresAt: value["active"] ? expiresAt : null,
     scope: SUDO_SCOPE,
     methods: {
       google: methods["google"] === true,
@@ -117,26 +107,34 @@ export function parseSudoModeStatus(value: unknown): SudoModeStatus {
   };
 }
 
+const ROLE_PRIORITY = ["admin", "staff", "viewer"] as const;
+
 export function parseTrashUsers(value: unknown): TrashUser[] {
-  if (!isRecord(value) || !Array.isArray(value["users"])) throw invalidResponse();
-  return value["users"].map((entry) => {
+  if (!isRecord(value) || !Array.isArray(value["items"])) throw invalidResponse();
+  return value["items"].map((entry) => {
     if (!isRecord(entry)) throw invalidResponse();
     const id = optionalString(entry["id"]);
-    const deletedAt = optionalString(entry["deletedAt"]);
-    const purgeAfter = optionalString(entry["purgeAfter"]);
-    if (!id || !deletedAt || !purgeAfter) throw invalidResponse();
+    const deletedAt = optionalString(entry["deleted_at"]);
+    const purgeAfter = optionalString(entry["purge_after"]);
+    const confirmationIdentifier = optionalString(entry["confirmation_identifier"]);
+    if (!id || !deletedAt || !purgeAfter || !confirmationIdentifier) throw invalidResponse();
     if (Number.isNaN(Date.parse(deletedAt)) || Number.isNaN(Date.parse(purgeAfter))) {
       throw invalidResponse();
     }
+    const roles = Array.isArray(entry["roles"])
+      ? entry["roles"].filter((r): r is string => typeof r === "string")
+      : [];
     return {
       id,
       name: optionalString(entry["name"]) ?? "",
       email: optionalString(entry["email"]) ?? "",
       username: optionalString(entry["username"]),
-      role: optionalString(entry["role"]),
+      role: ROLE_PRIORITY.find((role) => roles.includes(role)) ?? null,
+      roles,
       deletedAt,
       purgeAfter,
-      deletedByName: optionalString(entry["deletedByName"]),
+      deletedByName: optionalString(entry["deleted_by_name"]),
+      confirmationIdentifier,
     };
   });
 }
@@ -171,65 +169,89 @@ export function trashDaysRemaining(purgeAfter: string, now: number = Date.now())
 }
 
 export async function apiGetSudoMode(): Promise<SudoModeStatus> {
-  return parseSudoModeStatus(await apiJson<unknown>("/admin/users/sudo-mode"));
+  return parseSudoModeStatus(await apiJson<unknown>("/admin/sudo/status"));
 }
 
 export async function apiCloseSudoMode(): Promise<SudoModeStatus> {
   return parseSudoModeStatus(
-    await apiJson<unknown>("/admin/users/sudo-mode/close", { method: "POST", json: {} }),
+    await apiJson<unknown>("/admin/sudo/close", {
+      method: "POST",
+      json: { scope: SUDO_SCOPE },
+    }),
   );
 }
 
-/**
- * Open Sudo Mode with the account password through the existing reauth
- * endpoint, bound to the user-management scope. See the module header
- * for the exact payload and the accepted response shapes.
- */
+/** Spend a fresh open_sudo grant to open the session-bound window. */
+export async function apiOpenSudoModeWithGrant(grant: string): Promise<SudoModeStatus> {
+  return parseSudoModeStatus(
+    await apiJson<unknown>("/admin/sudo/open", {
+      method: "POST",
+      json: { scope: SUDO_SCOPE },
+      headers: { "x-reauth-grant": grant },
+    }),
+  );
+}
+
+/** Open Sudo Mode with the account password. */
 export async function apiOpenSudoModeWithPassword(password: string): Promise<SudoModeStatus> {
-  const value = await apiJson<unknown>("/reauth", {
-    json: {
-      password,
-      purpose: "admin",
-      action: SUDO_REAUTH_ACTION,
-      scope: SUDO_SCOPE,
-    },
+  const grant = await apiReauth(password, "admin", undefined, {
+    action: SUDO_REAUTH_ACTION,
   });
-  if (isRecord(value) && typeof value["grant"] === "string" && value["active"] === undefined) {
-    // Grant-only answer: the server opened the window while minting.
-    return apiGetSudoMode();
-  }
-  return parseSudoModeStatus(value);
+  return apiOpenSudoModeWithGrant(grant);
+}
+
+/** Open Sudo Mode with a registered passkey (Google/password remain). */
+export async function apiOpenSudoModeWithPasskey(): Promise<SudoModeStatus> {
+  const grant = await apiPasskeyStepUp({ binding: { action: SUDO_REAUTH_ACTION } });
+  return apiOpenSudoModeWithGrant(grant.grant);
 }
 
 /** Start the Google confirmation that opens Sudo Mode. */
 export async function apiStartSudoModeGoogleReauth(): Promise<string> {
-  return apiStartGoogleReauth({ action: SUDO_REAUTH_ACTION, scope: SUDO_SCOPE });
+  return apiStartGoogleReauth({ action: SUDO_REAUTH_ACTION });
 }
 
 /**
- * Finish the Google confirmation after the redirect back. Accepts a
- * status answer directly, or a grant answer followed by a status
- * re-read (the window opens server-side on completion).
+ * Finish the Google confirmation after the redirect back: the minted
+ * open_sudo grant is spent on the open endpoint, binding sudo to the
+ * fresh Google session the browser now holds.
  */
 export async function apiCompleteSudoModeGoogleReauth(challenge: string): Promise<SudoModeStatus> {
-  const value = await apiJson<unknown>("/reauth/google/complete", { json: { challenge } });
-  if (isRecord(value) && typeof value["grant"] === "string" && value["active"] === undefined) {
-    const action = value["action"];
-    if (action != null && action !== SUDO_REAUTH_ACTION) throw invalidResponse();
-    return apiGetSudoMode();
+  const grant = await apiCompleteGoogleReauth(challenge);
+  if (grant.action !== SUDO_REAUTH_ACTION || grant.subjectId !== null) {
+    throw invalidResponse();
   }
-  return parseSudoModeStatus(value);
+  return apiOpenSudoModeWithGrant(grant.grant);
 }
 
 export async function apiListTrashUsers(): Promise<TrashUser[]> {
   return parseTrashUsers(await apiJson<unknown>("/admin/users/trash"));
 }
 
-export async function apiRestoreTrashUser(userId: string): Promise<void> {
+/**
+ * Restore a trashed account. Without a grant this rides an active
+ * sudo window (non-admin targets only, enforced server-side); with a
+ * fresh restore_user grant it works for admins and outside sudo.
+ */
+export async function apiRestoreTrashUser(userId: string, grant?: string): Promise<void> {
   await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}/restore`, {
     method: "POST",
     json: {},
+    ...(grant ? { headers: { "x-reauth-grant": grant } } : {}),
   });
+}
+
+/** Mint the fresh password grant an admin restore is bound to. */
+export async function apiMintRestoreGrant(password: string, userId: string): Promise<string> {
+  return apiReauth(password, "admin", undefined, {
+    action: RESTORE_REAUTH_ACTION,
+    subjectId: userId,
+  });
+}
+
+/** Start the Google confirmation an admin restore is bound to. */
+export async function apiStartRestoreGoogleReauth(userId: string): Promise<string> {
+  return apiStartGoogleReauth({ action: RESTORE_REAUTH_ACTION, subjectId: userId });
 }
 
 /** Mint the fresh password grant a permanent deletion is bound to. */
@@ -250,8 +272,8 @@ export async function apiStartPermanentDeleteGoogleReauth(userId: string): Promi
 
 /**
  * Permanently erase a trashed account. `confirmation` is the typed
- * username/email the admin entered; `grant` is the fresh single-use
- * reauth grant bound to this exact user.
+ * confirmation identifier; `grant` is the fresh single-use reauth
+ * grant bound to this exact user.
  */
 export async function apiPermanentDeleteUser(
   userId: string,

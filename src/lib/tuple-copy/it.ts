@@ -792,11 +792,11 @@ export const dashboardData = {
   sudoRetry: "Riprova",
   saveErrorSudoRequired: "La gestione utenti è chiusa. Aprila qui sopra e riprova.",
   sudoPasskeyHint:
-    "Per questo account è disponibile una passkey, ma la conferma con passkey non è ancora pronta qui. Usa Google o la password, se mostrati.",
+    "Puoi aprire la gestione utenti con la tua passkey, oppure usare Google o la password, se mostrati.",
   sudoNoMethod:
     "Nessun metodo di conferma è disponibile per questo account, quindi la gestione utenti non può essere aperta qui.",
   sudoDeleteSeparate:
-    "Anche con la gestione utenti aperta, eliminare un account, soprattutto un admin, richiede sempre una conferma separata: digita il nome utente o l’e-mail e conferma di nuovo la tua identità.",
+    "Eliminare un altro admin richiede sempre una sua conferma recente, anche con la gestione utenti aperta. Gli altri account richiedono nome utente o e-mail digitati, e una conferma recente solo con la gestione utenti chiusa.",
   moveUserToTrash: "Sposta nel cestino",
   userMovedToTrash: "Utente spostato nel cestino per 30 giorni.",
   trashTitle: "Cestino",
@@ -805,7 +805,7 @@ export const dashboardData = {
   trashEmpty: "Il cestino è vuoto. Gli account eliminati appariranno qui per 30 giorni.",
   trashLoadError: "Il cestino non è stato caricato.",
   trashLockedHint:
-    "Apri la gestione utenti qui sopra per ripristinare gli account o eliminarli definitivamente.",
+    "La gestione utenti è chiusa, quindi ripristinare o eliminare definitivamente un account chiederà una conferma recente. Ripristinare un admin la chiede sempre.",
   trashDeletedAt: "Spostato nel cestino",
   trashPurgeAfter: "Eliminato definitivamente dopo",
   trashDeletedBy: "Eliminato da",

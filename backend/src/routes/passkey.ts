@@ -8,15 +8,7 @@ import {
   type AuthenticatorTransportFuture,
 } from "@simplewebauthn/server";
 import { PRIVILEGED_REAUTH_TTL_SECONDS } from "../auth.js";
-import {
-  audit,
-  consumeRateLimit,
-  consumeReauthGrant,
-  deny,
-  hashToken,
-  newToken,
-  requireAdmin,
-} from "../identity.js";
+import { audit, consumeRateLimit, deny, hashToken, newToken, requireAdmin } from "../identity.js";
 import {
   PASSKEY_STEPUP_TTL_SECONDS,
   decodePasskeyPublicKey,
@@ -28,7 +20,7 @@ import {
 import type { RouteContext } from "./context.js";
 
 /**
- * Admin passkey step-up (0041).
+ * Admin passkey step-up (0043).
  *
  * Enrollment, listing and deletion are admin-only and audited here;
  * the registration ceremony itself is the official Better Auth
@@ -37,7 +29,7 @@ import type { RouteContext } from "./context.js";
  * sign-in flow is unreachable.
  *
  * Step-up is purpose-bound: start stores a challenge bound to this
- * admin, this session and one action/subject (or sudo_open), and
+ * admin, this session and one action/subject, and
  * complete verifies the assertion server-side with
  * @simplewebauthn/server, burns the challenge on the first attempt
  * by the bound admin+session, and mints the existing hashed
@@ -51,19 +43,23 @@ const MAX_PASSKEYS_PER_ADMIN = 10;
 
 const startSchema = z
   .object({
-    purpose: z.enum(["admin", "sudo"]),
-    action: z
-      .enum([
-        "delete_user",
-        "revoke_role",
-        "create_user",
-        "reset_password",
-        "disable_user",
-        "enable_user",
-        "change_email",
-        "sudo_open",
-      ])
-      .optional(),
+    // One contract for every proof: purpose 'admin' plus the bound
+    // action, identical to password/Google reauth. Opening Sudo Mode
+    // is action 'open_sudo' (subjectless); there is no sudo purpose.
+    purpose: z.literal("admin"),
+    action: z.enum([
+      "delete_user",
+      "delete_admin_user",
+      "permanent_delete_user",
+      "restore_user",
+      "open_sudo",
+      "revoke_role",
+      "create_user",
+      "reset_password",
+      "disable_user",
+      "enable_user",
+      "change_email",
+    ]),
     subjectId: z.string().min(1).max(128).optional(),
   })
   .strict();
@@ -145,31 +141,6 @@ function pluginErrorCode(body: unknown): string | undefined {
     if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return code;
   }
   return undefined;
-}
-
-/**
- * Sudo Mode integration point: consume the single-use grant a passkey
- * sudo step-up minted. Returns false on replay, expiry, wrong user or
- * a grant minted for any other purpose/action, so the sudo branch can
- * gate opening sudo mode on exactly this check.
- */
-export async function consumeSudoStepUpGrant(
-  pool: RouteContext["pool"],
-  userId: string,
-  rawGrant: string,
-): Promise<boolean> {
-  return consumeReauthGrant(
-    pool,
-    userId,
-    rawGrant,
-    "sudo",
-    PRIVILEGED_REAUTH_TTL_SECONDS,
-    "passkey",
-    {
-      action: "sudo_open",
-      subjectId: null,
-    },
-  );
 }
 
 export function registerPasskeyRoutes(app: FastifyInstance, ctx: RouteContext): void {

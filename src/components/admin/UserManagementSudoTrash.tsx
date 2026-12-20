@@ -18,18 +18,21 @@ import { useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime, formatNumber, selectPlural } from "@/lib/locales";
 import { showSaveErrorToast } from "@/lib/save-errors";
-import { deleteConfirmationIdentifiers, matchesDeleteConfirmation } from "@/lib/reauth-methods";
-import { apiCompleteGoogleReauth, apiSocialSignInUrl } from "@/lib/api/contracts";
+import { matchesDeleteConfirmation } from "@/lib/reauth-methods";
+import { apiCompleteGoogleReauth, apiPasskeyStepUp, apiSocialSignInUrl } from "@/lib/api/contracts";
 import {
   apiCloseSudoMode,
   apiCompleteSudoModeGoogleReauth,
   apiGetSudoMode,
   apiListTrashUsers,
   apiMintPermanentDeleteGrant,
+  apiMintRestoreGrant,
+  apiOpenSudoModeWithPasskey,
   apiOpenSudoModeWithPassword,
   apiPermanentDeleteUser,
   apiRestoreTrashUser,
   apiStartPermanentDeleteGoogleReauth,
+  apiStartRestoreGoogleReauth,
   apiStartSudoModeGoogleReauth,
   formatSudoCountdown,
   sudoRemainingMs,
@@ -47,8 +50,8 @@ import { stableContext } from "@/lib/stable-context";
  * so each mounts its own provider instance; they share the sudo and
  * trash data through the React Query cache (["admin-users", ...]),
  * which is also how a move-to-trash from the page refreshes Trash.
- * A Google confirmation redirect can return for either opening the
- * window or permanently deleting one trashed account: googleKind
+ * A Google confirmation redirect can return for opening the window
+ * or for a trash action (restore / permanent delete): googleKind
  * tells each instance which stored action is theirs to complete.
  * Only admins mount it; the backend remains the authority.
  */
@@ -57,6 +60,7 @@ const GOOGLE_REAUTH_KEY = "siwa-sudo-trash-google-reauth";
 
 type StoredGoogleAction =
   | { challenge: string; kind: "sudo" }
+  | { challenge: string; kind: "restore"; user: TrashUser }
   | {
       challenge: string;
       kind: "permanent";
@@ -64,6 +68,13 @@ type StoredGoogleAction =
       identifiers: string[];
       confirmation: string;
     };
+
+interface HeldGrant {
+  grant: string;
+  userId: string;
+  expiresAt: number;
+  source: "google" | "passkey";
+}
 
 interface PendingPermanent {
   user: TrashUser;
@@ -84,12 +95,22 @@ interface SudoTrashState {
   sudoPasswordError: string | undefined;
   openWithPassword: (event: FormEvent) => void;
   openWithGoogle: () => void;
+  openWithPasskey: () => void;
   closeNow: () => void;
   trash: TrashUser[];
   trashLoading: boolean;
   trashError: boolean;
   refetchTrash: () => void;
   restore: (user: TrashUser) => void;
+  pendingRestore: TrashUser | null;
+  closeRestore: () => void;
+  restorePassword: string;
+  setRestorePassword: (value: string) => void;
+  restorePasswordError: string | undefined;
+  restoreConfirmedSource: "google" | "passkey" | null;
+  restoreWithGoogle: () => void;
+  restoreWithPasskey: () => void;
+  confirmRestore: (event: FormEvent) => void;
   pendingPermanent: PendingPermanent | null;
   openPermanent: (user: TrashUser) => void;
   closePermanent: () => void;
@@ -99,8 +120,9 @@ interface SudoTrashState {
   permanentPassword: string;
   setPermanentPassword: (value: string) => void;
   permanentPasswordError: string | undefined;
-  permanentGoogleConfirmed: boolean;
+  permanentConfirmedSource: "google" | "passkey" | null;
   permanentWithGoogle: () => void;
+  permanentWithPasskey: () => void;
   confirmPermanent: (event: FormEvent) => void;
 }
 
@@ -121,7 +143,7 @@ export function UserManagementSudoProvider({
   /** Admins only: staff/viewer never mount the queries or actions. */
   enabled: boolean;
   /** Which Google confirmation return this instance completes. */
-  googleKind: "sudo" | "permanent";
+  googleKind: "sudo" | "trash";
   /**
    * Existing delete-dialog rule: the password field is only for
    * credential-only admins; Google-linked admins confirm with Google.
@@ -144,11 +166,11 @@ export function UserManagementSudoProvider({
   const [permanentPasswordError, setPermanentPasswordError] = useState<string | undefined>(
     undefined,
   );
-  const [permanentGoogleGrant, setPermanentGoogleGrant] = useState<{
-    grant: string;
-    userId: string;
-    expiresAt: number;
-  } | null>(null);
+  const [permanentGrant, setPermanentGrant] = useState<HeldGrant | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<TrashUser | null>(null);
+  const [restorePassword, setRestorePassword] = useState("");
+  const [restorePasswordError, setRestorePasswordError] = useState<string | undefined>(undefined);
+  const [restoreGrant, setRestoreGrant] = useState<HeldGrant | null>(null);
   const expiredNotifiedFor = useRef<string | null>(null);
 
   const sudoQuery = useQuery({
@@ -221,7 +243,9 @@ export function UserManagementSudoProvider({
         const challenge =
           action.kind === "sudo"
             ? await apiStartSudoModeGoogleReauth()
-            : await apiStartPermanentDeleteGoogleReauth(action.user.id);
+            : action.kind === "restore"
+              ? await apiStartRestoreGoogleReauth(action.user.id)
+              : await apiStartPermanentDeleteGoogleReauth(action.user.id);
         sessionStorage.setItem(
           GOOGLE_REAUTH_KEY,
           JSON.stringify({ ...action, challenge } satisfies StoredGoogleAction),
@@ -247,7 +271,8 @@ export function UserManagementSudoProvider({
     void (async () => {
       try {
         const action = JSON.parse(raw) as StoredGoogleAction;
-        if (action.kind !== googleKind) return; // the other instance completes it
+        const mine = googleKind === "sudo" ? action.kind === "sudo" : action.kind !== "sudo";
+        if (!mine) return; // the other instance completes it
         if (!action.challenge) {
           throw new Error("invalid_google_reauth");
         }
@@ -262,17 +287,27 @@ export function UserManagementSudoProvider({
           const grant = await apiCompleteGoogleReauth(action.challenge);
           if (cancelled) return;
           sessionStorage.removeItem(GOOGLE_REAUTH_KEY);
-          if (grant.action !== "permanent_delete_user" || grant.subjectId !== action.user.id) {
+          const expectedAction =
+            action.kind === "restore" ? "restore_user" : "permanent_delete_user";
+          if (grant.action !== expectedAction || grant.subjectId !== action.user.id) {
             throw new Error("google_reauth_required");
           }
-          setPermanentGoogleGrant({
+          const held: HeldGrant = {
             grant: grant.grant,
             userId: action.user.id,
             expiresAt: Date.now() + GOOGLE_REAUTH_GRANT_MS,
-          });
-          setPendingPermanent({ user: action.user, identifiers: action.identifiers });
-          setPermanentConfirm(action.confirmation);
-          setPermanentPassword("");
+            source: "google",
+          };
+          if (action.kind === "restore") {
+            setRestoreGrant(held);
+            setPendingRestore(action.user);
+            setRestorePassword("");
+          } else {
+            setPermanentGrant(held);
+            setPendingPermanent({ user: action.user, identifiers: action.identifiers });
+            setPermanentConfirm(action.confirmation);
+            setPermanentPassword("");
+          }
           toast.success(dc("googleConfirmed"));
         }
       } catch (error) {
@@ -322,6 +357,18 @@ export function UserManagementSudoProvider({
       });
     },
     openWithGoogle: () => void startGoogle({ challenge: "", kind: "sudo" }),
+    openWithPasskey: () => {
+      void runBusy(async () => {
+        try {
+          const status = await apiOpenSudoModeWithPasskey();
+          setSudoStatus(status);
+          toast.success(status.active ? dc("sudoOpened") : dc("sudoExpired"));
+          await qc.invalidateQueries({ queryKey: ["admin-users", "trash"] });
+        } catch (error) {
+          showSaveErrorToast(error, lang, { context: "users" });
+        }
+      });
+    },
     closeNow: () => {
       void runBusy(async () => {
         try {
@@ -340,37 +387,128 @@ export function UserManagementSudoProvider({
     trashError: trashQuery.isError,
     refetchTrash: () => void trashQuery.refetch(),
     restore: (user) => {
-      if (!sudoActive) return;
+      // Non-admin inside sudo: no per-operation reauth. Admin restore
+      // always needs a fresh restore_user grant, and outside sudo a
+      // non-admin restore needs one too; both open the dialog.
+      if (!user.roles.includes("admin") && sudoActive) {
+        void runBusy(async () => {
+          try {
+            await apiRestoreTrashUser(user.id);
+            toast.success(dc("trashRestored"));
+            await refreshUsers();
+          } catch (error) {
+            showSaveErrorToast(error, lang, { context: "users" });
+            await Promise.all([sudoQuery.refetch(), trashQuery.refetch()]);
+          }
+        });
+        return;
+      }
+      setPendingRestore(user);
+      setRestorePassword("");
+      setRestorePasswordError(undefined);
+      setRestoreGrant(null);
+    },
+    pendingRestore,
+    closeRestore: () => {
+      if (busyRef.current) return;
+      setPendingRestore(null);
+      setRestorePassword("");
+      setRestoreGrant(null);
+    },
+    restorePassword,
+    setRestorePassword: (value) => {
+      setRestorePassword(value);
+      setRestorePasswordError(undefined);
+    },
+    restorePasswordError,
+    restoreConfirmedSource:
+      pendingRestore &&
+      restoreGrant &&
+      restoreGrant.userId === pendingRestore.id &&
+      restoreGrant.expiresAt > Date.now()
+        ? restoreGrant.source
+        : null,
+    restoreWithGoogle: () => {
+      if (!pendingRestore) return;
+      void startGoogle({ challenge: "", kind: "restore", user: pendingRestore });
+    },
+    restoreWithPasskey: () => {
+      if (!pendingRestore) return;
+      const user = pendingRestore;
       void runBusy(async () => {
         try {
-          await apiRestoreTrashUser(user.id);
+          const grant = await apiPasskeyStepUp({
+            binding: { action: "restore_user", subjectId: user.id },
+          });
+          setRestoreGrant({
+            grant: grant.grant,
+            userId: user.id,
+            expiresAt: Date.now() + GOOGLE_REAUTH_GRANT_MS,
+            source: "passkey",
+          });
+          setRestorePassword("");
+          toast.success(dc("passkeyConfirmed"));
+        } catch (error) {
+          showSaveErrorToast(error, lang, { context: "users" });
+        }
+      });
+    },
+    confirmRestore: (event) => {
+      event.preventDefault();
+      if (!pendingRestore) return;
+      const held =
+        restoreGrant &&
+        restoreGrant.userId === pendingRestore.id &&
+        restoreGrant.expiresAt > Date.now()
+          ? restoreGrant.grant
+          : "";
+      if (!held && !restorePassword) {
+        if (showReauthPassword) {
+          setRestorePasswordError(dc("saveErrorReauth"));
+          document.getElementById("trash-restore-password")?.focus();
+        }
+        return;
+      }
+      const user = pendingRestore;
+      void runBusy(async () => {
+        try {
+          const grant = held || (await apiMintRestoreGrant(restorePassword, user.id));
+          await apiRestoreTrashUser(user.id, grant);
+          setPendingRestore(null);
+          setRestorePassword("");
+          setRestoreGrant(null);
           toast.success(dc("trashRestored"));
           await refreshUsers();
         } catch (error) {
-          showSaveErrorToast(error, lang, { context: "users" });
-          await Promise.all([sudoQuery.refetch(), trashQuery.refetch()]);
+          const info = showSaveErrorToast(error, lang, { context: "users" });
+          if (
+            showReauthPassword &&
+            (info.code.includes("reauth") || info.status === 401 || info.status === 403)
+          ) {
+            setRestorePasswordError(info.message);
+          }
+          await sudoQuery.refetch();
         }
       });
     },
     pendingPermanent,
     openPermanent: (user) => {
-      if (!sudoActive) return;
       setPendingPermanent({
         user,
-        identifiers: deleteConfirmationIdentifiers(user.username, user.email),
+        identifiers: [user.confirmationIdentifier],
       });
       setPermanentConfirm("");
       setPermanentConfirmError(undefined);
       setPermanentPassword("");
       setPermanentPasswordError(undefined);
-      setPermanentGoogleGrant(null);
+      setPermanentGrant(null);
     },
     closePermanent: () => {
       if (busyRef.current) return;
       setPendingPermanent(null);
       setPermanentConfirm("");
       setPermanentPassword("");
-      setPermanentGoogleGrant(null);
+      setPermanentGrant(null);
     },
     permanentConfirm,
     setPermanentConfirm: (value) => {
@@ -384,12 +522,39 @@ export function UserManagementSudoProvider({
       setPermanentPasswordError(undefined);
     },
     permanentPasswordError,
-    permanentGoogleConfirmed: Boolean(
+    permanentConfirmedSource:
       pendingPermanent &&
-      permanentGoogleGrant &&
-      permanentGoogleGrant.userId === pendingPermanent.user.id &&
-      permanentGoogleGrant.expiresAt > Date.now(),
-    ),
+      permanentGrant &&
+      permanentGrant.userId === pendingPermanent.user.id &&
+      permanentGrant.expiresAt > Date.now()
+        ? permanentGrant.source
+        : null,
+    permanentWithPasskey: () => {
+      if (!pendingPermanent) return;
+      if (!matchesDeleteConfirmation(permanentConfirm, pendingPermanent.identifiers)) {
+        setPermanentConfirmError(dc("saveErrorDeleteConfirmEmail"));
+        document.getElementById("trash-permanent-confirm")?.focus();
+        return;
+      }
+      const user = pendingPermanent.user;
+      void runBusy(async () => {
+        try {
+          const grant = await apiPasskeyStepUp({
+            binding: { action: "permanent_delete_user", subjectId: user.id },
+          });
+          setPermanentGrant({
+            grant: grant.grant,
+            userId: user.id,
+            expiresAt: Date.now() + GOOGLE_REAUTH_GRANT_MS,
+            source: "passkey",
+          });
+          setPermanentPassword("");
+          toast.success(dc("passkeyConfirmed"));
+        } catch (error) {
+          showSaveErrorToast(error, lang, { context: "delete-user" });
+        }
+      });
+    },
     permanentWithGoogle: () => {
       if (!pendingPermanent) return;
       if (!matchesDeleteConfirmation(permanentConfirm, pendingPermanent.identifiers)) {
@@ -407,19 +572,19 @@ export function UserManagementSudoProvider({
     },
     confirmPermanent: (event) => {
       event.preventDefault();
-      if (!pendingPermanent || !sudoActive) return;
+      if (!pendingPermanent) return;
       if (!matchesDeleteConfirmation(permanentConfirm, pendingPermanent.identifiers)) {
         setPermanentConfirmError(dc("saveErrorDeleteConfirmEmail"));
         document.getElementById("trash-permanent-confirm")?.focus();
         return;
       }
-      const googleGrant =
-        permanentGoogleGrant &&
-        permanentGoogleGrant.userId === pendingPermanent.user.id &&
-        permanentGoogleGrant.expiresAt > Date.now()
-          ? permanentGoogleGrant.grant
+      const heldGrant =
+        permanentGrant &&
+        permanentGrant.userId === pendingPermanent.user.id &&
+        permanentGrant.expiresAt > Date.now()
+          ? permanentGrant.grant
           : "";
-      if (!googleGrant && !permanentPassword) {
+      if (!heldGrant && !permanentPassword) {
         if (showReauthPassword) {
           setPermanentPasswordError(dc("saveErrorReauth"));
           document.getElementById("trash-permanent-password")?.focus();
@@ -431,12 +596,12 @@ export function UserManagementSudoProvider({
       void runBusy(async () => {
         try {
           const grant =
-            googleGrant || (await apiMintPermanentDeleteGrant(permanentPassword, user.id));
+            heldGrant || (await apiMintPermanentDeleteGrant(permanentPassword, user.id));
           await apiPermanentDeleteUser(user.id, confirmation, grant);
           setPendingPermanent(null);
           setPermanentConfirm("");
           setPermanentPassword("");
-          setPermanentGoogleGrant(null);
+          setPermanentGrant(null);
           toast.success(dc("trashPermanentDone"));
           await refreshUsers();
         } catch (error) {
@@ -570,7 +735,17 @@ export function SudoModeBanner() {
               <ShieldCheck /> {canPassword ? dc("googleConfirm") : dc("sudoOpen")}
             </Button>
           )}
-          {!canPassword && !canGoogle && (
+          {canPasskey && (
+            <Button
+              type="button"
+              variant={canPassword || canGoogle ? "outline" : "default"}
+              disabled={busy}
+              onClick={state.openWithPasskey}
+            >
+              <Fingerprint /> {dc("passkeyConfirm")}
+            </Button>
+          )}
+          {!canPassword && !canGoogle && !canPasskey && (
             <p role="alert" className="text-sm font-semibold text-destructive">
               {dc("sudoNoMethod")}
             </p>
@@ -700,7 +875,7 @@ export function TrashUsersSection() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={state.busy || !active}
+                    disabled={state.busy}
                     onClick={() => state.restore(user)}
                   >
                     <RotateCcw /> {dc("trashRestore")}
@@ -710,7 +885,7 @@ export function TrashUsersSection() {
                     size="sm"
                     variant="outline"
                     className="text-destructive"
-                    disabled={state.busy || !active}
+                    disabled={state.busy}
                     onClick={() => state.openPermanent(user)}
                   >
                     <Trash2 /> {dc("trashPermanentDelete")}
@@ -722,6 +897,7 @@ export function TrashUsersSection() {
         </ul>
       )}
 
+      <RestoreDialog />
       <PermanentDeleteDialog />
     </section>
   );
@@ -808,7 +984,7 @@ function PermanentDeleteDialog() {
                   state.permanentPasswordError ? "trash-permanent-password-error" : undefined
                 }
                 onChange={(event) => state.setPermanentPassword(event.target.value)}
-                required={!state.permanentGoogleConfirmed}
+                required={!state.permanentConfirmedSource}
               />
               <FieldError
                 id="trash-permanent-password-error"
@@ -818,10 +994,22 @@ function PermanentDeleteDialog() {
           )}
 
           <p className="text-xs font-semibold text-muted-foreground">
-            {state.permanentGoogleConfirmed ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {state.permanentConfirmedSource === "passkey"
+              ? dc("passkeyConfirmed")
+              : state.permanentConfirmedSource === "google"
+                ? dc("googleConfirmed")
+                : dc("passkeyConfirmHint")}
           </p>
 
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={state.busy || !typedOk}
+              onClick={state.permanentWithPasskey}
+            >
+              <Fingerprint /> {dc("passkeyConfirm")}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -836,7 +1024,7 @@ function PermanentDeleteDialog() {
               disabled={
                 state.busy ||
                 !typedOk ||
-                (!state.permanentGoogleConfirmed && !state.showReauthPassword)
+                (!state.permanentConfirmedSource && !state.showReauthPassword)
               }
             >
               <Trash2 /> {dc("trashPermanentDelete")}
@@ -846,6 +1034,109 @@ function PermanentDeleteDialog() {
               variant="outline"
               disabled={state.busy}
               onClick={state.closePermanent}
+            >
+              {dc("cancel")}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RestoreDialog() {
+  const dc = useDashboardCopy();
+  const state = useSudoTrash();
+  const user = state.pendingRestore;
+  if (!user) return null;
+  const label = user.username ? `@${user.username}` : user.email || user.name;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) state.closeRestore();
+      }}
+    >
+      <DialogContent
+        role="alertdialog"
+        className="admin-shell max-w-lg bg-card bg-none shadow-none ring-0"
+      >
+        <form autoComplete="off" onSubmit={state.confirmRestore} className="grid gap-3.5">
+          <div className="flex items-start gap-3 pe-10">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-2xl border border-copper/45 bg-copper/10 text-foreground"
+            >
+              <RotateCcw size={20} />
+            </span>
+            <div className="min-w-0">
+              <DialogTitle>
+                {dc("trashRestore")}: <span dir="ltr">{label}</span>
+              </DialogTitle>
+              <DialogDescription className="mt-1.5 font-semibold">
+                {dc("trashLockedHint")}
+              </DialogDescription>
+            </div>
+          </div>
+
+          {state.showReauthPassword && (
+            <label className="users-field">
+              {dc("passwordConfirm")}
+              <input
+                id="trash-restore-password"
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                className={inputCls + " mt-1"}
+                value={state.restorePassword}
+                aria-invalid={state.restorePasswordError ? true : undefined}
+                aria-describedby={
+                  state.restorePasswordError ? "trash-restore-password-error" : undefined
+                }
+                onChange={(event) => state.setRestorePassword(event.target.value)}
+                required={!state.restoreConfirmedSource}
+              />
+              <FieldError id="trash-restore-password-error" message={state.restorePasswordError} />
+            </label>
+          )}
+
+          <p className="text-xs font-semibold text-muted-foreground">
+            {state.restoreConfirmedSource === "passkey"
+              ? dc("passkeyConfirmed")
+              : state.restoreConfirmedSource === "google"
+                ? dc("googleConfirmed")
+                : dc("passkeyConfirmHint")}
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={state.busy}
+              onClick={state.restoreWithPasskey}
+            >
+              <Fingerprint /> {dc("passkeyConfirm")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={state.busy}
+              onClick={state.restoreWithGoogle}
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={state.busy || (!state.restoreConfirmedSource && !state.showReauthPassword)}
+            >
+              <RotateCcw /> {dc("trashRestore")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={state.busy}
+              onClick={state.closeRestore}
             >
               {dc("cancel")}
             </Button>

@@ -1059,6 +1059,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         `DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`,
         [id],
       );
+      await client.query(
+        `DELETE FROM passkey_stepup_challenges WHERE user_id = $1 AND used_at IS NULL`,
+        [id],
+      );
       // Pending proofs for the trashed identity die with the trash
       // move: verification links, invitations to its email and email
       // changes must not resurrect or re-role it from the trash.

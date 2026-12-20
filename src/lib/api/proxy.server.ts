@@ -95,7 +95,7 @@ const EXACT_ROUTES = new Set([
   "POST /api/reauth",
   "POST /api/reauth/google/start",
   "POST /api/reauth/google/complete",
-  // Admin passkey step-up (backend 0041). The Better Auth passkey
+  // Admin passkey step-up (backend 0043). The Better Auth passkey
   // plugin's own /api/auth/passkey/* endpoints stay unlisted, so its
   // sign-in flow is unreachable through the proxy too.
   "GET /api/me/passkeys",
@@ -120,8 +120,9 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/dashboard",
   "GET /api/admin/users",
   "POST /api/admin/users",
-  "GET /api/admin/users/sudo-mode",
-  "POST /api/admin/users/sudo-mode/close",
+  "GET /api/admin/sudo/status",
+  "POST /api/admin/sudo/open",
+  "POST /api/admin/sudo/close",
   "GET /api/admin/users/trash",
   "GET /api/admin/team-profiles",
   "POST /api/admin/exports/audit",
@@ -407,10 +408,10 @@ export function isAllowedApiRoute(method: string, pathname: string): boolean {
     return true;
   }
   if (EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
-  // "trash" and "sudo-mode" are reserved segments under /admin/users,
-  // never user ids: DELETE /admin/users/trash must not fall through to
-  // the move-to-trash route as if "trash" were an account id.
-  if (/^\/api\/admin\/users\/(?:trash|sudo-mode)(?:\/|$)/.test(pathname)) return false;
+  // "trash" is a reserved segment under /admin/users, never a user
+  // id: DELETE /admin/users/trash must not fall through to the
+  // move-to-trash route as if "trash" were an account id.
+  if (/^\/api\/admin\/users\/trash(?:\/|$)/.test(pathname)) return false;
   if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
     return true;
   }

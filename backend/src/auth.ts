@@ -323,7 +323,7 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
     },
     ...(Object.keys(socialProviders).length ? { socialProviders } : {}),
     plugins: [
-      // Official passkey plugin (0041), used for enrollment only: its
+      // Official passkey plugin (0043), used for enrollment only: its
       // HTTP endpoints are absent from the backend and proxy
       // allowlists, and registration is reached through the admin-only
       // audited routes in routes/passkey.ts calling the server API.

@@ -14,7 +14,6 @@ import {
 import { buildApp, type BuiltApp } from "../src/app.js";
 import { runMigrations } from "../src/db/index.js";
 import { consumeReauthGrant } from "../src/identity.js";
-import { consumeSudoStepUpGrant } from "../src/routes/passkey.js";
 
 /**
  * Passkey step-up integration over a real PostgreSQL and a synthetic
@@ -120,9 +119,9 @@ function jarHeader(jar: Jar): string {
 async function req(
   method: string,
   url: string,
-  opts: { jar?: Jar; body?: unknown } = {},
+  opts: { jar?: Jar; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; json: Record<string, unknown>; setCookie: string }> {
-  const headers: Record<string, string> = { origin: ORIGIN };
+  const headers: Record<string, string> = { origin: ORIGIN, ...opts.headers };
   if (opts.jar?.size) headers.cookie = jarHeader(opts.jar);
   if (opts.body !== undefined) headers["content-type"] = "application/json";
   const res = await built.app.inject({
@@ -329,7 +328,7 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   for (const [method, url, body] of [
     ["GET", "/api/me/passkeys", undefined],
     ["POST", "/api/me/passkeys/register/options", {}],
-    ["POST", "/api/reauth/passkey/start", { purpose: "sudo" }],
+    ["POST", "/api/reauth/passkey/start", { purpose: "admin", action: "open_sudo" }],
   ] as const) {
     const res = await req(method, url, { jar: staff.jar, body });
     assert.equal(res.status, 403, `${method} ${url}`);
@@ -339,7 +338,7 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   // Admin without a passkey cannot start step-up.
   const noKey = await req("POST", "/api/reauth/passkey/start", {
     jar: admin2.jar,
-    body: { purpose: "sudo" },
+    body: { purpose: "admin", action: "open_sudo" },
   });
   assert.equal(noKey.status, 409);
   assert.equal(noKey.json["error"], "passkey_not_registered");
@@ -388,13 +387,18 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
     });
 
   // Invalid bindings refuse before any ceremony.
+  // The retired sudo purpose is not a contract anymore.
+  assert.equal((await start(admin.jar, { purpose: "sudo" })).status, 400);
+  assert.equal((await start(admin.jar, { purpose: "admin", action: "delete_user" })).status, 403);
   assert.equal(
-    (await start(admin.jar, { purpose: "sudo", action: "delete_user", subjectId: target.id }))
+    (await start(admin.jar, { purpose: "admin", action: "open_sudo", subjectId: target.id }))
       .status,
     403,
   );
-  assert.equal((await start(admin.jar, { purpose: "admin", action: "delete_user" })).status, 403);
-  assert.equal((await start(admin.jar, { purpose: "admin", action: "sudo_open" })).status, 403);
+  assert.equal(
+    (await start(admin.jar, { purpose: "admin", action: "delete_admin_user" })).status,
+    403,
+  );
 
   // Bound delete step-up mints a grant only that delete can spend.
   const s1 = await start(admin.jar, {
@@ -437,7 +441,12 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
     }),
     false,
   );
-  assert.equal(await consumeSudoStepUpGrant(built.pool, admin.id, grant1), false);
+  assert.equal(
+    await consumeReauthGrant(built.pool, admin.id, grant1, "admin", 120, "passkey", {
+      action: "open_sudo",
+    }),
+    false,
+  );
   assert.equal(
     await consumeReauthGrant(built.pool, admin.id, grant1, "admin", 120, undefined, {
       action: "delete_user",
@@ -482,7 +491,7 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   assert.equal((await complete(admin.jar, s3.json["challengeId"] as string, o3)).status, 200);
 
   // Expired challenge fails.
-  const s4 = await start(admin.jar, { purpose: "sudo" });
+  const s4 = await start(admin.jar, { purpose: "admin", action: "open_sudo" });
   const o4 = (s4.json["options"] as { challenge: string }).challenge;
   await built.pool.query(
     `UPDATE passkey_stepup_challenges SET expires_at = now() - interval '1 second' WHERE id = $1`,
@@ -491,7 +500,7 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   assert.equal((await complete(admin.jar, s4.json["challengeId"] as string, o4)).status, 403);
 
   // A failed assertion burns the challenge: the correct retry fails too.
-  const s5 = await start(admin.jar, { purpose: "sudo" });
+  const s5 = await start(admin.jar, { purpose: "admin", action: "open_sudo" });
   const o5 = (s5.json["options"] as { challenge: string }).challenge;
   const wrong = await req("POST", "/api/reauth/passkey/complete", {
     jar: admin.jar,
@@ -503,25 +512,73 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   assert.equal(wrong.status, 403);
   assert.equal((await complete(admin.jar, s5.json["challengeId"] as string, o5)).status, 403);
 
-  // Sudo step-up mints the sudo_open grant the sudo branch consumes once.
-  const s6 = await start(admin.jar, { purpose: "sudo" });
+  // Passkey step-up opens Sudo Mode through the same open_sudo grant
+  // password/Google mint, spent once on POST /api/admin/sudo/open.
+  const statusBefore = await req("GET", "/api/admin/sudo/status", { jar: admin.jar });
+  assert.equal(statusBefore.status, 200);
+  assert.equal(
+    (statusBefore.json["methods"] as { passkey: boolean }).passkey,
+    true,
+    "methods.passkey reflects the registered passkey",
+  );
+  const s6 = await start(admin.jar, { purpose: "admin", action: "open_sudo" });
   const o6 = (s6.json["options"] as { challenge: string }).challenge;
   const c6 = await complete(admin.jar, s6.json["challengeId"] as string, o6);
   assert.equal(c6.status, 200, JSON.stringify(c6.json));
-  assert.equal(c6.json["purpose"], "sudo");
-  assert.equal(c6.json["action"], "sudo_open");
+  assert.equal(c6.json["purpose"], "admin");
+  assert.equal(c6.json["action"], "open_sudo");
   assert.equal(c6.json["subjectId"], null);
+  const openWithPasskey = await req("POST", "/api/admin/sudo/open", {
+    jar: admin.jar,
+    body: { scope: "user-management" },
+    headers: { "x-reauth-grant": c6.json["grant"] as string },
+  });
+  assert.equal(openWithPasskey.status, 200, JSON.stringify(openWithPasskey.json));
+  assert.equal(openWithPasskey.json["active"], true);
+  assert.equal(openWithPasskey.json["authMethod"], "passkey");
+  assert.equal(openWithPasskey.json["ttlSeconds"], 600);
+  // Replay of the spent grant cannot reopen or extend the window.
+  const replayOpen = await req("POST", "/api/admin/sudo/open", {
+    jar: admin.jar,
+    body: { scope: "user-management" },
+    headers: { "x-reauth-grant": c6.json["grant"] as string },
+  });
+  assert.equal(replayOpen.status, 403);
+  const closeSudo = await req("POST", "/api/admin/sudo/close", {
+    jar: admin.jar,
+    body: { scope: "user-management" },
+  });
+  assert.equal(closeSudo.status, 200);
+  assert.equal(closeSudo.json["active"], false);
+  assert.equal((closeSudo.json["methods"] as { passkey: boolean }).passkey, true);
+
+  // delete_admin_user binds to the target admin exactly.
+  const s7 = await start(admin.jar, {
+    purpose: "admin",
+    action: "delete_admin_user",
+    subjectId: admin2.id,
+  });
+  assert.equal(s7.status, 200, JSON.stringify(s7.json));
+  const o7 = (s7.json["options"] as { challenge: string }).challenge;
+  const c7 = await complete(admin.jar, s7.json["challengeId"] as string, o7);
+  assert.equal(c7.status, 200, JSON.stringify(c7.json));
+  assert.equal(c7.json["action"], "delete_admin_user");
+  assert.equal(c7.json["subjectId"], admin2.id);
   assert.equal(
-    await consumeSudoStepUpGrant(built.pool, admin2.id, c6.json["grant"] as string),
+    await consumeReauthGrant(
+      built.pool,
+      admin.id,
+      c7.json["grant"] as string,
+      "admin",
+      120,
+      undefined,
+      {
+        action: "delete_user",
+        subjectId: admin2.id,
+      },
+    ),
     false,
-  );
-  assert.equal(
-    await consumeSudoStepUpGrant(built.pool, admin.id, c6.json["grant"] as string),
-    true,
-  );
-  assert.equal(
-    await consumeSudoStepUpGrant(built.pool, admin.id, c6.json["grant"] as string),
-    false,
+    "an admin-delete grant cannot be spent as delete_user",
   );
 
   // Deletion is own-only and audited; afterwards step-up is unavailable.
@@ -529,7 +586,7 @@ test("passkey step-up: enrollment, binding, replay, cross-user/session, sudo, de
   assert.equal(foreignDelete.status, 404);
   const deleted = await req("DELETE", `/api/me/passkeys/${created.id}`, { jar: admin.jar });
   assert.equal(deleted.status, 200);
-  const afterDelete = await start(admin.jar, { purpose: "sudo" });
+  const afterDelete = await start(admin.jar, { purpose: "admin", action: "open_sudo" });
   assert.equal(afterDelete.status, 409);
 
   // Audit covers register/delete/step-up success and failure, with no

@@ -355,12 +355,7 @@ export type ReauthAction =
   | "reset_password"
   | "disable_user"
   | "enable_user"
-  | "change_email"
-  // Sudo Mode integration point (0041): a passkey step-up with
-  // purpose 'sudo' mints a grant bound to this action and no subject;
-  // the sudo branch consumes it once via consumeReauthGrant with
-  // purpose 'sudo'. Password/Google reauth never mint it.
-  | "sudo_open";
+  | "change_email";
 
 export interface ReauthBinding {
   action: ReauthAction;

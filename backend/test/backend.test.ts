@@ -303,8 +303,16 @@ async function signin(email: string) {
 
 test("migration 0025 backfills legacy gallery category strings safely", async () => {
   const dbName = `siwa_gallery_migration_${process.pid}`;
-  const migrationUrl = new URL(testDatabaseUrl);
-  migrationUrl.pathname = `/${dbName}`;
+  // CI passes a TCP URL; the local socket URL (empty host) is not
+  // URL-parseable, so swap the database name textually there.
+  let migrationConnectionString: string;
+  try {
+    const migrationUrl = new URL(testDatabaseUrl);
+    migrationUrl.pathname = `/${dbName}`;
+    migrationConnectionString = migrationUrl.toString();
+  } catch {
+    migrationConnectionString = testDatabaseUrl.replace(/\/[^/?]+(\?|$)/, `/${dbName}$1`);
+  }
   const dir = mkdtempSync(join(process.env.TEST_TMP_ROOT ?? "/tmp", "siwa-migrations-"));
   const sourceDir = join(process.cwd(), "migrations");
   const files = readdirSync(sourceDir)
@@ -312,7 +320,7 @@ test("migration 0025 backfills legacy gallery category strings safely", async ()
     .sort();
   await built.pool.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await built.pool.query(`CREATE DATABASE ${dbName}`);
-  const pool = new Pool({ connectionString: migrationUrl.toString() });
+  const pool = new Pool({ connectionString: migrationConnectionString });
   try {
     // Apply everything before 0025, seed legacy free-text categories, then
     // upgrade: no photograph may change group or disappear.
@@ -392,7 +400,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 41);
+  assert.equal(r.json.migrationsApplied, 43);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(

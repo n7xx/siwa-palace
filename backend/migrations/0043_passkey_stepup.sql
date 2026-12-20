@@ -14,8 +14,11 @@
 -- used_at under a row lock, and expiry is two minutes. A verified
 -- assertion mints the existing hashed single-use reauth grant
 -- (provider_id 'passkey'), so every consumer keeps using
--- consumeReauthGrant unchanged. purpose 'sudo' + action 'sudo_open'
--- is the Sudo Mode integration point.
+-- consumeReauthGrant unchanged. There is one contract for every
+-- proof (password, Google, passkey): purpose 'admin' plus the bound
+-- action. Opening Sudo Mode (0042) is action 'open_sudo' with no
+-- subject, and deleting another admin is 'delete_admin_user' bound
+-- to that admin; no separate sudo purpose exists.
 
 CREATE TABLE passkey (
   id text PRIMARY KEY,
@@ -36,11 +39,12 @@ CREATE TABLE passkey_stepup_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id text NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
   session_id text NOT NULL,
-  purpose text NOT NULL CHECK (purpose IN ('admin', 'sudo')),
+  purpose text NOT NULL CHECK (purpose = 'admin'),
   action text NOT NULL CHECK (
     action IN (
-      'delete_user', 'revoke_role', 'create_user', 'reset_password',
-      'disable_user', 'enable_user', 'change_email', 'sudo_open'
+      'delete_user', 'delete_admin_user', 'permanent_delete_user',
+      'restore_user', 'open_sudo', 'revoke_role', 'create_user',
+      'reset_password', 'disable_user', 'enable_user', 'change_email'
     )
   ),
   subject_id text,
@@ -49,26 +53,33 @@ CREATE TABLE passkey_stepup_challenges (
   expires_at timestamptz NOT NULL,
   used_at timestamptz,
   CHECK (
-    (purpose = 'sudo' AND action = 'sudo_open' AND subject_id IS NULL)
-    OR (purpose = 'admin' AND action <> 'sudo_open')
-  ),
-  CHECK (
-    (action = 'create_user' AND subject_id IS NULL)
-    OR (action <> 'create_user' AND (action = 'sudo_open' OR subject_id IS NOT NULL))
+    (action IN ('create_user', 'open_sudo') AND subject_id IS NULL)
+    OR (action NOT IN ('create_user', 'open_sudo') AND subject_id IS NOT NULL)
   )
 );
 CREATE INDEX passkey_stepup_challenges_user_idx
   ON passkey_stepup_challenges (user_id, expires_at);
 
--- The grant a sudo step-up mints carries action 'sudo_open'; widen the
--- operation-binding check (0034/0037) to admit exactly that one value.
+-- The reauth_grants action check must stay the union of every bound
+-- action (0034/0036 plus the 0042 sudo/trash actions); a passkey
+-- grant carries the same action a password/Google grant would, so
+-- this restates the full list instead of narrowing it.
 ALTER TABLE reauth_grants
   DROP CONSTRAINT IF EXISTS reauth_grants_action_check;
 ALTER TABLE reauth_grants
   ADD CONSTRAINT reauth_grants_action_check
   CHECK (
     action IS NULL OR action IN (
-      'delete_user', 'revoke_role', 'create_user', 'reset_password',
-      'disable_user', 'enable_user', 'change_email', 'sudo_open'
+      'delete_user', 'delete_admin_user', 'permanent_delete_user',
+      'restore_user', 'open_sudo', 'revoke_role', 'create_user',
+      'reset_password', 'disable_user', 'enable_user', 'change_email'
     )
   );
+
+-- Sudo Mode (0042) can now be opened with a passkey proof as well as
+-- a password or Google proof; record which one actually opened it.
+ALTER TABLE sudo_sessions
+  DROP CONSTRAINT IF EXISTS sudo_sessions_auth_method_check;
+ALTER TABLE sudo_sessions
+  ADD CONSTRAINT sudo_sessions_auth_method_check
+  CHECK (auth_method IN ('password', 'google', 'passkey'));

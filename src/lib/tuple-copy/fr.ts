@@ -799,11 +799,11 @@ export const dashboardData = {
   saveErrorSudoRequired:
     "La gestion des utilisateurs est fermée. Ouvrez-la ci-dessus, puis réessayez.",
   sudoPasskeyHint:
-    "Une clé d’accès est disponible pour ce compte, mais sa confirmation n’est pas encore prête ici. Utilisez Google ou votre mot de passe s’ils sont affichés.",
+    "Vous pouvez ouvrir la gestion des utilisateurs avec votre clé d’accès, ou utiliser Google ou votre mot de passe s’ils sont affichés.",
   sudoNoMethod:
     "Aucune méthode de confirmation n’est disponible pour ce compte, la gestion des utilisateurs ne peut donc pas être ouverte ici.",
   sudoDeleteSeparate:
-    "Même lorsque la gestion des utilisateurs est ouverte, supprimer un compte, surtout un administrateur, demande toujours sa propre confirmation séparée : saisissez le nom d’utilisateur ou l’e-mail et confirmez à nouveau votre identité.",
+    "Supprimer un autre administrateur demande toujours sa propre confirmation récente, même lorsque la gestion des utilisateurs est ouverte. Les autres comptes demandent le nom d’utilisateur ou l’e-mail saisi, et une confirmation récente uniquement lorsque la gestion des utilisateurs est fermée.",
   moveUserToTrash: "Déplacer vers la corbeille",
   userMovedToTrash: "Utilisateur déplacé vers la corbeille pour 30 jours.",
   trashTitle: "Corbeille",
@@ -812,7 +812,7 @@ export const dashboardData = {
   trashEmpty: "La corbeille est vide. Les comptes supprimés apparaîtront ici pendant 30 jours.",
   trashLoadError: "La corbeille n’a pas pu être chargée.",
   trashLockedHint:
-    "Ouvrez la gestion des utilisateurs ci-dessus pour restaurer des comptes ou les supprimer définitivement.",
+    "La gestion des utilisateurs est fermée : restaurer ou supprimer définitivement un compte demandera une confirmation récente. Restaurer un administrateur la demande toujours.",
   trashDeletedAt: "Déplacé vers la corbeille",
   trashPurgeAfter: "Suppression définitive après le",
   trashDeletedBy: "Supprimé par",

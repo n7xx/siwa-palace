@@ -537,7 +537,28 @@ const ACTION_LABELS: Record<string, [string, string]> = {
   ],
   "account.email_changed": ["إيميل الحساب اتغير واتأكد", "Account email changed and verified"],
   "account.email_change_rejected": ["طلب تغيير إيميل الحساب اترفض", "Account email change refused"],
-  "admin.delete_user": ["مستخدم اتحذف", "User deleted"],
+  "admin.delete_user": ["مستخدم اتنقل للمهملات", "User moved to Trash"],
+  "admin.delete_user_rejected_last_admin": [
+    "نقل آخر أدمن مفعّل للمهملات اترفض",
+    "Moving the last enabled admin to Trash was refused",
+  ],
+  "admin.restore_user": ["حساب اترجع من المهملات", "Account restored from Trash"],
+  "admin.permanent_delete_user": [
+    "حساب اتحذف نهائيا من المهملات",
+    "Account permanently deleted from Trash",
+  ],
+  "admin.permanent_delete_rejected": [
+    "حذف حساب نهائيا من المهملات اترفض",
+    "Permanent deletion from Trash was refused",
+  ],
+  "admin.user_purged": [
+    "حساب اتمسح نهائيا بعد انتهاء المهملات",
+    "Account purged after Trash expiry",
+  ],
+  "sudo.opened": ["إدارة المستخدمين اتفتحت", "User management (Sudo Mode) opened"],
+  "sudo.closed": ["إدارة المستخدمين اتقفلت", "User management (Sudo Mode) closed"],
+  "sudo.open_failed": ["فتح إدارة المستخدمين فشل", "Opening user management failed"],
+  "sudo.used": ["إدارة المستخدمين المفتوحة اتستخدمت", "Open user management was used"],
   "admin.disable_user": ["حساب مستخدم اتعطل", "User account disabled"],
   "admin.enable_user": ["حساب مستخدم اتفعّل تاني", "User account re-enabled"],
   "admin.disable_user_rejected_last_admin": [

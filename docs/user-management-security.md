@@ -1,13 +1,9 @@
 # Sudo Mode and user trash (backend contract)
 
-Migration `0042_sudo_mode_user_trash.sql`. Numbering: `0041` was owned
-by a parallel task when this branch was cut from `0040`, so this work
-ships as `0042`. The migration runner refuses sequence gaps, so this
-branch cannot migrate a real database until the parallel `0041` lands
-first; if it does not, renumber this file to the next free slot before
-merging and update the migration list assertion in
-`backend/test/backend.test.ts`. Two branches must never ship different
-files with the same prefix.
+Migrations, in order: `0041_room_category_soft_delete.sql`,
+`0042_sudo_mode_user_trash.sql`, `0043_passkey_stepup.sql`
+(docs/passkey-stepup.md). Passkey opening of Sudo Mode and the
+`passkey` sudo auth method arrive with 0043.
 
 ## Sudo Mode
 
@@ -19,19 +15,26 @@ revocation, disable and trash all close it (audited); the row also
 cascades away with its session as a backstop.
 
 - `GET /api/admin/sudo/status` (admin)
-  `{ active, scope, openedAt, expiresAt, remainingSeconds, ttlSeconds: 600, authMethod, methods: { password, google } }`.
+  `{ active, scope, openedAt, expiresAt, remainingSeconds, ttlSeconds: 600, authMethod, methods: { password, google, passkey } }`.
+  `methods.passkey` is true exactly when the admin has a registered
+  passkey.
   `?scope=` with anything but `user-management` is `400 invalid_sudo_scope`.
 - `POST /api/admin/sudo/open` (admin) with `{ scope: "user-management" }`
-  plus one fresh proof: an `x-reauth-grant` header bound to
-  `action: "open_sudo"` (minted by `POST /api/reauth` with the local
-  password, or by `POST /api/reauth/google/start` +
-  `/complete` with `{ purpose: "admin", action: "open_sudo" }`), or the
-  local password directly as `{ scope, password }` when the admin has
-  one. Returns the status shape with `expiresAt` for the countdown.
-  Re-opening with a fresh proof replaces the window; there is no
-  extension without proof.
+  plus one fresh proof. One contract for every proof: purpose
+  `admin`, action `open_sudo`, no subject, spent once as the
+  `x-reauth-grant` header. The grant is minted by `POST /api/reauth`
+  (local password), `POST /api/reauth/google/start` + `/complete`
+  (Google), or `POST /api/reauth/passkey/start` + `/complete`
+  (passkey), each with `{ purpose: "admin", action: "open_sudo" }`.
+  The local password directly as `{ scope, password }` is also
+  accepted when the admin has one. Returns the full status shape
+  (including `methods` and `authMethod`: `password`, `google` or
+  `passkey`). Re-opening with a fresh proof replaces the window;
+  there is no extension without proof, and a spent grant cannot
+  reopen it.
 - `POST /api/admin/sudo/close` (admin) explicit lock, idempotent:
-  `{ ok: true, active: false, scope, closed }`.
+  the full status shape with `active: false`, plus `ok` and
+  `closed`.
 
 While sudo is active, these NON-admin operations need no per-operation
 reauth: create viewer/staff (`POST /api/admin/users`), disable, enable,
@@ -71,12 +74,12 @@ rows and their unique identifiers still exist, team creation returns
 `409 user_in_trash`. Identifiers free only after permanent deletion
 or purge; restore returns them to the same account.
 
-- `GET /api/admin/users/trash` (admin): trashed accounts with
-  `deleted_at`, `deleted_by`, `purge_after`, `roles`,
+- `GET /api/admin/users/trash` (admin): `{ items, total, limit,
+offset, retentionDays: 30 }`; each item carries `deleted_at`,
+  `deleted_by`, `deleted_by_name`, `purge_after`, `roles`,
   `account_status: "trashed"` and `confirmation_identifier` (username
-  for username accounts, email otherwise), plus `total`, `limit`,
-  `offset`, `retentionDays: 30`. Listing first runs the bounded
-  opportunistic purge of expired rows.
+  for username accounts, email otherwise). Listing first runs the
+  bounded opportunistic purge of expired rows.
 - `POST /api/admin/users/:id/restore`: within the window only
   (`410 trash_expired` after it, `409 not_in_trash` otherwise).
   Restores the exact pre-trash disabled state; revoked sessions and

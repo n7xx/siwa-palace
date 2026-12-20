@@ -26,29 +26,39 @@ test("passkey config: RP ID and origin derive from APP_ORIGIN per environment", 
   assert.equal(PASSKEY_STEPUP_TTL_SECONDS, 120);
 });
 
-test("passkey binding: sudo and admin shapes are exact", () => {
-  assert.deepEqual(validPasskeyStepUpBinding({ purpose: "sudo" }), {
-    purpose: "sudo",
-    action: "sudo_open",
+test("passkey binding: one admin purpose, exact action/subject shapes", () => {
+  // Opening Sudo Mode is the subjectless open_sudo admin action, the
+  // same binding password/Google mint; there is no sudo purpose.
+  assert.deepEqual(validPasskeyStepUpBinding({ purpose: "admin", action: "open_sudo" }), {
+    purpose: "admin",
+    action: "open_sudo",
     subjectId: null,
   });
-  assert.deepEqual(validPasskeyStepUpBinding({ purpose: "sudo", action: "sudo_open" }), {
-    purpose: "sudo",
-    action: "sudo_open",
-    subjectId: null,
-  });
-  // Cross-purpose shapes never validate.
   assert.equal(
-    validPasskeyStepUpBinding({ purpose: "sudo", action: "delete_user", subjectId: "u1" }),
+    validPasskeyStepUpBinding({ purpose: "admin", action: "open_sudo", subjectId: "u1" }),
     null,
   );
-  assert.equal(validPasskeyStepUpBinding({ purpose: "sudo", subjectId: "u1" }), null);
-  assert.equal(validPasskeyStepUpBinding({ purpose: "admin", action: "sudo_open" }), null);
+  assert.equal(validPasskeyStepUpBinding({ purpose: "sudo", action: "open_sudo" }), null);
+  assert.equal(validPasskeyStepUpBinding({ purpose: "sudo" }), null);
   assert.equal(
     validPasskeyStepUpBinding({ purpose: "sensitive", action: "change_email", subjectId: "u1" }),
     null,
   );
-  // Admin actions need their subject, except create_user which has none.
+  // Admin-target actions bind to that exact admin, distinct from the
+  // non-admin delete_user.
+  for (const action of [
+    "delete_user",
+    "delete_admin_user",
+    "permanent_delete_user",
+    "restore_user",
+  ]) {
+    assert.deepEqual(validPasskeyStepUpBinding({ purpose: "admin", action, subjectId: "u9" }), {
+      purpose: "admin",
+      action,
+      subjectId: "u9",
+    });
+    assert.equal(validPasskeyStepUpBinding({ purpose: "admin", action }), null);
+  }
   assert.deepEqual(
     validPasskeyStepUpBinding({ purpose: "admin", action: "delete_user", subjectId: "u9" }),
     { purpose: "admin", action: "delete_user", subjectId: "u9" },
@@ -91,11 +101,11 @@ test("passkey challenge: bound admin and session may attempt exactly its binding
   });
   assert.deepEqual(
     evaluatePasskeyChallenge(
-      row({ purpose: "sudo", action: "sudo_open", subjectId: null }),
+      row({ purpose: "admin", action: "open_sudo", subjectId: null }),
       caller,
       NOW,
     ),
-    { ok: true, binding: { purpose: "sudo", action: "sudo_open", subjectId: null } },
+    { ok: true, binding: { purpose: "admin", action: "open_sudo", subjectId: null } },
   );
 });
 
@@ -128,7 +138,11 @@ test("passkey challenge: cross-user, cross-session, replay and expiry reject", (
   });
   // A tampered binding shape in storage never evaluates as usable.
   assert.deepEqual(
-    evaluatePasskeyChallenge(row({ purpose: "sudo", action: "delete_user" }), caller, NOW),
+    evaluatePasskeyChallenge(
+      row({ purpose: "sudo", action: "open_sudo", subjectId: null }),
+      caller,
+      NOW,
+    ),
     { ok: false, reason: "invalid_binding" },
   );
 });

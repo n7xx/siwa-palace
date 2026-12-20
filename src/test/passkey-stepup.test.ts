@@ -120,7 +120,7 @@ describe("admin passkey step-up contracts", () => {
     expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("DELETE");
   });
 
-  it("mints a bound delete grant and a sudo grant through step-up", async () => {
+  it("mints a bound delete grant and an open_sudo grant through step-up", async () => {
     browserMocks.startAuthentication.mockResolvedValue({ id: "cred-1", type: "public-key" });
     const fetchMock = vi
       .fn()
@@ -150,9 +150,9 @@ describe("admin passkey step-up contracts", () => {
         new Response(
           JSON.stringify({
             grant: "grant-2",
-            purpose: "sudo",
+            purpose: "admin",
             providerId: "passkey",
-            action: "sudo_open",
+            action: "open_sudo",
             subjectId: null,
           }),
           { status: 200 },
@@ -160,10 +160,7 @@ describe("admin passkey step-up contracts", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
     await expect(
-      apiPasskeyStepUp({
-        purpose: "admin",
-        binding: { action: "delete_user", subjectId: "user-9" },
-      }),
+      apiPasskeyStepUp({ binding: { action: "delete_user", subjectId: "user-9" } }),
     ).resolves.toEqual({ grant: "grant-1", action: "delete_user", subjectId: "user-9" });
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
       purpose: "admin",
@@ -174,12 +171,15 @@ describe("admin passkey step-up contracts", () => {
       challengeId: "ch-1",
       response: { id: "cred-1", type: "public-key" },
     });
-    await expect(apiPasskeyStepUp({ purpose: "sudo" })).resolves.toEqual({
+    await expect(apiPasskeyStepUp({ binding: { action: "open_sudo" } })).resolves.toEqual({
       grant: "grant-2",
-      action: "sudo_open",
+      action: "open_sudo",
       subjectId: null,
     });
-    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({ purpose: "sudo" });
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
+      purpose: "admin",
+      action: "open_sudo",
+    });
   });
 
   it("rejects a grant bound to a different target than requested", async () => {
@@ -199,10 +199,7 @@ describe("admin passkey step-up contracts", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
     await expect(
-      apiPasskeyStepUp({
-        purpose: "admin",
-        binding: { action: "delete_user", subjectId: "user-9" },
-      }),
+      apiPasskeyStepUp({ binding: { action: "delete_user", subjectId: "user-9" } }),
     ).rejects.toThrow();
   });
 
@@ -210,7 +207,10 @@ describe("admin passkey step-up contracts", () => {
     expect(accountSecurity).toContain("{isAdmin && <PasskeySettings />}");
     expect(usersPage).toContain("apiPasskeyStepUp");
     expect(usersPage).toContain('dc("passkeyConfirm")');
-    expect(usersPage).toContain('action: "delete_user"');
+    // Deleting another admin binds delete_admin_user; a non-admin
+    // delete binds delete_user. The dialog picks by target role.
+    expect(usersPage).toContain('"delete_admin_user"');
+    expect(usersPage).toContain("action: deleteAction");
     // Google stays as the fallback beside the passkey option.
     expect(usersPage).toContain('dc("googleConfirm")');
   });

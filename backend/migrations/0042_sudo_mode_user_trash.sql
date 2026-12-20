@@ -1,15 +1,12 @@
 -- 0042: Sudo Mode for user management + 30-day user trash.
 --
--- Numbering note: 0041 was reserved by a parallel task when this branch
--- was cut from 0040, so this migration deliberately starts at 0042. If
--- the parallel 0041 does not land first (or lands with different
--- content), renumber this file to the next free slot before merging;
--- the migration runner applies files in filename order and records the
--- filename, so two branches must never ship different 0042 files.
+-- Numbering: 0041 is room_category_soft_delete, this is 0042, and
+-- 0043 adds passkey step-up (including 'passkey' as a sudo auth
+-- method). The runner applies files in filename order.
 --
 -- Sudo Mode: a server-side, session-bound elevation for exactly one
 -- scope ('user-management') and exactly ten minutes. It is opened only
--- with a fresh reauth proof (Google reauth grant or local password) and
+-- with a fresh reauth proof (password, Google or passkey grant) and
 -- never authorizes actions on another admin account: creating an admin,
 -- disabling/enabling/resetting/revoking/trashing/restoring an admin, and
 -- every permanent deletion still need their own fresh, operation-bound

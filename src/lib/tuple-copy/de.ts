@@ -796,11 +796,11 @@ export const dashboardData = {
   saveErrorSudoRequired:
     "Die Benutzerverwaltung ist geschlossen. Öffnen Sie sie oben und versuchen Sie es erneut.",
   sudoPasskeyHint:
-    "Für dieses Konto ist ein Passkey verfügbar, aber die Passkey-Bestätigung ist hier noch nicht bereit. Verwenden Sie Google oder Ihr Passwort, falls angezeigt.",
+    "Sie können die Benutzerverwaltung mit Ihrem Passkey öffnen oder Google oder Ihr Passwort verwenden, falls angezeigt.",
   sudoNoMethod:
     "Für dieses Konto ist keine Bestätigungsmethode verfügbar, daher kann die Benutzerverwaltung hier nicht geöffnet werden.",
   sudoDeleteSeparate:
-    "Auch bei geöffneter Benutzerverwaltung braucht das Löschen eines Kontos, besonders eines Admins, weiterhin eine eigene, separate Bestätigung: Geben Sie den Benutzernamen oder die E-Mail ein und bestätigen Sie Ihre Identität erneut.",
+    "Das Löschen eines anderen Admins braucht immer eine eigene frische Bestätigung, auch bei geöffneter Benutzerverwaltung. Andere Konten brauchen den eingetippten Benutzernamen oder die E-Mail und eine frische Bestätigung nur bei geschlossener Benutzerverwaltung.",
   moveUserToTrash: "In den Papierkorb",
   userMovedToTrash: "Benutzer für 30 Tage in den Papierkorb verschoben.",
   trashTitle: "Papierkorb",
@@ -809,7 +809,7 @@ export const dashboardData = {
   trashEmpty: "Der Papierkorb ist leer. Gelöschte Konten erscheinen hier für 30 Tage.",
   trashLoadError: "Der Papierkorb konnte nicht geladen werden.",
   trashLockedHint:
-    "Öffnen Sie oben die Benutzerverwaltung, um Konten wiederherzustellen oder endgültig zu löschen.",
+    "Die Benutzerverwaltung ist geschlossen, daher fragt das Wiederherstellen oder endgültige Löschen eines Kontos nach einer frischen Bestätigung. Das Wiederherstellen eines Admins tut dies immer.",
   trashDeletedAt: "In den Papierkorb verschoben",
   trashPurgeAfter: "Endgültig gelöscht nach",
   trashDeletedBy: "Gelöscht von",
