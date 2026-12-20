@@ -126,6 +126,74 @@
   box-shadow: 18px 0 55px -42px rgb(0 0 0 / 0.75);
   transition: width 0.22s ease;
 }
+/* Keep the brand and user footer in normal flow at every viewport height.
+   Only the navigation region may shrink and scroll, so the footer can never
+   paint over the active or lower navigation items on short screens. */
+.admin-sidebar {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+}
+.admin-sidebar .admin-sidebar-brand,
+.admin-sidebar .admin-sidebar-footer {
+  flex: none;
+}
+.admin-sidebar .admin-sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 0.75rem;
+}
+.admin-sidebar .admin-sidebar-footer {
+  position: relative;
+  z-index: 1;
+}
+@media (max-height: 760px) {
+  .admin-sidebar .admin-sidebar-brand {
+    min-height: 4.5rem;
+    padding-block: 0.625rem;
+  }
+  .admin-sidebar .admin-sidebar-logo {
+    width: 3rem;
+    height: 3rem;
+  }
+  .admin-sidebar .admin-sidebar-nav {
+    padding-block: 0.5rem;
+  }
+  .admin-sidebar .admin-sidebar-nav > div {
+    margin-bottom: 1rem;
+  }
+  .admin-sidebar .admin-nav-link {
+    min-height: 2.75rem;
+  }
+  .admin-sidebar .admin-sidebar-user {
+    padding-block: 0.625rem;
+  }
+  .admin-sidebar .admin-sidebar-action {
+    min-height: 2.5rem;
+  }
+}
+@media (max-height: 620px) {
+  .admin-sidebar .admin-sidebar-brand {
+    min-height: 3.75rem;
+    padding-block: 0.5rem;
+  }
+  .admin-sidebar .admin-sidebar-logo {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .admin-sidebar .admin-sidebar-workspace {
+    display: none;
+  }
+  .admin-sidebar .admin-sidebar-user {
+    padding-block: 0.5rem;
+  }
+  .admin-sidebar .admin-sidebar-action {
+    min-height: 2.25rem;
+  }
+}
 [dir="rtl"] .admin-sidebar {
   box-shadow: -18px 0 55px -42px rgb(0 0 0 / 0.75);
 }
