@@ -28,7 +28,7 @@ export const Route = createFileRoute("/about")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/about").meta,
-      { title: "About — Siwa Palace Ecolodges Houses" },
+      { title: "About Siwa Palace | Eco Lodge in Siwa Oasis, Egypt" },
       {
         name: "description",
         content:

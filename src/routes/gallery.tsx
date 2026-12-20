@@ -29,7 +29,7 @@ export const Route = createFileRoute("/gallery")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/gallery").meta,
-      { title: "Gallery — Siwa Palace & Siwa Oasis" },
+      { title: "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis" },
       {
         name: "description",
         content:

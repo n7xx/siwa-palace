@@ -29,7 +29,7 @@ export const Route = createFileRoute("/contact")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/contact").meta,
-      { title: "Contact — Siwa Palace, Siwa Oasis" },
+      { title: "Contact Siwa Palace | Hotel in Siwa Oasis, Egypt" },
       {
         name: "description",
         content:

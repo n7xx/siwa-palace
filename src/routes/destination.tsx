@@ -45,7 +45,7 @@ export const Route = createFileRoute("/destination")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/destination").meta,
-      { title: "Siwa Oasis — Destination guide | Siwa Palace" },
+      { title: "Siwa Oasis Travel Guide | Salt Lakes, Shali & Cleopatra Spring" },
       {
         name: "description",
         content:

@@ -32,11 +32,11 @@ export const Route = createFileRoute("/")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/").meta,
-      { title: "Siwa Palace Lodge — Hotel and Rooms in Siwa Oasis" },
+      { title: "Siwa Palace | Hotel in Siwa Oasis, Egypt — Rooms & Booking" },
       {
         name: "description",
         content:
-          "See the rooms, prices and availability currently published by Siwa Palace Lodge in Siwa Oasis, and follow your reservation status after booking.",
+          "Book direct at Siwa Palace, an eco hotel in Siwa Oasis, Egypt with 15 single, double and triple rooms in a palm grove setting.",
       },
       ...pageSocialMetadata(
         "Siwa Palace Lodge — Siwa Oasis",
