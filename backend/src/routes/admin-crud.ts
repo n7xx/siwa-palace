@@ -469,6 +469,30 @@ const RESOURCES: Resource[] = [
         ]);
         if (!category.rowCount) return { code: "closure_category_not_found", path: "categoryId" };
       }
+      // Refuse a closure over an active booking. Exact room assignments
+      // decide room conflicts; category/all also catch unassigned active
+      // reservations in the covered category.
+      const bookingConflict = await ctx.pool.query(
+        `SELECT 1 FROM reservations r
+          WHERE r.status IN ('pending','awaiting_payment','confirmed')
+            AND r.archived_at IS NULL
+            AND r.check_in < $3::date AND r.check_out > $2::date
+            AND (
+              $4::text = 'all'
+              OR ($4::text = 'category' AND r.category_id = $5)
+              OR EXISTS (
+                SELECT 1 FROM reservation_room_assignments a
+                JOIN physical_rooms pr ON pr.id = a.room_id
+                WHERE a.reservation_id = r.id
+                  AND (($4::text = 'room' AND a.room_id = $1)
+                    OR ($4::text = 'category' AND pr.category_id = $5))
+              )
+              OR ($4::text = 'room' AND r.room_id = $1)
+            )
+          LIMIT 1`,
+        [roomId, data.startDate, data.endDate, scope, categoryId],
+      );
+      if (bookingConflict.rowCount) return "closure_booking_conflict";
       // Refuse a closure that overlaps an existing closure covering any of
       // the same rooms, so reopening one closure can never silently leave
       // another one the admin forgot about.

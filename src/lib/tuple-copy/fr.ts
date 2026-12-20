@@ -859,6 +859,8 @@ export const dashboardData = {
     "ce changement enfreint une règle de données, comme les dates, montants ou liens. Vérifiez les valeurs et enregistrements liés, puis réessayez.",
   saveErrorInventoryOverlap:
     "ces dates fermées chevauchent une fermeture existante couvrant les mêmes chambres, ou une retenue client. Changez les dates ou supprimez d'abord la fermeture existante.",
+  saveErrorClosureBookingConflict:
+    "cette fermeture chevauche une réservation active. Changez les dates ou choisissez une autre chambre.",
   saveErrorInvalidSeasons:
     "un prix saisonnier a des dates invalides ou qui se chevauchent, ou un prix nul. Chaque saison doit commencer avant de finir, sans chevauchement, avec un prix supérieur à zéro.",
   saveErrorRateRequired:
@@ -1125,6 +1127,18 @@ export const dashboardData = {
   closureRoom: "Une chambre",
   closureCategory: "Tout le type de chambre",
   closureAll: "Toutes les chambres",
+  closureSelectRooms: "Chambres à fermer",
+  closureSelectTypes: "Types de chambre à fermer",
+  closureSelectAll: "Tout sélectionner",
+  closureClearSelection: "Effacer la sélection",
+  closureSelectedCount: "sélectionné(s)",
+  closureAffectedRooms: "chambres seront fermées",
+  closureReopenSelected: "Rouvrir la sélection",
+  closureSelectOne: "Sélectionnez au moins une chambre ou un type de chambre.",
+  closureBookingConflict: "Fermeture impossible : des réservations actives chevauchent ces dates.",
+  closureCloseNonConflicting: "Fermer uniquement sans conflit",
+  closureConflictHint:
+    "Ces chambres/types ont des réservations actives aux dates choisies et resteront ouverts si vous continuez.",
   reopenDate: "Rouvre le",
   closedFrom: "Fermé à partir du",
   roomCategoriesHint:

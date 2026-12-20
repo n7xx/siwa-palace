@@ -844,6 +844,8 @@ export const dashboardData = {
     "это изменение нарушает правило данных, например даты, суммы или связи. Проверьте значения и связанные записи, затем повторите.",
   saveErrorInventoryOverlap:
     "эти закрытые даты пересекаются с существующим закрытием тех же номеров или с удержанием гостя. Измените даты или сначала удалите существующее закрытие.",
+  saveErrorClosureBookingConflict:
+    "это закрытие пересекается с активным бронированием. Измените даты или выберите другой номер.",
   saveErrorInvalidSeasons:
     "сезонная цена имеет неверные или пересекающиеся даты либо нулевую цену. Каждый сезон должен начинаться раньше окончания, без пересечений и с ценой выше нуля.",
   saveErrorRateRequired:
@@ -1107,6 +1109,18 @@ export const dashboardData = {
   closureRoom: "Один номер",
   closureCategory: "Весь тип номера",
   closureAll: "Все номера",
+  closureSelectRooms: "Номера для закрытия",
+  closureSelectTypes: "Типы номеров для закрытия",
+  closureSelectAll: "Выбрать все",
+  closureClearSelection: "Сбросить выбор",
+  closureSelectedCount: "выбрано",
+  closureAffectedRooms: "номеров будет закрыто",
+  closureReopenSelected: "Открыть выбранное",
+  closureSelectOne: "Выберите хотя бы один номер или тип номера.",
+  closureBookingConflict: "Нельзя закрыть: активные бронирования пересекаются с этими датами.",
+  closureCloseNonConflicting: "Закрыть только без конфликтов",
+  closureConflictHint:
+    "У этих номеров/типов есть активные бронирования на выбранные даты, они останутся открыты, если продолжить.",
   reopenDate: "Открывается снова",
   closedFrom: "Закрыто с",
   roomCategoriesHint:
