@@ -5,13 +5,13 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("premium users, emails, integrations and audit pages", () => {
   it.each(["users", "emails", "integrations", "audit"])(
-    "%s uses the premium gradient header and rounded panels",
+    "%s uses a command hero instead of a plain title card",
     (page) => {
       const source = read(`src/routes/_authenticated/admin.${page}.tsx`);
-      expect(source).toContain("rounded-[1.75rem]");
-      expect(source).toContain("from-copper/20 via-card to-secondary/60");
+      expect(source).toContain("premium-hero");
+      expect(source).toContain("premium-eyebrow");
       expect(source).toContain("font-extrabold tracking-tight");
-      expect(source).toContain("rounded-[1.5rem]");
+      expect(source).toContain("premium-panel");
     },
   );
 
@@ -21,13 +21,16 @@ describe("premium users, emails, integrations and audit pages", () => {
     expect(ui).toContain("rounded-full");
     expect(ui).toContain("focus:ring-copper/15");
     const css = read("src/admin.css");
-    expect(css).toContain("border-radius: 28px");
+    expect(css).toContain(".premium-hero");
+    expect(css).toContain(".premium-kpi");
+    expect(css).toContain(".premium-toolbar");
     expect(css).toContain("border-radius: 16px");
   });
 
-  it("integrations render as premium cards with a clear connected state", () => {
+  it("integrations render as health cards with a clear connected state", () => {
     const source = read("src/routes/_authenticated/admin.integrations.tsx");
-    expect(source).toContain("grid gap-4 sm:grid-cols-2");
+    expect(source).toContain("integration-health");
+    expect(source).toContain("integration-card");
     expect(source).toContain("border-emerald-600 bg-emerald-100 text-emerald-900");
   });
 });

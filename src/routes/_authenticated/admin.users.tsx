@@ -17,6 +17,7 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useBooking } from "@/lib/booking/db";
 import { useI18n } from "@/lib/i18n";
+import { formatNumber } from "@/lib/locales";
 import { clientSaveError, saveErrorInfo, showSaveErrorToast } from "@/lib/save-errors";
 import {
   clearFieldErrors,
@@ -1463,11 +1464,17 @@ function UsersPage() {
       : Boolean(createIdentifier) && !usernameIssue;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-          {dc(role.isAdmin ? "users" : "teamProfiles")}
-        </h1>
+    <div className="premium-page max-w-7xl">
+      <div className="premium-hero flex flex-wrap items-end justify-between gap-5">
+        <div className="min-w-0">
+          <span className="premium-eyebrow">{dc("workspace")}</span>
+          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {dc(role.isAdmin ? "users" : "teamProfiles")}
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-muted-foreground">
+            {dc("teamProfilesHint")}
+          </p>
+        </div>
         <AdminExportButtons
           section="users"
           title={dc(role.isAdmin ? "users" : "teamProfiles")}
@@ -1550,10 +1557,29 @@ function UsersPage() {
           ]}
         />
       </div>
+      <section className="premium-kpis" aria-label={dc("teamProfiles")}>
+        {[
+          [dc("teamProfiles"), teamAll.length, dc("accountStatusActive")],
+          [dc("guests"), guestsAll.length, dc("usersResultsLabel")],
+          [dc("pendingInvites"), pendingAll.length, dc("inviteHint")],
+          [
+            dc("accountStatusActive"),
+            teamAll.filter((profile) => profile.accountStatus === "active").length +
+              guestsAll.filter((profile) => profile.accountStatus === "active").length,
+            dc("accountStatus"),
+          ],
+        ].map(([label, value, hint]) => (
+          <article key={String(label)} className="premium-kpi">
+            <p className="premium-kpi-label">{label}</p>
+            <p className="premium-kpi-value">{formatNumber(lang, Number(value))}</p>
+            <p className="premium-kpi-hint line-clamp-2">{hint}</p>
+          </article>
+        ))}
+      </section>
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
-          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
+          className="premium-panel grid gap-4 p-5 sm:grid-cols-2 sm:p-7"
         >
           <h2 className="text-lg font-semibold sm:col-span-2">{dc("createTeamUser")}</h2>
           <p className="text-xs text-muted-foreground sm:col-span-2">{dc("createTeamUserHint")}</p>
@@ -1751,7 +1777,7 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={invite}
-          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start"
+          className="premium-panel grid gap-4 p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start sm:p-7"
         >
           <label className="text-sm">
             {dc("invite")}
@@ -2164,7 +2190,7 @@ function UsersPage() {
           </div>
         </form>
       )}
-      <div className="mt-8 flex flex-wrap items-end gap-3">
+      <div className="premium-toolbar">
         <label className="text-sm">
           {dc("usersSearch")}
           <input
@@ -2238,7 +2264,7 @@ function UsersPage() {
         </p>
       </div>
       {pendingAll.length > 0 && statusFilter === "all" && (
-        <section className="mt-8">
+        <section className="premium-panel p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
             <Button
@@ -2309,10 +2335,10 @@ function UsersPage() {
           </ul>
         </section>
       )}
-      <section className="mt-8">
+      <section className="premium-panel p-5 sm:p-7">
         <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
-        <div className="mt-4 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
+        <div className="premium-table-wrap mt-4">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <caption className="sr-only">{dc("teamProfiles")}</caption>
             <thead className="bg-muted/50 text-start">
@@ -2787,7 +2813,7 @@ function UsersPage() {
               )}
             </p>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
+            <div className="premium-table-wrap mt-3">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">

@@ -27,6 +27,7 @@ describe("premium dashboard design system", () => {
       } else {
         expect(
           source.includes("<PageHeader") ||
+            source.includes("premium-hero") ||
             source.includes("bg-gradient-to-br from-copper/20 via-"),
           page,
         ).toBe(true);
