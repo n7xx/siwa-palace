@@ -57,11 +57,11 @@ test(
          VALUES ('s1', now() + interval '1 day', 'token-1', 'fake-user')`,
       );
       await pool.query(
-        `INSERT INTO room_categories (id, name, max_occupancy, archived, is_test) VALUES
-           ('cat-single', '{"en":"Single"}', 1, false, false),
-           ('cat-double', '{"en":"Double"}', 2, false, false),
-           ('cat-triple', '{"en":"Triple"}', 3, false, false),
-           ('cat-old', '{"en":"Family"}', 4, true, false)`,
+        `INSERT INTO room_categories (id, name, max_occupancy, archived, is_test, active) VALUES
+           ('cat-single', '{"en":"Single"}', 1, false, false, true),
+           ('cat-double', '{"en":"Double"}', 2, false, false, true),
+           ('cat-triple', '{"en":"Triple"}', 3, false, false, true),
+           ('cat-old', '{"en":"Family"}', 4, true, false, false)`,
       );
       await pool.query(
         `INSERT INTO physical_rooms (id, category_id, label) VALUES ('room-1', 'cat-double', '101')`,
