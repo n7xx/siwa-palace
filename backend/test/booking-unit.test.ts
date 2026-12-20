@@ -279,3 +279,51 @@ test("Instinct #98: offline pending hold hours are bounded with a 24h default", 
   assert.equal(offlinePendingHoldHours(undefined), 24);
   assert.equal(offlinePendingHoldHours("48"), 48);
 });
+
+test("occupancy: Single 1, Double 1-2, Triple 2-3 only", () => {
+  const single = { ...category, name: { en: "Single" }, max_occupancy: 1, min_occupancy: 1 };
+  const triple = { ...category, name: { en: "Triple" }, max_occupancy: 3, min_occupancy: 2 };
+  assert.equal(quotePrice(single, plan(), settings, stay({ adults: 1 })).guests, 1);
+  assert.equal(
+    quoteError(() => quotePrice(single, plan(), settings, stay({ adults: 2 }))),
+    "occupancy",
+  );
+  assert.equal(quotePrice(category, plan(), settings, stay({ adults: 1 })).guests, 1);
+  assert.equal(quotePrice(category, plan(), settings, stay({ adults: 2 })).guests, 2);
+  assert.equal(
+    quoteError(() => quotePrice(triple, plan(), settings, stay({ adults: 1 }))),
+    "occupancy",
+  );
+  assert.equal(quotePrice(triple, plan(), settings, stay({ adults: 2 })).guests, 2);
+  assert.equal(quotePrice(triple, plan(), settings, stay({ adults: 3 })).guests, 3);
+  assert.equal(
+    quoteError(() => quotePrice(triple, plan(), settings, stay({ adults: 3, rooms: 2 }))),
+    "occupancy",
+  );
+});
+
+test("per-person and occupancy pricing calculate by guests and room distribution", () => {
+  const triple = { ...category, name: { en: "Triple" }, max_occupancy: 3, min_occupancy: 2 };
+  const perPerson = plan({
+    nightly_rate_minor: "0",
+    pricing_mode: "per_person",
+    per_person_rate_minor: "4000",
+    payment: "pay_at_property",
+    deposit_percent: "0",
+  });
+  const price = quotePrice(triple, perPerson, settings, stay({ adults: 5, rooms: 2 }));
+  assert.deepEqual(price.guestsPerRoom, [3, 2]);
+  assert.equal(price.subtotalMinor, 3 * 5 * 4000);
+  assert.equal(price.nightly[0]?.totalRateMinor, 20000);
+
+  const occupancy = plan({
+    nightly_rate_minor: "9000",
+    pricing_mode: "per_person",
+    per_person_rate_minor: "4000",
+    occupancy_rates: { "2": 7000, "3": 10000 },
+    payment: "pay_at_property",
+    deposit_percent: "0",
+  });
+  const explicit = quotePrice(triple, occupancy, settings, stay({ adults: 5, rooms: 2 }));
+  assert.equal(explicit.subtotalMinor, 3 * (10000 + 7000));
+});

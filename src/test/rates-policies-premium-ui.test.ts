@@ -19,7 +19,7 @@ describe("rates and policies premium UI", () => {
     expect(rates).toContain('bc("bk.rate.roomDeposit")} %');
     expect(rates).toContain("roomsInCategory(c.id)");
     expect(rates).toContain("Math.min(100, Math.max(0, pct))");
-    expect(rates).toContain("examplePlan?.nightlyRateMinor ?? 10000");
+    expect(rates).toContain("examplePlan ? planHeadlineMinor(examplePlan) : 10000");
   });
 
   it("renders rate plans as price-led cards with policy tiles and seasonal rows", () => {

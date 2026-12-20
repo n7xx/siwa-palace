@@ -34,6 +34,10 @@ export interface Room {
   description: Record<Lang, string>;
   category: RoomCategory;
   capacity: number; // max guests
+  minCapacity?: number;
+  pricingMode?: "room" | "per_person";
+  perPersonRateUSD?: number;
+  occupancyRatesUSD?: Partial<Record<"1" | "2" | "3", number>>;
   inventory: number; // number of physical rooms of this record
   baseRateUSD: number; // per night, USD only
   depositPercent?: number; // room-level deposit percentage, 0-100

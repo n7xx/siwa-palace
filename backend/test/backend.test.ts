@@ -149,10 +149,11 @@ before(async () => {
     "0042_sudo_mode_user_trash.sql",
     "0043_passkey_stepup.sql",
     "0044_password_only_reauth.sql",
+    "0045_per_person_occupancy_pricing.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 44);
+  assert.equal(second.alreadyApplied.length, 45);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -413,7 +414,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 44);
+  assert.equal(r.json.migrationsApplied, 45);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(

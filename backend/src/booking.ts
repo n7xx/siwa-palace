@@ -139,8 +139,12 @@ export interface GuestInput {
 
 export interface NightlyRate {
   date: string;
-  /** Payable rate for the night, after any category discount. */
+  /** Payable rate for one room for the night, after any category discount. */
   rateMinor: number;
+  /** Payable total for all selected rooms/guests this night. */
+  totalRateMinor?: number;
+  originalTotalRateMinor?: number;
+  guestsPerRoom?: number[];
   /** Undiscounted rate; present only on nights a discount reduced. */
   originalRateMinor?: number;
   discountPercent?: number;
@@ -148,6 +152,12 @@ export interface NightlyRate {
 
 export interface PriceBreakdown {
   currency: "USD";
+  pricingMode?: "room" | "per_person";
+  perPersonRateMinor?: number;
+  occupancyRates?: Partial<Record<"1" | "2" | "3", number>>;
+  guests?: number;
+  rooms?: number;
+  guestsPerRoom?: number[];
   nightly: NightlyRate[];
   /** Subtotal before the category discount; equals subtotalMinor + discountMinor. */
   originalSubtotalMinor?: number;
@@ -168,6 +178,8 @@ export interface SeasonalRate {
   start: string;
   end: string;
   nightlyRateMinor: number;
+  perPersonRateMinor?: number;
+  occupancyRates?: Partial<Record<"1" | "2" | "3", number>>;
   label?: string;
 }
 
@@ -214,6 +226,7 @@ export interface CategoryRow {
   id: string;
   name: unknown;
   max_occupancy: number;
+  min_occupancy?: number;
   deposit_percent?: string;
   discount_percent?: string;
   discount_start_date?: string | Date | null;
@@ -227,6 +240,9 @@ export interface RatePlanRow {
   category_id: string;
   name: unknown;
   nightly_rate_minor: string;
+  pricing_mode?: string;
+  per_person_rate_minor?: string;
+  occupancy_rates?: unknown;
   cancellation: string;
   payment: string;
   deposit_percent: string;
@@ -265,6 +281,14 @@ function parseSeasonalRates(raw: unknown): SeasonalRate[] {
     ) {
       fail(409, "rate_unavailable");
     }
+    if (
+      !s ||
+      (s.perPersonRateMinor !== undefined &&
+        (!Number.isSafeInteger(s.perPersonRateMinor) || s.perPersonRateMinor < 0)) ||
+      (s.occupancyRates !== undefined && !validOccupancyRates(s.occupancyRates))
+    ) {
+      fail(409, "rate_unavailable");
+    }
     seasons.push(s as SeasonalRate);
   }
   for (let i = 0; i < seasons.length; i++) {
@@ -281,6 +305,54 @@ function parseSeasonalRates(raw: unknown): SeasonalRate[] {
 function dateOnly(value: string | Date | null | undefined): string | null {
   if (!value) return null;
   return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
+}
+
+export function minOccupancyFor(
+  category: Pick<CategoryRow, "max_occupancy" | "min_occupancy" | "name">,
+): number {
+  if (Number.isInteger(category.min_occupancy) && (category.min_occupancy as number) >= 1) {
+    return category.min_occupancy as number;
+  }
+  const en =
+    category.name && typeof category.name === "object"
+      ? String((category.name as Record<string, unknown>).en ?? "")
+          .trim()
+          .toLowerCase()
+      : "";
+  return en === "triple" || category.max_occupancy === 3 ? 2 : 1;
+}
+
+export function guestsPerRoomDistribution(
+  guests: number,
+  rooms: number,
+  minOccupancy: number,
+  maxOccupancy: number,
+): number[] | null {
+  if (
+    !Number.isInteger(guests) ||
+    !Number.isInteger(rooms) ||
+    rooms < 1 ||
+    guests < minOccupancy * rooms ||
+    guests > maxOccupancy * rooms
+  ) {
+    return null;
+  }
+  const base = Math.floor(guests / rooms);
+  const remainder = guests % rooms;
+  const distribution = Array.from({ length: rooms }, (_, i) => base + (i < remainder ? 1 : 0));
+  return distribution.every((n) => n >= minOccupancy && n <= maxOccupancy) ? distribution : null;
+}
+
+function validOccupancyRates(value: unknown): value is Partial<Record<"1" | "2" | "3", number>> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.entries(value as Record<string, unknown>).every(
+    ([key, rate]) =>
+      ["1", "2", "3"].includes(key) && Number.isSafeInteger(rate) && (rate as number) >= 0,
+  );
+}
+
+function occupancyRatesOf(value: unknown): Partial<Record<"1" | "2" | "3", number>> {
+  return validOccupancyRates(value) ? value : {};
 }
 
 /**
@@ -305,16 +377,27 @@ export function quotePrice(
   if (!Number.isInteger(stay.rooms) || stay.rooms < 1 || stay.rooms > 10) {
     fail(400, "invalid_rooms");
   }
+  const guests = stay.adults + stay.children;
+  const guestsPerRoom = guestsPerRoomDistribution(
+    guests,
+    stay.rooms,
+    minOccupancyFor(category),
+    category.max_occupancy,
+  );
   if (
     !Number.isInteger(stay.adults) ||
     !Number.isInteger(stay.children) ||
     stay.adults < 1 ||
     stay.children < 0 ||
-    stay.adults + stay.children > category.max_occupancy * stay.rooms
+    !guestsPerRoom
   ) {
     fail(409, "occupancy");
   }
   const nightlyRateMinor = Number(plan.nightly_rate_minor);
+  const roomDistribution = guestsPerRoom as number[];
+  const pricingMode = plan.pricing_mode === "per_person" ? "per_person" : "room";
+  const perPersonRateMinor = Number(plan.per_person_rate_minor ?? 0);
+  const occupancyRates = occupancyRatesOf(plan.occupancy_rates);
   const taxPercent = Number(settings.tax_percent);
   const serviceFeeMinor = Number(settings.service_fee_minor);
   const roomDepositPercent = Number(category.deposit_percent ?? 0);
@@ -325,7 +408,15 @@ export function quotePrice(
   if (
     plan.category_id !== category.id ||
     !Number.isSafeInteger(nightlyRateMinor) ||
-    nightlyRateMinor <= 0 ||
+    nightlyRateMinor < 0 ||
+    !Number.isSafeInteger(perPersonRateMinor) ||
+    perPersonRateMinor < 0 ||
+    (nightlyRateMinor <= 0 &&
+      perPersonRateMinor <= 0 &&
+      !Object.values(occupancyRates).some((rate) => (rate ?? 0) > 0)) ||
+    (pricingMode === "per_person" &&
+      perPersonRateMinor <= 0 &&
+      !Object.values(occupancyRates).some((rate) => (rate ?? 0) > 0)) ||
     !Number.isFinite(taxPercent) ||
     taxPercent < 0 ||
     taxPercent > 100 ||
@@ -353,26 +444,61 @@ export function quotePrice(
   // Category discount window is inclusive on both exact dates: a night is
   // discounted only when its own date lies inside the window, so a stay
   // straddling the boundary pays full price outside it.
+  const roomRateFor = (season: SeasonalRate | undefined, occupancy: number): number => {
+    const seasonalOccupancy = season?.occupancyRates?.[String(occupancy) as "1" | "2" | "3"];
+    if (seasonalOccupancy && seasonalOccupancy > 0) return seasonalOccupancy;
+    const explicit = occupancyRates[String(occupancy) as "1" | "2" | "3"];
+    if (explicit && explicit > 0) return explicit;
+    if (pricingMode === "per_person") {
+      const seasonalPerPerson = season?.perPersonRateMinor;
+      const perPerson =
+        seasonalPerPerson && seasonalPerPerson > 0
+          ? seasonalPerPerson
+          : season && season.nightlyRateMinor > 0 && perPersonRateMinor <= 0
+            ? season.nightlyRateMinor
+            : perPersonRateMinor;
+      return perPerson * occupancy;
+    }
+    return season ? season.nightlyRateMinor : nightlyRateMinor;
+  };
   const nightly: NightlyRate[] = eachNight(stay.checkIn, stay.checkOut).map((date) => {
     const season = seasons.find((s) => s.start <= date && date < s.end);
-    const originalRateMinor = season ? season.nightlyRateMinor : nightlyRateMinor;
+    const originalRoomRates = roomDistribution.map((occupancy) => roomRateFor(season, occupancy));
+    if (originalRoomRates.some((rate) => !Number.isSafeInteger(rate) || rate <= 0)) {
+      fail(409, "rate_unavailable");
+    }
+    const originalTotalRateMinor = originalRoomRates.reduce((sum, rate) => sum + rate, 0);
     const discounted =
       discountPercent > 0 &&
       discountStart !== null &&
       discountEnd !== null &&
       discountStart <= date &&
       date <= discountEnd;
-    if (!discounted) return { date, rateMinor: originalRateMinor };
+    const totalRateMinor = discounted
+      ? Math.round((originalTotalRateMinor * (100 - discountPercent)) / 100)
+      : originalTotalRateMinor;
+    const rateMinor = Math.round(totalRateMinor / stay.rooms);
+    if (!discounted) {
+      return { date, rateMinor, totalRateMinor, guestsPerRoom: roomDistribution };
+    }
     return {
       date,
-      rateMinor: Math.round((originalRateMinor * (100 - discountPercent)) / 100),
-      originalRateMinor,
+      rateMinor,
+      totalRateMinor,
+      originalRateMinor: Math.round(originalTotalRateMinor / stay.rooms),
+      originalTotalRateMinor,
+      guestsPerRoom: roomDistribution,
       discountPercent,
     };
   });
-  const originalSubtotalMinor =
-    nightly.reduce((sum, n) => sum + (n.originalRateMinor ?? n.rateMinor), 0) * stay.rooms;
-  const subtotalMinor = nightly.reduce((sum, n) => sum + n.rateMinor, 0) * stay.rooms;
+  const originalSubtotalMinor = nightly.reduce(
+    (sum, n) => sum + (n.originalTotalRateMinor ?? n.totalRateMinor ?? n.rateMinor * stay.rooms),
+    0,
+  );
+  const subtotalMinor = nightly.reduce(
+    (sum, n) => sum + (n.totalRateMinor ?? n.rateMinor * stay.rooms),
+    0,
+  );
   const discountMinor = originalSubtotalMinor - subtotalMinor;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * stay.rooms;
@@ -396,6 +522,12 @@ export function quotePrice(
   }
   return {
     currency: "USD",
+    pricingMode,
+    perPersonRateMinor,
+    occupancyRates,
+    guests,
+    rooms: stay.rooms,
+    guestsPerRoom: roomDistribution,
     nightly,
     ...(discountMinor > 0
       ? {
@@ -478,7 +610,7 @@ export async function quoteStay(
   const lock = options.lock ? " FOR SHARE" : "";
   const testFilter = options.includeTestData ? "" : " AND is_test = false";
   const category = await db.query<CategoryRow>(
-    `SELECT id, name, max_occupancy, deposit_percent::text,
+    `SELECT id, name, max_occupancy, min_occupancy, deposit_percent::text,
               discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
       WHERE id = $1 ${options.includeInactiveCategory ? "" : "AND active = true"}${testFilter}${lock}`,
@@ -491,7 +623,8 @@ export async function quoteStay(
     fail(409, "category_unavailable");
   }
   const plan = await db.query<RatePlanRow>(
-    `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
+    `SELECT id, category_id, name, nightly_rate_minor::text, pricing_mode,
+            per_person_rate_minor::text, occupancy_rates, cancellation, payment,
             deposit_percent::text, min_nights, max_nights, seasonal_rates, active, is_test
        FROM rate_plans
       WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${testFilter}${lock}`,
@@ -1232,6 +1365,10 @@ export async function createHold(
       payment: snapshotPayment(quoted.plan, input.paymentChoice),
       paymentChoice: input.paymentChoice ?? null,
       depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+      pricingMode: quoted.price.pricingMode ?? "room",
+      perPersonRateMinor: quoted.price.perPersonRateMinor ?? 0,
+      occupancyRates: quoted.price.occupancyRates ?? {},
+      guestsPerRoom: quoted.price.guestsPerRoom ?? [],
       ...snapshotDiscount(quoted.price),
       categoryId: input.categoryId,
       roomIds: exactRooms.map((room) => room.id),
@@ -1690,6 +1827,10 @@ export async function createReservation(
       payment: string;
       paymentChoice?: PaymentChoice | null;
       depositPercent?: number;
+      pricingMode?: "room" | "per_person";
+      perPersonRateMinor?: number;
+      occupancyRates?: Partial<Record<"1" | "2" | "3", number>>;
+      guestsPerRoom?: number[];
       discountPercent?: number;
       discountStartDate?: string;
       discountEndDate?: string;
@@ -1715,7 +1856,7 @@ export async function createReservation(
       // marked test after the hold was created (0032); staff conversions
       // of their own test holds stay allowed.
       const category = await client.query<CategoryRow>(
-        `SELECT id, name, max_occupancy, deposit_percent::text,
+        `SELECT id, name, max_occupancy, min_occupancy, deposit_percent::text,
               discount_percent::text, discount_start_date, discount_end_date, active, is_test
          FROM room_categories
           WHERE id = $1 AND active = true FOR SHARE`,
@@ -1736,7 +1877,15 @@ export async function createReservation(
         if (!plan.rows[0] || plan.rows[0].is_test) fail(409, "rate_unavailable");
       }
       roomName = category.rows[0]?.name;
-      if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
+      if (
+        !category.rows[0] ||
+        !guestsPerRoomDistribution(
+          input.adults + input.children,
+          input.rooms,
+          minOccupancyFor(category.rows[0]),
+          category.rows[0].max_occupancy,
+        )
+      ) {
         fail(409, "occupancy");
       }
     } else {
@@ -1754,6 +1903,10 @@ export async function createReservation(
         payment: snapshotPayment(quoted.plan, input.paymentChoice),
         paymentChoice: input.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        pricingMode: quoted.price.pricingMode ?? "room",
+        perPersonRateMinor: quoted.price.perPersonRateMinor ?? 0,
+        occupancyRates: quoted.price.occupancyRates ?? {},
+        guestsPerRoom: quoted.price.guestsPerRoom ?? [],
         ...snapshotDiscount(quoted.price),
         categoryId: input.categoryId,
       };
@@ -2951,6 +3104,10 @@ export async function rescheduleReservation(
         payment: snapshotPayment(quoted.plan, row.rate_plan_snapshot?.paymentChoice ?? undefined),
         paymentChoice: row.rate_plan_snapshot?.paymentChoice ?? null,
         depositPercent: effectiveDepositPercent(quoted.category, quoted.plan),
+        pricingMode: quoted.price.pricingMode ?? "room",
+        perPersonRateMinor: quoted.price.perPersonRateMinor ?? 0,
+        occupancyRates: quoted.price.occupancyRates ?? {},
+        guestsPerRoom: quoted.price.guestsPerRoom ?? [],
         ...snapshotDiscount(quoted.price),
         categoryId: row.category_id,
         roomIds: row.rate_plan_snapshot?.roomIds ?? [],

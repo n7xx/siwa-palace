@@ -46,8 +46,34 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       description: c.description,
       category: canonicalRoomKind(c) ?? "double",
       capacity: c.maxOccupancy,
+      minCapacity: c.minOccupancy ?? (c.maxOccupancy === 3 ? 2 : 1),
+      pricingMode: rates.some((p) => p.pricingMode === "per_person") ? "per_person" : "room",
+      perPersonRateUSD:
+        (rates
+          .map((p) => p.perPersonRateMinor ?? 0)
+          .filter((rate) => rate > 0)
+          .sort((a, b) => a - b)[0] ?? 0) / 100,
+      occupancyRatesUSD: Object.fromEntries(
+        Object.entries(rates[0]?.occupancyRates ?? {}).map(([guests, rate]) => [
+          guests,
+          (rate ?? 0) / 100,
+        ]),
+      ),
       inventory: booking.rooms.filter((r) => r.categoryId === c.id && r.active).length,
-      baseRateUSD: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
+      baseRateUSD: rates.length
+        ? (rates
+            .map((p) => {
+              const minGuests = c.minOccupancy ?? (c.maxOccupancy === 3 ? 2 : 1);
+              const explicit = p.occupancyRates?.[String(minGuests) as "1" | "2" | "3"];
+              if (explicit && explicit > 0) return explicit;
+              if (p.pricingMode === "per_person" && (p.perPersonRateMinor ?? 0) > 0) {
+                return (p.perPersonRateMinor ?? 0) * minGuests;
+              }
+              return p.nightlyRateMinor;
+            })
+            .filter((rate) => rate > 0)
+            .sort((a, b) => a - b)[0] ?? 0) / 100
+        : 0,
       depositPercent: c.depositPercent ?? 0,
       discountPercent: c.discountPercent ?? 0,
       discountStartDate: c.discountStartDate ?? null,
@@ -121,6 +147,7 @@ export function applySiteChanges(
         name: canonicalEntry ? { ...room.name, en: canonicalEntry.label } : room.name,
         description: room.description,
         maxOccupancy: canonicalEntry?.maxOccupancy ?? room.capacity,
+        minOccupancy: canonicalEntry?.minOccupancy ?? room.minCapacity ?? 1,
         beds: current?.beds ?? "",
         amenities: room.amenities,
         photos: room.images.filter((i) => i.url).map((i) => i.url),

@@ -41,7 +41,7 @@ import { useRef, useState } from "react";
 import { formValuesEqual, useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { effectiveDepositPercent, makeId } from "@/lib/booking/engine";
+import { effectiveDepositPercent, makeId, minOccupancyFor } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import {
@@ -101,6 +101,16 @@ const premiumWell = "rounded-xl border border-border/80 bg-secondary/45 px-4 py-
 const premiumSection = "rounded-2xl border border-border bg-background p-4 sm:p-5";
 const premiumToggle =
   "flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-background px-4 py-3.5 text-sm font-bold transition hover:border-copper/60 has-[:checked]:border-copper has-[:checked]:bg-copper/10 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-copper/20";
+
+function planHeadlineMinor(plan: RatePlan): number {
+  if (plan.pricingMode === "per_person" && (plan.perPersonRateMinor ?? 0) > 0) {
+    return plan.perPersonRateMinor ?? 0;
+  }
+  const occupancy = Object.values(plan.occupancyRates ?? {}).filter((rate) => (rate ?? 0) > 0);
+  return plan.nightlyRateMinor > 0
+    ? plan.nightlyRateMinor
+    : (occupancy.sort((a, b) => (a ?? 0) - (b ?? 0))[0] ?? 0);
+}
 
 function RatesPage() {
   const ui = useInterfaceCopy();
@@ -358,6 +368,9 @@ function RatesPage() {
                   categoryId: data.categories[0]?.id ?? "",
                   name: emptyL(),
                   nightlyRateMinor: 0,
+                  pricingMode: "room",
+                  perPersonRateMinor: 0,
+                  occupancyRates: {},
                   cancellation: "flexible",
                   payment: "pay_at_property",
                   depositPercent: 0,
@@ -440,7 +453,7 @@ function RatesPage() {
           {visibleCategories.map((c) => {
             const examplePlan = data.ratePlans
               .filter((p) => p.categoryId === c.id && p.active && !p.archived)
-              .sort((a, b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
+              .sort((a, b) => planHeadlineMinor(a) - planHeadlineMinor(b))[0];
             const pct = c.depositPercent ?? 0;
             return (
               <article
@@ -471,9 +484,16 @@ function RatesPage() {
                   {examplePlan && (
                     <span className="inline-flex items-baseline gap-1">
                       <bdi className="font-extrabold tabular-nums text-foreground">
-                        {price(examplePlan.nightlyRateMinor)}
+                        {price(planHeadlineMinor(examplePlan))}
                       </bdi>
-                      <span>/ {bc("bk.results.perNight")}</span>
+                      <span>
+                        /{" "}
+                        {bc(
+                          examplePlan.pricingMode === "per_person"
+                            ? "bk.results.perPersonPerNight"
+                            : "bk.results.perNight",
+                        )}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -531,10 +551,14 @@ function RatesPage() {
                 >
                   {dc("depositExample")
                     .replace("{percent}", formatNumber(lang, pct))
-                    .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
+                    .replace("{price}", price(examplePlan ? planHeadlineMinor(examplePlan) : 10000))
                     .replace(
                       "{amount}",
-                      price(Math.round(((examplePlan?.nightlyRateMinor ?? 10000) * pct) / 100)),
+                      price(
+                        Math.round(
+                          ((examplePlan ? planHeadlineMinor(examplePlan) : 10000) * pct) / 100,
+                        ),
+                      ),
                     )}
                 </p>
               </article>
@@ -681,10 +705,15 @@ function RatesPage() {
                 <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-y border-border/80 py-4">
                   <p className="flex items-baseline gap-2">
                     <bdi className="text-[2rem] font-extrabold leading-none tabular-nums text-foreground">
-                      {price(p.nightlyRateMinor)}
+                      {price(planHeadlineMinor(p))}
                     </bdi>
                     <span className="text-sm font-semibold text-muted-foreground">
-                      / {bc("bk.results.perNight")}
+                      /{" "}
+                      {bc(
+                        p.pricingMode === "per_person"
+                          ? "bk.results.perPersonPerNight"
+                          : "bk.results.perNight",
+                      )}
                     </span>
                   </p>
                   <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground">
@@ -700,6 +729,19 @@ function RatesPage() {
                     </bdi>
                   </p>
                 </div>
+                {Object.entries(p.occupancyRates ?? {}).some(([, rate]) => (rate ?? 0) > 0) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {Object.entries(p.occupancyRates ?? {})
+                      .filter(([, rate]) => (rate ?? 0) > 0)
+                      .map(([guests, rate]) => (
+                        <span key={guests} className={premiumChip}>
+                          <bdi className="tabular-nums">{formatNumber(lang, Number(guests))}</bdi>
+                          {" · "}
+                          <bdi className="tabular-nums">{price(rate ?? 0)}</bdi>
+                        </span>
+                      ))}
+                  </div>
+                )}
                 <dl className="mt-4 grid grid-cols-2 gap-2.5">
                   <div className={premiumTile}>
                     <dt className={premiumEyebrow}>{bc("adm.rates.payment")}</dt>
@@ -805,6 +847,9 @@ function RatesPage() {
                   categoryId: categories[0]?.id ?? data.categories[0]?.id ?? "",
                   name: emptyL(),
                   nightlyRateMinor: 0,
+                  pricingMode: "room",
+                  perPersonRateMinor: 0,
+                  occupancyRates: {},
                   cancellation: "flexible",
                   payment: "pay_at_property",
                   depositPercent: 0,
@@ -1178,11 +1223,29 @@ function PlanModal({
   const [confirmHighRate, setConfirmHighRate] = useState(false);
   const initialUsd = existing || plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "";
   const [usd, setUsd] = useState(initialUsd);
-  const [seasons, setSeasons] = useState<{ start: string; end: string; usd: string }[]>(
+  const initialPerPersonUsd = plan.perPersonRateMinor ? String(plan.perPersonRateMinor / 100) : "";
+  const [perPersonUsd, setPerPersonUsd] = useState(initialPerPersonUsd);
+  const initialOccupancyUsd = {
+    "1": plan.occupancyRates?.["1"] ? String(plan.occupancyRates["1"] / 100) : "",
+    "2": plan.occupancyRates?.["2"] ? String(plan.occupancyRates["2"] / 100) : "",
+    "3": plan.occupancyRates?.["3"] ? String(plan.occupancyRates["3"] / 100) : "",
+  };
+  const [occupancyUsd, setOccupancyUsd] = useState(initialOccupancyUsd);
+  const [seasons, setSeasons] = useState<
+    {
+      start: string;
+      end: string;
+      usd: string;
+      perPersonRateMinor?: number | undefined;
+      occupancyRates?: SeasonalRate["occupancyRates"];
+    }[]
+  >(
     (plan.seasonalRates ?? []).map((x) => ({
       start: x.start,
       end: x.end,
       usd: String(x.nightlyRateMinor / 100),
+      perPersonRateMinor: x.perPersonRateMinor,
+      occupancyRates: x.occupancyRates,
     })),
   );
   const { price } = usePriceDisplay();
@@ -1195,6 +1258,24 @@ function PlanModal({
   const [seasonDatesTouched, setSeasonDatesTouched] = useState<ReadonlySet<number>>(new Set());
   const priceResult = validateRatePriceInput(usd);
   const base = priceResult.ok ? priceResult.value : Number(usd);
+  const optionalMinor = (value: string) => {
+    if (!value.trim()) return 0;
+    const result = validateRatePriceInput(value);
+    return result.ok ? result.minor : Number.NaN;
+  };
+  const perPersonRateMinor = optionalMinor(perPersonUsd);
+  const occupancyRates = {
+    ...(optionalMinor(occupancyUsd["1"]) > 0 ? { "1": optionalMinor(occupancyUsd["1"]) } : {}),
+    ...(optionalMinor(occupancyUsd["2"]) > 0 ? { "2": optionalMinor(occupancyUsd["2"]) } : {}),
+    ...(optionalMinor(occupancyUsd["3"]) > 0 ? { "3": optionalMinor(occupancyUsd["3"]) } : {}),
+  };
+  const selectedCategory = data.categories.find((c) => c.id === p.categoryId);
+  const occupancyOptions = selectedCategory
+    ? Array.from(
+        { length: selectedCategory.maxOccupancy - minOccupancyFor(selectedCategory) + 1 },
+        (_, i) => minOccupancyFor(selectedCategory) + i,
+      )
+    : [1, 2, 3];
   const min = p.minNights ?? 1,
     max = p.maxNights ?? 60;
   const seasonPriceResults = seasons.map((x) => validateRatePriceInput(x.usd));
@@ -1204,6 +1285,8 @@ function PlanModal({
       start: x.start,
       end: x.end,
       nightlyRateMinor: result?.ok ? result.minor : Math.round(Number(x.usd) * 100),
+      ...(x.perPersonRateMinor ? { perPersonRateMinor: x.perPersonRateMinor } : {}),
+      ...(x.occupancyRates ? { occupancyRates: x.occupancyRates } : {}),
     };
   });
   const seasonDateErrors = seasons.map((_, i) => validateSeasonalDates(seasons, i));
@@ -1236,10 +1319,12 @@ function PlanModal({
   );
   const isUnusuallyHigh = averageRateMinor > 0 && highestCandidateMinor > averageRateMinor * 10;
   const dirty = !formValuesEqual(
-    { p, usd, seasons },
+    { p, usd, perPersonUsd, occupancyUsd, seasons },
     {
       p: plan,
       usd: initialUsd,
+      perPersonUsd: initialPerPersonUsd,
+      occupancyUsd: initialOccupancyUsd,
       seasons: (plan.seasonalRates ?? []).map((x) => ({
         start: x.start,
         end: x.end,
@@ -1265,8 +1350,21 @@ function PlanModal({
     setPriceTouched(true);
     setSeasonPriceTouched(new Set(seasons.map((_, i) => i)));
     setSeasonDatesTouched(new Set(seasons.map((_, i) => i)));
-    if (!priceResult.ok && !(!p.active && base === 0)) {
+    const hasAlternativePrice =
+      perPersonRateMinor > 0 || Object.values(occupancyRates).some((rate) => rate > 0);
+    if (!priceResult.ok && !(!p.active && base === 0) && !hasAlternativePrice) {
       local["nightlyRateMinor"] = priceErrorMessage(priceResult, false)!;
+    }
+    if (!Number.isSafeInteger(perPersonRateMinor)) {
+      local["perPersonRateMinor"] = priceErrorMessage(validateRatePriceInput(perPersonUsd), false)!;
+    }
+    if (
+      Object.values(occupancyUsd).some((value) => value.trim() && !validateRatePriceInput(value).ok)
+    ) {
+      local["occupancyRates"] = dc("ratePriceInvalid");
+    }
+    if (p.active && p.pricingMode === "per_person" && !hasAlternativePrice) {
+      local["perPersonRateMinor"] = dc("ratePriceRequired");
     }
     if (!Number.isInteger(min) || min < 1 || min > 60) {
       local["minNights"] = dc("saveErrorMinNights");
@@ -1300,7 +1398,10 @@ function PlanModal({
         depositPercent: p.payment === "deposit" ? roomDeposit : p.depositPercent,
         minNights: min,
         maxNights: max,
-        nightlyRateMinor: Math.round(base * 100),
+        nightlyRateMinor: priceResult.ok ? Math.round(base * 100) : 0,
+        pricingMode: p.pricingMode ?? "room",
+        perPersonRateMinor,
+        occupancyRates,
         seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)),
       });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
@@ -1438,6 +1539,104 @@ function PlanModal({
             </span>
             <FieldError id="plan-nightly-error" message={displayedPriceError} />
           </label>
+          <div className="mt-4 grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-2">
+            <label className="block">
+              <span className={premiumFieldLabel}>{bc("adm.rates.pricingMode")}</span>
+              <span className="relative mt-2 block">
+                <select
+                  className={premiumInput + " appearance-none pe-11"}
+                  value={p.pricingMode ?? "room"}
+                  onChange={(e) =>
+                    setP({
+                      ...p,
+                      pricingMode: e.target.value as NonNullable<RatePlan["pricingMode"]>,
+                    })
+                  }
+                >
+                  <option value="room">{bc("adm.rates.roomPricing")}</option>
+                  <option value="per_person">{bc("adm.rates.perPersonPricing")}</option>
+                </select>
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                />
+              </span>
+            </label>
+            <label className="block">
+              <span className={premiumFieldLabel}>{bc("adm.rates.perPersonNightly")}</span>
+              <span className="relative mt-2 block">
+                <input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  step="0.01"
+                  inputMode="decimal"
+                  dir="ltr"
+                  className={
+                    premiumInput + " pe-14 text-left text-base font-extrabold tabular-nums"
+                  }
+                  value={perPersonUsd}
+                  onChange={(e) => {
+                    setPerPersonUsd(e.target.value);
+                    setConfirmHighRate(false);
+                  }}
+                  aria-invalid={errors["perPersonRateMinor"] ? true : undefined}
+                  aria-describedby={
+                    errors["perPersonRateMinor"] ? "plan-per-person-error" : undefined
+                  }
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                >
+                  USD
+                </span>
+              </span>
+              <FieldError id="plan-per-person-error" message={errors["perPersonRateMinor"]} />
+            </label>
+          </div>
+          <div className="mt-4 border-t border-border/80 pt-4">
+            <p className={premiumFieldLabel}>{bc("adm.rates.occupancyPrices")}</p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-3">
+              {occupancyOptions.map((guests) => {
+                const key = String(guests) as "1" | "2" | "3";
+                return (
+                  <label key={key} className="block">
+                    <span className={premiumFieldLabel}>
+                      <bdi className="tabular-nums">{formatNumber(lang, guests)}</bdi>{" "}
+                      {bc("bk.search.guests")}
+                    </span>
+                    <span className="relative mt-2 block">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100000}
+                        step="0.01"
+                        inputMode="decimal"
+                        dir="ltr"
+                        className={
+                          premiumInput + " pe-14 text-left text-base font-extrabold tabular-nums"
+                        }
+                        value={occupancyUsd[key]}
+                        onChange={(e) => {
+                          setOccupancyUsd({ ...occupancyUsd, [key]: e.target.value });
+                          setConfirmHighRate(false);
+                        }}
+                      />
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                      >
+                        USD
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <FieldError id="plan-occupancy-error" message={errors["occupancyRates"]} />
+          </div>
           <div className="mt-4 grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-2">
             <label className="block">
               <span className={premiumFieldLabel + " flex items-center gap-1.5"}>

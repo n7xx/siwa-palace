@@ -69,6 +69,10 @@ const FIELD_LABELS: Record<string, DashboardKey> = {
   checkOut: "saveFieldCheckOut",
   reason: "saveFieldReason",
   nightlyRateMinor: "saveFieldNightlyRate",
+  pricingMode: "saveFieldNightlyRate",
+  perPersonRateMinor: "saveFieldNightlyRate",
+  occupancyRates: "saveFieldNightlyRate",
+  minOccupancy: "saveFieldMaxOccupancy",
   baseRateUSD: "saveFieldBaseRate",
   inventory: "saveFieldInventory",
   cancellation: "saveFieldCancellation",
@@ -227,7 +231,8 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
     if (code === "username_spaces") return cause(lang, "usernameErrorSpaces");
     return cause(lang, "usernameErrorCharacters");
   }
-  if (root === "nightlyRateMinor") return cause(lang, "saveErrorRateRequired");
+  if (root === "nightlyRateMinor" || root === "perPersonRateMinor" || root === "occupancyRates")
+    return cause(lang, "saveErrorRateRequired");
   if (root === "minNights") return cause(lang, "saveErrorMinNights");
   if (root === "maxNights") return cause(lang, "saveErrorMaxNights");
   if (root === "seasonalRates") return cause(lang, "saveErrorInvalidSeasons");
@@ -243,7 +248,8 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
   if (root === "holdMinutes") return cause(lang, "saveErrorHoldRange");
   if (root === "offlinePendingHoldHours") return cause(lang, "saveErrorOfflinePendingHoldRange");
   if (root === "checkInTime" || root === "checkOutTime") return cause(lang, "saveErrorTimeInvalid");
-  if (root === "maxOccupancy" || root === "capacity") return cause(lang, "saveErrorOccupancyRange");
+  if (root === "maxOccupancy" || root === "minOccupancy" || root === "capacity")
+    return cause(lang, "saveErrorOccupancyRange");
   if (root === "label") return cause(lang, "saveErrorRoomLabelRequired");
   if (root === "name" && (code === "too_small" || code === "required" || code === "custom")) {
     return cause(lang, "saveErrorCategoryNameRequired");

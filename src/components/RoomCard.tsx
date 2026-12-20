@@ -60,7 +60,7 @@ export function RoomCard({ room }: { room: Room }) {
         </h3>
         <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <Users size={16} aria-hidden />
-          {c("stay.sleeps")} {room.capacity}
+          {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
         </p>
         {pick(room.description, lang) && (
           <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">
@@ -94,6 +94,14 @@ export function RoomCard({ room }: { room: Room }) {
                 {formatMoney((headlineNightlyMinor ?? 0) / 100, lang)}
               </bdi>{" "}
               {c("stay.perNight")}
+              {(room.perPersonRateUSD ?? 0) > 0 && (
+                <span className="mt-1 block text-muted-foreground">
+                  <bdi className="font-semibold text-foreground">
+                    {formatMoney(room.perPersonRateUSD ?? 0, lang)}
+                  </bdi>{" "}
+                  {bc("bk.results.perPersonPerNight")}
+                </span>
+              )}
             </p>
           ) : null}
           {(room.depositPercent ?? 0) > 0 && (

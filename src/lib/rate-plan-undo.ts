@@ -20,6 +20,8 @@ export function resolveRatePlanForUndo(
     (plan) =>
       plan.categoryId === original.categoryId &&
       plan.nightlyRateMinor === original.nightlyRateMinor &&
+      (plan.pricingMode ?? "room") === (original.pricingMode ?? "room") &&
+      (plan.perPersonRateMinor ?? 0) === (original.perPersonRateMinor ?? 0) &&
       plan.cancellation === original.cancellation &&
       plan.payment === original.payment &&
       plan.name.en.trim().toLowerCase() === original.name.en.trim().toLowerCase(),

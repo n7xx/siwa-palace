@@ -89,6 +89,7 @@ export const roomCategorySchema = z
       ),
     description: localizedMax(300).default({}),
     maxOccupancy: z.number().int().min(1).max(20).default(2),
+    minOccupancy: z.number().int().min(1).max(20).optional(),
     beds: shortText(200).default(""),
     amenities: z.array(shortText(120)).max(100).default([]),
     photos: z.array(mediaRef).max(100).default([]),
@@ -122,17 +123,25 @@ export const roomCategorySchema = z
   .refine(
     (value) => {
       const kind = canonicalRoomCategory(value.name);
-      return kind !== null && value.maxOccupancy === CANONICAL_ROOM_CATEGORIES[kind];
+      return (
+        kind !== null &&
+        value.maxOccupancy === CANONICAL_ROOM_CATEGORIES[kind] &&
+        (value.minOccupancy ?? (kind === "triple" ? 2 : 1)) === (kind === "triple" ? 2 : 1)
+      );
     },
     {
-      message: "room category must be Single (1), Double (2) or Triple (3)",
+      message: "room category must be Single (1), Double (1-2) or Triple (2-3)",
       path: ["name.en"],
     },
   )
   .refine((value) => !value.archived || !value.active, {
     message: "An archived room category cannot be active.",
     path: ["archived"],
-  });
+  })
+  .transform((value) => ({
+    ...value,
+    minOccupancy: value.minOccupancy ?? (canonicalRoomCategory(value.name) === "triple" ? 2 : 1),
+  }));
 
 export const physicalRoomSchema = z
   .object({
@@ -152,11 +161,22 @@ export const physicalRoomSchema = z
   })
   .strict();
 
+const occupancyRatesSchema = z
+  .object({
+    "1": z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).optional(),
+    "2": z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).optional(),
+    "3": z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).optional(),
+  })
+  .strict()
+  .default({});
+
 const seasonalRate = z
   .object({
     start: dateText,
     end: dateText,
     nightlyRateMinor: z.number().int().positive().max(MAX_NIGHTLY_RATE_MINOR),
+    perPersonRateMinor: z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).optional(),
+    occupancyRates: occupancyRatesSchema.optional(),
   })
   .strict()
   .refine((value) => value.end > value.start, "season end must be after start");
@@ -166,6 +186,9 @@ export const ratePlanSchema = z
     categoryId: idText,
     name: localizedMax(60).default({}),
     nightlyRateMinor: z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).default(0),
+    pricingMode: z.enum(["room", "per_person"]).default("room"),
+    perPersonRateMinor: z.number().int().min(0).max(MAX_NIGHTLY_RATE_MINOR).default(0),
+    occupancyRates: occupancyRatesSchema,
     cancellation: z.enum(["flexible", "non_refundable"]).default("flexible"),
     payment: z.enum(["pay_at_property", "deposit", "full_prepay"]).default("pay_at_property"),
     depositPercent: z.number().min(0).max(100).default(0),
@@ -184,10 +207,28 @@ export const ratePlanSchema = z
     message: "Maximum stay must be at least the minimum stay.",
     path: ["maxNights"],
   })
-  .refine((value) => !value.active || value.nightlyRateMinor > 0, {
-    message: "An active rate plan needs a nightly rate.",
-    path: ["nightlyRateMinor"],
-  })
+  .refine(
+    (value) =>
+      !value.active ||
+      value.nightlyRateMinor > 0 ||
+      value.perPersonRateMinor > 0 ||
+      Object.values(value.occupancyRates).some((rate) => (rate ?? 0) > 0),
+    {
+      message: "An active rate plan needs a room, per-person or occupancy nightly rate.",
+      path: ["nightlyRateMinor"],
+    },
+  )
+  .refine(
+    (value) =>
+      value.pricingMode !== "per_person" ||
+      !value.active ||
+      value.perPersonRateMinor > 0 ||
+      Object.values(value.occupancyRates).some((rate) => (rate ?? 0) > 0),
+    {
+      message: "Per-person pricing needs a price per person or an occupancy price.",
+      path: ["perPersonRateMinor"],
+    },
+  )
   .refine((value) => !value.archived || !value.active, {
     message: "An archived rate plan cannot be active.",
     path: ["archived"],
@@ -348,6 +389,7 @@ const RESOURCES: Resource[] = [
       name: "name",
       description: "description",
       maxOccupancy: "max_occupancy",
+      minOccupancy: "min_occupancy",
       beds: "beds",
       amenities: "amenities",
       photos: "photos",
@@ -540,6 +582,9 @@ const RESOURCES: Resource[] = [
       categoryId: "category_id",
       name: "name",
       nightlyRateMinor: "nightly_rate_minor",
+      pricingMode: "pricing_mode",
+      perPersonRateMinor: "per_person_rate_minor",
+      occupancyRates: "occupancy_rates",
       cancellation: "cancellation",
       payment: "payment",
       depositPercent: "deposit_percent",
@@ -972,7 +1017,14 @@ async function writeWithAudit<T>(
  * client resent those fields. Normalize only values taken from the stored
  * row; values the client sent are still validated strictly.
  */
-const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent", "discountPercent"]);
+const NUMERIC_EXISTING_FIELDS = new Set([
+  "nightlyRateMinor",
+  "perPersonRateMinor",
+  "minOccupancy",
+  "maxOccupancy",
+  "depositPercent",
+  "discountPercent",
+]);
 function normalizeExisting(field: string, value: unknown): unknown {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (NUMERIC_EXISTING_FIELDS.has(field) && typeof value === "string") return Number(value);

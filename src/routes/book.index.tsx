@@ -17,6 +17,8 @@ import { useBooking } from "@/lib/booking/db";
 import {
   addCalendarDays,
   categoryAvailability,
+  guestsPerRoomDistribution,
+  minOccupancyFor,
   checkoutAfterCheckInChange,
   nightsBetween,
   firstLoadStay,
@@ -304,7 +306,15 @@ function BookPage() {
             (convert(averageNightlyMinor(r.cheapest.price, nights, f.rooms)) ?? Infinity) <=
               maxPrice * 100),
       )
-      .filter((r) => r.cat.maxOccupancy * f.rooms >= f.adults + f.children)
+      .filter(
+        (r) =>
+          guestsPerRoomDistribution(
+            f.adults + f.children,
+            f.rooms,
+            minOccupancyFor(r.cat),
+            r.cat.maxOccupancy,
+          ) !== null,
+      )
       .sort((a, b) => {
         if (sort === "capacity") return b.cat.maxOccupancy - a.cat.maxOccupancy;
         const pa = a.cheapest.ok ? a.cheapest.price.totalMinor : 0;
@@ -611,7 +621,7 @@ function BookPage() {
                               <BedDouble className="size-4 shrink-0 text-copper" aria-hidden />
                               {[
                                 ownerLabel(lang, cat.beds),
-                                `≤ ${cat.maxOccupancy}`,
+                                `${minOccupancyFor(cat)}–${cat.maxOccupancy}`,
                                 ...cat.amenities.map((a) => ownerLabel(lang, a)),
                               ]
                                 .filter(Boolean)
