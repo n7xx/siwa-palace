@@ -233,6 +233,22 @@ export function ReservationCalendarGrid({
                     <tr key={room.id}>
                       <th className="sticky left-0 z-10 bg-card p-2 text-start font-bold">
                         {room.label}
+                        {pick?.roomId === room.id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onBook({
+                                checkIn: pick.start,
+                                checkOut: addDays(pick.end, 1),
+                                roomId: room.id,
+                                categoryId: room.categoryId,
+                              })
+                            }
+                            className="mt-1.5 block min-h-10 w-full rounded-full bg-primary px-3 text-xs font-extrabold text-primary-foreground ring-2 ring-copper/50 transition hover:brightness-110"
+                          >
+                            {ar ? "احجز دلوقتي" : "Book now"}
+                          </button>
+                        )}
                       </th>
                       {days.map((d) => {
                         const res = reservationOn(room.id, d);
@@ -317,22 +333,6 @@ export function ReservationCalendarGrid({
             {ar ? "إلغاء الاختيار" : "Clear"}
           </button>
         </div>
-      )}
-      {pick && pickedRoom && (
-        <button
-          type="button"
-          onClick={() =>
-            onBook({
-              checkIn: pick.start,
-              checkOut: addDays(pick.end, 1),
-              roomId: pickedRoom.id,
-              categoryId: pickedRoom.categoryId,
-            })
-          }
-          className="fixed bottom-24 end-4 z-50 min-h-14 rounded-full bg-primary px-7 text-base font-extrabold text-primary-foreground shadow-lg ring-2 ring-copper/50 transition hover:brightness-110 sm:bottom-8"
-        >
-          {ar ? "احجز دلوقتي" : "Book now"} · {pickedRoom.label}
-        </button>
       )}
       <p className="px-4 pb-4 text-xs text-muted-foreground">
         {ar
