@@ -5,7 +5,15 @@ import { formatNumber } from "@/lib/locales";
 import type { SeasonalRate } from "@/lib/booking/types";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
-import { Archive, ArchiveRestore, Pencil, CircleCheck, Circle } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Pencil,
+  CircleCheck,
+  Circle,
+  MoreHorizontal,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -71,6 +79,8 @@ function RatesPage() {
   const [pendingDeactivate, setPendingDeactivate] = useState<RatePlan | null>(null);
   const [pendingArchive, setPendingArchive] = useState<RatePlan | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [showTest, setShowTest] = useState(false);
+  const [query, setQuery] = useState("");
 
   const o = useOpsCopy();
   const savePlan = async (
@@ -246,8 +256,23 @@ function RatesPage() {
     }
   };
 
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const matchesQuery = (...values: string[]) =>
+    !normalizedQuery || values.some((v) => v.toLocaleLowerCase().includes(normalizedQuery));
+  const visibleCategories = data.categories.filter(
+    (c) => (showTest || !c.isTest) && matchesQuery(pickAdminName(c.name, lang)),
+  );
+  const visiblePlans = data.ratePlans.filter((plan) => {
+    const category = data.categories.find((c) => c.id === plan.categoryId);
+    return (
+      (showArchived || !plan.archived) &&
+      (showTest || (!plan.isTest && !category?.isTest)) &&
+      matchesQuery(planName(plan), category ? pickAdminName(category.name, lang) : "")
+    );
+  });
+
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{bc("adm.rates.title")}</h1>
         <Button
@@ -275,19 +300,54 @@ function RatesPage() {
         </Button>
       </div>
 
+      <div className="admin-card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        <label className="relative min-w-0 flex-1">
+          <Search
+            size={16}
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={dc("searchRatePlans")}
+            aria-label={dc("searchRatePlans")}
+            className={inputCls + " ps-9"}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={showTest}
+            onChange={(e) => setShowTest(e.target.checked)}
+          />
+          {dc("showTestData")}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          {dc("archivedRatePlans")}
+        </label>
+      </div>
+
       <section className="admin-card p-4 sm:p-5" aria-labelledby="room-deposit-title">
         <h2 id="room-deposit-title" className="font-display text-xl">
           {bc("bk.rate.roomDeposit")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{bc("adm.rates.roomDepositHint")}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {data.categories.map((c) => {
+        <div className="mt-3 divide-y divide-border">
+          {visibleCategories.map((c) => {
             const examplePlan = data.ratePlans
               .filter((p) => p.categoryId === c.id && p.active && !p.archived)
               .sort((a, b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
             const pct = c.depositPercent ?? 0;
             return (
-              <label key={c.id} className="block space-y-1.5 text-sm">
+              <label
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+              >
                 <span className="font-medium">
                   {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
                   {c.isTest && (
@@ -296,7 +356,7 @@ function RatesPage() {
                     </span>
                   )}
                 </span>
-                <span className="flex items-center gap-2">
+                <span className="flex w-32 items-center gap-2">
                   <input
                     type="number"
                     min={0}
@@ -316,7 +376,7 @@ function RatesPage() {
                   />
                   <span aria-hidden>%</span>
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="basis-full text-xs text-muted-foreground sm:basis-auto">
                   {dc("depositExample")
                     .replace("{percent}", formatNumber(lang, pct))
                     .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
@@ -331,13 +391,12 @@ function RatesPage() {
         </div>
       </section>
 
-      <ul className="grid gap-3 xl:grid-cols-2">
-        {data.ratePlans
-          .filter((p) => !p.archived)
-          .map((p) => {
+      <section className="admin-card p-4 sm:p-5">
+        <ul className="divide-y divide-border">
+          {visiblePlans.map((p) => {
             const c = data.categories.find((x) => x.id === p.categoryId);
             return (
-              <li key={p.id} className="admin-card min-w-0 p-4 sm:p-5">
+              <li key={p.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 font-medium leading-6">
                     <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
@@ -347,43 +406,54 @@ function RatesPage() {
                       </span>
                     )}
                   </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
-                      title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
-                      className={btnOutline}
-                      onClick={() => setEdit(p)}
+                  <details className="relative shrink-0">
+                    <summary
+                      aria-label={`${dc("actions")}: ${planName(p)}`}
+                      className="flex cursor-pointer list-none items-center rounded-lg border border-border p-2 [&::-webkit-details-marker]:hidden"
                     >
-                      <Pencil size={16} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
-                      aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
-                      aria-pressed={p.active}
-                      className={btnOutline}
-                      disabled={busy}
-                      onClick={() =>
-                        p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
-                      }
-                    >
-                      {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}{" "}
-                      {dc(p.active ? "deactivate" : "activate")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      title={`${dc("archiveRatePlan")}: ${planName(p)}`}
-                      aria-label={`${dc("archiveRatePlan")}: ${planName(p)}`}
-                      className={btnOutline}
-                      disabled={busy}
-                      onClick={() => setPendingArchive(p)}
-                    >
-                      <Archive size={16} /> {dc("archiveRatePlan")}
-                    </Button>
-                  </div>
+                      <MoreHorizontal size={18} />
+                    </summary>
+                    <div className="absolute end-0 z-20 mt-1 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+                      <Button
+                        variant="ghost"
+                        aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
+                        title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
+                        className={btnOutline}
+                        onClick={() => setEdit(p)}
+                      >
+                        <Pencil size={16} /> {dc("editRatePlan")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                        aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
+                        aria-pressed={p.active}
+                        className={btnOutline}
+                        disabled={busy}
+                        onClick={() =>
+                          p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
+                        }
+                      >
+                        {p.active ? <CircleCheck size={16} /> : <Circle size={16} />}{" "}
+                        {dc(p.active ? "deactivate" : "activate")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        title={`${dc(p.archived ? "restoreRatePlan" : "archiveRatePlan")}: ${planName(p)}`}
+                        aria-label={`${dc(p.archived ? "restoreRatePlan" : "archiveRatePlan")}: ${planName(p)}`}
+                        className={btnOutline}
+                        disabled={busy}
+                        onClick={() =>
+                          p.archived ? void archivePlan(p, false) : setPendingArchive(p)
+                        }
+                      >
+                        {p.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}{" "}
+                        {dc(p.archived ? "restoreRatePlan" : "archiveRatePlan")}
+                      </Button>
+                    </div>
+                  </details>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
                   <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
                     <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
                   </span>
@@ -451,14 +521,20 @@ function RatesPage() {
               </li>
             );
           })}
-      </ul>
+        </ul>
+        {visiblePlans.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{dc("noRatePlansMatch")}</p>
+        )}
+      </section>
       <p className="text-xs leading-5 text-muted-foreground">
         {bc("bk.review.devNote")} {ui("Existing reservations keep their original price snapshot.")}
       </p>
 
-      <section className="admin-card p-4 sm:p-5">
-        <h2 className="font-display text-xl">{bc("adm.rates.settings")}</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <details className="admin-card p-4 sm:p-5">
+        <summary className="cursor-pointer font-display text-xl">
+          {bc("adm.rates.settings")}
+        </summary>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="block space-y-1.5 text-sm">
             {bc("adm.rates.tax")}
             <input
@@ -595,55 +671,7 @@ function RatesPage() {
         >
           {ui("Save")}
         </Button>
-      </section>
-
-      {data.ratePlans.some((p) => p.archived) && (
-        <section className="admin-card p-4 sm:p-5">
-          <Button
-            variant="ghost"
-            className={btnOutline}
-            aria-expanded={showArchived}
-            onClick={() => setShowArchived((v) => !v)}
-          >
-            {dc("archivedRatePlans")} (
-            {formatNumber(lang, data.ratePlans.filter((p) => p.archived).length)})
-          </Button>
-          {showArchived && (
-            <ul className="mt-3 space-y-2">
-              {data.ratePlans
-                .filter((p) => p.archived)
-                .map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-sm"
-                  >
-                    <span className="min-w-0">
-                      <bdi className="font-medium">{planName(p)}</bdi>
-                      {p.isTest && (
-                        <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
-                          {dc("testDataBadge")}
-                        </span>
-                      )}{" "}
-                      <span className="text-muted-foreground">
-                        <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi> /{" "}
-                        {bc("bk.results.perNight")}
-                      </span>
-                    </span>
-                    <Button
-                      variant="ghost"
-                      className={btnOutline}
-                      disabled={busy}
-                      aria-label={`${dc("restoreRatePlan")}: ${planName(p)}`}
-                      onClick={() => void archivePlan(p, false)}
-                    >
-                      <ArchiveRestore size={16} /> {dc("restoreRatePlan")}
-                    </Button>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </section>
-      )}
+      </details>
 
       {pendingDeactivate && (
         <ConfirmDialog

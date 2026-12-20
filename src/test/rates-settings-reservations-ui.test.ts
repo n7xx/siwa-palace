@@ -38,6 +38,13 @@ describe("rates settings reservations RTL UI", () => {
     expect(rates).toContain('dir="ltr"');
     expect(rates).toContain('{ui("Save")}');
     expect(rates).not.toContain('bc("adm.rates.saved").replace');
+    expect(rates).toContain('dc("searchRatePlans")');
+    expect(rates).toContain('dc("showTestData")');
+    expect(rates).toContain("showArchived || !plan.archived");
+    expect(rates).toContain("visibleCategories.map");
+    expect(rates).toContain("visiblePlans.map");
+    expect(rates).toContain("<MoreHorizontal");
+    expect(rates).toContain('<details className="admin-card p-4 sm:p-5">');
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
     expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-4"');
     expect(settings).toContain('className="size-5 shrink-0 accent-primary"');
