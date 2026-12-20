@@ -108,6 +108,7 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
         "email",
         "messenger",
         "whatsapp",
+        "instagram",
         "booking_com",
         "expedia",
         "other",
@@ -120,6 +121,7 @@ export function mapApiAdminReservation(row: Record<string, unknown>): Reservatio
     externalReference:
       typeof row["external_reference"] === "string" ? row["external_reference"] : null,
     commissionMinor: num(row, "commission_minor"),
+    calendarColor: typeof row["calendar_color"] === "string" ? row["calendar_color"] : null,
   };
 }
 

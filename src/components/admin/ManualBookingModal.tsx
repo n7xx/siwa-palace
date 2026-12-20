@@ -19,6 +19,7 @@ import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { canonicalRoomCategories } from "@/lib/room-categories";
 import { normalizePhone } from "@/lib/phone";
+import { CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } from "@/lib/calendar-colors";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
@@ -42,9 +43,11 @@ const PAYMENT_METHODS = ["cash", "card_terminal", "bank_transfer", "other"] as c
 export function ManualBookingModal({
   onClose,
   onCreated,
+  initial,
 }: {
   onClose: () => void;
   onCreated: (id: string) => void;
+  initial?: { checkIn: string; checkOut: string; roomId: string; categoryId: string } | undefined;
 }) {
   const o = useOpsCopy();
   const bc = useBc();
@@ -64,11 +67,11 @@ export function ManualBookingModal({
     paymentDueAt: string | null;
   } | null>(null);
   const [f, setF] = useState({
-    categoryId: categories[0]?.id ?? "",
+    categoryId: initial?.categoryId ?? categories[0]?.id ?? "",
     ratePlanId: "",
-    roomId: "",
-    checkIn: "",
-    checkOut: "",
+    roomId: initial?.roomId ?? "",
+    checkIn: initial?.checkIn ?? "",
+    checkOut: initial?.checkOut ?? "",
     rooms: 1,
     adults: 2,
     children: 0,
@@ -77,6 +80,7 @@ export function ManualBookingModal({
     externalReference: "",
     commission: "",
     manualPrice: "",
+    calendarColor: DEFAULT_CALENDAR_COLOR,
     commissionPercent: "",
     collectionMethod: "property" as "property" | "platform" | "virtual_card" | "bank_transfer",
     paymentState: "unpaid" as "unpaid" | "deposit" | "full" | "custom",
@@ -295,6 +299,7 @@ export function ManualBookingModal({
             commissionMinor,
             commissionPercent,
             manualTotalMinor,
+            calendarColor: f.calendarColor,
             collectionMethod: f.collectionMethod,
             initialPayment:
               paidMinor > 0 ? { amountMinor: paidMinor, method: f.paymentMethod, note: "" } : null,
@@ -629,6 +634,34 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
+        <div className="text-sm sm:col-span-2">
+          <span className="font-bold">
+            {lang === "ar" ? "لون الحجز في الكاليندر" : "Calendar colour"}
+          </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {CALENDAR_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={c}
+                aria-pressed={f.calendarColor === c}
+                onClick={() => set("calendarColor", c)}
+                className={
+                  "size-9 rounded-full border-2 transition " +
+                  (f.calendarColor === c
+                    ? "scale-110 border-foreground ring-2 ring-copper ring-offset-2"
+                    : "border-white/60 hover:scale-105")
+                }
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {lang === "ar"
+              ? "اللون الأول هو الافتراضي للحجوزات العادية، واختار لون تاني لو عايز تميز حجز معين زي شركات أو مجموعات."
+              : "First colour is the default for normal bookings; pick another to mark e.g. companies or groups."}
+          </p>
+        </div>
         <label className="text-sm">
           {o("guestName")}
           <input

@@ -227,6 +227,7 @@ export interface Reservation {
   sourceChannel?: ReservationSourceChannel;
   externalReference?: string | null;
   commissionMinor?: number;
+  calendarColor?: string | null;
 }
 
 export type PaymentStatus =

@@ -180,6 +180,7 @@ const staffReservationSchema = staffStaySchema
     commissionMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
     commissionPercent: z.number().min(0).max(100).nullable().default(null),
     manualTotalMinor: z.number().int().positive().max(1_000_000_000_000).nullable().default(null),
+    calendarColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().default(null),
     collectionMethod: z
       .enum(["property", "platform", "virtual_card", "bank_transfer"])
       .default("property"),
@@ -721,6 +722,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       commissionMinor: parsed.data.commissionMinor,
       commissionPercent: parsed.data.commissionPercent,
       manualTotalMinor: parsed.data.manualTotalMinor,
+      calendarColor: parsed.data.calendarColor,
       collectionMethod: parsed.data.collectionMethod,
       initialPayment: parsed.data.initialPayment,
       status: parsed.data.status,
