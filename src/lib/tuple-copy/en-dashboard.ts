@@ -700,6 +700,16 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "This category cannot be deleted yet because these physical rooms still belong to it:",
   goToPhysicalRooms: "Go to physical rooms",
+  roomSearchPlaceholder: "Search rooms…",
+  roomAllCategories: "All categories",
+  roomAllStatuses: "All statuses",
+  roomSort: "Sort",
+  roomSortName: "Room name",
+  roomSortCategory: "Category",
+  roomSortStatus: "Status",
+  showLegacyRooms: "Show legacy / archived rooms",
+  legacyRoom: "Legacy",
+  noRoomsMatch: "No rooms match your search or filters.",
   archivedCategoriesHidden:
     "Only Single, Double and Triple are shown. Older categories are archived and hidden, not deleted.",
   roomPhotos: "Room photos",

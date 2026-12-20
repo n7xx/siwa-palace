@@ -1142,6 +1142,16 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Эту категорию пока нельзя удалить, потому что к ней всё ещё относятся эти физические номера:",
   goToPhysicalRooms: "Перейти к физическим номерам",
+  roomSearchPlaceholder: "Поиск номеров…",
+  roomAllCategories: "Все категории",
+  roomAllStatuses: "Все статусы",
+  roomSort: "Сортировка",
+  roomSortName: "Название номера",
+  roomSortCategory: "Категория",
+  roomSortStatus: "Статус",
+  showLegacyRooms: "Показать старые / архивные номера",
+  legacyRoom: "Старый",
+  noRoomsMatch: "Нет номеров, соответствующих поиску или фильтрам.",
   archivedCategoriesHidden:
     "Показаны только Single, Double и Triple. Старые категории архивированы и скрыты, а не удалены.",
   roomPhotos: "Фотографии номера",
