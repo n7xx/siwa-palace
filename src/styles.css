@@ -1152,3 +1152,158 @@ html[dir="rtl"] * {
     min-height: min(720px, calc(100svh - 72px));
   }
 }
+
+/* Editorial premium pass: visibly image-led, spacious, high hierarchy. */
+.public-page-shell {
+  background: color-mix(in oklab, var(--brand-terracotta) 4%, var(--background));
+}
+.public-page-shell main > section:not(.home-hero):not(.interior-hero) {
+  padding-block: clamp(4.5rem, 9vw, 8.5rem);
+}
+.public-page-shell main > section.home-hero,
+.public-page-shell main > section.interior-hero {
+  padding-block: 0;
+}
+.home-hero {
+  height: 100svh;
+  min-height: 680px;
+  max-height: 980px;
+}
+.home-hero .hero-title {
+  font-size: clamp(4.75rem, 11vw, 10rem);
+  line-height: 0.88;
+  letter-spacing: -0.035em;
+  max-width: 10ch;
+}
+.hero-content {
+  padding-bottom: clamp(2rem, 6vh, 4.5rem);
+}
+.interior-hero {
+  min-height: min(82svh, 820px) !important;
+}
+.interior-hero h1 {
+  font-size: clamp(3.75rem, 8vw, 7.5rem) !important;
+  line-height: 0.92 !important;
+  letter-spacing: -0.03em;
+  max-width: 11ch;
+}
+.interior-hero p {
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+}
+.section-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.public-page-shell h2 {
+  font-size: clamp(2.6rem, 5.2vw, 4.9rem);
+  letter-spacing: -0.025em;
+}
+.public-page-shell .room-card {
+  border: 0;
+  border-radius: 1.75rem;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 28px 70px -48px color-mix(in oklab, var(--ink) 70%, transparent);
+}
+.public-page-shell .room-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 38px 80px -48px color-mix(in oklab, var(--ink) 75%, transparent);
+}
+.public-page-shell .room-card img {
+  aspect-ratio: 4/3;
+}
+.public-page-shell .room-card > div {
+  padding: clamp(1.5rem, 3vw, 2.4rem);
+}
+.public-page-shell .room-card h3 {
+  font-size: clamp(2.15rem, 3.6vw, 3.15rem);
+}
+.room-price-row {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--premium-border);
+  padding-top: 1.25rem;
+}
+.room-price-value {
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+  line-height: 0.9;
+}
+.site-header {
+  backdrop-filter: blur(18px);
+}
+.site-header:not(.header-overlay) {
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+}
+.header-main {
+  min-height: 88px;
+}
+.site-header nav a {
+  font-size: 0.92rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 999px;
+}
+.site-header nav a:hover {
+  background: color-mix(in oklab, var(--copper) 12%, transparent);
+}
+.public-page-shell button,
+.public-page-shell [role="button"] {
+  min-height: 52px;
+}
+.public-page-shell input,
+.public-page-shell select,
+.public-page-shell textarea {
+  min-height: 58px;
+  border-radius: 1rem;
+  padding-inline: 1.1rem;
+}
+.public-page-shell footer h2 {
+  font-size: clamp(2.8rem, 6vw, 5.5rem);
+  line-height: 0.95;
+}
+@media (max-width: 767px) {
+  .home-hero {
+    height: 100svh;
+    min-height: 640px;
+  }
+  .home-hero .hero-title {
+    font-size: clamp(4rem, 19vw, 6.5rem);
+  }
+  .interior-hero {
+    min-height: 72svh !important;
+  }
+  .interior-hero h1 {
+    font-size: clamp(3.4rem, 15vw, 5.2rem) !important;
+  }
+  .public-page-shell main > section:not(.home-hero):not(.interior-hero) {
+    padding-block: 4rem;
+  }
+  .public-page-shell .room-card {
+    border-radius: 1.35rem;
+  }
+  .public-page-shell .room-card img {
+    aspect-ratio: 4/3;
+  }
+}
+/* Calm comfort: soft contrast, readable rhythm, no added iconography. */
+.public-page-shell {
+  color: color-mix(in oklab, var(--foreground) 92%, var(--background));
+}
+.public-page-shell p {
+  line-height: 1.85;
+}
+.public-page-shell .room-card {
+  box-shadow: 0 24px 60px -52px color-mix(in oklab, var(--ink) 55%, transparent);
+}
+.home-hero-scrim,
+.hero-overlay {
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--ink) 78%, transparent),
+    color-mix(in oklab, var(--ink) 28%, transparent) 58%,
+    color-mix(in oklab, var(--ink) 8%, transparent)
+  );
+}

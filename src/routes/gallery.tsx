@@ -18,7 +18,7 @@ import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
-import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { localizePhotoCredit } from "@/lib/photo-credit";
@@ -280,16 +280,19 @@ function GalleryPage() {
         eyebrow={l("name")}
         title={c("gal.title")}
         lead={hasOwner ? c("gal.lead") : c("gal.leadIllustrative").trim() || c("gal.awaiting")}
-        image={{
-          src: galleryDisplayUrl(photograph) || DEST.salt.src,
-          srcSet: photograph ? undefined : DEST.salt.srcSet,
-          alt: photograph
-            ? importedText(photograph.caption, lang) || c("gal.title")
-            : c("img.salt"),
-        }}
+        hero
+        image={
+          photograph
+            ? {
+                src: galleryDisplayUrl(photograph),
+                srcSet: gallerySrcSet(photograph),
+                alt: importedText(photograph.caption, lang) || c("gal.title"),
+              }
+            : undefined
+        }
       />
       <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
-        {photograph ? l("photos") : c("gal.illustrative")}
+        {photograph ? l("photos") : ""}
       </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">

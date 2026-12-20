@@ -43,17 +43,7 @@ export const Route = createFileRoute("/")({
         "Current rooms, prices, availability and reservation information for Siwa Palace in Siwa Oasis.",
       ),
     ],
-    links: [
-      ...canonicalMetadata("/").links,
-      {
-        rel: "preload",
-        as: "image",
-        href: DEST.hero.src,
-        imageSrcSet: DEST.hero.srcSet,
-        imageSizes: "100vw",
-        fetchPriority: "high",
-      },
-    ],
+    links: canonicalMetadata("/").links,
     scripts: [lodgingJsonLd()],
   }),
   component: HomePage,
@@ -97,17 +87,24 @@ function HomePage() {
     <PageShell overlay footerBookingCta={false}>
       {/* Hero */}
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
-        <img
-          src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
-          srcSet={ownerHero ? gallerySrcSet(ownerHero) : DEST.hero.srcSet}
-          sizes="100vw"
-          alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
-          width={1600}
-          height={900}
-          decoding="async"
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        {ownerHero ? (
+          <img
+            src={galleryDisplayUrl(ownerHero)}
+            srcSet={gallerySrcSet(ownerHero)}
+            sizes="100vw"
+            alt={importedText(ownerHero.caption, lang)}
+            width={1600}
+            height={900}
+            decoding="async"
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover object-[center_38%] md:object-center"
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
+          />
+        )}
         <div className="home-hero-scrim absolute inset-0" />
         <div className="hero-content relative mx-auto w-full max-w-7xl px-5 lg:px-8">
           <p className="flex items-center gap-3 text-xs text-sand">
@@ -148,7 +145,7 @@ function HomePage() {
               className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"
             >
               <Link to="/gallery">
-                {ownerHero ? l("allPhotos") : c("gal.illustrative")}
+                {l("allPhotos")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
             </Button>
@@ -557,18 +554,20 @@ function HomePage() {
         aria-labelledby="closing-title"
         className="closing-section relative overflow-hidden bg-ink text-ink-foreground"
       >
-        <img
-          src={galleryDisplayUrl(ownerHero) || DEST.hero.src}
-          srcSet={ownerHero ? gallerySrcSet(ownerHero) : DEST.hero.srcSet}
-          sizes="100vw"
-          alt={ownerHero ? importedText(ownerHero.caption, lang) : c("img.hero")}
-          width={1600}
-          height={900}
-          loading="lazy"
-          decoding="async"
-          fetchPriority="low"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        {ownerHero && (
+          <img
+            src={galleryDisplayUrl(ownerHero)}
+            srcSet={gallerySrcSet(ownerHero)}
+            sizes="100vw"
+            alt={importedText(ownerHero.caption, lang)}
+            width={1600}
+            height={900}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            className="absolute inset-0 h-full w-full object-cover object-[center_38%] md:object-center"
+          />
+        )}
         <div className="closing-scrim absolute inset-0" />
         <div className="relative mx-auto flex min-h-[420px] max-w-7xl flex-col items-center justify-center px-5 py-16 text-center lg:min-h-[460px] lg:px-8 lg:py-20">
           <span className="mb-6 h-px w-12 bg-sand/70" aria-hidden />

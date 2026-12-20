@@ -304,16 +304,17 @@ function DestinationPage() {
         eyebrow={ready ? text("eyebrow") : c("home.destEyebrow")}
         title={c("nav.destination")}
         {...(ready ? { lead: text("lead") } : {})}
-        image={{
-          src: ownerHeroUrl || HERO.src,
-          srcSet: ownerHeroUrl ? gallerySrcSet(ownerHero) : HERO.srcSet,
-          alt: c("img.shali"),
-        }}
+        hero
+        image={
+          ownerHeroUrl
+            ? { src: ownerHeroUrl, srcSet: gallerySrcSet(ownerHero), alt: c("img.shali") }
+            : undefined
+        }
       />
       <div className="photo-disclosure-strip illustrative-strip">
         <p className="mx-auto max-w-7xl">
           {c("img.shali")}
-          {ownerHeroUrl ? "" : ` · ${c("gal.illustrative")}`}
+          {ownerHeroUrl ? "" : ""}
         </p>
       </div>
       {fallback && (
