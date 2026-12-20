@@ -448,13 +448,13 @@ export function AdminNotifications() {
             }
           : { visibility: "hidden" }
       }
-      className="fixed z-[70] flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+      className="admin-notification-panel fixed z-[70] flex flex-col overflow-hidden text-card-foreground"
     >
-      <div className="shrink-0 border-b border-border p-4 pb-3">
+      <div className="premium-dialog-head shrink-0 border-b border-border p-5 pb-4">
         <div className="flex min-w-0 items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold leading-tight">{copy("title")}</h2>
+              <h2 className="text-xl font-black leading-tight tracking-tight">{copy("title")}</h2>
               {unread > 0 && (
                 <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">
                   {unread > 99 ? "99+" : unread}
@@ -498,7 +498,7 @@ export function AdminNotifications() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+      <div className="admin-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3.5">
         {groups.length ? (
           groups.map((group) => {
             const item = group.latest;
@@ -507,7 +507,7 @@ export function AdminNotifications() {
             return (
               <div
                 key={group.key}
-                className={`flex min-w-0 items-stretch gap-1 rounded-xl border p-2 transition-colors ${
+                className={`admin-notification-item flex min-w-0 items-stretch gap-1 border p-2 ${
                   group.unreadCount
                     ? "border-primary/40 bg-primary/5"
                     : "border-border bg-background/40"
@@ -585,7 +585,7 @@ export function AdminNotifications() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border p-3">
+      <div className="shrink-0 border-t border-border bg-card/80 p-3.5 backdrop-blur">
         <Button
           variant="ghost"
           size="sm"
@@ -663,7 +663,7 @@ export function AdminNotifications() {
       <Button
         variant="ghost"
         size="icon"
-        className="relative focus-visible:ring-2"
+        className="relative rounded-2xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 focus-visible:ring-4 focus-visible:ring-copper/20"
         title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}

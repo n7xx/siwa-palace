@@ -76,7 +76,7 @@ describe("instinct #52 dashboard notifications bell name", () => {
     render(<AdminNotifications />);
     const bell = screen.getByRole("button", { name: "الإشعارات: 13 إشعارات غير مقروءة" });
     expect(bell.getAttribute("title")).toBe("الإشعارات: 13 إشعارات غير مقروءة");
-    expect(bell.className).toContain("focus-visible:ring-2");
+    expect(bell.className).toContain("focus-visible:ring-4");
     const badge = bell.querySelector("span[aria-hidden='true']");
     expect(badge?.textContent).toBe("13");
     expect(badge?.className).toContain("bg-destructive");

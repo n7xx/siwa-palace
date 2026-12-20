@@ -25,6 +25,7 @@ import {
   MessageCircle,
   CalendarOff,
   Eye,
+  Search,
 } from "lucide-react";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -268,6 +269,7 @@ function AdminShell({
   const o = useOpsCopy();
   const { dark, toggle } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
+  const [navSearch, setNavSearch] = useState("");
   const c = useCopy();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -314,6 +316,9 @@ function AdminShell({
   const navLabel = (n: (typeof NAV)[number]) =>
     n.to === "/admin/users" && !isAdmin ? dc("teamProfiles") : label(n.key);
   const nav = NAV.filter((n) => canSeeAdminNavItem(n.to, roles));
+  const visibleNav = nav.filter((n) =>
+    navLabel(n).toLocaleLowerCase(lang).includes(navSearch.trim().toLocaleLowerCase(lang)),
+  );
   const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
   // Sections backed by the booking/site stores must not paint zeroed
   // stats or empty lists before their first read lands, nor a silently
@@ -379,9 +384,26 @@ function AdminShell({
             </span>
           )}
         </Link>
-        <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-3" aria-label={dc("workspace")}>
+        {!collapsed && (
+          <label className="mx-3 mt-3 flex min-h-12 items-center gap-2 rounded-2xl border border-border bg-card/80 px-3 shadow-inner focus-within:border-copper/70 focus-within:ring-4 focus-within:ring-copper/15">
+            <Search size={17} className="shrink-0 text-copper" aria-hidden />
+            <span className="sr-only">{dc("usersSearch")}</span>
+            <input
+              type="search"
+              value={navSearch}
+              onChange={(event) => setNavSearch(event.target.value)}
+              placeholder={dc("usersSearchPlaceholder")}
+              aria-label={dc("usersSearch")}
+              className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+        )}
+        <nav
+          className="admin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3"
+          aria-label={dc("workspace")}
+        >
           {(["operations", "website", "tools"] as const)
-            .filter((g) => nav.some((n) => n.group === g))
+            .filter((g) => visibleNav.some((n) => n.group === g))
             .map((group) => (
               <div key={group} className="mb-6 last:mb-2">
                 {!collapsed ? (
@@ -392,7 +414,7 @@ function AdminShell({
                 ) : (
                   <div className="admin-sidebar-group-divider mx-3 mb-3" aria-hidden />
                 )}
-                {nav
+                {visibleNav
                   .filter((n) => n.group === group)
                   .map((n) => (
                     <Link
@@ -421,8 +443,13 @@ function AdminShell({
                   ))}
               </div>
             ))}
+          {!collapsed && visibleNav.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm font-bold text-muted-foreground">
+              {dc("usersSearchNoResults")}
+            </p>
+          )}
         </nav>
-        <div className="admin-sidebar-footer m-3 mt-1 rounded-[1.5rem] p-2.5">
+        <div className="admin-sidebar-footer shrink-0 m-3 mt-1 rounded-[1.5rem] p-2.5">
           {email && (
             <div
               className={`admin-sidebar-user mb-2 flex items-center gap-3 rounded-2xl px-3 py-3 ${collapsed ? "justify-center px-0" : ""}`}
@@ -480,7 +507,7 @@ function AdminShell({
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
+        <header className="admin-topbar sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
