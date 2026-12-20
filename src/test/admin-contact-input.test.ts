@@ -16,7 +16,7 @@ const surfaces: Record<string, { off: number; tel?: number; url?: number; spell?
   // gallery media URL, alt text, and category slug (also not prose)
   "src/routes/_authenticated/admin.gallery.tsx": { off: 3, url: 1, spell: 2 },
   // category beds, physical room label, and inventory block reason
-  "src/routes/_authenticated/admin.inventory.tsx": { off: 4 },
+  "src/routes/_authenticated/admin.inventory.tsx": { off: 5 },
   // published contact email and phone
   "src/routes/_authenticated/admin.rates.tsx": { off: 2, tel: 1 },
   // published contact phone, email, address, and map URL

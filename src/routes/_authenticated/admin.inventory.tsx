@@ -45,6 +45,13 @@ import {
   Toast,
 } from "@/components/admin/AdminUI";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import {
+  CANONICAL_ROOM_CATEGORIES,
+  canonicalRoomCategories,
+  canonicalRoomKind,
+} from "@/lib/room-categories";
+import { uploadSiteMedia } from "@/lib/backend/media";
+import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
@@ -357,6 +364,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
       setPendingReopenSelected(false);
     }
   };
+  const categories = canonicalRoomCategories(data.categories);
+  const archivedCategoryCount = data.categories.length - categories.length;
+  const missingCategory = CANONICAL_ROOM_CATEGORIES.find(
+    (entry) => !categories.some((category) => canonicalRoomKind(category) === entry.kind),
+  );
   const today = todayISO();
   const inService = data.rooms.filter(isSellableRoom).length;
   const outOfService = data.rooms.filter((r) => r.active && !isSellableRoom(r)).length;
@@ -428,7 +440,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           bc("adm.inv.active"),
                           dc("testDataBadge"),
                         ],
-                        rows: data.categories.map((c) => [
+                        rows: categories.map((c) => [
                           importedText(c.name, lang) || dc("unnamedRoom"),
                           c.maxOccupancy,
                           data.rooms.filter((r) => r.categoryId === c.id).length,
@@ -473,7 +485,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label={dc("roomTypes")}
-            value={`${data.categories.filter((c) => c.active).length} / ${data.categories.length}`}
+            value={`${categories.filter((c) => c.active).length} / 3`}
             hint={bc("adm.inv.active")}
             icon={Layers}
             tone="neutral"
@@ -640,32 +652,36 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
               title={bc("adm.inv.categories")}
               icon={Layers}
               action={
-                canWrite ? (
+                canWrite && missingCategory ? (
                   <Button
                     size="sm"
                     onClick={() =>
                       setEditCat({
                         id: makeId("cat"),
-                        name: emptyL(),
+                        name: { ...emptyL(), en: missingCategory.label },
                         description: emptyL(),
-                        maxOccupancy: 2,
+                        maxOccupancy: missingCategory.maxOccupancy,
                         beds: "",
                         amenities: [],
                         photos: [],
                         active: true,
+                        archived: false,
                         isTest: false,
                       })
                     }
                   >
                     <Plus />
-                    {bc("adm.inv.addCategory")}
+                    {bc("adm.inv.addCategory")} {missingCategory.label}
                   </Button>
                 ) : undefined
               }
             >
-              <p className="mb-4 text-sm text-muted-foreground">{dc("roomCategoriesHint")}</p>
+              <p className="mb-4 text-sm text-muted-foreground">
+                {dc("roomCategoriesHint")} {dc("archivedCategoriesHidden")}
+                {archivedCategoryCount > 0 ? ` (${formatNumber(lang, archivedCategoryCount)})` : ""}
+              </p>
               <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                {data.categories.map((c) => {
+                {categories.map((c) => {
                   const units = data.rooms.filter((r) => r.categoryId === c.id);
                   const realPhoto = c.photos
                     .map((url) => classifyPersistedMedia(url, false))
@@ -702,7 +718,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           <div className="min-w-0">
                             <p className="truncate font-semibold">
                               {importedText(c.name, lang) || dc("unnamedRoom")}
-                              {data.categories.some(
+                              {categories.some(
                                 (x) =>
                                   x.id !== c.id &&
                                   importedText(x.name, lang) &&
@@ -791,7 +807,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                   );
                 })}
               </ul>
-              {data.categories.length === 0 && (
+              {categories.length === 0 && (
                 <EmptyState icon={Layers} title={bc("adm.inv.categories")} />
               )}
             </Panel>
@@ -806,12 +822,19 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 canWrite ? (
                   <Button
                     size="sm"
-                    disabled={data.categories.length === 0}
+                    disabled={categories.length === 0}
                     onClick={() =>
                       setEditRoom({
                         id: makeId("room"),
-                        categoryId: data.categories[0]?.id ?? "",
+                        categoryId: categories[0]?.id ?? "",
                         label: "",
+                        description: emptyL(),
+                        amenities: [],
+                        photos: [],
+                        beds: "",
+                        sizeSqm: null,
+                        floorLabel: "",
+                        viewLabel: "",
                         active: true,
                         status: "in_service",
                         notes: "",
@@ -841,6 +864,20 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           <p className="text-xs text-muted-foreground">{bc("adm.inv.label")}</p>
                           <p className="break-words text-lg font-semibold">
                             {r.label || dc("unnamedRoom")}
+                          </p>
+                          {(r.photos?.length ?? 0) > 0 && (
+                            <GalleryMediaPreview
+                              url={r.photos![0]!}
+                              type="image"
+                              alt=""
+                              className="mt-3 aspect-[16/9] w-full rounded-lg object-cover"
+                              placeholderClassName="mt-3 aspect-[16/9] w-full"
+                            />
+                          )}
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            {[r.beds, r.sizeSqm ? `${r.sizeSqm} m²` : "", r.floorLabel, r.viewLabel]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </p>
                           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                             <div>
@@ -903,10 +940,36 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           return (
                             <tr key={r.id} className={r.active ? "" : "opacity-60"}>
                               <td>
-                                <p className="font-medium">{r.label || dc("unnamedRoom")}</p>
-                                {r.notes && (
-                                  <p className="text-xs text-muted-foreground">{r.notes}</p>
-                                )}
+                                <div className="flex items-center gap-3">
+                                  {(r.photos?.length ?? 0) > 0 && (
+                                    <GalleryMediaPreview
+                                      url={r.photos![0]!}
+                                      type="image"
+                                      alt=""
+                                      className="h-12 w-16 rounded-md object-cover"
+                                      placeholderClassName="h-12 w-16"
+                                    />
+                                  )}
+                                  <div>
+                                    <p className="font-medium">{r.label || dc("unnamedRoom")}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {[
+                                        r.beds,
+                                        r.sizeSqm ? `${r.sizeSqm} m²` : "",
+                                        r.floorLabel,
+                                        r.viewLabel,
+                                        r.photos?.length
+                                          ? `${r.photos.length} ${dc("roomPhotos")}`
+                                          : "",
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    </p>
+                                    {r.notes && (
+                                      <p className="text-xs text-muted-foreground">{r.notes}</p>
+                                    )}
+                                  </div>
+                                </div>
                               </td>
                               <td>
                                 {c
@@ -1111,7 +1174,7 @@ function CategoryModal({
     if (!c.name.en.trim()) {
       local["name.en"] = clientSaveError(lang, "invalid_body", "name.en").fieldErrors["name.en"]!;
     }
-    if (!Number.isInteger(c.maxOccupancy) || c.maxOccupancy < 1 || c.maxOccupancy > 20) {
+    if (!canonicalRoomKind(c)) {
       local["maxOccupancy"] = clientSaveError(lang, "invalid_body", "maxOccupancy").fieldErrors[
         "maxOccupancy"
       ]!;
@@ -1151,6 +1214,28 @@ function CategoryModal({
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
       <div className="space-y-4">
+        <label className="block text-sm">
+          {bc("adm.inv.category")}
+          <select
+            className={inputCls}
+            value={canonicalRoomKind(c) ?? "double"}
+            onChange={(e) => {
+              const entry = CANONICAL_ROOM_CATEGORIES.find((x) => x.kind === e.target.value)!;
+              setC({
+                ...c,
+                name: { ...c.name, en: entry.label },
+                maxOccupancy: entry.maxOccupancy,
+                archived: false,
+              });
+            }}
+          >
+            {CANONICAL_ROOM_CATEGORIES.map((entry) => (
+              <option key={entry.kind} value={entry.kind}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <LocalizedField
           maxLength={60}
           label={bc("adm.inv.category")}
@@ -1179,7 +1264,8 @@ function CategoryModal({
             <input
               type="number"
               min={1}
-              max={20}
+              max={3}
+              readOnly
               className={inputCls}
               value={c.maxOccupancy}
               aria-invalid={errors["maxOccupancy"] ? true : undefined}
@@ -1318,15 +1404,53 @@ function RoomModal({
   onSave: (r: PhysicalRoom) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
+  const ui = useInterfaceCopy();
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useBooking();
   const o = useOpsCopy();
   const dc = useDashboardCopy();
-  const [r, setR] = useState(room);
+  const categories = canonicalRoomCategories(data.categories);
+  const [r, setR] = useState<PhysicalRoom>({
+    ...room,
+    categoryId: categories.some((c) => c.id === room.categoryId)
+      ? room.categoryId
+      : (categories[0]?.id ?? ""),
+    description: room.description ?? emptyL(),
+    amenities: room.amenities ?? [],
+    photos: room.photos ?? [],
+    beds: room.beds ?? "",
+    sizeSqm: room.sizeSqm ?? null,
+    floorLabel: room.floorLabel ?? "",
+    viewLabel: room.viewLabel ?? "",
+  });
   const dirty = !formValuesEqual(r, room);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [photoUrls, setPhotoUrls] = useState((room.photos ?? []).join("\n"));
+  const uploadPhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setUploading(true);
+    setErrors((prev) => ({ ...prev, photos: "" }));
+    try {
+      const refs: string[] = [];
+      for (const file of [...files]) refs.push(await uploadSiteMedia(file));
+      setR((current) => {
+        const photos = [...(current.photos ?? []), ...refs];
+        setPhotoUrls(photos.join("\n"));
+        return { ...current, photos };
+      });
+    } catch (error) {
+      const info = showSaveErrorToast(error, lang, {
+        context: "room-photo-upload",
+        fieldPath: "photos",
+      });
+      setErrors((prev) => ({ ...prev, photos: info.fieldErrors["photos"] ?? info.message }));
+    } finally {
+      setUploading(false);
+    }
+  };
   const submit = async () => {
     if (saving) return;
     if (!r.label.trim()) {
@@ -1336,9 +1460,15 @@ function RoomModal({
       document.getElementById("inventory-room-label")?.focus();
       return;
     }
-    if (!r.categoryId) {
+    if (!categories.some((c) => c.id === r.categoryId)) {
       setErrors({
         categoryId: clientSaveError(lang, "invalid_body", "categoryId").fieldErrors["categoryId"]!,
+      });
+      return;
+    }
+    if (r.sizeSqm !== null && r.sizeSqm !== undefined && !(r.sizeSqm > 0 && r.sizeSqm <= 1000)) {
+      setErrors({
+        sizeSqm: clientSaveError(lang, "invalid_body", "sizeSqm").fieldErrors["sizeSqm"]!,
       });
       return;
     }
@@ -1385,7 +1515,7 @@ function RoomModal({
             aria-describedby={errors["categoryId"] ? "inventory-room-category-error" : undefined}
             onChange={(e) => setR({ ...r, categoryId: e.target.value })}
           >
-            {data.categories.map((c) => (
+            {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {importedText(c.name, lang) || dc("unnamedRoom")}
               </option>
@@ -1393,6 +1523,182 @@ function RoomModal({
           </select>
           <FieldError id="inventory-room-category-error" message={errors["categoryId"]} />
         </label>
+
+        <fieldset className="space-y-3 rounded-xl border border-border bg-card/40 p-3">
+          <legend className="px-1 text-sm font-medium">{dc("physicalRoomDetails")}</legend>
+          <label className="block text-sm">
+            {dc("roomPhotos")}
+            <input
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              disabled={uploading}
+              className={inputCls + " mt-1"}
+              onChange={(e) => {
+                void uploadPhotos(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {dc("roomPhotosHint")} {dc("uploadHint")}
+            </span>
+          </label>
+          {uploading && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {dc("uploading")}
+            </p>
+          )}
+          <FieldError id="inventory-room-photos-error" message={errors["photos"]} />
+          {(r.photos?.length ?? 0) > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {r.photos!.map((photo, index) => (
+                <li key={`${photo}-${index}`} className="space-y-1">
+                  <GalleryMediaPreview
+                    url={photo}
+                    type="image"
+                    alt=""
+                    className="aspect-[4/3] w-full rounded-md object-cover"
+                    placeholderClassName="aspect-[4/3] w-full"
+                  />
+                  <div className="grid grid-cols-2 gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === 0}
+                      aria-label="Move photo earlier"
+                      onClick={() => {
+                        const photos = [...r.photos!];
+                        [photos[index - 1], photos[index]] = [photos[index]!, photos[index - 1]!];
+                        setPhotoUrls(photos.join("\n"));
+                        setR({ ...r, photos });
+                      }}
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === r.photos!.length - 1}
+                      aria-label="Move photo later"
+                      onClick={() => {
+                        const photos = [...r.photos!];
+                        [photos[index], photos[index + 1]] = [photos[index + 1]!, photos[index]!];
+                        setPhotoUrls(photos.join("\n"));
+                        setR({ ...r, photos });
+                      }}
+                    >
+                      ↓
+                    </Button>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => setR({ ...r, photos: r.photos!.filter((_, i) => i !== index) })}
+                  >
+                    <Trash2 size={14} /> {dc("removePhoto")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="block text-sm">
+            {dc("roomPhotoUrls")}
+            <textarea
+              className={inputCls}
+              rows={2}
+              maxLength={10000}
+              autoComplete="off"
+              dir="ltr"
+              value={photoUrls}
+              onChange={(e) => {
+                setPhotoUrls(e.target.value);
+                setR({
+                  ...r,
+                  photos: e.target.value
+                    .split(/\r?\n/)
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                });
+              }}
+            />
+          </label>
+          <LocalizedField
+            maxLength={1000}
+            label={dc("roomDescription")}
+            value={r.description ?? emptyL()}
+            onChange={(v) => setR({ ...r, description: v })}
+            multiline
+          />
+          <label className="block text-sm">
+            {dc("roomAmenities")}
+            <input
+              className={inputCls}
+              maxLength={1000}
+              value={(r.amenities ?? []).map(ui).join(", ")}
+              onChange={(e) =>
+                setR({
+                  ...r,
+                  amenities: e.target.value
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="text-sm">
+              {dc("roomBeds")}
+              <input
+                className={inputCls}
+                maxLength={200}
+                value={r.beds ?? ""}
+                onChange={(e) => setR({ ...r, beds: e.target.value })}
+              />
+            </label>
+            <label className="text-sm">
+              {dc("roomSizeSqm")}
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.01"
+                inputMode="decimal"
+                dir="ltr"
+                className={inputCls}
+                value={r.sizeSqm ?? ""}
+                aria-invalid={errors["sizeSqm"] ? true : undefined}
+                onChange={(e) =>
+                  setR({ ...r, sizeSqm: e.target.value === "" ? null : Number(e.target.value) })
+                }
+              />
+              <FieldError id="inventory-room-size-error" message={errors["sizeSqm"]} />
+            </label>
+            <label className="text-sm">
+              {dc("roomFloor")}
+              <input
+                className={inputCls}
+                maxLength={80}
+                value={r.floorLabel ?? ""}
+                onChange={(e) => setR({ ...r, floorLabel: e.target.value })}
+              />
+            </label>
+            <label className="text-sm">
+              {dc("roomView")}
+              <input
+                className={inputCls}
+                maxLength={120}
+                value={r.viewLabel ?? ""}
+                onChange={(e) => setR({ ...r, viewLabel: e.target.value })}
+              />
+            </label>
+          </div>
+        </fieldset>
+
         <label className="block text-sm">
           {o("roomStatus")}
           <select
@@ -1415,10 +1721,20 @@ function RoomModal({
             <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>
           )}
         </label>
-        <label className="block text-sm">
-          {o("roomNotes")}
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium">
           <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={r.active}
+            onChange={(e) => setR({ ...r, active: e.target.checked })}
+          />
+          {bc("adm.inv.active")}
+        </label>
+        <label className="block text-sm">
+          {dc("roomInternalNotes")}
+          <textarea
             className={inputCls}
+            rows={2}
             maxLength={500}
             value={r.notes ?? ""}
             aria-invalid={errors["notes"] ? true : undefined}
@@ -1430,7 +1746,7 @@ function RoomModal({
         <Button
           variant="ghost"
           className={btnPrimary}
-          disabled={saving || !dirty}
+          disabled={saving || uploading || !dirty}
           onClick={() => void submit()}
         >
           {o("save")}
@@ -1602,7 +1918,9 @@ function BlockModal({
       <span className="min-w-0 flex-1 break-words">{label}</span>
     </label>
   );
-  const selectableCount = data.categories.length + data.rooms.length;
+  const categories = canonicalRoomCategories(data.categories);
+  const rooms = data.rooms.filter((room) => categories.some((c) => c.id === room.categoryId));
+  const selectableCount = categories.length + rooms.length;
   const checkedCount = categoryIds.size + roomIds.size;
   const allSelected = allRooms || (selectableCount > 0 && checkedCount === selectableCount);
   const partiallySelected = !allSelected && checkedCount > 0;
@@ -1613,8 +1931,8 @@ function BlockModal({
       setCategoryIds(new Set());
       setAllRooms(false);
     } else {
-      setRoomIds(new Set(data.rooms.map((r) => r.id)));
-      setCategoryIds(new Set(data.categories.map((c) => c.id)));
+      setRoomIds(new Set(rooms.map((r) => r.id)));
+      setCategoryIds(new Set(categories.map((c) => c.id)));
     }
   };
   return (
@@ -1642,7 +1960,7 @@ function BlockModal({
             <fieldset className="space-y-2">
               <legend className="pb-1 text-sm font-medium">{dc("closureSelectTypes")}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {data.categories.map((c) =>
+                {categories.map((c) =>
                   checkboxRow(
                     c.id,
                     importedText(c.name, lang) || dc("unnamedRoom"),
@@ -1658,7 +1976,7 @@ function BlockModal({
             <fieldset className="space-y-2">
               <legend className="pb-1 text-sm font-medium">{dc("closureSelectRooms")}</legend>
               <div className="grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
-                {data.rooms.map((r) =>
+                {rooms.map((r) =>
                   checkboxRow(
                     r.id,
                     `${r.label} · ${importedText(data.categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" }, lang)}`,
@@ -1687,14 +2005,14 @@ function BlockModal({
                     scope: next,
                     roomId: next === "room" ? (b.roomId ?? data.rooms[0]?.id ?? null) : null,
                     categoryId:
-                      next === "category" ? (b.categoryId ?? data.categories[0]?.id ?? null) : null,
+                      next === "category" ? (b.categoryId ?? categories[0]?.id ?? null) : null,
                   });
                 }}
               >
                 <option value="room" disabled={data.rooms.length === 0}>
                   {dc("closureRoom")}
                 </option>
-                <option value="category" disabled={data.categories.length === 0}>
+                <option value="category" disabled={categories.length === 0}>
                   {dc("closureCategory")}
                 </option>
                 <option value="all">{dc("closureAll")}</option>
@@ -1708,7 +2026,7 @@ function BlockModal({
                   value={b.roomId ?? ""}
                   onChange={(e) => setB({ ...b, roomId: e.target.value })}
                 >
-                  {data.rooms.map((r) => (
+                  {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.label}
                     </option>
@@ -1725,7 +2043,7 @@ function BlockModal({
                   value={b.categoryId ?? ""}
                   onChange={(e) => setB({ ...b, categoryId: e.target.value })}
                 >
-                  {data.categories.map((c) => (
+                  {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {importedText(c.name, lang) || dc("unnamedRoom")}
                     </option>

@@ -60,6 +60,20 @@ const mediaRef = z
     "must be a storage:// reference or an https URL",
   );
 
+export const CANONICAL_ROOM_CATEGORIES = {
+  single: 1,
+  double: 2,
+  triple: 3,
+} as const;
+export type CanonicalRoomCategory = keyof typeof CANONICAL_ROOM_CATEGORIES;
+export function canonicalRoomCategory(name: unknown): CanonicalRoomCategory | null {
+  if (!name || typeof name !== "object" || Array.isArray(name)) return null;
+  const en = (name as Record<string, unknown>).en;
+  if (typeof en !== "string") return null;
+  const kind = en.trim().toLowerCase();
+  return kind === "single" || kind === "double" || kind === "triple" ? kind : null;
+}
+
 const realDate = dateText.refine((value) => {
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
@@ -85,6 +99,7 @@ export const roomCategorySchema = z
     discountStartDate: realDate.nullable().default(null),
     discountEndDate: realDate.nullable().default(null),
     active: z.boolean().default(true),
+    archived: z.boolean().default(false),
     // Test data (0032): visible in the dashboard, excluded from every
     // public projection and refused by public quote/hold/booking.
     isTest: z.boolean().default(false),
@@ -103,12 +118,33 @@ export const roomCategorySchema = z
         "discount needs a percent above 0 with a start date on or before its end date, or 0 with no dates",
       path: ["discountPercent"],
     },
-  );
+  )
+  .refine(
+    (value) => {
+      const kind = canonicalRoomCategory(value.name);
+      return kind !== null && value.maxOccupancy === CANONICAL_ROOM_CATEGORIES[kind];
+    },
+    {
+      message: "room category must be Single (1), Double (2) or Triple (3)",
+      path: ["name.en"],
+    },
+  )
+  .refine((value) => !value.archived || !value.active, {
+    message: "An archived room category cannot be active.",
+    path: ["archived"],
+  });
 
-const physicalRoomSchema = z
+export const physicalRoomSchema = z
   .object({
     categoryId: idText,
     label: z.string().trim().min(1).max(120),
+    description: localizedMax(1000).default({}),
+    amenities: z.array(shortText(120)).max(100).default([]),
+    photos: z.array(mediaRef).max(100).default([]),
+    beds: shortText(200).default(""),
+    sizeSqm: z.number().positive().max(1000).nullable().default(null),
+    floorLabel: shortText(80).default(""),
+    viewLabel: shortText(120).default(""),
     status: z.enum(["in_service", "maintenance", "out_of_service"]).default("in_service"),
     notes: shortText(500).default(""),
     active: z.boolean().default(true),
@@ -308,10 +344,11 @@ const RESOURCES: Resource[] = [
       discountStartDate: "discount_start_date",
       discountEndDate: "discount_end_date",
       active: "active",
+      archived: "archived",
       isTest: "is_test",
       sortOrder: "sort_order",
     },
-    filters: { active: "active", isTest: "is_test" },
+    filters: { active: "active", archived: "archived", isTest: "is_test" },
     deleteGuard: async (client, id) => {
       const rooms = await client.query(
         `SELECT 1 FROM physical_rooms WHERE category_id = $1 LIMIT 1`,
@@ -340,7 +377,8 @@ const RESOURCES: Resource[] = [
       for (const [locale, normalized] of names) {
         const duplicate = await ctx.pool.query(
           `SELECT 1 FROM room_categories
-            WHERE lower(btrim(name ->> $1)) = $2
+            WHERE archived = false
+              AND lower(btrim(name ->> $1)) = $2
               AND ($3::text IS NULL OR id <> $3)
             LIMIT 1`,
           [locale, normalized, existingId],
@@ -359,6 +397,13 @@ const RESOURCES: Resource[] = [
     columns: {
       categoryId: "category_id",
       label: "label",
+      description: "description",
+      amenities: "amenities",
+      photos: "photos",
+      beds: "beds",
+      sizeSqm: "size_sqm",
+      floorLabel: "floor_label",
+      viewLabel: "view_label",
       status: "status",
       notes: "notes",
       active: "active",
@@ -366,6 +411,14 @@ const RESOURCES: Resource[] = [
     filters: { categoryId: "category_id", status: "status", active: "active" },
     orderBy: "label, id",
     conflictCheck: async (ctx, data, existingId) => {
+      const category = await ctx.pool.query(
+        `SELECT 1 FROM room_categories
+          WHERE id = $1 AND archived = false
+            AND lower(btrim(coalesce(name ->> 'en', ''))) IN ('single', 'double', 'triple')
+          LIMIT 1`,
+        [data.categoryId],
+      );
+      if (!category.rowCount) return { code: "invalid_room_category", path: "categoryId" };
       const label = typeof data.label === "string" ? data.label.trim().toLowerCase() : "";
       if (!label) return null;
       const duplicate = await ctx.pool.query(
@@ -428,12 +481,16 @@ const RESOURCES: Resource[] = [
     },
     orderBy: "id",
     conflictCheck: async (ctx, data) => {
-      if (data.payment !== "deposit") return null;
-      if (typeof data.depositPercent === "number" && data.depositPercent > 0) return null;
       const category = await ctx.pool.query(
-        `SELECT deposit_percent FROM room_categories WHERE id = $1`,
+        `SELECT deposit_percent FROM room_categories
+          WHERE id = $1 AND archived = false
+            AND lower(btrim(coalesce(name ->> 'en', ''))) IN ('single', 'double', 'triple')
+          LIMIT 1`,
         [data.categoryId],
       );
+      if (!category.rowCount) return { code: "invalid_room_category", path: "categoryId" };
+      if (data.payment !== "deposit") return null;
+      if (typeof data.depositPercent === "number" && data.depositPercent > 0) return null;
       const roomDeposit = Number(category.rows[0]?.deposit_percent ?? 0);
       return roomDeposit > 0 ? null : { code: "deposit_required", path: "depositPercent" };
     },

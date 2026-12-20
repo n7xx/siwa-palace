@@ -11,8 +11,22 @@ export interface RoomImage {
   isPlaceholder: boolean;
 }
 
+export interface PhysicalRoomDetails {
+  id: string;
+  label: string;
+  description: Record<Lang, string>;
+  amenities: string[];
+  images: RoomImage[];
+  beds: string;
+  sizeSqm: number | null;
+  floorLabel: string;
+  viewLabel: string;
+  status: string;
+}
+
 export interface Room {
   sample?: boolean;
+  physicalRooms?: PhysicalRoomDetails[];
   /** Test data (category is_test): dashboard-only, never public. */
   isTest?: boolean;
   id: string;

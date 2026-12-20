@@ -10,7 +10,7 @@ import {
   str,
   strArray,
 } from "./data-helpers";
-import type { BookingData, RatePlan, RoomCategory } from "@/lib/booking/types";
+import type { BookingData, PhysicalRoom, RatePlan, RoomCategory } from "@/lib/booking/types";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { addCalendarDays, todayISO } from "@/lib/booking/engine";
 import type { GalleryCategory, GalleryItem, Settings, StoreData } from "@/lib/types";
@@ -141,6 +141,25 @@ export async function fetchApiSiteData(): Promise<StoreData> {
   };
 }
 
+function toPhysicalRoom(row: Record<string, unknown>): PhysicalRoom {
+  return {
+    id: requiredStr(row, "id"),
+    categoryId: requiredStr(row, "category_id"),
+    label: str(row, "label"),
+    description: l7(row["description"]),
+    amenities: strArray(row, "amenities"),
+    photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+    beds: str(row, "beds"),
+    sizeSqm:
+      row["size_sqm"] === null || row["size_sqm"] === undefined ? null : num(row, "size_sqm"),
+    floorLabel: str(row, "floor_label"),
+    viewLabel: str(row, "view_label"),
+    active: true,
+    status: "in_service",
+    notes: "",
+  };
+}
+
 function toCategory(row: Record<string, unknown>): RoomCategory {
   return {
     id: requiredStr(row, "id"),
@@ -159,6 +178,10 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     discountEndDate:
       typeof row["discount_end_date"] === "string" ? row["discount_end_date"].slice(0, 10) : null,
     active: true,
+    archived: row["archived"] === true,
+    publicRooms: Array.isArray(row["rooms"])
+      ? row["rooms"].filter(isRecord).map(toPhysicalRoom)
+      : [],
     // The public projection excludes test rows; map the flag anyway so a
     // leaked row is still filtered by the public pages.
     isTest: row["is_test"] === true,

@@ -380,14 +380,20 @@ export class StorageService {
         throw new StorageError(404, "object_not_found");
       }
       objectKey = row.rows[0].object_key;
-      const refs = await client.query<{ gallery: string; categories: string }>(
+      const refs = await client.query<{ gallery: string; categories: string; rooms: string }>(
         `SELECT
            (SELECT count(*)::text FROM gallery_items WHERE storage_object_id = $1) AS gallery,
            (SELECT count(*)::text FROM room_categories
-             WHERE photos @> ARRAY[$2]::text[]) AS categories`,
+             WHERE photos @> ARRAY[$2]::text[]) AS categories,
+           (SELECT count(*)::text FROM physical_rooms
+             WHERE photos @> ARRAY[$2]::text[]) AS rooms`,
         [id, `storage://${id}`],
       );
-      if (Number(refs.rows[0]?.gallery ?? 0) > 0 || Number(refs.rows[0]?.categories ?? 0) > 0) {
+      if (
+        Number(refs.rows[0]?.gallery ?? 0) > 0 ||
+        Number(refs.rows[0]?.categories ?? 0) > 0 ||
+        Number(refs.rows[0]?.rooms ?? 0) > 0
+      ) {
         await client.query("ROLLBACK");
         throw new StorageError(409, "object_in_use");
       }
@@ -435,7 +441,9 @@ export class StorageService {
         WHERE storage_object_id IS NOT NULL`,
     );
     const categoryRefs = await this.pool.query<{ ref: string }>(
-      `SELECT unnest(photos) AS ref FROM room_categories`,
+      `SELECT unnest(photos) AS ref FROM room_categories
+       UNION ALL
+       SELECT unnest(photos) AS ref FROM physical_rooms`,
     );
     const referenced = new Set<string>(galleryRefs.rows.map((r) => r.id.toLowerCase()));
     for (const row of categoryRefs.rows) {

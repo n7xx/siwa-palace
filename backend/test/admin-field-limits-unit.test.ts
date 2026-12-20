@@ -22,13 +22,19 @@ function refusalPaths(result: { success: boolean; error?: never }) {
 }
 
 test("category name: 60 passes per language, 61 refused with name.<lang>", () => {
-  assert.equal(roomCategorySchema.safeParse({ name: { en: at(60), ar: at(60) } }).success, true);
-  const over = roomCategorySchema.safeParse({ name: { en: at(60), ar: at(61) } });
+  assert.equal(
+    roomCategorySchema.safeParse({ name: { en: "Double", ar: at(60) }, maxOccupancy: 2 }).success,
+    true,
+  );
+  const over = roomCategorySchema.safeParse({
+    name: { en: "Double", ar: at(61) },
+    maxOccupancy: 2,
+  });
   assert.deepEqual(refusalPaths(over as never), [{ path: "name.ar", code: "too_big" }]);
 });
 
 test("category description: 300 passes, 301 refused with description.<lang>", () => {
-  const base = { name: { en: "Sea view" } };
+  const base = { name: { en: "Double" }, maxOccupancy: 2 };
   assert.equal(
     roomCategorySchema.safeParse({ ...base, description: { en: at(300) } }).success,
     true,

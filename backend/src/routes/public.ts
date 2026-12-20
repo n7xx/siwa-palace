@@ -128,7 +128,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
               )::integer AS inventory
          FROM room_categories c
          LEFT JOIN physical_rooms r ON r.category_id = c.id
-        WHERE c.active = true AND c.is_test = false
+        WHERE c.active = true AND c.archived = false AND c.is_test = false
+          AND lower(btrim(coalesce(c.name ->> 'en', ''))) IN ('single', 'double', 'triple')
         GROUP BY c.id
         ORDER BY c.sort_order, c.id LIMIT $1`,
       [PUBLIC_CATEGORY_LIMIT],
@@ -139,9 +140,22 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
          FROM rate_plans p
          JOIN room_categories c ON c.id = p.category_id
         WHERE p.active = true AND p.archived = false
-          AND p.is_test = false AND c.active = true AND c.is_test = false
+          AND p.is_test = false AND c.active = true AND c.archived = false AND c.is_test = false
+          AND lower(btrim(coalesce(c.name ->> 'en', ''))) IN ('single', 'double', 'triple')
         ORDER BY p.id LIMIT $1`,
       [PUBLIC_RATE_PLAN_LIMIT],
+    );
+    const physicalRooms = await ctx.pool.query(
+      `SELECT r.id, r.category_id, r.label, r.description, r.amenities,
+              r.photos, r.beds, r.size_sqm::text AS size_sqm,
+              r.floor_label, r.view_label, r.status
+         FROM physical_rooms r
+         JOIN room_categories c ON c.id = r.category_id
+        WHERE r.active = true AND r.status = 'in_service'
+          AND c.active = true AND c.archived = false AND c.is_test = false
+          AND lower(btrim(coalesce(c.name ->> 'en', ''))) IN ('single', 'double', 'triple')
+        ORDER BY r.label, r.id LIMIT $1`,
+      [PUBLIC_CATEGORY_LIMIT * 20],
     );
     const settings = await ctx.pool.query(
       `SELECT tax_percent::text AS tax_percent, service_fee_minor::text AS service_fee_minor,
@@ -155,13 +169,28 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     const publicCategories = categories.rows.filter((category) => !isTestMarkedName(category.name));
     const publicPlans = plans.rows.filter((plan) => !isTestMarkedName(plan.name));
     return {
-      categories: publicCategories.map((category) => ({
-        ...category,
-        photos: Array.isArray(category.photos)
+      categories: publicCategories.map((category) => {
+        const rooms = physicalRooms.rows
+          .filter((room) => room.category_id === category.id)
+          .map((room) => ({
+            ...room,
+            photos: Array.isArray(room.photos)
+              ? room.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
+              : room.photos,
+          }));
+        const roomPhotos = rooms.flatMap((room) => (Array.isArray(room.photos) ? room.photos : []));
+        const categoryPhotos = Array.isArray(category.photos)
           ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
-          : category.photos,
-        ratePlans: publicPlans.filter((plan) => plan.category_id === category.id),
-      })),
+          : [];
+        return {
+          ...category,
+          // A specific room's own photos lead the category gallery; the
+          // category photos remain as the fallback/shared set.
+          photos: [...new Set([...roomPhotos, ...categoryPhotos])],
+          rooms,
+          ratePlans: publicPlans.filter((plan) => plan.category_id === category.id),
+        };
+      }),
       bookingSettings: settings.rows[0] ?? null,
     };
   });

@@ -7,7 +7,7 @@ describe("Instinct 45-47", () => {
   it("#45 settings displays the actual per-room deposit percentages from Rates", () => {
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
     expect(settings).toContain('dc("depositSingleSourceHint")');
-    expect(settings).toContain("bookingData.categories.map");
+    expect(settings).toContain("canonicalRoomCategories(bookingData.categories).map");
     expect(settings).toContain("category.depositPercent ?? 0");
     expect(settings).not.toContain('t("admin.depositPercent")');
   });

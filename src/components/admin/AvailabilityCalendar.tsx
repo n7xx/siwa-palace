@@ -24,6 +24,7 @@ import { clientSaveError, type SaveResult } from "@/lib/save-errors";
 
 import { formatDate } from "@/lib/currency";
 import { formatNumber } from "@/lib/locales";
+import { canonicalRoomCategories } from "@/lib/room-categories";
 
 export type CalendarClosureTarget = {
   scope: "all" | "category" | "room";
@@ -91,6 +92,8 @@ export function AvailabilityCalendar({
   const { lang } = useI18n();
   const locale = useCalendarLocale();
   const { data } = useBooking();
+  const categories = canonicalRoomCategories(data.categories);
+  const rooms = data.rooms.filter((room) => categories.some((c) => c.id === room.categoryId));
   const [mode, setMode] = useState<"category" | "room">("category");
   const [categoryId, setCategoryId] = useState("");
   const [roomId, setRoomId] = useState("");
@@ -105,9 +108,8 @@ export function AvailabilityCalendar({
   const [month, setMonth] = useState<Date>(() => parseISO(`${todayISO().slice(0, 7)}-01`));
   const [selectedDate, setSelectedDate] = useState<string>(() => todayISO());
 
-  const selectedCategory =
-    data.categories.find((c) => c.id === categoryId) ?? data.categories[0] ?? null;
-  const selectedRoom = data.rooms.find((r) => r.id === roomId) ?? data.rooms[0] ?? null;
+  const selectedCategory = categories.find((c) => c.id === categoryId) ?? categories[0] ?? null;
+  const selectedRoom = rooms.find((r) => r.id === roomId) ?? rooms[0] ?? null;
   const monthKey = format(month, "yyyy-MM");
 
   const categoryDays = useMemo<CategoryCalendarDay[]>(
@@ -202,19 +204,17 @@ export function AvailabilityCalendar({
   const conflictRows = closureTargets
     .map((target) => ({ target, reservations: conflictsFor(target) }))
     .filter((row) => row.reservations.length);
-  const modeItems = mode === "category" ? data.categories : data.rooms;
+  const modeItems = mode === "category" ? categories : rooms;
   const modeChecked = mode === "category" ? checkedCategoryIds : checkedRoomIds;
   const modeAllSelected = modeItems.length > 0 && modeChecked.size === modeItems.length;
   const modePartiallySelected = !modeAllSelected && modeChecked.size > 0;
   const toggleModeSelectAll = () => {
     if (mode === "category") {
-      setCheckedCategoryIds(
-        modeAllSelected ? new Set() : new Set(data.categories.map((c) => c.id)),
-      );
-      if (!modeAllSelected && data.categories[0]) setCategoryId(data.categories[0].id);
+      setCheckedCategoryIds(modeAllSelected ? new Set() : new Set(categories.map((c) => c.id)));
+      if (!modeAllSelected && categories[0]) setCategoryId(categories[0].id);
     } else {
-      setCheckedRoomIds(modeAllSelected ? new Set() : new Set(data.rooms.map((r) => r.id)));
-      if (!modeAllSelected && data.rooms[0]) setRoomId(data.rooms[0].id);
+      setCheckedRoomIds(modeAllSelected ? new Set() : new Set(rooms.map((r) => r.id)));
+      if (!modeAllSelected && rooms[0]) setRoomId(rooms[0].id);
     }
   };
   const submitClosure = async (onlyNonConflicting = false) => {
@@ -279,7 +279,7 @@ export function AvailabilityCalendar({
     </label>
   );
 
-  if (data.categories.length === 0 && data.rooms.length === 0) return null;
+  if (categories.length === 0 && rooms.length === 0) return null;
 
   return (
     <Panel title={dc("availabilityCalendar")} icon={CalendarDays}>
@@ -351,7 +351,7 @@ export function AvailabilityCalendar({
             </div>
             <div className="max-h-64 overflow-y-auto pt-1">
               {mode === "category"
-                ? data.categories.map((c) =>
+                ? categories.map((c) =>
                     checkboxRow(
                       c.id,
                       importedText(c.name, lang) || dc("unnamedRoom"),
@@ -362,7 +362,7 @@ export function AvailabilityCalendar({
                       },
                     ),
                   )
-                : data.rooms.map((r) =>
+                : rooms.map((r) =>
                     checkboxRow(
                       r.id,
                       r.label || dc("unnamedRoom"),

@@ -17,6 +17,7 @@ import { mapReservationError } from "@/lib/booking/reservation-rules";
 import { canConfirmWithBalance } from "@/lib/booking/payment-state";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
+import { canonicalRoomCategories } from "@/lib/room-categories";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
@@ -50,7 +51,7 @@ export function ManualBookingModal({
   const { lang } = useI18n();
   const { price } = usePriceDisplay();
   const { data, refresh } = useBooking();
-  const categories = data.categories.filter((c) => c.active);
+  const categories = canonicalRoomCategories(data.categories).filter((c) => c.active);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [created, setCreated] = useState<{
     id: string;

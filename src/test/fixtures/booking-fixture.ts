@@ -9,21 +9,21 @@ const samplePhotos = (kind: "single" | "double" | "triple") =>
     .map((p) => p.url);
 
 const translations: Record<string, [string, string, string, string, string]> = {
-  "Sample single room": [
+  Single: [
     "Chambre simple · exemple",
     "Einzelzimmer · Beispiel",
     "Camera singola · esempio",
     "Habitación individual · ejemplo",
     "Одноместный номер · пример",
   ],
-  "Sample double room": [
+  Double: [
     "Chambre double · exemple",
     "Doppelzimmer · Beispiel",
     "Camera doppia · esempio",
     "Habitación doble · ejemplo",
     "Двухместный номер · пример",
   ],
-  "Sample triple room": [
+  Triple: [
     "Chambre triple · exemple",
     "Dreibettzimmer · Beispiel",
     "Camera tripla · esempio",
@@ -80,7 +80,7 @@ export function seedBookingData(): BookingData {
   const base = emptyBookingData();
   const catSingle = {
     id: "cat-sample-single",
-    name: L("Sample single room", "غرفة مفردة تجريبية"),
+    name: L("Single", "غرفة مفردة تجريبية"),
     description: L(
       "Sample development record — a single room with one bed. Replace with verified room information.",
       "سجل تجريبي للتطوير — غرفة مفردة بسرير واحد. استبدلها بمعلومات موثقة.",
@@ -94,7 +94,7 @@ export function seedBookingData(): BookingData {
   };
   const catDouble = {
     id: "cat-sample-double",
-    name: L("Sample double room", "غرفة مزدوجة تجريبية"),
+    name: L("Double", "غرفة مزدوجة تجريبية"),
     description: L(
       "Sample development record — a double room with two beds. Replace with verified room information.",
       "سجل تجريبي للتطوير — غرفة مزدوجة بسريرين. استبدلها بمعلومات موثقة.",
@@ -108,7 +108,7 @@ export function seedBookingData(): BookingData {
   };
   const catTriple = {
     id: "cat-sample-triple",
-    name: L("Sample triple room", "غرفة ثلاثية تجريبية"),
+    name: L("Triple", "غرفة ثلاثية تجريبية"),
     description: L(
       "Sample development record — a family room sleeping three. Replace with verified room information.",
       "سجل تجريبي للتطوير — غرفة عائلية لثلاثة أشخاص. استبدلها بمعلومات موثقة.",

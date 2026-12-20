@@ -216,6 +216,9 @@ export const roomCategories = pgTable("room_categories", {
   discountStartDate: date("discount_start_date"),
   discountEndDate: date("discount_end_date"),
   active: boolean("active").notNull().default(true),
+  // Only Single/Double/Triple stay unarchived (0039); historical rows keep
+  // their references but leave every working/public surface.
+  archived: boolean("archived").notNull().default(false),
   // Test/sample inventory (0032): dashboard-visible, never public.
   isTest: boolean("is_test").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
@@ -229,6 +232,13 @@ export const physicalRooms = pgTable("physical_rooms", {
     .notNull()
     .references(() => roomCategories.id, { onDelete: "restrict" }),
   label: text("label").notNull().default(""),
+  description: jsonb("description").notNull().default({}),
+  amenities: text("amenities").array().notNull().default([]),
+  photos: text("photos").array().notNull().default([]),
+  beds: text("beds").notNull().default(""),
+  sizeSqm: numeric("size_sqm"),
+  floorLabel: text("floor_label").notNull().default(""),
+  viewLabel: text("view_label").notNull().default(""),
   status: text("status").notNull().default("in_service"),
   notes: text("notes").notNull().default(""),
   active: boolean("active").notNull().default(true),

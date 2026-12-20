@@ -1,19 +1,50 @@
 import type { StoreData, Room } from "./types";
 import type { BookingData } from "./booking/types";
 import { classifyPersistedMedia } from "./legacy-media";
+import {
+  CANONICAL_ROOM_CATEGORIES,
+  canonicalRoomCategories,
+  canonicalRoomKind,
+} from "./room-categories";
 
 /** Booking categories are the source of truth for saleable website rooms. */
 export function connectedSiteData(editorial: StoreData, booking: BookingData): StoreData {
-  const rooms: Room[] = booking.categories.map((c) => {
+  const rooms: Room[] = canonicalRoomCategories(booking.categories).map((c) => {
     const previous = editorial.rooms.find((r) => r.id === c.id);
     const rates = booking.ratePlans.filter((p) => p.categoryId === c.id && p.active && !p.isTest);
+    const physical = (
+      c.publicRooms?.length
+        ? c.publicRooms
+        : booking.rooms.filter(
+            (r) => r.categoryId === c.id && r.active && (r.status ?? "in_service") === "in_service",
+          )
+    ).map((r) => ({
+      id: r.id,
+      label: r.label,
+      description: r.description ?? { en: "", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
+      amenities: r.amenities ?? [],
+      images: (r.photos ?? []).map((url, i) => {
+        const media = classifyPersistedMedia(url, false);
+        return {
+          id: `${r.id}-${i}`,
+          url: media.url,
+          alt: r.label,
+          isPlaceholder: media.isPlaceholder,
+        };
+      }),
+      beds: r.beds ?? "",
+      sizeSqm: r.sizeSqm ?? null,
+      floorLabel: r.floorLabel ?? "",
+      viewLabel: r.viewLabel ?? "",
+      status: r.status ?? "in_service",
+    }));
+    const roomPhotos = physical.flatMap((r) => r.images);
     return {
+      physicalRooms: physical,
       id: c.id,
       name: c.name,
       description: c.description,
-      category:
-        previous?.category ??
-        (c.maxOccupancy === 1 ? "single" : c.maxOccupancy === 2 ? "double" : "triple"),
+      category: canonicalRoomKind(c) ?? "double",
       capacity: c.maxOccupancy,
       inventory: booking.rooms.filter((r) => r.categoryId === c.id && r.active).length,
       baseRateUSD: rates.length ? Math.min(...rates.map((p) => p.nightlyRateMinor)) / 100 : 0,
@@ -22,15 +53,20 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
       discountStartDate: c.discountStartDate ?? null,
       discountEndDate: c.discountEndDate ?? null,
       amenities: c.amenities,
-      images: c.photos.map((url, i) => {
-        const media = classifyPersistedMedia(url, false);
-        return {
-          id: `${c.id}-${i}`,
-          url: media.url,
-          alt: c.name.en,
-          isPlaceholder: media.isPlaceholder,
-        };
-      }),
+      images: [
+        ...roomPhotos,
+        ...c.photos
+          .map((url, i) => {
+            const media = classifyPersistedMedia(url, false);
+            return {
+              id: `${c.id}-${i}`,
+              url: media.url,
+              alt: c.name.en,
+              isPlaceholder: media.isPlaceholder,
+            };
+          })
+          .filter((image) => !roomPhotos.some((roomImage) => roomImage.url === image.url)),
+      ],
       active: c.active,
       isTest: c.isTest ?? false,
       sample: c.sample ?? false,
@@ -38,9 +74,15 @@ export function connectedSiteData(editorial: StoreData, booking: BookingData): S
   });
   return {
     ...editorial,
+    // Only the three real categories exist on the website. Editorial
+    // leftovers may fill a missing canonical kind, never add a fourth.
     rooms: [
       ...rooms,
-      ...editorial.rooms.filter((r) => !booking.categories.some((c) => c.id === r.id)),
+      ...editorial.rooms.filter(
+        (r) =>
+          ["single", "double", "triple"].includes(r.category) &&
+          !rooms.some((room) => room.category === r.category),
+      ),
     ],
     settings: {
       ...editorial.settings,
@@ -83,11 +125,15 @@ export function applySiteChanges(
     );
     for (const room of changed) {
       const current = result.categories.find((c) => c.id === room.id);
+      const canonical = current ? canonicalRoomKind(current) : null;
+      const canonicalEntry = CANONICAL_ROOM_CATEGORIES.find((entry) => entry.kind === canonical);
       const category = {
         id: room.id,
-        name: room.name,
+        // The website editor can translate a category, but its canonical
+        // English identity and occupancy are fixed to Single/Double/Triple.
+        name: canonicalEntry ? { ...room.name, en: canonicalEntry.label } : room.name,
         description: room.description,
-        maxOccupancy: room.capacity,
+        maxOccupancy: canonicalEntry?.maxOccupancy ?? room.capacity,
         beds: current?.beds ?? "",
         amenities: room.amenities,
         photos: room.images.filter((i) => i.url).map((i) => i.url),
@@ -102,6 +148,8 @@ export function applySiteChanges(
             ? (room.discountEndDate ?? null)
             : (current?.discountEndDate ?? null),
         active: room.active,
+        archived: current?.archived ?? false,
+        ...(current?.publicRooms ? { publicRooms: current.publicRooms } : {}),
         isTest: room.isTest ?? false,
         sample: room.sample ?? false,
       };

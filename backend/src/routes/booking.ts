@@ -422,7 +422,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
     // Same server-side test filter as /public/rooms: availability for a
     // test-marked category never reaches a visitor.
     const names = await ctx.pool.query<{ id: string; name: unknown }>(
-      `SELECT id, name FROM room_categories WHERE active = true`,
+      `SELECT id, name FROM room_categories WHERE active = true AND archived = false`,
     );
     const testCategoryIds = new Set(
       names.rows.filter((row) => isTestMarkedName(row.name)).map((row) => row.id),

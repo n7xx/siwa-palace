@@ -62,7 +62,7 @@ describe("Integrated local dashboard", () => {
       },
     };
     const updated = applySiteChanges(booking, site, next);
-    expect(updated.categories[0]?.name.en).toBe("Edited room");
+    expect(updated.categories[0]?.name.en).toBe("Single");
     expect(updated.settings.checkInTime).toBe("15:00");
     expect(updated.settings.contactEmail).toBe("owner@example.invalid");
     // The edit updates the category's cheapest active rate plan; other plans keep their rates.

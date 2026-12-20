@@ -576,7 +576,7 @@ async function availabilityRows(
      categories AS (
        SELECT id, sort_order FROM (
          SELECT id, sort_order FROM room_categories
-          WHERE $6::boolean AND active = true AND is_test = false
+          WHERE $6::boolean AND active = true AND archived = false AND is_test = false
             AND ($1::text IS NULL OR id = $1)
           ORDER BY sort_order, id
           LIMIT $7

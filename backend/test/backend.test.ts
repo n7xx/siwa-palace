@@ -143,10 +143,11 @@ before(async () => {
     "0036_guest_support_chat.sql",
     "0037_email_change_requests.sql",
     "0038_support_conversation_soft_delete.sql",
+    "0039_room_details_three_categories.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 38);
+  assert.equal(second.alreadyApplied.length, 39);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -387,7 +388,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 38);
+  assert.equal(r.json.migrationsApplied, 39);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -420,7 +421,7 @@ test("health, readiness, default deny, origin guard", async () => {
 test("public projections hide drafts and inactive rows", async () => {
   await built.pool.query(
     `INSERT INTO room_categories (id, name, active, sort_order) VALUES
-       ('cat-active', '{"en":"Active"}', true, 1), ('cat-hidden', '{"en":"Hidden"}', false, 2)`,
+       ('cat-active', '{"en":"Double"}', true, 1), ('cat-hidden', '{"en":"Triple"}', false, 2)`,
   );
   await built.pool.query(
     `INSERT INTO rate_plans (id, category_id, name, nightly_rate_minor, active) VALUES
@@ -451,7 +452,7 @@ test("public projections hide drafts and inactive rows", async () => {
   await assert.rejects(
     built.pool.query(
       `INSERT INTO room_categories (id, name, active)
-       VALUES ('cat-duplicate-name', '{"en":" active "}', true)`,
+       VALUES ('cat-duplicate-name', '{"en":" double "}', true)`,
     ),
     /room_categories_name_en_active_unique/,
   );

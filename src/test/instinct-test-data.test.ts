@@ -13,12 +13,12 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Instinct #2: explicit is_test flag", () => {
   it("hides flagged rows from visitors even with ordinary names", () => {
-    expect(
-      isPublicBookableCategory({ active: true, isTest: true, name: name("Garden Suite") }),
-    ).toBe(false);
-    expect(
-      isPublicBookableCategory({ active: true, isTest: false, name: name("Garden Suite") }),
-    ).toBe(true);
+    expect(isPublicBookableCategory({ active: true, isTest: true, name: name("Double") })).toBe(
+      false,
+    );
+    expect(isPublicBookableCategory({ active: true, isTest: false, name: name("Double") })).toBe(
+      true,
+    );
     expect(isPublicBookablePlan({ active: true, isTest: true, name: name("Flexible") })).toBe(
       false,
     );
@@ -45,7 +45,7 @@ describe("Instinct #2: explicit is_test flag", () => {
       categories: [
         {
           id: "cat-1",
-          name: name("Garden Suite"),
+          name: name("Double"),
           description: name(""),
           maxOccupancy: 2,
           beds: "",
@@ -106,7 +106,7 @@ describe("Instinct #2: explicit is_test flag", () => {
       categories: [
         {
           id: "cat-1",
-          name: name("Garden Suite"),
+          name: name("Double"),
           description: name(""),
           maxOccupancy: 2,
           beds: "",
@@ -152,15 +152,19 @@ describe("Instinct #2: explicit is_test flag", () => {
 
   it("server excludes and refuses test rows on every public surface", () => {
     const publicRoutes = read("backend/src/routes/public.ts");
-    expect(publicRoutes).toContain("c.active = true AND c.is_test = false");
-    expect(publicRoutes).toContain("p.is_test = false AND c.active = true AND c.is_test = false");
+    expect(publicRoutes).toContain("c.active = true AND c.archived = false AND c.is_test = false");
+    expect(publicRoutes).toContain(
+      "p.is_test = false AND c.active = true AND c.archived = false AND c.is_test = false",
+    );
     const booking = read("backend/src/booking.ts");
     // quoteStay (public quote/hold/website booking) refuses by default.
     expect(booking).toContain(
       'const testFilter = options.includeTestData ? "" : " AND is_test = false"',
     );
     // Public availability excludes test categories.
-    expect(booking).toContain("WHERE $6::boolean AND active = true AND is_test = false");
+    expect(booking).toContain(
+      "WHERE $6::boolean AND active = true AND archived = false AND is_test = false",
+    );
     // Staff offline bookings and reschedules keep working on test rows.
     expect(booking).toContain('includeTestData: input.source === "staff"');
     expect(booking).toContain("includeTestData: true");

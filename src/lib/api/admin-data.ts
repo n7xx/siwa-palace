@@ -106,6 +106,7 @@ export const mapApiCategory = (row: Row): RoomCategory => ({
   discountEndDate:
     typeof row["discount_end_date"] === "string" ? row["discount_end_date"].slice(0, 10) : null,
   active: row["active"] !== false,
+  archived: row["archived"] === true,
   isTest: row["is_test"] === true,
 });
 
@@ -113,6 +114,13 @@ export const mapApiRoom = (row: Row): PhysicalRoom => ({
   id: str(row, "id"),
   categoryId: str(row, "category_id"),
   label: str(row, "label"),
+  description: l7(row["description"]),
+  amenities: strArray(row, "amenities"),
+  photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+  beds: str(row, "beds"),
+  sizeSqm: row["size_sqm"] === null || row["size_sqm"] === undefined ? null : num(row, "size_sqm"),
+  floorLabel: str(row, "floor_label"),
+  viewLabel: str(row, "view_label"),
   active: row["active"] !== false,
   status:
     row["status"] === "maintenance" || row["status"] === "out_of_service"
@@ -255,13 +263,23 @@ const categoryBody = (c: RoomCategory, sortOrder: number): Row => ({
   discountPercent: c.discountPercent ?? 0,
   discountStartDate: (c.discountPercent ?? 0) > 0 ? (c.discountStartDate ?? null) : null,
   discountEndDate: (c.discountPercent ?? 0) > 0 ? (c.discountEndDate ?? null) : null,
-  active: c.active,
+  active: c.active && !c.archived,
+  archived: c.archived ?? false,
   isTest: c.isTest ?? false,
   sortOrder,
 });
 const roomBody = (r: PhysicalRoom): Row => ({
   categoryId: r.categoryId,
   label: r.label.trim(),
+  description: r.description ?? { en: "", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
+  amenities: r.amenities ?? [],
+  photos: (r.photos ?? []).filter(
+    (url) => url.startsWith("https://") || url.startsWith("storage://"),
+  ),
+  beds: r.beds ?? "",
+  sizeSqm: r.sizeSqm ?? null,
+  floorLabel: r.floorLabel ?? "",
+  viewLabel: r.viewLabel ?? "",
   status: r.status ?? "in_service",
   notes: r.notes ?? "",
   active: r.active,
