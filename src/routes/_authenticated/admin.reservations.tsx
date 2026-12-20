@@ -581,7 +581,7 @@ function ReservationsPage() {
             className={
               "min-h-12 rounded-full px-4 font-extrabold transition " +
               (pageTab === value
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground")
             }
           >
