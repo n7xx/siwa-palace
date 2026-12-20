@@ -37,7 +37,13 @@ import {
 import { useDestinationCopy } from "@/lib/destination/copy";
 import { useTripCopy } from "@/lib/destination/trip";
 import { useStore } from "@/lib/store-context";
-import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  ownerMediaPool,
+  resolveMedia,
+  MEDIA_SLOTS,
+} from "@/lib/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { importedText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
@@ -232,7 +238,11 @@ const FEATURE_ICONS = [MapPin, Coffee, Compass, ShieldCheck, Sparkles];
 function TripSection() {
   const { copy } = useTripCopy();
   const { data } = useStore();
-  const tripPhoto = galleryDisplayUrl(resolveMedia(data, MEDIA_SLOTS.trip));
+  const tripPhoto =
+    galleryDisplayUrl(resolveMedia(data, MEDIA_SLOTS.trip)) ||
+    galleryDisplayUrl(
+      ownerMediaPool(data, [MEDIA_SLOTS.homeImpressions, MEDIA_SLOTS.experience])[0],
+    );
   return (
     <section
       id="itinerary"
