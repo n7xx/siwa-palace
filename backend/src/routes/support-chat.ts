@@ -588,7 +588,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       `SELECT c.id, c.status, c.last_message_at, c.last_message_seq::text AS last_message_seq,
               c.created_at, c.updated_at,
               COALESCE(u.email, c.guest_email, '') AS customer_email,
-              COALESCE(NULLIF(p.full_name, ''), c.guest_name, '') AS customer_name,
+              COALESCE(CASE WHEN p.full_name ~ '\\S' THEN p.full_name END, CASE WHEN u.name ~ '\\S' THEN u.name END, c.guest_name, '') AS customer_name,
               last.body AS last_message_body,
               last.sender_role AS last_message_sender_role,
               (SELECT count(*)::int FROM support_messages m
@@ -657,7 +657,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       `SELECT c.id, c.customer_user_id, c.status, c.last_message_at,
               c.last_message_seq::text AS last_message_seq, c.created_at, c.updated_at,
               COALESCE(u.email, c.guest_email, '') AS customer_email,
-              COALESCE(NULLIF(p.full_name, ''), '') AS customer_name
+              COALESCE(CASE WHEN p.full_name ~ '\\S' THEN p.full_name END, CASE WHEN u.name ~ '\\S' THEN u.name END, c.guest_name, '') AS customer_name
          FROM support_conversations c
          LEFT JOIN "user" u ON u.id = c.customer_user_id
          LEFT JOIN profiles p ON p.id = c.customer_user_id
