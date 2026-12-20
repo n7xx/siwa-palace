@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import { MapPin, Star } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 const MAPS_URL =
   "https://www.google.com/maps/place/Siwa+Palace+Eco-Lodge/data=!4m2!3m1!1s0x147aaf53148b9f4f:0xc69436dcbecbc615";
 const REVIEW_URL = "https://g.page/r/CRXGy77cNpTGEBM/review";
-const EMBED_URL = "https://www.google.com/maps?q=Siwa+Palace+Eco-Lodge,+El-Shahayem+Street,+Siwa+Oasis,+Egypt&z=16&output=embed";
+const EMBED_URL =
+  "https://www.google.com/maps?q=Siwa+Palace+Eco-Lodge,+El-Shahayem+Street,+Siwa+Oasis,+Egypt&z=16&output=embed";
 
 /** Real Google reviews for Siwa Palace Eco-Lodge, checked 20 Dec 2026. */
 const REVIEWS = [
@@ -36,9 +38,33 @@ function Stars() {
   );
 }
 
+type LiveReviews = {
+  rating: number;
+  reviewCount: number;
+  reviews: { name: string; rating: number; text: string }[];
+};
+
 export function GoogleReviews() {
   const { lang } = useI18n();
   const ar = lang === "ar";
+  const [live, setLive] = useState<LiveReviews | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/public/google-reviews")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: LiveReviews | null) => {
+        if (!cancelled && data && data.reviews.length > 0) setLive(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const rating = live?.rating ?? 4.9;
+  const reviewCount = live?.reviewCount ?? 234;
+  const reviews = live?.reviews.slice(0, 4) ?? REVIEWS;
   return (
     <section className="border-y border-border bg-background py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
@@ -49,13 +75,13 @@ export function GoogleReviews() {
           </h2>
           <p className="flex items-center gap-2 pb-1 text-sm text-muted-foreground">
             <Stars />
-            <strong className="text-base text-foreground">4.9</strong>
-            {ar ? "من 234 تقييم على Google" : "from 234 reviews on Google"}
+            <strong className="text-base text-foreground">{rating.toFixed(1)}</strong>
+            {ar ? `من ${reviewCount} تقييم على Google` : `from ${reviewCount} reviews on Google`}
           </p>
         </div>
 
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {REVIEWS.map((review) => (
+          {reviews.map((review) => (
             <figure
               key={review.name}
               className="flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm"
