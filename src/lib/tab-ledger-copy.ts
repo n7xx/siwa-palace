@@ -38,7 +38,9 @@ export type TabLedgerCopyKey =
   | "status"
   | "active"
   | "invalid"
-  | "selectPayments";
+  | "selectPayments"
+  | "matchAmount"
+  | "selected";
 const en: Record<TabLedgerCopyKey, string> = {
   paymentsTab: "Guest payments",
   tabTab: "Money received from Tab",
@@ -79,6 +81,8 @@ const en: Record<TabLedgerCopyKey, string> = {
   active: "Active",
   invalid: "Check the date, amounts, reference and matched payments.",
   selectPayments: "Select payments to match, or save the receipt unmatched.",
+  matchAmount: "Match amount",
+  selected: "selected",
 };
 const ar: Record<TabLedgerCopyKey, string> = {
   paymentsTab: "دفعات الضيوف",
@@ -120,6 +124,8 @@ const ar: Record<TabLedgerCopyKey, string> = {
   active: "نشط",
   invalid: "راجع التاريخ والمبالغ والمرجع والدفعات المطابقة.",
   selectPayments: "اختر دفعات للمطابقة، أو احفظ الاستلام من غير مطابقة.",
+  matchAmount: "مبلغ المطابقة",
+  selected: "محدد",
 };
 const fr = {
   ...en,
@@ -162,6 +168,8 @@ const fr = {
   active: "Actif",
   invalid: "Vérifiez la date, les montants, la référence et les rapprochements.",
   selectPayments: "Choisissez des paiements ou enregistrez sans rapprochement.",
+  matchAmount: "Montant rapproché",
+  selected: "sélectionné",
 };
 const de = {
   ...en,
@@ -204,6 +212,8 @@ const de = {
   active: "Aktiv",
   invalid: "Prüfen Sie Datum, Beträge, Referenz und Zuordnungen.",
   selectPayments: "Zahlungen auswählen oder ohne Zuordnung speichern.",
+  matchAmount: "Zuordnungsbetrag",
+  selected: "ausgewählt",
 };
 const it = {
   ...en,
@@ -246,6 +256,8 @@ const it = {
   active: "Attiva",
   invalid: "Controlla data, importi, riferimento e abbinamenti.",
   selectPayments: "Seleziona pagamenti o salva senza abbinamento.",
+  matchAmount: "Importo abbinato",
+  selected: "selezionato",
 };
 const es = {
   ...en,
@@ -288,6 +300,8 @@ const es = {
   active: "Activo",
   invalid: "Revisa fecha, importes, referencia y conciliaciones.",
   selectPayments: "Selecciona pagos o guarda sin conciliar.",
+  matchAmount: "Importe conciliado",
+  selected: "seleccionado",
 };
 const ru = {
   ...en,
@@ -330,6 +344,8 @@ const ru = {
   active: "Активно",
   invalid: "Проверьте дату, суммы, ссылку и сопоставления.",
   selectPayments: "Выберите платежи или сохраните без сопоставления.",
+  matchAmount: "Сумма сопоставления",
+  selected: "выбрано",
 };
 const COPY: Record<Lang, Record<TabLedgerCopyKey, string>> = { en, ar, fr, de, it, es, ru };
 export function tabLedgerCopy(lang: string, key: TabLedgerCopyKey): string {

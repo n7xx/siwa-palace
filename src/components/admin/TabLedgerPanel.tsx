@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Landmark } from "lucide-react";
+import { Check, Download, Landmark, ReceiptText, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
@@ -268,61 +268,170 @@ export function TabLedgerPanel() {
             />
           </label>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h4 className="text-sm font-medium">{copy("allocations")}</h4>
-            <p className="text-xs text-muted-foreground">{copy("selectPayments")}</p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-full px-5 font-bold shadow-sm transition hover:-translate-y-0.5 focus-visible:ring-2"
-            onClick={autoAllocate}
-            disabled={!eligible.length}
-          >
-            {copy("autoAllocate")}
-          </Button>
-        </div>
-        <div className="mt-3 space-y-2">
-          {eligible.map((row) => (
-            <label
-              key={row.payment_id}
-              className="grid items-center gap-3 rounded-[1.25rem] border border-border/80 bg-secondary/30 p-4 text-sm shadow-sm transition hover:border-copper/60 hover:bg-secondary/50 md:grid-cols-[auto_1fr_10rem]"
-            >
-              <input
-                type="checkbox"
-                checked={row.payment_id in selected}
-                onChange={(event) =>
-                  setSelected((current) => {
-                    const next = { ...current };
-                    if (event.target.checked)
-                      next[row.payment_id] = minorToInput(Number(row.remaining_minor));
-                    else delete next[row.payment_id];
-                    return next;
-                  })
-                }
-              />
-              <span>
-                <strong>{row.reservation_reference}</strong> · {row.guest_name}
-                <span className="block text-xs text-muted-foreground">
-                  {row.payment_reference.replace(/^TAB:/, "Tab ")} · {copy("remaining")}{" "}
-                  <bdi className="tabular-nums">
-                    {formatMinor(Number(row.remaining_minor), lang, "USD")}
-                  </bdi>
-                </span>
+        <div className="relative mt-6 overflow-hidden rounded-[1.5rem] border border-copper/30 bg-gradient-to-br from-secondary/70 via-card to-copper/10 p-3 shadow-[0_20px_50px_-36px_rgba(0,0,0,0.8)] sm:p-4">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-copper via-amber-400 to-emerald-500"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3 pt-1">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                <ReceiptText size={21} aria-hidden />
               </span>
-              <input
-                className={inputCls}
-                inputMode="decimal"
-                aria-label={`${copy("amount")} ${row.reservation_reference}`}
-                disabled={!(row.payment_id in selected)}
-                value={selected[row.payment_id] ?? ""}
-                onChange={(event) =>
-                  setSelected((current) => ({ ...current, [row.payment_id]: event.target.value }))
-                }
-              />
-            </label>
-          ))}
+              <div className="min-w-0">
+                <h4 className="text-base font-extrabold leading-6">{copy("allocations")}</h4>
+                <p className="text-xs leading-5 text-muted-foreground">{copy("selectPayments")}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                data-selected-count
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"
+              >
+                <Check size={15} aria-hidden />
+                <bdi className="tabular-nums">{Object.keys(selected).length}</bdi>{" "}
+                {copy("selected")} ·{" "}
+                <bdi className="tabular-nums">{formatMinor(allocatedMinor, lang, "USD")}</bdi>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full border-copper/50 bg-card px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper hover:shadow-md focus-visible:ring-2"
+                onClick={autoAllocate}
+                disabled={!eligible.length}
+              >
+                <Sparkles size={16} aria-hidden /> {copy("autoAllocate")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {eligible.map((row) => {
+              const isSelected = row.payment_id in selected;
+              const checkboxId = `tab-match-${row.payment_id}`;
+              const amountId = `tab-match-amount-${row.payment_id}`;
+              return (
+                <div
+                  key={row.payment_id}
+                  data-tab-allocation-card
+                  data-selected={isSelected ? "true" : "false"}
+                  className={`group relative overflow-hidden rounded-[1.15rem] border bg-card/90 shadow-sm transition duration-200 hover:-translate-y-px hover:shadow-md ${
+                    isSelected
+                      ? "border-emerald-500/70 ring-2 ring-emerald-500/25"
+                      : "border-border/80 hover:border-copper/60"
+                  }`}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "0.75rem",
+                    padding: "0.75rem",
+                    backgroundImage: isSelected
+                      ? "linear-gradient(135deg, rgba(16,185,129,0.13), transparent 55%)"
+                      : undefined,
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className={`absolute inset-y-0 start-0 w-1 ${isSelected ? "bg-emerald-500" : "bg-copper/45 group-hover:bg-copper"}`}
+                  />
+                  <label
+                    htmlFor={checkboxId}
+                    className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-inner transition focus-within:ring-4 focus-within:ring-copper/35 ${
+                      isSelected
+                        ? "border-emerald-500 bg-emerald-500 text-white shadow-emerald-500/30"
+                        : "border-border bg-secondary/70 text-transparent hover:border-copper hover:bg-copper/10"
+                    }`}
+                    aria-label={`${copy("allocations")} ${row.reservation_reference}`}
+                  >
+                    <input
+                      id={checkboxId}
+                      type="checkbox"
+                      className="peer sr-only"
+                      checked={isSelected}
+                      onChange={(event) =>
+                        setSelected((current) => {
+                          const next = { ...current };
+                          if (event.target.checked)
+                            next[row.payment_id] = minorToInput(Number(row.remaining_minor));
+                          else delete next[row.payment_id];
+                          return next;
+                        })
+                      }
+                    />
+                    <Check size={21} strokeWidth={3} aria-hidden />
+                  </label>
+
+                  <label
+                    htmlFor={checkboxId}
+                    className="cursor-pointer"
+                    style={{ flex: "1 1 15rem", minWidth: 0 }}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold leading-5">
+                        <UserRound size={16} className="shrink-0 text-copper" aria-hidden />
+                        <bdi className="break-words">{row.guest_name}</bdi>
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="rounded-full border border-border bg-secondary/80 px-2.5 py-1 font-mono text-[11px] font-extrabold tracking-wide"
+                      >
+                        {row.reservation_reference}
+                      </span>
+                      {isSelected && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-sm">
+                          <Check size={12} strokeWidth={3} aria-hidden /> {copy("selected")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span dir="ltr" className="font-mono font-semibold">
+                        {row.payment_reference.replace(/^TAB:/, "Tab ")}
+                      </span>
+                      <span aria-hidden className="size-1 rounded-full bg-muted-foreground/50" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">
+                        {copy("remaining")}{" "}
+                        <bdi className="tabular-nums">
+                          {formatMinor(Number(row.remaining_minor), lang, "USD")}
+                        </bdi>
+                      </span>
+                    </div>
+                  </label>
+
+                  <div style={{ flex: "0 1 13rem", minWidth: "10.5rem" }}>
+                    <label
+                      htmlFor={amountId}
+                      className="mb-1 flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground"
+                    >
+                      <span>{copy("matchAmount")}</span>
+                      <span dir="ltr">USD</span>
+                    </label>
+                    <input
+                      id={amountId}
+                      className={`${inputCls} !min-h-11 !rounded-xl text-end font-extrabold tabular-nums shadow-inner transition focus:!ring-emerald-500/40 disabled:cursor-not-allowed disabled:bg-secondary/50 disabled:opacity-55`}
+                      style={{ height: "2.75rem" }}
+                      inputMode="decimal"
+                      aria-label={`${copy("matchAmount")} ${row.reservation_reference}`}
+                      disabled={!isSelected}
+                      placeholder="0.00"
+                      value={selected[row.payment_id] ?? ""}
+                      onChange={(event) =>
+                        setSelected((current) => ({
+                          ...current,
+                          [row.payment_id]: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            {!eligible.length && (
+              <p className="rounded-[1.15rem] border border-dashed border-border bg-card/70 px-4 py-8 text-center text-sm font-semibold text-muted-foreground">
+                {copy("selectPayments")}
+              </p>
+            )}
+          </div>
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm tabular-nums">
