@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store-context";
 import { formatMoney } from "@/lib/currency";
 import { useCopy } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
+import { PlaceholderImage } from "./PlaceholderImage";
 import { Button } from "@/components/ui/button";
 import { DiscountBadge } from "./DiscountBadge";
 import { headlineNightlyRateMinor } from "@/lib/booking/engine";
@@ -20,7 +20,6 @@ export function RoomCard({ room }: { room: Room }) {
   const bc = useBc();
   const { data } = useStore();
   const img = room.images.find((i) => i.url && !i.isPlaceholder);
-  const reference = roomReferencePhotos(room.category)[0];
   const originalNightlyMinor =
     room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined;
   const headlineNightlyMinor =
@@ -34,18 +33,16 @@ export function RoomCard({ room }: { room: Room }) {
         params={{ roomId: room.id }}
         className="group relative block overflow-hidden"
       >
-        <img
-          src={img?.url ?? reference?.url}
-          srcSet={img ? undefined : reference?.srcSet}
-          sizes="(max-width: 768px) 100vw, 33vw"
-          alt={pick(room.name, lang)}
-          loading="lazy"
-          className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
-        />
-        {!img && (
-          <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">
-            {c("room.photoBadge")}
-          </span>
+        {img ? (
+          <img
+            src={img.url}
+            sizes="(max-width: 768px) 100vw, 33vw"
+            alt={pick(room.name, lang)}
+            loading="lazy"
+            className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          />
+        ) : (
+          <PlaceholderImage className="aspect-[16/10] w-full" />
         )}
       </Link>
       <div className="flex flex-1 flex-col p-6">

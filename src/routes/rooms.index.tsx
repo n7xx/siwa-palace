@@ -12,14 +12,20 @@ import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { Button } from "@/components/ui/button";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
+import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { BedDouble, ArrowUpRight } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { ListedRoomCard } from "@/components/BookingProperty";
 import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { useI18n } from "@/lib/i18n";
-import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  resolveMedia,
+  resolveMediaItems,
+  MEDIA_SLOTS,
+} from "@/lib/media";
 
 export const Route = createFileRoute("/rooms/")({
   head: () => ({
@@ -49,7 +55,10 @@ function StayPage() {
   const { data } = useStore();
   const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest);
   const samples = data.rooms.filter((r) => r.active && r.sample && !r.isTest);
-  const photograph = resolveMedia(data, MEDIA_SLOTS.rooms) ?? resolveMedia(data, MEDIA_SLOTS.hero);
+  const photograph =
+    resolveMedia(data, MEDIA_SLOTS.rooms) ??
+    resolveMediaItems(data, MEDIA_SLOTS.homeImpressions)[0] ??
+    resolveMedia(data, MEDIA_SLOTS.hero);
   const hasRates = rooms.some((r) => r.baseRateUSD > 0);
 
   return (
@@ -62,14 +71,19 @@ function StayPage() {
         eyebrow={l("name")}
         title={l("rooms")}
         lead={c("stay.lead")}
-        image={{
-          src: galleryDisplayUrl(photograph) || DEST.dusk.src,
-          srcSet: photograph ? undefined : DEST.dusk.srcSet,
-          alt: photograph ? importedText(photograph.caption, lang) : c("img.dusk"),
-        }}
+        hero
+        image={
+          photograph
+            ? {
+                src: galleryDisplayUrl(photograph),
+                srcSet: gallerySrcSet(photograph),
+                alt: importedText(photograph.caption, lang) || l("rooms"),
+              }
+            : undefined
+        }
       />
       <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
-        {photograph ? l("photos") : c("gal.illustrative")}
+        {photograph ? l("photos") : ""}
       </p>
 
       {rooms.length === 0 && (
@@ -79,7 +93,6 @@ function StayPage() {
           <p className="mt-4 max-w-3xl text-muted-foreground">{c("room.preferenceNote")}</p>
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {(["single", "double", "triple"] as const).map((category, i) => {
-              const photos = roomReferencePhotos(category);
               return (
                 <article key={category} className="room-card flex flex-col">
                   <RoomPhotoLink
@@ -89,17 +102,7 @@ function StayPage() {
                     name={`${c(`room.${category}`)} — ${c("room.viewPhotos")}`}
                     hasRealPhoto={false}
                   >
-                    <img
-                      src={photos[0]?.url}
-                      srcSet={photos[0]?.srcSet}
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      alt=""
-                      loading="lazy"
-                      className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
-                    />
-                    <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">
-                      {c("room.photoBadge")}
-                    </span>
+                    <PlaceholderImage className="aspect-[4/3] w-full" />
                   </RoomPhotoLink>
                   <div className="flex flex-1 flex-col p-6">
                     <BedDouble className="text-copper" aria-hidden />
