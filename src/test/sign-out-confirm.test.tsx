@@ -74,7 +74,7 @@ describe("sign-out confirmation dialog", () => {
     expect(admin.match(/setConfirmSignOut\(true\)/g)).toHaveLength(4);
     // The sidebar is hidden below md, so the header must expose logout
     // there instead of leaving phone users with no way to sign out.
-    expect(admin).toContain("hidden h-dvh shrink-0 flex-col");
+    expect(admin).toContain("hidden h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden");
     expect(admin).toContain("md:flex");
     expect(admin).toMatch(
       /aria-label=\{dc\("signOut"\)\}[\s\S]*?onClick=\{\(\) => setConfirmSignOut\(true\)\}[\s\S]*?className="[^"]*md:hidden"/,
