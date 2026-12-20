@@ -13,7 +13,7 @@ describe("live Staging defect regressions", () => {
   it("keeps booking money in two wrapping columns and never calls a cancelled deposit pending", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(page).toContain("grid min-w-0 grid-cols-2");
-    expect(page).toContain("truncate text-base font-black tabular-nums");
+    expect(page).toContain("truncate text-base font-semibold tracking-tight tabular-nums");
     expect(page).toContain('r.status === "cancelled"');
     expect(page).toContain('"bk.status.cancelled"');
     expect(page).toContain("duplicateLabel");

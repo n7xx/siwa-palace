@@ -2,7 +2,7 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { formatDate } from "@/lib/currency";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -61,15 +61,7 @@ import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { overviewSheets } from "@/lib/admin-export-sheets";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
-import {
-  Badge,
-  EmptyState,
-  Initials,
-  PageHeader,
-  Panel,
-  StatCard,
-  statusTone,
-} from "@/components/admin/DashboardUI";
+import { Badge, statusTone } from "@/components/admin/DashboardUI";
 import type { BookingData, Reservation } from "@/lib/booking/types";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
@@ -92,6 +84,91 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 });
 
 const ACTIVE = ["pending", "awaiting_payment", "confirmed"];
+
+/**
+ * Flat premium surfaces for the overview: hierarchy comes from spacing,
+ * typography and hairline borders only. No shadows, no gradients, so the
+ * shared gradient/shadow dashboard primitives are not used on this page.
+ */
+const labelCls = "text-[11px] font-semibold uppercase text-muted-foreground ltr:tracking-[0.14em]";
+
+function FlatPanel({
+  title,
+  icon: Icon,
+  action,
+  children,
+  className = "",
+  bodyClassName = "px-5 pb-5 pt-4 sm:px-6 sm:pb-6",
+  divided = false,
+}: {
+  title?: ReactNode;
+  icon?: ComponentType<{ size?: number; className?: string }>;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+  divided?: boolean;
+}) {
+  return (
+    <section className={`min-w-0 max-w-full rounded-2xl border border-border bg-card ${className}`}>
+      {(title || action) && (
+        <div
+          className={`flex min-h-12 items-center justify-between gap-3 px-5 pt-5 sm:px-6 ${
+            divided ? "border-b border-border pb-4" : ""
+          }`}
+        >
+          <h2 className="flex min-w-0 items-center gap-2.5 truncate text-[15px] font-semibold tracking-tight">
+            {Icon && <Icon size={16} className="shrink-0 text-copper" />}
+            {title}
+          </h2>
+          {action}
+        </div>
+      )}
+      <div className={`min-w-0 max-w-full ${bodyClassName}`}>{children}</div>
+    </section>
+  );
+}
+
+function FlatInitials({ name }: { name: string }) {
+  const letters =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-[13px] font-semibold text-foreground"
+    >
+      {letters}
+    </span>
+  );
+}
+
+function FlatEmpty({
+  icon: Icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: ComponentType<{ size?: number; className?: string }>;
+  title: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="grid place-items-center px-6 py-12 text-center">
+      <span className="grid size-11 place-items-center rounded-full border border-border bg-secondary/50 text-muted-foreground">
+        <Icon size={19} />
+      </span>
+      <p className="mt-4 text-sm font-semibold">{title}</p>
+      {hint && <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">{hint}</p>}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
 
 /** Booked vs free sellable rooms for each of the next `days` nights. */
 function occupancyForecast(bk: BookingData, start: string, days: number) {
@@ -191,73 +268,100 @@ function AdminOverview() {
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
-      <PageHeader
-        eyebrow={`${dc("today")} · ${formatDateTime(lang, today + "T12:00:00Z", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`}
-        title={t("admin.overview")}
-        description={dc("liveHint")}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <AdminExportButtons
-              section="overview"
-              title={t("admin.overview")}
-              filename="siwa-palace-overview"
-              sheets={(range) => overviewSheets(bk, lang, range)}
-            />
-            <Button asChild>
-              <Link to="/admin/reservations">
-                {bc("adm.res.title")}
-                <ArrowUpRight />
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
+        <div className="min-w-0">
+          <p className={labelCls}>
+            {dc("today")} ·{" "}
+            {formatDateTime(lang, today + "T12:00:00Z", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              timeZone: "UTC",
+            })}
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("admin.overview")}</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+            {dc("liveHint")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            section="overview"
+            title={t("admin.overview")}
+            filename="siwa-palace-overview"
+            sheets={(range) => overviewSheets(bk, lang, range)}
+          />
+          <Button asChild className="shadow-none!">
+            <Link to="/admin/reservations">
+              {bc("adm.res.title")}
+              <ArrowUpRight className="rtl:-scale-x-100" />
+            </Link>
+          </Button>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={bc("adm.dash.arrivals")}
-          value={arrivals.length}
-          icon={LogIn}
-          hint={arrivals[0] ? guestHint(arrivals) : dc("nothingToday")}
-        />
-        <StatCard
-          label={bc("adm.dash.departures")}
-          value={departures.length}
-          icon={LogOut}
-          tone="copper"
-          hint={departures[0] ? guestHint(departures) : dc("nothingToday")}
-        />
-        <StatCard
-          label={dc("occupancyRate")}
-          value={`${rate}%`}
-          icon={BedDouble}
-          progress={rate}
-          hint={`${formatNumber(lang, occupied)} / ${dashboardCount(lang, sellable, "units")}`}
-        />
-        <StatCard
-          label={bc("adm.dash.upcoming")}
-          value={upcoming.length}
-          icon={CalendarCheck}
-          tone="neutral"
-          hint={
-            upcoming[0]
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: bc("adm.dash.arrivals"),
+            value: formatNumber(lang, arrivals.length),
+            icon: LogIn,
+            hint: arrivals[0] ? guestHint(arrivals) : dc("nothingToday"),
+          },
+          {
+            label: bc("adm.dash.departures"),
+            value: formatNumber(lang, departures.length),
+            icon: LogOut,
+            hint: departures[0] ? guestHint(departures) : dc("nothingToday"),
+          },
+          {
+            label: dc("occupancyRate"),
+            value: `${formatNumber(lang, rate)}%`,
+            icon: BedDouble,
+            hint: `${formatNumber(lang, occupied)} / ${dashboardCount(lang, sellable, "units")}`,
+            progress: rate,
+          },
+          {
+            label: bc("adm.dash.upcoming"),
+            value: formatNumber(lang, upcoming.length),
+            icon: CalendarCheck,
+            hint: upcoming[0]
               ? `${formatDate([...upcoming].sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0]!.checkIn, lang)} · ${dc("upcoming")}`
-              : dc("nothingToday")
-          }
-        />
+              : dc("nothingToday"),
+          },
+        ].map((kpi) => (
+          <div key={kpi.label} className="min-w-0 bg-card px-5 py-5 sm:px-6">
+            <div className="flex items-center justify-between gap-3">
+              <p className={labelCls}>{kpi.label}</p>
+              <kpi.icon size={16} className="shrink-0 text-copper" aria-hidden />
+            </div>
+            <p className="mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">
+              <bdi>{kpi.value}</bdi>
+            </p>
+            {"progress" in kpi && kpi.progress !== undefined ? (
+              <div className="mt-4 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${Math.max(0, Math.min(100, kpi.progress))}%` }}
+                />
+              </div>
+            ) : null}
+            <p className="mt-3 truncate text-xs leading-5 text-muted-foreground">{kpi.hint}</p>
+          </div>
+        ))}
       </div>
 
       <DayAnalyticsPanel bk={bk} today={today} />
 
       <div className="grid min-w-0 max-w-full gap-6 xl:grid-cols-3">
-        <Panel
+        <FlatPanel
           title={dc("forecast")}
           icon={CalendarRange}
           className="min-w-0 max-w-full xl:col-span-2"
-          bodyClassName="p-3 pt-5 sm:p-5"
+          bodyClassName="px-3 pb-5 pt-3 sm:px-5 sm:pb-6"
         >
           {sellable === 0 ? (
-            <EmptyState
+            <FlatEmpty
               icon={BedDouble}
               title={dc("noRoomsYet")}
               action={
@@ -299,12 +403,13 @@ function AdminOverview() {
                     domain={[0, Math.max(1, sellable)]}
                   />
                   <Tooltip
-                    cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                    cursor={{ fill: "var(--muted)", opacity: 0.35 }}
                     labelFormatter={(d) => formatDate(String(d), lang)}
                     contentStyle={{
                       background: "var(--popover)",
                       border: "1px solid var(--border)",
-                      borderRadius: 10,
+                      borderRadius: 8,
+                      boxShadow: "none",
                       color: "var(--foreground)",
                       fontSize: 12,
                     }}
@@ -313,8 +418,8 @@ function AdminOverview() {
                       name === "booked" ? dc("bookedRooms") : dc("freeRooms"),
                     ]}
                   />
-                  <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 4, 4]} />
-                  <Bar dataKey="free" stackId="a" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 3, 3]} />
+                  <Bar dataKey="free" stackId="a" fill="var(--muted)" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
               <table className="sr-only">
@@ -339,20 +444,20 @@ function AdminOverview() {
             </div>
           )}
           {sellable > 0 && (
-            <div className="mt-2 flex gap-5 px-2 text-xs text-muted-foreground">
+            <div className="mt-3 flex gap-5 border-t border-border px-2 pt-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-2">
                 <span className="size-2.5 rounded-sm bg-primary" />
                 {dc("bookedRooms")}
               </span>
               <span className="flex items-center gap-2">
-                <span className="size-2.5 rounded-sm bg-accent" />
+                <span className="size-2.5 rounded-sm border border-border bg-muted" />
                 {dc("freeRooms")}
               </span>
             </div>
           )}
-        </Panel>
+        </FlatPanel>
 
-        <Panel title={dc("needsAttention")} icon={BellRing} bodyClassName="p-2">
+        <FlatPanel title={dc("needsAttention")} icon={BellRing} bodyClassName="px-2 pb-2 pt-2">
           {newMessagesQuery.isError ? (
             <div className="px-3 py-6 text-center">
               <p className="text-sm text-muted-foreground" role="alert">
@@ -361,34 +466,38 @@ function AdminOverview() {
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-3"
+                className="mt-3 shadow-none!"
                 onClick={() => void newMessagesQuery.refetch()}
               >
                 {o("retry")}
               </Button>
             </div>
           ) : attention.length === 0 ? (
-            <EmptyState icon={CheckCircle2} title={dc("allClear")} />
+            <FlatEmpty icon={CheckCircle2} title={dc("allClear")} />
           ) : (
             <ul>
               {attention.map((a) => (
                 <li key={a.to}>
                   <Link
                     to={a.to}
-                    className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary"
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                      <a.icon size={17} />
+                    <a.icon size={17} className="shrink-0 text-copper" aria-hidden />
+                    <span className="min-w-0 flex-1 font-medium">{a.label}</span>
+                    <span className="text-sm font-semibold tabular-nums">
+                      <bdi>{formatNumber(lang, a.count)}</bdi>
                     </span>
-                    <span className="min-w-0 flex-1">{a.label}</span>
-                    <Badge tone="copper">{a.count}</Badge>
-                    <ArrowUpRight size={15} className="text-muted-foreground" />
+                    <ArrowUpRight
+                      size={15}
+                      className="shrink-0 text-muted-foreground rtl:-scale-x-100"
+                      aria-hidden
+                    />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
+        </FlatPanel>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -408,21 +517,22 @@ function AdminOverview() {
         />
       </div>
 
-      <Panel
+      <FlatPanel
         title={dc("recent")}
         icon={Clock}
         bodyClassName="p-0"
+        divided
         action={
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="shadow-none!">
             <Link to="/admin/reservations">
               {dc("all")}
-              <ArrowUpRight />
+              <ArrowUpRight className="rtl:-scale-x-100" />
             </Link>
           </Button>
         }
       >
         {recent.length === 0 ? (
-          <EmptyState icon={CalendarCheck} title={bc("adm.res.empty")} hint={dc("emptyHint")} />
+          <FlatEmpty icon={CalendarCheck} title={bc("adm.res.empty")} hint={dc("emptyHint")} />
         ) : (
           <div className="admin-scroll overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
@@ -441,10 +551,12 @@ function AdminOverview() {
                   <tr key={r.id}>
                     <td>
                       <div className="flex items-center gap-3">
-                        <Initials name={r.guest.name} />
+                        <FlatInitials name={r.guest.name} />
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{r.guest.name}</p>
-                          <p className="font-mono text-xs text-muted-foreground">{r.reference}</p>
+                          <p className="truncate font-semibold">{r.guest.name}</p>
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                            {r.reference}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -462,7 +574,7 @@ function AdminOverview() {
                         {bc(`bk.status.${r.status}`)}
                       </Badge>
                     </td>
-                    <td className="text-end font-medium tabular-nums">
+                    <td className="text-end font-semibold tabular-nums">
                       <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
                     </td>
                   </tr>
@@ -471,47 +583,48 @@ function AdminOverview() {
             </table>
           </div>
         )}
-      </Panel>
+      </FlatPanel>
 
-      <Panel
+      <FlatPanel
         title={dc("finance")}
         icon={Wallet}
         action={
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="shadow-none!">
             <Link to="/admin/payments">
               {dc("ledger")}
-              <ArrowUpRight />
+              <ArrowUpRight className="rtl:-scale-x-100" />
             </Link>
           </Button>
         }
       >
-        <p className="-mt-1 mb-4 text-xs text-muted-foreground">
+        <p className="mb-4 text-xs text-muted-foreground">
           {cc("base")} · {currency}
         </p>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border xl:grid-cols-4">
           {[
             { label: bc("adm.dash.bookedValue"), value: finance.booked },
             { label: dc("net"), value: finance.net },
             { label: dc("balance"), value: finance.outstanding },
             { label: dc("refunds"), value: finance.refunded },
           ].map((s, i) => (
-            <div
-              key={s.label}
-              className={`rounded-xl p-4 ${i === 1 ? "bg-primary/10" : "bg-secondary/50"}`}
-            >
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="mt-2 text-xl font-semibold tabular-nums">
+            <div key={s.label} className={`px-4 py-4 ${i === 1 ? "bg-primary/5" : "bg-card"}`}>
+              <p className={labelCls}>{s.label}</p>
+              <p className="mt-2.5 text-xl font-semibold tracking-tight tabular-nums">
                 <bdi className="tabular-nums">{price(s.value)}</bdi>
               </p>
             </div>
           ))}
         </div>
-      </Panel>
+      </FlatPanel>
 
-      <CurrencyAccounts data={bk} />
+      {/* Shared converter card carries a gradient + heavy shadow; flatten
+          only that surface so the overview stays border-only. */}
+      <div className="[&>section]:rounded-2xl! [&>section]:bg-none! [&>section]:shadow-none! [&>section>div:last-child]:rounded-xl! [&>section>div:last-child]:shadow-none!">
+        <CurrencyAccounts data={bk} />
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title={dc("readiness")} icon={FileText} bodyClassName="p-2">
+        <FlatPanel title={dc("readiness")} icon={FileText} bodyClassName="px-2 pb-2 pt-2">
           {[
             {
               label: t("admin.rooms"),
@@ -534,16 +647,22 @@ function AdminOverview() {
           ].map((s) => {
             const row = (
               <>
-                <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
-                  <s.icon size={17} />
+                <s.icon size={17} className="shrink-0 text-copper" aria-hidden />
+                <span className="font-medium">{s.label}</span>
+                <span className="ms-auto font-semibold tabular-nums">
+                  <bdi>{formatNumber(lang, s.value)}</bdi>
                 </span>
-                <span>{s.label}</span>
-                <span className="ms-auto font-semibold tabular-nums">{s.value}</span>
-                {role.isAdmin && <ArrowUpRight size={15} className="text-muted-foreground" />}
+                {role.isAdmin && (
+                  <ArrowUpRight
+                    size={15}
+                    className="shrink-0 text-muted-foreground rtl:-scale-x-100"
+                    aria-hidden
+                  />
+                )}
               </>
             );
             const cls =
-              "flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary";
+              "flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
             // #56: rooms/gallery are admin-only pages; staff/viewer see
             // the counts without a link into the forbidden page.
             return role.isAdmin ? (
@@ -556,23 +675,23 @@ function AdminOverview() {
               </div>
             );
           })}
-        </Panel>
-        <Panel title={dc("activity")} icon={Activity} bodyClassName="px-5 py-2">
+        </FlatPanel>
+        <FlatPanel title={dc("activity")} icon={Activity} bodyClassName="px-5 pb-3 pt-2 sm:px-6">
           {bk.audit.length === 0 ? (
-            <EmptyState icon={Activity} title={dc("nothingToday")} />
+            <FlatEmpty icon={Activity} title={dc("nothingToday")} />
           ) : (
-            <ol className="relative">
+            <ol className="relative ms-1 border-s border-border">
               {[...bk.audit]
                 .sort((a, b) => b.at.localeCompare(a.at))
                 .slice(0, 6)
                 .map((a) => (
-                  <li
-                    key={a.id}
-                    className="flex gap-3 border-b border-border py-3 text-sm last:border-0"
-                  >
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+                  <li key={a.id} className="relative flex gap-3 py-3 ps-5 text-sm">
+                    <span
+                      className="absolute -start-[4.5px] top-[18px] size-2 shrink-0 rounded-full border border-card bg-copper"
+                      aria-hidden
+                    />
                     <div className="min-w-0">
-                      <p className="truncate">
+                      <p className="truncate font-medium">
                         {a.action.startsWith("status_")
                           ? bc(`bk.status.${a.action.slice(7)}`)
                           : activityLabel(dc, a.action)}
@@ -586,7 +705,7 @@ function AdminOverview() {
                 ))}
             </ol>
           )}
-        </Panel>
+        </FlatPanel>
       </div>
     </div>
   );
@@ -616,7 +735,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
     { label: dc("departuresOnDay"), value: formatNumber(lang, summary.departures) },
   ];
   return (
-    <Panel title={dc("dayAnalytics")} icon={CalendarDays} className="min-w-0 max-w-full">
+    <FlatPanel title={dc("dayAnalytics")} icon={CalendarDays} className="min-w-0 max-w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="max-w-md text-sm text-muted-foreground">{dc("dayAnalyticsHint")}</p>
         <div className="flex flex-wrap items-end gap-2">
@@ -628,12 +747,13 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
               aria-label={dc("pickDay")}
               onChange={(e) => e.target.value && setDay(e.target.value)}
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={inputCls + " rounded-xl text-left tabular-nums shadow-none!"}
             />
           </label>
           <Button
             variant="outline"
             size="icon"
+            className="shadow-none!"
             aria-label={dc("previousDay")}
             title={dc("previousDay")}
             onClick={() => setDay(addCalendarDays(day, -1))}
@@ -643,19 +763,25 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
           <Button
             variant="outline"
             size="icon"
+            className="shadow-none!"
             aria-label={dc("nextDay")}
             title={dc("nextDay")}
             onClick={() => setDay(addCalendarDays(day, 1))}
           >
             <ChevronRight aria-hidden className="rtl:-scale-x-100" />
           </Button>
-          <Button variant="outline" onClick={() => setDay(today)} disabled={day === today}>
+          <Button
+            variant="outline"
+            className="shadow-none!"
+            onClick={() => setDay(today)}
+            disabled={day === today}
+          >
             {dc("goToday")}
           </Button>
         </div>
       </div>
 
-      <p className="mt-4 text-sm font-medium">
+      <p className="mt-5 text-sm font-semibold">
         {formatDateTime(lang, day + "T12:00:00Z", {
           weekday: "long",
           month: "long",
@@ -664,14 +790,15 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
           timeZone: "UTC",
         })}
       </p>
-      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-3 xl:grid-cols-6">
         {tiles.map((tile) => (
-          <div
-            key={tile.label}
-            className={`rounded-xl p-4 ${tile.hero ? "bg-primary/10" : "bg-secondary/50"}`}
-          >
-            <p className="text-xs text-muted-foreground">{tile.label}</p>
-            <p className={`mt-2 font-semibold tabular-nums ${tile.hero ? "text-3xl" : "text-xl"}`}>
+          <div key={tile.label} className={`px-4 py-4 ${tile.hero ? "bg-primary/5" : "bg-card"}`}>
+            <p className={labelCls}>{tile.label}</p>
+            <p
+              className={`mt-2.5 font-semibold tracking-tight tabular-nums ${
+                tile.hero ? "text-3xl" : "text-xl"
+              }`}
+            >
               {tile.value}
             </p>
           </div>
@@ -692,7 +819,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
 
       <div className="mt-6 grid min-w-0 max-w-full gap-6 xl:grid-cols-2">
         <div className="min-w-0 max-w-full">
-          <h3 className="text-sm font-medium">{dc("createdPerDay")}</h3>
+          <h3 className="text-sm font-semibold">{dc("createdPerDay")}</h3>
           <div
             className="mt-2 h-36 w-full min-w-0 max-w-full overflow-hidden sm:h-44"
             role="img"
@@ -720,12 +847,13 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                 />
                 <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                  cursor={{ fill: "var(--muted)", opacity: 0.35 }}
                   labelFormatter={(d) => formatDate(String(d), lang)}
                   contentStyle={{
                     background: "var(--popover)",
                     border: "1px solid var(--border)",
-                    borderRadius: 10,
+                    borderRadius: 8,
+                    boxShadow: "none",
                     color: "var(--foreground)",
                     fontSize: 12,
                   }}
@@ -733,7 +861,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                 />
                 <Bar
                   dataKey="count"
-                  radius={[4, 4, 0, 0]}
+                  radius={[3, 3, 0, 0]}
                   cursor="pointer"
                   onClick={(entry) => {
                     const date = (entry as { date?: string })?.date;
@@ -741,7 +869,11 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   }}
                 >
                   {series.map((d) => (
-                    <Cell key={d.date} fill={d.date === day ? "var(--primary)" : "var(--accent)"} />
+                    <Cell
+                      key={d.date}
+                      fill={d.date === day ? "var(--primary)" : "var(--muted-foreground)"}
+                      fillOpacity={d.date === day ? 1 : 0.35}
+                    />
                   ))}
                 </Bar>
               </BarChart>
@@ -749,20 +881,20 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
           </div>
         </div>
         <div className="min-w-0 max-w-full">
-          <h3 className="text-sm font-medium">
+          <h3 className="text-sm font-semibold">
             {dc("bookingsCreated")} · {formatDate(day, lang)}
           </h3>
           {summary.created.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-secondary/50 px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="mt-2 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
               {dc("noBookingsThatDay")}
             </p>
           ) : (
-            <ul className="mt-2 divide-y divide-border">
+            <ul className="mt-1 divide-y divide-border">
               {summary.created.slice(0, 6).map((r) => (
-                <li key={r.id} className="flex items-center gap-3 py-2.5">
-                  <Initials name={r.guest.name} />
+                <li key={r.id} className="flex items-center gap-3 py-3">
+                  <FlatInitials name={r.guest.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{r.guest.name}</p>
+                    <p className="truncate text-sm font-semibold">{r.guest.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       <span className="font-mono">{r.reference}</span> ·{" "}
                       {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
@@ -771,7 +903,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   <Badge tone={statusTone(r.status)} dot>
                     {bc(`bk.status.${r.status}`)}
                   </Badge>
-                  <span className="text-sm font-medium tabular-nums">
+                  <span className="text-sm font-semibold tabular-nums">
                     <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
                   </span>
                 </li>
@@ -780,7 +912,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
           )}
         </div>
       </div>
-    </Panel>
+    </FlatPanel>
   );
 }
 
@@ -800,16 +932,25 @@ function DayList({
   const bc = useBc();
   const { lang } = useI18n();
   return (
-    <Panel title={title} icon={icon} bodyClassName="p-2" action={<Badge>{list.length}</Badge>}>
+    <FlatPanel
+      title={title}
+      icon={icon}
+      bodyClassName="px-2 pb-2 pt-2"
+      action={
+        <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+          <bdi>{formatNumber(lang, list.length)}</bdi>
+        </span>
+      }
+    >
       {list.length === 0 ? (
         <p className="px-3 py-6 text-center text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul>
           {list.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5">
-              <Initials name={r.guest.name} />
+            <li key={r.id} className="flex items-center gap-3 rounded-xl px-3 py-3">
+              <FlatInitials name={r.guest.name} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.guest.name}</p>
+                <p className="truncate text-sm font-semibold">{r.guest.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {catName(r.categoryId)} × {formatNumber(lang, r.rooms)} ·{" "}
                   {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
@@ -823,6 +964,6 @@ function DayList({
           ))}
         </ul>
       )}
-    </Panel>
+    </FlatPanel>
   );
 }

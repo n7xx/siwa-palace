@@ -28,9 +28,10 @@ describe("rates settings reservations RTL UI", () => {
     expect(ui).toContain("`${o.label}: ${formatNumber(lang, o.count)}`");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(reservations).not.toContain("min-w-[980px]");
-    expect(reservations).toContain("flex flex-col items-center gap-4 border-b border-border");
-    expect(reservations).toContain("relative block w-full max-w-xl");
-    expect(reservations).toContain("flex w-full justify-center");
+    expect(reservations).toContain(
+      "flex flex-col gap-4 border-b border-border px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:justify-between",
+    );
+    expect(reservations).toContain("relative block w-full max-w-md shrink-0");
     expect(reservations).toContain("reservation-row group");
     expect(reservations).toContain('dir="ltr" className="font-mono tabular-nums"');
     expect(reservations).toContain("rtl:rotate-180");

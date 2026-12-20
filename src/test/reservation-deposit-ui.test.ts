@@ -8,7 +8,8 @@ describe("reservation and collect-balance card hierarchy", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(page).toContain('role="list"');
     expect(page).not.toContain("min-w-[980px]");
-    expect(page).toContain("reservation-row group cursor-pointer rounded-2xl");
+    expect(page).toContain("reservation-row group cursor-pointer px-5 py-5");
+    expect(page).toContain("divide-y divide-border");
     expect(page).toContain('bc("adm.res.filterStatus")');
     expect(page).toContain("grid min-w-0 grid-cols-2");
     expect(page).not.toContain("whitespace-nowrap text-base font-bold");

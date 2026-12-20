@@ -29,6 +29,11 @@ import {
   Building2,
   Eye,
   Sparkles,
+  CalendarRange,
+  Clock3,
+  MoveRight,
+  Percent,
+  TriangleAlert,
 } from "lucide-react";
 import { Badge, EmptyState, PageHeader, Panel, StatCard } from "@/components/admin/DashboardUI";
 import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
@@ -37,7 +42,7 @@ import { formatDate } from "@/lib/currency";
 import { ownerLabel } from "@/lib/interface-copy";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
@@ -543,7 +548,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
               }
             />
             {closuresMode && canWrite ? (
-              <Button size="sm" onClick={openNewBlock}>
+              <Button
+                size="sm"
+                className="min-h-11 rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                onClick={openNewBlock}
+              >
                 <CalendarOff />
                 {dc("closeRooms")}
               </Button>
@@ -579,31 +588,81 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
 
       {closuresMode && (
         <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label={dc("roomClosures")}
+              value={formatNumber(lang, sortedBlocks.length)}
+              icon={CalendarOff}
+              tone="neutral"
+            />
+            <StatCard
+              label={dc("activeNow")}
+              value={formatNumber(
+                lang,
+                sortedBlocks.filter((b) => b.start <= today && b.end > today).length,
+              )}
+              icon={Clock3}
+              tone={
+                sortedBlocks.some((b) => b.start <= today && b.end > today) ? "copper" : "neutral"
+              }
+            />
+            <StatCard
+              label={dc("upcoming")}
+              value={formatNumber(lang, sortedBlocks.filter((b) => b.start > today).length)}
+              icon={CalendarRange}
+              tone="neutral"
+            />
+            <StatCard
+              label={dc("closedNow")}
+              value={formatNumber(lang, closedToday)}
+              icon={BedDouble}
+              tone={closedToday ? "copper" : "neutral"}
+            />
+          </div>
+
           <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
             <Panel
               title={dc("roomClosures")}
               icon={CalendarOff}
-              bodyClassName="p-2"
+              bodyClassName="p-4 sm:p-5"
               action={
                 canWrite ? (
-                  <Button size="sm" onClick={openNewBlock}>
+                  <Button
+                    size="sm"
+                    className="min-h-11 rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    onClick={openNewBlock}
+                  >
                     <CalendarOff />
                     {dc("closeRooms")}
                   </Button>
                 ) : undefined
               }
             >
-              <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">
+              <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
                 {dc("roomClosuresHint")}
               </p>
               {sortedBlocks.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {dc("noBlocks")}
-                </p>
+                <EmptyState
+                  icon={DoorOpen}
+                  title={dc("noBlocks")}
+                  hint={dc("roomClosuresHint")}
+                  action={
+                    canWrite ? (
+                      <Button
+                        size="sm"
+                        className="min-h-11 rounded-full px-5 font-extrabold"
+                        onClick={openNewBlock}
+                      >
+                        <CalendarOff />
+                        {dc("closeRooms")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <>
                   {canWrite && (
-                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-secondary/40 px-3 py-2.5">
                       <SelectAllToggle
                         checked={
                           sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length
@@ -621,12 +680,13 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           )
                         }
                       />
-                      <span className="text-sm text-muted-foreground">
+                      <span className="inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-sm font-bold tabular-nums text-foreground">
                         {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
                       </span>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="ms-auto min-h-11 rounded-full border-copper/40 px-4 font-extrabold hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper"
                         disabled={!selectedBlocks.size || busy}
                         onClick={() => setPendingReopenSelected(true)}
                       >
@@ -635,70 +695,138 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       </Button>
                     </div>
                   )}
-                  <ul>
+                  <ul className="mt-5 grid gap-4 xl:grid-cols-2" aria-label={dc("roomClosures")}>
                     {sortedBlocks.map((b) => {
-                      const r = data.rooms.find((x) => x.id === b.roomId);
                       const phase =
                         b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
+                      const affectedRooms = data.rooms.filter((room) =>
+                        closureCoversRoom(b, room),
+                      ).length;
+                      const selected = selectedBlocks.has(b.id);
                       return (
-                        <li
-                          key={b.id}
-                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
-                        >
-                          {canWrite && (
-                            <input
-                              type="checkbox"
-                              className="size-5 shrink-0 accent-current"
-                              aria-label={`${dc("closureReopenSelected")}: ${closureLabel(b)}`}
-                              checked={selectedBlocks.has(b.id)}
-                              onChange={(e) =>
-                                setSelectedBlocks((prev) => {
-                                  const next = new Set(prev);
-                                  if (e.target.checked) next.add(b.id);
-                                  else next.delete(b.id);
-                                  return next;
-                                })
-                              }
+                        <li key={b.id} className="min-w-0">
+                          <article
+                            data-closure-card={phase}
+                            className={`flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition-colors ${selected ? "border-copper ring-1 ring-copper" : phase === "ended" ? "border-border opacity-80" : "border-border hover:border-copper/50"}`}
+                          >
+                            <div
+                              aria-hidden
+                              className={`h-1.5 ${phase === "activeNow" ? "bg-copper" : phase === "upcoming" ? "bg-primary" : "bg-muted-foreground/40"}`}
                             />
-                          )}
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                            <CalendarOff size={16} />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium">
-                              {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} ·{" "}
-                              {dc("reopenDate")} {fmt(b.end)}
-                            </p>
-                            {b.reason && (
-                              <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
-                            )}
-                          </div>
-                          <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>
-                            {dc(phase)}
-                          </Badge>
-                          {canWrite && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                                disabled={busy}
-                                onClick={() => setEditBlock({ ...b })}
-                              >
-                                <Pencil size={16} />
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                                disabled={busy}
-                                onClick={() => setPendingDeleteBlock(b)}
-                              >
-                                <DoorOpen size={16} />
-                                {dc("openBlockDays")}
-                              </Button>
-                            </>
-                          )}
+                            <div className="flex flex-1 flex-col p-5">
+                              <div className="flex items-start gap-3">
+                                {canWrite && (
+                                  <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl border border-border bg-secondary/40 transition-colors hover:border-copper/60">
+                                    <input
+                                      type="checkbox"
+                                      className="size-5 accent-current"
+                                      aria-label={`${dc("closureReopenSelected")}: ${closureLabel(b)}`}
+                                      checked={selected}
+                                      onChange={(e) =>
+                                        setSelectedBlocks((prev) => {
+                                          const next = new Set(prev);
+                                          if (e.target.checked) next.add(b.id);
+                                          else next.delete(b.id);
+                                          return next;
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                )}
+                                <span
+                                  className={`grid size-11 shrink-0 place-items-center rounded-2xl border ${phase === "activeNow" ? "border-copper/40 bg-copper/15 text-copper" : "border-border bg-secondary/50 text-muted-foreground"}`}
+                                >
+                                  {phase === "ended" ? (
+                                    <CircleCheck size={20} aria-hidden />
+                                  ) : phase === "upcoming" ? (
+                                    <CalendarRange size={20} aria-hidden />
+                                  ) : (
+                                    <CalendarOff size={20} aria-hidden />
+                                  )}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.18em] text-copper">
+                                    {dc("closureScope")}
+                                  </p>
+                                  <h3 className="mt-0.5 break-words text-lg font-extrabold leading-snug text-foreground">
+                                    <bdi>{closureLabel(b)}</bdi>
+                                  </h3>
+                                </div>
+                                <Badge tone={phase === "activeNow" ? "copper" : "neutral"} dot>
+                                  {dc(phase)}
+                                </Badge>
+                              </div>
+
+                              <dl className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
+                                <div className="rounded-2xl border border-border bg-secondary/40 px-3.5 py-3">
+                                  <dt className="text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                                    {dc("closedFrom")}
+                                  </dt>
+                                  <dd className="mt-1 break-words text-base font-extrabold tabular-nums text-foreground">
+                                    <bdi>{fmt(b.start)}</bdi>
+                                  </dd>
+                                </div>
+                                <span aria-hidden className="grid place-items-center text-copper">
+                                  <MoveRight size={18} className="rtl:rotate-180" />
+                                </span>
+                                <div className="rounded-2xl border border-border bg-secondary/40 px-3.5 py-3">
+                                  <dt className="text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                                    {dc("reopenDate")}
+                                  </dt>
+                                  <dd className="mt-1 break-words text-base font-extrabold tabular-nums text-foreground">
+                                    <bdi>{fmt(b.end)}</bdi>
+                                  </dd>
+                                </div>
+                              </dl>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-extrabold text-foreground">
+                                  <BedDouble size={14} className="text-copper" aria-hidden />
+                                  <bdi>
+                                    {dashboardCount(lang, affectedRooms, "units")} ·{" "}
+                                    {bc("adm.inv.rooms")}
+                                  </bdi>
+                                </span>
+                                {b.reason && (
+                                  <span className="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-muted-foreground">
+                                    <Wrench
+                                      size={14}
+                                      className="shrink-0 text-copper"
+                                      aria-hidden
+                                    />
+                                    <span className="break-words">{b.reason}</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              {canWrite && (
+                                <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                    aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                                    disabled={busy}
+                                    onClick={() => setEditBlock({ ...b })}
+                                  >
+                                    <Pencil size={16} aria-hidden />
+                                    {dc("editBlock")}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 flex-1 rounded-full border-emerald-600/40 bg-emerald-500/10 px-4 font-extrabold text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 focus-visible:ring-2 focus-visible:ring-emerald-600 dark:text-emerald-200 dark:hover:text-emerald-100"
+                                    aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                                    disabled={busy}
+                                    onClick={() => setPendingDeleteBlock(b)}
+                                  >
+                                    <DoorOpen size={16} aria-hidden />
+                                    {dc("openBlockDays")}
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          </article>
                         </li>
                       );
                     })}
@@ -727,7 +855,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 canWrite && missingCategory ? (
                   <Button
                     size="sm"
-                    className="min-h-11 rounded-full px-5 font-extrabold shadow-[0_14px_34px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    className="min-h-11 rounded-full px-5 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     onClick={() =>
                       setEditCat({
                         id: makeId("cat"),
@@ -749,15 +877,15 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 ) : undefined
               }
             >
-              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/25 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5 shadow-sm">
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.7)]">
+              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/25 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground">
                   <Sparkles size={20} aria-hidden />
                 </span>
                 <p className="min-w-0 flex-1 text-sm font-semibold leading-6 text-foreground/90">
                   {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
                 </p>
                 {archivedCategoryCount > 0 && (
-                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-xs font-extrabold text-foreground shadow-sm">
+                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-xs font-extrabold text-foreground">
                     <Archive size={14} className="text-copper" aria-hidden />
                     <bdi>{formatNumber(lang, archivedCategoryCount)}</bdi>
                   </span>
@@ -775,7 +903,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     <li key={c.id} className="min-w-0">
                       <article
                         data-room-category-card={kind ?? c.id}
-                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-gradient-to-b from-card via-card to-background/70 shadow-[0_18px_50px_-28px_rgba(0,0,0,0.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
+                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-gradient-to-b from-card via-card to-background/70 transition duration-300 hover:-translate-y-1 hover: ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
                       >
                         <div
                           aria-hidden
@@ -783,7 +911,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                         />
                         <div className="flex flex-1 flex-col p-5">
                           <div className="flex items-start justify-between gap-3">
-                            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper shadow-inner">
+                            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper">
                               <CategoryIcon size={27} strokeWidth={1.7} aria-hidden />
                             </span>
                             <div className="flex min-w-0 flex-wrap justify-end gap-1.5">
@@ -802,7 +930,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           </h3>
 
                           <dl className="mt-5 grid grid-cols-2 gap-2.5">
-                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3">
                               <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
                                 <Users size={13} className="text-copper" aria-hidden />
                                 {bc("adm.inv.maxOcc")}
@@ -811,7 +939,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                 ≤ <bdi>{formatNumber(lang, c.maxOccupancy)}</bdi>
                               </dd>
                             </div>
-                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3">
                               <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
                                 <DoorOpen size={13} className="text-copper" aria-hidden />
                                 {bc("adm.inv.rooms")}
@@ -825,10 +953,40 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                             </div>
                           </dl>
 
+                          {importedText(c.description, lang) && (
+                            <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">
+                              {importedText(c.description, lang)}
+                            </p>
+                          )}
+                          {(c.beds || c.amenities.length > 0) && (
+                            <ul className="mt-4 flex flex-wrap gap-2">
+                              {c.beds && (
+                                <li className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-2.5 text-xs font-bold text-foreground">
+                                  <BedDouble size={13} className="text-copper" aria-hidden />
+                                  <bdi>{c.beds}</bdi>
+                                </li>
+                              )}
+                              {c.amenities.slice(0, 6).map((amenity) => (
+                                <li
+                                  key={amenity}
+                                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-2.5 text-xs font-semibold text-foreground/85"
+                                >
+                                  <Sparkles size={12} className="text-copper" aria-hidden />
+                                  {ui(amenity)}
+                                </li>
+                              ))}
+                              {c.amenities.length > 6 && (
+                                <li className="inline-flex min-h-8 items-center rounded-full border border-copper/40 bg-copper/10 px-2.5 text-xs font-extrabold text-copper">
+                                  +{formatNumber(lang, c.amenities.length - 6)}
+                                </li>
+                              )}
+                            </ul>
+                          )}
+
                           {(c.discountPercent ?? 0) > 0 &&
                             c.discountStartDate &&
                             c.discountEndDate && (
-                              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-copper px-3 py-1.5 text-xs font-extrabold text-copper-foreground shadow-sm">
+                              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-copper px-3 py-1.5 text-xs font-extrabold text-copper-foreground">
                                 <BadgeCheck size={14} aria-hidden />
                                 {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
                                 {fmt(c.discountEndDate)}
@@ -844,7 +1002,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                                 aria-label={`${dc("editCategory")}: ${categoryName}`}
                                 title={`${dc("editCategory")}: ${categoryName}`}
                                 disabled={busy}
@@ -856,7 +1014,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className={`min-h-11 rounded-full border px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
+                                className={`min-h-11 rounded-full border px-4 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
                                 title={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-pressed={c.active}
@@ -891,6 +1049,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 canWrite ? (
                   <Button
                     size="sm"
+                    className="min-h-11 rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     disabled={categories.length === 0}
                     onClick={() =>
                       setEditRoom({
@@ -929,7 +1088,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     </p>
                   </div>
                   {legacyRoomCount > 0 && (
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-sm font-semibold shadow-sm transition hover:border-copper/50">
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-sm font-semibold transition hover:border-copper/50">
                       <Archive size={16} className="text-copper" />
                       <input
                         type="checkbox"
@@ -941,49 +1100,59 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     </label>
                   )}
                 </div>
-                <div className="grid gap-3 rounded-3xl border border-border/80 bg-background/50 p-3 shadow-sm backdrop-blur sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_12rem_12rem_12rem]">
-                  <label className="relative block sm:col-span-2 xl:col-span-1">
-                    <span className="sr-only">{dc("roomSearchPlaceholder")}</span>
-                    <Search
-                      size={18}
-                      className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <input
-                      value={roomQuery}
-                      onChange={(e) => setRoomQuery(e.target.value)}
-                      placeholder={dc("roomSearchPlaceholder")}
-                      className="min-h-12 w-full rounded-2xl border border-border bg-card ps-11 pe-4 text-sm font-medium outline-none transition placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15"
-                    />
-                  </label>
-                  <label className="relative block">
-                    <span className="sr-only">{bc("adm.inv.category")}</span>
-                    <SlidersHorizontal
-                      size={16}
-                      className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <select
-                      value={roomCategoryFilter}
-                      onChange={(e) => setRoomCategoryFilter(e.target.value)}
-                      className="min-h-12 w-full appearance-none rounded-2xl border border-border bg-card ps-9 pe-3 text-sm font-semibold outline-none focus:border-copper/60 focus:ring-4 focus:ring-copper/15"
-                    >
-                      <option value="all">{dc("roomAllCategories")}</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {importedText(c.name, lang) || dc("unnamedRoom")}
-                        </option>
-                      ))}
-                      {showLegacyRooms &&
-                        data.categories
-                          .filter((c) => !canonicalCategoryIds.has(c.id))
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {importedText(c.name, lang) || dc("unnamedRoom")}
-                            </option>
-                          ))}
-                    </select>
+                <div className="grid gap-3 rounded-3xl border border-border bg-secondary/30 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_12rem_12rem_12rem]">
+                  <label className="block sm:col-span-2 xl:col-span-1">
+                    <span className="mb-1.5 block text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                      {dc("roomSearchPlaceholder")}
+                    </span>
+                    <span className="relative block">
+                      <Search
+                        size={18}
+                        className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <input
+                        value={roomQuery}
+                        onChange={(e) => setRoomQuery(e.target.value)}
+                        placeholder={dc("roomSearchPlaceholder")}
+                        className="min-h-12 w-full rounded-2xl border border-border bg-card ps-11 pe-4 text-sm font-semibold outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15"
+                      />
+                    </span>
                   </label>
                   <label className="block">
-                    <span className="sr-only">{bc("adm.pay.status")}</span>
+                    <span className="mb-1.5 block text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                      {bc("adm.inv.category")}
+                    </span>
+                    <span className="relative block">
+                      <SlidersHorizontal
+                        size={16}
+                        className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <select
+                        value={roomCategoryFilter}
+                        onChange={(e) => setRoomCategoryFilter(e.target.value)}
+                        className="min-h-12 w-full appearance-none rounded-2xl border border-border bg-card ps-9 pe-3 text-sm font-semibold outline-none focus:border-copper/60 focus:ring-4 focus:ring-copper/15"
+                      >
+                        <option value="all">{dc("roomAllCategories")}</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {importedText(c.name, lang) || dc("unnamedRoom")}
+                          </option>
+                        ))}
+                        {showLegacyRooms &&
+                          data.categories
+                            .filter((c) => !canonicalCategoryIds.has(c.id))
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {importedText(c.name, lang) || dc("unnamedRoom")}
+                              </option>
+                            ))}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                      {bc("adm.pay.status")}
+                    </span>
                     <select
                       value={roomStatusFilter}
                       onChange={(e) => setRoomStatusFilter(e.target.value)}
@@ -998,7 +1167,9 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     </select>
                   </label>
                   <label className="block">
-                    <span className="sr-only">{dc("roomSort")}</span>
+                    <span className="mb-1.5 block text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                      {dc("roomSort")}
+                    </span>
                     <select
                       value={roomSort}
                       onChange={(e) => setRoomSort(e.target.value as typeof roomSort)}
@@ -1042,7 +1213,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li key={r.id}>
                           <article
-                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card shadow-[0_18px_50px_-28px_rgba(0,0,0,0.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
+                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 hover:-translate-y-1 hover: ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
                           >
                             <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-copper/25 via-secondary to-background">
                               {(r.photos?.length ?? 0) > 0 ? (
@@ -1100,7 +1271,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                   {meta.map(({ icon: Icon, text }) => (
                                     <li
                                       key={text}
-                                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 py-1 text-xs font-semibold text-foreground/85"
+                                      className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-2.5 text-xs font-bold text-foreground"
                                     >
                                       <Icon size={13} className="text-copper" />
                                       {text}
@@ -1108,8 +1279,31 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                   ))}
                                 </ul>
                               )}
-                              {r.notes && (
+                              {r.description && importedText(r.description, lang) && (
                                 <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                                  {importedText(r.description, lang)}
+                                </p>
+                              )}
+                              {(r.amenities?.length ?? 0) > 0 && (
+                                <ul className="mt-3 flex flex-wrap gap-1.5">
+                                  {(r.amenities ?? []).slice(0, 5).map((amenity) => (
+                                    <li
+                                      key={amenity}
+                                      className="inline-flex min-h-7 items-center gap-1 rounded-full border border-border bg-secondary/40 px-2 text-[0.7rem] font-semibold text-foreground/85"
+                                    >
+                                      <Sparkles size={11} className="text-copper" aria-hidden />
+                                      {ui(amenity)}
+                                    </li>
+                                  ))}
+                                  {(r.amenities?.length ?? 0) > 5 && (
+                                    <li className="inline-flex min-h-7 items-center rounded-full border border-copper/40 bg-copper/10 px-2 text-[0.7rem] font-extrabold text-copper">
+                                      +{formatNumber(lang, (r.amenities?.length ?? 0) - 5)}
+                                    </li>
+                                  )}
+                                </ul>
+                              )}
+                              {r.notes && (
+                                <p className="mt-3 line-clamp-2 border-s-2 border-copper/50 ps-3 text-sm leading-6 text-muted-foreground">
                                   {r.notes}
                                 </p>
                               )}
@@ -1118,7 +1312,8 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="min-h-11 flex-1 rounded-full font-bold"
+                                    className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                    aria-label={`${dc("editRoom")}: ${r.label}`}
                                     onClick={() => setEditRoom(r)}
                                   >
                                     <Pencil size={16} />
@@ -1126,8 +1321,8 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                   </Button>
                                   <Button
                                     variant="ghost"
-                                    size="icon"
-                                    className="size-11 rounded-full border border-border"
+                                    size="sm"
+                                    className={`min-h-11 rounded-full border px-4 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${r.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
                                     title={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
                                     aria-label={`${dc(r.active ? "deactivate" : "activate")}: ${r.label}`}
                                     aria-pressed={r.active}
@@ -1135,15 +1330,16 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                     onClick={() => void saveRoom({ ...r, active: !r.active })}
                                   >
                                     {r.active ? (
-                                      <CircleCheck size={18} className="text-primary" />
+                                      <CircleCheck size={16} aria-hidden />
                                     ) : (
-                                      <Circle size={18} />
+                                      <Circle size={16} aria-hidden />
                                     )}
+                                    {dc(r.active ? "deactivate" : "activate")}
                                   </Button>
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="min-h-11 rounded-full px-3 font-bold text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    className="min-h-11 rounded-full border border-destructive/35 bg-card px-4 font-extrabold text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-destructive"
                                     title={`${dc("deleteRoom")}: ${r.label}`}
                                     aria-label={`${dc("deleteRoom")}: ${r.label}`}
                                     disabled={busy}
@@ -1218,20 +1414,31 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
           title={`${dc("deleteCategory")}: ${importedText(blockedDeleteCategory.name, lang) || dc("unnamedRoom")}`}
           onClose={() => setBlockedDeleteCategory(null)}
         >
-          <div className="space-y-4">
-            <p className="text-sm">{dc("categoryDeleteBlocked")}</p>
-            <ul className="list-disc space-y-1 ps-5 text-sm font-medium">
+          <div className="space-y-5">
+            <div className="flex items-start gap-3 rounded-3xl border border-destructive/40 bg-destructive/10 p-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-destructive/40 bg-card text-destructive">
+                <TriangleAlert size={20} aria-hidden />
+              </span>
+              <p className="text-sm font-semibold leading-6 text-foreground">
+                {dc("categoryDeleteBlocked")}
+              </p>
+            </div>
+            <ul className="flex flex-wrap gap-2">
               {data.rooms
                 .filter((room) => room.categoryId === blockedDeleteCategory.id)
                 .map((room) => (
-                  <li key={room.id}>
+                  <li
+                    key={room.id}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3.5 text-sm font-extrabold text-foreground"
+                  >
+                    <BedDouble size={15} className="text-copper" aria-hidden />
                     <bdi>{room.label || dc("unnamedRoom")}</bdi>
                   </li>
                 ))}
             </ul>
             <a
               href="#physical-rooms"
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-extrabold text-primary-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2"
               onClick={() => setBlockedDeleteCategory(null)}
             >
               {dc("goToPhysicalRooms")}
@@ -1250,6 +1457,56 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
         />
       )}
       <Toast message={msg} />
+    </div>
+  );
+}
+
+function FormSection({
+  icon: Icon,
+  title,
+  hint,
+  children,
+}: {
+  icon: typeof Layers;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-3xl border border-border bg-secondary/30 p-4 sm:p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-copper/30 bg-card text-copper">
+          <Icon size={18} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-base font-extrabold leading-snug text-foreground">{title}</h3>
+          {hint && <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{hint}</p>}
+        </div>
+      </div>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
+function PremiumSaveBar({
+  disabled,
+  label,
+  onClick,
+}: {
+  disabled: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 -mb-1 flex flex-wrap items-center justify-end gap-3 rounded-3xl border border-border bg-card p-3">
+      <Button
+        variant="ghost"
+        className={`${btnPrimary} min-w-44`}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {label}
+      </Button>
     </div>
   );
 }
@@ -1329,38 +1586,72 @@ function CategoryModal({
   };
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="rounded-xl border border-border bg-card/40 px-3 py-2">
-          <p className="font-semibold">{importedText(c.name, lang) || c.name.en}</p>
-          <p className="text-xs text-muted-foreground">
-            {dc("fixedCategoriesHint")} · ≤ {c.maxOccupancy}
-          </p>
-        </div>
-        <LocalizedField
-          maxLength={300}
-          label="Description"
-          value={c.description}
-          error={descriptionError.message}
-          errorLang={descriptionError.lang as never}
-          onChange={(v) => setC({ ...c, description: v })}
-          multiline
-        />
-        <label className="text-sm">
-          {bc("adm.inv.beds")}
-          <input
-            autoComplete="off"
-            maxLength={200}
-            className={inputCls}
-            value={c.beds}
-            aria-invalid={errors["beds"] ? true : undefined}
-            aria-describedby={errors["beds"] ? "category-beds-error" : undefined}
-            onChange={(e) => setC({ ...c, beds: e.target.value })}
+      <div className="space-y-5">
+        <div className="overflow-hidden rounded-3xl border border-copper/30 bg-secondary/40">
+          <div
+            aria-hidden
+            className="h-1.5 bg-gradient-to-r from-copper via-amber-400 to-primary"
           />
-          <FieldError id="category-beds-error" message={errors["beds"]} />
-        </label>
-        <div className="rounded-xl border border-border bg-card/40 p-3">
+          <div className="flex flex-wrap items-center gap-4 p-5">
+            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/30 bg-card text-copper">
+              {canonicalRoomKind(c) === "single" ? (
+                <UserRound size={27} strokeWidth={1.7} aria-hidden />
+              ) : canonicalRoomKind(c) === "triple" ? (
+                <UsersRound size={27} strokeWidth={1.7} aria-hidden />
+              ) : (
+                <Users size={27} strokeWidth={1.7} aria-hidden />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.18em] text-copper">
+                <bdi>{canonicalRoomKind(c) ?? bc("adm.inv.category")}</bdi>
+              </p>
+              <p className="mt-0.5 break-words text-2xl font-extrabold leading-tight text-foreground">
+                <bdi>{importedText(c.name, lang) || c.name.en}</bdi>
+              </p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                {dc("fixedCategoriesHint")}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <Badge tone={c.active ? "success" : "neutral"} dot>
+                {c.active ? bc("adm.inv.active") : dc("galleryCategoryInactive")}
+              </Badge>
+              {c.isTest && <Badge tone="copper">{dc("testDataBadge")}</Badge>}
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-extrabold tabular-nums text-foreground">
+                <Users size={14} className="text-copper" aria-hidden />≤{" "}
+                {formatNumber(lang, c.maxOccupancy)}
+              </span>
+            </div>
+          </div>
+        </div>
+        <FormSection icon={Layers} title={bc("adm.inv.category")}>
+          <LocalizedField
+            maxLength={300}
+            label="Description"
+            value={c.description}
+            error={descriptionError.message}
+            errorLang={descriptionError.lang as never}
+            onChange={(v) => setC({ ...c, description: v })}
+            multiline
+          />
+          <label className="block text-sm font-bold text-foreground">
+            {bc("adm.inv.beds")}
+            <input
+              autoComplete="off"
+              maxLength={200}
+              className={inputCls + " mt-1.5"}
+              value={c.beds}
+              aria-invalid={errors["beds"] ? true : undefined}
+              aria-describedby={errors["beds"] ? "category-beds-error" : undefined}
+              onChange={(e) => setC({ ...c, beds: e.target.value })}
+            />
+            <FieldError id="category-beds-error" message={errors["beds"]} />
+          </label>
+        </FormSection>
+        <FormSection icon={Percent} title={dc("discountPercent")} hint={dc("discountHint")}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("discountPercent")}
               <input
                 type="number"
@@ -1369,39 +1660,38 @@ function CategoryModal({
                 step="0.01"
                 inputMode="decimal"
                 dir="ltr"
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 value={c.discountPercent ?? 0}
                 aria-invalid={errors["discountPercent"] ? true : undefined}
                 aria-describedby={errors["discountPercent"] ? "category-discount-error" : undefined}
                 onChange={(e) => setC({ ...c, discountPercent: Number(e.target.value) })}
               />
             </label>
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("discountStart")}
               <input
                 type="date"
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 value={c.discountStartDate ?? ""}
                 onChange={(e) => setC({ ...c, discountStartDate: e.target.value || null })}
               />
             </label>
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("discountEnd")}
               <input
                 type="date"
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 value={c.discountEndDate ?? ""}
                 onChange={(e) => setC({ ...c, discountEndDate: e.target.value || null })}
               />
             </label>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">{dc("discountHint")}</p>
           <FieldError id="category-discount-error" message={errors["discountPercent"]} />
-        </div>
-        <label className="block text-sm">
+        </FormSection>
+        <label className="block text-sm font-bold text-foreground">
           {bc("adm.inv.amenities")}
           <input
-            className={inputCls}
+            className={inputCls + " mt-1.5"}
             maxLength={1000}
             value={c.amenities.map(ui).join(", ")}
             aria-invalid={errors["amenities"] ? true : undefined}
@@ -1418,10 +1708,12 @@ function CategoryModal({
           />
           <FieldError id="category-amenities-error" message={errors["amenities"]} />
         </label>
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+        <label
+          className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-3xl border px-4 py-3.5 text-sm font-bold transition-colors ${c.isTest ? "border-copper bg-copper/10" : "border-border bg-secondary/30 hover:border-copper/50"}`}
+        >
           <input
             type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
+            className="mt-0.5 size-5 shrink-0 accent-current"
             checked={c.isTest ?? false}
             onChange={(e) => setC({ ...c, isTest: e.target.checked })}
           />
@@ -1432,14 +1724,11 @@ function CategoryModal({
             </span>
           </span>
         </label>
-        <Button
-          variant="ghost"
-          className={btnPrimary}
+        <PremiumSaveBar
           disabled={saving || !dirty}
+          label={o("save")}
           onClick={() => void submit()}
-        >
-          {o("save")}
-        </Button>
+        />
       </div>
     </Modal>
   );
@@ -1591,48 +1880,111 @@ function RoomModal({
   };
   return (
     <Modal title={bc("adm.inv.addRoom")} onClose={onClose}>
-      <div className="space-y-4">
-        <label className="block text-sm">
-          {bc("adm.inv.label")}
-          <input
-            id="inventory-room-label"
-            autoComplete="off"
-            maxLength={120}
-            className={inputCls}
-            value={r.label}
-            aria-invalid={errors["label"] ? true : undefined}
-            aria-describedby={errors["label"] ? "inventory-room-label-error" : undefined}
-            onChange={(e) => {
-              setR({ ...r, label: e.target.value });
-              setErrors((prev) => ({ ...prev, label: "" }));
-            }}
+      <div className="space-y-5">
+        <div className="overflow-hidden rounded-3xl border border-border bg-secondary/40">
+          <div
+            aria-hidden
+            className="h-1.5 bg-gradient-to-r from-copper via-amber-400 to-primary"
           />
-          <FieldError id="inventory-room-label-error" message={errors["label"]} />
-        </label>
-        <label className="block text-sm">
-          {bc("adm.inv.category")}
-          <select
-            className={inputCls}
-            value={r.categoryId}
-            aria-invalid={errors["categoryId"] ? true : undefined}
-            aria-describedby={errors["categoryId"] ? "inventory-room-category-error" : undefined}
-            onChange={(e) => setR({ ...r, categoryId: e.target.value })}
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {importedText(c.name, lang) || dc("unnamedRoom")}
-              </option>
-            ))}
-          </select>
-          <FieldError id="inventory-room-category-error" message={errors["categoryId"]} />
-        </label>
+          <div className="flex flex-wrap items-center gap-4 p-5">
+            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[1.15rem] border border-copper/30 bg-card text-copper">
+              {(r.photos?.length ?? 0) > 0 ? (
+                <GalleryMediaPreview
+                  url={r.photos![0]!}
+                  type="image"
+                  alt={r.photoAlts?.[0] ?? ""}
+                  className="h-full w-full object-cover"
+                  placeholderClassName="h-full w-full"
+                />
+              ) : (
+                <BedDouble size={27} strokeWidth={1.7} aria-hidden />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.18em] text-copper">
+                {bc("adm.inv.label")}
+              </p>
+              <p className="mt-0.5 break-words text-2xl font-extrabold leading-tight text-foreground">
+                <bdi>{r.label || dc("unnamedRoom")}</bdi>
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {importedText(
+                  categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" },
+                  lang,
+                ) || dc("unnamedRoom")}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <Badge
+                tone={
+                  !r.active
+                    ? "neutral"
+                    : (r.status ?? "in_service") === "in_service"
+                      ? "primary"
+                      : "danger"
+                }
+                dot
+              >
+                {r.active ? o(`rs_${r.status ?? "in_service"}`) : dc("galleryCategoryInactive")}
+              </Badge>
+              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-extrabold tabular-nums text-foreground">
+                <Camera size={14} className="text-copper" aria-hidden />
+                {formatNumber(lang, r.photos?.length ?? 0)}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-bold text-foreground">
+            {bc("adm.inv.label")}
+            <input
+              id="inventory-room-label"
+              autoComplete="off"
+              maxLength={120}
+              className={inputCls + " mt-1.5"}
+              value={r.label}
+              aria-invalid={errors["label"] ? true : undefined}
+              aria-describedby={errors["label"] ? "inventory-room-label-error" : undefined}
+              onChange={(e) => {
+                setR({ ...r, label: e.target.value });
+                setErrors((prev) => ({ ...prev, label: "" }));
+              }}
+            />
+            <FieldError id="inventory-room-label-error" message={errors["label"]} />
+          </label>
+          <label className="block text-sm font-bold text-foreground">
+            {bc("adm.inv.category")}
+            <select
+              className={inputCls + " mt-1.5"}
+              value={r.categoryId}
+              aria-invalid={errors["categoryId"] ? true : undefined}
+              aria-describedby={errors["categoryId"] ? "inventory-room-category-error" : undefined}
+              onChange={(e) => setR({ ...r, categoryId: e.target.value })}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {importedText(c.name, lang) || dc("unnamedRoom")}
+                </option>
+              ))}
+            </select>
+            <FieldError id="inventory-room-category-error" message={errors["categoryId"]} />
+          </label>
+        </div>
 
-        <fieldset className="space-y-3 rounded-xl border border-border bg-card/40 p-3">
-          <legend className="px-1 text-sm font-medium">{dc("physicalRoomDetails")}</legend>
+        <fieldset className="space-y-4 rounded-3xl border border-border bg-secondary/30 p-4 sm:p-5">
+          <legend className="rounded-full border border-copper/30 bg-card px-3 py-1 text-sm font-extrabold text-foreground">
+            {dc("physicalRoomDetails")}
+          </legend>
           <div className="space-y-2">
-            <p className="text-sm font-medium">{dc("roomPhotos")}</p>
+            <p className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+              <Camera size={16} className="text-copper" aria-hidden />
+              {dc("roomPhotos")}
+              <span className="inline-flex min-h-7 items-center rounded-full border border-border bg-card px-2 text-xs font-extrabold tabular-nums">
+                {formatNumber(lang, r.photos?.length ?? 0)}
+              </span>
+            </p>
             <label
-              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${draggingFiles ? "border-primary bg-primary/10" : "border-border bg-background/40 hover:border-primary/60"}`}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-3xl border-2 border-dashed px-4 py-8 text-center transition-colors ${draggingFiles ? "border-copper bg-copper/10" : "border-copper/40 bg-card hover:border-copper hover:bg-copper/5"}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDraggingFiles(true);
@@ -1644,9 +1996,13 @@ function RoomModal({
                 void uploadPhotos(e.dataTransfer.files);
               }}
             >
-              <ImagePlus className="size-8 text-primary" aria-hidden />
-              <span className="text-sm font-medium">{dc("dropRoomPhotos")}</span>
-              <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+              <span className="grid size-14 place-items-center rounded-[1.15rem] border border-copper/30 bg-secondary/50 text-copper">
+                <ImagePlus className="size-7" aria-hidden />
+              </span>
+              <span className="text-base font-extrabold text-foreground">
+                {dc("dropRoomPhotos")}
+              </span>
+              <span className="inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-sm font-extrabold text-primary-foreground">
                 {dc("chooseRoomPhotos")}
               </span>
               <span className="text-xs text-muted-foreground">
@@ -1679,7 +2035,7 @@ function RoomModal({
                       if (dragPhotoIndex !== null) movePhoto(dragPhotoIndex, index);
                       setDragPhotoIndex(null);
                     }}
-                    className={`space-y-2 rounded-xl border border-border bg-background/50 p-2 ${dragPhotoIndex === index ? "opacity-60" : ""}`}
+                    className={`space-y-2.5 rounded-3xl border bg-card p-2.5 transition-colors ${index === 0 ? "border-copper/60" : "border-border"} ${dragPhotoIndex === index ? "opacity-60" : ""}`}
                   >
                     <div className="relative">
                       <GalleryMediaPreview
@@ -1781,7 +2137,7 @@ function RoomModal({
                 {pendingPhotos.map((photo) => (
                   <li
                     key={photo.id}
-                    className="space-y-2 rounded-xl border border-border bg-background/50 p-2"
+                    className="space-y-2.5 rounded-3xl border border-border bg-card p-2.5"
                   >
                     <img
                       src={photo.preview}
@@ -1835,8 +2191,8 @@ function RoomModal({
                 ))}
               </ul>
             )}
-            <details className="rounded-xl border border-border bg-background/30 p-3">
-              <summary className="cursor-pointer text-sm font-medium">
+            <details className="rounded-3xl border border-border bg-card p-4">
+              <summary className="cursor-pointer text-sm font-extrabold text-foreground">
                 {dc("roomPhotoUrls")}
               </summary>
               <textarea
@@ -1866,10 +2222,10 @@ function RoomModal({
             onChange={(v) => setR({ ...r, description: v })}
             multiline
           />
-          <label className="block text-sm">
+          <label className="block text-sm font-bold text-foreground">
             {dc("roomAmenities")}
             <input
-              className={inputCls}
+              className={inputCls + " mt-1.5"}
               maxLength={1000}
               value={(r.amenities ?? []).map(ui).join(", ")}
               onChange={(e) =>
@@ -1884,16 +2240,16 @@ function RoomModal({
             />
           </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("roomBeds")}
               <input
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 maxLength={200}
                 value={r.beds ?? ""}
                 onChange={(e) => setR({ ...r, beds: e.target.value })}
               />
             </label>
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("roomSizeSqm")}
               <input
                 type="number"
@@ -1902,7 +2258,7 @@ function RoomModal({
                 step="0.01"
                 inputMode="decimal"
                 dir="ltr"
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 value={r.sizeSqm ?? ""}
                 aria-invalid={errors["sizeSqm"] ? true : undefined}
                 onChange={(e) =>
@@ -1911,19 +2267,19 @@ function RoomModal({
               />
               <FieldError id="inventory-room-size-error" message={errors["sizeSqm"]} />
             </label>
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("roomFloor")}
               <input
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 maxLength={80}
                 value={r.floorLabel ?? ""}
                 onChange={(e) => setR({ ...r, floorLabel: e.target.value })}
               />
             </label>
-            <label className="text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("roomView")}
               <input
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 maxLength={120}
                 value={r.viewLabel ?? ""}
                 onChange={(e) => setR({ ...r, viewLabel: e.target.value })}
@@ -1932,58 +2288,59 @@ function RoomModal({
           </div>
         </fieldset>
 
-        <label className="block text-sm">
-          {o("roomStatus")}
-          <select
-            className={inputCls}
-            value={r.status ?? "in_service"}
-            aria-invalid={errors["status"] ? true : undefined}
-            aria-describedby={errors["status"] ? "inventory-room-status-error" : undefined}
-            onChange={(e) =>
-              setR({ ...r, status: e.target.value as NonNullable<PhysicalRoom["status"]> })
-            }
+        <FormSection icon={Power} title={o("roomStatus")}>
+          <label className="block text-sm font-bold text-foreground">
+            {o("roomStatus")}
+            <select
+              className={inputCls + " mt-1.5"}
+              value={r.status ?? "in_service"}
+              aria-invalid={errors["status"] ? true : undefined}
+              aria-describedby={errors["status"] ? "inventory-room-status-error" : undefined}
+              onChange={(e) =>
+                setR({ ...r, status: e.target.value as NonNullable<PhysicalRoom["status"]> })
+              }
+            >
+              {(["in_service", "maintenance", "out_of_service"] as const).map((v) => (
+                <option key={v} value={v}>
+                  {o(`rs_${v}`)}
+                </option>
+              ))}
+            </select>
+            <FieldError id="inventory-room-status-error" message={errors["status"]} />
+            {(r.status ?? "in_service") !== "in_service" && (
+              <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>
+            )}
+          </label>
+          <label
+            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-3xl border px-4 py-3 text-sm font-bold transition-colors ${r.active ? "border-emerald-600/40 bg-emerald-500/10" : "border-border bg-card hover:border-copper/50"}`}
           >
-            {(["in_service", "maintenance", "out_of_service"] as const).map((v) => (
-              <option key={v} value={v}>
-                {o(`rs_${v}`)}
-              </option>
-            ))}
-          </select>
-          <FieldError id="inventory-room-status-error" message={errors["status"]} />
-          {(r.status ?? "in_service") !== "in_service" && (
-            <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>
-          )}
-        </label>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={r.active}
-            onChange={(e) => setR({ ...r, active: e.target.checked })}
-          />
-          {bc("adm.inv.active")}
-        </label>
-        <label className="block text-sm">
-          {dc("roomInternalNotes")}
-          <textarea
-            className={inputCls}
-            rows={2}
-            maxLength={500}
-            value={r.notes ?? ""}
-            aria-invalid={errors["notes"] ? true : undefined}
-            aria-describedby={errors["notes"] ? "inventory-room-notes-error" : undefined}
-            onChange={(e) => setR({ ...r, notes: e.target.value })}
-          />
-          <FieldError id="inventory-room-notes-error" message={errors["notes"]} />
-        </label>
-        <Button
-          variant="ghost"
-          className={btnPrimary}
+            <input
+              type="checkbox"
+              className="size-5 shrink-0 accent-current"
+              checked={r.active}
+              onChange={(e) => setR({ ...r, active: e.target.checked })}
+            />
+            {bc("adm.inv.active")}
+          </label>
+          <label className="block text-sm font-bold text-foreground">
+            {dc("roomInternalNotes")}
+            <textarea
+              className={inputCls + " mt-1.5"}
+              rows={2}
+              maxLength={500}
+              value={r.notes ?? ""}
+              aria-invalid={errors["notes"] ? true : undefined}
+              aria-describedby={errors["notes"] ? "inventory-room-notes-error" : undefined}
+              onChange={(e) => setR({ ...r, notes: e.target.value })}
+            />
+            <FieldError id="inventory-room-notes-error" message={errors["notes"]} />
+          </label>
+        </FormSection>
+        <PremiumSaveBar
           disabled={saving || uploading || !dirty}
+          label={o("save")}
           onClick={() => void submit()}
-        >
-          {o("save")}
-        </Button>
+        />
       </div>
     </Modal>
   );
@@ -2140,7 +2497,7 @@ function BlockModal({
   ) => (
     <label
       key={id}
-      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
+      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-sm transition-colors ${checked ? "border-copper bg-copper/10 font-extrabold text-foreground" : "border-border bg-card font-semibold text-foreground/85 hover:border-copper/50"}`}
     >
       <input
         type="checkbox"
@@ -2149,6 +2506,7 @@ function BlockModal({
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="min-w-0 flex-1 break-words">{label}</span>
+      {checked && <CircleCheck size={17} className="shrink-0 text-copper" aria-hidden />}
     </label>
   );
   const categories = canonicalRoomCategories(data.categories);
@@ -2170,10 +2528,42 @@ function BlockModal({
   };
   return (
     <Modal title={isNew ? dc("closeRooms") : dc("editBlock")} onClose={onClose}>
-      <div className="space-y-4">
+      <div className="space-y-5">
+        <div className="overflow-hidden rounded-3xl border border-copper/30 bg-secondary/40">
+          <div
+            aria-hidden
+            className="h-1.5 bg-gradient-to-r from-copper via-amber-400 to-primary"
+          />
+          <div className="flex flex-wrap items-center gap-4 p-5">
+            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/30 bg-card text-copper">
+              <CalendarOff size={27} strokeWidth={1.7} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.18em] text-copper">
+                {dc("closureScope")}
+              </p>
+              <p className="mt-0.5 break-words text-xl font-extrabold leading-tight text-foreground">
+                {isNew
+                  ? `${formatNumber(lang, targets.length)} ${dc("closureSelectedCount")}`
+                  : dc("editBlock")}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
+                {b.start && b.end
+                  ? ` · ${formatDate(b.start, lang)} → ${formatDate(b.end, lang)}`
+                  : ""}
+              </p>
+            </div>
+            {conflictRows.length > 0 && (
+              <Badge tone="danger" dot>
+                {dc("closureBookingConflict")}
+              </Badge>
+            )}
+          </div>
+        </div>
         {isNew ? (
           <>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-secondary/40 px-3 py-2.5">
               <SelectAllToggle
                 checked={allSelected}
                 indeterminate={partiallySelected}
@@ -2181,7 +2571,10 @@ function BlockModal({
                 clearLabel={dc("closureClearSelection")}
                 onToggle={toggleSelectAll}
               />
-              <span className="text-sm text-muted-foreground" aria-live="polite">
+              <span
+                className="ms-auto inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-sm font-bold tabular-nums text-foreground"
+                aria-live="polite"
+              >
                 {formatNumber(lang, targets.length)} {dc("closureSelectedCount")} ·{" "}
                 {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
               </span>
@@ -2190,8 +2583,10 @@ function BlockModal({
               setAllRooms(checked);
               setSkipConflicting(false);
             })}
-            <fieldset className="space-y-2">
-              <legend className="pb-1 text-sm font-medium">{dc("closureSelectTypes")}</legend>
+            <fieldset className="space-y-3 rounded-3xl border border-border bg-secondary/30 p-4">
+              <legend className="rounded-full border border-copper/30 bg-card px-3 py-1 text-sm font-extrabold text-foreground">
+                {dc("closureSelectTypes")}
+              </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {categories.map((c) =>
                   checkboxRow(
@@ -2206,8 +2601,10 @@ function BlockModal({
                 )}
               </div>
             </fieldset>
-            <fieldset className="space-y-2">
-              <legend className="pb-1 text-sm font-medium">{dc("closureSelectRooms")}</legend>
+            <fieldset className="space-y-3 rounded-3xl border border-border bg-secondary/30 p-4">
+              <legend className="rounded-full border border-copper/30 bg-card px-3 py-1 text-sm font-extrabold text-foreground">
+                {dc("closureSelectRooms")}
+              </legend>
               <div className="grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
                 {rooms.map((r) =>
                   checkboxRow(
@@ -2226,10 +2623,10 @@ function BlockModal({
           </>
         ) : (
           <>
-            <label className="block text-sm">
+            <label className="block text-sm font-bold text-foreground">
               {dc("closureScope")}
               <select
-                className={inputCls}
+                className={inputCls + " mt-1.5"}
                 value={scope}
                 onChange={(e) => {
                   const next = e.target.value as NonNullable<InventoryBlock["scope"]>;
@@ -2252,10 +2649,10 @@ function BlockModal({
               </select>
             </label>
             {scope === "room" && (
-              <label className="block text-sm">
+              <label className="block text-sm font-bold text-foreground">
                 {bc("adm.res.room")}
                 <select
-                  className={inputCls}
+                  className={inputCls + " mt-1.5"}
                   value={b.roomId ?? ""}
                   onChange={(e) => setB({ ...b, roomId: e.target.value })}
                 >
@@ -2269,10 +2666,10 @@ function BlockModal({
               </label>
             )}
             {scope === "category" && (
-              <label className="block text-sm">
+              <label className="block text-sm font-bold text-foreground">
                 {bc("adm.inv.category")}
                 <select
-                  className={inputCls}
+                  className={inputCls + " mt-1.5"}
                   value={b.categoryId ?? ""}
                   onChange={(e) => setB({ ...b, categoryId: e.target.value })}
                 >
@@ -2287,51 +2684,56 @@ function BlockModal({
             )}
           </>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-sm">
-            {dc("closedFrom")}
+        <FormSection icon={CalendarRange} title={dc("roomClosures")} hint={dc("roomClosuresHint")}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-bold text-foreground">
+              {dc("closedFrom")}
+              <input
+                type="date"
+                className={inputCls + " mt-1.5"}
+                value={b.start}
+                onChange={(e) => {
+                  setB({ ...b, start: e.target.value });
+                  setSkipConflicting(false);
+                }}
+              />
+              <FieldError id="block-start-error" message={errors["startDate"]} />
+            </label>
+            <label className="block text-sm font-bold text-foreground">
+              {dc("reopenDate")}
+              <input
+                type="date"
+                className={inputCls + " mt-1.5"}
+                value={b.end}
+                onChange={(e) => {
+                  setB({ ...b, end: e.target.value });
+                  setSkipConflicting(false);
+                }}
+              />
+              <FieldError id="block-end-error" message={errors["endDate"]} />
+            </label>
+          </div>
+          <label className="block text-sm font-bold text-foreground">
+            {bc("adm.inv.reason")}
             <input
-              type="date"
-              className={inputCls}
-              value={b.start}
-              onChange={(e) => {
-                setB({ ...b, start: e.target.value });
-                setSkipConflicting(false);
-              }}
+              autoComplete="off"
+              maxLength={300}
+              className={inputCls + " mt-1.5"}
+              value={b.reason}
+              onChange={(e) => setB({ ...b, reason: e.target.value })}
             />
-            <FieldError id="block-start-error" message={errors["startDate"]} />
+            <FieldError id="block-reason-error" message={errors["reason"]} />
           </label>
-          <label className="text-sm">
-            {dc("reopenDate")}
-            <input
-              type="date"
-              className={inputCls}
-              value={b.end}
-              onChange={(e) => {
-                setB({ ...b, end: e.target.value });
-                setSkipConflicting(false);
-              }}
-            />
-            <FieldError id="block-end-error" message={errors["endDate"]} />
-          </label>
-        </div>
-        <label className="block text-sm">
-          {bc("adm.inv.reason")}
-          <input
-            autoComplete="off"
-            maxLength={300}
-            className={inputCls}
-            value={b.reason}
-            onChange={(e) => setB({ ...b, reason: e.target.value })}
-          />
-          <FieldError id="block-reason-error" message={errors["reason"]} />
-        </label>
+        </FormSection>
         {isNew && conflictRows.length > 0 && (
           <div
             role="alert"
-            className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+            className="space-y-3 rounded-3xl border border-destructive/50 bg-destructive/10 p-4 text-sm"
           >
-            <p className="font-medium">{dc("closureBookingConflict")}</p>
+            <p className="flex items-center gap-2 font-extrabold text-foreground">
+              <TriangleAlert size={18} className="shrink-0 text-destructive" aria-hidden />
+              {dc("closureBookingConflict")}
+            </p>
             <p className="text-muted-foreground">{dc("closureConflictHint")}</p>
             <ul className="space-y-1">
               {conflictRows.map(({ target, reservations }) => (
@@ -2355,14 +2757,11 @@ function BlockModal({
             )}
           </div>
         )}
-        <Button
-          variant="ghost"
-          className={btnPrimary}
+        <PremiumSaveBar
           disabled={saving || !dirty}
+          label={o("save")}
           onClick={() => void submit()}
-        >
-          {o("save")}
-        </Button>
+        />
       </div>
     </Modal>
   );
