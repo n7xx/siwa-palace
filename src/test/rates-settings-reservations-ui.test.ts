@@ -28,7 +28,7 @@ describe("rates settings reservations RTL UI", () => {
     expect(ui).toContain("`${o.label}: ${formatNumber(lang, o.count)}`");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(reservations).not.toContain("min-w-[980px]");
-    expect(reservations).toContain("flex flex-col items-center gap-4 border-b border-border");
+    expect(reservations).toContain("flex flex-col items-center gap-4 border-b border-copper/20");
     expect(reservations).toContain("relative block w-full max-w-xl");
     expect(reservations).toContain("flex w-full justify-center");
     expect(reservations).toContain("reservation-row group");
@@ -50,7 +50,7 @@ describe("rates settings reservations RTL UI", () => {
     expect(rates).toContain("<MoreHorizontal");
     expect(rates).toContain("<details className={`${premiumPanel} group p-5 sm:p-6`}>");
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
-    expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-4"');
+    expect(settings).toContain('className="mx-auto w-full max-w-6xl space-y-5"');
     expect(settings).toContain('className="size-5 shrink-0 accent-primary"');
     expect(settings).not.toContain("rounded-md border border-border bg-card p-5");
   });

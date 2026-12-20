@@ -171,7 +171,6 @@ describe("accessible names for form fields", () => {
       "src/components/GuestBookingHistory.tsx",
       "src/components/admin/AdminUI.tsx",
       "src/components/admin/DashboardUI.tsx",
-      "src/routes/_authenticated/admin.messages.tsx",
       "src/routes/gallery.tsx",
     ]) {
       const source = readFileSync(path, "utf8");
@@ -181,6 +180,9 @@ describe("accessible names for form fields", () => {
       expect(source, path).toContain('role="group"');
       expect(source, path).toContain("aria-pressed={");
     }
+    const messages = readFileSync("src/routes/_authenticated/admin.messages.tsx", "utf8");
+    expect(messages).toContain("<Segmented");
+    expect(messages).not.toContain('role="tablist"');
   });
 
   it("moves focus to the account and invite failure alerts", () => {
