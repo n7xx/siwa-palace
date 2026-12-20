@@ -328,7 +328,7 @@ function AdminGallery() {
       <header className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card px-4 py-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:px-6 sm:py-5">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/15 via-transparent to-secondary/50"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/50"
         />
         <span
           aria-hidden
