@@ -81,9 +81,9 @@ export function RoomCard({ room }: { room: Room }) {
             className="mb-4 self-start"
           />
           {room.baseRateUSD > 0 ? (
-            <p className="mb-4 text-sm">
+            <p className="room-price-row mb-4 text-sm">
               {c("stay.from")}{" "}
-              <bdi className="font-display text-2xl">
+              <bdi className="room-price-value font-display">
                 {formatMoney((headlineNightlyMinor ?? 0) / 100, lang)}
               </bdi>{" "}
               {c("stay.perNight")}
