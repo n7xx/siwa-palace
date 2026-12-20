@@ -157,6 +157,24 @@
   border-radius: 0 3px 3px 0;
   background: var(--primary);
 }
+/* Export panel: anchored beside its button on desktop, bottom sheet only
+   on mobile. Desktop coordinates are measured from the button in JS so
+   premium header cards with overflow-hidden cannot clip the panel. */
+.admin-export-panel {
+  position: fixed;
+  inset-inline: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 80;
+  max-height: calc(100dvh - 1.5rem);
+}
+@media (min-width: 768px) {
+  .admin-export-panel {
+    inset-inline: auto;
+    bottom: auto;
+    width: min(34rem, calc(100vw - 2rem));
+    max-height: min(44rem, calc(100dvh - 2rem));
+  }
+}
 @keyframes admin-rise {
   from {
     opacity: 0;
