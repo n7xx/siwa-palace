@@ -239,6 +239,7 @@ function ReservationsPage() {
   const [detailPaymentMode, setDetailPaymentMode] = useState<"full" | "tab" | "manual">("full");
   const [creating, setCreating] = useState(false);
   const [calendarPick, setCalendarPick] = useState<CalendarBookingPick | null>(null);
+  const [pageTab, setPageTab] = useState<"calendar" | "details">("calendar");
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const statusBusyRef = useRef(false);
   const [pendingListStatus, setPendingListStatus] = useState<{
@@ -561,472 +562,516 @@ function ReservationsPage() {
         </div>
       </header>
 
-      <ReservationCalendarGrid
-        data={data}
-        lang={lang}
-        canWrite={canWrite}
-        onBook={(pick) => {
-          setCalendarPick(pick);
-          setCreating(true);
-        }}
-        onOpenReservation={(id) => {
-          setDetailPaymentMode("full");
-          setDetail(id);
-        }}
-      />
-
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: dc("allBookings"),
-            value: formatNumber(lang, visibleReservations.length),
-            icon: CalendarDays,
-            accent: false,
-          },
-          {
-            label: dc("pendingRequests"),
-            value: formatNumber(lang, pendingCount),
-            icon: BellRing,
-            accent: pendingCount > 0,
-          },
-          {
-            label: dc("confirmedUpcoming"),
-            value: formatNumber(lang, confirmedUpcoming),
-            icon: CheckCircle2,
-            accent: false,
-          },
-          {
-            label: bc("adm.dash.bookedValue"),
-            value: price(bookedValue),
-            icon: Wallet,
-            accent: false,
-          },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className={`min-w-0 px-5 py-5 sm:px-6 ${kpi.accent ? "bg-copper/5" : "bg-card"}`}
+      <div
+        className="grid grid-cols-2 gap-1 rounded-full border border-copper/35 bg-card p-1"
+        role="tablist"
+      >
+        {(
+          [
+            ["calendar", lang === "ar" ? "الكاليندر والسيرش" : "Calendar & search"],
+            ["details", lang === "ar" ? "تفاصيل الحجوزات" : "Booking details"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={pageTab === value}
+            onClick={() => setPageTab(value)}
+            className={
+              "min-h-12 rounded-full px-4 font-extrabold transition " +
+              (pageTab === value
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground")
+            }
           >
-            <div className="flex items-center justify-between gap-3">
-              <p className={labelCls}>{kpi.label}</p>
-              <kpi.icon size={16} className="shrink-0 text-copper" aria-hidden />
-            </div>
-            <p
-              className={`mt-3 truncate text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums ${
-                kpi.accent ? "text-copper" : ""
-              }`}
-            >
-              <bdi>{kpi.value}</bdi>
-            </p>
-          </div>
+            {label}
+          </button>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="flex flex-col gap-4 border-b border-border px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
-          <label className="relative block w-full max-w-md shrink-0">
-            <span className="sr-only">{bc("adm.res.search")}</span>
-            <Search
-              aria-hidden
-              size={16}
-              className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              autoComplete="off"
-              enterKeyHint="search"
-              placeholder={bc("adm.res.search")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className={flatInputCls + " h-11 ps-10 text-start"}
-            />
-          </label>
-          <div className="flex min-w-0">
-            <Segmented
-              label={bc("adm.res.filterStatus")}
-              value={status}
-              onChange={setStatus}
-              options={tabs}
-            />
-          </div>
-        </div>
-        {status === "awaiting-deposit" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6">
-            <span className="font-semibold text-amber-700 dark:text-amber-300">
-              {bc("adm.res.awaitingDeposit")}:{" "}
-              <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
-            </span>
-            <span>
-              {bc("adm.res.depositStillDue")}:{" "}
-              <bdi className="font-semibold tabular-nums">{price(awaitingDepositStillDue)}</bdi>
-            </span>
-            <span>
-              {bc("bk.review.balance")}:{" "}
-              <bdi className="font-semibold tabular-nums">{price(awaitingDepositBalanceTotal)}</bdi>
-            </span>
-          </div>
-        )}
-        {status === "deposits" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-secondary/40 px-5 py-3 text-sm sm:px-6">
-            <span className="font-semibold">
-              {bc("adm.res.deposits")}:{" "}
-              <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
-            </span>
-            <span>
-              {bc("adm.res.paid")}:{" "}
-              <bdi className="font-semibold tabular-nums">{price(depositPaidTotal)}</bdi>
-            </span>
-            <span>
-              {bc("bk.review.balance")}:{" "}
-              <bdi className="font-semibold tabular-nums">{price(depositBalanceTotal)}</bdi>
-            </span>
-          </div>
-        )}
-        {confirmedBalanceCount > 0 && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6"
-          >
-            <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
-              <TriangleAlert aria-hidden size={16} />
-              {o("confirmedBalanceReview")}:{" "}
-              <bdi className="tabular-nums">{formatNumber(lang, confirmedBalanceCount)}</bdi>
-            </span>
-            <span>
-              {bc("bk.review.balance")}:{" "}
-              <bdi className="font-semibold tabular-nums">{price(confirmedBalanceTotal)}</bdi>
-            </span>
-            {status !== "confirmed-balance" && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-9 px-3 py-1 text-xs shadow-none!"
-                onClick={() => setStatus("confirmed-balance")}
-              >
-                {o("confirmedBalanceReview")}
-              </Button>
-            )}
-          </div>
-        )}
-        {list.length === 0 ? (
-          visibleReservations.length === 0 && status !== "archived" ? (
-            <FlatEmpty
-              icon={CalendarDays}
-              title={bc("adm.res.empty")}
-              hint={dc("emptyHint")}
-              action={
-                canWrite ? (
-                  <Button onClick={() => setCreating(true)} className="shadow-none!">
-                    <Plus />
-                    {o("newBooking")}
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <FlatEmpty
-              icon={Search}
-              title={
-                !q.trim() && status === "deposits"
-                  ? bc("adm.res.noDepositPaid")
-                  : !q.trim() && status === "awaiting-deposit"
-                    ? bc("adm.res.noAwaitingDeposit")
-                    : dc("noMatch")
-              }
-            />
-          )
-        ) : (
-          <div className="divide-y divide-border" role="list" aria-label={bc("adm.res.title")}>
-            {list.map((r) => {
-              const finance = reservationFinance(data, r);
-              const balanceMinor = finance.balanceMinor;
-              const transitions = TRANSITIONS[r.status];
-              const confirmBlocked =
-                transitions.includes("confirmed") &&
-                confirmBlockedByBalance({
-                  source: r.source,
-                  payment: r.ratePlanSnapshot.payment,
-                  balanceMinor,
-                });
-              const confirmBlockedMessage = o("confirmBlockedBalance").replace(
-                "{amount}",
-                price(balanceMinor),
-              );
-              const existingConfirmedBalance =
-                r.status === "confirmed" &&
-                balanceMinor > 0 &&
-                !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
-              const offlineHold = isOfflinePendingHold(r);
-              const offlineHoldEnded =
-                offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
-              const offlineHoldMessage = offlineHold
-                ? o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
-                    "{time}",
-                    formatDateTime(lang, r.paymentDueAt as string),
-                  )
-                : "";
-              const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
-                "{amount}",
-                price(balanceMinor),
-              );
-              const statusReasonId = `reservation-status-reason-${r.id}`;
-              const compactUsd = (minor: number) =>
-                `USD ${new Intl.NumberFormat("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                }).format(minor / 100)}`;
-              const roomLabels =
-                r.roomLabels?.join(", ") ||
-                (r.roomId ? (data.rooms.find((x) => x.id === r.roomId)?.label ?? "") : "");
-              const statusChip = bookingStatusChip(r.status);
-              const StatusIcon = statusChip.Icon;
-              return (
-                <article
-                  key={r.id}
-                  role="listitem"
-                  className={`reservation-row group cursor-pointer px-5 py-5 text-foreground transition-colors hover:bg-secondary/30 sm:px-6 ${r.status === "cancelled" ? "opacity-75" : ""}`}
-                  onClick={() => openReservation(r)}
-                >
-                  <div className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
-                    <section
-                      aria-label={bc("adm.res.guest")}
-                      className="min-w-0 sm:col-span-2 xl:col-span-1"
-                    >
-                      <button
-                        type="button"
-                        className="flex w-full min-w-0 items-center gap-3.5 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openReservation(r);
-                        }}
-                      >
-                        <FlatInitials name={r.guest.name} />
-                        <span className="min-w-0">
-                          <bdi className="block truncate text-[15px] font-semibold leading-6">
-                            {r.guest.name}
-                          </bdi>
-                          <bdi
-                            dir="ltr"
-                            className="mt-0.5 block font-mono text-xs text-muted-foreground"
-                          >
-                            {r.reference}
-                          </bdi>
-                        </span>
-                      </button>
-                    </section>
-
-                    <section aria-label={bc("adm.res.dates")} className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-semibold leading-6 text-foreground">
-                        <bdi className="whitespace-nowrap tabular-nums">
-                          {formatDate(r.checkIn, lang)}
-                        </bdi>
-                        <span aria-hidden className="inline-block rtl:rotate-180">
-                          →
-                        </span>
-                        <bdi className="whitespace-nowrap tabular-nums">
-                          {formatDate(r.checkOut, lang)}
-                        </bdi>
-                      </p>
-                      <p>
-                        <span data-booking-chip="nights" className={bookingMetaChipCls}>
-                          <Moon aria-hidden="true" className={bookingMetaIconCls} />
-                          {bookingCount(lang, r.nights, "bk.results.nights")}
-                        </span>
-                      </p>
-                    </section>
-
-                    <section aria-label={bc("bk.review.room")} className="min-w-0">
-                      <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold leading-6 text-foreground">
-                        <BedDouble aria-hidden="true" className={bookingMetaIconCls} />
-                        <bdi className="truncate">{catName(r.categoryId)}</bdi>
-                        <span aria-hidden>×</span>
-                        <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
-                      </p>
-                      <p>
-                        <span data-booking-chip="guests" className={bookingMetaChipCls}>
-                          <Users aria-hidden="true" className={bookingMetaIconCls} />
-                          {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
-                        </span>
-                      </p>
-                    </section>
-
-                    <section aria-label={bc("adm.res.filterStatus")} className="min-w-0">
-                      <span
-                        data-booking-chip="status"
-                        data-status={r.status}
-                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-semibold leading-none ${statusChip.cls}`}
-                        style={statusChip.style}
-                      >
-                        <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
-                        {bc(`bk.status.${r.status}`)}
-                      </span>
-                      <label className="mt-2.5 block" onClick={(e) => e.stopPropagation()}>
-                        <span className="sr-only">{bc("adm.res.transition")}</span>
-                        <select
-                          aria-label={`${bc("adm.res.transition")} ${r.reference}`}
-                          aria-describedby={
-                            confirmBlocked || existingConfirmedBalance ? statusReasonId : undefined
-                          }
-                          value=""
-                          disabled={!canWrite || statusBusyId === r.id || transitions.length === 0}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            const to = e.target.value as ReservationStatus;
-                            if (to) changeListStatus(r, to);
-                          }}
-                          className={
-                            flatInputCls +
-                            " min-h-10 w-full bg-card px-3 py-2 text-sm font-medium text-foreground"
-                          }
-                        >
-                          <option value="">
-                            {transitions.length ? bc("adm.res.transition") : o("noStatusChange")}
-                          </option>
-                          {transitions.map((to) => {
-                            const blocked = to === "confirmed" && confirmBlocked;
-                            return (
-                              <option key={to} value={to} disabled={blocked}>
-                                {bc(`bk.status.${to}`)}
-                                {blocked ? ` · ${compactUsd(balanceMinor)}` : ""}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </label>
-                    </section>
-
-                    <section
-                      aria-label={bc("adm.res.total")}
-                      className="min-w-0 sm:col-span-2 xl:col-span-1"
-                    >
-                      <dl className="grid min-w-0 grid-cols-2 gap-4 border-s border-border ps-4">
-                        <div className="min-w-0">
-                          <dt className={labelCls}>{bc("adm.res.total")}</dt>
-                          <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
-                            <bdi dir="ltr">{compactUsd(r.price.totalMinor)}</bdi>
-                          </dd>
-                        </div>
-                        <div
-                          className={`min-w-0 ${r.status === "cancelled" ? "text-foreground/70" : balanceMinor > 0 ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}
-                        >
-                          <dt className="text-[11px] font-semibold uppercase opacity-80 ltr:tracking-[0.14em]">
-                            {bc("bk.review.balance")}
-                          </dt>
-                          <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
-                            <bdi dir="ltr">
-                              {r.status === "cancelled" ? "—" : compactUsd(balanceMinor)}
-                            </bdi>
-                          </dd>
-                        </div>
-                      </dl>
-                    </section>
-                  </div>
-
-                  <details className="group mt-4" onClick={(e) => e.stopPropagation()}>
-                    <summary
-                      data-booking-chip="details"
-                      className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-sm font-medium leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
-                    >
-                      <ListChecks aria-hidden="true" className="size-4 shrink-0 text-copper" />
-                      {bc("adm.res.detail")}
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-foreground/70 transition-transform group-open:rotate-180"
-                      />
-                      {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
-                        <span aria-hidden className="ms-0.5 size-1.5 rounded-full bg-amber-500" />
-                      )}
-                    </summary>
-                    <div className="mt-3 grid gap-x-6 gap-y-3 rounded-xl bg-secondary/40 px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-                      {(r.guest.email || r.guest.phone) && (
-                        <p className="min-w-0 break-words font-medium">
-                          <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
-                        </p>
-                      )}
-                      <p className="min-w-0 font-medium">
-                        {o(
-                          `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
-                        )}
-                        {r.externalReference && (
-                          <>
-                            {" · "}
-                            <bdi dir="ltr" className="font-mono tabular-nums">
-                              {r.externalReference}
-                            </bdi>
-                          </>
-                        )}
-                      </p>
-                      <p className="font-medium">
-                        {bc("adm.res.paid")}:{" "}
-                        <bdi dir="ltr" className="font-bold tabular-nums">
-                          {compactUsd(finance.settledNet)}
-                        </bdi>
-                      </p>
-                      {isDepositReservation(r) && (
-                        <p className="font-medium">
-                          {bc("bk.review.deposit")}
-                          {r.ratePlanSnapshot.depositPercent
-                            ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
-                            : ""}
-                          {": "}
-                          <bdi dir="ltr" className="font-bold tabular-nums">
-                            {compactUsd(r.price.depositMinor)}
-                          </bdi>
-                          <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
-                            {bc(
-                              r.status === "cancelled"
-                                ? finance.settledNet >= r.price.depositMinor
-                                  ? "adm.res.depositPaid"
-                                  : "bk.status.cancelled"
-                                : finance.settledNet >= r.price.depositMinor
-                                  ? "adm.res.depositPaid"
-                                  : "adm.res.depositPending",
-                            )}
-                          </span>
-                        </p>
-                      )}
-                      {roomLabels && (
-                        <p className="min-w-0 break-words font-medium">{roomLabels}</p>
-                      )}
-                      {(confirmBlocked || existingConfirmedBalance) && (
-                        <p
-                          id={statusReasonId}
-                          role={existingConfirmedBalance ? "alert" : "note"}
-                          className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
-                        >
-                          {existingConfirmedBalance
-                            ? existingConfirmedMessage
-                            : confirmBlockedMessage}
-                        </p>
-                      )}
-                      {offlineHold && (
-                        <p
-                          role={offlineHoldEnded ? "alert" : "note"}
-                          className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
-                        >
-                          {offlineHoldMessage}
-                        </p>
-                      )}
-                    </div>
-                  </details>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {pendingListStatus && (
-        <ConfirmDialog
-          message={`${bc(`bk.status.${pendingListStatus.to}`)} — ${pendingListStatus.reservation.reference}`}
-          busy={statusBusyId === pendingListStatus.reservation.id}
-          onCancel={() => setPendingListStatus(null)}
-          onConfirm={() => {
-            const pending = pendingListStatus;
-            setPendingListStatus(null);
-            void saveListStatus(pending.reservation, pending.to);
+      {pageTab === "calendar" && (
+        <ReservationCalendarGrid
+          data={data}
+          lang={lang}
+          canWrite={canWrite}
+          onBook={(pick) => {
+            setCalendarPick(pick);
+            setCreating(true);
+          }}
+          onOpenReservation={(id) => {
+            setDetailPaymentMode("full");
+            setDetail(id);
           }}
         />
+      )}
+      {pageTab === "details" && (
+        <>
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              {
+                label: dc("allBookings"),
+                value: formatNumber(lang, visibleReservations.length),
+                icon: CalendarDays,
+                accent: false,
+              },
+              {
+                label: dc("pendingRequests"),
+                value: formatNumber(lang, pendingCount),
+                icon: BellRing,
+                accent: pendingCount > 0,
+              },
+              {
+                label: dc("confirmedUpcoming"),
+                value: formatNumber(lang, confirmedUpcoming),
+                icon: CheckCircle2,
+                accent: false,
+              },
+              {
+                label: bc("adm.dash.bookedValue"),
+                value: price(bookedValue),
+                icon: Wallet,
+                accent: false,
+              },
+            ].map((kpi) => (
+              <div
+                key={kpi.label}
+                className={`min-w-0 px-5 py-5 sm:px-6 ${kpi.accent ? "bg-copper/5" : "bg-card"}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className={labelCls}>{kpi.label}</p>
+                  <kpi.icon size={16} className="shrink-0 text-copper" aria-hidden />
+                </div>
+                <p
+                  className={`mt-3 truncate text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums ${
+                    kpi.accent ? "text-copper" : ""
+                  }`}
+                >
+                  <bdi>{kpi.value}</bdi>
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex flex-col gap-4 border-b border-border px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
+              <label className="relative block w-full max-w-md shrink-0">
+                <span className="sr-only">{bc("adm.res.search")}</span>
+                <Search
+                  aria-hidden
+                  size={16}
+                  className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="search"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  placeholder={bc("adm.res.search")}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  className={flatInputCls + " h-11 ps-10 text-start"}
+                />
+              </label>
+              <div className="flex min-w-0">
+                <Segmented
+                  label={bc("adm.res.filterStatus")}
+                  value={status}
+                  onChange={setStatus}
+                  options={tabs}
+                />
+              </div>
+            </div>
+            {status === "awaiting-deposit" && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6">
+                <span className="font-semibold text-amber-700 dark:text-amber-300">
+                  {bc("adm.res.awaitingDeposit")}:{" "}
+                  <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
+                </span>
+                <span>
+                  {bc("adm.res.depositStillDue")}:{" "}
+                  <bdi className="font-semibold tabular-nums">{price(awaitingDepositStillDue)}</bdi>
+                </span>
+                <span>
+                  {bc("bk.review.balance")}:{" "}
+                  <bdi className="font-semibold tabular-nums">
+                    {price(awaitingDepositBalanceTotal)}
+                  </bdi>
+                </span>
+              </div>
+            )}
+            {status === "deposits" && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-secondary/40 px-5 py-3 text-sm sm:px-6">
+                <span className="font-semibold">
+                  {bc("adm.res.deposits")}:{" "}
+                  <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
+                </span>
+                <span>
+                  {bc("adm.res.paid")}:{" "}
+                  <bdi className="font-semibold tabular-nums">{price(depositPaidTotal)}</bdi>
+                </span>
+                <span>
+                  {bc("bk.review.balance")}:{" "}
+                  <bdi className="font-semibold tabular-nums">{price(depositBalanceTotal)}</bdi>
+                </span>
+              </div>
+            )}
+            {confirmedBalanceCount > 0 && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6"
+              >
+                <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
+                  <TriangleAlert aria-hidden size={16} />
+                  {o("confirmedBalanceReview")}:{" "}
+                  <bdi className="tabular-nums">{formatNumber(lang, confirmedBalanceCount)}</bdi>
+                </span>
+                <span>
+                  {bc("bk.review.balance")}:{" "}
+                  <bdi className="font-semibold tabular-nums">{price(confirmedBalanceTotal)}</bdi>
+                </span>
+                {status !== "confirmed-balance" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-9 px-3 py-1 text-xs shadow-none!"
+                    onClick={() => setStatus("confirmed-balance")}
+                  >
+                    {o("confirmedBalanceReview")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {list.length === 0 ? (
+              visibleReservations.length === 0 && status !== "archived" ? (
+                <FlatEmpty
+                  icon={CalendarDays}
+                  title={bc("adm.res.empty")}
+                  hint={dc("emptyHint")}
+                  action={
+                    canWrite ? (
+                      <Button onClick={() => setCreating(true)} className="shadow-none!">
+                        <Plus />
+                        {o("newBooking")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <FlatEmpty
+                  icon={Search}
+                  title={
+                    !q.trim() && status === "deposits"
+                      ? bc("adm.res.noDepositPaid")
+                      : !q.trim() && status === "awaiting-deposit"
+                        ? bc("adm.res.noAwaitingDeposit")
+                        : dc("noMatch")
+                  }
+                />
+              )
+            ) : (
+              <div className="divide-y divide-border" role="list" aria-label={bc("adm.res.title")}>
+                {list.map((r) => {
+                  const finance = reservationFinance(data, r);
+                  const balanceMinor = finance.balanceMinor;
+                  const transitions = TRANSITIONS[r.status];
+                  const confirmBlocked =
+                    transitions.includes("confirmed") &&
+                    confirmBlockedByBalance({
+                      source: r.source,
+                      payment: r.ratePlanSnapshot.payment,
+                      balanceMinor,
+                    });
+                  const confirmBlockedMessage = o("confirmBlockedBalance").replace(
+                    "{amount}",
+                    price(balanceMinor),
+                  );
+                  const existingConfirmedBalance =
+                    r.status === "confirmed" &&
+                    balanceMinor > 0 &&
+                    !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
+                  const offlineHold = isOfflinePendingHold(r);
+                  const offlineHoldEnded =
+                    offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
+                  const offlineHoldMessage = offlineHold
+                    ? o(offlineHoldEnded ? "offlineHoldEnded" : "offlineHoldUntil").replace(
+                        "{time}",
+                        formatDateTime(lang, r.paymentDueAt as string),
+                      )
+                    : "";
+                  const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
+                    "{amount}",
+                    price(balanceMinor),
+                  );
+                  const statusReasonId = `reservation-status-reason-${r.id}`;
+                  const compactUsd = (minor: number) =>
+                    `USD ${new Intl.NumberFormat("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    }).format(minor / 100)}`;
+                  const roomLabels =
+                    r.roomLabels?.join(", ") ||
+                    (r.roomId ? (data.rooms.find((x) => x.id === r.roomId)?.label ?? "") : "");
+                  const statusChip = bookingStatusChip(r.status);
+                  const StatusIcon = statusChip.Icon;
+                  return (
+                    <article
+                      key={r.id}
+                      role="listitem"
+                      className={`reservation-row group cursor-pointer px-5 py-5 text-foreground transition-colors hover:bg-secondary/30 sm:px-6 ${r.status === "cancelled" ? "opacity-75" : ""}`}
+                      onClick={() => openReservation(r)}
+                    >
+                      <div className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
+                        <section
+                          aria-label={bc("adm.res.guest")}
+                          className="min-w-0 sm:col-span-2 xl:col-span-1"
+                        >
+                          <button
+                            type="button"
+                            className="flex w-full min-w-0 items-center gap-3.5 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openReservation(r);
+                            }}
+                          >
+                            <FlatInitials name={r.guest.name} />
+                            <span className="min-w-0">
+                              <bdi className="block truncate text-[15px] font-semibold leading-6">
+                                {r.guest.name}
+                              </bdi>
+                              <bdi
+                                dir="ltr"
+                                className="mt-0.5 block font-mono text-xs text-muted-foreground"
+                              >
+                                {r.reference}
+                              </bdi>
+                            </span>
+                          </button>
+                        </section>
+
+                        <section aria-label={bc("adm.res.dates")} className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-semibold leading-6 text-foreground">
+                            <bdi className="whitespace-nowrap tabular-nums">
+                              {formatDate(r.checkIn, lang)}
+                            </bdi>
+                            <span aria-hidden className="inline-block rtl:rotate-180">
+                              →
+                            </span>
+                            <bdi className="whitespace-nowrap tabular-nums">
+                              {formatDate(r.checkOut, lang)}
+                            </bdi>
+                          </p>
+                          <p>
+                            <span data-booking-chip="nights" className={bookingMetaChipCls}>
+                              <Moon aria-hidden="true" className={bookingMetaIconCls} />
+                              {bookingCount(lang, r.nights, "bk.results.nights")}
+                            </span>
+                          </p>
+                        </section>
+
+                        <section aria-label={bc("bk.review.room")} className="min-w-0">
+                          <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold leading-6 text-foreground">
+                            <BedDouble aria-hidden="true" className={bookingMetaIconCls} />
+                            <bdi className="truncate">{catName(r.categoryId)}</bdi>
+                            <span aria-hidden>×</span>
+                            <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
+                          </p>
+                          <p>
+                            <span data-booking-chip="guests" className={bookingMetaChipCls}>
+                              <Users aria-hidden="true" className={bookingMetaIconCls} />
+                              {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
+                            </span>
+                          </p>
+                        </section>
+
+                        <section aria-label={bc("adm.res.filterStatus")} className="min-w-0">
+                          <span
+                            data-booking-chip="status"
+                            data-status={r.status}
+                            className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-semibold leading-none ${statusChip.cls}`}
+                            style={statusChip.style}
+                          >
+                            <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
+                            {bc(`bk.status.${r.status}`)}
+                          </span>
+                          <label className="mt-2.5 block" onClick={(e) => e.stopPropagation()}>
+                            <span className="sr-only">{bc("adm.res.transition")}</span>
+                            <select
+                              aria-label={`${bc("adm.res.transition")} ${r.reference}`}
+                              aria-describedby={
+                                confirmBlocked || existingConfirmedBalance
+                                  ? statusReasonId
+                                  : undefined
+                              }
+                              value=""
+                              disabled={
+                                !canWrite || statusBusyId === r.id || transitions.length === 0
+                              }
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                const to = e.target.value as ReservationStatus;
+                                if (to) changeListStatus(r, to);
+                              }}
+                              className={
+                                flatInputCls +
+                                " min-h-10 w-full bg-card px-3 py-2 text-sm font-medium text-foreground"
+                              }
+                            >
+                              <option value="">
+                                {transitions.length
+                                  ? bc("adm.res.transition")
+                                  : o("noStatusChange")}
+                              </option>
+                              {transitions.map((to) => {
+                                const blocked = to === "confirmed" && confirmBlocked;
+                                return (
+                                  <option key={to} value={to} disabled={blocked}>
+                                    {bc(`bk.status.${to}`)}
+                                    {blocked ? ` · ${compactUsd(balanceMinor)}` : ""}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </label>
+                        </section>
+
+                        <section
+                          aria-label={bc("adm.res.total")}
+                          className="min-w-0 sm:col-span-2 xl:col-span-1"
+                        >
+                          <dl className="grid min-w-0 grid-cols-2 gap-4 border-s border-border ps-4">
+                            <div className="min-w-0">
+                              <dt className={labelCls}>{bc("adm.res.total")}</dt>
+                              <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
+                                <bdi dir="ltr">{compactUsd(r.price.totalMinor)}</bdi>
+                              </dd>
+                            </div>
+                            <div
+                              className={`min-w-0 ${r.status === "cancelled" ? "text-foreground/70" : balanceMinor > 0 ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}
+                            >
+                              <dt className="text-[11px] font-semibold uppercase opacity-80 ltr:tracking-[0.14em]">
+                                {bc("bk.review.balance")}
+                              </dt>
+                              <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
+                                <bdi dir="ltr">
+                                  {r.status === "cancelled" ? "—" : compactUsd(balanceMinor)}
+                                </bdi>
+                              </dd>
+                            </div>
+                          </dl>
+                        </section>
+                      </div>
+
+                      <details className="group mt-4" onClick={(e) => e.stopPropagation()}>
+                        <summary
+                          data-booking-chip="details"
+                          className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-sm font-medium leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+                        >
+                          <ListChecks aria-hidden="true" className="size-4 shrink-0 text-copper" />
+                          {bc("adm.res.detail")}
+                          <ChevronDown
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-foreground/70 transition-transform group-open:rotate-180"
+                          />
+                          {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
+                            <span
+                              aria-hidden
+                              className="ms-0.5 size-1.5 rounded-full bg-amber-500"
+                            />
+                          )}
+                        </summary>
+                        <div className="mt-3 grid gap-x-6 gap-y-3 rounded-xl bg-secondary/40 px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                          {(r.guest.email || r.guest.phone) && (
+                            <p className="min-w-0 break-words font-medium">
+                              <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
+                            </p>
+                          )}
+                          <p className="min-w-0 font-medium">
+                            {o(
+                              `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
+                            )}
+                            {r.externalReference && (
+                              <>
+                                {" · "}
+                                <bdi dir="ltr" className="font-mono tabular-nums">
+                                  {r.externalReference}
+                                </bdi>
+                              </>
+                            )}
+                          </p>
+                          <p className="font-medium">
+                            {bc("adm.res.paid")}:{" "}
+                            <bdi dir="ltr" className="font-bold tabular-nums">
+                              {compactUsd(finance.settledNet)}
+                            </bdi>
+                          </p>
+                          {isDepositReservation(r) && (
+                            <p className="font-medium">
+                              {bc("bk.review.deposit")}
+                              {r.ratePlanSnapshot.depositPercent
+                                ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
+                                : ""}
+                              {": "}
+                              <bdi dir="ltr" className="font-bold tabular-nums">
+                                {compactUsd(r.price.depositMinor)}
+                              </bdi>
+                              <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
+                                {bc(
+                                  r.status === "cancelled"
+                                    ? finance.settledNet >= r.price.depositMinor
+                                      ? "adm.res.depositPaid"
+                                      : "bk.status.cancelled"
+                                    : finance.settledNet >= r.price.depositMinor
+                                      ? "adm.res.depositPaid"
+                                      : "adm.res.depositPending",
+                                )}
+                              </span>
+                            </p>
+                          )}
+                          {roomLabels && (
+                            <p className="min-w-0 break-words font-medium">{roomLabels}</p>
+                          )}
+                          {(confirmBlocked || existingConfirmedBalance) && (
+                            <p
+                              id={statusReasonId}
+                              role={existingConfirmedBalance ? "alert" : "note"}
+                              className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                            >
+                              {existingConfirmedBalance
+                                ? existingConfirmedMessage
+                                : confirmBlockedMessage}
+                            </p>
+                          )}
+                          {offlineHold && (
+                            <p
+                              role={offlineHoldEnded ? "alert" : "note"}
+                              className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                            >
+                              {offlineHoldMessage}
+                            </p>
+                          )}
+                        </div>
+                      </details>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {pendingListStatus && (
+            <ConfirmDialog
+              message={`${bc(`bk.status.${pendingListStatus.to}`)} — ${pendingListStatus.reservation.reference}`}
+              busy={statusBusyId === pendingListStatus.reservation.id}
+              onCancel={() => setPendingListStatus(null)}
+              onConfirm={() => {
+                const pending = pendingListStatus;
+                setPendingListStatus(null);
+                void saveListStatus(pending.reservation, pending.to);
+              }}
+            />
+          )}
+        </>
       )}
       {paymentChoiceReservation && (
         <Modal
