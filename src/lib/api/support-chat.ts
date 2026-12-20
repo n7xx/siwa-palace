@@ -34,6 +34,7 @@ export interface ApiSupportConversation {
   updatedAt: string;
   customerEmail?: string;
   customerName?: string;
+  customerNationality?: string;
 }
 
 export interface ApiSupportThread {
@@ -46,6 +47,7 @@ export interface ApiSupportThread {
 export interface ApiSupportConversationSummary extends ApiSupportConversation {
   customerEmail: string;
   customerName: string;
+  customerNationality: string;
   lastMessageBody: string;
   lastMessageSenderRole: SupportSenderRole | null;
   unreadCount: number;
@@ -87,6 +89,9 @@ function parseConversation(value: unknown): ApiSupportConversation {
       ? { customerEmail: value["customerEmail"] }
       : {}),
     ...(typeof value["customerName"] === "string" ? { customerName: value["customerName"] } : {}),
+    ...(typeof value["customerNationality"] === "string"
+      ? { customerNationality: value["customerNationality"] }
+      : {}),
   };
 }
 
@@ -160,6 +165,7 @@ export async function apiListSupportConversations(
     return {
       ...base,
       customerEmail: optionalApiString(row, "customerEmail"),
+      customerNationality: optionalApiString(row, "customerNationality"),
       customerName: optionalApiString(row, "customerName"),
       lastMessageBody: optionalApiString(row, "lastMessageBody"),
       lastMessageSenderRole: lastRole === "customer" || lastRole === "staff" ? lastRole : null,
@@ -242,6 +248,7 @@ export async function apiSendGuestSupportMessage(input: {
   token?: string | undefined;
   name?: string | undefined;
   email?: string | undefined;
+  nationality?: string | undefined;
   captchaToken?: string | undefined;
 }): Promise<{ message: ApiSupportMessage; guestToken?: string }> {
   const value = await apiJson<unknown>("/support-chat/guest/messages", {
@@ -251,6 +258,7 @@ export async function apiSendGuestSupportMessage(input: {
       clientRequestId: input.clientRequestId,
       ...(input.name ? { name: input.name } : {}),
       ...(input.email ? { email: input.email } : {}),
+      ...(input.nationality ? { nationality: input.nationality } : {}),
       ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
     },
   });

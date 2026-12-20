@@ -179,6 +179,7 @@ const staffReservationSchema = staffStaySchema
     externalReference: z.string().trim().max(120).default(""),
     commissionMinor: z.number().int().min(0).max(1_000_000_000_000).default(0),
     commissionPercent: z.number().min(0).max(100).nullable().default(null),
+    manualTotalMinor: z.number().int().positive().max(1_000_000_000_000).nullable().default(null),
     collectionMethod: z
       .enum(["property", "platform", "virtual_card", "bank_transfer"])
       .default("property"),
@@ -719,6 +720,7 @@ export function registerBookingRoutes(app: FastifyInstance, ctx: RouteContext): 
       externalReference: parsed.data.externalReference || null,
       commissionMinor: parsed.data.commissionMinor,
       commissionPercent: parsed.data.commissionPercent,
+      manualTotalMinor: parsed.data.manualTotalMinor,
       collectionMethod: parsed.data.collectionMethod,
       initialPayment: parsed.data.initialPayment,
       status: parsed.data.status,

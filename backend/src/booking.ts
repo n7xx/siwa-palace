@@ -1562,6 +1562,7 @@ export interface CreateReservationInput extends StayInput {
   externalReference?: string | null;
   commissionMinor?: number;
   commissionPercent?: number | null;
+  manualTotalMinor?: number | null;
   collectionMethod?: "property" | "platform" | "virtual_card" | "bank_transfer";
   initialPayment?: InitialReservationPayment | null;
   status: "pending" | "confirmed";
@@ -1925,6 +1926,19 @@ export async function createReservation(
       holdHours = offlinePendingHoldHours(quoted.settings.offline_pending_hold_hours);
     }
 
+    if (input.source === "staff" && input.manualTotalMinor && input.manualTotalMinor > 0) {
+      const ratio = price.totalMinor > 0 ? price.depositMinor / price.totalMinor : 0;
+      const depositMinor = Math.min(
+        input.manualTotalMinor,
+        Math.round(input.manualTotalMinor * ratio),
+      );
+      price = {
+        ...price,
+        totalMinor: input.manualTotalMinor,
+        depositMinor,
+        balanceMinor: input.manualTotalMinor - depositMinor,
+      };
+    }
     if (commissionMinor > price.totalMinor) fail(400, "invalid_commission");
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
@@ -1970,7 +1984,8 @@ export async function createReservation(
         paymentChoice: "deposit",
         depositPercent: Math.round((depositMinor / price.totalMinor) * 10000) / 100,
       };
-    } else if (input.source === "staff" && input.paymentChoice === "full") {
+    }
+    if (input.source === "staff" && input.paymentChoice === "full") {
       price = { ...price, depositMinor: price.totalMinor, balanceMinor: 0 };
       snapshot = { ...snapshot, payment: "full_prepay", paymentChoice: "full" };
     }

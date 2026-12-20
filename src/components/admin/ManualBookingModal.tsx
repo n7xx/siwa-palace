@@ -76,6 +76,7 @@ export function ManualBookingModal({
     source: "whatsapp" as (typeof SOURCES)[number],
     externalReference: "",
     commission: "",
+    manualPrice: "",
     commissionPercent: "",
     collectionMethod: "property" as "property" | "platform" | "virtual_card" | "bank_transfer",
     paymentState: "unpaid" as "unpaid" | "deposit" | "full" | "custom",
@@ -134,14 +135,21 @@ export function ManualBookingModal({
           checkOut: f.checkOut,
           rooms: f.rooms,
           adults: f.adults,
-          children: f.children,
+          children: 0,
           taxPercent: data.settings.taxPercent,
           serviceFeeMinor: data.settings.serviceFeeMinor,
         })
       : null;
 
-  const totalMinor = q?.ok ? q.price.totalMinor : 0;
-  const depositMinor = q?.ok ? q.price.depositMinor : 0;
+  const manualTotalMinor = f.manualPrice === "" ? null : Math.round(Number(f.manualPrice) * 100);
+  const totalMinor =
+    manualTotalMinor && manualTotalMinor > 0 ? manualTotalMinor : q?.ok ? q.price.totalMinor : 0;
+  const depositMinor =
+    manualTotalMinor && manualTotalMinor > 0 && q?.ok && q.price.totalMinor > 0
+      ? Math.round((manualTotalMinor * q.price.depositMinor) / q.price.totalMinor)
+      : q?.ok
+        ? q.price.depositMinor
+        : 0;
   const customAmountMinor = Math.round(Number(f.amountReceived) * 100);
   const paidMinor =
     f.paymentState === "deposit"
@@ -266,7 +274,7 @@ export function ManualBookingModal({
         checkOut: f.checkOut,
         rooms: f.roomId ? 1 : f.rooms,
         adults: f.adults,
-        children: f.children,
+        children: 0,
         ...(paidMinor > 0 && paidMinor < totalMinor
           ? { paymentChoice: "deposit" as const }
           : f.paymentState === "full" || (totalMinor > 0 && paidMinor === totalMinor)
@@ -286,6 +294,7 @@ export function ManualBookingModal({
             externalReference: f.externalReference.trim(),
             commissionMinor,
             commissionPercent,
+            manualTotalMinor,
             collectionMethod: f.collectionMethod,
             initialPayment:
               paidMinor > 0 ? { amountMinor: paidMinor, method: f.paymentMethod, note: "" } : null,
@@ -374,6 +383,7 @@ export function ManualBookingModal({
       status: "pending",
       externalReference: "",
       commission: "",
+      manualPrice: "",
       commissionPercent: "",
       collectionMethod: "property" as "property" | "platform" | "virtual_card" | "bank_transfer",
       paymentState: "unpaid",
@@ -539,7 +549,10 @@ export function ManualBookingModal({
             required
             value={f.checkIn}
             onChange={(e) => set("checkIn", e.target.value)}
-            className={inputCls + " mt-1"}
+            className={
+              inputCls +
+              " mt-1 rounded-2xl border-copper/40 bg-[linear-gradient(160deg,var(--card),color-mix(in_oklch,var(--sand)_30%,var(--card)))] px-4 py-3 font-bold shadow-sm"
+            }
             aria-invalid={!!fieldErrors.checkIn}
             aria-describedby={fieldErrors.checkIn ? "manual-booking-error" : undefined}
           />
@@ -553,7 +566,10 @@ export function ManualBookingModal({
             min={f.checkIn}
             value={f.checkOut}
             onChange={(e) => set("checkOut", e.target.value)}
-            className={inputCls + " mt-1"}
+            className={
+              inputCls +
+              " mt-1 rounded-2xl border-copper/40 bg-[linear-gradient(160deg,var(--card),color-mix(in_oklch,var(--sand)_30%,var(--card)))] px-4 py-3 font-bold shadow-sm"
+            }
             aria-invalid={!!fieldErrors.checkOut}
             aria-describedby={fieldErrors.checkOut ? "manual-booking-error" : undefined}
           />
@@ -582,11 +598,37 @@ export function ManualBookingModal({
             {freeRooms.length < f.rooms ? ` · ${o("soldOutHint")}` : ""}
           </p>
         )}
-        <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+        <div className="grid grid-cols-2 gap-2 sm:col-span-2">
           {num("rooms", 1, 10)}
-          {num("adults", 1, 30)}
-          {num("children", 0, 30)}
+          <label className="text-sm">
+            {lang === "ar" ? "عدد الأفراد" : "Guests"}
+            <input
+              type="number"
+              min={1}
+              max={30}
+              value={f.adults}
+              onChange={(e) =>
+                set("adults", Math.max(1, Math.min(30, Number(e.target.value) || 1)))
+              }
+              className={inputCls + " mt-1"}
+            />
+          </label>
         </div>
+        <label className="text-sm sm:col-span-2">
+          {lang === "ar"
+            ? "السعر اليدوي الإجمالي بالدولار (اختياري)"
+            : "Manual total price USD (optional)"}
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={f.manualPrice}
+            onChange={(e) => set("manualPrice", e.target.value)}
+            placeholder={q?.ok ? String(q.price.totalMinor / 100) : ""}
+            className={inputCls + " mt-1"}
+          />
+        </label>
         <label className="text-sm">
           {o("guestName")}
           <input
@@ -638,16 +680,6 @@ export function ManualBookingModal({
             id="manual-booking-country"
             value={f.country}
             onChange={(country) => set("country", country)}
-          />
-        </div>
-        <div className="text-sm">
-          <label htmlFor="manual-booking-nationality" className="mb-1 block">
-            {lang === "ar" ? "الجنسية" : "Nationality"}
-          </label>
-          <CountryPicker
-            id="manual-booking-nationality"
-            value={f.nationality}
-            onChange={(nationality) => set("nationality", nationality)}
           />
         </div>
         <label className="text-sm">

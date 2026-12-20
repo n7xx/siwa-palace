@@ -574,6 +574,7 @@ export async function apiCreateStaffReservation(input: {
   externalReference?: string;
   commissionMinor?: number;
   commissionPercent?: number | null;
+  manualTotalMinor?: number | null;
   collectionMethod?: "property" | "platform" | "virtual_card" | "bank_transfer";
   initialPayment?: {
     amountMinor: number;
@@ -594,6 +595,7 @@ export async function apiCreateStaffReservation(input: {
         externalReference: input.externalReference ?? "",
         commissionMinor: input.commissionMinor ?? 0,
         commissionPercent: input.commissionPercent ?? null,
+        manualTotalMinor: input.manualTotalMinor ?? null,
         collectionMethod: input.collectionMethod ?? "property",
         initialPayment: input.initialPayment ?? null,
         notes: input.notes,
