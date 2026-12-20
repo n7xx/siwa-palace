@@ -36,7 +36,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
-import { Eye, EyeOff, FolderOpen, Images, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, FolderOpen, Images, Plus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery")({
   head: () => ({
@@ -324,26 +324,36 @@ function AdminGallery() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <header className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card px-4 py-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:px-6 sm:py-5">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/15 via-transparent to-secondary/50"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-primary via-copper to-primary"
         />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
-              <Images size={26} aria-hidden />
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
+              <Images size={22} aria-hidden />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-copper">
                 Siwa Palace
               </p>
-              <h1 className="mt-1 font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
+              <h1 className="mt-0.5 font-display text-2xl font-semibold leading-tight sm:text-3xl">
+                {t("admin.gallery")}
+              </h1>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-bold">
                   <FolderOpen aria-hidden size={13} className="text-copper" />
                   {dc("galleryCategories")} · {categories.length}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-bold">
+                  <Images aria-hidden size={13} className="text-copper" />
+                  {dc("galleryItems")} · {items.length}
                 </span>
                 <span
                   style={{
@@ -360,7 +370,7 @@ function AdminGallery() {
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <AdminExportButtons
               section="gallery"
               title={t("admin.gallery")}
@@ -408,29 +418,35 @@ function AdminGallery() {
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
       <section
         aria-labelledby="gallery-categories-heading"
-        className="rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7"
+        className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl">
-            <h2 id="gallery-categories-heading" className="font-display text-2xl font-semibold">
-              {dc("galleryCategories")}
-            </h2>
+          <div className="max-w-2xl min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="gallery-categories-heading" className="font-display text-xl font-semibold">
+                {dc("galleryCategories")}
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                {categories.filter((category) => category.active).length}/{categories.length} ·{" "}
+                {dc("galleryCategoryActive")}
+              </span>
+            </div>
             <p className="mt-1 text-sm text-muted-foreground">{dc("galleryCategoriesHint")}</p>
           </div>
           <Button
             variant="ghost"
-            className={`${btnPrimary} min-h-11 rounded-full px-5 font-bold shadow`}
+            className={`${btnPrimary} min-h-11 shrink-0 rounded-full px-5 font-bold shadow`}
             onClick={openNewCategory}
           >
             <Plus aria-hidden size={17} /> {dc("newGalleryCategory")}
           </Button>
         </div>
         {categories.length === 0 ? (
-          <div className="mt-5 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-8 text-center">
+          <div className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-7 text-center">
             <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-copper shadow">
               <FolderOpen size={22} aria-hidden />
             </span>
@@ -443,15 +459,18 @@ function AdminGallery() {
             {categories.map((category, index) => (
               <li
                 key={category.id}
-                className="relative overflow-hidden rounded-[1.5rem] border border-border/80 bg-secondary/30 p-4 shadow-sm transition hover:-translate-y-px hover:shadow-md"
+                className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-border/80 bg-secondary/30 p-4 shadow-sm transition hover:-translate-y-px hover:border-copper/50 hover:shadow-md focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 <span
                   aria-hidden
                   className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-copper to-primary"
                 />
-                <span className="inline-flex items-center gap-2">
-                  <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-copper text-sm font-extrabold tabular-nums text-primary-foreground shadow">
-                    {index + 1}
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    aria-hidden
+                    className="font-display text-3xl font-semibold leading-none tabular-nums text-copper"
+                  >
+                    {String(index + 1).padStart(2, "0")}
                   </span>
                   <span
                     style={
@@ -467,43 +486,44 @@ function AdminGallery() {
                             color: "#374151",
                           }
                     }
-                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
                   >
                     {category.active ? dc("galleryCategoryActive") : dc("galleryCategoryInactive")}
                   </span>
-                </span>
+                </div>
                 <div
-                  className="mt-3 min-w-0"
+                  className="mb-3 mt-3 min-w-0"
                   title={`${dc("galleryCategorySlug")}: ${category.slug}`}
                 >
                   <p className="truncate text-base font-extrabold">{categoryName(category)}</p>
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                  <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-0.5 text-xs font-bold tabular-nums text-muted-foreground shadow-sm">
+                    <Images aria-hidden size={13} className="text-copper" />
                     {itemCountLabel(itemsIn(category.id).length)}
                   </p>
                   {pick(category.description, lang) && (
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {pick(category.description, lang)}
                     </p>
                   )}
                 </div>
-                <div className="mt-4 flex flex-wrap gap-1.5">
+                <div className="mt-auto flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
                   <Button
                     variant="ghost"
-                    className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                    className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
                     disabled={busy || index === 0}
                     onClick={() => moveCategory(category.id, -1)}
                     aria-label={`${ui("Move up")}: ${categoryName(category)}`}
                   >
-                    ↑
+                    <ArrowUp aria-hidden size={16} />
                   </Button>
                   <Button
                     variant="ghost"
-                    className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                    className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
                     disabled={busy || index === categories.length - 1}
                     onClick={() => moveCategory(category.id, 1)}
                     aria-label={`${ui("Move down")}: ${categoryName(category)}`}
                   >
-                    ↓
+                    <ArrowDown aria-hidden size={16} />
                   </Button>
                   <Button
                     variant="ghost"
@@ -558,27 +578,46 @@ function AdminGallery() {
 
       <section
         aria-labelledby="gallery-items-heading"
-        className="rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7"
+        className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
       >
-        <h2 id="gallery-items-heading" className="font-display text-2xl font-semibold">
-          {dc("galleryItems")}
-        </h2>
-        {groups.map((group) => (
-          <div key={group.category?.id ?? "uncategorized"} className="mt-7 first:mt-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="gallery-items-heading" className="font-display text-xl font-semibold">
+            {dc("galleryItems")}
+          </h2>
+          <p className="text-xs font-bold tabular-nums text-muted-foreground">
+            {itemCountLabel(items.length)} · {t("admin.visible")}{" "}
+            {items.filter((item) => item.visible).length}/{items.length}
+          </p>
+        </div>
+        {groups.map((group, groupIndex) => (
+          <div
+            key={group.category?.id ?? "uncategorized"}
+            className="mt-6 border-t border-border/70 pt-5 first:mt-4 first:border-t-0 first:pt-1"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold">
-                {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
-                <span className="text-sm font-normal text-muted-foreground">
-                  · {itemCountLabel(group.items.length)}
-                  {group.category && !group.category.active
-                    ? ` · ${dc("galleryCategoryInactive")}`
-                    : ""}
+              <div className="flex min-w-0 items-baseline gap-3">
+                <span
+                  aria-hidden
+                  className="font-display text-2xl font-semibold leading-none tabular-nums text-copper"
+                >
+                  {String(groupIndex + 1).padStart(2, "0")}
                 </span>
-              </h3>
+                <div className="min-w-0">
+                  <h3 className="truncate text-lg font-extrabold">
+                    {group.category ? categoryName(group.category) : dc("galleryUncategorized")}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-bold tabular-nums text-muted-foreground">
+                    {itemCountLabel(group.items.length)}
+                    {group.category && !group.category.active
+                      ? ` · ${dc("galleryCategoryInactive")}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
               {group.category && (
                 <Button
                   variant="ghost"
-                  className={`${btnOutline} min-h-11 rounded-full px-4 font-bold`}
+                  className={`${btnOutline} min-h-11 shrink-0 rounded-full px-4 font-bold`}
                   onClick={() => openNewItem(group.category?.id)}
                 >
                   <Plus aria-hidden size={16} className="text-copper" /> {dc("addGalleryItem")}
@@ -586,7 +625,7 @@ function AdminGallery() {
               )}
             </div>
             {group.category && pick(group.category.description, lang) && (
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
                 {pick(group.category.description, lang)}
               </p>
             )}
@@ -600,26 +639,46 @@ function AdminGallery() {
                 </p>
               </div>
             ) : (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
                 {group.items.map((g, index) => (
-                  <div
+                  <article
                     key={g.id}
-                    className="overflow-hidden rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:shadow-[0_26px_55px_-30px_rgba(0,0,0,0.7)]"
+                    aria-labelledby={`gallery-item-${g.id}-caption`}
+                    className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_26px_55px_-30px_rgba(0,0,0,0.7)] focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="relative aspect-video overflow-hidden bg-secondary/50">
+                    <div
+                      className={`relative overflow-hidden bg-secondary/50 ${
+                        g.type === "video"
+                          ? "aspect-video"
+                          : index % 4 === 0
+                            ? "aspect-[4/5]"
+                            : index % 4 === 1
+                              ? "aspect-[4/3]"
+                              : index % 4 === 2
+                                ? "aspect-[3/4]"
+                                : "aspect-[16/11]"
+                      }`}
+                    >
                       {g.url && !g.isPlaceholder ? (
                         <GalleryMediaPreview
                           url={g.url}
                           type={g.type}
                           alt={importedText(g.caption, lang)}
                           placeholderLabel={pick(g.caption, lang)}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                          placeholderClassName="h-full w-full"
                         />
                       ) : (
                         <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
                       )}
-                    </div>
-                    <div className="p-4">
-                      <div className="flex flex-wrap gap-1.5">
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent"
+                      />
+                      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+                        <span className="inline-flex min-h-8 items-center rounded-full bg-ink/75 px-2.5 py-1 text-xs font-extrabold tabular-nums text-ink-foreground shadow backdrop-blur-sm">
+                          #{index + 1}
+                        </span>
                         <span
                           style={
                             g.visible
@@ -634,7 +693,7 @@ function AdminGallery() {
                                   color: "#374151",
                                 }
                           }
-                          className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                          className="inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold shadow"
                         >
                           {g.visible ? (
                             <Eye aria-hidden size={13} />
@@ -643,6 +702,8 @@ function AdminGallery() {
                           )}
                           {g.visible ? t("admin.visible") : dc("hideItem")}
                         </span>
+                      </div>
+                      <div className="absolute inset-x-0 bottom-0 p-4 pt-10 text-ink-foreground">
                         {g.isPlaceholder && (
                           <span
                             style={{
@@ -650,23 +711,30 @@ function AdminGallery() {
                               borderColor: "#f59e0b",
                               color: "#92400e",
                             }}
-                            className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                            className="mb-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold"
                           >
                             {t("common.placeholderPhoto")}
                           </span>
                         )}
+                        <p
+                          id={`gallery-item-${g.id}-caption`}
+                          className="line-clamp-2 text-base font-extrabold leading-snug drop-shadow"
+                        >
+                          {importedText(g.caption, lang) || "—"}
+                        </p>
+                        <p className="mt-1 text-xs font-bold tabular-nums text-ink-foreground/85">
+                          {group.category
+                            ? categoryName(group.category)
+                            : dc("galleryUncategorized")}{" "}
+                          · #{index + 1}
+                        </p>
                       </div>
-                      <p className="mt-2.5 truncate text-[15px] font-extrabold">
-                        {importedText(g.caption, lang) || "—"}
-                      </p>
-                      <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                        {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
-                        · #{index + 1}
-                      </p>
-                      <label className="mt-3 block text-xs text-muted-foreground">
+                    </div>
+                    <div className="space-y-3 bg-card p-3.5 transition group-hover:bg-secondary/50 group-focus-within:bg-secondary/50 motion-reduce:transition-none">
+                      <label className="block text-xs font-bold text-muted-foreground">
                         {dc("galleryCategoryAssign")}
                         <select
-                          className={inputCls + " mt-1"}
+                          className={inputCls + " mt-1.5 min-h-11"}
                           disabled={busy}
                           value={categoryOf(g)?.id ?? ""}
                           aria-label={`${dc("galleryCategoryAssign")}: ${importedText(g.caption, lang) || g.id}`}
@@ -687,28 +755,28 @@ function AdminGallery() {
                           {categoryOptions(categoryOf(g)?.id ?? null)}
                         </select>
                       </label>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
                         <Button
                           variant="ghost"
-                          className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
                           disabled={busy || index === 0}
                           onClick={() => moveItem(group.items, g.id, -1)}
-                          aria-label={ui("Move up")}
+                          aria-label={`${ui("Move up")}: ${importedText(g.caption, lang) || g.id}`}
                         >
-                          ↑
+                          <ArrowUp aria-hidden size={16} />
                         </Button>
                         <Button
                           variant="ghost"
-                          className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
                           disabled={busy || index === group.items.length - 1}
                           onClick={() => moveItem(group.items, g.id, 1)}
-                          aria-label={ui("Move down")}
+                          aria-label={`${ui("Move down")}: ${importedText(g.caption, lang) || g.id}`}
                         >
-                          ↓
+                          <ArrowDown aria-hidden size={16} />
                         </Button>
                         <Button
                           variant="ghost"
-                          className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
                           disabled={busy}
                           aria-pressed={g.visible}
                           aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
@@ -744,13 +812,14 @@ function AdminGallery() {
                         <Button
                           variant="ghost"
                           className={`${btnDanger} min-h-11 rounded-full px-3.5 font-bold`}
+                          aria-label={`${t("common.delete")}: ${importedText(g.caption, lang) || g.id}`}
                           onClick={() => setToDelete(g)}
                         >
                           {t("common.delete")}
                         </Button>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
