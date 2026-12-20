@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import { MapPin, Star } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 const MAPS_URL =
   "https://www.google.com/maps/place/Siwa+Palace+Eco-Lodge/data=!4m2!3m1!1s0x147aaf53148b9f4f:0xc69436dcbecbc615";
 const REVIEW_URL = "https://g.page/r/CRXGy77cNpTGEBM/review";
-const EMBED_URL = "https://www.google.com/maps?q=Siwa+Palace+Eco-Lodge,+El-Shahayem+Street,+Siwa+Oasis,+Egypt&z=16&output=embed";
+const EMBED_URL =
+  "https://www.google.com/maps?q=Siwa+Palace+Eco-Lodge,+El-Shahayem+Street,+Siwa+Oasis,+Egypt&z=16&output=embed";
 
 /** Real Google reviews for Siwa Palace Eco-Lodge, checked 20 Dec 2026. */
 const REVIEWS = [
@@ -19,6 +21,10 @@ const REVIEWS = [
   {
     name: "Hossam",
     text: "الفندق جميل جدا والاستقبال غاية الروعة، وأشرف مدير الفندق من الشخصيات المحترمة، والاستف رائع وراقي جدا.",
+  },
+  {
+    name: "capten",
+    text: "خدمة مميزة وغرف جميلة ومكان مميز قريب من المدينة، استقبال مميز جدا.",
   },
   {
     name: "Hima",
@@ -36,9 +42,33 @@ function Stars() {
   );
 }
 
+type LiveReviews = {
+  rating: number;
+  reviewCount: number;
+  reviews: { name: string; rating: number; text: string }[];
+};
+
 export function GoogleReviews() {
   const { lang } = useI18n();
   const ar = lang === "ar";
+  const [live, setLive] = useState<LiveReviews | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/public/google-reviews")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: LiveReviews | null) => {
+        if (!cancelled && data && data.reviews.length > 0) setLive(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const rating = live?.rating ?? 4.9;
+  const reviewCount = live?.reviewCount ?? 234;
+  const reviews = live?.reviews ?? REVIEWS;
   return (
     <section className="border-y border-border bg-background py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
@@ -49,16 +79,16 @@ export function GoogleReviews() {
           </h2>
           <p className="flex items-center gap-2 pb-1 text-sm text-muted-foreground">
             <Stars />
-            <strong className="text-base text-foreground">4.9</strong>
-            {ar ? "من 234 تقييم على Google" : "from 234 reviews on Google"}
+            <strong className="text-base text-foreground">{rating.toFixed(1)}</strong>
+            {ar ? `من ${reviewCount} تقييم على Google` : `from ${reviewCount} reviews on Google`}
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {REVIEWS.map((review) => (
+        <div className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 [-ms-overflow-style:none] [scrollbar-width:thin]">
+          {reviews.map((review) => (
             <figure
               key={review.name}
-              className="flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm"
+              className="flex w-[85%] shrink-0 snap-start flex-col rounded-3xl border border-border bg-card p-6 shadow-sm sm:w-[420px]"
             >
               <Stars />
               <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-muted-foreground">
@@ -74,13 +104,13 @@ export function GoogleReviews() {
           ))}
         </div>
 
-        <div className="mt-12 grid overflow-hidden rounded-3xl border border-border lg:grid-cols-5">
-          <div className="flex flex-col justify-center gap-3 bg-[var(--section-warm)] p-8 lg:col-span-2">
+        <div className="mt-12 grid overflow-hidden rounded-[2rem] border border-border shadow-xl lg:grid-cols-5">
+          <div className="flex flex-col justify-center gap-3 bg-ink p-8 text-ink-foreground lg:col-span-2">
             <p className="flex items-center gap-2 font-display text-2xl">
               <MapPin className="text-copper" aria-hidden />
               Siwa Palace Eco-Lodge
             </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-ink-foreground/80">
               {ar
                 ? "شارع الشحايم، واحة سيوة، محافظة مطروح 51714، مصر"
                 : "El-Shahayem Street, Siwa Oasis, Matrouh Governorate 51714, Egypt"}
@@ -109,7 +139,7 @@ export function GoogleReviews() {
             src={EMBED_URL}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            className="h-80 w-full border-0 lg:col-span-3 lg:h-full lg:min-h-80"
+            className="h-96 w-full border-0 lg:col-span-3 lg:h-full lg:min-h-[420px]"
           />
         </div>
       </div>

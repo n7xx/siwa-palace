@@ -4,6 +4,7 @@ import { clientIp, consumeRateLimit, deny, requireDashboardRead } from "../ident
 import type { RouteContext } from "./context.js";
 import { denyValidation } from "../validation.js";
 import { ExchangeRateCache } from "../exchange-rates.js";
+import { GoogleReviewsCache } from "../google-reviews.js";
 import { isTestMarkedName } from "../public-inventory.js";
 
 const contactSchema = z.object({
@@ -34,6 +35,7 @@ export const PUBLIC_GALLERY_CATEGORY_LIMIT = 200;
 export const PUBLIC_CATEGORY_LIMIT = 200;
 export const PUBLIC_RATE_PLAN_LIMIT = 500;
 const exchangeRateCache = new ExchangeRateCache();
+const googleReviewsCache = new GoogleReviewsCache();
 
 export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): void {
   // Dashboard converter only. Same-origin proxy because CSP forbids the
@@ -49,6 +51,16 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
         .send(payload);
     } catch {
       return deny(reply, 502, "exchange_rates_unavailable");
+    }
+  });
+
+  app.get("/api/public/google-reviews", async (_req, reply) => {
+    if (!googleReviewsCache.configured) return deny(reply, 503, "google_reviews_unavailable");
+    try {
+      const payload = await googleReviewsCache.get();
+      return reply.header("Cache-Control", "public, max-age=3600").send(payload);
+    } catch {
+      return deny(reply, 502, "google_reviews_unavailable");
     }
   });
 

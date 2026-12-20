@@ -7,6 +7,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, BrandLogo } from "@/components/SiteChrome";
 import { KershefFigure } from "@/components/Editorial";
+import { GoogleReviews } from "@/components/GoogleReviews";
 import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
@@ -174,6 +175,7 @@ function AboutPage() {
           </Button>
         </div>
       </section>
+      <GoogleReviews />
     </PageShell>
   );
 }

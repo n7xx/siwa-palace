@@ -66,6 +66,7 @@ export const API_PROXY_TIMEOUT_MS = 30_000;
 /** Exact method + path pairs registered by the backend. */
 const EXACT_ROUTES = new Set([
   "GET /api/public/site",
+  "GET /api/public/google-reviews",
   "GET /api/public/rooms",
   "GET /api/admin/exchange-rates",
   "POST /api/public/contact",
