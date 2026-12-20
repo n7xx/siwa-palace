@@ -14,17 +14,16 @@ describe("Instinct 87-88", () => {
     expect(teamSection).toContain("<table");
     expect(teamSection).toContain('<caption className="sr-only">{dc("teamProfiles")}</caption>');
     for (const key of [
-      "fullName",
-      "saveFieldEmail",
-      "username",
+      "profileDetails",
       "role",
+      "permissions",
       "phone",
       "country",
       "accountStatus",
     ]) {
       expect(teamSection).toContain(`dc("${key}")`);
     }
-    expect(teamSection.match(/<th scope="col"/g)).toHaveLength(7);
+    expect(teamSection.match(/<th scope="col"/g)).toHaveLength(5);
     expect(teamSection).toContain('<th scope="row"');
     expect(teamSection).not.toContain("md:grid-cols-2");
   });

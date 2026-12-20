@@ -768,12 +768,9 @@ export const dashboardData = {
   signInMethods: "Méthodes de connexion",
   emailVerified: "E-mail vérifié",
   emailNotVerified: "E-mail non vérifié",
-  adminPermissions:
-    "Tableau de bord complet, utilisateurs, rôles, contenu, tarifs, paiements et paramètres",
-  staffPermissions:
-    "Réservations, acomptes, inventaire, paiements, messages et profil personnel, sans tarifs, paramètres ni utilisateurs",
-  viewerPermissions:
-    "Lecture seule : réservations, acomptes, inventaire, paiements, messages et assistance",
+  adminPermissions: "Tableau de bord et paramètres complets",
+  staffPermissions: "Opérations, messages et profil personnel",
+  viewerPermissions: "Lecture seule",
   saveProfile: "Enregistrer le profil",
   profileSaved: "Profil enregistré.",
   cancel: "Annuler",

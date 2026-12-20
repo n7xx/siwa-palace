@@ -2375,7 +2375,7 @@ function UsersPage() {
           </ul>
         </section>
       )}
-      <section className="premium-panel p-4 sm:p-5">
+      <section className="premium-panel team-profiles-panel p-4 sm:p-5">
         <div className="users-section-head">
           <span className="users-section-icon" aria-hidden>
             <BadgeCheck size={19} />
@@ -2386,30 +2386,20 @@ function UsersPage() {
           </div>
           <span className="users-count-pill ms-auto">{formatNumber(lang, team.length)}</span>
         </div>
-        <div className="premium-table-wrap mt-3.5">
-          <table className="w-full min-w-[980px] border-collapse text-sm">
+        <div className="premium-table-wrap team-profiles-wrap mt-3.5">
+          <table className="team-profiles-table w-full border-collapse text-sm">
             <caption className="sr-only">{dc("teamProfiles")}</caption>
             <thead className="bg-muted/50 text-start">
               <tr>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("fullName")}
+                <th scope="col">{dc("profileDetails")}</th>
+                <th scope="col">
+                  {dc("role")} · {dc("permissions")}
                 </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("saveFieldEmail")} / {dc("username")}
+                <th scope="col">
+                  {dc("phone")} · {dc("country")}
                 </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("role")}
-                </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("phone")}
-                </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("country")}
-                </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                  {dc("accountStatus")}
-                </th>
-                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
+                <th scope="col">{dc("accountStatus")}</th>
+                <th scope="col">
                   <span className="sr-only">{dc("editProfile")}</span>
                 </th>
               </tr>
@@ -2430,10 +2420,10 @@ function UsersPage() {
                     key={profile.id}
                     id={`team-profile-${profile.id}`}
                     data-newly-created={profile.id === createdUser?.id || undefined}
-                    className={`align-top ${profile.id === createdUser?.id ? "bg-copper/10 outline outline-2 outline-copper/50" : ""}`}
+                    className={`team-profile-row ${profile.id === createdUser?.id ? "is-new" : ""}`}
                   >
-                    <th scope="row" className="px-3.5 py-3 text-start font-normal">
-                      <div className="flex items-start gap-3">
+                    <th scope="row" className="team-profile-member">
+                      <div className="flex items-center gap-3">
                         {profile.avatarDisplayUrl ? (
                           <img
                             src={profile.avatarDisplayUrl}
@@ -2454,39 +2444,34 @@ function UsersPage() {
                               </span>
                             )}
                           </p>
-                          <p className="mt-1 text-muted-foreground">
-                            {[profile.jobTitle, profile.department].filter(Boolean).join(" · ") ||
-                              "—"}
-                          </p>
-                          {profile.bio && (
-                            <p className="mt-2 max-w-sm whitespace-pre-wrap text-muted-foreground">
-                              {profile.bio}
+                          {[profile.jobTitle, profile.department].filter(Boolean).length > 0 && (
+                            <p className="team-profile-meta">
+                              {[profile.jobTitle, profile.department].filter(Boolean).join(" · ")}
                             </p>
                           )}
+                          <p className="team-profile-identifier" dir="ltr">
+                            {profile.username ? `@${profile.username}` : profile.email || "—"}
+                          </p>
+                          {role.isAdmin && (
+                            <p className="team-profile-signin">
+                              {profile.providers.length ? profile.providers.join(" · ") : "—"}
+                              {" · "}
+                              {profile.credentialKind === "username"
+                                ? dc("usernameLogin")
+                                : profile.emailVerified
+                                  ? dc("emailVerified")
+                                  : dc("emailNotVerified")}
+                              {profile.mustChangePassword
+                                ? ` · ${dc("mustChangePasswordPending")}`
+                                : ""}
+                            </p>
+                          )}
+                          {profile.bio && <p className="team-profile-bio">{profile.bio}</p>}
                         </div>
                       </div>
                     </th>
-                    <td className="px-3.5 py-3">
-                      <p className="break-all" dir="ltr">
-                        {profile.username ? `@${profile.username}` : profile.email || "—"}
-                      </p>
-                      {role.isAdmin && (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {dc("signInMethods")}:{" "}
-                          {profile.providers.length ? profile.providers.join(", ") : "—"} ·{" "}
-                          {profile.credentialKind === "username"
-                            ? dc("usernameLogin")
-                            : profile.emailVerified
-                              ? dc("emailVerified")
-                              : dc("emailNotVerified")}
-                          {profile.mustChangePassword
-                            ? ` · ${dc("mustChangePasswordPending")}`
-                            : ""}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <div className="flex flex-wrap gap-2">
+                    <td className="team-profile-access">
+                      <div className="flex flex-wrap gap-1.5">
                         {profile.roles.map((profileRole) => (
                           <span key={profileRole} className="users-role-pill">
                             {dc(profileRole)}
@@ -2506,8 +2491,7 @@ function UsersPage() {
                           </span>
                         ))}
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {dc("permissions")}:{" "}
+                      <p className="team-profile-permissions">
                         {profile.roles.includes("admin")
                           ? dc("adminPermissions")
                           : profile.roles.includes("staff")
@@ -2515,18 +2499,19 @@ function UsersPage() {
                             : dc("viewerPermissions")}
                       </p>
                     </td>
-                    <td className="px-3.5 py-3" dir="ltr">
-                      {profile.phone || "—"}
+                    <td className="team-profile-contact">
+                      <span dir="ltr">{profile.phone || "—"}</span>
+                      <span>{profile.country || "—"}</span>
                     </td>
-                    <td className="px-3.5 py-3">{profile.country || "—"}</td>
-                    <td className="px-3.5 py-3">{statusBadge(profile.accountStatus)}</td>
-                    <td className="px-3.5 py-3">
-                      <div className="flex flex-wrap gap-2">
+                    <td className="team-profile-status">{statusBadge(profile.accountStatus)}</td>
+                    <td className="team-profile-actions-cell">
+                      <div className="team-profile-actions">
                         {canEdit && (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
+                            className="team-profile-action is-edit"
                             disabled={busy}
                             onClick={() => openProfileEditor(profile)}
                           >
@@ -2538,6 +2523,7 @@ function UsersPage() {
                             type="button"
                             size="sm"
                             variant="outline"
+                            className="team-profile-action"
                             disabled={busy}
                             onClick={() => {
                               setPendingReset({
@@ -2556,9 +2542,7 @@ function UsersPage() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className={
-                              profile.accountStatus === "disabled" ? undefined : "text-destructive"
-                            }
+                            className={`team-profile-action ${profile.accountStatus === "disabled" ? "is-enable" : "is-disable"}`}
                             disabled={busy}
                             onClick={() => {
                               setPendingStatusChange({
@@ -2582,8 +2566,8 @@ function UsersPage() {
                           <Button
                             type="button"
                             size="sm"
-                            variant="outline"
-                            className="text-destructive"
+                            variant="ghost"
+                            className="team-profile-action is-delete"
                             disabled={busy}
                             onClick={() => {
                               setPendingDelete({

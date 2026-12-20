@@ -1422,6 +1422,142 @@
   font-size: 0.85rem;
   font-weight: 700;
 }
+/* Team profiles: one aligned member row, concise access, tidy actions. */
+.team-profiles-panel {
+  padding: 1rem;
+}
+.team-profiles-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--background) 38%, var(--card));
+}
+.team-profiles-table {
+  min-width: 54rem;
+}
+.team-profiles-table thead th {
+  padding: 0.62rem 0.85rem;
+  background: color-mix(in oklab, var(--secondary) 58%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 950;
+  letter-spacing: 0.015em;
+  text-align: start;
+  white-space: nowrap;
+}
+.team-profiles-table tbody td,
+.team-profiles-table tbody th {
+  padding: 0.68rem 0.85rem;
+  vertical-align: middle;
+}
+.team-profile-row {
+  transition: background-color 160ms ease;
+}
+.team-profile-row:hover {
+  background: color-mix(in oklab, var(--copper) 5%, transparent);
+}
+.team-profile-row.is-new {
+  background: color-mix(in oklab, var(--copper) 10%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--copper) 50%, transparent);
+  outline-offset: -2px;
+}
+.team-profile-member {
+  width: 34%;
+  min-width: 17rem;
+  font-weight: 400;
+  text-align: start;
+}
+.team-profile-member .users-avatar {
+  width: 2.55rem;
+  height: 2.55rem;
+}
+.team-profile-meta,
+.team-profile-signin,
+.team-profile-bio {
+  margin-top: 0.12rem;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.team-profile-identifier {
+  margin-top: 0.14rem;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: start;
+}
+.team-profile-bio {
+  display: -webkit-box;
+  max-width: 24rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.team-profile-access {
+  width: 20%;
+  min-width: 11rem;
+}
+.team-profile-permissions {
+  margin-top: 0.38rem;
+  color: var(--muted-foreground);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.team-profile-contact {
+  width: 13%;
+  min-width: 7.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.team-profile-contact span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.team-profile-status {
+  width: 9%;
+  min-width: 6.5rem;
+  white-space: nowrap;
+}
+.team-profile-actions-cell {
+  width: 24%;
+  min-width: 15rem;
+}
+.team-profile-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+.team-profile-actions .team-profile-action {
+  width: 100%;
+  min-height: 2.45rem;
+  justify-content: center;
+  padding-inline: 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.team-profile-actions .is-edit {
+  border-color: color-mix(in oklab, var(--copper) 52%, var(--border));
+  background: color-mix(in oklab, var(--copper) 12%, var(--card));
+}
+.team-profile-actions .is-disable,
+.team-profile-actions .is-delete {
+  color: var(--destructive);
+}
+.team-profile-actions .is-delete {
+  border: 1px solid color-mix(in oklab, var(--destructive) 34%, var(--border));
+  background: color-mix(in oklab, var(--destructive) 6%, transparent);
+}
+.team-profile-actions .is-enable {
+  border-color: rgb(22 163 74 / 0.45);
+  color: #86efac;
+}
 @media (max-width: 767px) {
   .users-premium-page .premium-toolbar {
     top: 4.35rem;

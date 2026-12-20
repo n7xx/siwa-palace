@@ -765,12 +765,9 @@ export const dashboardData = {
   signInMethods: "Anmeldemethoden",
   emailVerified: "E-Mail bestätigt",
   emailNotVerified: "E-Mail nicht bestätigt",
-  adminPermissions:
-    "Vollständiges Dashboard, Benutzer, Rollen, Inhalte, Preise, Zahlungen und Einstellungen",
-  staffPermissions:
-    "Reservierungen, Anzahlungen, Inventar, Zahlungen, Nachrichten und eigenes Profil, ohne Preise, Einstellungen oder Benutzer",
-  viewerPermissions:
-    "Nur Lesen: Reservierungen, Anzahlungen, Bestand, Zahlungen, Nachrichten und Support",
+  adminPermissions: "Gesamtes Dashboard und Einstellungen",
+  staffPermissions: "Betrieb, Nachrichten und eigenes Profil",
+  viewerPermissions: "Nur lesen",
   saveProfile: "Profil speichern",
   profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",

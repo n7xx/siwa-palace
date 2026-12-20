@@ -762,12 +762,9 @@ export const dashboardData = {
   signInMethods: "Metodi di accesso",
   emailVerified: "Email verificata",
   emailNotVerified: "Email non verificata",
-  adminPermissions:
-    "Dashboard completa, utenti, ruoli, contenuti, tariffe, pagamenti e impostazioni",
-  staffPermissions:
-    "Prenotazioni, acconti, inventario, pagamenti, messaggi e profilo personale, senza tariffe, impostazioni o utenti",
-  viewerPermissions:
-    "Sola lettura: prenotazioni, acconti, inventario, pagamenti, messaggi e assistenza",
+  adminPermissions: "Dashboard e impostazioni complete",
+  staffPermissions: "Operazioni, messaggi e profilo personale",
+  viewerPermissions: "Sola lettura",
   saveProfile: "Salva profilo",
   profileSaved: "Profilo salvato.",
   cancel: "Annulla",
