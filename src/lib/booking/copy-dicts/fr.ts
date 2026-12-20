@@ -27,6 +27,8 @@ export const dict: Record<string, string> = {
   "bk.search.errRoomNotFound": "Ce type de chambre n'est pas réservable en ligne.",
   "bk.results.title": "Hébergements disponibles",
   "bk.results.none": "Aucune chambre ne correspond à ces dates. Essayez d'autres dates.",
+  "bk.results.pricesNotPublished":
+    "Les chambres sont disponibles, mais les prix en ligne ne sont pas encore publiés. Contactez l’hôtel.",
   "bk.results.loading": "Vérification de la disponibilité…",
   "bk.results.noInventory":
     "Aucune chambre n’est encore ouverte à la réservation. Contactez l’hôtel.",

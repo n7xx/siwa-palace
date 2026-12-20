@@ -196,6 +196,27 @@ export async function importPhotos(
         );
         catIds[c.key] = ins.rows[0].id;
       }
+      await client.query(
+        `UPDATE room_categories SET deposit_percent=25,updated_at=now() WHERE id=$1 AND coalesce(deposit_percent,0)=0`,
+        [catIds[c.key]],
+      );
+      await client.query(
+        `INSERT INTO rate_plans(category_id,name,nightly_rate_minor,pricing_mode,per_person_rate_minor,occupancy_rates,cancellation,payment,deposit_percent,min_nights,max_nights,seasonal_rates,active,archived,is_test)
+         SELECT $1,jsonb_build_object('en','Standard rate','ar','السعر الأساسي'),$2,'per_person',$3,$4::jsonb,'flexible','deposit',25,1,60,'[]'::jsonb,true,false,false
+         WHERE NOT EXISTS (SELECT 1 FROM rate_plans WHERE category_id=$1 AND active=true AND archived=false AND is_test=false)`,
+        [
+          catIds[c.key],
+          c.key === "single" ? 1500 : c.key === "double" ? 2000 : 3000,
+          c.key === "single" ? 1500 : 1000,
+          JSON.stringify(
+            c.key === "single"
+              ? { 1: 1500 }
+              : c.key === "double"
+                ? { 1: 1500, 2: 2000 }
+                : { 2: 2000, 3: 3000 },
+          ),
+        ],
+      );
       const photos = curatedPhotoOrder(manifest.items.filter((i) => i.role === `room-${c.key}`));
       // dedupe identical room photos preserving order
       const seen = new Set<string>();

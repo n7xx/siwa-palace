@@ -1,6 +1,6 @@
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Link } from "@tanstack/react-router";
-import { BedDouble, Users, Check, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Room } from "@/lib/types";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
@@ -40,7 +40,7 @@ export function RoomCard({ room }: { room: Room }) {
           sizes="(max-width: 768px) 100vw, 33vw"
           alt={pick(room.name, lang)}
           loading="lazy"
-          className="aspect-[4/3] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
         />
         {!img && (
           <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">
@@ -49,17 +49,13 @@ export function RoomCard({ room }: { room: Room }) {
         )}
       </Link>
       <div className="flex flex-1 flex-col p-6">
-        <p className="flex items-center gap-2 text-sm text-copper">
-          <BedDouble size={18} aria-hidden />
-          {c(`room.${room.category}`)}
-        </p>
+        <p className="flex items-center gap-2 text-sm text-copper">{c(`room.${room.category}`)}</p>
         <h3 className="mt-3 font-display text-3xl">
           <Link to="/rooms/$roomId" params={{ roomId: room.id }}>
             {pick(room.name, lang) || c(`room.${room.category}`)}
           </Link>
         </h3>
         <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-          <Users size={16} aria-hidden />
           {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
         </p>
         {pick(room.description, lang) && (
@@ -73,7 +69,7 @@ export function RoomCard({ room }: { room: Room }) {
             <ul className="mt-3 grid gap-2 text-sm">
               {room.amenities.map((a) => (
                 <li key={a} className="flex items-start gap-2">
-                  <Check size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                  <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-copper" />
                   {ui(a)}
                 </li>
               ))}
@@ -115,7 +111,7 @@ export function RoomCard({ room }: { room: Room }) {
               search={{ roomId: room.id }}
               aria-label={`${c("stay.request")}: ${pick(room.name, lang) || c(`room.${room.category}`)}`}
             >
-              {c("stay.request")} <ArrowUpRight aria-hidden />
+              {c("stay.request")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
           <Button asChild variant="link" className="mt-2 w-full">

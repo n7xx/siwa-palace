@@ -324,6 +324,22 @@ function BookPage() {
   }, [searched, valid, data, f, catFilter, maxPrice, sort, nights, convert]);
 
   const publicCategories = data.categories.filter(isPublicBookableCategory);
+  const unpricedCategories = publicCategories.filter((cat) => {
+    const hasPlan = data.ratePlans.some(
+      (plan) => plan.categoryId === cat.id && isPublicBookablePlan(plan),
+    );
+    return (
+      !hasPlan &&
+      categoryAvailability(data, cat.id, f.checkIn, f.checkOut) >= f.rooms &&
+      guestsPerRoomDistribution(
+        f.adults + f.children,
+        f.rooms,
+        minOccupancyFor(cat),
+        cat.maxOccupancy,
+      ) !== null &&
+      (!catFilter || cat.id === catFilter)
+    );
+  });
   const showFilters =
     searched &&
     ready &&
@@ -566,12 +582,48 @@ function BookPage() {
               <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
                 {bc("bk.results.noInventory")}
               </p>
+            ) : results.length === 0 && unpricedCategories.length > 0 ? (
+              <div className="mt-8">
+                <p
+                  role="status"
+                  className="rounded-2xl border border-copper/40 bg-[var(--section-warm)] p-5 text-center font-medium"
+                >
+                  {bc("bk.results.pricesNotPublished")}
+                </p>
+                <ul className="mt-5 grid gap-5 md:grid-cols-3">
+                  {unpricedCategories.map((cat) => {
+                    const photo = cat.photos
+                      .map((url) => classifyPersistedMedia(url, false))
+                      .find((media) => media.url && !media.isPlaceholder)?.url;
+                    return (
+                      <li key={cat.id} className="room-card overflow-hidden">
+                        {photo && (
+                          <img
+                            src={photo}
+                            alt={pick(cat.name, lang)}
+                            loading="lazy"
+                            className="aspect-[16/10] w-full object-cover"
+                          />
+                        )}
+                        <div className="p-6">
+                          <h3 className="font-display text-3xl">{pick(cat.name, lang)}</h3>
+                          <p className="mt-3 text-sm text-muted-foreground">
+                            {siteCopy("stay.sleeps")} {minOccupancyFor(cat)}–{cat.maxOccupancy}
+                          </p>
+                          <Button asChild variant="hospitality" className="mt-6 w-full">
+                            <Link to="/contact">{siteCopy("stay.request")}</Link>
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ) : results.length === 0 ? (
               <div
                 role="status"
-                className="mt-8 rounded-lg border border-dashed border-border p-8 text-center"
+                className="mt-8 rounded-2xl border border-dashed border-border p-8 text-center"
               >
-                <CalendarSearch className="mx-auto mb-3 size-8 text-copper" aria-hidden />
                 <p className="text-muted-foreground">{bc("bk.results.none")}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{bc("bk.results.emptyPrompt")}</p>
               </div>
