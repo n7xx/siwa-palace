@@ -149,6 +149,7 @@ function toPhysicalRoom(row: Record<string, unknown>): PhysicalRoom {
     description: l7(row["description"]),
     amenities: strArray(row, "amenities"),
     photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+    photoAlts: strArray(row, "photo_alts"),
     beds: str(row, "beds"),
     sizeSqm:
       row["size_sqm"] === null || row["size_sqm"] === undefined ? null : num(row, "size_sqm"),
@@ -168,7 +169,7 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     maxOccupancy: num(row, "max_occupancy"),
     beds: str(row, "beds"),
     amenities: strArray(row, "amenities"),
-    photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
+    photos: [],
     depositPercent: num(row, "deposit_percent"),
     discountPercent: num(row, "discount_percent"),
     discountStartDate:

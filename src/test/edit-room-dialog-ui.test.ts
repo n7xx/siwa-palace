@@ -14,7 +14,8 @@ describe("edit room category dialog UI", () => {
 
   it("edits categories in the single inventory view without a UUID title", () => {
     expect(inventory).toContain('id="room-categories"');
-    expect(inventory).toContain('dc("categoryPhotos")');
+    expect(inventory).not.toContain('dc("categoryPhotos")');
+    expect(inventory).toContain('dc("fixedCategoriesHint")');
     expect(inventory).not.toContain("subtitle={cat.id}");
   });
 });

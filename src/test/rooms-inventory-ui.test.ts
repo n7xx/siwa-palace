@@ -12,7 +12,7 @@ describe("rooms and inventory UI", () => {
     expect(rooms).not.toContain("<table");
     expect(admin).not.toContain('{ to: "/admin/rooms"');
     expect(inventory).toContain('id="room-categories"');
-    expect(inventory).toContain('dc("roomCategoriesHint")');
+    expect(inventory).toContain('dc("fixedCategoriesHint")');
   });
 
   it("separates physical rooms with number, category, status and labelled delete", () => {

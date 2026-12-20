@@ -102,6 +102,7 @@ describe("three room categories and physical room details", () => {
               description: name("Garden room"),
               amenities: ["wifi"],
               photos: ["https://example.com/room-101.jpg"],
+              photoAlts: ["Room 101 garden view"],
               beds: "1 king bed",
               sizeSqm: 32.5,
               floorLabel: "Ground",
@@ -116,7 +117,12 @@ describe("three room categories and physical room details", () => {
     };
     const site = connectedSiteData(editorial, booking);
     expect(site.rooms.map((room) => room.name.en)).toEqual(["Double"]);
-    expect(site.rooms[0]?.images[0]?.url).toBe("https://example.com/room-101.jpg");
+    expect(site.rooms[0]?.images).toEqual([
+      expect.objectContaining({
+        url: "https://example.com/room-101.jpg",
+        alt: "Room 101 garden view",
+      }),
+    ]);
     expect(site.rooms[0]?.physicalRooms?.[0]).toMatchObject({
       label: "101",
       beds: "1 king bed",
@@ -150,9 +156,15 @@ describe("three room categories and physical room details", () => {
       "backend/migrations/0039_room_details_three_categories.sql",
       "utf8",
     );
-    expect(inventory).toContain("uploadSiteMedia(file)");
+    expect(inventory).toContain("uploadSiteMedia(file, (progress)");
     expect(inventory).toContain('accept="image/jpeg,image/png,image/webp,image/avif"');
     expect(inventory).toContain('dc("roomPhotos")');
+    expect(inventory).toContain('dc("dropRoomPhotos")');
+    expect(inventory).toContain('role="progressbar"');
+    expect(inventory).toContain('dc("photoPosition")');
+    expect(inventory).toContain('dc("makeCover")');
+    expect(inventory).toContain('dc("photoAlt")');
+    expect(inventory).not.toContain('dc("categoryPhotos")');
     expect(detail).toContain("PhysicalRoomsSection");
     expect(migration).toContain("archived = true");
     expect(migration).not.toMatch(/DELETE\s+FROM\s+room_categories/i);

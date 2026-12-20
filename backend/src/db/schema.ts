@@ -235,6 +235,7 @@ export const physicalRooms = pgTable("physical_rooms", {
   description: jsonb("description").notNull().default({}),
   amenities: text("amenities").array().notNull().default([]),
   photos: text("photos").array().notNull().default([]),
+  photoAlts: text("photo_alts").array().notNull().default([]),
   beds: text("beds").notNull().default(""),
   sizeSqm: numeric("size_sqm"),
   floorLabel: text("floor_label").notNull().default(""),

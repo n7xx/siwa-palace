@@ -12,6 +12,11 @@ import {
   DoorOpen,
   Users,
   Trash2,
+  ImagePlus,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  Star,
 } from "lucide-react";
 import { Badge, EmptyState, PageHeader, Panel, StatCard } from "@/components/admin/DashboardUI";
 import { dashboardCount, useDashboardCopy } from "@/lib/dashboard-copy";
@@ -25,8 +30,6 @@ import { formValuesEqual } from "@/lib/admin-form-sync";
 import { useI18n, pick } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
 import { useStaffRole } from "@/lib/backend/roles";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
-import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { closureCoversRoom, isSellableRoom, makeId, todayISO } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import { useInterfaceCopy } from "@/lib/interface-copy";
@@ -677,131 +680,70 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
               }
             >
               <p className="mb-4 text-sm text-muted-foreground">
-                {dc("roomCategoriesHint")} {dc("archivedCategoriesHidden")}
+                {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
                 {archivedCategoryCount > 0 ? ` (${formatNumber(lang, archivedCategoryCount)})` : ""}
               </p>
-              <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              <ul className="grid gap-3 sm:grid-cols-3">
                 {categories.map((c) => {
                   const units = data.rooms.filter((r) => r.categoryId === c.id);
-                  const realPhoto = c.photos
-                    .map((url) => classifyPersistedMedia(url, false))
-                    .find((media) => media.url && !media.isPlaceholder);
                   return (
                     <li
                       key={c.id}
-                      className={`flex flex-col overflow-hidden rounded-xl border border-border bg-background/40 transition-shadow hover:shadow-md ${c.active ? "" : "opacity-75"}`}
+                      className={`rounded-xl border border-border bg-background/40 p-3 ${c.active ? "" : "opacity-75"}`}
                     >
-                      <div className="relative">
-                        <img
-                          src={
-                            realPhoto?.url ??
-                            roomReferencePhotos(
-                              c.maxOccupancy === 1
-                                ? "single"
-                                : c.maxOccupancy === 2
-                                  ? "double"
-                                  : "triple",
-                            )[0]?.url
-                          }
-                          alt={realPhoto ? importedText(c.name, lang) : ""}
-                          className="aspect-[16/8] w-full object-cover"
-                          loading="lazy"
-                        />
-                        {!realPhoto && (
-                          <span className="absolute bottom-0 inset-x-0 bg-ink/70 px-3 py-1 text-[11px] text-ink-foreground">
-                            {ui("Placeholder — awaiting owner photos")}
-                          </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">
+                            {importedText(c.name, lang) || dc("unnamedRoom")}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
+                            {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
+                            {dashboardCount(lang, units.length, "units")}
+                          </p>
+                          {c.isTest && (
+                            <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                              {dc("testDataBadge")}
+                            </span>
+                          )}
+                        </div>
+                        {canWrite && (
+                          <div className="flex shrink-0 gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                              title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                              onClick={() => setEditCat(c)}
+                            >
+                              <Pencil size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                              aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
+                              aria-pressed={c.active}
+                              disabled={busy}
+                              onClick={() => void saveCat({ ...c, photos: [], active: !c.active })}
+                            >
+                              {c.active ? (
+                                <CircleCheck size={16} className="text-primary" />
+                              ) : (
+                                <Circle size={16} />
+                              )}
+                            </Button>
+                          </div>
                         )}
                       </div>
-                      <div className="flex flex-1 flex-col p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold">
-                              {importedText(c.name, lang) || dc("unnamedRoom")}
-                              {categories.some(
-                                (x) =>
-                                  x.id !== c.id &&
-                                  importedText(x.name, lang) &&
-                                  importedText(x.name, lang) === importedText(c.name, lang),
-                              ) ? (
-                                <span className="ms-1.5 text-xs font-normal text-muted-foreground">
-                                  <bdi dir="ltr">#{c.id.slice(0, 6)}</bdi>
-                                </span>
-                              ) : null}
-                            </p>
-                            {c.isTest && (
-                              <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
-                                {dc("testDataBadge")}
-                              </span>
-                            )}
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
-                              {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
-                              {dashboardCount(lang, units.length, "units")}
-                            </p>
-                          </div>
-                          {canWrite && (
-                            <div className="flex shrink-0 gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                onClick={() => setEditCat(c)}
-                              >
-                                <Pencil size={16} />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                aria-pressed={c.active}
-                                disabled={busy}
-                                onClick={() => void saveCat({ ...c, active: !c.active })}
-                              >
-                                {c.active ? (
-                                  <CircleCheck size={16} className="text-primary" />
-                                ) : (
-                                  <Circle size={16} />
-                                )}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                title={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                aria-label={`${dc("deleteCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                                disabled={busy}
-                                onClick={() => tryDeleteCategory(c)}
-                              >
-                                <Trash2 size={16} />
-                                {dc("deleteCategory")}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                        {(c.discountPercent ?? 0) > 0 &&
-                          c.discountStartDate &&
-                          c.discountEndDate && (
-                            <p className="mt-2 inline-flex self-start rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
-                              {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
-                              {fmt(c.discountEndDate)}
-                            </p>
-                          )}
-                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                          {listedRoom(c.id)
-                            ? `${l(listedRoom(c.id)?.beds === 1 ? "oneBed" : listedRoom(c.id)?.beds === 2 ? "twoBeds" : "threeBeds")} · ${l("roomNote")}`
-                            : [
-                                ownerLabel(lang, c.beds),
-                                ...c.amenities.map((a) => ownerLabel(lang, a)),
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
+                      {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
+                        <p className="mt-2 inline-flex rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
+                          {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
+                          {fmt(c.discountEndDate)}
                         </p>
-                        <div className="mt-auto pt-3">
-                          <BookingVisibilityNote categoryId={c.id} />
-                        </div>
+                      )}
+                      <div className="mt-2">
+                        <BookingVisibilityNote categoryId={c.id} />
                       </div>
                     </li>
                   );
@@ -1202,6 +1144,7 @@ function CategoryModal({
     try {
       const result = await onSave({
         ...c,
+        photos: [],
         discountPercent,
         discountStartDate: discountPercent > 0 ? c.discountStartDate : null,
         discountEndDate: discountPercent > 0 ? c.discountEndDate : null,
@@ -1214,41 +1157,12 @@ function CategoryModal({
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
       <div className="space-y-4">
-        <label className="block text-sm">
-          {bc("adm.inv.category")}
-          <select
-            className={inputCls}
-            value={canonicalRoomKind(c) ?? "double"}
-            onChange={(e) => {
-              const entry = CANONICAL_ROOM_CATEGORIES.find((x) => x.kind === e.target.value)!;
-              setC({
-                ...c,
-                name: { ...c.name, en: entry.label },
-                maxOccupancy: entry.maxOccupancy,
-                archived: false,
-              });
-            }}
-          >
-            {CANONICAL_ROOM_CATEGORIES.map((entry) => (
-              <option key={entry.kind} value={entry.kind}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <LocalizedField
-          maxLength={60}
-          label={bc("adm.inv.category")}
-          value={c.name}
-          error={nameError.message}
-          errorLang={nameError.lang as never}
-          onChange={(v) => {
-            setC({ ...c, name: v });
-            setErrors((prev) =>
-              Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith("name"))),
-            );
-          }}
-        />
+        <div className="rounded-xl border border-border bg-card/40 px-3 py-2">
+          <p className="font-semibold">{importedText(c.name, lang) || c.name.en}</p>
+          <p className="text-xs text-muted-foreground">
+            {dc("fixedCategoriesHint")} · ≤ {c.maxOccupancy}
+          </p>
+        </div>
         <LocalizedField
           maxLength={300}
           label="Description"
@@ -1258,36 +1172,19 @@ function CategoryModal({
           onChange={(v) => setC({ ...c, description: v })}
           multiline
         />
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm">
-            {bc("adm.inv.maxOcc")}
-            <input
-              type="number"
-              min={1}
-              max={3}
-              readOnly
-              className={inputCls}
-              value={c.maxOccupancy}
-              aria-invalid={errors["maxOccupancy"] ? true : undefined}
-              aria-describedby={errors["maxOccupancy"] ? "category-occupancy-error" : undefined}
-              onChange={(e) => setC({ ...c, maxOccupancy: Number(e.target.value) })}
-            />
-            <FieldError id="category-occupancy-error" message={errors["maxOccupancy"]} />
-          </label>
-          <label className="text-sm">
-            {bc("adm.inv.beds")}
-            <input
-              autoComplete="off"
-              maxLength={200}
-              className={inputCls}
-              value={c.beds}
-              aria-invalid={errors["beds"] ? true : undefined}
-              aria-describedby={errors["beds"] ? "category-beds-error" : undefined}
-              onChange={(e) => setC({ ...c, beds: e.target.value })}
-            />
-            <FieldError id="category-beds-error" message={errors["beds"]} />
-          </label>
-        </div>
+        <label className="text-sm">
+          {bc("adm.inv.beds")}
+          <input
+            autoComplete="off"
+            maxLength={200}
+            className={inputCls}
+            value={c.beds}
+            aria-invalid={errors["beds"] ? true : undefined}
+            aria-describedby={errors["beds"] ? "category-beds-error" : undefined}
+            onChange={(e) => setC({ ...c, beds: e.target.value })}
+          />
+          <FieldError id="category-beds-error" message={errors["beds"]} />
+        </label>
         <div className="rounded-xl border border-border bg-card/40 p-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="text-sm">
@@ -1348,26 +1245,6 @@ function CategoryModal({
           />
           <FieldError id="category-amenities-error" message={errors["amenities"]} />
         </label>
-        <label className="block text-sm">
-          {dc("categoryPhotos")}
-          <textarea
-            className={inputCls}
-            rows={3}
-            maxLength={10000}
-            autoComplete="off"
-            dir="ltr"
-            value={c.photos.join("\n")}
-            onChange={(e) =>
-              setC({
-                ...c,
-                photos: e.target.value
-                  .split(/\r?\n/)
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              })
-            }
-          />
-        </label>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
           <input
             type="checkbox"
@@ -1419,6 +1296,7 @@ function RoomModal({
     description: room.description ?? emptyL(),
     amenities: room.amenities ?? [],
     photos: room.photos ?? [],
+    photoAlts: (room.photos ?? []).map((_, i) => room.photoAlts?.[i] ?? ""),
     beds: room.beds ?? "",
     sizeSqm: room.sizeSqm ?? null,
     floorLabel: room.floorLabel ?? "",
@@ -1427,32 +1305,84 @@ function RoomModal({
   const dirty = !formValuesEqual(r, room);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [photoUrls, setPhotoUrls] = useState((room.photos ?? []).join("\n"));
-  const uploadPhotos = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setUploading(true);
+  type PendingPhoto = {
+    id: string;
+    name: string;
+    preview: string;
+    progress: number;
+    error?: string;
+  };
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [draggingFiles, setDraggingFiles] = useState(false);
+  const [dragPhotoIndex, setDragPhotoIndex] = useState<number | null>(null);
+  const uploading = pendingPhotos.some((photo) => !photo.error);
+  useEffect(
+    () => () => {
+      pendingPhotos.forEach((photo) => URL.revokeObjectURL(photo.preview));
+    },
+    // Preview URLs are revoked as each upload finishes; this only covers unmount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const setPhotos = (photos: string[], photoAlts: string[]) =>
+    setR((current) => ({ ...current, photos, photoAlts }));
+  const movePhoto = (from: number, to: number) => {
+    const photos = [...(r.photos ?? [])];
+    const photoAlts = photos.map((_, i) => r.photoAlts?.[i] ?? "");
+    if (from < 0 || to < 0 || from >= photos.length || to >= photos.length || from === to) return;
+    const [photo] = photos.splice(from, 1);
+    const [alt] = photoAlts.splice(from, 1);
+    photos.splice(to, 0, photo!);
+    photoAlts.splice(to, 0, alt ?? "");
+    setPhotos(photos, photoAlts);
+  };
+  const uploadPhotos = async (files: FileList | File[] | null) => {
+    const chosen = files ? [...files] : [];
+    if (!chosen.length) return;
     setErrors((prev) => ({ ...prev, photos: "" }));
-    try {
-      const refs: string[] = [];
-      for (const file of [...files]) refs.push(await uploadSiteMedia(file));
-      setR((current) => {
-        const photos = [...(current.photos ?? []), ...refs];
-        setPhotoUrls(photos.join("\n"));
-        return { ...current, photos };
-      });
-    } catch (error) {
-      const info = showSaveErrorToast(error, lang, {
-        context: "room-photo-upload",
-        fieldPath: "photos",
-      });
-      setErrors((prev) => ({ ...prev, photos: info.fieldErrors["photos"] ?? info.message }));
-    } finally {
-      setUploading(false);
+    const pending = chosen.map((file) => ({
+      id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      preview: URL.createObjectURL(file),
+      progress: 0,
+    }));
+    setPendingPhotos((current) => [...current, ...pending]);
+    for (const [index, file] of chosen.entries()) {
+      const item = pending[index]!;
+      try {
+        const ref = await uploadSiteMedia(file, (progress) =>
+          setPendingPhotos((current) =>
+            current.map((photo) => (photo.id === item.id ? { ...photo, progress } : photo)),
+          ),
+        );
+        setR((current) => ({
+          ...current,
+          photos: [...(current.photos ?? []), ref],
+          photoAlts: [
+            ...(current.photos ?? []).map((_, i) => current.photoAlts?.[i] ?? ""),
+            file.name
+              .replace(/\.[^.]+$/, "")
+              .replace(/[-_]+/g, " ")
+              .trim(),
+          ],
+        }));
+        URL.revokeObjectURL(item.preview);
+        setPendingPhotos((current) => current.filter((photo) => photo.id !== item.id));
+      } catch (error) {
+        const info = showSaveErrorToast(error, lang, {
+          context: "room-photo-upload",
+          fieldPath: "photos",
+        });
+        const message = info.fieldErrors["photos"] ?? info.message;
+        setErrors((prev) => ({ ...prev, photos: message }));
+        setPendingPhotos((current) =>
+          current.map((photo) => (photo.id === item.id ? { ...photo, error: message } : photo)),
+        );
+      }
     }
   };
   const submit = async () => {
-    if (saving) return;
+    if (saving || uploading) return;
     if (!r.label.trim()) {
       setErrors({
         label: clientSaveError(lang, "invalid_body", "label").fieldErrors["label"]!,
@@ -1526,106 +1456,236 @@ function RoomModal({
 
         <fieldset className="space-y-3 rounded-xl border border-border bg-card/40 p-3">
           <legend className="px-1 text-sm font-medium">{dc("physicalRoomDetails")}</legend>
-          <label className="block text-sm">
-            {dc("roomPhotos")}
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              disabled={uploading}
-              className={inputCls + " mt-1"}
-              onChange={(e) => {
-                void uploadPhotos(e.target.files);
-                e.target.value = "";
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{dc("roomPhotos")}</p>
+            <label
+              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${draggingFiles ? "border-primary bg-primary/10" : "border-border bg-background/40 hover:border-primary/60"}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDraggingFiles(true);
               }}
-            />
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {dc("roomPhotosHint")} {dc("uploadHint")}
-            </span>
-          </label>
-          {uploading && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {dc("uploading")}
-            </p>
-          )}
-          <FieldError id="inventory-room-photos-error" message={errors["photos"]} />
-          {(r.photos?.length ?? 0) > 0 && (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {r.photos!.map((photo, index) => (
-                <li key={`${photo}-${index}`} className="space-y-1">
-                  <GalleryMediaPreview
-                    url={photo}
-                    type="image"
-                    alt=""
-                    className="aspect-[4/3] w-full rounded-md object-cover"
-                    placeholderClassName="aspect-[4/3] w-full"
-                  />
-                  <div className="grid grid-cols-2 gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === 0}
-                      aria-label="Move photo earlier"
-                      onClick={() => {
-                        const photos = [...r.photos!];
-                        [photos[index - 1], photos[index]] = [photos[index]!, photos[index - 1]!];
-                        setPhotoUrls(photos.join("\n"));
-                        setR({ ...r, photos });
-                      }}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === r.photos!.length - 1}
-                      aria-label="Move photo later"
-                      onClick={() => {
-                        const photos = [...r.photos!];
-                        [photos[index], photos[index + 1]] = [photos[index + 1]!, photos[index]!];
-                        setPhotoUrls(photos.join("\n"));
-                        setR({ ...r, photos });
-                      }}
-                    >
-                      ↓
-                    </Button>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setR({ ...r, photos: r.photos!.filter((_, i) => i !== index) })}
+              onDragLeave={() => setDraggingFiles(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDraggingFiles(false);
+                void uploadPhotos(e.dataTransfer.files);
+              }}
+            >
+              <ImagePlus className="size-8 text-primary" aria-hidden />
+              <span className="text-sm font-medium">{dc("dropRoomPhotos")}</span>
+              <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+                {dc("chooseRoomPhotos")}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {dc("roomPhotosHint")} {dc("uploadHint")}
+              </span>
+              <input
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                className="sr-only"
+                onChange={(e) => {
+                  void uploadPhotos(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <p className="text-xs text-muted-foreground">{dc("photoOrderHint")}</p>
+            <FieldError id="inventory-room-photos-error" message={errors["photos"]} />
+            {(pendingPhotos.length > 0 || (r.photos?.length ?? 0) > 0) && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {(r.photos ?? []).map((photo, index) => (
+                  <li
+                    key={`${photo}-${index}`}
+                    draggable
+                    onDragStart={() => setDragPhotoIndex(index)}
+                    onDragEnd={() => setDragPhotoIndex(null)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragPhotoIndex !== null) movePhoto(dragPhotoIndex, index);
+                      setDragPhotoIndex(null);
+                    }}
+                    className={`space-y-2 rounded-xl border border-border bg-background/50 p-2 ${dragPhotoIndex === index ? "opacity-60" : ""}`}
                   >
-                    <Trash2 size={14} /> {dc("removePhoto")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <label className="block text-sm">
-            {dc("roomPhotoUrls")}
-            <textarea
-              className={inputCls}
-              rows={2}
-              maxLength={10000}
-              autoComplete="off"
-              dir="ltr"
-              value={photoUrls}
-              onChange={(e) => {
-                setPhotoUrls(e.target.value);
-                setR({
-                  ...r,
-                  photos: e.target.value
+                    <div className="relative">
+                      <GalleryMediaPreview
+                        url={photo}
+                        type="image"
+                        alt={r.photoAlts?.[index] || r.label}
+                        className="aspect-[4/3] w-full rounded-md object-cover"
+                        placeholderClassName="aspect-[4/3] w-full"
+                      />
+                      <span className="absolute start-1 top-1 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-bold text-ink-foreground">
+                        <GripVertical size={12} aria-hidden />
+                        {formatNumber(lang, index + 1)}
+                        {index === 0 ? ` · ${dc("coverPhoto")}` : ""}
+                      </span>
+                    </div>
+                    <label className="block text-xs">
+                      {dc("photoPosition")}
+                      <select
+                        className={inputCls + " mt-1"}
+                        value={index}
+                        onChange={(e) => movePhoto(index, Number(e.target.value))}
+                      >
+                        {(r.photos ?? []).map((_, position) => (
+                          <option key={position} value={position}>
+                            {formatNumber(lang, position + 1)}
+                            {position === 0 ? ` · ${dc("coverPhoto")}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs">
+                      {dc("photoAlt")}
+                      <input
+                        autoComplete="off"
+                        className={inputCls + " mt-1"}
+                        maxLength={300}
+                        value={r.photoAlts?.[index] ?? ""}
+                        onChange={(e) => {
+                          const photoAlts = (r.photos ?? []).map((_, i) => r.photoAlts?.[i] ?? "");
+                          photoAlts[index] = e.target.value;
+                          setR({ ...r, photoAlts });
+                        }}
+                      />
+                    </label>
+                    <div className="grid grid-cols-4 gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={index === 0}
+                        aria-label={dc("movePhotoEarlier")}
+                        title={dc("movePhotoEarlier")}
+                        onClick={() => movePhoto(index, index - 1)}
+                      >
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={index === (r.photos?.length ?? 0) - 1}
+                        aria-label={dc("movePhotoLater")}
+                        title={dc("movePhotoLater")}
+                        onClick={() => movePhoto(index, index + 1)}
+                      >
+                        <ArrowDown size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={index === 0}
+                        aria-label={dc("makeCover")}
+                        title={dc("makeCover")}
+                        onClick={() => movePhoto(index, 0)}
+                      >
+                        <Star size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={dc("removePhoto")}
+                        title={dc("removePhoto")}
+                        onClick={() =>
+                          setPhotos(
+                            (r.photos ?? []).filter((_, i) => i !== index),
+                            (r.photos ?? [])
+                              .map((_, i) => r.photoAlts?.[i] ?? "")
+                              .filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+                {pendingPhotos.map((photo) => (
+                  <li
+                    key={photo.id}
+                    className="space-y-2 rounded-xl border border-border bg-background/50 p-2"
+                  >
+                    <img
+                      src={photo.preview}
+                      alt={photo.name}
+                      className="aspect-[4/3] w-full rounded-md object-cover"
+                    />
+                    <p className="truncate text-xs" title={photo.name}>
+                      {photo.name}
+                    </p>
+                    {photo.error ? (
+                      <>
+                        <p role="alert" className="text-xs text-destructive">
+                          {photo.error}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => {
+                            URL.revokeObjectURL(photo.preview);
+                            setPendingPhotos((current) =>
+                              current.filter((item) => item.id !== photo.id),
+                            );
+                          }}
+                        >
+                          <Trash2 size={14} /> {dc("removePhoto")}
+                        </Button>
+                      </>
+                    ) : (
+                      <div>
+                        <div
+                          role="progressbar"
+                          aria-label={`${dc("uploadingPhoto")}: ${photo.name}`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={photo.progress}
+                          className="h-2 overflow-hidden rounded-full bg-muted"
+                        >
+                          <div
+                            className="h-full bg-primary transition-[width]"
+                            style={{ width: `${photo.progress}%` }}
+                          />
+                        </div>
+                        <p role="status" className="mt-1 text-xs text-muted-foreground">
+                          {dc("uploadingPhoto")} {formatNumber(lang, photo.progress)}%
+                        </p>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <details className="rounded-xl border border-border bg-background/30 p-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                {dc("roomPhotoUrls")}
+              </summary>
+              <textarea
+                className={inputCls + " mt-2"}
+                rows={2}
+                maxLength={10000}
+                autoComplete="off"
+                dir="ltr"
+                value={(r.photos ?? []).join("\n")}
+                onChange={(e) => {
+                  const photos = e.target.value
                     .split(/\r?\n/)
                     .map((x) => x.trim())
-                    .filter(Boolean),
-                });
-              }}
-            />
-          </label>
+                    .filter(Boolean);
+                  setPhotos(
+                    photos,
+                    photos.map((_, i) => r.photoAlts?.[i] ?? ""),
+                  );
+                }}
+              />
+            </details>
+          </div>
           <LocalizedField
             maxLength={1000}
             label={dc("roomDescription")}

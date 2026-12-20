@@ -147,7 +147,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     );
     const physicalRooms = await ctx.pool.query(
       `SELECT r.id, r.category_id, r.label, r.description, r.amenities,
-              r.photos, r.beds, r.size_sqm::text AS size_sqm,
+              r.photos, r.photo_alts, r.beds, r.size_sqm::text AS size_sqm,
               r.floor_label, r.view_label, r.status
          FROM physical_rooms r
          JOIN room_categories c ON c.id = r.category_id
@@ -179,14 +179,10 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
               : room.photos,
           }));
         const roomPhotos = rooms.flatMap((room) => (Array.isArray(room.photos) ? room.photos : []));
-        const categoryPhotos = Array.isArray(category.photos)
-          ? category.photos.map((photo: unknown) => ctx.storage.resolvePublicUrl(photo))
-          : [];
         return {
           ...category,
-          // A specific room's own photos lead the category gallery; the
-          // category photos remain as the fallback/shared set.
-          photos: [...new Set([...roomPhotos, ...categoryPhotos])],
+          // Categories have no photos. Only physical-room photos are public.
+          photos: [...new Set(roomPhotos)],
           rooms,
           ratePlans: publicPlans.filter((plan) => plan.category_id === category.id),
         };

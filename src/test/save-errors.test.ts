@@ -155,7 +155,7 @@ describe("dashboard save surfaces", () => {
   it("renders duplicate errors under the blamed field with aria wiring", () => {
     const inventory = read("src/routes/_authenticated/admin.inventory.tsx");
     expect(inventory).toContain("duplicateCategory");
-    expect(inventory).toContain("errorLang={nameError.lang as never}");
+    expect(inventory).toContain('dc("fixedCategoriesHint")');
     expect(inventory).toContain('id="inventory-room-label-error"');
     const adminUi = read("src/components/admin/AdminUI.tsx");
     // shownError is the server refusal, or the local over-limit flag

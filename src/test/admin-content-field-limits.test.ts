@@ -39,6 +39,6 @@ describe("admin content field limits match the server caps", () => {
     expect(count(text, /maxLength=\{120\}/g)).toBe(2);
     expect(count(text, /value=\{b\.reason\}/g)).toBe(1);
     // Block reason plus the category description (Instinct #49 cap).
-    expect(count(text, /maxLength=\{300\}/g)).toBe(2);
+    expect(count(text, /maxLength=\{300\}/g)).toBe(3);
   });
 });

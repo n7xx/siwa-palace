@@ -110,14 +110,8 @@ describe("legacy persisted media normalization (H2)", () => {
     booking.categories[0]!.photos = [legacy(510467840), "https://cdn.example/real.jpg"];
     const site = connectedSiteData(seedData(), booking);
     const room = site.rooms.find((r) => r.id === booking.categories[0]!.id)!;
-    expect(room.images[0]).toMatchObject({
-      url: "/placeholder.svg#photo-510467840",
-      isPlaceholder: true,
-    });
-    expect(room.images[1]).toMatchObject({
-      url: "https://cdn.example/real.jpg",
-      isPlaceholder: false,
-    });
+    // Categories have no photos; only physical-room photos are shown.
+    expect(room.images).toEqual([]);
 
     const edited = {
       ...site,
@@ -125,11 +119,7 @@ describe("legacy persisted media normalization (H2)", () => {
     };
     const saved = applySiteChanges(booking, site, edited);
     const savedCategory = saved.categories.find((c) => c.id === room.id)!;
-    // Ordering and cover bookkeeping survive an unrelated room edit.
-    expect(savedCategory.photos).toEqual([
-      "/placeholder.svg#photo-510467840",
-      "https://cdn.example/real.jpg",
-    ]);
+    expect(savedCategory.photos).toEqual([]);
   });
 
   it("guest booking view never renders a legacy or placeholder photo", () => {

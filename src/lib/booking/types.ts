@@ -36,6 +36,7 @@ export interface PhysicalRoom {
   description?: L7;
   amenities?: string[];
   photos?: string[];
+  photoAlts?: string[];
   beds?: string;
   sizeSqm?: number | null;
   floorLabel?: string;

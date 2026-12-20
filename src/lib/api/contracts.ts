@@ -1,5 +1,6 @@
 import { auditQuery, type AuditLogFilters, type AuditLogRow } from "@/lib/audit-logs";
 import { ApiError, apiFetch, apiJson } from "./client";
+import { buildApiUrl } from "./config";
 import {
   invalidApiResponse as invalidResponse,
   isApiRecord as isRecord,
@@ -1765,7 +1766,10 @@ export function uploadValidationCode(file: Pick<File, "type" | "size">): string 
  * gallery items and category photos persist (public projections resolve
  * it to a fresh signed URL per response).
  */
-export async function apiUploadStorageObject(file: File): Promise<ApiUploadedObject> {
+export async function apiUploadStorageObject(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<ApiUploadedObject> {
   const invalid = uploadValidationCode(file);
   if (invalid) {
     throw new ApiError(
@@ -1774,20 +1778,44 @@ export async function apiUploadStorageObject(file: File): Promise<ApiUploadedObj
       invalid,
     );
   }
-  const response = await apiFetch(
-    `/admin/storage/objects?filename=${encodeURIComponent(file.name)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": file.type },
-      body: file,
-      timeoutMs: 120_000,
-    } as Parameters<typeof apiFetch>[1],
+  // XMLHttpRequest is used only here because fetch cannot report upload
+  // progress. It stays same-origin with the session cookie, like apiFetch.
+  const { status, value } = await new Promise<{ status: number; value: unknown }>(
+    (resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(
+        "POST",
+        buildApiUrl(`/admin/storage/objects?filename=${encodeURIComponent(file.name)}`),
+      );
+      xhr.withCredentials = true;
+      xhr.timeout = 120_000;
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.setRequestHeader("Content-Type", file.type);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(xhr.responseText);
+        } catch {
+          parsed = null;
+        }
+        resolve({ status: xhr.status, value: parsed });
+      };
+      xhr.onerror = () => reject(new ApiError(0, "Upload failed", "network_error"));
+      xhr.ontimeout = () => reject(new ApiError(0, "Upload timed out", "timeout"));
+      onProgress?.(0);
+      xhr.send(file);
+    },
   );
-  const value: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
+  if (status < 200 || status >= 300) {
     const code = isRecord(value) && typeof value["error"] === "string" ? value["error"] : undefined;
-    throw new ApiError(response.status, `Upload failed with status ${response.status}`, code);
+    throw new ApiError(status, `Upload failed with status ${status}`, code);
   }
+  onProgress?.(100);
   if (!isRecord(value) || !isRecord(value["object"])) throw invalidResponse();
   const id = requireString(value["object"], "id");
   return { id, ref: `storage://${id}`, signedUrl: optionalString(value, "signedUrl") };
