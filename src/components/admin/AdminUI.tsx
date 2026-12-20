@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/FormError";
 import { formatNumber, isExtraLang, intlLocale, type SiteLang } from "@/lib/locales";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Languages, LoaderCircle } from "lucide-react";
+import { CheckCircle2, Languages, LoaderCircle, Sparkles, TriangleAlert } from "lucide-react";
 import { ALL_LANGUAGES, LANGUAGES, useI18n } from "@/lib/i18n";
 import { dashboardCount, useDashboardCopy, type DashboardKey } from "@/lib/dashboard-copy";
 import { useOpsCopy } from "@/lib/ops-copy";
@@ -46,23 +46,36 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell premium-admin-modal max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
-        <div className="z-10 shrink-0 border-b border-border bg-background px-4 py-4 pe-16 sm:px-6 sm:pe-16">
-          <DialogTitle className="break-words text-lg font-semibold leading-7 sm:text-xl">
-            {title}
-          </DialogTitle>
-          {subtitle && (
-            <p
-              dir="ltr"
-              className="mt-0.5 truncate text-start font-mono text-xs text-muted-foreground"
+        <div className="relative z-10 shrink-0 overflow-hidden border-b border-copper/25 bg-gradient-to-br from-copper/20 via-card to-secondary/70 px-4 py-5 pe-16 sm:px-6 sm:pe-16">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-[0_16px_34px_-18px_rgba(0,0,0,0.85)]"
             >
-              {subtitle}
-            </p>
-          )}
+              <Sparkles className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-copper">
+                Siwa Palace
+              </p>
+              <DialogTitle className="mt-0.5 break-words text-xl font-extrabold leading-7 sm:text-2xl">
+                {title}
+              </DialogTitle>
+              {subtitle && (
+                <p
+                  dir="ltr"
+                  className="mt-2 inline-flex max-w-full truncate rounded-full border border-copper/25 bg-background/70 px-2.5 py-1 text-start font-mono text-xs font-bold text-muted-foreground"
+                >
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
         <div
-          className="admin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6"
+          className="admin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-background/40 to-secondary/25 p-4 [scrollbar-gutter:stable] sm:p-6"
           tabIndex={0}
           aria-label={title}
         >
@@ -99,12 +112,26 @@ export function ConfirmDialog({
       <DialogContent
         role="alertdialog"
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-sm gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell premium-confirm-dialog max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
-        <DialogTitle className="sr-only">{t("common.confirm")}</DialogTitle>
-        <div className="admin-scroll min-h-0 overflow-y-auto overscroll-contain p-6 pe-16">
-          <p className="text-sm">{message}</p>
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <div className="admin-scroll min-h-0 overflow-y-auto overscroll-contain p-5 pe-16 sm:p-6 sm:pe-16">
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden
+              className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-destructive to-amber-500 text-white shadow-[0_18px_38px_-20px_rgba(0,0,0,0.9)]"
+            >
+              <TriangleAlert className="size-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-xl font-extrabold leading-7">
+                {t("common.confirm")}
+              </DialogTitle>
+              <p className="mt-1.5 break-words text-sm font-medium leading-6 text-muted-foreground">
+                {message}
+              </p>
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border/70 pt-4">
             <Button
               variant="ghost"
               onClick={onCancel}
@@ -118,7 +145,7 @@ export function ConfirmDialog({
               variant="ghost"
               onClick={onConfirm}
               disabled={busy}
-              className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-destructive px-5 py-2.5 text-sm font-extrabold text-destructive-foreground shadow-[0_16px_34px_-18px_rgba(0,0,0,0.85)] transition hover:-translate-y-0.5 hover:bg-destructive/90 hover:text-destructive-foreground focus-visible:ring-4 focus-visible:ring-destructive/25 disabled:translate-y-0 disabled:opacity-50"
             >
               {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
               {confirmLabel ?? t("common.confirm")}
@@ -480,16 +507,23 @@ export function Toast({
   if (!message) return null;
   return (
     <div
-      className="fixed bottom-4 end-4 z-[70] flex items-center gap-3 rounded-sm bg-ink px-4 py-2.5 text-sm text-background shadow-lg"
+      className="premium-admin-toast fixed inset-x-4 bottom-4 z-[70] flex max-w-[calc(100vw-2rem)] items-center gap-3 overflow-hidden rounded-[1.25rem] border border-copper/40 bg-gradient-to-br from-card via-background to-secondary/80 px-4 py-3 text-sm font-bold text-foreground shadow-[0_28px_70px_-30px_rgba(0,0,0,0.9)] ring-1 ring-foreground/10 backdrop-blur-xl sm:inset-x-auto sm:end-4 sm:w-auto sm:max-w-md"
       role="status"
+      aria-live="polite"
     >
-      <span>{message}</span>
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-600 text-white shadow-md"
+      >
+        <CheckCircle2 className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1 break-words leading-5">{message}</span>
       {actionLabel && onAction && (
         <Button
           variant="ghost"
           type="button"
           onClick={onAction}
-          className="h-auto min-h-8 shrink-0 rounded-sm px-2 py-1 text-sm font-semibold text-background underline underline-offset-2 hover:bg-background/15 hover:text-background"
+          className="h-auto min-h-9 shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-sm font-extrabold text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25"
         >
           {actionLabel}
         </Button>
