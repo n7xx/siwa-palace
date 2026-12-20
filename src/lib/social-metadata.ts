@@ -1,7 +1,7 @@
 // Public origin used when VITE_SITE_URL is not configured. Set
 // VITE_SITE_URL to the real public domain before a production build.
 const FALLBACK_ORIGIN = "https://siwapalace.com";
-const SOCIAL_IMAGE_PATH = "/og-share.jpg";
+const SOCIAL_IMAGE_PATH = "/og-share-v2.jpg";
 
 /** Canonical public origin. Never derive crawler tags from browser state. */
 export function siteOrigin(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
