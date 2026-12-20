@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Alam.. Budaya.. Relaksasi",
+  "slogan": "Lebih dari sekadar menginap, ini adalah pengalaman.",
+  "title": "Perjalanan tiga hari ke Siwa",
+  "days": [
+    {
+      "title": "Hari 1",
+      "items": [
+        "Kedatangan dan check-in",
+        "Matahari terbenam di Fatnas",
+        "Makan malam di perkemahan atau restoran",
+        "Kembali ke hotel"
+      ]
+    },
+    {
+      "title": "Hari 2",
+      "items": [
+        "Sarapan",
+        "Danau Garam",
+        "Mata Air Cleopatra",
+        "Alexander Agung",
+        "Safari (opsional)"
+      ]
+    },
+    {
+      "title": "Hari 3",
+      "items": [
+        "Sarapan",
+        "Gunung Orang Mati",
+        "Kastel Shali",
+        "Rumah Siwi",
+        "Kembali ke hotel untuk beristirahat",
+        "Pasar, bazar, dan kerajinan tangan"
+      ]
+    }
+  ],
+  "featuresTitle": "Keunggulan menginap",
+  "features": [
+    "Lokasi utama",
+    "Sarapan prasmanan setiap hari",
+    "Pengaturan perjalanan",
+    "Keamanan & kenyamanan",
+    "Pengalaman autentik"
+  ],
+  "safariNote": "Safari bersifat opsional."
+}

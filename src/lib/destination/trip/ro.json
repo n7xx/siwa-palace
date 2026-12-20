@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Natură.. Cultură.. Relaxare",
+  "slogan": "Mai mult decât un sejur, este o experiență.",
+  "title": "Călătorie de trei zile la Siwa",
+  "days": [
+    {
+      "title": "Ziua 1",
+      "items": [
+        "Sosire și cazare",
+        "Apus de soare la Fatnas",
+        "Cină într-o tabără sau un restaurant",
+        "Întoarcere la hotel"
+      ]
+    },
+    {
+      "title": "Ziua 2",
+      "items": [
+        "Mic dejun",
+        "Lacuri sărate",
+        "Izvorul Cleopatrei",
+        "Alexandru cel Mare",
+        "Safari (opțional)"
+      ]
+    },
+    {
+      "title": "Ziua 3",
+      "items": [
+        "Mic dejun",
+        "Muntele Morților",
+        "Castelul Shali",
+        "Casa Siwi",
+        "Întoarcere la hotel pentru odihnă",
+        "Piață, bazaruri și meșteșuguri"
+      ]
+    }
+  ],
+  "featuresTitle": "Avantajele sejurului",
+  "features": [
+    "Locație excelentă",
+    "Mic dejun bufet zilnic",
+    "Organizarea excursiilor",
+    "Siguranță și confort",
+    "Experiență autentică"
+  ],
+  "safariNote": "Safariul este opțional."
+}

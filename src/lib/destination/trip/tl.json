@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Kalikasan.. Kultura.. Pagpapahinga",
+  "slogan": "Higit pa sa pananatili, isa itong karanasan.",
+  "title": "Tatlong araw na biyahe sa Siwa",
+  "days": [
+    {
+      "title": "Araw 1",
+      "items": [
+        "Pagdating at check-in",
+        "Paglubog ng araw sa Fatnas",
+        "Hapunan sa kampo o restawran",
+        "Pagbalik sa hotel"
+      ]
+    },
+    {
+      "title": "Araw 2",
+      "items": [
+        "Almusal",
+        "Mga Lawa ng Asin",
+        "Bukal ni Cleopatra",
+        "Alexander the Great",
+        "Safari (opsyonal)"
+      ]
+    },
+    {
+      "title": "Araw 3",
+      "items": [
+        "Almusal",
+        "Bundok ng mga Patay",
+        "Kastilyo ng Shali",
+        "Bahay Siwi",
+        "Pagbalik sa hotel upang magpahinga",
+        "Palengke, mga bazaar at handicraft"
+      ]
+    }
+  ],
+  "featuresTitle": "Mga tampok ng pananatili",
+  "features": [
+    "Pangunahing lokasyon",
+    "Araw-araw na open buffet na almusal",
+    "Pag-aayos ng mga biyahe",
+    "Kaligtasan at kaginhawaan",
+    "Tunay na karanasan"
+  ],
+  "safariNote": "Opsyonal ang safari."
+}

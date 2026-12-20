@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Luonto.. Kulttuuri.. Rentoutuminen",
+  "slogan": "Enemmän kuin majoitus, se on elämys.",
+  "title": "Kolmen päivän Siwa-matka",
+  "days": [
+    {
+      "title": "Päivä 1",
+      "items": [
+        "Saapuminen ja sisäänkirjautuminen",
+        "Auringonlasku Fatnasissa",
+        "Illallinen leirissä tai ravintolassa",
+        "Paluu hotelliin"
+      ]
+    },
+    {
+      "title": "Päivä 2",
+      "items": [
+        "Aamiainen",
+        "Suolajärvet",
+        "Kleopatran lähde",
+        "Aleksanteri Suuri",
+        "Safari (valinnainen)"
+      ]
+    },
+    {
+      "title": "Päivä 3",
+      "items": [
+        "Aamiainen",
+        "Kuolleiden vuori",
+        "Shalin linna",
+        "Siwi-talo",
+        "Paluu hotelliin lepäämään",
+        "Tori, basaarit ja käsityöt"
+      ]
+    }
+  ],
+  "featuresTitle": "Majoituksen edut",
+  "features": [
+    "Erinomainen sijainti",
+    "Päivittäinen aamiaisbuffet",
+    "Retkien järjestäminen",
+    "Turvallisuus ja mukavuus",
+    "Aito elämys"
+  ],
+  "safariNote": "Safari on valinnainen."
+}

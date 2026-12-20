@@ -1,0 +1,41 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Thiên nhiên.. Văn hóa.. Thư giãn",
+  "slogan": "Hơn cả một kỳ nghỉ, đó là một trải nghiệm.",
+  "title": "Chuyến đi Siwa ba ngày",
+  "days": [
+    {
+      "title": "Ngày 1",
+      "items": [
+        "Đến nơi và nhận phòng",
+        "Hoàng hôn ở Fatnas",
+        "Bữa tối tại trại hoặc nhà hàng",
+        "Trở về khách sạn"
+      ]
+    },
+    {
+      "title": "Ngày 2",
+      "items": ["Bữa sáng", "Hồ muối", "Suối Cleopatra", "Alexander Đại đế", "Safari (tùy chọn)"]
+    },
+    {
+      "title": "Ngày 3",
+      "items": [
+        "Bữa sáng",
+        "Núi Người Chết",
+        "Lâu đài Shali",
+        "Nhà Siwi",
+        "Trở về khách sạn nghỉ ngơi",
+        "Chợ, khu chợ và đồ thủ công"
+      ]
+    }
+  ],
+  "featuresTitle": "Điểm nổi bật của kỳ nghỉ",
+  "features": [
+    "Vị trí đắc địa",
+    "Buffet sáng hằng ngày",
+    "Tổ chức chuyến đi",
+    "An toàn & thoải mái",
+    "Trải nghiệm đích thực"
+  ],
+  "safariNote": "Safari là tùy chọn."
+}

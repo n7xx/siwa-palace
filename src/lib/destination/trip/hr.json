@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Priroda.. Kultura.. Opuštanje",
+  "slogan": "Više od boravka, to je doživljaj.",
+  "title": "Trodnevno putovanje u Siwu",
+  "days": [
+    {
+      "title": "Dan 1",
+      "items": [
+        "Dolazak i prijava",
+        "Zalazak sunca u Fatnasu",
+        "Večera u kampu ili restoranu",
+        "Povratak u hotel"
+      ]
+    },
+    {
+      "title": "Dan 2",
+      "items": [
+        "Doručak",
+        "Slana jezera",
+        "Kleopatrin izvor",
+        "Aleksandar Veliki",
+        "Safari (po izboru)"
+      ]
+    },
+    {
+      "title": "Dan 3",
+      "items": [
+        "Doručak",
+        "Brdo mrtvih",
+        "Dvorac Shali",
+        "Kuća Siwi",
+        "Povratak u hotel na odmor",
+        "Tržnica, bazari i rukotvorine"
+      ]
+    }
+  ],
+  "featuresTitle": "Prednosti boravka",
+  "features": [
+    "Odlična lokacija",
+    "Svakodnevni doručak na švedskom stolu",
+    "Organizacija izleta",
+    "Sigurnost i udobnost",
+    "Autentično iskustvo"
+  ],
+  "safariNote": "Safari je po izboru."
+}

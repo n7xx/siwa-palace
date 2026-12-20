@@ -1,0 +1,41 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Természet.. Kultúra.. Pihenés",
+  "slogan": "Több mint szállás, élmény.",
+  "title": "Háromnapos siwai utazás",
+  "days": [
+    {
+      "title": "Nap 1",
+      "items": [
+        "Érkezés és bejelentkezés",
+        "Naplemente Fatnasban",
+        "Vacsora táborban vagy étteremben",
+        "Visszatérés a szállodába"
+      ]
+    },
+    {
+      "title": "Nap 2",
+      "items": ["Reggeli", "Sóstavak", "Kleopátra forrása", "Nagy Sándor", "Szafari (választható)"]
+    },
+    {
+      "title": "Nap 3",
+      "items": [
+        "Reggeli",
+        "Holtak hegye",
+        "Shali vára",
+        "Siwi-ház",
+        "Visszatérés a szállodába pihenni",
+        "Piac, bazárok és kézművesség"
+      ]
+    }
+  ],
+  "featuresTitle": "A tartózkodás előnyei",
+  "features": [
+    "Kiváló elhelyezkedés",
+    "Napi svédasztalos reggeli",
+    "Kirándulások szervezése",
+    "Biztonság és kényelem",
+    "Hiteles élmény"
+  ],
+  "safariNote": "A szafari választható."
+}

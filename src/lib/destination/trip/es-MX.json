@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Naturaleza.. Cultura.. Relax",
+  "slogan": "Más que una estancia, es una experiencia.",
+  "title": "Viaje a Siwa en tres días",
+  "days": [
+    {
+      "title": "Día 1",
+      "items": [
+        "Llegada y registro",
+        "Atardecer en Fatnas",
+        "Cena en un campamento o restaurante",
+        "Regreso al hotel"
+      ]
+    },
+    {
+      "title": "Día 2",
+      "items": [
+        "Desayuno",
+        "Lagos de sal",
+        "Manantial de Cleopatra",
+        "Alejandro Magno",
+        "Safari (opcional)"
+      ]
+    },
+    {
+      "title": "Día 3",
+      "items": [
+        "Desayuno",
+        "Montaña de los Muertos",
+        "Castillo de Shali",
+        "Casa Siwi",
+        "Regreso al hotel para descansar",
+        "Mercado, bazares y artesanía"
+      ]
+    }
+  ],
+  "featuresTitle": "Ventajas de la estancia",
+  "features": [
+    "Ubicación privilegiada",
+    "Desayuno buffet libre diario",
+    "Organización de excursiones",
+    "Seguridad y comodidad",
+    "Experiencia auténtica"
+  ],
+  "safariNote": "El safari es opcional."
+}

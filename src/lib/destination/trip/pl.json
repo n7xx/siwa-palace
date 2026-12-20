@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Natura.. Kultura.. Relaks",
+  "slogan": "Więcej niż pobyt, to doświadczenie.",
+  "title": "Trzydniowa podróż do Siwy",
+  "days": [
+    {
+      "title": "Dzień 1",
+      "items": [
+        "Przyjazd i zameldowanie",
+        "Zachód słońca w Fatnas",
+        "Kolacja w obozie lub restauracji",
+        "Powrót do hotelu"
+      ]
+    },
+    {
+      "title": "Dzień 2",
+      "items": [
+        "Śniadanie",
+        "Jeziora solne",
+        "Źródło Kleopatry",
+        "Aleksander Wielki",
+        "Safari (opcjonalnie)"
+      ]
+    },
+    {
+      "title": "Dzień 3",
+      "items": [
+        "Śniadanie",
+        "Góra Umarłych",
+        "Zamek Shali",
+        "Dom Siwi",
+        "Powrót do hotelu na odpoczynek",
+        "Targ, bazary i rękodzieło"
+      ]
+    }
+  ],
+  "featuresTitle": "Zalety pobytu",
+  "features": [
+    "Doskonała lokalizacja",
+    "Codzienne śniadanie w formie bufetu",
+    "Organizacja wycieczek",
+    "Bezpieczeństwo i komfort",
+    "Autentyczne doświadczenie"
+  ],
+  "safariNote": "Safari jest opcjonalne."
+}

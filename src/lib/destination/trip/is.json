@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Náttúra.. Menning.. Slökun",
+  "slogan": "Meira en dvöl, það er upplifun.",
+  "title": "Þriggja daga ferð til Siwa",
+  "days": [
+    {
+      "title": "Dagur 1",
+      "items": [
+        "Koma og innritun",
+        "Sólsetur í Fatnas",
+        "Kvöldverður í búðum eða veitingastað",
+        "Til baka á hótelið"
+      ]
+    },
+    {
+      "title": "Dagur 2",
+      "items": [
+        "Morgunmatur",
+        "Saltvötn",
+        "Lind Kleópötru",
+        "Alexander mikli",
+        "Safari (valfrjálst)"
+      ]
+    },
+    {
+      "title": "Dagur 3",
+      "items": [
+        "Morgunmatur",
+        "Fjall hinna dauðu",
+        "Shali-kastali",
+        "Siwi-húsið",
+        "Til baka á hótelið til að hvílast",
+        "Markaður, basarar og handverk"
+      ]
+    }
+  ],
+  "featuresTitle": "Kostir dvalarinnar",
+  "features": [
+    "Frábær staðsetning",
+    "Daglegt morgunverðarhlaðborð",
+    "Skipulag ferða",
+    "Öryggi og þægindi",
+    "Ósvikin upplifun"
+  ],
+  "safariNote": "Safari er valfrjálst."
+}

@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Natuur.. Cultuur.. Ontspanning",
+  "slogan": "Meer dan een verblijf, het is een ervaring.",
+  "title": "Een driedaagse reis naar Siwa",
+  "days": [
+    {
+      "title": "Dag 1",
+      "items": [
+        "Aankomst en inchecken",
+        "Zonsondergang in Fatnas",
+        "Diner in een kamp of restaurant",
+        "Terug naar het hotel"
+      ]
+    },
+    {
+      "title": "Dag 2",
+      "items": [
+        "Ontbijt",
+        "Zoutmeren",
+        "Bron van Cleopatra",
+        "Alexander de Grote",
+        "Safari (optioneel)"
+      ]
+    },
+    {
+      "title": "Dag 3",
+      "items": [
+        "Ontbijt",
+        "Berg van de Doden",
+        "Kasteel van Shali",
+        "Siwi-huis",
+        "Terug naar het hotel om te rusten",
+        "Markt, bazaars en handwerk"
+      ]
+    }
+  ],
+  "featuresTitle": "Voordelen van het verblijf",
+  "features": [
+    "Toplocatie",
+    "Dagelijks ontbijtbuffet",
+    "Organisatie van uitstapjes",
+    "Veiligheid & comfort",
+    "Authentieke ervaring"
+  ],
+  "safariNote": "De safari is optioneel."
+}
