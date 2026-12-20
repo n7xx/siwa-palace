@@ -464,7 +464,7 @@ export const dashboardData = {
   auditNext: "Далее",
   auditClear: "Сбросить фильтры",
   auditNoResults: "Нет подходящих событий.",
-  auditWhen: "Время",
+  auditWhen: "Дата и время (Каир)",
   auditChange: "Изменение",
   activityReservationCreated: "Бронирование создано",
   activityReservationUpdated: "Бронирование обновлено",

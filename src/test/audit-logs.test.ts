@@ -94,6 +94,17 @@ describe("audit logs", () => {
     expect(page).not.toContain("JSON.stringify");
     expect(page).toContain("auditDetailLines(row.detail, lang)");
   });
+  it("shows clear Cairo date and time in the detailed audit entry", () => {
+    const page = readFileSync("src/routes/_authenticated/admin.audit.tsx", "utf8");
+    expect(page).toContain('dc("auditWhen")');
+    expect(page).toContain('dateStyle: "full"');
+    expect(page).toContain('timeStyle: "medium"');
+    expect(page).toContain('timeZone: "Africa/Cairo"');
+    expect(page).toContain("dateTime={row.createdAt}");
+    expect(readFileSync("src/lib/tuple-copy/ar.ts", "utf8")).toContain(
+      "التاريخ والوقت (بتوقيت القاهرة)",
+    );
+  });
   it("page and nav exist", () => {
     expect(readFileSync("src/routes/_authenticated/admin.audit.tsx", "utf8")).toContain(
       "apiExportAuditLogs",

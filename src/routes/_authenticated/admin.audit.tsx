@@ -171,8 +171,18 @@ function AuditPage() {
                         ? plainAuditAction(row.action, lang)
                         : activityLabel(dc, row.action)}
                     </h2>
-                    <time className="text-sm tabular-nums text-muted-foreground">
-                      {formatDateTime(lang, row.createdAt, { timeZone: "Africa/Cairo" })}
+                    <time
+                      className="max-w-full break-words text-sm tabular-nums text-muted-foreground"
+                      dateTime={row.createdAt}
+                    >
+                      <span className="font-medium">{dc("auditWhen")}:</span>{" "}
+                      <bdi>
+                        {formatDateTime(lang, row.createdAt, {
+                          dateStyle: "medium",
+                          timeStyle: "medium",
+                          timeZone: "Africa/Cairo",
+                        })}
+                      </bdi>
                     </time>
                   </div>
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
@@ -211,6 +221,20 @@ function AuditPage() {
                     {dc("auditDetails")}
                   </h3>
                   <dl className="mt-2 grid gap-x-6 gap-y-2 text-sm leading-6 sm:grid-cols-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border/60 pb-2">
+                      <dt className="text-muted-foreground">{dc("auditWhen")}</dt>
+                      <dd className="max-w-full break-words text-end font-medium tabular-nums">
+                        <time dateTime={row.createdAt}>
+                          <bdi>
+                            {formatDateTime(lang, row.createdAt, {
+                              dateStyle: "full",
+                              timeStyle: "medium",
+                              timeZone: "Africa/Cairo",
+                            })}
+                          </bdi>
+                        </time>
+                      </dd>
+                    </div>
                     {lines.map((line, index) => (
                       <div
                         key={`${line.label}-${index}`}
