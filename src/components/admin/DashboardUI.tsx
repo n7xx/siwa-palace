@@ -246,8 +246,8 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
               active
-                ? "bg-foreground font-bold text-background shadow-md"
-                : "font-semibold text-foreground/80 hover:bg-muted hover:text-foreground"
+                ? "bg-foreground font-bold text-background shadow-md hover:bg-foreground/90"
+                : "font-semibold text-foreground/80 hover:bg-foreground/10 hover:text-foreground hover:ring-1 hover:ring-inset hover:ring-foreground/10 focus-visible:bg-foreground/10 focus-visible:text-foreground"
             }`}
           >
             {o.tone && (
