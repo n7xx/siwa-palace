@@ -470,7 +470,7 @@ export const dashboardData = {
   auditNext: "Weiter",
   auditClear: "Filter löschen",
   auditNoResults: "Keine passenden Ereignisse.",
-  auditWhen: "Zeit",
+  auditWhen: "Datum und Uhrzeit (Kairo)",
   auditChange: "Änderung",
   activityReservationCreated: "Buchung erstellt",
   activityReservationUpdated: "Buchung aktualisiert",
@@ -1120,6 +1120,13 @@ export const dashboardData = {
   calPartial: "Teilweise verfügbar",
   calBooked: "Gebucht",
   calClosed: "Geschlossen",
+  calendarFreeOfTotal: "{free} von {total} Zimmern frei",
+  calendarCountHint:
+    "Die Zahl in jedem Tag bedeutet freie Zimmer / Zimmer insgesamt. Zum Beispiel heißt 5/5, dass alle 5 Zimmer frei sind.",
+  calendarBookedRooms: "{count} gebucht",
+  calendarClosedRooms: "{count} geschlossen",
+  calendarOutOfServiceRooms: "{count} außer Betrieb",
+  calendarSelectedDay: "Ausgewählter Tag",
   previousMonth: "Vorheriger Monat",
   nextMonth: "Nächster Monat",
   calendarRoom: "Zimmer",
@@ -1366,6 +1373,19 @@ export const opsData = {
   payCustom: "Eigener Betrag",
   amountReceived: "Erhaltener Betrag (USD)",
   paymentMethod: "Zahlungsart",
+  paymentChoiceTitle: "Wie zahlt dieser Gast?",
+  paymentChoiceHint:
+    "Dies ist eine manuelle Buchung. Wählen Sie einen Tab-Zahlungslink oder eine andere manuelle Zahlung.",
+  paymentChoiceTab: "Mit Tab-Link zahlen",
+  paymentChoiceTabHint:
+    "Öffnen Sie die vorhandenen Tab-Details zum Vorbereiten, Senden und Prüfen des Links.",
+  paymentChoiceManual: "Manuell anders zahlen",
+  paymentChoiceManualHint:
+    "Öffnen Sie ein einfaches Formular für Bargeld, Karte im Hotel, Überweisung oder eine andere Methode.",
+  paymentChoiceDetails: "Alle Buchungsdetails ansehen",
+  manualPaymentTitle: "Manuelle Zahlung",
+  manualPaymentHint:
+    "Erfassen Sie nur Geld, das bereits erhalten und außerhalb von Tab geprüft wurde.",
   balanceAfter: "Restbetrag nach dem Speichern",
   paidAfter: "Bezahlt nach dem Speichern",
   availabilityRooms: "Genaue Zimmer für alle Nächte noch frei",

@@ -39,6 +39,17 @@ export const opsData = {
   payCustom: "Custom amount",
   amountReceived: "Amount received (USD)",
   paymentMethod: "Payment method",
+  paymentChoiceTitle: "How will this guest pay?",
+  paymentChoiceHint:
+    "This is a manual booking. Choose Tab payment link or record another manual payment method.",
+  paymentChoiceTab: "Pay with a Tab link",
+  paymentChoiceTabHint: "Open the existing Tab details to prepare, send and verify the link.",
+  paymentChoiceManual: "Pay manually another way",
+  paymentChoiceManualHint:
+    "Open a simple form to record cash, card at the hotel, transfer or another method.",
+  paymentChoiceDetails: "View full booking details",
+  manualPaymentTitle: "Manual payment",
+  manualPaymentHint: "Record only money already received and verified outside Tab.",
   balanceAfter: "Balance after saving",
   paidAfter: "Paid after saving",
   availabilityRooms: "Exact rooms still free for all nights",
