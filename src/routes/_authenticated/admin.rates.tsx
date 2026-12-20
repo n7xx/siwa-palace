@@ -1353,7 +1353,7 @@ function PlanModal({
           </div>
         </div>
 
-        <section className={premiumSection} aria-label={bc("adm.rates.name")}>
+        <section className={premiumSection}>
           <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
             <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
               <Layers size={17} />
@@ -1396,7 +1396,7 @@ function PlanModal({
           </div>
         </section>
 
-        <section className={premiumSection} aria-label={bc("adm.rates.nightly")}>
+        <section className={premiumSection}>
           <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
             <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
               <CircleDollarSign size={17} />
