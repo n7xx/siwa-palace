@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Daba.. Kultūra.. Atpūta",
+  "slogan": "Vairāk nekā uzturēšanās, tā ir pieredze.",
+  "title": "Trīs dienu ceļojums uz Sīvu",
+  "days": [
+    {
+      "title": "Diena 1",
+      "items": [
+        "Ierašanās un reģistrēšanās",
+        "Saulriets Fatnasā",
+        "Vakariņas nometnē vai restorānā",
+        "Atgriešanās viesnīcā"
+      ]
+    },
+    {
+      "title": "Diena 2",
+      "items": [
+        "Brokastis",
+        "Sāļie ezeri",
+        "Kleopatras avots",
+        "Aleksandrs Lielais",
+        "Safari (pēc izvēles)"
+      ]
+    },
+    {
+      "title": "Diena 3",
+      "items": [
+        "Brokastis",
+        "Mirušo kalns",
+        "Šali pils",
+        "Sivi māja",
+        "Atgriešanās viesnīcā atpūsties",
+        "Tirgus, bazāri un amatniecība"
+      ]
+    }
+  ],
+  "featuresTitle": "Uzturēšanās priekšrocības",
+  "features": [
+    "Lieliska atrašanās vieta",
+    "Ikdienas brokastu bufete",
+    "Ekskursiju organizēšana",
+    "Drošība un komforts",
+    "Autentiska pieredze"
+  ],
+  "safariNote": "Safari ir pēc izvēles."
+}

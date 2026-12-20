@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Gamta.. Kultūra.. Poilsis",
+  "slogan": "Daugiau nei apsistojimas, tai patirtis.",
+  "title": "Trijų dienų kelionė į Sivą",
+  "days": [
+    {
+      "title": "Diena 1",
+      "items": [
+        "Atvykimas ir registracija",
+        "Saulėlydis Fatnase",
+        "Vakarienė stovykloje arba restorane",
+        "Grįžimas į viešbutį"
+      ]
+    },
+    {
+      "title": "Diena 2",
+      "items": [
+        "Pusryčiai",
+        "Druskos ežerai",
+        "Kleopatros šaltinis",
+        "Aleksandras Didysis",
+        "Safari (pasirinktinai)"
+      ]
+    },
+    {
+      "title": "Diena 3",
+      "items": [
+        "Pusryčiai",
+        "Mirusiųjų kalnas",
+        "Šali pilis",
+        "Sivi namas",
+        "Grįžimas į viešbutį pailsėti",
+        "Turgus, bazarai ir amatai"
+      ]
+    }
+  ],
+  "featuresTitle": "Apsistojimo privalumai",
+  "features": [
+    "Puiki vieta",
+    "Kasdieniai pusryčiai švediškas stalas",
+    "Išvykų organizavimas",
+    "Saugumas ir patogumas",
+    "Autentiška patirtis"
+  ],
+  "safariNote": "Safari yra pasirinktinis."
+}

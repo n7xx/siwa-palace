@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Natur.. Kultur.. Afslapning",
+  "slogan": "Mere end et ophold, det er en oplevelse.",
+  "title": "En tredages rejse til Siwa",
+  "days": [
+    {
+      "title": "Dag 1",
+      "items": [
+        "Ankomst og indtjekning",
+        "Solnedgang i Fatnas",
+        "Aftensmad i en lejr eller restaurant",
+        "Tilbage til hotellet"
+      ]
+    },
+    {
+      "title": "Dag 2",
+      "items": [
+        "Morgenmad",
+        "Saltsøer",
+        "Kleopatras kilde",
+        "Alexander den Store",
+        "Safari (valgfrit)"
+      ]
+    },
+    {
+      "title": "Dag 3",
+      "items": [
+        "Morgenmad",
+        "De Dødes Bjerg",
+        "Shali-slottet",
+        "Siwi-huset",
+        "Tilbage til hotellet for at hvile",
+        "Marked, basarer og håndværk"
+      ]
+    }
+  ],
+  "featuresTitle": "Fordele ved opholdet",
+  "features": [
+    "Fremragende beliggenhed",
+    "Daglig morgenbuffet",
+    "Arrangering af ture",
+    "Sikkerhed og komfort",
+    "Autentisk oplevelse"
+  ],
+  "safariNote": "Safari er valgfrit."
+}

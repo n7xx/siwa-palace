@@ -21,6 +21,10 @@ import {
   Clock,
   ExternalLink,
   BookOpen,
+  Coffee,
+  Compass,
+  ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -32,6 +36,7 @@ import {
   type GuidePlace,
 } from "@/lib/destination/guide";
 import { useDestinationCopy } from "@/lib/destination/copy";
+import { useTripCopy } from "@/lib/destination/trip";
 
 export const Route = createFileRoute("/destination")({
   head: () => ({
@@ -208,8 +213,67 @@ function CategorySection({
   );
 }
 
+const FEATURE_ICONS = [MapPin, Coffee, Compass, ShieldCheck, Sparkles];
+
+function TripSection() {
+  const { copy } = useTripCopy();
+  return (
+    <section id="itinerary" className={`${anchorClass} border-y border-border bg-secondary/25`}>
+      <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-copper">
+          {copy.brand}
+        </p>
+        <p className="mt-2 font-display text-xl italic text-muted-foreground">{copy.tagline}</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-12 md:items-end">
+          <h2 className="font-display text-4xl leading-tight md:col-span-7 md:text-5xl">
+            {copy.title}
+          </h2>
+          <p className="text-lg leading-relaxed text-foreground/85 md:col-span-5">{copy.slogan}</p>
+        </div>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {copy.days.map((day, index) => (
+            <article
+              key={day.title}
+              className="rounded-sm border border-border bg-background p-6 lg:p-7"
+            >
+              <div className="flex items-baseline gap-3 border-b border-copper/40 pb-4">
+                <span className="font-display text-3xl text-copper" aria-hidden>
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <h3 className="font-display text-2xl">{day.title}</h3>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {day.items.map((item) => (
+                  <li key={item} className="flex items-start gap-3 leading-relaxed">
+                    <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-copper" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+        <p className="mt-5 text-sm font-medium text-muted-foreground">{copy.safariNote}</p>
+        <h3 className="mt-12 font-display text-3xl">{copy.featuresTitle}</h3>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {copy.features.map((feature, index) => {
+            const Icon = FEATURE_ICONS[index] ?? Sparkles;
+            return (
+              <li key={feature} className="rounded-sm border border-border bg-background p-5">
+                <Icon aria-hidden className="size-6 text-copper" />
+                <span className="mt-3 block font-medium leading-snug">{feature}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function DestinationPage() {
   const c = useCopy();
+  const { copy: trip } = useTripCopy();
   const { ready, failed, fallback, text } = useDestinationCopy();
   if (failed)
     throw new Error("The Siwa destination guide could not be loaded. Please reload the page.");
@@ -291,7 +355,7 @@ function DestinationPage() {
                 {c("prac.title")}
               </a>
               <a className="py-2 underline underline-offset-4" href="#itinerary">
-                {text("itinerary")}
+                {trip.title}
               </a>
               <a className="py-2 underline underline-offset-4" href="#sources">
                 {text("sources")}
@@ -304,27 +368,7 @@ function DestinationPage() {
           {CATEGORIES.map((category, index) => (
             <CategorySection key={category} category={category} index={index} text={text} />
           ))}
-          <section
-            id="itinerary"
-            className={`${anchorClass} border-y border-border bg-secondary/25`}
-          >
-            <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
-              <h2 className="font-display text-4xl md:text-5xl">{text("itinerary")}</h2>
-              <p className="mt-4 max-w-3xl leading-relaxed text-muted-foreground">
-                {text("itineraryLead")}
-              </p>
-              <div className="mt-10 grid gap-8 md:grid-cols-3">
-                {[1, 2, 3].map((day) => (
-                  <div key={day} className="border-t border-copper/40 pt-5">
-                    <h3 className="font-display text-2xl">{text(`day${day}`)}</h3>
-                    <p className="mt-3 leading-relaxed text-foreground/80">
-                      {text(`day${day}Body`)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
+          <TripSection />
           <section id="practical" className={`${anchorClass} bg-background`}>
             <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-12 lg:px-8">
               <div className="md:col-span-4">

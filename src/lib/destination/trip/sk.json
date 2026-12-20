@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Príroda.. Kultúra.. Relax",
+  "slogan": "Viac než pobyt, je to zážitok.",
+  "title": "Trojdňová cesta do Siwy",
+  "days": [
+    {
+      "title": "Deň 1",
+      "items": [
+        "Príchod a ubytovanie",
+        "Západ slnka vo Fatnase",
+        "Večera v kempe alebo reštaurácii",
+        "Návrat do hotela"
+      ]
+    },
+    {
+      "title": "Deň 2",
+      "items": [
+        "Raňajky",
+        "Soľné jazerá",
+        "Kleopatrin prameň",
+        "Alexander Veľký",
+        "Safari (voliteľné)"
+      ]
+    },
+    {
+      "title": "Deň 3",
+      "items": [
+        "Raňajky",
+        "Hora mŕtvych",
+        "Hrad Shali",
+        "Dom Siwi",
+        "Návrat do hotela na odpočinok",
+        "Trh, bazáre a remeslá"
+      ]
+    }
+  ],
+  "featuresTitle": "Výhody pobytu",
+  "features": [
+    "Výborná poloha",
+    "Každodenné raňajky formou bufetu",
+    "Organizácia výletov",
+    "Bezpečnosť a pohodlie",
+    "Autentický zážitok"
+  ],
+  "safariNote": "Safari je voliteľné."
+}

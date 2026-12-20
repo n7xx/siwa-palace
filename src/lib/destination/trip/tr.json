@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Doğa.. Kültür.. Rahatlama",
+  "slogan": "Bir konaklamadan fazlası, bir deneyim.",
+  "title": "Üç günlük Siwa gezisi",
+  "days": [
+    {
+      "title": "Gün 1",
+      "items": [
+        "Varış ve giriş",
+        "Fatnas'ta gün batımı",
+        "Kampta veya restoranda akşam yemeği",
+        "Otele dönüş"
+      ]
+    },
+    {
+      "title": "Gün 2",
+      "items": [
+        "Kahvaltı",
+        "Tuz Gölleri",
+        "Kleopatra Pınarı",
+        "Büyük İskender",
+        "Safari (isteğe bağlı)"
+      ]
+    },
+    {
+      "title": "Gün 3",
+      "items": [
+        "Kahvaltı",
+        "Ölüler Dağı",
+        "Şali Kalesi",
+        "Siwi Evi",
+        "Dinlenmek için otele dönüş",
+        "Pazar, çarşılar ve el sanatları"
+      ]
+    }
+  ],
+  "featuresTitle": "Konaklama özellikleri",
+  "features": [
+    "Mükemmel konum",
+    "Her gün açık büfe kahvaltı",
+    "Gezi düzenleme",
+    "Güvenlik ve konfor",
+    "Otantik deneyim"
+  ],
+  "safariNote": "Safari isteğe bağlıdır."
+}

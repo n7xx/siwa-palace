@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Loodus.. Kultuur.. Lõõgastus",
+  "slogan": "Rohkem kui majutus, see on elamus.",
+  "title": "Kolmepäevane Siwa reis",
+  "days": [
+    {
+      "title": "Päev 1",
+      "items": [
+        "Saabumine ja sisseregistreerimine",
+        "Päikeseloojang Fatnases",
+        "Õhtusöök laagris või restoranis",
+        "Tagasi hotelli"
+      ]
+    },
+    {
+      "title": "Päev 2",
+      "items": [
+        "Hommikusöök",
+        "Soolajärved",
+        "Kleopatra allikas",
+        "Aleksander Suur",
+        "Safari (valikuline)"
+      ]
+    },
+    {
+      "title": "Päev 3",
+      "items": [
+        "Hommikusöök",
+        "Surnute mägi",
+        "Shali loss",
+        "Siwi maja",
+        "Tagasi hotelli puhkama",
+        "Turg, basaarid ja käsitöö"
+      ]
+    }
+  ],
+  "featuresTitle": "Majutuse eelised",
+  "features": [
+    "Suurepärane asukoht",
+    "Igapäevane hommikusöögibuffet",
+    "Ekskursioonide korraldamine",
+    "Turvalisus ja mugavus",
+    "Autentne elamus"
+  ],
+  "safariNote": "Safari on valikuline."
+}

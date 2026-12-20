@@ -1,0 +1,47 @@
+{
+  "brand": "Siwa Palace Eco-Lodge",
+  "tagline": "Nature.. Culture.. Relax",
+  "slogan": "More than a stay, It's an experience.",
+  "title": "A three-day Siwa trip",
+  "days": [
+    {
+      "title": "Day 1",
+      "items": [
+        "Arrival and check-in",
+        "Sunset at Fatnas",
+        "Dinner at a camp or restaurant",
+        "Return to the hotel"
+      ]
+    },
+    {
+      "title": "Day 2",
+      "items": [
+        "Breakfast",
+        "Salt Lakes",
+        "Cleopatra's Spring",
+        "Alexander the Great",
+        "Safari (optional)"
+      ]
+    },
+    {
+      "title": "Day 3",
+      "items": [
+        "Breakfast",
+        "Mountain of the Dead",
+        "Shali Castle",
+        "Siwi House",
+        "Return to the hotel to rest",
+        "Market, bazaars and handicrafts"
+      ]
+    }
+  ],
+  "featuresTitle": "Stay features",
+  "features": [
+    "Prime Location",
+    "Daily Open Buffet Breakfast",
+    "Trips Arrangement",
+    "Safety & Comfort",
+    "Authentic Experience"
+  ],
+  "safariNote": "Safari is optional."
+}
