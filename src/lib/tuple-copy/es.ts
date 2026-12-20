@@ -1110,6 +1110,9 @@ export const dashboardData = {
   calPartial: "Parcialmente disponible",
   calBooked: "Reservado",
   calClosed: "Cerrado",
+  calPast: "Pasado",
+  calendarSelectRangeHint:
+    "Selecciona un día o arrastra sobre los días que quieres cerrar y luego elige habitaciones o tipos en el diálogo.",
   calendarFreeOfTotal: "{free} libres de {total} habitaciones",
   calendarCountHint:
     "El número de cada día significa habitaciones libres / habitaciones totales. Por ejemplo, 5/5 significa que las 5 habitaciones están libres.",

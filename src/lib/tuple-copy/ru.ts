@@ -1105,6 +1105,9 @@ export const dashboardData = {
   calPartial: "Частично доступно",
   calBooked: "Забронировано",
   calClosed: "Закрыто",
+  calPast: "Прошло",
+  calendarSelectRangeHint:
+    "Выберите один день или проведите по дням для закрытия, затем выберите номера или типы в окне.",
   calendarFreeOfTotal: "Свободно {free} из {total} номеров",
   calendarCountHint:
     "Число в каждом дне означает свободные номера / все номера. Например, 5/5 значит, что все 5 номеров свободны.",

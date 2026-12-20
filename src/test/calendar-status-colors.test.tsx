@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ar } from "react-day-picker/locale/ar";
 import { describe, expect, it } from "vitest";
 import {
@@ -43,7 +43,7 @@ describe("availability calendar rebuilt grid", () => {
     const days = decemberDays();
     const { container } = render(
       <div dir="rtl" style={{ backgroundColor: "#241612", color: "#ffffff", padding: 16 }}>
-        <AvailabilityStatusLegend statusLabel={(status) => LABELS[status]} />
+        <AvailabilityStatusLegend statusLabel={(status) => LABELS[status]} pastLabel="فات" />
         <AvailabilityMonthGrid
           month={new Date(2026, 11, 1)}
           selectedDate="2026-12-20"
@@ -88,11 +88,11 @@ describe("availability calendar rebuilt grid", () => {
     expect(cells[3]?.dataset["date"]).toBe("2026-12-01");
 
     const expectedBackgrounds: Record<string, string> = {
-      "2026-12-01": "rgb(187, 247, 208)",
-      "2026-12-02": "rgb(254, 215, 170)",
-      "2026-12-03": "rgb(254, 202, 202)",
-      "2026-12-04": "rgb(212, 212, 216)",
-      "2026-12-05": "rgb(39, 39, 42)",
+      "2026-12-21": "rgb(187, 247, 208)",
+      "2026-12-22": "rgb(254, 215, 170)",
+      "2026-12-23": "rgb(254, 202, 202)",
+      "2026-12-24": "rgb(212, 212, 216)",
+      "2026-12-25": "rgb(39, 39, 42)",
     };
     for (const [date, background] of Object.entries(expectedBackgrounds)) {
       const cell = container.querySelector<HTMLButtonElement>(`button[data-date="${date}"]`);
@@ -100,7 +100,13 @@ describe("availability calendar rebuilt grid", () => {
       expect(cell?.style.minHeight).toBe("54px");
       expect(cell?.style.width).toBe("100%");
     }
-    expect(container.querySelector('button[data-date="2026-12-01"]')?.textContent).toContain("5/5");
+    const past = container.querySelector<HTMLButtonElement>('button[data-date="2026-12-01"]');
+    expect(past?.disabled).toBe(true);
+    expect(past?.dataset["status"]).toBe("past");
+    expect(past?.style.backgroundColor).toBe("rgb(228, 228, 231)");
+    expect(past?.style.cursor).toBe("not-allowed");
+    expect(past?.textContent).not.toContain("5/5");
+    expect(container.querySelector('button[data-date="2026-12-21"]')?.textContent).toContain("5/5");
 
     const expectedDots: Record<CalendarDayStatus, string> = {
       available: "rgb(34, 197, 94)",
@@ -116,5 +122,48 @@ describe("availability calendar rebuilt grid", () => {
       expect(dot?.style.height).toBe("16px");
       expect(dot?.style.borderStyle).toBe("solid");
     }
+    expect(
+      container.querySelector<HTMLElement>('[data-status-dot="past"]')?.style.backgroundColor,
+    ).toBe("rgb(113, 113, 122)");
+  });
+
+  it("selects a future range by dragging and ignores past days", () => {
+    const days = decemberDays();
+    const events: string[] = [];
+    const { container } = render(
+      <AvailabilityMonthGrid
+        month={new Date(2026, 11, 1)}
+        selectedDate="2026-12-20"
+        today="2026-12-20"
+        dir="rtl"
+        locale={ar}
+        dayByDate={days}
+        categoryDayByDate={days}
+        statusLabel={(status) => LABELS[status]}
+        freeOfTotal={(day) => `${day.freeRooms}/${day.totalRooms}`}
+        dayLabel={(date) => date}
+        previousMonthLabel="الشهر اللي فات"
+        nextMonthLabel="الشهر اللي جاي"
+        pastLabel="فات"
+        rangeStart="2026-12-21"
+        rangeEnd="2026-12-23"
+        selectable
+        onRangeStart={(date) => events.push(`start:${date}`)}
+        onRangeExtend={(date) => events.push(`extend:${date}`)}
+        onRangeEnd={() => events.push("end")}
+        onSelectDate={() => {}}
+        onMonthChange={() => {}}
+      />,
+    );
+    const past = container.querySelector<HTMLButtonElement>('button[data-date="2026-12-19"]')!;
+    fireEvent.pointerDown(past, { button: 0 });
+    const first = container.querySelector<HTMLButtonElement>('button[data-date="2026-12-21"]')!;
+    const last = container.querySelector<HTMLButtonElement>('button[data-date="2026-12-23"]')!;
+    fireEvent.pointerDown(first, { button: 0 });
+    fireEvent.pointerEnter(last);
+    fireEvent.pointerUp(last);
+    expect(events).toEqual(["start:2026-12-21", "extend:2026-12-23", "end"]);
+    expect(first.dataset["inRange"]).toBe("true");
+    expect(last.dataset["inRange"]).toBe("true");
   });
 });

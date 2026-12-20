@@ -44,6 +44,12 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain('type="date"');
     expect(calendar).toContain('bc("adm.inv.reason")');
     expect(calendar).toContain("submitClosure");
+    expect(calendar).toContain("closureModalOpen");
+    expect(calendar).toContain("<Dialog open={closureModalOpen}");
+    expect(calendar).toContain("onRangeStart={beginRange}");
+    expect(calendar).toContain("onRangeExtend={extendRange}");
+    expect(calendar).toContain("onRangeEnd={finishRange}");
+    expect(calendar).toContain('dc("calendarSelectRangeHint")');
     expect(calendar).toContain("conflictRows");
     expect(calendar).toContain('dc("closureBookingConflict")');
     expect(inventory).toContain("closeFromCalendar");
@@ -77,7 +83,7 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain("fontSize: 14");
     expect(calendar).toContain("fontSize: 11");
     expect(calendar).toContain("#bbf7d0");
-    expect(calendar).toContain('outline: selected ? "3px solid #d97706" : "none"');
+    expect(calendar).toContain('outline: selected || inRange ? "3px solid #d97706" : "none"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
   });
 
