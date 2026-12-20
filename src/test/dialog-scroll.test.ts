@@ -16,7 +16,7 @@ describe("dialog scrolling", () => {
   it("scrolls only the admin modal body below a fixed header", () => {
     const admin = read("src/components/admin/AdminUI.tsx");
     expect(admin).toContain("max-h-[calc(100dvh-1rem)]");
-    expect(admin).toContain("shrink-0 border-b");
+    expect(admin).toContain("relative z-10 shrink-0 overflow-hidden border-b");
     expect(admin).toContain("admin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain");
     expect(admin).not.toContain("max-h-[92svh]");
     expect(admin).not.toContain("sticky top-0");
