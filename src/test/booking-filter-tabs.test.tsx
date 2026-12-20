@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Segmented } from "@/components/admin/DashboardUI";
 import { I18nProvider } from "@/lib/i18n";
@@ -118,5 +118,32 @@ describe("booking filter tabs", () => {
     expect(inactive.dataset["active"]).toBeUndefined();
     expect(inactive.style.backgroundColor).toBe("");
     expect(inactive.querySelector('[data-active-check="true"]')).toBeNull();
+
+    fireEvent.mouseEnter(inactive);
+    expect(inactive.dataset["hovered"]).toBe("true");
+    expect(inactive.style.backgroundColor).toBe("rgb(245, 158, 11)");
+    expect(inactive.style.color).toBe("rgb(17, 24, 39)");
+    expect(inactive.style.borderColor).toBe("#fbbf24");
+    expect(inactive.style.boxShadow).toContain("#111827");
+    expect((inactive.querySelector("span:nth-last-child(2)") as HTMLElement).style.color).toBe(
+      "rgb(17, 24, 39)",
+    );
+    expect((inactive.querySelector("span:last-child") as HTMLElement).style.backgroundColor).toBe(
+      "rgb(17, 24, 39)",
+    );
+    expect((inactive.querySelector("span:last-child") as HTMLElement).style.color).toBe(
+      "rgb(255, 255, 255)",
+    );
+
+    fireEvent.mouseLeave(inactive);
+    expect(inactive.dataset["hovered"]).toBeUndefined();
+    expect(inactive.style.backgroundColor).toBe("");
+
+    fireEvent.focus(inactive);
+    expect(inactive.dataset["hovered"]).toBe("true");
+    expect(inactive.style.backgroundColor).toBe("rgb(245, 158, 11)");
+    expect(inactive.style.color).toBe("rgb(17, 24, 39)");
+    fireEvent.blur(inactive);
+    expect(inactive.dataset["hovered"]).toBeUndefined();
   });
 });
