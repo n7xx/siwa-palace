@@ -27,10 +27,10 @@ test("cache calls upstream once per day and needs a key", async () => {
   let calls = 0;
   const cache = new GoogleReviewsCache("test-key", async () => {
     calls += 1;
-    return new Response(
-      JSON.stringify({ rating: 5, userRatingCount: 10, reviews: [] }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ rating: 5, userRatingCount: 10, reviews: [] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
   });
   await cache.get();
   await cache.get();

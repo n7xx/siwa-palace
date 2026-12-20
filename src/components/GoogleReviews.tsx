@@ -23,6 +23,10 @@ const REVIEWS = [
     text: "الفندق جميل جدا والاستقبال غاية الروعة، وأشرف مدير الفندق من الشخصيات المحترمة، والاستف رائع وراقي جدا.",
   },
   {
+    name: "capten",
+    text: "خدمة مميزة وغرف جميلة ومكان مميز قريب من المدينة، استقبال مميز جدا.",
+  },
+  {
     name: "Hima",
     text: "One of the best places you can stay, with the most generous and kind hosts you could ask for. The room was super clean, and everything here is top quality.",
   },
@@ -64,7 +68,7 @@ export function GoogleReviews() {
 
   const rating = live?.rating ?? 4.9;
   const reviewCount = live?.reviewCount ?? 234;
-  const reviews = live?.reviews.slice(0, 4) ?? REVIEWS;
+  const reviews = live?.reviews ?? REVIEWS;
   return (
     <section className="border-y border-border bg-background py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
@@ -80,11 +84,11 @@ export function GoogleReviews() {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 [-ms-overflow-style:none] [scrollbar-width:thin]">
           {reviews.map((review) => (
             <figure
               key={review.name}
-              className="flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm"
+              className="flex w-[85%] shrink-0 snap-start flex-col rounded-3xl border border-border bg-card p-6 shadow-sm sm:w-[420px]"
             >
               <Stars />
               <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-muted-foreground">
@@ -100,13 +104,13 @@ export function GoogleReviews() {
           ))}
         </div>
 
-        <div className="mt-12 grid overflow-hidden rounded-3xl border border-border lg:grid-cols-5">
-          <div className="flex flex-col justify-center gap-3 bg-[var(--section-warm)] p-8 lg:col-span-2">
+        <div className="mt-12 grid overflow-hidden rounded-[2rem] border border-border shadow-xl lg:grid-cols-5">
+          <div className="flex flex-col justify-center gap-3 bg-ink p-8 text-ink-foreground lg:col-span-2">
             <p className="flex items-center gap-2 font-display text-2xl">
               <MapPin className="text-copper" aria-hidden />
               Siwa Palace Eco-Lodge
             </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-ink-foreground/80">
               {ar
                 ? "شارع الشحايم، واحة سيوة، محافظة مطروح 51714، مصر"
                 : "El-Shahayem Street, Siwa Oasis, Matrouh Governorate 51714, Egypt"}
@@ -135,7 +139,7 @@ export function GoogleReviews() {
             src={EMBED_URL}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            className="h-80 w-full border-0 lg:col-span-3 lg:h-full lg:min-h-80"
+            className="h-96 w-full border-0 lg:col-span-3 lg:h-full lg:min-h-[420px]"
           />
         </div>
       </div>
