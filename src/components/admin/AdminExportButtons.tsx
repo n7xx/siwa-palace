@@ -16,7 +16,7 @@ import {
   type ExportRange,
   type ExportSheet,
 } from "@/lib/admin-export";
-import { btnOutline, inputCls } from "@/components/admin/AdminUI";
+import { inputCls } from "@/components/admin/AdminUI";
 
 const copy = {
   ar: {
@@ -186,34 +186,39 @@ export function AdminExportButtons({
   };
 
   return (
-    <details className="group relative" data-export-premium="true">
+    <details
+      className="group relative inline-block max-w-full align-top"
+      data-export-premium="true"
+    >
       <summary
-        className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-full border border-copper/35 bg-gradient-to-br from-card via-card to-copper/15 py-1.5 pe-4 ps-1.5 text-sm font-extrabold text-foreground shadow-[0_14px_34px_-20px_rgba(0,0,0,0.75)] transition duration-200 hover:-translate-y-0.5 hover:border-copper/70 hover:shadow-[0_20px_42px_-22px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden"
+        className="box-border inline-flex h-11 w-fit max-w-full shrink-0 cursor-pointer list-none select-none items-center gap-2.5 whitespace-nowrap rounded-full border border-copper/35 bg-gradient-to-br from-card via-card to-copper/15 py-1 pe-3.5 ps-1 text-sm font-extrabold leading-none text-foreground shadow-[0_14px_34px_-20px_rgba(0,0,0,0.75)] transition duration-200 hover:border-copper/70 hover:shadow-[0_20px_42px_-22px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden"
         aria-label={`${c.export}: ${title}`}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-copper to-primary text-copper-foreground shadow-[0_10px_24px_-12px_rgba(0,0,0,0.8)]">
+        <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-copper to-primary text-copper-foreground shadow-[0_10px_24px_-12px_rgba(0,0,0,0.8)]">
           <Download size={16} aria-hidden />
         </span>
-        <span>{c.export}</span>
+        <span className="shrink-0 leading-none">{c.export}</span>
         <ChevronDown
           size={15}
           aria-hidden
-          className="text-muted-foreground transition duration-200 group-open:rotate-180"
+          className="shrink-0 text-muted-foreground transition duration-200 group-open:rotate-180"
         />
       </summary>
-      <div className="absolute end-0 z-40 mt-2.5 w-[21rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[1.5rem] border border-copper/25 bg-card shadow-[0_28px_80px_-32px_rgba(0,0,0,0.85)] ring-1 ring-foreground/5">
-        <div className="border-b border-border/80 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5">
+      <div className="fixed inset-x-3 bottom-3 z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] border border-copper/25 bg-card shadow-[0_28px_80px_-32px_rgba(0,0,0,0.85)] ring-1 ring-foreground/5 sm:absolute sm:inset-x-auto sm:bottom-auto sm:end-0 sm:top-full sm:mt-2.5 sm:w-[26rem] sm:max-w-[calc(100vw-2rem)]">
+        <div className="border-b border-border/80 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5 sm:px-5">
           <p className="flex items-center gap-2 text-sm font-extrabold text-foreground">
-            <Sparkles size={16} aria-hidden className="text-copper" />
-            <span className="min-w-0 truncate">{title}</span>
+            <Sparkles size={16} aria-hidden className="shrink-0 text-copper" />
+            <span className="min-w-0 break-words leading-snug">{title}</span>
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{d.subtitle}</p>
+          <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">
+            {d.subtitle}
+          </p>
         </div>
-        <div className="p-4">
+        <div className="p-4 sm:p-5">
           {dateRange && (
-            <fieldset className="mb-4 rounded-2xl border border-border/80 bg-background/60 p-3 shadow-inner">
+            <fieldset className="mb-4 min-w-0 rounded-2xl border border-border/80 bg-background/60 p-3 shadow-inner sm:p-3.5">
               <legend className="sr-only">{d.range}</legend>
-              <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-foreground">
                   <CalendarRange size={14} aria-hidden className="text-copper" />
                   {d.range}
@@ -232,22 +237,22 @@ export function AdminExportButtons({
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs font-bold text-muted-foreground">
-                  {c.from}
+              <div className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-2">
+                <label className="block min-w-0 text-xs font-bold text-muted-foreground">
+                  <span className="block whitespace-nowrap leading-5">{c.from}</span>
                   <input
                     type="date"
-                    className={`${inputCls} mt-1.5 rounded-xl font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
+                    className={`${inputCls} mt-1 block min-w-0 max-w-full rounded-xl px-2.5 text-[13px] font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
                     value={range.from}
                     max={range.to || undefined}
                     onChange={(event) => setRange({ ...range, from: event.target.value })}
                   />
                 </label>
-                <label className="text-xs font-bold text-muted-foreground">
-                  {c.to}
+                <label className="block min-w-0 text-xs font-bold text-muted-foreground">
+                  <span className="block whitespace-nowrap leading-5">{c.to}</span>
                   <input
                     type="date"
-                    className={`${inputCls} mt-1.5 rounded-xl font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
+                    className={`${inputCls} mt-1 block min-w-0 max-w-full rounded-xl px-2.5 text-[13px] font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
                     value={range.to}
                     min={range.from || undefined}
                     onChange={(event) => setRange({ ...range, to: event.target.value })}
@@ -256,10 +261,10 @@ export function AdminExportButtons({
               </div>
             </fieldset>
           )}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
             <button
               type="button"
-              className="group/format flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-600/30 bg-gradient-to-br from-emerald-500/15 via-card to-card p-3.5 text-start shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-[0_18px_38px_-24px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-wait disabled:opacity-60"
+              className="group/format flex min-h-24 min-w-0 flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-600/30 bg-gradient-to-br from-emerald-500/15 via-card to-card p-3.5 text-start shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-[0_18px_38px_-24px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-wait disabled:opacity-60"
               disabled={!!busy}
               onClick={() => void run("xlsx")}
             >
@@ -270,14 +275,14 @@ export function AdminExportButtons({
                 <span className="block text-sm font-extrabold text-foreground">
                   {busy === "xlsx" ? c.busy : c.excel}
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                <span className="mt-0.5 block break-words text-[11px] leading-snug text-muted-foreground">
                   {d.excelDesc}
                 </span>
               </span>
             </button>
             <button
               type="button"
-              className="group/format flex min-h-24 flex-col items-start justify-between gap-3 rounded-2xl border border-rose-600/30 bg-gradient-to-br from-rose-500/15 via-card to-card p-3.5 text-start shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-rose-500/60 hover:shadow-[0_18px_38px_-24px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-wait disabled:opacity-60"
+              className="group/format flex min-h-24 min-w-0 flex-col items-start justify-between gap-3 rounded-2xl border border-rose-600/30 bg-gradient-to-br from-rose-500/15 via-card to-card p-3.5 text-start shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-rose-500/60 hover:shadow-[0_18px_38px_-24px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-wait disabled:opacity-60"
               disabled={!!busy}
               onClick={() => void run("pdf")}
             >
@@ -288,7 +293,7 @@ export function AdminExportButtons({
                 <span className="block text-sm font-extrabold text-foreground">
                   {busy === "pdf" ? c.busy : c.pdf}
                 </span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                <span className="mt-0.5 block break-words text-[11px] leading-snug text-muted-foreground">
                   {d.pdfDesc}
                 </span>
               </span>
@@ -296,7 +301,7 @@ export function AdminExportButtons({
           </div>
           {error && (
             <p
-              className="mt-3 rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs font-bold text-destructive"
+              className="mt-3 break-words rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs font-bold leading-relaxed text-destructive"
               role="alert"
             >
               {error}
