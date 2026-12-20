@@ -171,7 +171,7 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     minOccupancy: num(row, "min_occupancy") || (num(row, "max_occupancy") === 3 ? 2 : 1),
     beds: str(row, "beds"),
     amenities: strArray(row, "amenities"),
-    photos: [],
+    photos: strArray(row, "photos").map((url) => normalizeLegacyMediaUrl(url)),
     depositPercent: num(row, "deposit_percent"),
     discountPercent: num(row, "discount_percent"),
     discountStartDate:
