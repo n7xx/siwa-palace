@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import type { MaintenanceConfig } from "./config.js";
 import { audit } from "./identity.js";
 import { expireAwaitingPaymentReservations } from "./booking.js";
-import { purgeExpiredTrashedUsers } from "./sudo.js";
+import { purgeExpiredTrashedUsers } from "./user-trash.js";
 import type { StorageService, StorageSweepResult } from "./storage.js";
 
 /**

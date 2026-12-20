@@ -72,8 +72,8 @@ export const account = pgTable(
     password: text("password"),
     createdAt: ts("created_at"),
     // Better Auth updates account tokens on OAuth sign-in without
-    // setting updatedAt itself; stamp it here so Google reauth can
-    // prove the account row moved after the challenge started.
+    // setting updatedAt itself; stamp it here so updated_at reflects
+    // the last provider sign-in.
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
@@ -161,64 +161,19 @@ export const reauthGrants = pgTable("reauth_grants", {
   // grant may be spent on; NULL for generic sensitive/link grants.
   action: text("action"),
   subjectId: text("subject_id"),
+  // Session binding (0044): the exact session that minted the grant;
+  // a grant cannot be spent from another session. NULL only on
+  // pre-0044 history rows, which consume refuses.
+  sessionId: text("session_id").references(() => session.id, { onDelete: "cascade" }),
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: tsOpt("used_at"),
 });
 
-export const googleReauthChallenges = pgTable("google_reauth_challenges", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull().unique(),
-  purpose: text("purpose").notNull(),
-  providerId: text("provider_id").notNull(),
-  action: text("action"),
-  subjectId: text("subject_id"),
-  sessionIdAtStart: text("session_id_at_start").notNull(),
-  createdAt: ts("created_at"),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: tsOpt("used_at"),
-});
-
-// Better Auth passkey plugin credential table (0043). Field names match
-// the plugin model exactly (credentialID, publicKey, ...); the plugin
-// server API writes it during registration behind our admin-only
-// routes, and step-up verification reads it. publicKey is a public key,
-// never a secret, but it is still never returned by our list route.
-export const passkey = pgTable("passkey", {
-  id: text("id").primaryKey(),
-  name: text("name"),
-  publicKey: text("public_key").notNull(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  credentialID: text("credential_id").notNull().unique(),
-  counter: bigint("counter", { mode: "number" }).notNull().default(0),
-  deviceType: text("device_type").notNull(),
-  backedUp: boolean("backed_up").notNull().default(false),
-  transports: text("transports"),
-  createdAt: tsOpt("created_at"),
-  aaguid: text("aaguid"),
-});
-
-// Purpose-bound passkey step-up challenges (0043): one assertion, one
-// admin, one session, one action/subject, two minutes, single attempt.
-export const passkeyStepupChallenges = pgTable("passkey_stepup_challenges", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  sessionId: text("session_id").notNull(),
-  purpose: text("purpose").notNull(),
-  action: text("action").notNull(),
-  subjectId: text("subject_id"),
-  challenge: text("challenge").notNull(),
-  createdAt: ts("created_at"),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: tsOpt("used_at"),
-});
+// Dormant since 0044 (password-only reauth): google_reauth_challenges,
+// passkey, passkey_stepup_challenges and sudo_sessions stay in the
+// database for rollback but have no schema/code path here; cleanup
+// deletes unused challenge rows by raw SQL (identity.ts).
 
 // Pending verified email changes (0036, Instinct #68): only the token
 // hash is stored; the account email changes solely on confirmation
@@ -236,25 +191,6 @@ export const emailChangeRequests = pgTable("email_change_requests", {
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   confirmedAt: tsOpt("confirmed_at"),
-});
-
-// Session-bound Sudo Mode elevation (0042): one scope, ten minutes,
-// cascades away with its Better Auth session.
-export const sudoSessions = pgTable("sudo_sessions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  sessionId: text("session_id")
-    .notNull()
-    .references(() => session.id, { onDelete: "cascade" }),
-  scope: text("scope").notNull(),
-  authMethod: text("auth_method").notNull(),
-  openedAt: ts("opened_at"),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  lastUsedAt: tsOpt("last_used_at"),
-  closedAt: tsOpt("closed_at"),
-  closedReason: text("closed_reason"),
 });
 
 export const auditEvents = pgTable("audit_events", {
@@ -618,11 +554,7 @@ export const schema = {
   profiles,
   invitations,
   reauthGrants,
-  googleReauthChallenges,
-  passkey,
-  passkeyStepupChallenges,
   emailChangeRequests,
-  sudoSessions,
   auditEvents,
   roomCategories,
   physicalRooms,

@@ -247,9 +247,9 @@ describe("sudo/trash API adapter", () => {
   });
 
   it("allowlists exactly the new routes through the proxy", () => {
-    expect(isAllowedApiRoute("GET", "/api/admin/sudo/status")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/admin/sudo/open")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/admin/sudo/close")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/sudo/status")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/admin/sudo/open")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/admin/sudo/close")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/users/sudo-mode")).toBe(false);
     expect(isAllowedApiRoute("POST", "/api/admin/users/sudo-mode/close")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/sudo/open")).toBe(false);

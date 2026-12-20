@@ -12,8 +12,8 @@ import type { BackendConfig } from "./config.js";
 import { attachPoolErrorHandler, createDb, createPool, type Db } from "./db/index.js";
 import { randomUUID } from "node:crypto";
 import { EventHub } from "./events.js";
-import { clientIp, currentIdentity, deny } from "./identity.js";
-import { closeSudoSessions } from "./sudo.js";
+import { audit, clientIp, currentIdentity, deny } from "./identity.js";
+import { closeLegacySudoSessions } from "./user-trash.js";
 import {
   EmailOutboxDispatcher,
   EmailOutboxWorker,
@@ -28,14 +28,13 @@ import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
 import { registerBookingRoutes } from "./routes/booking.js";
 import { registerEmailChangeRoutes } from "./routes/email-change.js";
-import { registerPasskeyRoutes } from "./routes/passkey.js";
 import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
-import { registerSudoTrashRoutes } from "./routes/sudo-trash.js";
+import { registerUserTrashRoutes } from "./routes/user-trash.js";
 import { registerSupportChatRoutes } from "./routes/support-chat.js";
 import { registerTeamCredentialRoutes } from "./routes/team-credentials.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
@@ -376,18 +375,37 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
             : reply.code(200).send({ status: true });
         }
       }
-      // Logout closes Sudo Mode with an audit row before Better Auth
-      // deletes the session (the sudo row would cascade silently).
-      // Session binding is the backstop: sudo can never outlive or
-      // move to another session even if this close is skipped.
+      // Logout closes any legacy sudo row (0044 retired Sudo Mode;
+      // this only covers rows a rolling old-code deploy created)
+      // with an audit row before Better Auth deletes the session.
       if (pathname === "/api/auth/sign-out" && req.method === "POST") {
         const identity = await currentIdentity(auth, pool, req).catch(() => null);
         if (identity) {
-          await closeSudoSessions(pool, {
+          await closeLegacySudoSessions(pool, {
             userId: identity.userId,
             sessionId: identity.sessionId,
             reason: "logout",
           }).catch(() => undefined);
+        }
+      }
+      // Credential unlink guard (0044): an admin/staff account must
+      // keep its internal password, because email sign-in and every
+      // sensitive confirmation share it. Unlinking Google/Apple stays
+      // allowed, and guests/viewers keep Better Auth's own rules
+      // (allowUnlinkingAll is already false).
+      if (pathname === "/api/auth/unlink-account" && req.method === "POST") {
+        const providerId =
+          req.body && typeof req.body === "object"
+            ? String((req.body as { providerId?: unknown }).providerId ?? "")
+            : "";
+        if (providerId === "credential") {
+          const identity = await currentIdentity(auth, pool, req).catch(() => null);
+          if (identity && (identity.roles.includes("admin") || identity.roles.includes("staff"))) {
+            await audit(pool, identity.userId, "auth.credential_unlink_rejected", identity.userId, {
+              roles: identity.roles,
+            }).catch(() => undefined);
+            return deny(reply, 403, "credential_unlink_forbidden");
+          }
         }
       }
       const headers = fromNodeHeaders(req.headers);
@@ -457,7 +475,6 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
-  registerPasskeyRoutes(app, ctx);
   registerEmailChangeRoutes(app, ctx);
   registerStagingDashboardRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
@@ -465,7 +482,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerStorageRoutes(app, ctx);
   registerSupportChatRoutes(app, ctx);
   registerTeamCredentialRoutes(app, ctx);
-  registerSudoTrashRoutes(app, ctx);
+  registerUserTrashRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerWebhookRoutes(app, { ...ctx, emailOutbox });
   registerOpsRoutes(app, {

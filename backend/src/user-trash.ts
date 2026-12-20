@@ -3,26 +3,21 @@ import { PRIVILEGED_REAUTH_TTL_SECONDS } from "./auth.js";
 import { audit, consumeReauthGrant, type Identity, type ReauthAction } from "./identity.js";
 
 /**
- * Sudo Mode + user trash core (migration 0042).
+ * User trash core (migration 0042) under password-only reauth (0044).
  *
- * Sudo is a server-side elevation bound to one admin, one Better Auth
- * session and one scope ('user-management') for a fixed ten minutes.
- * It only ever substitutes for the per-operation reauth grant on
- * NON-admin targets (create viewer/staff, disable/enable/revoke-role/
- * reset-password/soft-delete/restore of a non-admin). Anything that
- * touches an admin account, creates an admin, or permanently deletes
- * anyone always needs its own fresh, operation-bound reauth grant,
- * even inside sudo. Outside sudo the pre-existing per-operation grants
- * keep working unchanged, so sudo is an addition, never a weakening.
+ * Sudo Mode is retired: there is no elevation window, and every
+ * sensitive user-management operation spends its own fresh,
+ * operation-bound, session-bound password reauth grant. The
+ * sudo_sessions table stays dormant for rollback; migration 0044
+ * closed every open row, and closeLegacySudoSessions below only
+ * closes rows a rolling old-code deploy might still create, so a
+ * legacy elevation can never outlive logout, a password change or a
+ * revocation. Nothing authorizes from sudo_sessions anymore.
  */
 
-export const SUDO_SCOPE = "user-management" as const;
-export type SudoScope = typeof SUDO_SCOPE;
-export const SUDO_TTL_SECONDS = 10 * 60;
 export const USER_TRASH_RETENTION_DAYS = 30;
 
-export type SudoAuthMethod = "password" | "google" | "passkey";
-export type SudoCloseReason =
+export type LegacySudoCloseReason =
   | "explicit"
   | "expired"
   | "replaced"
@@ -33,52 +28,6 @@ export type SudoCloseReason =
   | "session_revocation"
   | "account_disabled"
   | "account_trashed";
-
-export interface SudoSessionRow {
-  id: string;
-  user_id: string;
-  session_id: string;
-  scope: string;
-  auth_method: SudoAuthMethod;
-  opened_at: Date;
-  expires_at: Date;
-  last_used_at: Date | null;
-}
-
-export interface SudoStatus {
-  active: boolean;
-  scope: SudoScope;
-  openedAt: Date | null;
-  expiresAt: Date | null;
-  remainingSeconds: number;
-  authMethod: SudoAuthMethod | null;
-}
-
-export function isSudoScope(value: unknown): value is SudoScope {
-  return value === SUDO_SCOPE;
-}
-
-export function sudoStatusFromRow(row: SudoSessionRow | null, now = new Date()): SudoStatus {
-  if (!row || new Date(row.expires_at).getTime() <= now.getTime()) {
-    return {
-      active: false,
-      scope: SUDO_SCOPE,
-      openedAt: null,
-      expiresAt: null,
-      remainingSeconds: 0,
-      authMethod: null,
-    };
-  }
-  const expiresAt = new Date(row.expires_at);
-  return {
-    active: true,
-    scope: SUDO_SCOPE,
-    openedAt: new Date(row.opened_at),
-    expiresAt,
-    remainingSeconds: Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000)),
-    authMethod: row.auth_method,
-  };
-}
 
 /**
  * Typed permanent-delete confirmation: the admin types the account's
@@ -106,19 +55,17 @@ export function isTrashRestorable(
   return new Date(purgeAfter).getTime() > now.getTime();
 }
 
-const SUDO_COLUMNS = `id, user_id, session_id, scope, auth_method, opened_at, expires_at, last_used_at`;
-
 /**
- * Close every still-open sudo row for a user (optionally one session),
- * auditing each close. Callers run this inside their transaction before
- * deleting sessions, so the audit survives even though the sudo row
- * itself would cascade away with the session.
+ * Close every still-open legacy sudo row for a user (optionally one
+ * session), auditing each close. Callers run this inside their
+ * transaction before deleting sessions, so the audit survives even
+ * though the row itself would cascade away with the session.
  */
-export async function closeSudoSessions(
+export async function closeLegacySudoSessions(
   db: Pool | PoolClient,
   input: {
     userId: string;
-    reason: SudoCloseReason;
+    reason: LegacySudoCloseReason;
     actorId?: string | null;
     sessionId?: string;
   },
@@ -142,105 +89,28 @@ export async function closeSudoSessions(
 }
 
 /**
- * The open sudo row for this exact admin session, or null. An expired
- * row is closed (audited as expired) on observation so expiry is a
- * recorded state transition, not just a failed comparison.
- */
-export async function activeSudoSession(
-  pool: Pool,
-  identity: Pick<Identity, "userId" | "sessionId">,
-): Promise<SudoSessionRow | null> {
-  const found = await pool.query<SudoSessionRow>(
-    `SELECT ${SUDO_COLUMNS} FROM sudo_sessions
-      WHERE user_id = $1 AND session_id = $2 AND scope = $3 AND closed_at IS NULL`,
-    [identity.userId, identity.sessionId, SUDO_SCOPE],
-  );
-  const row = found.rows[0] ?? null;
-  if (!row) return null;
-  if (new Date(row.expires_at).getTime() <= Date.now()) {
-    await closeSudoSessions(pool, {
-      userId: identity.userId,
-      sessionId: identity.sessionId,
-      reason: "expired",
-    });
-    return null;
-  }
-  return row;
-}
-
-export type UserManagementAuthorization = { via: "sudo"; sudoId: string } | { via: "reauth" };
-
-/**
- * Authorize one user-management operation. Sudo is consulted only when
- * the caller has already established the target is a non-admin (or the
- * account being created is viewer/staff); otherwise, and whenever sudo
- * is inactive, the existing fresh operation-bound grant must be spent.
- * A grant presented alongside active sudo is left unspent.
- *
- * This is the pre-transaction check. Sudo use is revalidated inside the
- * operation transaction by confirmSudoUse, which is also where the
- * sudo.used audit row is written, so an operation that rolls back
- * never claims a sudo use and a sudo closed/expired mid-flight cannot
- * authorize the commit.
+ * Authorize one sensitive user-management operation: the fresh,
+ * operation-bound, session-bound password grant must be spent. There
+ * is no sudo shortcut for any target, admin or not.
  */
 export async function authorizeUserManagement(
-  pool: Pool,
+  pool: Pool | PoolClient,
   identity: Identity,
   grant: string,
   input: {
-    sudoEligible: boolean;
     reauthAction: ReauthAction;
     subjectId?: string | null;
   },
-): Promise<UserManagementAuthorization | null> {
-  if (input.sudoEligible) {
-    const sudo = await activeSudoSession(pool, identity);
-    if (sudo) return { via: "sudo", sudoId: sudo.id };
-  }
-  const consumed = await consumeReauthGrant(
+): Promise<boolean> {
+  return consumeReauthGrant(
     pool,
     identity.userId,
     grant,
     "admin",
     PRIVILEGED_REAUTH_TTL_SECONDS,
-    undefined,
+    identity.sessionId,
     { action: input.reauthAction, subjectId: input.subjectId ?? null },
   );
-  return consumed ? { via: "reauth" } : null;
-}
-
-/**
- * In-transaction sudo revalidation + use audit. Returns false when the
- * sudo row expired, was closed, or the actor stopped being a usable
- * admin between the route guard and commit; the caller must roll back
- * and refuse. Reauth-authorized operations are already proven by the
- * consumed grant and pass through.
- */
-export async function confirmSudoUse(
-  client: PoolClient,
-  identity: Identity,
-  authorization: UserManagementAuthorization,
-  input: { operation: string; subjectId?: string | null },
-): Promise<boolean> {
-  if (authorization.via === "reauth") return true;
-  const updated = await client.query(
-    `UPDATE sudo_sessions s SET last_used_at = now()
-      WHERE s.id = $1 AND s.user_id = $2 AND s.session_id = $3 AND s.scope = $4
-        AND s.closed_at IS NULL AND s.expires_at > now()
-        AND EXISTS (
-          SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
-           WHERE r.user_id = $2 AND r.role = 'admin'
-             AND u.disabled_at IS NULL AND u.deleted_at IS NULL
-        )
-      RETURNING s.id`,
-    [authorization.sudoId, identity.userId, identity.sessionId, SUDO_SCOPE],
-  );
-  if (!updated.rowCount) return false;
-  await audit(client, identity.userId, "sudo.used", input.subjectId ?? null, {
-    scope: SUDO_SCOPE,
-    operation: input.operation,
-  });
-  return true;
 }
 
 /**

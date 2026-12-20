@@ -16,8 +16,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("Google reauth and team profiles", () => {
   it("allows only the exact new API routes through the proxy", () => {
-    expect(isAllowedApiRoute("POST", "/api/reauth/google/start")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/reauth/google/complete")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/reauth/google/start")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/google/complete")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/team-profiles")).toBe(true);
     expect(isAllowedApiRoute("PATCH", "/api/admin/users/user-1/profile")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/admin/team-profiles")).toBe(false);

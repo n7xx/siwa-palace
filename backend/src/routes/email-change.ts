@@ -6,12 +6,14 @@ import {
   clientIp,
   consumeRateLimit,
   consumeReauthGrant,
+  deleteUnusedReauthProofs,
   currentIdentity,
   deny,
   hashToken,
   newToken,
   requireStaff,
 } from "../identity.js";
+import { closeLegacySudoSessions } from "../user-trash.js";
 import type { RouteContext } from "./context.js";
 
 /**
@@ -21,8 +23,7 @@ import type { RouteContext } from "./context.js";
  * member only for their own (viewer is read-only, mirroring profile
  * edit). The request is gated by a single-use reauth grant bound to
  * action 'change_email' + the target subject: purpose 'admin' for an
- * admin actor, 'sensitive' for staff self-service (password or Google
- * either way). Nothing about the account changes at request time: a
+ * admin actor, 'sensitive' for staff self-service (password only since 0044). Nothing about the account changes at request time: a
  * hashed, expiring, single-use token is mailed to the NEW address
  * through the direct auth mailer, so the raw token never enters the
  * email outbox or the audit log, and it is never returned to the
@@ -151,7 +152,7 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
         grant,
         purpose,
         grantMaxAge,
-        undefined,
+        identity.sessionId,
         {
           action: "change_email",
           subjectId: id,
@@ -338,14 +339,12 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
           WHERE user_id = $1 AND status = 'pending' AND id <> $2`,
         [row.user_id, row.id],
       );
+      await closeLegacySudoSessions(client, {
+        userId: row.user_id,
+        reason: "session_revocation",
+      });
+      await deleteUnusedReauthProofs(client, row.user_id);
       const sessions = await client.query(`DELETE FROM session WHERE user_id = $1`, [row.user_id]);
-      await client.query(`DELETE FROM reauth_grants WHERE user_id = $1 AND used_at IS NULL`, [
-        row.user_id,
-      ]);
-      await client.query(
-        `DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`,
-        [row.user_id],
-      );
       await audit(client, row.user_id, "account.email_changed", row.user_id, {
         requestId: row.id,
         previousEmail: row.previous_email,

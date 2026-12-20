@@ -7,16 +7,16 @@ import {
   consumeRateLimit,
   currentIdentity,
   consumeReauthGrant,
+  deleteUnusedReauthProofs,
   deny,
   hashToken,
   newToken,
   requireAccountVerified,
   requireAuth,
-  requireStaff,
   requireVerified,
   safeHashEqual,
 } from "../identity.js";
-import { closeSudoSessions } from "../sudo.js";
+import { closeLegacySudoSessions } from "../user-trash.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
 
@@ -45,23 +45,23 @@ const reauthActionSchema = z.enum([
   "delete_admin_user",
   "permanent_delete_user",
   "restore_user",
-  "open_sudo",
   "revoke_role",
   "create_user",
   "reset_password",
   "disable_user",
   "enable_user",
   "change_email",
+  "revoke_sessions",
 ]);
 
 /**
- * Operation-binding shape shared by password and Google reauth.
- * Admin actions bind under purpose 'admin'; change_email additionally
- * binds under 'sensitive' so a staff member can confirm changing
- * their own email (the handler pins subjectId to the caller there).
- * create_user and open_sudo are the subjectless bindings; every other
- * action (including delete_admin_user and permanent_delete_user) must
- * name its target.
+ * Operation-binding shape for password reauth (0044: password-only,
+ * no Google/passkey grants and no sudo elevation). Admin actions bind
+ * under purpose 'admin'; change_email additionally binds under
+ * 'sensitive' so a staff member can confirm changing their own email
+ * (the handler pins subjectId to the caller there). create_user is
+ * the only subjectless binding (it also covers an admin invitation);
+ * every other action must name its target.
  */
 function validReauthBinding(v: {
   purpose: string;
@@ -69,7 +69,7 @@ function validReauthBinding(v: {
   subjectId?: string | undefined;
 }): boolean {
   if (v.action === undefined) return v.subjectId === undefined;
-  if (v.action === "create_user" || v.action === "open_sudo") {
+  if (v.action === "create_user") {
     return v.purpose === "admin" && v.subjectId === undefined;
   }
   if (v.subjectId === undefined) return false;
@@ -319,8 +319,16 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
   });
 
   /**
-   * Password reauthentication issuing a hashed single-use grant (U03/U04).
+   * Password reauthentication issuing a hashed single-use grant
+   * (U03/U04, password-only since 0044). The grant is bound to this
+   * exact session and, for admin actions, to one action + subject.
    * Admin/link grants live 2 minutes, sensitive grants 5 minutes.
+   * A providerId is accepted only for purpose 'link' (account
+   * linking); sensitive/admin grants are always provider-free, so a
+   * Google/passkey proof can never be represented here. Admins who
+   * signed in with Google and have no internal password yet must set
+   * one first (POST /api/me/set-password); verifyPassword then fails
+   * closed until they do.
    */
   app.post("/api/reauth", async (req, reply) => {
     const identity = await requireAccountVerified(ctx.auth, ctx.pool, req, reply);
@@ -329,6 +337,9 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
     if (parsed.data.purpose === "link" && !parsed.data.providerId) {
       return deny(reply, 400, "provider_required_for_link_grant");
+    }
+    if (parsed.data.purpose !== "link" && parsed.data.providerId) {
+      return deny(reply, 400, "provider_not_allowed_for_purpose");
     }
     if (parsed.data.purpose === "admin" && !identity.roles.includes("admin")) {
       return deny(reply, 403, "admin_required");
@@ -361,8 +372,8 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     const token = newToken();
     await ctx.pool.query(
       `INSERT INTO reauth_grants
-         (user_id, token_hash, purpose, provider_id, action, subject_id, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, now() + ($7 || ' seconds')::interval)`,
+         (user_id, token_hash, purpose, provider_id, action, subject_id, session_id, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, now() + ($8 || ' seconds')::interval)`,
       [
         identity.userId,
         hashToken(token),
@@ -370,6 +381,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         parsed.data.providerId ?? null,
         parsed.data.action ?? null,
         parsed.data.subjectId ?? null,
+        identity.sessionId,
         String(ttl),
       ],
     );
@@ -382,210 +394,30 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     };
   });
 
-  /**
-   * Google reauthentication for admins who have no local password.
-   * Start binds a hashed, expiring challenge to the current admin and
-   * session. The browser then completes a fresh Google OAuth sign-in and
-   * calls complete from the resulting session. Completion requires the
-   * same verified admin, a linked Google account, a different session
-   * created after the challenge, and consumes the challenge atomically
-   * before minting the existing single-use admin grant.
-   */
-  app.post("/api/reauth/google/start", async (req, reply) => {
-    // Staff may start Google reauth only to change their own email
-    // (purpose 'sensitive', action 'change_email', subject = self);
-    // every admin-purpose challenge still requires the admin role.
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
-    if (!identity) return;
-    const parsed = z
-      .object({
-        purpose: z.enum(["admin", "sensitive"]),
-        action: reauthActionSchema.optional(),
-        subjectId: z.string().min(1).max(128).optional(),
-      })
-      .strict()
-      .refine(validReauthBinding, { message: "invalid_reauth_binding" })
-      .safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
-    if (parsed.data.purpose === "admin" && !identity.roles.includes("admin")) {
-      return deny(reply, 403, "admin_required");
-    }
-    if (
-      parsed.data.purpose === "sensitive" &&
-      (parsed.data.action !== "change_email" || parsed.data.subjectId !== identity.userId)
-    ) {
-      return deny(reply, 403, "invalid_reauth_binding");
-    }
-    const allowed = await consumeRateLimit(ctx.pool, `reauth-google:${identity.userId}`, 10, 600);
-    if (!allowed) return deny(reply, 429, "rate_limited");
-    const google = await ctx.pool.query(
-      `SELECT 1 FROM account WHERE user_id = $1 AND provider_id = 'google'`,
-      [identity.userId],
-    );
-    if (!google.rowCount) return deny(reply, 409, "google_account_not_linked");
-    const token = newToken();
-    const ttl = 5 * 60;
-    await ctx.pool.query(
-      `INSERT INTO google_reauth_challenges
-         (user_id, token_hash, purpose, provider_id, action, subject_id,
-          session_id_at_start, expires_at)
-       VALUES ($1, $2, $3, 'google', $4, $5, $6, now() + ($7 || ' seconds')::interval)`,
-      [
-        identity.userId,
-        hashToken(token),
-        parsed.data.purpose,
-        parsed.data.action ?? null,
-        parsed.data.subjectId ?? null,
-        identity.sessionId,
-        String(ttl),
-      ],
-    );
-    await audit(ctx.pool, identity.userId, "reauth.google_started", identity.userId, {
-      purpose: parsed.data.purpose,
-      action: parsed.data.action ?? null,
-      subjectId: parsed.data.subjectId ?? null,
-    });
-    return {
-      challenge: token,
-      expiresIn: ttl,
-      purpose: parsed.data.purpose,
-      providerId: "google",
-      action: parsed.data.action ?? null,
-      subjectId: parsed.data.subjectId ?? null,
-    };
-  });
-
-  app.post("/api/reauth/google/complete", async (req, reply) => {
-    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
-    if (!identity) return;
-    const parsed = z
-      .object({ challenge: z.string().min(32).max(256) })
-      .strict()
-      .safeParse(req.body);
-    if (!parsed.success) return deny(reply, 400, "invalid_reauth_request");
-    const allowed = await consumeRateLimit(
-      ctx.pool,
-      `reauth-google-complete:${identity.userId}`,
-      10,
-      600,
-    );
-    if (!allowed) return deny(reply, 429, "rate_limited");
-    const client = await ctx.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const challenge = await client.query<{
-        id: string;
-        session_id_at_start: string;
-        created_at: Date;
-        purpose: string;
-        action: string | null;
-        subject_id: string | null;
-      }>(
-        `SELECT id, session_id_at_start, created_at, purpose, action, subject_id
-           FROM google_reauth_challenges
-          WHERE token_hash = $1 AND user_id = $2 AND purpose IN ('admin', 'sensitive')
-            AND provider_id = 'google' AND used_at IS NULL AND expires_at > now()
-          FOR UPDATE`,
-        [hashToken(parsed.data.challenge), identity.userId],
-      );
-      const row = challenge.rows[0];
-      const freshGoogleSession =
-        row &&
-        row.session_id_at_start !== identity.sessionId &&
-        identity.sessionCreatedAt.getTime() > new Date(row.created_at).getTime();
-      if (!freshGoogleSession) {
-        await audit(client, identity.userId, "reauth.failed", identity.userId, {
-          purpose: row?.purpose ?? "admin",
-          providerId: "google",
-        });
-        await client.query("COMMIT");
-        return deny(reply, 403, "google_reauth_required");
-      }
-      // Roles may have changed since start: an admin-purpose
-      // challenge needs a current admin, a sensitive one is only
-      // ever change_email on oneself.
-      const bindingAuthorized =
-        row.purpose === "admin"
-          ? identity.roles.includes("admin")
-          : row.action === "change_email" && row.subject_id === identity.userId;
-      if (!bindingAuthorized) {
-        await audit(client, identity.userId, "reauth.failed", identity.userId, {
-          purpose: row.purpose,
-          providerId: "google",
-        });
-        await client.query("COMMIT");
-        return deny(reply, 403, "google_reauth_required");
-      }
-      const google = await client.query(
-        `SELECT 1 FROM account
-          WHERE user_id = $1 AND provider_id = 'google' AND updated_at > $2`,
-        [identity.userId, row.created_at],
-      );
-      if (!google.rowCount) {
-        await audit(client, identity.userId, "reauth.failed", identity.userId, {
-          purpose: row?.purpose ?? "admin",
-          providerId: "google",
-        });
-        await client.query("COMMIT");
-        return deny(reply, 403, "google_reauth_required");
-      }
-      await client.query(`UPDATE google_reauth_challenges SET used_at = now() WHERE id = $1`, [
-        row.id,
-      ]);
-      const token = newToken();
-      const grantTtl =
-        row.purpose === "sensitive" ? REAUTH_TTL_SECONDS : PRIVILEGED_REAUTH_TTL_SECONDS;
-      await client.query(
-        `INSERT INTO reauth_grants
-           (user_id, token_hash, purpose, provider_id, action, subject_id, expires_at)
-         VALUES ($1, $2, $3, 'google', $4, $5, now() + ($6 || ' seconds')::interval)`,
-        [
-          identity.userId,
-          hashToken(token),
-          row.purpose,
-          row.action,
-          row.subject_id,
-          String(grantTtl),
-        ],
-      );
-      await audit(client, identity.userId, "reauth.google_completed", identity.userId, {
-        purpose: row.purpose,
-        action: row.action,
-        subjectId: row.subject_id,
-      });
-      await client.query("COMMIT");
-      return {
-        grant: token,
-        expiresIn: grantTtl,
-        purpose: row.purpose,
-        providerId: "google",
-        action: row.action,
-        subjectId: row.subject_id,
-      };
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
-  });
-
   app.post("/api/me/revoke-all-sessions", async (req, reply) => {
     const identity = await requireAccountVerified(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const grant = String(req.headers["x-reauth-grant"] ?? "");
     if (
-      !(await consumeReauthGrant(ctx.pool, identity.userId, grant, "sensitive", REAUTH_TTL_SECONDS))
+      !(await consumeReauthGrant(
+        ctx.pool,
+        identity.userId,
+        grant,
+        "sensitive",
+        REAUTH_TTL_SECONDS,
+        identity.sessionId,
+      ))
     ) {
       return deny(reply, 403, "reauth_required");
     }
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
-      await closeSudoSessions(client, {
+      await closeLegacySudoSessions(client, {
         userId: identity.userId,
         reason: "session_revocation",
       });
+      await deleteUnusedReauthProofs(client, identity.userId);
       const deleted = await client.query(`DELETE FROM session WHERE user_id = $1`, [
         identity.userId,
       ]);
