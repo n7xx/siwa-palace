@@ -85,6 +85,17 @@ describe("admin Excel and PDF exports", () => {
     expect(exportUi).toContain("from-copper to-primary");
     expect(exportUi).toContain("excelDesc");
     expect(exportUi).toContain("pdfDesc");
+    // Regression: the premium button/panel must not clip or overlap in RTL
+    // headers or on narrow screens. Mobile uses a bottom sheet; desktop gets
+    // a wider anchored panel, and date/format grids stack before squeezing.
+    expect(exportUi).toContain("inline-block max-w-full align-top");
+    expect(exportUi).toContain("h-11 w-fit max-w-full shrink-0");
+    expect(exportUi).toContain("whitespace-nowrap");
+    expect(exportUi).toContain("fixed inset-x-3 bottom-3");
+    expect(exportUi).toContain("sm:w-[26rem]");
+    expect(exportUi).toContain("grid-cols-1 gap-3 min-[440px]:grid-cols-2");
+    expect(exportUi).toContain("grid-cols-1 gap-2.5 min-[380px]:grid-cols-2");
+    expect(exportUi).not.toContain("w-[21rem]");
     const support = readFileSync("src/routes/_authenticated/admin.support.tsx", "utf8");
     const thread = readFileSync("src/components/SupportChatThread.tsx", "utf8");
     expect(support).toContain('data-support-premium="true"');
