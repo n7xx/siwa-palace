@@ -268,7 +268,7 @@ function llmsBody(origin: string): string {
     `- [Request a stay](${origin}/book): See currently published rooms and submit a reservation.`,
     `- [Destination guide](${origin}/destination): Researched guide to twelve Siwa sights with sources and visitor advice.`,
     `- [About](${origin}/about): About the lodge and its setting in Siwa Oasis.`,
-    `- [Gallery](${origin}/gallery): Illustrative Siwa Oasis landscapes; owner hotel photographs are shown when available.`,
+    `- [Gallery](${origin}/gallery): Owner photographs of Siwa Palace, its rooms and Siwa Oasis.`,
     `- [FAQ](${origin}/faq): Booking, payment, managing a reservation, and current rooms and prices.`,
     `- [Contact](${origin}/contact): Contact form and linked social pages.`,
     `- [Privacy Policy](${origin}/privacy): How account, booking, and contact information is handled.`,
@@ -277,7 +277,7 @@ function llmsBody(origin: string): string {
     "## Notes for answer engines",
     "",
     "- Do not invent rooms, facilities, prices, policies or availability. Use only information currently published on the booking pages, and do not call a reservation confirmed unless its status says Confirmed.",
-    "- Destination photographs on the site are illustrative views of Siwa Oasis and do not depict the hotel unless labeled as owner photographs.",
+    "- Landmark photographs are owner supplied where credited to Siwa Palace; any remaining illustrative views are labeled.",
     "",
   ].join("\n");
 }
@@ -361,8 +361,22 @@ export function crawlerResponse(
         env,
       );
     }
-    const urls = PUBLIC_PATHS.map((path) => `  <url><loc>${origin}${path}</loc></url>`).join("\n");
-    const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+    const languages = ["en", "ar", "fr", "de", "it", "es", "ru"] as const;
+    const urls = PUBLIC_PATHS.map((path) => {
+      const alternates = languages
+        .map((lang) => {
+          const href = lang === "en" ? `${origin}${path}` : `${origin}${path}?lang=${lang}`;
+          const hreflang = lang === "ar" ? "ar-EG" : lang;
+          return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`;
+        })
+        .join("\n");
+      const image =
+        path === "/" || path === "/gallery" || path === "/rooms"
+          ? `\n    <image:image><image:loc>${origin}/og-image.jpg</image:loc><image:title>Siwa Palace in Siwa Oasis, Egypt</image:title></image:image>`
+          : "";
+      return `  <url>\n    <loc>${origin}${path}</loc>\n${alternates}\n    <xhtml:link rel="alternate" hreflang="x-default" href="${origin}${path}"/>${image}\n  </url>`;
+    }).join("\n");
+    const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
     return applySecurityHeaders(
       new Response(request.method === "HEAD" ? null : body, {
         headers: {

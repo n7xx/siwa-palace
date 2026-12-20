@@ -57,14 +57,14 @@ export const Route = createFileRoute("/book/")({
     meta: [
       ...brandImageMetadata(),
       ...canonicalMetadata("/book").meta,
-      { title: "Book a stay — Siwa Palace" },
+      { title: "Book Siwa Palace | Hotel Booking in Siwa Oasis" },
       {
         name: "description",
         content:
           "See rooms, prices and availability currently published by Siwa Palace in Siwa Oasis and submit a reservation.",
       },
       ...pageSocialMetadata(
-        "Book a stay — Siwa Palace",
+        "Book Siwa Palace | Hotel Booking in Siwa Oasis",
         "Book a stay at Siwa Palace in Siwa Oasis.",
       ),
     ],

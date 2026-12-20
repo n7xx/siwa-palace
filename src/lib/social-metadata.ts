@@ -75,11 +75,27 @@ export function pageSocialMetadata(title: string, description: string, type = "w
   ];
 }
 
-/** Canonical link plus matching Open Graph URL for one public path. */
+export const SEO_LANGUAGES = ["en", "ar", "fr", "de", "it", "es", "ru"] as const;
+
+export function localizedUrl(path: string, lang: (typeof SEO_LANGUAGES)[number]): string {
+  const url = new URL(canonicalUrl(path));
+  if (lang !== "en") url.searchParams.set("lang", lang);
+  return url.href;
+}
+
+/** Canonical, hreflang cluster and matching Open Graph URL for one public path. */
 export function canonicalMetadata(path: string) {
   return {
     meta: [{ property: "og:url", content: canonicalUrl(path) }],
-    links: [{ rel: "canonical", href: canonicalUrl(path) }],
+    links: [
+      { rel: "canonical", href: canonicalUrl(path) },
+      ...SEO_LANGUAGES.map((lang) => ({
+        rel: "alternate",
+        hrefLang: lang === "ar" ? "ar-EG" : lang,
+        href: localizedUrl(path, lang),
+      })),
+      { rel: "alternate", hrefLang: "x-default", href: canonicalUrl(path) },
+    ],
   };
 }
 
@@ -101,6 +117,7 @@ export function lodgingJsonLd() {
         "@id": `${origin}/#website`,
         url: `${origin}/`,
         name: "Siwa Palace",
+        alternateName: ["Siwa Palace Lodge", "فندق سيوة بالاس", "سيوة بالاس"],
         publisher: { "@id": `${origin}/#lodging` },
         inLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
       },
@@ -113,6 +130,11 @@ export function lodgingJsonLd() {
         mainEntityOfPage: { "@id": `${origin}/#website` },
         description:
           "Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt. Current rooms, prices and availability are shown on the booking pages.",
+        image: socialImageUrl(),
+        logo: `${origin}/icon-512.png`,
+        numberOfRooms: 15,
+        currenciesAccepted: "USD",
+        availableLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
         address: {
           "@type": "PostalAddress",
           addressLocality: "Siwa Oasis",
@@ -183,6 +205,35 @@ export function destinationJsonLd(places: readonly { id: string; name: string }[
         url: `${origin}/destination#${place.id}`,
         isPartOf: { "@id": `${origin}/destination#places` },
         touristType: "Visitors to Siwa Oasis",
+      },
+    })),
+  });
+}
+
+/** Room-category structured data using verified occupancy rules only. */
+export function roomCategoriesJsonLd() {
+  const origin = siteOrigin();
+  const rooms = [
+    ["Single room", 1, 1],
+    ["Double room", 1, 2],
+    ["Triple room", 2, 3],
+  ] as const;
+  return jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "@id": `${origin}/rooms#room-types`,
+    name: "Room types at Siwa Palace",
+    url: `${origin}/rooms`,
+    numberOfItems: rooms.length,
+    itemListElement: rooms.map(([name, minValue, maxValue], index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      item: {
+        "@type": "HotelRoom",
+        name,
+        url: `${origin}/book`,
+        containedInPlace: { "@id": `${origin}/#lodging` },
+        occupancy: { "@type": "QuantitativeValue", minValue, maxValue, unitText: "guests" },
       },
     })),
   });

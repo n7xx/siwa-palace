@@ -82,6 +82,17 @@ export function LocalizedPageMetadata() {
     const synchronize = () => {
       const visibleTitle = titleWithActiveTabBadge(title);
       if (document.title !== visibleTitle) document.title = visibleTitle;
+      const localizedUrl = new URL(window.location.href);
+      localizedUrl.search = "";
+      if (lang !== "en") localizedUrl.searchParams.set("lang", lang);
+      for (const selector of ['link[rel="canonical"]']) {
+        const link = document.querySelector(selector);
+        if (link && link.getAttribute("href") !== localizedUrl.href)
+          link.setAttribute("href", localizedUrl.href);
+      }
+      const ogUrl = document.querySelector('meta[property="og:url"]');
+      if (ogUrl && ogUrl.getAttribute("content") !== localizedUrl.href)
+        ogUrl.setAttribute("content", localizedUrl.href);
       for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
         const meta = document.querySelector(selector);
         if (meta && meta.getAttribute("content") !== title) meta.setAttribute("content", title);

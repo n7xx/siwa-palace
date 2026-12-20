@@ -96,11 +96,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<SiteLang>("en");
 
   useEffect(() => {
-    const stored = readStored<SiteLang>(
-      LANG_KEY,
-      ALL_LANGUAGES.map((l) => l.code),
-      "en",
-    );
+    const queryLang = new URLSearchParams(window.location.search).get("lang");
+    const stored =
+      queryLang && ALL_LANGUAGES.some((l) => l.code === queryLang)
+        ? (queryLang as SiteLang)
+        : readStored<SiteLang>(
+            LANG_KEY,
+            ALL_LANGUAGES.map((l) => l.code),
+            "en",
+          );
+    try {
+      localStorage.setItem(LANG_KEY, stored);
+    } catch {
+      /* ignore */
+    }
     if (isExtraLang(stored)) void loadExtraLang(stored).then(() => setLangState(stored));
     else if (stored === "en") setLangState(stored);
     else
@@ -126,6 +135,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = (l: SiteLang) => {
     try {
       localStorage.setItem(LANG_KEY, l);
+      const url = new URL(window.location.href);
+      if (l === "en") url.searchParams.delete("lang");
+      else url.searchParams.set("lang", l);
+      window.history.replaceState(window.history.state, "", url);
     } catch {
       /* ignore */
     }

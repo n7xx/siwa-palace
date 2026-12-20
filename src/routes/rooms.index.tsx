@@ -3,6 +3,7 @@ import {
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
+  roomCategoriesJsonLd,
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
@@ -29,7 +30,8 @@ export const Route = createFileRoute("/rooms/")({
       { title: "Rooms — Siwa Palace, Siwa Oasis" },
       {
         name: "description",
-        content: "See rooms currently published by Siwa Palace Ecolodges Houses in Siwa Oasis.",
+        content:
+          "Explore 15 rooms at Siwa Palace in Siwa Oasis: single rooms for 1 guest, double rooms for 1 to 2, and triple rooms for 2 to 3 guests.",
       },
       ...pageSocialMetadata(
         "Rooms — Siwa Palace",
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/rooms/")({
       ),
     ],
     links: canonicalMetadata("/rooms").links,
-    scripts: [breadcrumbJsonLd("/rooms", "Rooms")],
+    scripts: [breadcrumbJsonLd("/rooms", "Rooms"), roomCategoriesJsonLd()],
   }),
   component: StayPage,
 });

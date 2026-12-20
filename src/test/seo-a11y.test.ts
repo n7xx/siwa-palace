@@ -25,7 +25,17 @@ describe("SEO and AEO metadata", () => {
     expect(canonicalUrl("/")).toBe("https://siwapalace.com/");
     expect(canonicalUrl("/rooms")).toBe("https://siwapalace.com/rooms");
     const rooms = canonicalMetadata("/rooms");
-    expect(rooms.links).toEqual([{ rel: "canonical", href: "https://siwapalace.com/rooms" }]);
+    expect(rooms.links).toContainEqual({ rel: "canonical", href: "https://siwapalace.com/rooms" });
+    expect(rooms.links).toContainEqual({
+      rel: "alternate",
+      hrefLang: "ar-EG",
+      href: "https://siwapalace.com/rooms?lang=ar",
+    });
+    expect(rooms.links).toContainEqual({
+      rel: "alternate",
+      hrefLang: "x-default",
+      href: "https://siwapalace.com/rooms",
+    });
     expect(rooms.meta).toEqual([{ property: "og:url", content: "https://siwapalace.com/rooms" }]);
   });
 
@@ -41,7 +51,8 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("offers");
     expect(serialized).not.toContain("makesOffer");
     expect(serialized).toContain("ReserveAction");
-    expect(graph[1]).not.toHaveProperty("image");
+    expect(graph[1]).toHaveProperty("image", "https://siwapalace.com/og-image.jpg");
+    expect(graph[1]).toHaveProperty("numberOfRooms", 15);
   });
 
   it("normalizes www and refuses staging as a canonical origin", () => {
@@ -171,6 +182,8 @@ describe("SEO and AEO metadata", () => {
     ]) {
       expect(sitemap).toContain(`<loc>https://siwapalace.com${path}</loc>`);
     }
+    expect(sitemap).toContain('hreflang="ar-EG"');
+    expect(sitemap).toContain("image:image");
     expect(sitemap).not.toContain("/admin");
     expect(sitemap).not.toContain("listing-");
     const stagingLlms = crawlerResponse(new Request("https://staging.siwapalace.com/llms.txt"), {});

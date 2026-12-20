@@ -151,7 +151,12 @@ function PhotoSlider({
             aria-pressed={i === index}
             className={`h-16 w-24 shrink-0 overflow-hidden rounded-md p-0 ${i === index ? "ring-2 ring-copper ring-offset-2 ring-offset-background" : "opacity-60 hover:opacity-100"}`}
           >
-            <img src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img
+              src={photo.url}
+              alt={photo.alt || "Siwa Palace room photo"}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
           </Button>
         ))}
       </div>
