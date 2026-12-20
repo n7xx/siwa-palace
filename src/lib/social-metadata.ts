@@ -1,7 +1,7 @@
 // Public origin used when VITE_SITE_URL is not configured. Set
 // VITE_SITE_URL to the real public domain before a production build.
 const FALLBACK_ORIGIN = "https://siwapalace.com";
-const SOCIAL_IMAGE_PATH = "/og-image.jpg";
+const SOCIAL_IMAGE_PATH = "/og-share.jpg";
 
 /** Canonical public origin. Never derive crawler tags from browser state. */
 export function siteOrigin(siteUrl = import.meta.env["VITE_SITE_URL"]): string {
@@ -44,7 +44,7 @@ export function brandImageMetadata() {
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: "Old Shali and palm groves in Siwa Oasis at sunset",
+      content: "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
     },
     { property: "og:site_name", content: "Siwa Palace" },
     { property: "og:locale", content: "en_US" },
@@ -58,7 +58,7 @@ export function brandImageMetadata() {
     { name: "twitter:image", content: url },
     {
       name: "twitter:image:alt",
-      content: "Old Shali and palm groves in Siwa Oasis at sunset",
+      content: "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
     },
   ];
 }
@@ -137,11 +137,23 @@ export function lodgingJsonLd() {
         availableLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
         address: {
           "@type": "PostalAddress",
+          streetAddress: "El-Shahayem Street",
           addressLocality: "Siwa Oasis",
           addressRegion: "Matrouh Governorate",
+          postalCode: "51714",
           addressCountry: "EG",
         },
-        sameAs: ["https://www.instagram.com/siwa_palace/", "https://www.facebook.com/siwapalace/"],
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: 29.18165,
+          longitude: 25.502354,
+        },
+        hasMap: "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge+Siwa+Oasis",
+        sameAs: [
+          "https://www.instagram.com/siwa_palace/",
+          "https://www.facebook.com/siwapalace/",
+          "https://www.booking.com/hotel/eg/siwa-palace-lodge.html",
+        ],
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
