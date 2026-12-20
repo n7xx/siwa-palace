@@ -356,11 +356,11 @@ function AdminShell({
         {skipToMainLabel(lang)}
       </a>
       <aside
-        className={`admin-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col md:flex ${collapsed ? "w-[5.5rem]" : "w-72"}`}
+        className={`admin-sidebar sticky top-0 hidden h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden md:flex ${collapsed ? "w-[5.5rem]" : "w-72"}`}
       >
         <Link
           to="/admin"
-          className={`admin-sidebar-brand group m-3 mb-1 flex min-h-[5.25rem] items-center gap-3 rounded-[1.5rem] px-3.5 py-3 ${collapsed ? "justify-center px-1" : ""}`}
+          className={`admin-sidebar-brand group m-3 mb-1 flex shrink-0 min-h-[5.25rem] items-center gap-3 rounded-[1.5rem] px-3.5 py-3 ${collapsed ? "justify-center px-1" : ""}`}
         >
           <img
             src={brandLogo}
@@ -379,7 +379,10 @@ function AdminShell({
             </span>
           )}
         </Link>
-        <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-3" aria-label={dc("workspace")}>
+        <nav
+          className="admin-sidebar-nav admin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
+          aria-label={dc("workspace")}
+        >
           {(["operations", "website", "tools"] as const)
             .filter((g) => nav.some((n) => n.group === g))
             .map((group) => (
@@ -422,7 +425,7 @@ function AdminShell({
               </div>
             ))}
         </nav>
-        <div className="admin-sidebar-footer m-3 mt-1 rounded-[1.5rem] p-2.5">
+        <div className="admin-sidebar-footer relative z-10 m-3 mt-1 shrink-0 rounded-[1.5rem] p-2.5">
           {email && (
             <div
               className={`admin-sidebar-user mb-2 flex items-center gap-3 rounded-2xl px-3 py-3 ${collapsed ? "justify-center px-0" : ""}`}
