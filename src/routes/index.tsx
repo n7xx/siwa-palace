@@ -37,8 +37,8 @@ export const Route = createFileRoute("/")({
           "Book direct at Siwa Palace, an eco hotel in Siwa Oasis, Egypt with 15 single, double and triple rooms in a palm grove setting.",
       },
       ...pageSocialMetadata(
-        "Siwa Palace Lodge — Siwa Oasis",
-        "Current rooms, prices, availability and reservation information for Siwa Palace in Siwa Oasis.",
+        "Siwa Palace Ecolodge | Siwa Oasis, Egypt",
+        "Stay among the palm groves of Siwa Oasis: kershef ecolodge rooms, a natural spring pool, and direct booking at the official Siwa Palace website.",
       ),
     ],
     links: canonicalMetadata("/").links,
