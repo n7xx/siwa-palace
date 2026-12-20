@@ -1463,9 +1463,9 @@ function UsersPage() {
       : Boolean(createIdentifier) && !usernameIssue;
 
   return (
-    <div className="max-w-6xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
           {dc(role.isAdmin ? "users" : "teamProfiles")}
         </h1>
         <AdminExportButtons
@@ -1553,7 +1553,7 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
         >
           <h2 className="text-lg font-semibold sm:col-span-2">{dc("createTeamUser")}</h2>
           <p className="text-xs text-muted-foreground sm:col-span-2">{dc("createTeamUserHint")}</p>
@@ -1751,7 +1751,7 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={invite}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start"
+          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start"
         >
           <label className="text-sm">
             {dc("invite")}
@@ -1819,7 +1819,7 @@ function UsersPage() {
       {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {pendingRevoke && (
         <form
-          className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-5"
+          className="mt-6 flex flex-wrap items-end gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
@@ -1991,7 +1991,7 @@ function UsersPage() {
       {pendingReset && (
         <form
           onSubmit={confirmResetPassword}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
         >
           <h2 className="text-lg font-semibold sm:col-span-2">
             {dc("resetPassword")}: <span dir="ltr">{pendingReset.identifier}</span>
@@ -2275,11 +2275,11 @@ function UsersPage() {
             </ul>
           )}
           {pending.length === 0 && (
-            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
               {dc("usersSearchNoResults")}
             </p>
           )}
-          <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card">
+          <ul className="mt-3 divide-y divide-border rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
             {pending.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
                 <span className="font-medium">{i.email}</span>
@@ -2312,7 +2312,7 @@ function UsersPage() {
       <section className="mt-8">
         <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
-        <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
+        <div className="mt-4 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <caption className="sr-only">{dc("teamProfiles")}</caption>
             <thead className="bg-muted/50 text-start">
@@ -2542,7 +2542,7 @@ function UsersPage() {
           </table>
         </div>
         {!q.isLoading && team.length === 0 && (
-          <p className="mt-4 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          <p className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
             {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
           </p>
         )}
@@ -2551,7 +2551,7 @@ function UsersPage() {
       {editingProfile && (
         <form
           onSubmit={saveProfile}
-          className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="mt-6 grid gap-4 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
         >
           <h2 className="text-lg font-semibold sm:col-span-2">
             {dc("editProfile")}: {teamProfileIdentifier(editingProfile)}
@@ -2777,7 +2777,7 @@ function UsersPage() {
         <section className="mt-8">
           <h2 className="text-lg font-semibold">{dc("guests")}</h2>
           {data && guests.length === 0 ? (
-            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
               {dc(
                 searchQuery
                   ? "usersSearchNoResults"
@@ -2787,7 +2787,7 @@ function UsersPage() {
               )}
             </p>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
+            <div className="mt-3 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">

@@ -187,9 +187,11 @@ function EmailsPage() {
   };
 
   return (
-    <div className="max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{o("emails")}</h1>
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          {o("emails")}
+        </h1>
         <AdminExportButtons
           section="emails"
           title={o("emails")}
@@ -222,7 +224,10 @@ function EmailsPage() {
         />
       </div>
       {status.data && !status.data.email && (
-        <p role="status" className="mt-4 rounded-md border border-border bg-muted/40 p-4 text-sm">
+        <p
+          role="status"
+          className="mt-4 rounded-[1.5rem] border border-copper/40 bg-copper/10 font-semibold p-4 text-sm"
+        >
           {o("providerMissing")}
         </p>
       )}
@@ -234,7 +239,7 @@ function EmailsPage() {
       {form && (
         <form
           onSubmit={(e) => void save(e)}
-          className="mt-6 rounded-md border border-border bg-card p-5"
+          className="mt-6 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
         >
           <h2 className="text-base font-semibold">{o("emailSettings")}</h2>
           <label className="mt-4 flex items-center gap-2 text-sm">
@@ -307,7 +312,7 @@ function EmailsPage() {
       )}
 
       <form
-        className="mt-6 rounded-md border border-border bg-card p-5"
+        className="mt-6 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           if (busyRef.current) return;
@@ -397,12 +402,12 @@ function EmailsPage() {
         <AdminDataGate state="error" onRetry={() => log.refetch()} error={log.error} />
       )}
       {log.isSuccess && log.data.length === 0 && (
-        <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
           {o("noEmails")}
         </p>
       )}
       {!!log.data?.length && (
-        <div className="mt-3 overflow-x-auto rounded-md border border-border">
+        <div className="mt-3 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
           <table className="w-full text-sm">
             <thead className="bg-secondary">
               <tr>
