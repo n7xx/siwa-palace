@@ -850,6 +850,8 @@ export const dashboardData = {
     "questa modifica viola una regola dei dati, come date, importi o collegamenti. Controlla valori e record collegati, poi riprova.",
   saveErrorInventoryOverlap:
     "queste date chiuse si sovrappongono a una chiusura esistente che copre le stesse camere, o a una prenotazione temporanea. Cambia le date o elimina prima la chiusura esistente.",
+  saveErrorClosureBookingConflict:
+    "questa chiusura si sovrappone a una prenotazione attiva. Cambia le date o scegli un’altra camera.",
   saveErrorInvalidSeasons:
     "un prezzo stagionale ha date non valide o sovrapposte, oppure prezzo zero. Ogni stagione deve iniziare prima di finire, senza sovrapposizioni, con prezzo sopra zero.",
   saveErrorRateRequired:
@@ -1114,6 +1116,19 @@ export const dashboardData = {
   closureRoom: "Una camera",
   closureCategory: "Intero tipo di camera",
   closureAll: "Tutte le camere",
+  closureSelectRooms: "Camere da chiudere",
+  closureSelectTypes: "Tipi di camera da chiudere",
+  closureSelectAll: "Seleziona tutto",
+  closureClearSelection: "Cancella selezione",
+  closureSelectedCount: "selezionati",
+  closureAffectedRooms: "camere saranno chiuse",
+  closureReopenSelected: "Riapri selezionati",
+  closureSelectOne: "Seleziona almeno una camera o un tipo di camera.",
+  closureBookingConflict:
+    "Impossibile chiudere: prenotazioni attive si sovrappongono a queste date.",
+  closureCloseNonConflicting: "Chiudi solo senza conflitti",
+  closureConflictHint:
+    "Queste camere/tipi hanno prenotazioni attive nelle date scelte e resteranno aperti se continui.",
   reopenDate: "Riapre il",
   closedFrom: "Chiuso dal",
   deleteRoom: "Elimina camera",

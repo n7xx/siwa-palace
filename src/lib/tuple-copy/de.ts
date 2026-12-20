@@ -858,6 +858,8 @@ export const dashboardData = {
     "diese Änderung verletzt eine Datenregel, etwa Daten, Beträge oder Verknüpfungen. Prüfen Sie Werte und verknüpfte Datensätze und versuchen Sie es erneut.",
   saveErrorInventoryOverlap:
     "diese geschlossenen Daten überschneiden eine bestehende Schließung für dieselben Zimmer oder eine Gästereservierung. Ändern Sie die Daten oder löschen Sie zuerst die bestehende Schließung.",
+  saveErrorClosureBookingConflict:
+    "diese Schließung überschneidet eine aktive Buchung. Ändern Sie die Daten oder wählen Sie ein anderes Zimmer.",
   saveErrorInvalidSeasons:
     "ein Saisonpreis hat ungültige oder überlappende Daten oder einen Preis von null. Jede Saison muss vor ihrem Ende beginnen, darf sich nicht überschneiden und muss über null kosten.",
   saveErrorRateRequired:
@@ -1127,6 +1129,18 @@ export const dashboardData = {
   closureRoom: "Ein Zimmer",
   closureCategory: "Ganzer Zimmertyp",
   closureAll: "Alle Zimmer",
+  closureSelectRooms: "Zu schließende Zimmer",
+  closureSelectTypes: "Zu schließende Zimmertypen",
+  closureSelectAll: "Alle auswählen",
+  closureClearSelection: "Auswahl löschen",
+  closureSelectedCount: "ausgewählt",
+  closureAffectedRooms: "Zimmer werden geschlossen",
+  closureReopenSelected: "Ausgewählte wieder öffnen",
+  closureSelectOne: "Wählen Sie mindestens ein Zimmer oder einen Zimmertyp.",
+  closureBookingConflict: "Schließen nicht möglich: Aktive Buchungen überschneiden diese Daten.",
+  closureCloseNonConflicting: "Nur konfliktfreie schließen",
+  closureConflictHint:
+    "Diese Zimmer/Typen haben aktive Buchungen im gewählten Zeitraum und bleiben offen, wenn Sie fortfahren.",
   reopenDate: "Öffnet wieder am",
   closedFrom: "Geschlossen ab",
   deleteRoom: "Zimmer löschen",

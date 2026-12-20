@@ -848,6 +848,8 @@ export const dashboardData = {
     "este cambio incumple una regla de datos, como fechas, importes o vínculos. Revisa los valores y registros vinculados y reinténtalo.",
   saveErrorInventoryOverlap:
     "estas fechas cerradas se solapan con un cierre existente que cubre las mismas habitaciones, o con una retención de un huésped. Cambia las fechas o elimina primero el cierre existente.",
+  saveErrorClosureBookingConflict:
+    "este cierre se solapa con una reserva activa. Cambia las fechas o elige otra habitación.",
   saveErrorInvalidSeasons:
     "un precio de temporada tiene fechas no válidas o solapadas, o precio cero. Cada temporada debe empezar antes de terminar, sin solaparse, con precio mayor que cero.",
   saveErrorRateRequired:
@@ -1112,6 +1114,19 @@ export const dashboardData = {
   closureRoom: "Una habitación",
   closureCategory: "Todo el tipo de habitación",
   closureAll: "Todas las habitaciones",
+  closureSelectRooms: "Habitaciones por cerrar",
+  closureSelectTypes: "Tipos de habitación por cerrar",
+  closureSelectAll: "Seleccionar todo",
+  closureClearSelection: "Borrar selección",
+  closureSelectedCount: "seleccionados",
+  closureAffectedRooms: "habitaciones se cerrarán",
+  closureReopenSelected: "Reabrir seleccionados",
+  closureSelectOne: "Selecciona al menos una habitación o un tipo de habitación.",
+  closureBookingConflict:
+    "No se puede cerrar: hay reservas activas que se solapan con estas fechas.",
+  closureCloseNonConflicting: "Cerrar solo sin conflicto",
+  closureConflictHint:
+    "Estas habitaciones/tipos tienen reservas activas en las fechas elegidas y seguirán abiertos si continúas.",
   reopenDate: "Reabre el",
   closedFrom: "Cerrado desde",
   deleteRoom: "Eliminar habitación",
