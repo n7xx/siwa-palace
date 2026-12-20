@@ -815,6 +815,8 @@ export const dashboardData = {
     "التعديل ده بيكسر قاعدة بيانات زي التواريخ أو المبالغ أو السجلات المرتبطة. راجع القيم والسجلات المرتبطة وبعدين حاول تاني.",
   saveErrorInventoryOverlap:
     "تواريخ الإغلاق دي بتتداخل مع إغلاق موجود بيغطي نفس الغرف أو مع حجز مؤقت لعميل. غيّر التواريخ أو احذف الإغلاق الموجود الأول.",
+  saveErrorClosureBookingConflict:
+    "الإغلاق ده متداخل مع حجز نشط. غير التواريخ أو اختار غرفة تانية.",
   saveErrorInvalidSeasons:
     "في سعر موسمي بتواريخ غلط أو متداخلة أو سعره صفر. خلي كل موسم يبدأ قبل ما ينتهي، من غير تداخل، وبسعر أكبر من صفر.",
   saveErrorRateRequired:
@@ -1053,6 +1055,18 @@ export const dashboardData = {
   closureRoom: "غرفة واحدة",
   closureCategory: "نوع غرفة بالكامل",
   closureAll: "كل الغرف",
+  closureSelectRooms: "الغرف اللي هتتقفل",
+  closureSelectTypes: "أنواع الغرف اللي هتتقفل",
+  closureSelectAll: "حدد الكل",
+  closureClearSelection: "امسح الاختيار",
+  closureSelectedCount: "محدد",
+  closureAffectedRooms: "غرفة هتتقفل",
+  closureReopenSelected: "افتح المحدد",
+  closureSelectOne: "اختار غرفة أو نوع غرفة واحد على الأقل.",
+  closureBookingConflict: "مش هينفع نقفل: فيه حجوزات نشطة متداخلة مع التواريخ دي.",
+  closureCloseNonConflicting: "اقفل اللي مفيهوش تعارض بس",
+  closureConflictHint:
+    "الغرف أو الأنواع دي عليها حجوزات نشطة في التواريخ المختارة وهتفضل مفتوحة لو كملت.",
   reopenDate: "بيفتح تاني في",
   closedFrom: "مقفول من",
   deleteRoom: "حذف الغرفة",

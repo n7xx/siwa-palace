@@ -213,6 +213,12 @@ function fieldCause(lang: SiteLang, detail: SaveFieldDetail, topCode: string): s
   if (topCode === "duplicate_room_label" || (code === "duplicate" && root === "label")) {
     return cause(lang, "saveErrorDuplicateRoom");
   }
+  if (topCode === "closure_booking_conflict") {
+    return cause(lang, "saveErrorClosureBookingConflict");
+  }
+  if (topCode === "inventory_block_overlap") {
+    return cause(lang, "saveErrorInventoryOverlap");
+  }
   if (code === "duplicate") return cause(lang, "saveErrorDuplicate");
   if (root === "username") {
     if (code === "reserved_username") return cause(lang, "usernameErrorReserved");
@@ -312,6 +318,7 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   category_unavailable: "saveErrorDoubleRoom",
   rate_unavailable: "saveErrorRateRequired",
   inventory_block_overlap: "saveErrorInventoryOverlap",
+  closure_booking_conflict: "saveErrorClosureBookingConflict",
   category_has_rooms: "saveErrorCategoryHasRooms",
   category_has_bookings: "saveErrorCategoryHasBookings",
   category_has_rate_plans: "saveErrorCategoryHasRatePlans",
@@ -445,6 +452,7 @@ const CODE_FIELDS: Record<string, string> = {
   duplicate_category_name: "name.en",
   duplicate_room_label: "label",
   inventory_block_overlap: "startDate",
+  closure_booking_conflict: "startDate",
   invalid_seasons: "seasonalRates",
   overlapping_seasons: "seasonalRates",
   rate_plans_nights_order: "maxNights",

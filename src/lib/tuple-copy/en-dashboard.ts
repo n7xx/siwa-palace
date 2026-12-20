@@ -410,6 +410,8 @@ export const dashboardData = {
     "this change breaks a data rule, such as dates, amounts, or linked records. Check the highlighted values and linked records, then retry.",
   saveErrorInventoryOverlap:
     "these closed dates overlap an existing closure covering the same rooms, or a guest hold. Change the dates or delete the existing closure first.",
+  saveErrorClosureBookingConflict:
+    "this closure overlaps an active booking. Change the dates or choose another room.",
   saveErrorInvalidSeasons:
     "a seasonal price has invalid or overlapping dates, or a zero price. Give every season a start before its end, no overlaps, and a price above zero.",
   saveErrorRateRequired:
@@ -670,6 +672,18 @@ export const dashboardData = {
   closureRoom: "One room",
   closureCategory: "Whole room type",
   closureAll: "All rooms",
+  closureSelectRooms: "Rooms to close",
+  closureSelectTypes: "Room types to close",
+  closureSelectAll: "Select all",
+  closureClearSelection: "Clear selection",
+  closureSelectedCount: "selected",
+  closureAffectedRooms: "rooms will be closed",
+  closureReopenSelected: "Reopen selected",
+  closureSelectOne: "Select at least one room or room type.",
+  closureBookingConflict: "Cannot close: active bookings overlap these dates.",
+  closureCloseNonConflicting: "Close non-conflicting only",
+  closureConflictHint:
+    "These selected rooms/types have active bookings in the selected dates and will stay open if you continue.",
   reopenDate: "Reopens on",
   closedFrom: "Closed from",
   deleteRoom: "Delete room",

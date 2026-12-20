@@ -89,6 +89,8 @@ function InventoryPage() {
   const [editRoom, setEditRoom] = useState<PhysicalRoom | null>(null);
   const [editBlock, setEditBlock] = useState<InventoryBlock | null>(null);
   const [pendingDeleteBlock, setPendingDeleteBlock] = useState<InventoryBlock | null>(null);
+  const [selectedBlocks, setSelectedBlocks] = useState<Set<string>>(new Set());
+  const [pendingReopenSelected, setPendingReopenSelected] = useState(false);
   const [pendingDeleteRoom, setPendingDeleteRoom] = useState<PhysicalRoom | null>(null);
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<RoomCategory | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,6 +234,59 @@ function InventoryPage() {
     if (r?.ok) setEditBlock(null);
     return r;
   };
+  const saveBlocks = async (blocks: InventoryBlock[]) => {
+    const r = finish(
+      await guarded(async () => {
+        const covered = (block: InventoryBlock) =>
+          new Set(
+            data.rooms.filter((room) => closureCoversRoom(block, room)).map((room) => room.id),
+          );
+        const active = data.reservations.filter((x) =>
+          ["pending", "awaiting_payment", "confirmed"].includes(x.status),
+        );
+        for (const b of blocks) {
+          const rooms = covered(b);
+          const conflict = active.some(
+            (x) =>
+              x.checkIn < b.end &&
+              b.start < x.checkOut &&
+              ((x.roomIds ?? (x.roomId ? [x.roomId] : [])).some((id) => rooms.has(id)) ||
+                (b.scope !== "room" && (b.scope === "all" || b.categoryId === x.categoryId))),
+          );
+          if (conflict) {
+            const error = clientSaveError(
+              lang,
+              "closure_booking_conflict",
+              "startDate",
+              "inventory-block",
+            );
+            return { ok: false, reason: error.code, error };
+          }
+          if (
+            data.blocks.some(
+              (x) =>
+                x.start < b.end &&
+                b.start < x.end &&
+                [...covered(x)].some((roomId) => rooms.has(roomId)),
+            )
+          ) {
+            const error = clientSaveError(
+              lang,
+              "inventory_block_overlap",
+              "startDate",
+              "inventory-block",
+            );
+            return { ok: false, reason: error.code, error };
+          }
+        }
+        return update((d) => ({ ...d, blocks: [...d.blocks, ...blocks] }));
+      }),
+      "inventory-block",
+      true,
+    );
+    if (r?.ok) setEditBlock(null);
+    return r;
+  };
   const deleteRoom = async (room: PhysicalRoom) => {
     const r = finish(
       await guarded(() =>
@@ -282,6 +337,20 @@ function InventoryPage() {
     if (r?.ok) setPendingDeleteBlock(null);
   };
 
+  const deleteBlocks = async (ids: Set<string>) => {
+    const r = finish(
+      await guarded(() =>
+        update((d) => ({ ...d, blocks: d.blocks.filter((x) => !ids.has(x.id)) })),
+      ),
+      "inventory-block-delete",
+      false,
+      dc("blockOpened"),
+    );
+    if (r?.ok) {
+      setSelectedBlocks(new Set());
+      setPendingReopenSelected(false);
+    }
+  };
   const today = todayISO();
   const inService = data.rooms.filter(isSellableRoom).length;
   const outOfService = data.rooms.filter((r) => r.active && !isSellableRoom(r)).length;
@@ -367,56 +436,100 @@ function InventoryPage() {
           {sortedBlocks.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">{dc("noBlocks")}</p>
           ) : (
-            <ul>
-              {sortedBlocks.map((b) => {
-                const r = data.rooms.find((x) => x.id === b.roomId);
-                const phase =
-                  b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
-                return (
-                  <li
-                    key={b.id}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+            <>
+              {canWrite && (
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedBlocks(new Set(sortedBlocks.map((b) => b.id)))}
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                      <CalendarOff size={16} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">
-                        {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
-                        {fmt(b.end)}
-                      </p>
-                      {b.reason && (
-                        <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
+                    {dc("closureSelectAll")}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setSelectedBlocks(new Set())}>
+                    {dc("closureClearSelection")}
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!selectedBlocks.size || busy}
+                    onClick={() => setPendingReopenSelected(true)}
+                  >
+                    <DoorOpen size={16} />
+                    {dc("closureReopenSelected")}
+                  </Button>
+                </div>
+              )}
+              <ul>
+                {sortedBlocks.map((b) => {
+                  const r = data.rooms.find((x) => x.id === b.roomId);
+                  const phase =
+                    b.end <= today ? "ended" : b.start <= today ? "activeNow" : "upcoming";
+                  return (
+                    <li
+                      key={b.id}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+                    >
+                      {canWrite && (
+                        <input
+                          type="checkbox"
+                          className="size-5 shrink-0 accent-current"
+                          aria-label={`${dc("closureReopenSelected")}: ${closureLabel(b)}`}
+                          checked={selectedBlocks.has(b.id)}
+                          onChange={(e) =>
+                            setSelectedBlocks((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(b.id);
+                              else next.delete(b.id);
+                              return next;
+                            })
+                          }
+                        />
                       )}
-                    </div>
-                    <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
-                    {canWrite && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                          disabled={busy}
-                          onClick={() => setEditBlock({ ...b })}
-                        >
-                          <Pencil size={16} />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
-                          disabled={busy}
-                          onClick={() => setPendingDeleteBlock(b)}
-                        >
-                          <DoorOpen size={16} />
-                          {dc("openBlockDays")}
-                        </Button>
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
+                        <CalendarOff size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">
+                          {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} · {dc("reopenDate")}{" "}
+                          {fmt(b.end)}
+                        </p>
+                        {b.reason && (
+                          <p className="truncate text-xs text-muted-foreground">{b.reason}</p>
+                        )}
+                      </div>
+                      <Badge tone={phase === "activeNow" ? "copper" : "neutral"}>{dc(phase)}</Badge>
+                      {canWrite && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                            disabled={busy}
+                            onClick={() => setEditBlock({ ...b })}
+                          >
+                            <Pencil size={16} />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
+                            disabled={busy}
+                            onClick={() => setPendingDeleteBlock(b)}
+                          >
+                            <DoorOpen size={16} />
+                            {dc("openBlockDays")}
+                          </Button>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </Panel>
       </section>
@@ -717,6 +830,7 @@ function InventoryPage() {
         <BlockModal
           block={editBlock}
           onSave={(b) => saveBlock(b, true)}
+          onSaveMany={saveBlocks}
           onClose={() => setEditBlock(null)}
         />
       )}
@@ -726,6 +840,14 @@ function InventoryPage() {
           busy={busy}
           onCancel={() => setPendingDeleteBlock(null)}
           onConfirm={() => void deleteBlock(pendingDeleteBlock)}
+        />
+      )}
+      {pendingReopenSelected && (
+        <ConfirmDialog
+          message={`${dc("reopenBlockConfirm")} (${formatNumber(lang, selectedBlocks.size)} ${dc("closureSelectedCount")})`}
+          busy={busy}
+          onCancel={() => setPendingReopenSelected(false)}
+          onConfirm={() => void deleteBlocks(selectedBlocks)}
         />
       )}
       {pendingDeleteRoom && (
@@ -1098,136 +1220,310 @@ function RoomModal({
 function BlockModal({
   block,
   onSave,
+  onSaveMany,
   onClose,
 }: {
   block: InventoryBlock;
   onSave: (b: InventoryBlock) => Promise<SaveResult | null>;
+  onSaveMany: (blocks: InventoryBlock[]) => Promise<SaveResult | null>;
   onClose: () => void;
 }) {
   const bc = useBc();
   const { lang } = useI18n();
   const { data } = useBooking();
   const [b, setB] = useState(block);
-  const dirty = !formValuesEqual(b, block);
+  const isNew = !data.blocks.some((x) => x.id === block.id);
+  const [roomIds, setRoomIds] = useState<Set<string>>(
+    () => new Set(block.scope === "room" && block.roomId ? [block.roomId] : []),
+  );
+  const [categoryIds, setCategoryIds] = useState<Set<string>>(
+    () => new Set(block.scope === "category" && block.categoryId ? [block.categoryId] : []),
+  );
+  const [allRooms, setAllRooms] = useState(block.scope === "all");
+  const [skipConflicting, setSkipConflicting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
   const dc = useDashboardCopy();
   const scope = b.scope ?? "room";
-  const submit = async () => {
+  const toggle = (set: Set<string>, id: string, checked: boolean) => {
+    const next = new Set(set);
+    if (checked) next.add(id);
+    else next.delete(id);
+    return next;
+  };
+  const targets = [
+    ...(allRooms ? [{ scope: "all" as const, id: "all", label: dc("closureAll") }] : []),
+    ...[...categoryIds].map((id) => ({
+      scope: "category" as const,
+      id,
+      label: `${dc("closureCategory")}: ${importedText(data.categories.find((c) => c.id === id)?.name ?? { en: "" }, lang) || id}`,
+    })),
+    ...[...roomIds]
+      .filter(
+        (id) =>
+          !allRooms && !categoryIds.has(data.rooms.find((r) => r.id === id)?.categoryId ?? ""),
+      )
+      .map((id) => ({
+        scope: "room" as const,
+        id,
+        label: `${dc("closureRoom")}: ${data.rooms.find((r) => r.id === id)?.label ?? id}`,
+      })),
+  ];
+  const affectedRoomIds = new Set(
+    data.rooms
+      .filter((r) => allRooms || categoryIds.has(r.categoryId) || roomIds.has(r.id))
+      .map((r) => r.id),
+  );
+  const activeReservations = data.reservations.filter((x) =>
+    ["pending", "awaiting_payment", "confirmed"].includes(x.status),
+  );
+  const conflictsFor = (target: (typeof targets)[number]) => {
+    if (!b.start || !b.end || b.end <= b.start) return [];
+    const covered = new Set(
+      data.rooms
+        .filter(
+          (r) =>
+            target.scope === "all" ||
+            (target.scope === "category" && r.categoryId === target.id) ||
+            (target.scope === "room" && r.id === target.id),
+        )
+        .map((r) => r.id),
+    );
+    return activeReservations.filter(
+      (x) =>
+        x.checkIn < b.end &&
+        b.start < x.checkOut &&
+        ((x.roomIds ?? (x.roomId ? [x.roomId] : [])).some((id) => covered.has(id)) ||
+          (target.scope !== "room" && (target.scope === "all" || target.id === x.categoryId))),
+    );
+  };
+  const conflictRows = targets
+    .map((target) => ({ target, reservations: conflictsFor(target) }))
+    .filter((row) => row.reservations.length);
+  const dirty = isNew
+    ? Boolean(b.start || b.end || b.reason || targets.length)
+    : !formValuesEqual(b, block);
+  const submit = async (onlyNonConflicting = false) => {
     if (saving) return;
     const local: Record<string, string> = {};
-    if (scope === "room" && !b.roomId) {
+    if (!isNew && scope === "room" && !b.roomId)
       local["roomId"] = clientSaveError(lang, "invalid_body", "roomId").fieldErrors["roomId"]!;
-    }
-    if (scope === "category" && !b.categoryId) {
+    if (!isNew && scope === "category" && !b.categoryId)
       local["categoryId"] = clientSaveError(lang, "invalid_body", "categoryId").fieldErrors[
         "categoryId"
       ]!;
-    }
-    if (!b.start || !b.end || b.end <= b.start) {
+    if (isNew && !targets.length) local["roomId"] = dc("closureSelectOne");
+    if (!b.start || !b.end || b.end <= b.start)
       local["endDate"] = clientSaveError(lang, "invalid_body", "endDate").fieldErrors["endDate"]!;
-    }
-    if (!b.reason.trim()) {
+    if (!b.reason.trim())
       local["reason"] = clientSaveError(lang, "invalid_body", "reason").fieldErrors["reason"]!;
-    }
     if (Object.keys(local).length) {
       setErrors(local);
+      return;
+    }
+    if (isNew && conflictRows.length && !onlyNonConflicting && !skipConflicting) {
+      setErrors({ startDate: dc("closureBookingConflict") });
+      return;
+    }
+    const usable =
+      onlyNonConflicting || skipConflicting
+        ? targets.filter((t) => !conflictsFor(t).length)
+        : targets;
+    if (isNew && !usable.length) {
+      setErrors({ startDate: dc("closureBookingConflict") });
       return;
     }
     setSaving(true);
     setErrors({});
     try {
-      const result = await onSave({
-        ...b,
-        scope,
-        roomId: scope === "room" ? b.roomId : null,
-        categoryId: scope === "category" ? b.categoryId : null,
-      });
+      const result = isNew
+        ? await onSaveMany(
+            usable.map((t, i) => ({
+              id: i === 0 ? b.id : makeId("block"),
+              scope: t.scope,
+              roomId: t.scope === "room" ? t.id : null,
+              categoryId: t.scope === "category" ? t.id : null,
+              start: b.start,
+              end: b.end,
+              reason: b.reason,
+            })),
+          )
+        : await onSave({
+            ...b,
+            scope,
+            roomId: scope === "room" ? b.roomId : null,
+            categoryId: scope === "category" ? b.categoryId : null,
+          });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
     } finally {
       setSaving(false);
     }
   };
-  return (
-    <Modal
-      title={data.blocks.some((x) => x.id === block.id) ? dc("editBlock") : dc("closeRooms")}
-      onClose={onClose}
+  const checkboxRow = (
+    id: string,
+    label: string,
+    checked: boolean,
+    onChange: (checked: boolean) => void,
+  ) => (
+    <label
+      key={id}
+      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
     >
+      <input
+        type="checkbox"
+        className="size-5 shrink-0 accent-current"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="min-w-0 flex-1 break-words">{label}</span>
+    </label>
+  );
+  return (
+    <Modal title={isNew ? dc("closeRooms") : dc("editBlock")} onClose={onClose}>
       <div className="space-y-4">
-        <label className="block text-sm">
-          {dc("closureScope")}
-          <select
-            className={inputCls}
-            value={scope}
-            onChange={(e) => {
-              const next = e.target.value as NonNullable<InventoryBlock["scope"]>;
-              setB({
-                ...b,
-                scope: next,
-                roomId: next === "room" ? (b.roomId ?? data.rooms[0]?.id ?? null) : null,
-                categoryId:
-                  next === "category" ? (b.categoryId ?? data.categories[0]?.id ?? null) : null,
-              });
-            }}
-          >
-            <option value="room" disabled={data.rooms.length === 0}>
-              {dc("closureRoom")}
-            </option>
-            <option value="category" disabled={data.categories.length === 0}>
-              {dc("closureCategory")}
-            </option>
-            <option value="all">{dc("closureAll")}</option>
-          </select>
-        </label>
-        {scope === "room" && (
-          <label className="block text-sm">
-            {bc("adm.res.room")}
-            <select
-              className={inputCls}
-              value={b.roomId ?? ""}
-              aria-invalid={errors["roomId"] ? true : undefined}
-              aria-describedby={errors["roomId"] ? "block-room-error" : undefined}
-              onChange={(e) => setB({ ...b, roomId: e.target.value })}
-            >
-              {data.rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+        {isNew ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setRoomIds(new Set(data.rooms.map((r) => r.id)));
+                  setCategoryIds(new Set(data.categories.map((c) => c.id)));
+                }}
+              >
+                {dc("closureSelectAll")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setRoomIds(new Set());
+                  setCategoryIds(new Set());
+                  setAllRooms(false);
+                  setSkipConflicting(false);
+                }}
+              >
+                {dc("closureClearSelection")}
+              </Button>
+              <span className="text-sm text-muted-foreground" aria-live="polite">
+                {formatNumber(lang, targets.length)} {dc("closureSelectedCount")} ·{" "}
+                {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
+              </span>
+            </div>
+            {checkboxRow("all", dc("closureAll"), allRooms, (checked) => {
+              setAllRooms(checked);
+              setSkipConflicting(false);
+            })}
+            <fieldset className="space-y-2">
+              <legend className="pb-1 text-sm font-medium">{dc("closureSelectTypes")}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {data.categories.map((c) =>
+                  checkboxRow(
+                    c.id,
+                    importedText(c.name, lang) || dc("unnamedRoom"),
+                    categoryIds.has(c.id),
+                    (checked) => {
+                      setCategoryIds((prev) => toggle(prev, c.id, checked));
+                      setSkipConflicting(false);
+                    },
+                  ),
+                )}
+              </div>
+            </fieldset>
+            <fieldset className="space-y-2">
+              <legend className="pb-1 text-sm font-medium">{dc("closureSelectRooms")}</legend>
+              <div className="grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
+                {data.rooms.map((r) =>
+                  checkboxRow(
+                    r.id,
+                    `${r.label} · ${importedText(data.categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" }, lang)}`,
+                    roomIds.has(r.id),
+                    (checked) => {
+                      setRoomIds((prev) => toggle(prev, r.id, checked));
+                      setSkipConflicting(false);
+                    },
+                  ),
+                )}
+              </div>
+            </fieldset>
             <FieldError id="block-room-error" message={errors["roomId"]} />
-          </label>
-        )}
-        {scope === "category" && (
-          <label className="block text-sm">
-            {bc("adm.inv.category")}
-            <select
-              className={inputCls}
-              value={b.categoryId ?? ""}
-              aria-invalid={errors["categoryId"] ? true : undefined}
-              aria-describedby={errors["categoryId"] ? "block-category-error" : undefined}
-              onChange={(e) => setB({ ...b, categoryId: e.target.value })}
-            >
-              {data.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {importedText(c.name, lang) || dc("unnamedRoom")}
+          </>
+        ) : (
+          <>
+            <label className="block text-sm">
+              {dc("closureScope")}
+              <select
+                className={inputCls}
+                value={scope}
+                onChange={(e) => {
+                  const next = e.target.value as NonNullable<InventoryBlock["scope"]>;
+                  setB({
+                    ...b,
+                    scope: next,
+                    roomId: next === "room" ? (b.roomId ?? data.rooms[0]?.id ?? null) : null,
+                    categoryId:
+                      next === "category" ? (b.categoryId ?? data.categories[0]?.id ?? null) : null,
+                  });
+                }}
+              >
+                <option value="room" disabled={data.rooms.length === 0}>
+                  {dc("closureRoom")}
                 </option>
-              ))}
-            </select>
-            <FieldError id="block-category-error" message={errors["categoryId"]} />
-          </label>
+                <option value="category" disabled={data.categories.length === 0}>
+                  {dc("closureCategory")}
+                </option>
+                <option value="all">{dc("closureAll")}</option>
+              </select>
+            </label>
+            {scope === "room" && (
+              <label className="block text-sm">
+                {bc("adm.res.room")}
+                <select
+                  className={inputCls}
+                  value={b.roomId ?? ""}
+                  onChange={(e) => setB({ ...b, roomId: e.target.value })}
+                >
+                  {data.rooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                <FieldError id="block-room-error" message={errors["roomId"]} />
+              </label>
+            )}
+            {scope === "category" && (
+              <label className="block text-sm">
+                {bc("adm.inv.category")}
+                <select
+                  className={inputCls}
+                  value={b.categoryId ?? ""}
+                  onChange={(e) => setB({ ...b, categoryId: e.target.value })}
+                >
+                  {data.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {importedText(c.name, lang) || dc("unnamedRoom")}
+                    </option>
+                  ))}
+                </select>
+                <FieldError id="block-category-error" message={errors["categoryId"]} />
+              </label>
+            )}
+          </>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="text-sm">
             {dc("closedFrom")}
             <input
               type="date"
               className={inputCls}
               value={b.start}
-              aria-invalid={errors["startDate"] ? true : undefined}
-              aria-describedby={errors["startDate"] ? "block-start-error" : undefined}
-              onChange={(e) => setB({ ...b, start: e.target.value })}
+              onChange={(e) => {
+                setB({ ...b, start: e.target.value });
+                setSkipConflicting(false);
+              }}
             />
             <FieldError id="block-start-error" message={errors["startDate"]} />
           </label>
@@ -1237,9 +1533,10 @@ function BlockModal({
               type="date"
               className={inputCls}
               value={b.end}
-              aria-invalid={errors["endDate"] ? true : undefined}
-              aria-describedby={errors["endDate"] ? "block-end-error" : undefined}
-              onChange={(e) => setB({ ...b, end: e.target.value })}
+              onChange={(e) => {
+                setB({ ...b, end: e.target.value });
+                setSkipConflicting(false);
+              }}
             />
             <FieldError id="block-end-error" message={errors["endDate"]} />
           </label>
@@ -1251,12 +1548,39 @@ function BlockModal({
             maxLength={300}
             className={inputCls}
             value={b.reason}
-            aria-invalid={errors["reason"] ? true : undefined}
-            aria-describedby={errors["reason"] ? "block-reason-error" : undefined}
             onChange={(e) => setB({ ...b, reason: e.target.value })}
           />
           <FieldError id="block-reason-error" message={errors["reason"]} />
         </label>
+        {isNew && conflictRows.length > 0 && (
+          <div
+            role="alert"
+            className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+          >
+            <p className="font-medium">{dc("closureBookingConflict")}</p>
+            <p className="text-muted-foreground">{dc("closureConflictHint")}</p>
+            <ul className="space-y-1">
+              {conflictRows.map(({ target, reservations }) => (
+                <li key={`${target.scope}-${target.id}`}>
+                  {target.label}:{" "}
+                  {reservations
+                    .map((r) => `${r.reference} (${r.checkIn} → ${r.checkOut})`)
+                    .join("، ")}
+                </li>
+              ))}
+            </ul>
+            {targets.length > conflictRows.length && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => void submit(true)}
+              >
+                {dc("closureCloseNonConflicting")}
+              </Button>
+            )}
+          </div>
+        )}
         <Button
           variant="ghost"
           className={btnPrimary}
