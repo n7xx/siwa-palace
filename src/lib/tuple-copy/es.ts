@@ -1129,6 +1129,14 @@ export const dashboardData = {
     "Estas habitaciones/tipos tienen reservas activas en las fechas elegidas y seguirán abiertos si continúas.",
   reopenDate: "Reabre el",
   closedFrom: "Cerrado desde",
+  roomCategoriesHint:
+    "Este es el único lugar para gestionar las categorías de habitaciones. Los precios y el porcentaje de depósito se gestionan en Tarifas y políticas.",
+  physicalRoomsHint:
+    "Cada fila es una habitación real. Elimine o mueva estas habitaciones antes de eliminar su categoría.",
+  categoryDeleteBlocked:
+    "Esta categoría aún no se puede eliminar porque estas habitaciones físicas todavía pertenecen a ella:",
+  goToPhysicalRooms: "Ir a las habitaciones físicas",
+  categoryPhotos: "URL de fotos de la categoría (una por línea)",
   deleteRoom: "Eliminar habitación",
   deleteCategory: "Eliminar tipo de habitación",
   deleteRoomConfirm:

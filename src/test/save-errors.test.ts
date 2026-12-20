@@ -123,7 +123,6 @@ describe("dashboard save surfaces", () => {
       "src/lib/store-context.tsx",
       "src/routes/_authenticated/admin.inventory.tsx",
       "src/routes/_authenticated/admin.rates.tsx",
-      "src/routes/_authenticated/admin.rooms.tsx",
       "src/routes/_authenticated/admin.gallery.tsx",
       "src/routes/_authenticated/admin.messages.tsx",
       "src/routes/_authenticated/admin.emails.tsx",

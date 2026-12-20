@@ -686,6 +686,14 @@ export const dashboardData = {
     "These selected rooms/types have active bookings in the selected dates and will stay open if you continue.",
   reopenDate: "Reopens on",
   closedFrom: "Closed from",
+  roomCategoriesHint:
+    "This is the only place to manage room categories. Prices and deposit percent are managed in Rates & policies.",
+  physicalRoomsHint:
+    "Each row is one real room. Delete or move these rooms before deleting their category.",
+  categoryDeleteBlocked:
+    "This category cannot be deleted yet because these physical rooms still belong to it:",
+  goToPhysicalRooms: "Go to physical rooms",
+  categoryPhotos: "Category photo URLs (one per line)",
   deleteRoom: "Delete room",
   deleteCategory: "Delete room type",
   deleteRoomConfirm: "Delete this physical room permanently? Its closed dates are removed too.",

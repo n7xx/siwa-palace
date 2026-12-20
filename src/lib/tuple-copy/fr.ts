@@ -1141,6 +1141,14 @@ export const dashboardData = {
     "Ces chambres/types ont des réservations actives aux dates choisies et resteront ouverts si vous continuez.",
   reopenDate: "Rouvre le",
   closedFrom: "Fermé à partir du",
+  roomCategoriesHint:
+    "C’est le seul endroit pour gérer les catégories de chambres. Les prix et le pourcentage d’acompte se gèrent dans Tarifs et politiques.",
+  physicalRoomsHint:
+    "Chaque ligne est une chambre réelle. Supprimez ou déplacez ces chambres avant de supprimer leur catégorie.",
+  categoryDeleteBlocked:
+    "Cette catégorie ne peut pas encore être supprimée car ces chambres physiques lui appartiennent toujours :",
+  goToPhysicalRooms: "Aller aux chambres physiques",
+  categoryPhotos: "URL des photos de la catégorie (une par ligne)",
   deleteRoom: "Supprimer la chambre",
   deleteCategory: "Supprimer le type de chambre",
   deleteRoomConfirm:

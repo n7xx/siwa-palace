@@ -239,7 +239,7 @@ export const dict: Record<string, string> = {
   "adm.inv.addCategory": "Add category",
   "adm.inv.addRoom": "Add room",
   "adm.inv.addBlock": "Add block",
-  "adm.inv.label": "Room label",
+  "adm.inv.label": "Room number",
   "adm.inv.category": "Category",
   "adm.inv.maxOcc": "Max occupancy",
   "adm.inv.beds": "Beds",

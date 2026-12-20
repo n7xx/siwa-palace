@@ -2,30 +2,41 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
+const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
+const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
 const visibility = readFileSync("src/components/admin/BookingVisibilityNote.tsx", "utf8");
 
-describe("website rooms inventory UI", () => {
-  it("shows a readable room name and no hex reference (Instinct #29)", () => {
-    expect(rooms).toContain("pickAdminName(r.name, lang");
-    expect(rooms).not.toContain("shortId(r.id)");
-    expect(rooms).not.toContain('<td className="px-3 py-2 font-mono text-xs">{r.id}</td>');
+describe("rooms and inventory UI", () => {
+  it("keeps one category management view and redirects the legacy rooms page", () => {
+    expect(rooms).toContain('redirect({ to: "/admin/inventory", hash: "room-categories" })');
+    expect(rooms).not.toContain("<table");
+    expect(admin).not.toContain('{ to: "/admin/rooms"');
+    expect(inventory).toContain('id="room-categories"');
+    expect(inventory).toContain('dc("roomCategoriesHint")');
   });
 
-  it("uses cards below xl and a wide status column in the table", () => {
-    expect(rooms).toContain("md:grid-cols-2 xl:hidden");
-    expect(rooms).toContain("hidden overflow-x-auto");
-    expect(rooms).toContain("min-w-[1040px] table-fixed");
-    expect(rooms).toContain('className="min-w-64 px-3 py-3"');
+  it("separates physical rooms with number, category, status and labelled delete", () => {
+    expect(inventory).toContain('id="physical-rooms"');
+    expect(inventory).toContain('dc("physicalRoomsHint")');
+    expect(inventory).toContain('bc("adm.inv.label")');
+    expect(inventory).toContain('bc("adm.inv.category")');
+    expect(inventory).toContain('bc("adm.pay.status")');
+    expect(inventory).toContain('{dc("deleteRoom")}');
+    expect(inventory).toContain("md:hidden");
+    expect(inventory).toContain("hidden overflow-x-auto md:block");
+  });
+
+  it("names blocking physical rooms and links to their section", () => {
+    expect(inventory).toContain("setBlockedDeleteCategory(c)");
+    expect(inventory).toContain('dc("categoryDeleteBlocked")');
+    expect(inventory).toContain("room.categoryId === blockedDeleteCategory.id");
+    expect(inventory).toContain('href="#physical-rooms"');
+    expect(inventory).toContain('dc("goToPhysicalRooms")');
   });
 
   it("keeps Arabic visibility reasons readable instead of one word per line", () => {
     expect(visibility).toContain("max-w-72");
     expect(visibility).toContain("leading-5");
     expect(visibility).toContain("break-words");
-  });
-
-  it("uses RTL-safe action spacing", () => {
-    expect(rooms).toContain("flex justify-end gap-2");
-    expect(rooms).not.toContain("space-x-2 px-3 py-2 text-end");
   });
 });

@@ -230,7 +230,7 @@ export const dict: Record<string, string> = {
   "adm.inv.addCategory": "إضافة فئة",
   "adm.inv.addRoom": "إضافة غرفة",
   "adm.inv.addBlock": "إضافة حظر",
-  "adm.inv.label": "اسم الغرفة",
+  "adm.inv.label": "رقم الغرفة",
   "adm.inv.category": "الفئة",
   "adm.inv.maxOcc": "أقصى إشغال",
   "adm.inv.beds": "الأسرة",

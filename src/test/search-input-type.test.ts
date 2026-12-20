@@ -6,7 +6,6 @@ const plainSearchSurfaces = [
   "src/components/GuestBookingHistory.tsx",
   "src/routes/_authenticated/admin.payments.tsx",
   "src/routes/_authenticated/admin.reservations.tsx",
-  "src/routes/_authenticated/admin.rooms.tsx",
 ];
 
 // cmdk owns the country pickers' input: it hardcodes type="text",

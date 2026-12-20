@@ -22,13 +22,10 @@ describe("live Staging defect regressions", () => {
 
   it("disambiguates duplicate inventory names without repeating occupancy or a dash status", () => {
     const inventory = read("src/routes/_authenticated/admin.inventory.tsx");
-    const rooms = read("src/routes/_authenticated/admin.rooms.tsx");
     expect(inventory).toContain("#{c.id.slice(0, 6)}");
     expect(inventory).toContain('<span className="sr-only">{dc("actions")}</span>');
     expect(inventory).not.toContain('{r.active ? o(`rs_${st}`) : "—"}');
-    expect(rooms).not.toContain('{r.active ? t("admin.active") : "—"}');
     expect(inventory).toContain('dc("galleryCategoryInactive")');
-    expect(rooms).toContain('dc("galleryCategoryInactive")');
   });
 
   it("removes Offline, CSV and USD wording from Arabic operational labels", () => {
