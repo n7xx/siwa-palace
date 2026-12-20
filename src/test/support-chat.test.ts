@@ -282,3 +282,27 @@ describe("support conversation deletion", () => {
     expect(widget).toContain("localStorage.removeItem");
   });
 });
+
+describe("professional support chat redesign", () => {
+  it("has searchable conversation list with avatars, status, and unread badges", () => {
+    const inbox = readFileSync("src/routes/_authenticated/admin.support.tsx", "utf8");
+    expect(inbox).toContain('type="search"');
+    expect(inbox).toContain("visibleConversations");
+    expect(inbox).toContain("avatarColor");
+    expect(inbox).toContain("conversation.unreadCount > 99");
+    expect(inbox).toContain("bg-emerald-500");
+    expect(inbox).toContain("lg:grid-cols-[380px_minmax(0,1fr)]");
+    expect(supportChatCopy("ar", "searchConversations")).toContain("المحادثات");
+  });
+
+  it("groups bubbles by sender and Cairo day with a modern composer", () => {
+    const thread = readFileSync("src/components/SupportChatThread.tsx", "utf8");
+    expect(thread).toContain("GROUP_GAP_MS");
+    expect(thread).toContain("startsDay");
+    expect(thread).toContain("sticky top-0");
+    expect(thread).toContain("SendHorizonal");
+    expect(thread).toContain("rounded-3xl");
+    expect(thread).toContain('dir="auto"');
+    expect(supportChatCopy("ar", "today")).toBe("النهاردة");
+  });
+});

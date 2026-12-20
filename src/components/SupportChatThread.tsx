@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CheckCheck, MessageCircle, SendHorizonal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/locales";
@@ -7,6 +7,24 @@ import { useSupportChatCopy } from "@/lib/support-chat-copy";
 import type { ApiSupportMessage, SupportSenderRole } from "@/lib/api/support-chat";
 
 export const SUPPORT_MESSAGE_MAX_CHARS = 2000;
+
+const CAIRO_TIME_ZONE = "Africa/Cairo";
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+function cairoDayKey(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CAIRO_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function shiftedCairoDayKey(days: number): string {
+  return cairoDayKey(new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString());
+}
 
 /**
  * Shared text-only thread + composer for the customer widget and the
@@ -43,9 +61,46 @@ export function SupportChatThread({
   const { lang } = useI18n();
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lastSeq = messages.at(-1)?.seq ?? 0;
   const firstSeq = messages[0]?.seq ?? 0;
   const previousFirstSeq = useRef(firstSeq);
+
+  const groupedMessages = useMemo(
+    () =>
+      messages.map((message, index) => {
+        const previous = messages[index - 1];
+        const next = messages[index + 1];
+        const dayKey = cairoDayKey(message.createdAt);
+        const previousDayKey = previous ? cairoDayKey(previous.createdAt) : null;
+        const nextDayKey = next ? cairoDayKey(next.createdAt) : null;
+        const messageTime = Date.parse(message.createdAt);
+        const previousTime = previous ? Date.parse(previous.createdAt) : Number.NaN;
+        const nextTime = next ? Date.parse(next.createdAt) : Number.NaN;
+        const startsGroup =
+          !previous ||
+          previous.senderRole !== message.senderRole ||
+          previousDayKey !== dayKey ||
+          !Number.isFinite(messageTime) ||
+          !Number.isFinite(previousTime) ||
+          messageTime - previousTime > GROUP_GAP_MS;
+        const endsGroup =
+          !next ||
+          next.senderRole !== message.senderRole ||
+          nextDayKey !== dayKey ||
+          !Number.isFinite(messageTime) ||
+          !Number.isFinite(nextTime) ||
+          nextTime - messageTime > GROUP_GAP_MS;
+        return {
+          message,
+          dayKey,
+          startsDay: previousDayKey !== dayKey,
+          startsGroup,
+          endsGroup,
+        };
+      }),
+    [messages],
+  );
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -58,6 +113,13 @@ export function SupportChatThread({
     previousFirstSeq.current = firstSeq;
   }, [lastSeq, firstSeq, messages.length]);
 
+  useEffect(() => {
+    const node = textareaRef.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = `${Math.min(node.scrollHeight, 144)}px`;
+  }, [draft]);
+
   const trimmed = draft.trim();
   const tooLong = trimmed.length > SUPPORT_MESSAGE_MAX_CHARS;
   const submit = async () => {
@@ -65,20 +127,33 @@ export function SupportChatThread({
     if (await onSend(trimmed)) setDraft("");
   };
 
+  const dayLabel = (message: ApiSupportMessage, dayKey: string) => {
+    if (dayKey === shiftedCairoDayKey(0)) return copy("today");
+    if (dayKey === shiftedCairoDayKey(-1)) return copy("yesterday");
+    return formatDateTime(lang, message.createdAt, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: CAIRO_TIME_ZONE,
+    });
+  };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col bg-background/45">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth px-3 py-4 sm:px-5"
         aria-live="polite"
         aria-label={copy("title")}
       >
         {hasOlder && onLoadOlder && (
-          <div className="text-center">
+          <div className="mb-4 text-center">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="rounded-full bg-card shadow-sm"
               disabled={loadingOlder}
               onClick={onLoadOlder}
             >
@@ -87,88 +162,161 @@ export function SupportChatThread({
           </div>
         )}
         {messages.length === 0 && (
-          <div className="grid h-full place-items-center text-center">
-            <div>
-              <p className="text-sm font-medium">{copy("empty")}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{copy("emptyHint")}</p>
+          <div className="grid h-full min-h-64 place-items-center text-center">
+            <div className="max-w-xs">
+              <span className="mx-auto grid size-14 place-items-center rounded-full border border-border bg-card text-primary shadow-sm">
+                <MessageCircle aria-hidden className="size-6" />
+              </span>
+              <p className="mt-4 text-base font-semibold text-foreground">{copy("empty")}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {copy("emptyHint")}
+              </p>
             </div>
           </div>
         )}
-        {messages.map((message) => {
-          const own = message.senderRole === ownRole;
-          return (
-            <div key={message.id} className={`flex ${own ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                  own
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground"
-                }`}
-              >
-                <p className="text-[11px] font-semibold opacity-80">
-                  {message.senderRole === "staff"
-                    ? copy("team")
-                    : ownRole === "customer"
-                      ? copy("you")
-                      : copy("customer")}
-                </p>
-                <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                <time dateTime={message.createdAt} className="mt-1 block text-[11px] opacity-70">
-                  {message.createdAt
-                    ? formatDateTime(lang, message.createdAt, {
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        timeZone: "Africa/Cairo",
-                      })
-                    : ""}
-                </time>
+        <div className="mx-auto flex w-full max-w-3xl flex-col">
+          {groupedMessages.map(({ message, dayKey, startsDay, startsGroup, endsGroup }) => {
+            const own = message.senderRole === ownRole;
+            const senderLabel =
+              message.senderRole === "staff"
+                ? copy("team")
+                : ownRole === "customer"
+                  ? copy("you")
+                  : copy("customer");
+            return (
+              <div key={message.id}>
+                {startsDay && (
+                  <div className="sticky top-0 z-10 my-4 flex justify-center first:mt-0">
+                    <time
+                      dateTime={message.createdAt}
+                      className="rounded-full border border-border bg-card/95 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-sm backdrop-blur"
+                    >
+                      {dayLabel(message, dayKey)}
+                    </time>
+                  </div>
+                )}
+                <div
+                  className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"} ${
+                    startsGroup ? "mt-3 first:mt-0" : "mt-1"
+                  }`}
+                >
+                  {!own && (
+                    <span
+                      aria-hidden
+                      className={`grid size-8 shrink-0 place-items-center rounded-full border text-[11px] font-bold shadow-sm ${
+                        endsGroup
+                          ? "border-border bg-secondary text-secondary-foreground"
+                          : "invisible border-transparent"
+                      }`}
+                    >
+                      {senderLabel.trim().charAt(0).toLocaleUpperCase(lang)}
+                    </span>
+                  )}
+                  <article
+                    aria-label={senderLabel}
+                    className={`max-w-[min(82%,34rem)] px-3.5 py-2.5 text-[15px] leading-relaxed shadow-sm sm:max-w-[72%] ${
+                      own
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border bg-card text-card-foreground"
+                    } ${
+                      own
+                        ? `rounded-2xl ${startsGroup ? "rounded-se-md" : ""} ${
+                            endsGroup ? "rounded-ee-md" : ""
+                          }`
+                        : `rounded-2xl ${startsGroup ? "rounded-ss-md" : ""} ${
+                            endsGroup ? "rounded-es-md" : ""
+                          }`
+                    }`}
+                  >
+                    {startsGroup && !own && (
+                      <p className="mb-1 text-[11px] font-bold text-primary">{senderLabel}</p>
+                    )}
+                    <p
+                      dir="auto"
+                      className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+                    >
+                      {message.body}
+                    </p>
+                    {endsGroup && (
+                      <span
+                        className={`mt-1 flex items-center justify-end gap-1 text-[11px] font-medium ${
+                          own ? "text-primary-foreground/80" : "text-muted-foreground"
+                        }`}
+                      >
+                        <time dateTime={message.createdAt}>
+                          {message.createdAt
+                            ? formatDateTime(lang, message.createdAt, {
+                                hour: "numeric",
+                                minute: "2-digit",
+                                timeZone: CAIRO_TIME_ZONE,
+                              })
+                            : ""}
+                        </time>
+                        {own && <CheckCheck aria-hidden className="size-3.5" />}
+                      </span>
+                    )}
+                  </article>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
       {!readOnly && (
-        <div className="shrink-0 border-t border-border p-3">
+        <div className="shrink-0 border-t border-border bg-card/95 px-3 py-3 backdrop-blur sm:px-4">
           {(sendError || tooLong) && (
-            <p role="alert" className="mb-2 text-sm text-destructive">
+            <p
+              role="alert"
+              className="mx-auto mb-2 max-w-3xl rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+            >
               {tooLong ? copy("tooLong") : sendError}
             </p>
           )}
-          <div className="flex items-end gap-2">
+          <div className="mx-auto flex max-w-3xl items-end gap-2">
             <label className="sr-only" htmlFor={`support-chat-input-${ownRole}`}>
               {placeholder}
             </label>
-            <textarea
-              id={`support-chat-input-${ownRole}`}
-              value={draft}
-              autoFocus={autoFocus}
-              rows={2}
-              maxLength={SUPPORT_MESSAGE_MAX_CHARS + 200}
-              placeholder={placeholder}
-              className="min-h-11 flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void submit();
-                }
-              }}
-            />
+            <div className="min-w-0 flex-1 rounded-3xl border border-border bg-background shadow-inner transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
+              <textarea
+                ref={textareaRef}
+                id={`support-chat-input-${ownRole}`}
+                value={draft}
+                autoFocus={autoFocus}
+                rows={1}
+                maxLength={SUPPORT_MESSAGE_MAX_CHARS + 200}
+                placeholder={placeholder}
+                className="max-h-36 min-h-11 w-full resize-none overflow-y-auto rounded-3xl bg-transparent px-4 py-3 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+              />
+            </div>
             <Button
               type="button"
+              size="icon"
+              className="size-11 shrink-0 rounded-full shadow-sm disabled:shadow-none"
               disabled={!trimmed || tooLong || sending}
-              aria-label={copy("send")}
+              aria-label={sending ? copy("sending") : copy("send")}
+              title={sending ? copy("sending") : copy("send")}
               onClick={() => void submit()}
             >
-              <Send aria-hidden />
-              <span className="hidden sm:inline">{sending ? copy("sending") : copy("send")}</span>
+              <SendHorizonal aria-hidden className="rtl:-scale-x-100" />
             </Button>
           </div>
-          <p className="mt-1.5 text-end text-[11px] text-muted-foreground" aria-hidden>
-            {trimmed.length}/{SUPPORT_MESSAGE_MAX_CHARS}
-          </p>
+          {trimmed.length > SUPPORT_MESSAGE_MAX_CHARS * 0.8 && (
+            <p
+              className={`mx-auto mt-1.5 max-w-3xl text-end text-[11px] font-medium ${
+                tooLong ? "text-destructive" : "text-muted-foreground"
+              }`}
+              aria-live="polite"
+            >
+              {trimmed.length}/{SUPPORT_MESSAGE_MAX_CHARS}
+            </p>
+          )}
         </div>
       )}
     </div>
