@@ -728,8 +728,12 @@ export const dashboardData = {
   restoreRoom: "Restore room",
   restoreRoomTo: "Restore to",
   archiveCategoryFixedHint:
-    "Only Single, Double and Triple can return as working categories. Restore a legacy room into one of them instead.",
+    "Only Single, Double and Triple are working categories. Restoring a legacy category returns its rooms into the matching fixed category; the legacy row stays archived for history.",
   archiveEmpty: "The archive is empty.",
+  restoreCategoryRoomsTo: "Restore its rooms to",
+  restoreCategoryEmpty: "No rooms in this category to restore",
+  categoryRestored: "Category and its rooms restored",
+  roomRestored: "Room restored",
   restoreUnavailable: "Restore unavailable",
   legacyRoom: "Legacy",
   noRoomsMatch: "No rooms match your search or filters.",

@@ -1115,8 +1115,12 @@ export const dashboardData = {
   restoreRoom: "استرجع الغرفة",
   restoreRoomTo: "استرجع إلى",
   archiveCategoryFixedHint:
-    "Single وDouble وTriple بس يقدروا يرجعوا فئات شغالة. استرجع الغرفة القديمة داخل واحدة منهم.",
+    "Single وDouble وTriple بس فئات شغالة. استرجاع فئة قديمة بيرجع غرفها داخل الفئة المناسبة، والفئة القديمة تفضل في الأرشيف للتاريخ.",
   archiveEmpty: "الأرشيف فاضي.",
+  restoreCategoryRoomsTo: "استرجع غرفها إلى",
+  restoreCategoryEmpty: "مفيش غرف في الفئة دي عشان ترجع",
+  categoryRestored: "تم استرجاع الفئة وغرفها",
+  roomRestored: "تم استرجاع الغرفة",
   restoreUnavailable: "الاسترجاع غير متاح",
   legacyRoom: "قديمة",
   noRoomsMatch: "مفيش غرف مطابقة للبحث أو الفلاتر.",
