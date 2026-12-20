@@ -60,12 +60,28 @@ export function SelectAllToggle({
   );
 }
 
+// Legend dots and day cells share one explicit status palette so what the
+// legend promises is exactly what appears on the calendar, in both themes:
+// available green, partial orange, booked red, closed gray, out of service dark.
 const STATUS_DOT: Record<CalendarDayStatus, string> = {
-  available: "bg-primary",
-  partial: "bg-copper",
-  booked: "bg-destructive",
-  closed: "bg-muted-foreground",
-  out_of_service: "bg-border",
+  available: "bg-emerald-500 ring-emerald-700/50 dark:bg-emerald-400 dark:ring-emerald-200/60",
+  partial: "bg-orange-500 ring-orange-700/50 dark:bg-orange-400 dark:ring-orange-200/60",
+  booked: "bg-red-500 ring-red-700/50 dark:bg-red-400 dark:ring-red-200/60",
+  closed: "bg-zinc-500 ring-zinc-700/50 dark:bg-zinc-400 dark:ring-zinc-200/60",
+  out_of_service: "bg-zinc-900 ring-zinc-500 dark:bg-zinc-950 dark:ring-zinc-300",
+};
+
+const STATUS_CELL: Record<CalendarDayStatus, string> = {
+  available:
+    "[&_button]:rounded-lg [&_button]:border [&_button]:border-emerald-600/60 [&_button]:bg-emerald-500/20 [&_button]:text-emerald-950 [&_button]:hover:bg-emerald-500/35 dark:[&_button]:border-emerald-400/70 dark:[&_button]:bg-emerald-400/25 dark:[&_button]:text-emerald-50 dark:[&_button]:hover:bg-emerald-400/40",
+  partial:
+    "[&_button]:rounded-lg [&_button]:border [&_button]:border-orange-600/70 [&_button]:bg-orange-500/25 [&_button]:text-orange-950 [&_button]:hover:bg-orange-500/40 dark:[&_button]:border-orange-400/80 dark:[&_button]:bg-orange-400/30 dark:[&_button]:text-orange-50 dark:[&_button]:hover:bg-orange-400/45",
+  booked:
+    "[&_button]:rounded-lg [&_button]:border [&_button]:border-red-600/60 [&_button]:bg-red-500/20 [&_button]:text-red-950 [&_button]:hover:bg-red-500/35 [&_button]:disabled:opacity-100 dark:[&_button]:border-red-400/70 dark:[&_button]:bg-red-400/25 dark:[&_button]:text-red-50 dark:[&_button]:hover:bg-red-400/40",
+  closed:
+    "[&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-500/70 [&_button]:bg-zinc-500/25 [&_button]:text-zinc-900 [&_button]:hover:bg-zinc-500/40 dark:[&_button]:border-zinc-400/80 dark:[&_button]:bg-zinc-400/30 dark:[&_button]:text-zinc-50 dark:[&_button]:hover:bg-zinc-400/45",
+  out_of_service:
+    "[&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-700 [&_button]:bg-zinc-800 [&_button]:text-zinc-50 [&_button]:line-through [&_button]:opacity-90 [&_button]:hover:bg-zinc-700 dark:[&_button]:border-zinc-300/70 dark:[&_button]:bg-zinc-950 dark:[&_button]:text-zinc-100 dark:[&_button]:hover:bg-zinc-900",
 };
 
 /**
@@ -473,7 +489,11 @@ export function AvailabilityCalendar({
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         {(["available", "partial", "booked", "closed", "out_of_service"] as const).map((status) => (
           <span key={status} className="flex items-center gap-1.5">
-            <span aria-hidden className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
+            <span
+              aria-hidden
+              data-status-dot={status}
+              className={`size-2.5 shrink-0 rounded-full ring-1 ${STATUS_DOT[status]}`}
+            />
             {statusLabel(status)}
           </span>
         ))}
@@ -511,14 +531,11 @@ export function AvailabilityCalendar({
             outOfService: hasStatus("out_of_service"),
           }}
           modifiersClassNames={{
-            available:
-              "[&_button]:rounded-lg [&_button]:bg-primary/[0.06] [&_button]:hover:bg-primary/10",
-            partial: "[&_button]:rounded-lg [&_button]:bg-copper/10 [&_button]:hover:bg-copper/15",
-            booked:
-              "[&_button]:rounded-lg [&_button]:bg-destructive/[0.07] [&_button]:disabled:opacity-100",
-            closed: "[&_button]:rounded-lg [&_button]:bg-muted/70 [&_button]:text-muted-foreground",
-            outOfService:
-              "[&_button]:text-muted-foreground [&_button]:line-through [&_button]:opacity-60",
+            available: STATUS_CELL.available,
+            partial: STATUS_CELL.partial,
+            booked: STATUS_CELL.booked,
+            closed: STATUS_CELL.closed,
+            outOfService: STATUS_CELL.out_of_service,
           }}
           components={{
             DayButton: (props) => {
