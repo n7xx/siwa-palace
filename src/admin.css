@@ -38,12 +38,13 @@
   font-family: var(--font-body);
   font-size: 1.75rem;
   line-height: 1.25;
-  font-weight: 500;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .admin-content h2 {
   font-family: var(--font-body);
   font-size: 1.125rem;
-  font-weight: 500;
+  font-weight: 800;
 }
 .admin-content table {
   background: var(--card);
@@ -53,7 +54,7 @@
   color: var(--muted-foreground);
   text-align: start;
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 800;
   padding: 14px 16px;
   letter-spacing: 0;
   white-space: nowrap;
@@ -75,8 +76,8 @@
 .admin-content input:not([type="checkbox"]),
 .admin-content select,
 .admin-content textarea {
-  min-height: 42px;
-  border-radius: 6px;
+  min-height: 48px;
+  border-radius: 16px;
   color: var(--foreground);
 }
 .admin-content section {
@@ -110,9 +111,9 @@
 }
 .admin-card {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 1.75rem;
   background: var(--card);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  box-shadow: 0 22px 60px -34px color-mix(in oklab, var(--foreground) 55%, transparent);
 }
 .admin-content .admin-card table {
   background: transparent;

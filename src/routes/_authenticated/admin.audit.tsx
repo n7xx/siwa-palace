@@ -87,10 +87,10 @@ function AuditPage() {
     </label>
   );
   return (
-    <div className="max-w-7xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto w-full max-w-7xl space-y-5 pb-4">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 font-display text-3xl font-semibold">
+          <h1 className="flex items-center gap-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             <ScrollText />
             {dc("auditLogs")}
           </h1>
@@ -164,13 +164,13 @@ function AuditPage() {
         </div>
       </div>
       {q.data && (
-        <p className="mt-4 rounded-md border border-border bg-card p-4 text-sm">
+        <p className="mt-4 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-4 text-sm">
           <strong>{dc("auditRetention")}:</strong>{" "}
           {dc("auditRetentionHint").replace("{days}", formatNumber(lang, q.data.retention.days))}
         </p>
       )}
       <form
-        className="mt-5 grid gap-3 rounded-md border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-5 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-4 sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply();
