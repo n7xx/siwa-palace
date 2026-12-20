@@ -35,7 +35,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
           USD
         </span>
       </div>
-      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-5">
+      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-3">
         <ExchangeRateConverter
           snapshot={rates.data}
           loading={rates.isFetching || rates.isPending}
@@ -44,7 +44,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
             void rates.refetch();
           }}
         />
-        <div className="flex flex-col overflow-hidden rounded-[1.5rem] lg:col-span-2 border border-border/70 bg-card/90 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.8)]">
+        <div className="flex flex-col overflow-hidden rounded-[1.5rem] border border-border/70 bg-card/90 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.8)]">
           <div className="bg-gradient-to-br from-primary to-primary/75 p-5 text-primary-foreground">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-extrabold">{cc("choose")}</h3>

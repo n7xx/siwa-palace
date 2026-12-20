@@ -49,7 +49,7 @@ export function ExchangeRateConverter({
   const inputClass =
     "h-12 w-full min-w-0 rounded-xl border border-border bg-background/90 px-3.5 text-base font-bold tabular-nums text-foreground shadow-inner outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40";
   return (
-    <div className="flex flex-col rounded-[1.5rem] lg:col-span-3 border border-border/70 bg-card/90 p-4 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.8)] sm:p-5">
+    <div className="flex flex-col rounded-[1.5rem] lg:col-span-2 border border-border/70 bg-card/90 p-4 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.8)] sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
           <Coins size={20} aria-hidden />
@@ -71,10 +71,10 @@ export function ExchangeRateConverter({
         </Button>
       </div>
       <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">{ec("note")}</p>
-      <div className="mt-4 grid items-end gap-3 sm:grid-cols-12">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
         <label
           htmlFor={id + "-amount"}
-          className="block space-y-1.5 text-xs font-bold sm:col-span-4"
+          className="block min-w-40 flex-1 space-y-1.5 text-xs font-bold"
         >
           {ec("amount")}
           <input
@@ -91,7 +91,10 @@ export function ExchangeRateConverter({
             aria-describedby={!valid ? id + "-amount-error" : undefined}
           />
         </label>
-        <label htmlFor={id + "-from"} className="block space-y-1.5 text-xs font-bold sm:col-span-3">
+        <label
+          htmlFor={id + "-from"}
+          className="block min-w-32 space-y-1.5 text-xs font-bold sm:w-32"
+        >
           {ec("from")}
           <select
             id={id + "-from"}
@@ -109,7 +112,7 @@ export function ExchangeRateConverter({
         </label>
         <Button
           variant="outline"
-          className="mx-auto grid size-11 sm:col-span-1 shrink-0 place-items-center rounded-full bg-primary p-0 text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:bg-primary/90"
+          className="mx-auto grid size-11 shrink-0 place-items-center rounded-full bg-primary p-0 text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:bg-primary/90"
           title={ec("swap")}
           aria-label={ec("swap")}
           onClick={() => {
@@ -119,7 +122,10 @@ export function ExchangeRateConverter({
         >
           <ArrowLeftRight size={18} />
         </Button>
-        <label htmlFor={id + "-to"} className="block space-y-1.5 text-xs font-bold sm:col-span-4">
+        <label
+          htmlFor={id + "-to"}
+          className="block min-w-32 space-y-1.5 text-xs font-bold sm:w-32"
+        >
           {ec("to")}
           <select
             id={id + "-to"}

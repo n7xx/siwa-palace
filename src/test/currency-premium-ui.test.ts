@@ -6,8 +6,8 @@ const converter = readFileSync("src/components/admin/ExchangeRateConverter.tsx",
 
 describe("currency converter and USD account premium UI", () => {
   it("lays converter and account side by side instead of a tall empty panel", () => {
-    expect(accounts).toContain("lg:grid-cols-5");
-    expect(converter).toContain("lg:col-span-3");
+    expect(accounts).toContain("lg:grid-cols-3");
+    expect(converter).toContain("lg:col-span-2");
     expect(accounts).toContain("Landmark");
     expect(accounts).toContain("from-primary to-primary/75");
     expect(accounts).not.toContain("max-w-md");
