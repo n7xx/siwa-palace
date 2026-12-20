@@ -1938,7 +1938,6 @@ export async function createReservation(
         depositMinor,
         balanceMinor: input.manualTotalMinor - depositMinor,
       };
-      snapshot = { ...snapshot, manualPrice: true };
     }
     if (commissionMinor > price.totalMinor) fail(400, "invalid_commission");
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
