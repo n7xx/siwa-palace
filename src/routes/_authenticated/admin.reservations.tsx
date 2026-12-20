@@ -603,6 +603,7 @@ function ReservationsPage() {
             setDetailPaymentMode("full");
             setDetail(id);
           }}
+          onPickChange={setCalendarPick}
         />
       )}
       {pageTab === "details" && (
