@@ -1,56 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { isAllowedApiRoute } from "@/lib/api/proxy.server";
-import {
-  apiCompleteGoogleReauth,
-  apiListTeamProfiles,
-  apiStartGoogleReauth,
-  apiUpdateTeamProfile,
-} from "@/lib/api/contracts";
-import { reauthPasswordFieldVisible } from "@/lib/reauth-methods";
+import { apiListTeamProfiles, apiUpdateTeamProfile } from "@/lib/api/contracts";
 
 const usersPage = readFileSync("src/routes/_authenticated/admin.users.tsx", "utf8");
 const adminLayout = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
+const overview = readFileSync("src/routes/_authenticated/admin.index.tsx", "utf8");
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("Google reauth and team profiles", () => {
-  it("allows only the exact new API routes through the proxy", () => {
+describe("password-only reauth and team profiles", () => {
+  it("blocks retired provider confirmation routes at the proxy", () => {
     expect(isAllowedApiRoute("POST", "/api/reauth/google/start")).toBe(false);
     expect(isAllowedApiRoute("POST", "/api/reauth/google/complete")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/start")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/admin/team-profiles")).toBe(true);
     expect(isAllowedApiRoute("PATCH", "/api/admin/users/user-1/profile")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/admin/team-profiles")).toBe(false);
-  });
-
-  it("starts and completes Google reauth through the contract", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ challenge: "challenge-1" }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ grant: "grant-1", action: "delete_user", subjectId: "user-9" }),
-          { status: 200 },
-        ),
-      );
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(
-      apiStartGoogleReauth({ action: "delete_user", subjectId: "user-9" }),
-    ).resolves.toBe("challenge-1");
-    await expect(apiCompleteGoogleReauth("challenge-1")).resolves.toEqual({
-      grant: "grant-1",
-      action: "delete_user",
-      subjectId: "user-9",
-    });
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("/reauth/google/start");
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
-      purpose: "admin",
-      action: "delete_user",
-      subjectId: "user-9",
-    });
-    expect(fetchMock.mock.calls[1]?.[0]).toContain("/reauth/google/complete");
   });
 
   it("parses and updates a complete team profile", async () => {
@@ -92,34 +58,62 @@ describe("Google reauth and team profiles", () => {
     expect(updated.avatarDisplayUrl).toContain("/download?");
   });
 
-  it("hides the password field whenever Google confirmation is available", () => {
-    expect(reauthPasswordFieldVisible(["google"])).toBe(false);
-    expect(reauthPasswordFieldVisible(["credential"])).toBe(true);
-    expect(reauthPasswordFieldVisible(["google", "credential"])).toBe(false);
-    expect(reauthPasswordFieldVisible(undefined)).toBe(true);
-    expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
-    // Delete, revoke, create-user, reset-password, disable/enable and
-    // edit-profile email-change dialogs. The first five also hide the
-    // field while Sudo Mode covers a non-admin target.
-    expect(usersPage.match(/\{showReauthPassword &&/g)).toHaveLength(6);
-    expect(usersPage).toContain('boundGoogleGrant("create_user")');
-    expect(usersPage).toContain("boundGoogleGrant(statusAction, pendingStatusChange.userId)");
-    // The delete form must not look like a login form to password
-    // managers: no autofill of the actor's own email/password pair.
+  it("always asks for the admin Siwa password, with no provider fallback", () => {
+    for (const retired of [
+      "reauthPasswordFieldVisible",
+      "showReauthPassword",
+      "boundGoogleGrant",
+      "startGoogleReauth",
+      "confirmWithPasskey",
+      "sessionStorage",
+      'dc("googleConfirm")',
+      'dc("passkeyConfirm")',
+      "SudoModeBanner",
+      "UserManagementSudoProvider",
+    ]) {
+      expect(usersPage, retired).not.toContain(retired);
+    }
+    // Every sensitive operation mints its own bound grant and clears
+    // the typed password after the attempt.
+    for (const action of [
+      "create_user",
+      "revoke_role",
+      "disable_user",
+      "enable_user",
+      "delete_user",
+      "delete_admin_user",
+      "reset_password",
+      "change_email",
+      "revoke_sessions",
+    ]) {
+      expect(usersPage, action).toContain(`"${action}"`);
+    }
+    expect(usersPage).toContain('id="create-reauth-password"');
+    expect(usersPage).toContain('id="invite-reauth-password"');
+    expect(usersPage).toContain('id="resend-reauth-password"');
+    expect(usersPage).toContain('id="profile-email-reauth-password"');
+    expect(usersPage).toContain('dc("passwordConfirmHint")');
+    // Admin invite and resend confirm; bulk resend reports skipped admins.
+    expect(usersPage).toContain("pendingResendInvite");
+    expect(usersPage).toContain("skippedAdmin");
+    expect(usersPage).toContain('dc("invitesSkippedAdmin")');
+    // The delete form must not look like a login form to password managers.
     expect(usersPage).toContain('name="delete-user-confirmation"');
-    expect(usersPage).toContain('autoComplete="off"');
     expect(usersPage).toContain(
       "placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}",
     );
   });
 
-  it("offers Google confirmation and profile editing in the dashboard", () => {
-    expect(usersPage).toContain('dc("googleConfirm")');
-    expect(usersPage).toContain("apiCompleteGoogleReauth");
+  it("shows the Siwa password banner and the trash section at the bottom", () => {
+    expect(usersPage).toContain("<SiwaPasswordBanner />");
+    expect(overview).toContain("<SiwaPasswordBanner />");
+    expect(usersPage).toContain("<TrashUsersSection />");
+    expect(usersPage.indexOf("<TrashUsersSection />")).toBeGreaterThan(
+      usersPage.indexOf('dc("guests")'),
+    );
     expect(usersPage).toContain('dc("teamProfiles")');
     expect(usersPage).toContain('dc("editProfile")');
     expect(usersPage).toContain("apiUploadStorageObject");
-    expect(usersPage).toContain('profile.roles.includes("admin")');
     // Users is admin-only: hidden from staff/viewer nav.
     expect(adminLayout).toContain(
       'to: "/admin/users", key: "dash.users", icon: Users, group: "tools"',

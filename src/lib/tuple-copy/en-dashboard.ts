@@ -275,8 +275,6 @@ export const dashboardData = {
   emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
   emailChangeConfirmFailed:
     "This link is invalid, expired, or already used. Request a new link from your profile.",
-  googleReauthExpiredGeneric:
-    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Active",
   accountStatusDisabled: "Disabled",
   accountStatusMustChangePassword: "Password change pending",
@@ -290,17 +288,24 @@ export const dashboardData = {
   accountDisabledDone: "Account disabled. All sessions were signed out.",
   accountEnabledDone: "Account re-enabled.",
   noAccountsForStatus: "No accounts with this status.",
-  passwordConfirm: "Confirm with your password",
-  googleConfirm: "Confirm with Google",
-  googleConfirmHint:
-    "No local password is needed. Confirm the same Google account, then finish the action here.",
-  googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
-  passkeyConfirm: "Confirm with passkey",
-  passkeyConfirmed: "Passkey confirmed. Finish the action within 2 minutes.",
-  passkeyConfirmHint:
-    "Use a passkey registered in account security, or confirm with Google instead.",
-  googleReauthExpired:
-    "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
+  passwordConfirm: "Confirm with your Siwa password",
+  passwordConfirmHint:
+    "Enter your own Siwa password to confirm this action. It is checked once, for this action only.",
+  siwaPasswordBannerTitle: "Create your Siwa password",
+  siwaPasswordBannerHint:
+    "You do not have a Siwa password yet. Create your own password for email sign-in and for confirming sensitive user actions. It is not shared with anyone.",
+  siwaPasswordBannerAction: "Create my password",
+  revokeSessions: "Revoke sessions",
+  revokeSessionsWarning:
+    "Sign this person out on every device? Their account and history stay as they are.",
+  revokeSessionsDone: "Sessions revoked. The person must sign in again.",
+  invitesSkippedAdmin:
+    "{count} admin invitations were skipped. Resend each admin invitation on its own with your Siwa password.",
+  trashRetry: "Try again",
+  trashRestoreHint:
+    "Restoring brings the account back with the status it had before Trash. Confirm with your Siwa password.",
+  deleteConfirmHint:
+    "Every move to Trash needs your Siwa password, including moving another admin.",
   usernameErrorSpaces: "Spaces are not allowed in the username.",
   usernameErrorLength: "Username must be 3 to 32 characters.",
   usernameErrorStart: "Username must start with a lowercase English letter.",
@@ -334,34 +339,6 @@ export const dashboardData = {
     "Move this account to Trash? The person is signed out everywhere and cannot sign in. The account stays in Trash for 30 days and can be restored; after that it is deleted permanently. Reservations are kept.",
   deleteUserTypeEmail: "Type the username or email address to confirm",
   userDeleted: "User deleted.",
-  sudoTitle: "User management (Sudo Mode)",
-  sudoScopeHint:
-    "Open user management to create, edit, disable, restore and delete accounts. It stays open for a short time, then closes on its own. It covers user management only, nothing else in the dashboard.",
-  sudoOpen: "Open user management",
-  sudoChooseMethod: "Choose one confirmation method to open user management.",
-  sudoOpenGoogle: "Open with Google",
-  sudoOpenPasskey: "Open with passkey",
-  sudoOpenPassword: "Open with password",
-  sudoGoogleNoPasswordHint:
-    "This Google account has no local password, so no password is needed. Confirm with Google or your passkey.",
-  sudoPasswordOptionalHint:
-    "Google or passkey is enough. The local password below is only another option.",
-  sudoActive: "User management is open",
-  sudoClosedState: "User management is closed",
-  sudoExpiresIn: "Closes in",
-  sudoCloseNow: "Close now",
-  sudoOpened: "User management is open.",
-  sudoClosedDone: "User management closed.",
-  sudoExpired: "User management closed because its time ran out. Open it again to continue.",
-  sudoStatusLoadError: "The user management status could not be loaded.",
-  sudoRetry: "Try again",
-  saveErrorSudoRequired: "User management is closed. Open it above, then try again.",
-  sudoPasskeyHint:
-    "You can open user management with your passkey, or use Google or your password if shown.",
-  sudoNoMethod:
-    "No confirmation method is available for this account, so user management cannot be opened here.",
-  sudoDeleteSeparate:
-    "Deleting another admin always needs its own fresh confirmation, even while user management is open. Other accounts need the typed username or email, and a fresh confirmation only while user management is closed.",
   moveUserToTrash: "Move to Trash",
   userMovedToTrash: "User moved to Trash for 30 days.",
   trashTitle: "Trash",
@@ -369,8 +346,6 @@ export const dashboardData = {
     "Deleted accounts stay here for 30 days. Restore one to bring it back, or delete it permanently before its time runs out.",
   trashEmpty: "Trash is empty. Deleted accounts will appear here for 30 days.",
   trashLoadError: "Trash could not be loaded.",
-  trashLockedHint:
-    "User management is closed, so restoring or permanently deleting an account will ask for a fresh confirmation. Restoring an admin always does.",
   trashDeletedAt: "Moved to Trash",
   trashPurgeAfter: "Deleted permanently after",
   trashDeletedBy: "Deleted by",
@@ -389,7 +364,8 @@ export const dashboardData = {
   pendingInvites: "Pending invitations",
   resendInvite: "Resend invitation",
   resendAllInvites: "Resend all pending invitations",
-  resendAllInvitesConfirm: "Send a fresh invitation link to every pending invitee on this site?",
+  resendAllInvitesConfirm:
+    "Send a fresh invitation link to every pending staff and viewer invitee? Admin invitations are skipped and must be resent one by one.",
   inviteResent: "Invitation resent to",
   invitesResent: "Pending invitations resent",
   accessDenied: "This area is for Siwa Palace staff.",
@@ -522,17 +498,13 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "type the exact username or email address shown for this user before deleting the account.",
   saveErrorReauth:
-    "password confirmation was missing or incorrect. Enter your current password and try again.",
+    "password confirmation was missing or incorrect. Enter your Siwa password and try again.",
   saveErrorReauthGeneric:
-    "confirmation is missing or expired. Confirm again with Google, your passkey, or your password if shown.",
-  saveErrorGoogleReauth:
-    "Google confirmation was not completed. Confirm the same Google account and try again. No local password is needed.",
-  saveErrorPasskeyReauth:
-    "passkey confirmation was not completed. Try your passkey again, or confirm with Google.",
+    "confirmation is missing or expired. Enter your Siwa password again and continue.",
   saveErrorPasswordNotSet:
-    "this account has no local password. Confirm with Google or your passkey instead.",
+    "this account has no Siwa password yet. Create your own password in account security, then try again.",
   saveErrorSessionNotFresh:
-    "your sign-in is too old for this confirmation. Sign in again, then confirm with Google or your passkey.",
+    "your sign-in is too old for this. Sign in again, then try within five minutes.",
   saveErrorLastAdmin:
     "this is the last Admin account, so it cannot be removed or deleted. Grant Admin to another account first.",
   saveErrorCannotDeleteSelf:

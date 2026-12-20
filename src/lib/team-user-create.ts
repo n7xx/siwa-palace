@@ -35,10 +35,3 @@ export function teamUsernameIssue(value: string): TeamUsernameIssue | null {
   if (RESERVED_USERNAMES.has(value)) return "reserved";
   return null;
 }
-
-export function isExpiredReauthError(error: unknown): boolean {
-  const text = error instanceof Error ? error.message : JSON.stringify(error ?? "");
-  return /admin_reauth_required|reauth_required|google_reauth_required/.test(text);
-}
-
-export const GOOGLE_REAUTH_GRANT_MS = 120_000;

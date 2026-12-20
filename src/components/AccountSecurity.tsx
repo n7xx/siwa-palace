@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, KeyRound, Link2, ShieldCheck, Unlink } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, KeyRound, Link2, ShieldCheck, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PasskeySettings } from "@/components/PasskeySettings";
 import { SocialProviderLogo } from "@/components/SocialProviderLogo";
 import { securityCopy, useSecurityCopy } from "@/components/account-security-copy";
 import { useGuestAuth } from "@/lib/auth-context";
@@ -11,21 +10,26 @@ import { useGuestCopy } from "@/lib/guest-copy";
 import { useI18n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/client";
 import { appleSignInEnabled } from "@/lib/api/config";
+import { teamPasswordIssue } from "@/lib/team-user-form";
 import {
   apiBootstrapClaim,
+  apiChangePassword,
   apiLinkSocialUrl,
   apiListLinkedAccounts,
   apiReauth,
   apiRevokeAllSessions,
+  apiSetPassword,
   apiUnlinkAccount,
   fetchApiMe,
   type ApiSocialProvider,
 } from "@/lib/api/contracts";
 
 /**
- * Account security for the independent backend: explicit Google/Apple
- * linking and unlinking, revoke-all-sessions, and the one-time
- * bootstrap admin claim. Rendered only in cutover mode.
+ * Account security for the independent backend: the admin/staff
+ * member's own Siwa password (email sign-in plus every sensitive
+ * confirmation), explicit Google/Apple linking and unlinking,
+ * revoke-all-sessions, and the one-time bootstrap admin claim.
+ * Rendered only in cutover mode.
  *
  * Linking is never implicit: the account password mints a single-use
  * link grant first, and the backend re-checks that grant, both
@@ -58,6 +62,11 @@ export function AccountSecurity() {
   const [password, setPassword] = useState("");
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revoked, setRevoked] = useState(false);
+  const [siwaCurrent, setSiwaCurrent] = useState("");
+  const [siwaNew, setSiwaNew] = useState("");
+  const [siwaRepeat, setSiwaRepeat] = useState("");
+  const [siwaVisible, setSiwaVisible] = useState<Record<string, boolean>>({});
+  const [siwaDone, setSiwaDone] = useState<"set" | "changed" | null>(null);
   const [bootstrapToken, setBootstrapToken] = useState("");
   const [claimed, setClaimed] = useState(false);
   // One idempotency key per mount, reused on retry: if the first claim
@@ -91,6 +100,7 @@ export function AccountSecurity() {
   const verified = me?.user.emailVerified === true;
   const hasPassword = accounts.some((a) => a.providerId === "credential");
   const isAdmin = me?.roles.includes("admin") === true;
+  const isTeamMember = isAdmin || me?.roles.includes("staff") === true;
 
   const refreshSecurity = async () => {
     await Promise.all([
@@ -105,6 +115,25 @@ export function AccountSecurity() {
     switch (code) {
       case "SESSION_NOT_FRESH":
         return sc("freshSession");
+      case "session_not_fresh":
+        return sc("siwaPasswordFreshSession");
+      case "password_already_set":
+        return sc("siwaPasswordAlreadySet");
+      case "password_confirmation_mismatch":
+        return sc("siwaPasswordMismatch");
+      case "password_unchanged":
+        return sc("siwaPasswordSame");
+      case "current_password_incorrect":
+        return sc("siwaPasswordWrongCurrent");
+      case "password_too_short":
+      case "password_too_long":
+      case "password_too_common":
+      case "password_matches_identifier":
+      case "invalid_password_set":
+      case "invalid_password_change":
+        return sc("siwaPasswordPolicy");
+      case "email_unverified":
+        return sc("verifyFirst");
       case "FAILED_TO_UNLINK_LAST_ACCOUNT":
         return sc("lastMethod");
       case "invalid_bootstrap_token":
@@ -185,6 +214,85 @@ export function AccountSecurity() {
       setBusy(null);
     }
   };
+
+  const submitSiwaPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || !isTeamMember) return;
+    setError("");
+    setSiwaDone(null);
+    if (teamPasswordIssue(siwaNew, [me?.user.email])) {
+      fail(new ApiError(400, "password_too_short", "password_too_short"));
+      return;
+    }
+    if (siwaNew !== siwaRepeat) {
+      fail(new ApiError(400, "password_confirmation_mismatch", "password_confirmation_mismatch"));
+      return;
+    }
+    if (hasPassword && siwaNew === siwaCurrent) {
+      fail(new ApiError(400, "password_unchanged", "password_unchanged"));
+      return;
+    }
+    setBusy("siwa-password");
+    try {
+      if (hasPassword) {
+        await apiChangePassword(siwaCurrent, siwaNew);
+        setSiwaDone("changed");
+      } else {
+        await apiSetPassword(siwaNew, siwaRepeat);
+        setSiwaDone("set");
+      }
+      setSiwaCurrent("");
+      setSiwaNew("");
+      setSiwaRepeat("");
+      await refreshSecurity();
+    } catch (caught) {
+      const code = caught instanceof ApiError ? caught.code : undefined;
+      if (code === "password_already_set" || code === "password_not_set") {
+        await refreshSecurity();
+      }
+      fail(caught);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const siwaPasswordField = (
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    autoComplete: "current-password" | "new-password",
+  ) => (
+    <div>
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <div className="relative mt-2">
+        <input
+          id={id}
+          type={siwaVisible[id] ? "text" : "password"}
+          required
+          autoComplete={autoComplete}
+          minLength={autoComplete === "new-password" ? 12 : undefined}
+          maxLength={128}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="guest-input public-form-field pe-12"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`${siwaVisible[id] ? sc("hidePassword") : sc("showPassword")}: ${label}`}
+          aria-pressed={Boolean(siwaVisible[id])}
+          onClick={() => setSiwaVisible((prev) => ({ ...prev, [id]: !prev[id] }))}
+          className="absolute end-1 top-1/2 size-10 -translate-y-1/2"
+        >
+          {siwaVisible[id] ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+        </Button>
+      </div>
+    </div>
+  );
 
   const claimBootstrap = async (event: FormEvent) => {
     event.preventDefault();
@@ -425,7 +533,75 @@ export function AccountSecurity() {
         )}
       </section>
 
-      {isAdmin && <PasskeySettings />}
+      {isTeamMember && !accountsQuery.isPending && !meQuery.isPending && (
+        <section
+          aria-labelledby="security-siwa-password"
+          className="mt-10 border-t border-border pt-8"
+        >
+          <h3 id="security-siwa-password" className="font-display text-2xl">
+            {sc("siwaPassword")}
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {sc("siwaPasswordHint")}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {sc(hasPassword ? "siwaPasswordChangeHint" : "siwaPasswordCreateHint")}
+          </p>
+          {siwaDone && (
+            <p
+              role="status"
+              className="mt-4 flex items-start gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-3 text-sm leading-relaxed"
+            >
+              <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+              {sc(siwaDone === "set" ? "siwaPasswordSetDone" : "siwaPasswordChangedDone")}
+            </p>
+          )}
+          <form onSubmit={submitSiwaPassword} className="mt-5 space-y-4">
+            {hasPassword &&
+              siwaPasswordField(
+                "siwa-current-password",
+                sc("currentPassword"),
+                siwaCurrent,
+                setSiwaCurrent,
+                "current-password",
+              )}
+            {siwaPasswordField(
+              "siwa-new-password",
+              sc("newPassword"),
+              siwaNew,
+              setSiwaNew,
+              "new-password",
+            )}
+            {siwaPasswordField(
+              "siwa-repeat-password",
+              sc("repeatPassword"),
+              siwaRepeat,
+              setSiwaRepeat,
+              "new-password",
+            )}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {sc("siwaPasswordPolicy")}
+            </p>
+            <Button
+              type="submit"
+              variant="hospitality"
+              disabled={
+                busy !== null ||
+                (!hasPassword && !verified) ||
+                !siwaNew ||
+                !siwaRepeat ||
+                (hasPassword && !siwaCurrent)
+              }
+              className="h-auto min-h-11 whitespace-normal px-5"
+            >
+              <KeyRound aria-hidden />
+              {busy === "siwa-password"
+                ? ac("busy")
+                : sc(hasPassword ? "siwaPasswordChange" : "siwaPasswordCreate")}
+            </Button>
+          </form>
+        </section>
+      )}
 
       <section aria-labelledby="security-sessions" className="mt-10 border-t border-border pt-8">
         <h3 id="security-sessions" className="font-display text-2xl">

@@ -720,8 +720,6 @@ export const dashboardData = {
   emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
   emailChangeConfirmFailed:
     "This link is invalid, expired, or already used. Request a new link from your profile.",
-  googleReauthExpiredGeneric:
-    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Aktiv",
   accountStatusDisabled: "Deaktiviert",
   accountStatusMustChangePassword: "Passwortänderung ausstehend",
@@ -735,17 +733,24 @@ export const dashboardData = {
   accountDisabledDone: "Konto deaktiviert. Alle Sitzungen wurden abgemeldet.",
   accountEnabledDone: "Konto reaktiviert.",
   noAccountsForStatus: "Keine Konten mit diesem Status.",
-  passwordConfirm: "Mit Ihrem Passwort bestätigen",
-  googleConfirm: "Mit Google bestätigen",
-  googleConfirmHint:
-    "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
-  googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
-  passkeyConfirm: "Mit Passkey bestätigen",
-  passkeyConfirmed: "Passkey bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
-  passkeyConfirmHint:
-    "Nutzen Sie einen in der Kontosicherheit registrierten Passkey oder bestätigen Sie mit Google.",
-  googleReauthExpired:
-    "Die Identitätsbestätigung ist abgelaufen, der Benutzer wurde daher nicht erstellt. Bestätigen Sie erneut mit Google und fahren Sie fort. Ihre Eingaben bleiben erhalten; das temporäre Passwort geben Sie nach der Bestätigung erneut ein.",
+  passwordConfirm: "Mit Ihrem Siwa-Passwort bestätigen",
+  passwordConfirmHint:
+    "Geben Sie Ihr eigenes Siwa-Passwort ein, um diese Aktion zu bestätigen. Es wird einmal geprüft, nur für diese Aktion.",
+  siwaPasswordBannerTitle: "Erstellen Sie Ihr Siwa-Passwort",
+  siwaPasswordBannerHint:
+    "Sie haben noch kein Siwa-Passwort. Erstellen Sie Ihr eigenes Passwort für die E-Mail-Anmeldung und zur Bestätigung sensibler Benutzeraktionen. Es wird mit niemandem geteilt.",
+  siwaPasswordBannerAction: "Mein Passwort erstellen",
+  revokeSessions: "Sitzungen widerrufen",
+  revokeSessionsWarning:
+    "Diese Person auf allen Geräten abmelden? Konto und Verlauf bleiben unverändert.",
+  revokeSessionsDone: "Sitzungen widerrufen. Die Person muss sich erneut anmelden.",
+  invitesSkippedAdmin:
+    "{count} Admin-Einladungen wurden übersprungen. Senden Sie jede Admin-Einladung einzeln mit Ihrem Siwa-Passwort erneut.",
+  trashRetry: "Erneut versuchen",
+  trashRestoreHint:
+    "Die Wiederherstellung bringt das Konto mit dem Status vor dem Papierkorb zurück. Bestätigen Sie mit Ihrem Siwa-Passwort.",
+  deleteConfirmHint:
+    "Jedes Verschieben in den Papierkorb braucht Ihr Siwa-Passwort, auch bei einem anderen Admin.",
   usernameErrorSpaces: "Leerzeichen sind im Benutzernamen nicht erlaubt.",
   usernameErrorLength: "Der Benutzername muss 3 bis 32 Zeichen lang sein.",
   usernameErrorStart: "Der Benutzername muss mit einem englischen Kleinbuchstaben beginnen.",
@@ -779,36 +784,6 @@ export const dashboardData = {
     "Dieses Konto in den Papierkorb verschieben? Die Person wird überall abgemeldet und kann sich nicht mehr anmelden. Das Konto bleibt 30 Tage im Papierkorb und kann wiederhergestellt werden; danach wird es endgültig gelöscht. Reservierungen bleiben erhalten.",
   deleteUserTypeEmail: "Geben Sie zur Bestätigung den Benutzernamen oder die E-Mail-Adresse ein",
   userDeleted: "Benutzer gelöscht.",
-  sudoTitle: "Benutzerverwaltung (Sudo-Modus)",
-  sudoScopeHint:
-    "Öffnen Sie die Benutzerverwaltung, um Konten zu erstellen, zu bearbeiten, zu deaktivieren, wiederherzustellen und zu löschen. Sie bleibt nur kurz geöffnet und schließt sich dann von selbst. Sie gilt nur für die Benutzerverwaltung, für nichts anderes im Dashboard.",
-  sudoOpen: "Benutzerverwaltung öffnen",
-  sudoChooseMethod: "Wählen Sie eine Bestätigungsmethode, um die Benutzerverwaltung zu öffnen.",
-  sudoOpenGoogle: "Mit Google öffnen",
-  sudoOpenPasskey: "Mit Passkey öffnen",
-  sudoOpenPassword: "Mit Passwort öffnen",
-  sudoGoogleNoPasswordHint:
-    "Dieses Google-Konto hat kein lokales Passwort, daher ist kein Passwort nötig. Bestätigen Sie mit Google oder Ihrem Passkey.",
-  sudoPasswordOptionalHint:
-    "Google oder Passkey genügt. Das lokale Passwort unten ist nur eine weitere Option.",
-  sudoActive: "Die Benutzerverwaltung ist geöffnet",
-  sudoClosedState: "Die Benutzerverwaltung ist geschlossen",
-  sudoExpiresIn: "Schließt in",
-  sudoCloseNow: "Jetzt schließen",
-  sudoOpened: "Die Benutzerverwaltung ist geöffnet.",
-  sudoClosedDone: "Benutzerverwaltung geschlossen.",
-  sudoExpired:
-    "Die Benutzerverwaltung wurde geschlossen, weil ihre Zeit abgelaufen ist. Öffnen Sie sie erneut, um fortzufahren.",
-  sudoStatusLoadError: "Der Status der Benutzerverwaltung konnte nicht geladen werden.",
-  sudoRetry: "Erneut versuchen",
-  saveErrorSudoRequired:
-    "Die Benutzerverwaltung ist geschlossen. Öffnen Sie sie oben und versuchen Sie es erneut.",
-  sudoPasskeyHint:
-    "Sie können die Benutzerverwaltung mit Ihrem Passkey öffnen oder Google oder Ihr Passwort verwenden, falls angezeigt.",
-  sudoNoMethod:
-    "Für dieses Konto ist keine Bestätigungsmethode verfügbar, daher kann die Benutzerverwaltung hier nicht geöffnet werden.",
-  sudoDeleteSeparate:
-    "Das Löschen eines anderen Admins braucht immer eine eigene frische Bestätigung, auch bei geöffneter Benutzerverwaltung. Andere Konten brauchen den eingetippten Benutzernamen oder die E-Mail und eine frische Bestätigung nur bei geschlossener Benutzerverwaltung.",
   moveUserToTrash: "In den Papierkorb",
   userMovedToTrash: "Benutzer für 30 Tage in den Papierkorb verschoben.",
   trashTitle: "Papierkorb",
@@ -816,8 +791,6 @@ export const dashboardData = {
     "Gelöschte Konten bleiben hier 30 Tage. Stellen Sie eines wieder her, um es zurückzubringen, oder löschen Sie es endgültig, bevor seine Zeit abläuft.",
   trashEmpty: "Der Papierkorb ist leer. Gelöschte Konten erscheinen hier für 30 Tage.",
   trashLoadError: "Der Papierkorb konnte nicht geladen werden.",
-  trashLockedHint:
-    "Die Benutzerverwaltung ist geschlossen, daher fragt das Wiederherstellen oder endgültige Löschen eines Kontos nach einer frischen Bestätigung. Das Wiederherstellen eines Admins tut dies immer.",
   trashDeletedAt: "In den Papierkorb verschoben",
   trashPurgeAfter: "Endgültig gelöscht nach",
   trashDeletedBy: "Gelöscht von",
@@ -837,7 +810,7 @@ export const dashboardData = {
   resendInvite: "Einladung erneut senden",
   resendAllInvites: "Alle offenen Einladungen erneut senden",
   resendAllInvitesConfirm:
-    "Einen neuen Einladungslink an alle offenen Eingeladenen auf dieser Website senden?",
+    "Einen neuen Einladungslink an alle ausstehenden Mitarbeiter- und Betrachter-Einladungen senden? Admin-Einladungen werden übersprungen und müssen einzeln erneut gesendet werden.",
   inviteResent: "Einladung erneut gesendet an",
   invitesResent: "Offene Einladungen erneut gesendet",
   accessDenied: "Dieser Bereich ist für das Team von Siwa Palace.",
@@ -980,17 +953,13 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "geben Sie genau den für diesen Benutzer angezeigten Benutzernamen oder die E-Mail ein, bevor Sie das Konto löschen.",
   saveErrorReauth:
-    "die Passwortbestätigung fehlt oder ist falsch. Geben Sie Ihr aktuelles Passwort ein und versuchen Sie es erneut.",
+    "die Passwortbestätigung fehlt oder ist falsch. Geben Sie Ihr Siwa-Passwort ein und versuchen Sie es erneut.",
   saveErrorReauthGeneric:
-    "Die Bestätigung fehlt oder ist abgelaufen. Bestätigen Sie erneut mit Google, Ihrem Passkey oder Ihrem Passwort, falls angezeigt.",
-  saveErrorGoogleReauth:
-    "Die Google-Bestätigung wurde nicht abgeschlossen. Bestätigen Sie dasselbe Google-Konto und versuchen Sie es erneut. Kein lokales Passwort ist nötig.",
-  saveErrorPasskeyReauth:
-    "Die Passkey-Bestätigung wurde nicht abgeschlossen. Versuchen Sie den Passkey erneut oder bestätigen Sie mit Google.",
+    "die Bestätigung fehlt oder ist abgelaufen. Geben Sie Ihr Siwa-Passwort erneut ein und fahren Sie fort.",
   saveErrorPasswordNotSet:
-    "Dieses Konto hat kein lokales Passwort. Bestätigen Sie stattdessen mit Google oder Ihrem Passkey.",
+    "dieses Konto hat noch kein Siwa-Passwort. Erstellen Sie Ihr eigenes Passwort in der Kontosicherheit und versuchen Sie es dann erneut.",
   saveErrorSessionNotFresh:
-    "Ihre Anmeldung ist für diese Bestätigung zu alt. Melden Sie sich erneut an und bestätigen Sie dann mit Google oder Ihrem Passkey.",
+    "Ihre Anmeldung ist dafür zu alt. Melden Sie sich erneut an und versuchen Sie es dann innerhalb von fünf Minuten.",
   saveErrorLastAdmin:
     "dies ist das letzte Admin-Konto und kann nicht entfernt oder gelöscht werden. Geben Sie zuerst einem anderen Konto Admin.",
   saveErrorCannotDeleteSelf:

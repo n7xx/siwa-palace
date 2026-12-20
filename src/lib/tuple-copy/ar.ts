@@ -694,8 +694,6 @@ export const dashboardData = {
   emailChangeConfirmed: "الإيميل اتأكد. سجل دخول بالإيميل الجديد.",
   emailChangeConfirmFailed:
     "اللينك ده غير صحيح أو منتهي أو اتستخدم قبل كده. اطلب لينك جديد من البروفايل.",
-  googleReauthExpiredGeneric:
-    "انتهى تأكيد الهوية، فمفيش حاجة اتبعتت. أكد هويتك بـ Google تاني وكمل. بياناتك محفوظة زي ما هي.",
   accountStatusActive: "نشط",
   accountStatusDisabled: "معطل",
   accountStatusMustChangePassword: "تغيير كلمة المرور معلق",
@@ -709,15 +707,22 @@ export const dashboardData = {
   accountDisabledDone: "اتعطل الحساب وتم تسجيل الخروج من كل الجلسات.",
   accountEnabledDone: "تمت إعادة تفعيل الحساب.",
   noAccountsForStatus: "مفيش حسابات بالحالة دي.",
-  passwordConfirm: "أكّد بكلمة المرور",
-  googleConfirm: "أكد باستخدام Google",
-  googleConfirmHint: "مش محتاج كلمة مرور محلية. أكد نفس حساب Google وبعدين كمل الإجراء هنا.",
-  googleConfirmed: "تم تأكيد Google. كمل الإجراء خلال دقيقتين.",
-  passkeyConfirm: "أكد بمفتاح المرور",
-  passkeyConfirmed: "تم تأكيد مفتاح المرور. كمل الإجراء خلال دقيقتين.",
-  passkeyConfirmHint: "استخدم مفتاح مرور مسجل في أمان الحساب، أو أكد باستخدام Google بدلاً من ذلك.",
-  googleReauthExpired:
-    "انتهى تأكيد الهوية، فالمستخدم ما اتعملش. أكد هويتك بـ Google تاني وكمل. بيانات الفورم محفوظة زي ما هي، وهتكتب كلمة المرور المؤقتة تاني بعد التأكيد.",
+  passwordConfirm: "أكّد بكلمة سر Siwa بتاعتك",
+  passwordConfirmHint:
+    "اكتب كلمة سر Siwa الخاصة بيك عشان تأكد العملية دي. بتتفحص مرة واحدة، للعملية دي بس.",
+  siwaPasswordBannerTitle: "اعمل كلمة سر Siwa بتاعتك",
+  siwaPasswordBannerHint:
+    "لسه ما عندكش كلمة سر Siwa. اعمل كلمة السر الخاصة بيك للدخول بالإيميل ولتأكيد عمليات المستخدمين الحساسة. مش مشتركة مع حد.",
+  siwaPasswordBannerAction: "اعمل كلمة السر بتاعتي",
+  revokeSessions: "إلغاء الجلسات",
+  revokeSessionsWarning: "تقفل دخول الشخص ده على كل الأجهزة؟ حسابه وتاريخه هيفضلوا زي ما هما.",
+  revokeSessionsDone: "الجلسات اتلغت. الشخص لازم يسجل دخوله من جديد.",
+  invitesSkippedAdmin:
+    "تم تخطي {count} دعوة مسؤول. ابعت كل دعوة مسؤول لوحدها بكلمة سر Siwa بتاعتك.",
+  trashRetry: "حاول تاني",
+  trashRestoreHint:
+    "الاسترجاع هيرجع الحساب بالحالة اللي كان عليها قبل المهملات. أكّد بكلمة سر Siwa بتاعتك.",
+  deleteConfirmHint: "كل نقل للمهملات محتاج كلمة سر Siwa بتاعتك، بما فيه نقل مسؤول تاني.",
   usernameErrorSpaces: "ممنوع المسافات في اسم المستخدم.",
   usernameErrorLength: "اسم المستخدم لازم يكون من 3 إلى 32 حرف.",
   usernameErrorStart: "اسم المستخدم لازم يبدأ بحرف إنجليزي صغير.",
@@ -749,33 +754,6 @@ export const dashboardData = {
     "تنقل الحساب ده للمهملات؟ الشخص هيتسجل خروجه من كل الجلسات ومش هيقدر يدخل. الحساب هيفضل في المهملات 30 يوم وتقدر ترجعه، وبعد كده هيتمسح نهائيا. الحجوزات هتفضل محفوظة.",
   deleteUserTypeEmail: "اكتب اسم المستخدم أو البريد الإلكتروني للتأكيد",
   userDeleted: "اتحذف المستخدم.",
-  sudoTitle: "إدارة المستخدمين (وضع Sudo)",
-  sudoScopeHint:
-    "افتح إدارة المستخدمين عشان تنشئ وتعدل وتعطل وترجع وتحذف حسابات. هتفضل مفتوحة وقت قصير وبعدين تقفل لوحدها. هي خاصة بإدارة المستخدمين بس، مش بأي حاجة تانية في الداشبورد.",
-  sudoOpen: "افتح إدارة المستخدمين",
-  sudoChooseMethod: "اختار طريقة تأكيد واحدة عشان تفتح إدارة المستخدمين.",
-  sudoOpenGoogle: "افتح بتأكيد Google",
-  sudoOpenPasskey: "افتح بالـ Passkey",
-  sudoOpenPassword: "افتح بكلمة المرور",
-  sudoGoogleNoPasswordHint:
-    "حساب Google ده معندوش كلمة مرور محلية، فمش محتاج تكتب كلمة مرور. أكد بـ Google أو بالـ Passkey.",
-  sudoPasswordOptionalHint:
-    "تأكيد Google أو الـ Passkey كفاية. كلمة المرور المحلية اللي تحت اختيار إضافي بس.",
-  sudoActive: "إدارة المستخدمين مفتوحة",
-  sudoClosedState: "إدارة المستخدمين مقفولة",
-  sudoExpiresIn: "هتقفل بعد",
-  sudoCloseNow: "اقفل دلوقتي",
-  sudoOpened: "إدارة المستخدمين اتفتحت.",
-  sudoClosedDone: "إدارة المستخدمين اتقفلت.",
-  sudoExpired: "إدارة المستخدمين اتقفلت عشان وقتها خلص. افتحها تاني عشان تكمل.",
-  sudoStatusLoadError: "حالة إدارة المستخدمين ما اتحملتش.",
-  sudoRetry: "حاول تاني",
-  saveErrorSudoRequired: "إدارة المستخدمين مقفولة. افتحها من فوق وحاول تاني.",
-  sudoPasskeyHint:
-    "تقدر تفتح إدارة المستخدمين بالـ Passkey بتاعك، أو تستخدم Google أو كلمة المرور لو ظاهرين.",
-  sudoNoMethod: "مفيش طريقة تأكيد متاحة للحساب ده، فإدارة المستخدمين مش هتتفتح من هنا.",
-  sudoDeleteSeparate:
-    "حذف مدير تاني دايما محتاج تأكيد جديد لوحده، حتى وإدارة المستخدمين مفتوحة. باقي الحسابات محتاجة كتابة اسم المستخدم أو الإيميل، وتأكيد جديد بس وإدارة المستخدمين مقفولة.",
   moveUserToTrash: "انقل للمهملات",
   userMovedToTrash: "المستخدم اتنقل للمهملات لمدة 30 يوم.",
   trashTitle: "المهملات",
@@ -783,8 +761,6 @@ export const dashboardData = {
     "الحسابات المحذوفة بتفضل هنا 30 يوم. رجع أي حساب عشان يرجع يشتغل، أو احذفه نهائيا قبل ما وقته يخلص.",
   trashEmpty: "المهملات فاضية. الحسابات المحذوفة هتظهر هنا لمدة 30 يوم.",
   trashLoadError: "المهملات ما اتحملتش.",
-  trashLockedHint:
-    "إدارة المستخدمين مقفولة، فاسترجاع حساب أو حذفه نهائيا هيطلب تأكيد جديد. واسترجاع مدير دايما بيطلب تأكيد جديد.",
   trashDeletedAt: "اتنقل للمهملات",
   trashPurgeAfter: "هيتمسح نهائيا بعد",
   trashDeletedBy: "حذفه",
@@ -803,7 +779,8 @@ export const dashboardData = {
   pendingInvites: "دعوات معلقة",
   resendInvite: "ابعت الدعوة تاني",
   resendAllInvites: "ابعت كل الدعوات المعلقة تاني",
-  resendAllInvitesConfirm: "تبعت لينك دعوة جديد لكل اللي دعوتهم معلقة على الموقع ده؟",
+  resendAllInvitesConfirm:
+    "تبعت لينك دعوة جديد لكل دعوات الموظفين والمشاهدين المعلقة؟ دعوات المسؤولين هتتخطى ولازم تتبعت واحدة واحدة.",
   inviteResent: "اتبعتت الدعوة تاني إلى",
   invitesResent: "اتبعتت الدعوات المعلقة تاني",
   accessDenied: "المكان ده لموظفي قصر سيوة بس.",
@@ -923,16 +900,11 @@ export const dashboardData = {
   saveErrorInviteEmail: "اكتب بريد موظف صحيح قبل إرسال الدعوة.",
   saveErrorDeleteConfirmEmail:
     "اكتب اسم المستخدم أو البريد الإلكتروني بالضبط زي ما هو ظاهر للمستخدم ده قبل حذف الحساب.",
-  saveErrorReauth: "تأكيد كلمة المرور ناقص أو غلط. اكتب كلمة مرورك الحالية وحاول تاني.",
-  saveErrorReauthGeneric:
-    "التأكيد ناقص أو وقته خلص. أكد تاني بـ Google أو الـ Passkey أو كلمة المرور لو ظاهرة.",
-  saveErrorGoogleReauth:
-    "تأكيد Google ما كملش. أكد نفس حساب Google وحاول تاني. مش محتاج كلمة مرور محلية.",
-  saveErrorPasskeyReauth: "تأكيد الـ Passkey ما كملش. جرب الـ Passkey تاني أو أكد بـ Google.",
+  saveErrorReauth: "تأكيد كلمة السر ناقص أو غلط. اكتب كلمة سر Siwa بتاعتك وحاول تاني.",
+  saveErrorReauthGeneric: "التأكيد ناقص أو وقته خلص. اكتب كلمة سر Siwa بتاعتك تاني وكمل.",
   saveErrorPasswordNotSet:
-    "الحساب ده معندوش كلمة مرور محلية. أكد بـ Google أو بالـ Passkey بدل كده.",
-  saveErrorSessionNotFresh:
-    "تسجيل دخولك قديم على التأكيد ده. سجل دخولك تاني وبعدين أكد بـ Google أو بالـ Passkey.",
+    "الحساب ده لسه ما عندوش كلمة سر Siwa. اعمل كلمة السر الخاصة بيك في أمان الحساب، وبعدين حاول تاني.",
+  saveErrorSessionNotFresh: "تسجيل دخولك قديم على الخطوة دي. سجل دخولك تاني وحاول خلال خمس دقايق.",
   saveErrorLastAdmin:
     "ده آخر حساب Admin، فمش ممكن إزالته أو حذفه. ادي صلاحية Admin لحساب تاني الأول.",
   saveErrorCannotDeleteSelf: "مش ممكن تحذف حسابك اللي مسجل دخولك بيه. اطلب من أدمن تاني يعمل ده.",

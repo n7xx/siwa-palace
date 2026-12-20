@@ -176,23 +176,24 @@ describe("exact conflict causes", () => {
     expect(info.message).toContain("some_new_conflict");
   });
 
-  it("names Google reauth and discount-window causes exactly", () => {
-    const google = saveErrorInfo({ code: "google_account_not_linked", status: 409 }, "ar");
-    expect(google.message).not.toContain("بيكسر قاعدة");
-    expect(google.message).toContain("Google");
-    expect(google.message).toContain("مش محتاج كلمة مرور محلية");
-    expect(google.message).not.toContain("اكتب كلمة مرورك الحالية");
-    expect(saveErrorInfo({ code: "admin_reauth_required", status: 403 }, "ar").message).toContain(
-      "Google",
-    );
-    expect(
-      saveErrorInfo({ code: "admin_reauth_required", status: 403 }, "ar").message,
-    ).not.toContain("اكتب كلمة مرورك الحالية");
+  it("names password reauth and discount-window causes exactly", () => {
+    // Retired provider confirmation codes now point at the Siwa password.
+    for (const code of [
+      "google_account_not_linked",
+      "google_reauth_required",
+      "passkey_stepup_failed",
+      "sudo_expired",
+      "admin_reauth_required",
+    ]) {
+      const info = saveErrorInfo({ code, status: 403 }, "ar");
+      expect(info.message, code).toContain("كلمة سر Siwa");
+      expect(info.message, code).not.toContain("بيكسر قاعدة");
+    }
     expect(saveErrorInfo({ code: "password_not_set", status: 409 }, "ar").message).toContain(
-      "معندوش كلمة مرور محلية",
+      "ما عندوش كلمة سر Siwa",
     );
-    expect(saveErrorInfo({ code: "passkey_stepup_failed", status: 403 }, "ar").message).toContain(
-      "Passkey",
+    expect(saveErrorInfo({ code: "session_not_fresh", status: 403 }, "ar").message).toContain(
+      "خمس دقايق",
     );
     const discount = saveErrorInfo(
       {

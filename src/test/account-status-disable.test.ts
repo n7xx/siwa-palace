@@ -104,9 +104,10 @@ describe("disable account and account status (#61/#62)", () => {
     expect(page).toContain("apiEnableUser(");
     expect(page).toContain('"disableAccount"');
     expect(page).toContain('"enableAccount"');
-    // Google reauth round trip restores a pending disable/enable.
-    expect(page).toContain('kind: "disable"');
-    expect(page).toContain('kind: "enable"');
+    // Disable/enable confirm with the admin Siwa password grant,
+    // bound to the exact action and target, with no provider trip.
+    expect(page).toContain('pendingStatusChange.disabled ? "disable_user" : "enable_user"');
+    expect(page).not.toContain("startGoogleReauth");
   });
 
   it("Arabic copy names the action تعطيل الحساب and the four statuses", () => {

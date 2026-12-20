@@ -29,13 +29,14 @@ describe("Instinct new #1: delete user confirmation", () => {
     );
   });
 
-  it("binds the Google grant to the exact delete operation in the dashboard", () => {
+  it("binds the password grant to the exact delete operation in the dashboard", () => {
     const users = readFileSync("src/routes/_authenticated/admin.users.tsx", "utf8");
     // The grant binds the exact delete operation: delete_admin_user
-    // for an admin target, delete_user otherwise, always that subject.
-    expect(users).toContain("boundGoogleGrant(deleteAction, pendingDelete.userId)");
+    // for an admin target, delete_user otherwise, always that subject,
+    // minted from the admin own Siwa password and spent at once.
+    expect(users).not.toContain("boundGoogleGrant");
     expect(users).toContain('pendingDelete.targetIsAdmin ? "delete_admin_user" : "delete_user"');
-    expect(users).toContain("action.targetIsAdmin");
+    expect(users).toContain("subjectId: pendingDelete.userId");
     expect(users).toContain("matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)");
     expect(users).toContain("deleteConfirmationIdentifiers(");
     // The old email-only comparison is gone.

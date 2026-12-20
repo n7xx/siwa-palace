@@ -158,7 +158,7 @@ describe("accessible names for form fields", () => {
     expect(security).toContain('document.getElementById("security-error")?.focus()');
     // Every catch routes through fail(); only fail() itself sets the
     // error text directly.
-    expect(security.match(/fail\(caught\);/g)).toHaveLength(4);
+    expect(security.match(/fail\(caught\);/g)).toHaveLength(5);
     expect(security.match(/setError\(errorText\(caught\)\);/g)).toHaveLength(1);
   });
 

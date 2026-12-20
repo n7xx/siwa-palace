@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  apiConfirmEmailChange,
-  apiRequestEmailChange,
-  apiStartGoogleReauth,
-} from "@/lib/api/contracts";
+import { apiConfirmEmailChange, apiRequestEmailChange } from "@/lib/api/contracts";
 import { isAllowedApiRoute } from "@/lib/api/proxy.server";
 
 /**
@@ -70,21 +66,6 @@ describe("email change contracts", () => {
     });
   });
 
-  it("starts Google reauth with a sensitive purpose for staff self-service", async () => {
-    mockFetch((url, init) => {
-      expect(url).toContain("/reauth/google/start");
-      expect(JSON.parse(String(init.body))).toEqual({
-        purpose: "sensitive",
-        action: "change_email",
-        subjectId: "user-9",
-      });
-      return Response.json({ challenge: "challenge-1" });
-    });
-    await expect(
-      apiStartGoogleReauth({ action: "change_email", subjectId: "user-9" }, "sensitive"),
-    ).resolves.toBe("challenge-1");
-  });
-
   it("allowlists only the exact email-change routes through the proxy", () => {
     expect(isAllowedApiRoute("POST", "/api/admin/users/user-9/email-change")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/email-change/confirm")).toBe(true);
@@ -92,5 +73,8 @@ describe("email change contracts", () => {
     expect(isAllowedApiRoute("POST", "/api/admin/users/user-9/email-change/extra")).toBe(false);
     // Better Auth's own change-email stays unreachable.
     expect(isAllowedApiRoute("POST", "/api/auth/change-email")).toBe(false);
+    // Provider confirmation is retired: only the password grant confirms.
+    expect(isAllowedApiRoute("POST", "/api/reauth/google/start")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/google/complete")).toBe(false);
   });
 });

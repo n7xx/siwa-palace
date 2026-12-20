@@ -93,6 +93,36 @@ export async function apiChangePassword(
   });
 }
 
+export interface ApiSetPasswordResult {
+  ok: true;
+  /** Other sessions revoked when the first password was set. */
+  revokedOtherSessions: number;
+}
+
+/**
+ * Set the signed-in admin/staff account's own Siwa password for the
+ * first time (backend 0044). One internal password per person: the
+ * same password signs in by email and confirms every sensitive
+ * action. The backend requires a verified email and a session fresh
+ * within five minutes (403 session_not_fresh), refuses an account
+ * that already has a password (409 password_already_set), and
+ * applies the 12 to 128 team password policy.
+ */
+export async function apiSetPassword(
+  password: string,
+  confirmPassword: string,
+): Promise<ApiSetPasswordResult> {
+  const value = await apiJson<unknown>("/me/set-password", {
+    json: { password, confirmPassword },
+  });
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+  return {
+    ok: true,
+    revokedOtherSessions:
+      typeof value["revokedOtherSessions"] === "number" ? value["revokedOtherSessions"] : 0,
+  };
+}
+
 export async function apiSignUpEmail(
   name: string,
   email: string,
@@ -300,7 +330,7 @@ export type ReauthAction =
   | "delete_admin_user"
   | "permanent_delete_user"
   | "restore_user"
-  | "open_sudo"
+  | "revoke_sessions"
   | "revoke_role"
   | "create_user"
   | "reset_password"
@@ -310,7 +340,7 @@ export type ReauthAction =
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; omitted only for create_user and open_sudo. */
+  /** Target user id; omitted only for create_user. */
   subjectId?: string;
 }
 
@@ -325,7 +355,7 @@ const REAUTH_ACTIONS: readonly string[] = [
   "delete_admin_user",
   "permanent_delete_user",
   "restore_user",
-  "open_sudo",
+  "revoke_sessions",
   "revoke_role",
   "create_user",
   "reset_password",
@@ -374,137 +404,6 @@ export async function apiReauth(
     },
   });
   return parseBoundGrant(value).grant;
-}
-
-/**
- * Start Google reauth for one exact admin operation. The challenge, and
- * the grant it mints on completion, are bound to that action and subject
- * on the server, so the confirmation cannot be spent anywhere else.
- */
-export async function apiStartGoogleReauth(
-  binding: ReauthBinding,
-  purpose: "admin" | "sensitive" = "admin",
-): Promise<string> {
-  const value = await apiJson<unknown>("/reauth/google/start", {
-    json: {
-      purpose,
-      action: binding.action,
-      ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
-    },
-  });
-  if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
-    throw invalidResponse();
-  }
-  return value["challenge"];
-}
-
-export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundReauthGrant> {
-  const value = await apiJson<unknown>("/reauth/google/complete", {
-    json: { challenge },
-  });
-  return parseBoundGrant(value);
-}
-
-// ---------- Admin passkey step-up (backend 0043) ----------
-
-/** Own passkey as listed by the backend; never carries key material. */
-export interface ApiPasskey {
-  id: string;
-  name: string | null;
-  deviceType: string;
-  backedUp: boolean;
-  transports: string[];
-  createdAt: string | null;
-}
-
-function parsePasskey(value: unknown): ApiPasskey {
-  if (!isRecord(value) || typeof value["id"] !== "string" || !value["id"]) {
-    throw invalidResponse();
-  }
-  return {
-    id: value["id"],
-    name: typeof value["name"] === "string" ? value["name"] : null,
-    deviceType: typeof value["deviceType"] === "string" ? value["deviceType"] : "",
-    backedUp: value["backedUp"] === true,
-    transports: Array.isArray(value["transports"])
-      ? value["transports"].filter((t): t is string => typeof t === "string")
-      : [],
-    createdAt: typeof value["createdAt"] === "string" ? value["createdAt"] : null,
-  };
-}
-
-export async function apiListPasskeys(): Promise<ApiPasskey[]> {
-  const value = await apiJson<unknown>("/me/passkeys", { method: "GET" });
-  if (!isRecord(value) || !Array.isArray(value["passkeys"])) throw invalidResponse();
-  return value["passkeys"].map(parsePasskey);
-}
-
-/**
- * Register a passkey for the signed-in admin. The backend requires a
- * fresh session for enrollment; the browser ceremony runs through
- * @simplewebauthn/browser, loaded on demand so public pages never
- * carry it. Throws ApiError session_not_fresh when the session is too
- * old, and a DOMException when the user cancels the ceremony.
- */
-export async function apiRegisterPasskey(name?: string): Promise<ApiPasskey> {
-  const started = await apiJson<unknown>("/me/passkeys/register/options", { json: {} });
-  if (!isRecord(started) || !isRecord(started["options"])) throw invalidResponse();
-  const { startRegistration } = await import("@simplewebauthn/browser");
-  const response = await startRegistration({
-    optionsJSON: started["options"] as never,
-  });
-  const value = await apiJson<unknown>("/me/passkeys/register/verify", {
-    json: { response, ...(name?.trim() ? { name: name.trim() } : {}) },
-  });
-  if (!isRecord(value)) throw invalidResponse();
-  return parsePasskey(value["passkey"]);
-}
-
-export async function apiDeletePasskey(id: string): Promise<void> {
-  await apiJson<unknown>(`/me/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
-
-/**
- * What a passkey step-up proves: one bound admin operation under the
- * single purpose "admin", identical to a password/Google confirmation
- * (opening Sudo Mode is action "open_sudo", deleting another admin is
- * "delete_admin_user" bound to that admin). The grant it returns is
- * the same single-use bound reauth grant, spent unchanged.
- */
-export interface PasskeyStepUpRequest {
-  binding: ReauthBinding;
-}
-
-export async function apiPasskeyStepUp(request: PasskeyStepUpRequest): Promise<BoundReauthGrant> {
-  const started = await apiJson<unknown>("/reauth/passkey/start", {
-    json: {
-      purpose: "admin",
-      action: request.binding.action,
-      ...(request.binding.subjectId ? { subjectId: request.binding.subjectId } : {}),
-    },
-  });
-  if (
-    !isRecord(started) ||
-    typeof started["challengeId"] !== "string" ||
-    !started["challengeId"] ||
-    !isRecord(started["options"])
-  ) {
-    throw invalidResponse();
-  }
-  const { startAuthentication } = await import("@simplewebauthn/browser");
-  const response = await startAuthentication({
-    optionsJSON: started["options"] as never,
-  });
-  const value = await apiJson<unknown>("/reauth/passkey/complete", {
-    json: { challengeId: started["challengeId"], response },
-  });
-  const grant = parseBoundGrant(value);
-  const expectedAction = request.binding.action;
-  const expectedSubject = request.binding.subjectId ?? null;
-  if (grant.action !== expectedAction || grant.subjectId !== expectedSubject) {
-    throw invalidResponse();
-  }
-  return grant;
 }
 
 export async function apiRevokeAllSessions(grant: string): Promise<void> {
@@ -1082,18 +981,37 @@ function parseInvitationCreated(value: unknown): ApiInvitationCreated {
   };
 }
 
+/**
+ * Invite by email. Inviting an admin spends a fresh create_user
+ * password grant (backend 0044); staff/viewer invitations need only
+ * the admin session, so the grant is optional here and required by
+ * the backend exactly when role is admin.
+ */
 export async function apiCreateInvitation(
   email: string,
   role: ApiRole,
+  grant?: string,
 ): Promise<ApiInvitationCreated> {
-  const value = await apiJson<unknown>("/admin/invitations", { json: { email, role } });
+  const value = await apiJson<unknown>("/admin/invitations", {
+    json: { email, role },
+    ...(grant ? { headers: { "x-reauth-grant": grant } } : {}),
+  });
   return parseInvitationCreated(value);
 }
 
-export async function apiResendInvitation(id: string): Promise<ApiInvitationCreated> {
+/**
+ * Resend one pending invitation. Re-issuing an admin invitation
+ * spends a fresh create_user password grant; other roles need only
+ * the admin session.
+ */
+export async function apiResendInvitation(
+  id: string,
+  grant?: string,
+): Promise<ApiInvitationCreated> {
   const value = await apiJson<unknown>(`/admin/invitations/${encodeURIComponent(id)}/resend`, {
     method: "POST",
     json: {},
+    ...(grant ? { headers: { "x-reauth-grant": grant } } : {}),
   });
   return parseInvitationCreated(value);
 }
@@ -1105,6 +1023,8 @@ export interface ApiPendingInvitationsResent {
   resent: number;
   sent: number;
   manual: number;
+  /** Admin invitations the bulk resend skipped; resend those one by one. */
+  skippedAdmin: number;
   remaining: number;
   results: ApiInvitationCreated[];
 }
@@ -1124,6 +1044,7 @@ export async function apiResendPendingInvitations(): Promise<ApiPendingInvitatio
     resent: num("resent"),
     sent: num("sent"),
     manual: num("manual"),
+    skippedAdmin: num("skippedAdmin"),
     remaining: num("remaining"),
     results: value["results"].map((row) => parseInvitationCreated(row)),
   };
@@ -1789,9 +1710,9 @@ export interface ApiEmailChangeRequest {
 /**
  * Request a verified email change for a team account (Instinct #68).
  * Admin: any team account, grant bound change_email+subject minted
- * with purpose "admin". Staff: own account only, purpose "sensitive"
- * (password via apiReauth or Google via apiStartGoogleReauth with
- * purpose "sensitive"). The account email does not change until the
+ * with purpose "admin". Staff: own account only, purpose "sensitive".
+ * Both mint with the account's own Siwa password via apiReauth. The
+ * account email does not change until the
  * new mailbox confirms; username-only accounts are refused with
  * username_account_no_email.
  */

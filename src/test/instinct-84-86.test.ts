@@ -75,7 +75,10 @@ describe("Instinct #86 duplicate email message appears once and clears", () => {
   });
 
   it("does not duplicate a field refusal into a toast or form alert", () => {
-    expect(usersPage).not.toContain("create: info.message");
+    // Only a reauth refusal lands on the create form alert, focused on
+    // the Siwa password field; identifier refusals stay on their field.
+    expect(usersPage).toContain("create: info.message");
+    expect(usersPage).toContain('document.getElementById("create-reauth-password")?.focus()');
     expect(usersPage).toContain("saveErrorInfo(error, lang");
     // Editing either identifier clears its stale duplicate message.
     expect(usersPage).toContain('clearFieldErrors(prev, ["inviteEmail"])');
