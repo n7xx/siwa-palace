@@ -18,13 +18,13 @@ import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export const inputCls =
-  "w-full min-h-11 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+  "min-h-12 w-full rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15";
 export const btnPrimary =
-  "min-h-10 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
 export const btnOutline =
-  "min-h-10 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-secondary";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background/70 px-4 py-2 text-sm font-bold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/20 disabled:translate-y-0 disabled:opacity-50";
 export const btnDanger =
-  "min-h-10 rounded-md border border-destructive/50 px-3 py-1.5 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-destructive/50 bg-destructive/5 px-4 py-2 text-sm font-bold text-destructive shadow-sm transition hover:-translate-y-0.5 hover:bg-destructive hover:text-destructive-foreground focus-visible:ring-4 focus-visible:ring-destructive/20 disabled:translate-y-0 disabled:opacity-50";
 
 export function Modal({
   title,

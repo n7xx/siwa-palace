@@ -20,14 +20,14 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="grid gap-4 sm:flex sm:items-end sm:justify-between">
+    <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:flex sm:items-end sm:justify-between sm:p-7">
       <div className="min-w-0">
         {eyebrow && (
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">
             {eyebrow}
           </p>
         )}
-        <h1 className="truncate">{title}</h1>
+        <h1 className="truncate text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
         {description && (
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>
         )}
@@ -66,11 +66,13 @@ export function StatCard({
     <div className="admin-card group relative overflow-hidden p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
+        <span
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl shadow-sm ${tones[tone]}`}
+        >
           <I size={17} />
         </span>
       </div>
-      <p className="mt-2 min-w-0 text-[1.75rem] font-semibold leading-tight tracking-tight tabular-nums">
+      <p className="mt-2 min-w-0 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums">
         <bdi className="block truncate">{value}</bdi>
       </p>
       {progress !== undefined && (
@@ -105,8 +107,8 @@ export function Panel({
   return (
     <div className={`admin-card min-w-0 max-w-full ${className}`}>
       {(title || action) && (
-        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-semibold">
+        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 bg-gradient-to-r from-copper/10 via-transparent to-secondary/40 px-5 py-3">
+          <h2 className="flex min-w-0 items-center gap-2 truncate text-base font-extrabold">
             {I && <I size={16} className="shrink-0 text-muted-foreground" />}
             {title}
           </h2>
@@ -131,10 +133,10 @@ export function EmptyState({
 }) {
   return (
     <div className="grid place-items-center px-6 py-14 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-secondary text-muted-foreground">
+      <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
         <I size={22} />
       </span>
-      <p className="mt-4 text-sm font-medium">{title}</p>
+      <p className="mt-4 text-base font-extrabold">{title}</p>
       {hint && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -181,7 +183,7 @@ export function Initials({ name }: { name: string }) {
       .join("") || "?";
   return (
     <span
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-sm font-extrabold text-primary-foreground shadow-md"
       aria-hidden
     >
       {letters}

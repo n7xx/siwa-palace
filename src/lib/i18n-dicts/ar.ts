@@ -124,6 +124,8 @@ export const dict: Record<string, string> = {
   "admin.content": "المحتوى",
   "admin.gallery": "المعرض",
   "admin.settings": "الإعدادات",
+  "admin.unsavedChanges": "تعديلات لسه ما اتحفظتش",
+  "admin.taxAndTimes": "الضريبة ومواعيد الدخول والخروج",
   "admin.integrations": "التكاملات",
   "admin.backToSite": "العودة إلى الموقع",
   "admin.metric.totalRooms": "الغرف المعدّة",

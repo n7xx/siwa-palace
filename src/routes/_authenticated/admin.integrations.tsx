@@ -116,9 +116,11 @@ function AdminIntegrations() {
     },
   ];
   return (
-    <div className="max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{t("admin.integrations")}</h1>
+    <div className="mx-auto w-full max-w-5xl space-y-5 pb-4">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          {t("admin.integrations")}
+        </h1>
         <AdminExportButtons
           section="integrations"
           title={t("admin.integrations")}
@@ -136,13 +138,16 @@ function AdminIntegrations() {
           ]}
         />
       </div>
-      <ul className="mt-6 divide-y divide-border rounded-md border border-border bg-card">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {live.map((i) => (
-          <li key={i.name} className="p-5">
+          <li
+            key={i.name}
+            className="rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] transition hover:-translate-y-0.5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold">{i.name}</h2>
               <span
-                className={`rounded-full px-3 py-1 text-xs font-medium ${i.ok ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-sm ${i.ok ? "border-emerald-600 bg-emerald-100 text-emerald-900" : "border-border bg-muted text-muted-foreground"}`}
               >
                 {i.status}
               </span>
@@ -154,10 +159,13 @@ function AdminIntegrations() {
       <p className="mt-8 text-sm text-muted-foreground">{t("admin.integration.note")}</p>
       <div className="mt-4 space-y-4">
         {SPECS.map((s) => (
-          <div key={s.provider} className="rounded-md border border-border bg-card p-5">
+          <div
+            key={s.provider}
+            className="rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-semibold">{ui(s.provider)}</h2>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+              <span className="rounded-full border border-border bg-muted px-3 py-1.5 text-xs font-extrabold text-muted-foreground shadow-sm">
                 {t("admin.integration.notConnected")}
               </span>
             </div>
