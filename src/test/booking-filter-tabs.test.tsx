@@ -38,6 +38,7 @@ describe("booking filter tabs", () => {
     const active = screen.getByRole("button", { name: "All: 25" });
     expect(active.getAttribute("aria-pressed")).toBe("true");
     expect(active.className).toContain("bg-foreground");
+    expect(active.className).toContain("hover:bg-foreground/90");
     expect(active.className).toContain("text-background");
     expect(active.className).toContain("text-[13.5px]");
     expect(active.className).toContain("font-bold");
@@ -51,7 +52,7 @@ describe("booking filter tabs", () => {
     expect(attention.className).toContain("text-foreground/80");
     expect(attention.className).not.toContain("text-muted-foreground");
     expect(attention.className).toContain("font-semibold");
-    expect(attention.className).not.toContain("ring-1");
+    expect(attention.className).not.toContain(" ring-1 ");
     expect(attention.className).not.toContain("shadow-sm");
     expect(attention.querySelector("span:first-child")?.className).toContain("bg-amber-400");
     expect(attention.querySelector("span:last-child")?.className).toContain("bg-amber-400/25");
@@ -68,7 +69,12 @@ describe("booking filter tabs", () => {
 
     const inactive = screen.getByRole("button", { name: "Confirmed: 11" });
     expect(inactive.className).toContain("text-foreground/80");
-    expect(inactive.className).toContain("hover:bg-muted");
+    expect(inactive.className).toContain("hover:bg-foreground/10");
+    expect(inactive.className).toContain("hover:ring-1");
+    expect(inactive.className).toContain("hover:ring-inset");
+    expect(inactive.className).toContain("hover:ring-foreground/10");
+    expect(inactive.className).toContain("focus-visible:bg-foreground/10");
+    expect(inactive.className).toContain("focus-visible:text-foreground");
     expect(inactive.className).toContain("hover:text-foreground");
     expect(inactive.querySelector("span:last-child")?.className).toContain("bg-foreground/10");
     expect(inactive.querySelector("span:last-child")?.className).toContain("text-foreground");
