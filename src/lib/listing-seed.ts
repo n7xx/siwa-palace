@@ -1,5 +1,6 @@
 import type { BookingData } from "./booking/types";
 import type { StoreData } from "./types";
+import { canonicalRoomCategories } from "./room-categories";
 
 export const LISTING_SEED_TABLES = [
   "room_categories",
@@ -68,7 +69,7 @@ export function buildListingSeedRows(booking: BookingData, editorial: StoreData)
     categories.find((c) => c.slug === slug)?.id ??
     null;
   return {
-    room_categories: booking.categories.map((c, i) => ({
+    room_categories: canonicalRoomCategories(booking.categories).map((c, i) => ({
       id: c.id,
       name: c.name,
       description: c.description,
@@ -76,7 +77,8 @@ export function buildListingSeedRows(booking: BookingData, editorial: StoreData)
       beds: c.beds,
       amenities: c.amenities,
       photos: c.photos,
-      active: true,
+      active: c.active,
+      archived: false,
       sort_order: i,
     })),
     site_content: editorial.content.map((c, i) => ({

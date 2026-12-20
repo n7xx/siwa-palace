@@ -42,9 +42,9 @@ describe("Instinct new #1: delete user confirmation", () => {
 
 describe("Instinct new #2: guest booking journey", () => {
   it("missing active/sample flags never hide public rooms", () => {
-    expect(isPublicBookableCategory({ name: name("Double room") })).toBe(true);
-    expect(isPublicBookableCategory({ name: name("Double room"), active: false })).toBe(false);
-    expect(isPublicBookableCategory({ name: name("Double room"), sample: true })).toBe(false);
+    expect(isPublicBookableCategory({ name: name("Double") })).toBe(true);
+    expect(isPublicBookableCategory({ name: name("Double"), active: false })).toBe(false);
+    expect(isPublicBookableCategory({ name: name("Double"), sample: true })).toBe(false);
     expect(isPublicBookablePlan({ name: name("Flexible") })).toBe(true);
     expect(isPublicBookablePlan({ name: name("Flexible"), active: false })).toBe(false);
     expect(isPublicBookablePlan({ name: name("Flexible"), archived: true })).toBe(false);
@@ -55,7 +55,7 @@ describe("Instinct new #2: guest booking journey", () => {
     // Public projection shape: no active/sample flags on category or plan.
     const category = {
       id: "cat-double",
-      name: name("Double room"),
+      name: name("Double"),
       description: name(""),
       maxOccupancy: 2,
       beds: "",

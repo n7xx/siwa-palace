@@ -27,8 +27,21 @@ export function isTestMarkedName(name: Record<string, string> | null | undefined
 }
 
 export function isPublicBookableCategory(
-  category: Pick<RoomCategory, "name"> & { active?: boolean; sample?: boolean; isTest?: boolean },
+  category: Pick<RoomCategory, "name"> & {
+    active?: boolean;
+    sample?: boolean;
+    isTest?: boolean;
+    archived?: boolean;
+    maxOccupancy?: number;
+  },
 ): boolean {
+  const kind = category.name.en.trim().toLowerCase();
+  const canonicalOccupancy =
+    kind === "single" ? 1 : kind === "double" ? 2 : kind === "triple" ? 3 : null;
+  if (canonicalOccupancy === null) return false;
+  if (category.maxOccupancy !== undefined && category.maxOccupancy !== canonicalOccupancy) {
+    return false;
+  }
   // The public projection only carries active categories and omits the
   // active/sample flags, so a missing flag means "already filtered by
   // the server", never "hide this room". Only an explicit false/true
@@ -37,6 +50,7 @@ export function isPublicBookableCategory(
     category.active !== false &&
     category.sample !== true &&
     category.isTest !== true &&
+    category.archived !== true &&
     !isTestMarkedName(category.name)
   );
 }

@@ -205,6 +205,11 @@ export const siteData = {
     "Anfragewünsche, keine bestätigten Zimmer. Fragen Sie nach Fotos, Betten, Größe, Ausstattung und Preisen.",
   "room.confirm": "Details mit der Lodge klären",
   "room.layout": "Betten und Zimmergröße",
+  "room.individualRooms": "Einzelne Zimmer",
+  "room.beds": "Betten",
+  "room.size": "Größe",
+  "room.floor": "Etage",
+  "room.view": "Aussicht",
   "gal.awaiting": "Unterkunftsfotos stehen noch aus. Die Sammlung zeigt die Oase, nicht das Hotel.",
   "contact.formTitle": "Beginnen wir ein Gespräch",
   "contact.formNote":
@@ -1157,6 +1162,21 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Diese Kategorie kann noch nicht gelöscht werden, weil diese physischen Zimmer noch zu ihr gehören:",
   goToPhysicalRooms: "Zu den physischen Zimmern",
+  archivedCategoriesHidden:
+    "Nur Single, Double und Triple werden angezeigt. Ältere Kategorien sind archiviert und ausgeblendet, nicht gelöscht.",
+  roomPhotos: "Zimmerfotos",
+  roomPhotosHint:
+    "Laden Sie die eigenen Fotos dieses Zimmers hoch. Sie erscheinen auf der Website zuerst für seine Kategorie.",
+  roomPhotoUrls: "Foto-URLs des Zimmers (eine pro Zeile)",
+  removePhoto: "Foto entfernen",
+  roomDescription: "Zimmerbeschreibung",
+  roomAmenities: "Zimmerausstattung (durch Kommas getrennt)",
+  roomBeds: "Betten",
+  roomSizeSqm: "Größe (m²)",
+  roomFloor: "Etage",
+  roomView: "Aussicht",
+  roomInternalNotes: "Interne Notizen (nicht auf der Website sichtbar)",
+  physicalRoomDetails: "Fotos und Details",
   categoryPhotos: "Foto-URLs der Kategorie (eine pro Zeile)",
   deleteRoom: "Zimmer löschen",
   deleteCategory: "Zimmertyp löschen",

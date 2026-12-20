@@ -204,6 +204,11 @@ export const siteData = {
     "Пожелания для запроса, не подтверждённые номера. Уточните фото, кровати, площадь, удобства и цены.",
   "room.confirm": "Уточните детали в лодже",
   "room.layout": "Кровати и площадь",
+  "room.individualRooms": "Отдельные номера",
+  "room.beds": "Кровати",
+  "room.size": "Размер",
+  "room.floor": "Этаж",
+  "room.view": "Вид",
   "gal.awaiting": "Фото отеля ожидаются от владельца. Коллекция иллюстрирует оазис, не отель.",
   "contact.formTitle": "Давайте начнём разговор",
   "contact.formNote":
@@ -1137,6 +1142,21 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Эту категорию пока нельзя удалить, потому что к ней всё ещё относятся эти физические номера:",
   goToPhysicalRooms: "Перейти к физическим номерам",
+  archivedCategoriesHidden:
+    "Показаны только Single, Double и Triple. Старые категории архивированы и скрыты, а не удалены.",
+  roomPhotos: "Фотографии номера",
+  roomPhotosHint:
+    "Загрузите собственные фотографии этого номера. Они появятся первыми на сайте для его категории.",
+  roomPhotoUrls: "URL фотографий номера (по одному в строке)",
+  removePhoto: "Удалить фото",
+  roomDescription: "Описание номера",
+  roomAmenities: "Удобства номера (через запятую)",
+  roomBeds: "Кровати",
+  roomSizeSqm: "Размер (м²)",
+  roomFloor: "Этаж",
+  roomView: "Вид",
+  roomInternalNotes: "Внутренние заметки (не показываются на сайте)",
+  physicalRoomDetails: "Фотографии и детали",
   categoryPhotos: "URL фотографий категории (по одному в строке)",
   deleteRoom: "Удалить номер",
   deleteCategory: "Удалить тип номера",

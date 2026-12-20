@@ -41,6 +41,7 @@ import { validateRatePriceInput, validateSeasonalDates } from "@/lib/rate-price-
 import { ratePlanWithUndoneState, resolveRatePlanForUndo } from "@/lib/rate-plan-undo";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { ratesSheets } from "@/lib/admin-export-sheets";
+import { canonicalRoomCategories } from "@/lib/room-categories";
 
 export const Route = createFileRoute("/_authenticated/admin/rates")({
   head: () => ({
@@ -71,6 +72,7 @@ function RatesPage() {
   const bc = useBc();
   const { lang } = useI18n();
   const { data, update, refresh } = useBooking();
+  const categories = canonicalRoomCategories(data.categories);
   const [edit, setEdit] = useState<RatePlan | null>(null);
   const [s, setS, settingsDirty, markClean] = useSyncedForm(data.settings);
   const busyRef = useRef(false);
@@ -261,12 +263,13 @@ function RatesPage() {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matchesQuery = (...values: string[]) =>
     !normalizedQuery || values.some((v) => v.toLocaleLowerCase().includes(normalizedQuery));
-  const visibleCategories = data.categories.filter(
+  const visibleCategories = categories.filter(
     (c) => (showTest || !c.isTest) && matchesQuery(pickAdminName(c.name, lang)),
   );
   const visiblePlans = data.ratePlans.filter((plan) => {
     const category = data.categories.find((c) => c.id === plan.categoryId);
     return (
+      categories.some((c) => c.id === plan.categoryId) &&
       (showArchived || !plan.archived) &&
       (showTest || (!plan.isTest && !category?.isTest)) &&
       matchesQuery(planName(plan), category ? pickAdminName(category.name, lang) : "")
@@ -924,7 +927,7 @@ function PlanModal({
             aria-describedby={errors["categoryId"] ? "plan-category-error" : undefined}
             onChange={(e) => setP({ ...p, categoryId: e.target.value })}
           >
-            {data.categories.map((c) => (
+            {canonicalRoomCategories(data.categories).map((c) => (
               <option key={c.id} value={c.id}>
                 {pickAdminName(c.name, lang)}
               </option>

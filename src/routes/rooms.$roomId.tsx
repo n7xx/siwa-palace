@@ -16,6 +16,7 @@ import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
 import { DiscountBadge } from "@/components/DiscountBadge";
 import { headlineNightlyRateMinor } from "@/lib/booking/engine";
 import type { RoomCategory } from "@/lib/booking/types";
+import type { PhysicalRoomDetails } from "@/lib/types";
 import { roomPreferenceCategory, roomReferencePhotos } from "@/lib/room-reference-media";
 import { formatMoney } from "@/lib/currency";
 import {
@@ -61,6 +62,73 @@ export const Route = createFileRoute("/rooms/$roomId")({
   }),
   component: RoomDetail,
 });
+
+function PhysicalRoomsSection({ rooms }: { rooms: PhysicalRoomDetails[] }) {
+  const ui = useInterfaceCopy();
+  const c = useCopy();
+  const { lang } = useI18n();
+  if (rooms.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="individual-rooms-title"
+      className="mt-14 border-t border-border pt-10"
+    >
+      <h2 id="individual-rooms-title" className="font-display text-3xl">
+        {c("room.individualRooms")}
+      </h2>
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        {rooms.map((physical) => {
+          const photos = physical.images.filter((photo) => photo.url && !photo.isPlaceholder);
+          const facts = [
+            physical.beds ? `${c("room.beds")}: ${physical.beds}` : "",
+            physical.sizeSqm ? `${c("room.size")}: ${physical.sizeSqm} m²` : "",
+            physical.floorLabel ? `${c("room.floor")}: ${physical.floorLabel}` : "",
+            physical.viewLabel ? `${c("room.view")}: ${physical.viewLabel}` : "",
+          ].filter(Boolean);
+          return (
+            <article
+              key={physical.id}
+              className="overflow-hidden rounded-2xl border border-border bg-card"
+            >
+              {photos.length > 0 && <RoomPhotoGallery photos={photos} />}
+              <div className="space-y-4 p-5">
+                <h3 className="font-display text-2xl">{physical.label}</h3>
+                {pick(physical.description, lang) && (
+                  <p className="leading-relaxed text-muted-foreground">
+                    {pick(physical.description, lang)}
+                  </p>
+                )}
+                {facts.length > 0 && (
+                  <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                    {facts.map((fact) => (
+                      <li key={fact} className="border-b border-border pb-2">
+                        {fact}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {physical.amenities.length > 0 && (
+                  <div>
+                    <h4 className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                      {c("stay.amenities")}
+                    </h4>
+                    <ul className="mt-2 flex flex-wrap gap-2 text-sm">
+                      {physical.amenities.map((amenity) => (
+                        <li key={amenity} className="rounded-full bg-secondary px-3 py-1.5">
+                          {ui(amenity)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function RoomDetail() {
   const ui = useInterfaceCopy();
@@ -149,6 +217,7 @@ function RoomDetail() {
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{l("ratesNote")}</p>
             </div>
           </div>
+          <PhysicalRoomsSection rooms={room.physicalRooms ?? []} />
         </div>
       </PageShell>
     );
@@ -276,6 +345,7 @@ function RoomDetail() {
             </Button>
           </div>
         </div>
+        <PhysicalRoomsSection rooms={room.physicalRooms ?? []} />
       </div>
     </PageShell>
   );

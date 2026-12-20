@@ -34,9 +34,9 @@ describe("admin content field limits match the server caps", () => {
   it("inventory beds, room label, and block reason stop at their caps", () => {
     const text = source("src/routes/_authenticated/admin.inventory.tsx");
     expect(count(text, /value=\{c\.beds\}/g)).toBe(1);
-    expect(count(text, /maxLength=\{200\}/g)).toBe(1);
+    expect(count(text, /maxLength=\{200\}/g)).toBe(2);
     expect(count(text, /value=\{r\.label\}/g)).toBe(1);
-    expect(count(text, /maxLength=\{120\}/g)).toBe(1);
+    expect(count(text, /maxLength=\{120\}/g)).toBe(2);
     expect(count(text, /value=\{b\.reason\}/g)).toBe(1);
     // Block reason plus the category description (Instinct #49 cap).
     expect(count(text, /maxLength=\{300\}/g)).toBe(2);

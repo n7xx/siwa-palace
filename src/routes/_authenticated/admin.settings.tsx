@@ -20,6 +20,7 @@ import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { TriangleAlert } from "lucide-react";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { canonicalRoomCategories } from "@/lib/room-categories";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({
@@ -245,7 +246,7 @@ function AdminSettings() {
           <p>{dc("depositSingleSourceHint")}</p>
           {bookingData.categories.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium text-foreground">
-              {bookingData.categories.map((category) => (
+              {canonicalRoomCategories(bookingData.categories).map((category) => (
                 <li key={category.id}>
                   {pickAdminName(category.name, lang) || dc("unnamedRoom")}:{" "}
                   <bdi className="tabular-nums">

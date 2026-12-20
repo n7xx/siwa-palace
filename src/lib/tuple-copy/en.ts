@@ -196,6 +196,11 @@ export const siteData = {
   "room.preferenceNote": "Choose a room type and check availability for your dates.",
   "room.confirm": "Details to confirm with the lodge",
   "room.layout": "Bed layout & room size",
+  "room.individualRooms": "Individual rooms",
+  "room.beds": "Beds",
+  "room.size": "Size",
+  "room.floor": "Floor",
+  "room.view": "View",
   "gal.awaiting": "Illustrative views of Siwa Oasis, not the hotel.",
   "contact.formTitle": "Let’s start a conversation",
   "contact.formNote":

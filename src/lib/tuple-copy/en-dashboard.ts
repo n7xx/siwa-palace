@@ -700,6 +700,21 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "This category cannot be deleted yet because these physical rooms still belong to it:",
   goToPhysicalRooms: "Go to physical rooms",
+  archivedCategoriesHidden:
+    "Only Single, Double and Triple are shown. Older categories are archived and hidden, not deleted.",
+  roomPhotos: "Room photos",
+  roomPhotosHint:
+    "Upload this room's own photos. They appear first on the website for its category.",
+  roomPhotoUrls: "Room photo URLs (one per line)",
+  removePhoto: "Remove photo",
+  roomDescription: "Room description",
+  roomAmenities: "Room amenities (comma separated)",
+  roomBeds: "Beds",
+  roomSizeSqm: "Size (m²)",
+  roomFloor: "Floor",
+  roomView: "View",
+  roomInternalNotes: "Internal notes (not shown on the website)",
+  physicalRoomDetails: "Photos & details",
   categoryPhotos: "Category photo URLs (one per line)",
   deleteRoom: "Delete room",
   deleteCategory: "Delete room type",

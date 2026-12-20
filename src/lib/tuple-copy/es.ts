@@ -204,6 +204,11 @@ export const siteData = {
     "Preferencias de consulta, no habitaciones confirmadas. Consulta fotos, camas, tamaño, servicios y tarifas.",
   "room.confirm": "Detalles por confirmar",
   "room.layout": "Camas y tamaño",
+  "room.individualRooms": "Habitaciones individuales",
+  "room.beds": "Camas",
+  "room.size": "Tamaño",
+  "room.floor": "Planta",
+  "room.view": "Vista",
   "gal.awaiting": "Fotos del alojamiento pendientes. La colección ilustra el oasis, no el hotel.",
   "contact.formTitle": "Empecemos una conversación",
   "contact.formNote":
@@ -1143,6 +1148,21 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Esta categoría aún no se puede eliminar porque estas habitaciones físicas todavía pertenecen a ella:",
   goToPhysicalRooms: "Ir a las habitaciones físicas",
+  archivedCategoriesHidden:
+    "Solo se muestran Single, Double y Triple. Las categorías antiguas están archivadas y ocultas, no eliminadas.",
+  roomPhotos: "Fotos de la habitación",
+  roomPhotosHint:
+    "Sube las fotos propias de esta habitación. Aparecerán primero en el sitio para su categoría.",
+  roomPhotoUrls: "URL de fotos de la habitación (una por línea)",
+  removePhoto: "Eliminar foto",
+  roomDescription: "Descripción de la habitación",
+  roomAmenities: "Servicios de la habitación (separados por comas)",
+  roomBeds: "Camas",
+  roomSizeSqm: "Tamaño (m²)",
+  roomFloor: "Planta",
+  roomView: "Vista",
+  roomInternalNotes: "Notas internas (no se muestran en el sitio)",
+  physicalRoomDetails: "Fotos y detalles",
   categoryPhotos: "URL de fotos de la categoría (una por línea)",
   deleteRoom: "Eliminar habitación",
   deleteCategory: "Eliminar tipo de habitación",

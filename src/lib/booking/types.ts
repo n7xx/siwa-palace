@@ -18,6 +18,10 @@ export interface RoomCategory {
   discountStartDate?: ISODate | null | undefined;
   discountEndDate?: ISODate | null | undefined;
   active: boolean;
+  /** Historical non-Single/Double/Triple row, retained but hidden. */
+  archived?: boolean;
+  /** Public physical-room details nested by /public/rooms. */
+  publicRooms?: PhysicalRoom[];
   /** Test data (is_test): dashboard-visible, never shown or sold publicly. */
   isTest?: boolean;
   sample?: boolean;
@@ -29,6 +33,13 @@ export interface PhysicalRoom {
   id: string;
   categoryId: string;
   label: string;
+  description?: L7;
+  amenities?: string[];
+  photos?: string[];
+  beds?: string;
+  sizeSqm?: number | null;
+  floorLabel?: string;
+  viewLabel?: string;
   active: boolean;
   /** Operational status; only active, in-service rooms can be sold. */
   status?: RoomStatus;
@@ -53,6 +64,8 @@ export interface RatePlan {
   active: boolean;
   /** Soft-archived: hidden from booking and the working list, restorable, never deleted. */
   archived?: boolean;
+  /** Public physical-room details nested by /public/rooms. */
+  publicRooms?: PhysicalRoom[];
   /** Test data (is_test): dashboard-visible, never shown or sold publicly. */
   isTest?: boolean;
   sample?: boolean;

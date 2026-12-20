@@ -227,7 +227,7 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
 
   r = await req("POST", "/api/admin/room-categories", {
     cookie: adminCookie,
-    body: { name: { en: "Suite", ar: "جناح" }, maxOccupancy: 3, amenities: ["wifi"] },
+    body: { name: { en: "Triple", ar: "جناح" }, maxOccupancy: 3, amenities: ["wifi"] },
   });
   assert.equal(r.status, 201, r.body);
   categoryId = r.json.item.id;
@@ -242,7 +242,7 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   // Duplicate category names blame the exact language field.
   r = await req("POST", "/api/admin/room-categories", {
     cookie: adminCookie,
-    body: { name: { en: "Other", ar: "جناح" } },
+    body: { name: { en: "Single", ar: "جناح" }, maxOccupancy: 1 },
   });
   assert.equal(r.status, 409, r.body);
   assert.equal(r.json.error, "duplicate_category_name");
@@ -522,7 +522,7 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   // Physical room delete works; category delete works once its rooms are gone.
   r = await req("POST", "/api/admin/room-categories", {
     cookie: adminCookie,
-    body: { name: { en: "Delete me" }, maxOccupancy: 1 },
+    body: { name: { en: "Single" }, maxOccupancy: 1 },
   });
   assert.equal(r.status, 201, r.body);
   const deleteCategoryId = r.json.item.id;
