@@ -18,6 +18,12 @@ import {
   confirmWithBalanceAllowed,
   enqueueReservationEmails,
 } from "../booking.js";
+import {
+  USER_TRASH_RETENTION_DAYS,
+  authorizeUserManagement,
+  closeSudoSessions,
+  confirmSudoUse,
+} from "../sudo.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
 import { fieldDetail, isUuid } from "../validation.js";
@@ -396,10 +402,16 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
         `invite:${parsed.data.email}:${parsed.data.role}`,
       ]);
-      const intended = await client.query<{ id: string }>(
-        `SELECT id FROM "user" WHERE lower(trim(email)) = lower(trim($1)) ORDER BY created_at ASC LIMIT 1`,
+      const intended = await client.query<{ id: string; deleted_at: Date | null }>(
+        `SELECT id, deleted_at FROM "user" WHERE lower(trim(email)) = lower(trim($1)) ORDER BY created_at ASC LIMIT 1`,
         [parsed.data.email],
       );
+      if (intended.rows[0]?.deleted_at) {
+        // Email reuse is blocked while the account sits in trash; the
+        // identifier frees only on restore (same account) or purge.
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_in_trash", fieldDetail("email", "identifier_in_trash"));
+      }
       await client.query(
         `UPDATE invitations SET status = 'superseded', updated_at = now()
           WHERE email = $1 AND role = $2 AND status IN ('pending', 'suspended')`,
@@ -545,20 +557,29 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!identity) return;
     const parsed = roleRevokeSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_role_revoke");
-    const grant = String(req.headers["x-reauth-grant"] ?? "");
-    if (
-      !(await consumeReauthGrant(
-        ctx.pool,
-        identity.userId,
-        grant,
-        "admin",
-        PRIVILEGED_REAUTH_TTL_SECONDS,
-        undefined,
-        { action: "revoke_role", subjectId: parsed.data.userId },
-      ))
-    ) {
-      return deny(reply, 403, "admin_reauth_required");
-    }
+    const preTarget = await ctx.pool.query<{ deleted_at: Date | null; roles: string[] }>(
+      `SELECT u.deleted_at,
+              COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+         FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
+        WHERE u.id = $1 GROUP BY u.id`,
+      [parsed.data.userId],
+    );
+    if (!preTarget.rowCount) return deny(reply, 404, "user_not_found");
+    if (preTarget.rows[0]!.deleted_at) return deny(reply, 409, "user_in_trash");
+    // Sudo covers role revocation only on non-admin targets; touching
+    // an admin account always needs a fresh bound grant.
+    const authorization = await authorizeUserManagement(
+      ctx.pool,
+      identity,
+      String(req.headers["x-reauth-grant"] ?? ""),
+      {
+        sudoEligible: !preTarget.rows[0]!.roles.includes("admin"),
+        reauthAction: "revoke_role",
+        subjectId: parsed.data.userId,
+      },
+    );
+    if (!authorization) return deny(reply, 403, "admin_reauth_required");
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
@@ -567,7 +588,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       // and not disabled by a concurrent action (#61).
       const actor = await client.query(
         `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
-          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          WHERE r.user_id = $1 AND r.role = 'admin'
+            AND u.disabled_at IS NULL AND u.deleted_at IS NULL
           FOR UPDATE OF r, u`,
         [identity.userId],
       );
@@ -575,12 +597,42 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("ROLLBACK");
         return deny(reply, 403, "admin_required");
       }
+      await client.query(`SELECT id FROM "user" WHERE id = $1 FOR UPDATE`, [parsed.data.userId]);
+      const targetState = await client.query<{ deleted_at: Date | null; roles: string[] }>(
+        `SELECT u.deleted_at,
+                COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                  FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+           FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
+          WHERE u.id = $1 GROUP BY u.id`,
+        [parsed.data.userId],
+      );
+      if (!targetState.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "user_not_found");
+      }
+      if (targetState.rows[0]!.deleted_at) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_in_trash");
+      }
+      if (authorization.via === "sudo" && targetState.rows[0]!.roles.includes("admin")) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      if (
+        !(await confirmSudoUse(client, identity, authorization, {
+          operation: "revoke_role",
+          subjectId: parsed.data.userId,
+        }))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
       if (parsed.data.role === "admin") {
         // A disabled admin cannot sign in (#61), so only enabled admins
         // count toward keeping one usable admin account.
         const admins = await client.query<{ user_id: string }>(
           `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
-            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL AND u.deleted_at IS NULL
             FOR UPDATE OF r, u`,
         );
         if (
@@ -607,6 +659,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       }
       let suspended = 0;
       if (parsed.data.role === "admin") {
+        // Losing the admin role closes any sudo the target held.
+        await closeSudoSessions(client, {
+          userId: parsed.data.userId,
+          reason: "role_revoked",
+          actorId: identity.userId,
+        });
         const result = await client.query(
           `UPDATE invitations SET status = 'suspended', updated_at = now()
             WHERE invited_by = $1 AND role = 'admin' AND status = 'pending' RETURNING id`,
@@ -617,6 +675,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       await audit(client, identity.userId, "role.revoked", parsed.data.userId, {
         role: parsed.data.role,
         suspendedAdminInvitations: suspended,
+        authorization: authorization.via,
       });
       await client.query("COMMIT");
       return { ok: true, suspendedAdminInvitations: suspended };
@@ -648,6 +707,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
+      await closeSudoSessions(client, {
+        userId: id,
+        reason: "session_revocation",
+        actorId: identity.userId,
+      });
       const deleted = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
       await audit(client, identity.userId, "admin.revoke_user_sessions", id, {
         revoked: deleted.rowCount,
@@ -662,8 +726,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     }
   });
 
-  // Disable / re-enable a user account (#61). Admin-only and reauth-gated
-  // exactly like role revocation and deletion. Disabling preserves the
+  // Disable / re-enable a user account (#61). Admin-only; non-admin
+  // targets may ride Sudo Mode, admin targets always need a fresh bound
+  // grant. Disabling preserves the
   // account, roles, profile and reservation history; it only blocks new
   // sessions (auth.ts session-create hook), deletes every live session
   // and unused reauth grant in the same transaction, and is re-checked
@@ -678,20 +743,27 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!identity) return;
     const { id } = req.params as { id: string };
     if (disabled && id === identity.userId) return deny(reply, 409, "cannot_disable_self");
-    const grant = String(req.headers["x-reauth-grant"] ?? "");
-    if (
-      !(await consumeReauthGrant(
-        ctx.pool,
-        identity.userId,
-        grant,
-        "admin",
-        PRIVILEGED_REAUTH_TTL_SECONDS,
-        undefined,
-        { action: disabled ? "disable_user" : "enable_user", subjectId: id },
-      ))
-    ) {
-      return deny(reply, 403, "admin_reauth_required");
-    }
+    const preTarget = await ctx.pool.query<{ deleted_at: Date | null; roles: string[] }>(
+      `SELECT u.deleted_at,
+              COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+         FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
+        WHERE u.id = $1 GROUP BY u.id`,
+      [id],
+    );
+    if (!preTarget.rowCount) return deny(reply, 404, "user_not_found");
+    if (preTarget.rows[0]!.deleted_at) return deny(reply, 409, "user_in_trash");
+    const authorization = await authorizeUserManagement(
+      ctx.pool,
+      identity,
+      String(req.headers["x-reauth-grant"] ?? ""),
+      {
+        sudoEligible: !preTarget.rows[0]!.roles.includes("admin"),
+        reauthAction: disabled ? "disable_user" : "enable_user",
+        subjectId: id,
+      },
+    );
+    if (!authorization) return deny(reply, 403, "admin_reauth_required");
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
@@ -702,7 +774,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       // not disabled by a concurrent action after the guard ran.
       const actor = await client.query(
         `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
-          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          WHERE r.user_id = $1 AND r.role = 'admin'
+            AND u.disabled_at IS NULL AND u.deleted_at IS NULL
           FOR UPDATE OF r, u`,
         [identity.userId],
       );
@@ -715,11 +788,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         email: string;
         email_verified: boolean;
         disabled_at: Date | null;
+        deleted_at: Date | null;
         username: string | null;
         credential_kind: string | null;
         must_change_password: boolean;
       }>(
-        `SELECT u.id, u.email, u.email_verified, u.disabled_at,
+        `SELECT u.id, u.email, u.email_verified, u.disabled_at, u.deleted_at,
                 tc.username, tc.credential_kind,
                 COALESCE(tc.must_change_password, false) AS must_change_password
            FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
@@ -731,15 +805,32 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 404, "user_not_found");
       }
       const row = target.rows[0]!;
+      if (row.deleted_at) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_in_trash");
+      }
       const roles = await client.query<{ role: string }>(
         "SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role FOR UPDATE",
         [id],
       );
       const roleList = roles.rows.map((r) => r.role);
+      if (authorization.via === "sudo" && roleList.includes("admin")) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      if (
+        !(await confirmSudoUse(client, identity, authorization, {
+          operation: disabled ? "disable_user" : "enable_user",
+          subjectId: id,
+        }))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
       if (disabled && roleList.includes("admin") && !row.disabled_at) {
         const enabledAdmins = await client.query<{ user_id: string }>(
           `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
-            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL AND u.deleted_at IS NULL
             FOR UPDATE OF r, u`,
         );
         if (enabledAdmins.rows.length <= 1) {
@@ -761,6 +852,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
             WHERE id = $1`,
           [id, identity.userId],
         );
+        await closeSudoSessions(client, {
+          userId: id,
+          reason: "account_disabled",
+          actorId: identity.userId,
+        });
         const sessions = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
         revokedSessions = sessions.rowCount ?? 0;
         await client.query(`DELETE FROM reauth_grants WHERE user_id = $1 AND used_at IS NULL`, [
@@ -798,6 +894,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           changed,
           ...(disabled ? { revokedSessions } : {}),
           accountStatus,
+          authorization: authorization.via,
         },
       );
       await client.query("COMMIT");
@@ -817,27 +914,40 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
     setAccountDisabled(req, reply, false),
   );
 
-  // Permanently delete a user account. Admin-only and reauth-gated like role
-  // revocation. Sessions/accounts/roles/profile cascade; reservations keep
-  // their guest snapshot with guest_user_id set to NULL by FK.
+  // Everyday delete = soft delete into the 30-day trash (0042). The
+  // account is disabled immediately, sessions and unused reauth proofs
+  // are revoked, ordinary lists hide it, and login stays blocked.
+  // Non-admin targets may ride Sudo Mode or a fresh delete_user grant;
+  // trashing another admin ALWAYS needs a fresh delete_admin_user grant
+  // bound to that admin, even inside sudo. Hard deletion lives only on
+  // DELETE /api/admin/users/:id/permanent (routes/sudo-trash.ts).
   app.delete("/api/admin/users/:id", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
     const { id } = req.params as { id: string };
     if (id === identity.userId) return deny(reply, 409, "cannot_delete_self");
-    const grant = String(req.headers["x-reauth-grant"] ?? "");
-    if (
-      !(await consumeReauthGrant(
-        ctx.pool,
-        identity.userId,
-        grant,
-        "admin",
-        PRIVILEGED_REAUTH_TTL_SECONDS,
-        undefined,
-        { action: "delete_user", subjectId: id },
-      ))
-    )
-      return deny(reply, 403, "admin_reauth_required");
+    const preTarget = await ctx.pool.query<{ deleted_at: Date | null; roles: string[] }>(
+      `SELECT u.deleted_at,
+              COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+         FROM "user" u LEFT JOIN user_roles r ON r.user_id = u.id
+        WHERE u.id = $1 GROUP BY u.id`,
+      [id],
+    );
+    if (!preTarget.rowCount) return deny(reply, 404, "user_not_found");
+    if (preTarget.rows[0]!.deleted_at) return deny(reply, 409, "user_already_in_trash");
+    const targetIsAdmin = preTarget.rows[0]!.roles.includes("admin");
+    const authorization = await authorizeUserManagement(
+      ctx.pool,
+      identity,
+      String(req.headers["x-reauth-grant"] ?? ""),
+      {
+        sudoEligible: !targetIsAdmin,
+        reauthAction: targetIsAdmin ? "delete_admin_user" : "delete_user",
+        subjectId: id,
+      },
+    );
+    if (!authorization) return deny(reply, 403, "admin_reauth_required");
     const client = await ctx.pool.connect();
     try {
       await client.query("BEGIN");
@@ -846,7 +956,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       await client.query(`SELECT pg_advisory_xact_lock(6002)`);
       const actor = await client.query(
         `SELECT 1 FROM user_roles r JOIN "user" u ON u.id = r.user_id
-          WHERE r.user_id = $1 AND r.role = 'admin' AND u.disabled_at IS NULL
+          WHERE r.user_id = $1 AND r.role = 'admin'
+            AND u.disabled_at IS NULL AND u.deleted_at IS NULL
           FOR UPDATE OF r, u`,
         [identity.userId],
       );
@@ -854,8 +965,18 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("ROLLBACK");
         return deny(reply, 403, "admin_required");
       }
-      const target = await client.query(
-        `SELECT u.id, u.email, u.name, u.disabled_at, tc.username, tc.credential_kind
+      const target = await client.query<{
+        id: string;
+        email: string;
+        name: string;
+        disabled_at: Date | null;
+        disabled_by: string | null;
+        deleted_at: Date | null;
+        username: string | null;
+        credential_kind: string | null;
+      }>(
+        `SELECT u.id, u.email, u.name, u.disabled_at, u.disabled_by, u.deleted_at,
+                tc.username, tc.credential_kind
            FROM "user" u LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1 FOR UPDATE OF u`,
         [id],
@@ -864,42 +985,112 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("ROLLBACK");
         return deny(reply, 404, "user_not_found");
       }
-      const roles = await client.query(
+      const row = target.rows[0]!;
+      if (row.deleted_at) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_already_in_trash");
+      }
+      const roles = await client.query<{ role: string }>(
         "SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role FOR UPDATE",
         [id],
       );
-      const roleList = roles.rows.map((r) => r.role as string);
-      if (roleList.includes("admin") && !target.rows[0].disabled_at) {
-        // Only enabled admins count (#61): deleting the last enabled
-        // admin while another admin sits disabled would lock everyone
-        // out. Deleting a disabled admin is fine while the actor stays.
+      const roleList = roles.rows.map((r) => r.role);
+      if (authorization.via === "sudo" && roleList.includes("admin")) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      if (roleList.includes("admin") && !row.disabled_at) {
+        // Only usable admins count: trashing the last enabled admin
+        // while another admin sits disabled/trashed would lock the
+        // dashboard. Trashing a disabled admin is fine while the
+        // actor remains a usable admin.
         const admins = await client.query(
           `SELECT r.user_id FROM user_roles r JOIN "user" u ON u.id = r.user_id
-            WHERE r.role = 'admin' AND u.disabled_at IS NULL
+            WHERE r.role = 'admin' AND u.disabled_at IS NULL AND u.deleted_at IS NULL
             FOR UPDATE OF r, u`,
         );
         if ((admins.rowCount ?? 0) <= 1) {
-          await client.query("ROLLBACK");
+          await audit(client, identity.userId, "admin.delete_user_rejected_last_admin", id, {
+            roles: roleList,
+          });
+          await client.query("COMMIT");
           return deny(reply, 409, "last_admin");
         }
       }
-      const email = target.rows[0].email as string;
-      await client.query("DELETE FROM verification WHERE identifier = $1", [email]);
-      await client.query("DELETE FROM invitations WHERE lower(email) = lower($1) AND status = $2", [
-        email,
-        "pending",
-      ]);
-      await client.query('DELETE FROM "user" WHERE id = $1', [id]);
+      if (
+        !(await confirmSudoUse(client, identity, authorization, {
+          operation: "delete_user",
+          subjectId: id,
+        }))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      const trashed = await client.query<{ deleted_at: Date; purge_after: Date }>(
+        `UPDATE "user"
+            SET pre_trash_disabled_at = disabled_at,
+                pre_trash_disabled_by = disabled_by,
+                disabled_at = COALESCE(disabled_at, now()),
+                disabled_by = CASE WHEN disabled_at IS NULL THEN $2 ELSE disabled_by END,
+                deleted_at = now(),
+                deleted_by = $2,
+                purge_after = now() + ($3 || ' days')::interval,
+                updated_at = now()
+          WHERE id = $1 AND deleted_at IS NULL
+          RETURNING deleted_at, purge_after`,
+        [id, identity.userId, String(USER_TRASH_RETENTION_DAYS)],
+      );
+      if (!trashed.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_already_in_trash");
+      }
+      await closeSudoSessions(client, {
+        userId: id,
+        reason: "account_trashed",
+        actorId: identity.userId,
+      });
+      const sessions = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
+      await client.query(`DELETE FROM reauth_grants WHERE user_id = $1 AND used_at IS NULL`, [id]);
+      await client.query(
+        `DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`,
+        [id],
+      );
+      // Pending proofs for the trashed identity die with the trash
+      // move: verification links, invitations to its email and email
+      // changes must not resurrect or re-role it from the trash.
+      await client.query(`DELETE FROM verification WHERE identifier = $1`, [row.email]);
+      const invitations = await client.query(
+        `UPDATE invitations SET status = 'revoked', updated_at = now()
+          WHERE lower(email) = lower($1) AND status IN ('pending', 'suspended')
+          RETURNING id`,
+        [row.email],
+      );
+      await client.query(
+        `UPDATE email_change_requests SET status = 'superseded'
+          WHERE user_id = $1 AND status = 'pending'`,
+        [id],
+      );
       await audit(client, identity.userId, "admin.delete_user", id, {
         // Username accounts audit by username; the reserved .invalid
         // identifier is not a contact email and stays out of the log.
-        ...(target.rows[0].credential_kind === "username"
-          ? { username: target.rows[0].username }
-          : { email }),
+        ...(row.credential_kind === "username" ? { username: row.username } : { email: row.email }),
         roles: roleList,
+        trashed: true,
+        deletedAt: new Date(trashed.rows[0]!.deleted_at).toISOString(),
+        purgeAfter: new Date(trashed.rows[0]!.purge_after).toISOString(),
+        revokedSessions: sessions.rowCount ?? 0,
+        revokedInvitations: invitations.rowCount ?? 0,
+        authorization: authorization.via,
       });
       await client.query("COMMIT");
-      return { ok: true, deleted: id };
+      return {
+        ok: true,
+        id,
+        trashed: true,
+        deletedAt: trashed.rows[0]!.deleted_at,
+        purgeAfter: trashed.rows[0]!.purge_after,
+        revokedSessions: sessions.rowCount ?? 0,
+      };
     } catch (e) {
       await client.query("ROLLBACK").catch(() => {});
       throw e;

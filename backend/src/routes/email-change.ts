@@ -60,6 +60,7 @@ interface TargetRow {
   id: string;
   email: string;
   disabled_at: Date | null;
+  deleted_at: Date | null;
   credential_kind: "username" | "email" | null;
 }
 
@@ -110,7 +111,7 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
       // new address so case-insensitive uniqueness cannot race.
       await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 68))`, [newEmail]);
       const target = await client.query<TargetRow>(
-        `SELECT u.id, u.email, u.disabled_at, tc.credential_kind
+        `SELECT u.id, u.email, u.disabled_at, u.deleted_at, tc.credential_kind
            FROM "user" u
            LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1
@@ -132,6 +133,7 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
       if (row.credential_kind === "username") {
         return await rejectTx(409, "username_account_no_email");
       }
+      if (row.deleted_at) return await rejectTx(409, "user_in_trash");
       if (row.disabled_at) return await rejectTx(409, "account_disabled");
       if (row.email.trim().toLowerCase() === newEmail) {
         return await rejectTx(409, "email_unchanged");
@@ -290,7 +292,7 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
         return await rejectTx(410, "email_change_expired");
       }
       const target = await client.query<TargetRow>(
-        `SELECT u.id, u.email, u.disabled_at, tc.credential_kind
+        `SELECT u.id, u.email, u.disabled_at, u.deleted_at, tc.credential_kind
            FROM "user" u
            LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1 FOR UPDATE OF u`,
@@ -301,6 +303,7 @@ export function registerEmailChangeRoutes(app: FastifyInstance, ctx: RouteContex
       if (user.credential_kind === "username") {
         return await rejectTx(409, "username_account_no_email");
       }
+      if (user.deleted_at) return await rejectTx(409, "user_in_trash");
       if (user.disabled_at) return await rejectTx(409, "account_disabled");
       // The account moved since the request (another confirmed
       // change): this stale link must not silently overwrite it.

@@ -95,6 +95,11 @@ npm test   # config unit tests + integration tests on a disposable
 - Privileged/sensitive actions require a verified email; admin actions and
   provider linking additionally require a short-lived reauth grant.
 - Session/role revocation is immediate (no cookie cache, fresh role read).
+- Sudo Mode is a session-bound ten-minute `user-management` elevation
+  for non-admin targets only; admin-on-admin actions and permanent
+  deletion always need separate fresh bound reauth. User deletion is
+  a 30-day trash with restore and trash-only permanent delete
+  (`docs/user-management-security.md`).
 - Invitation/bootstrap/reauth tokens are stored only as SHA-256 hashes.
 - Public endpoints expose published/visible/active projections only.
 - Contact and public booking/hold creation fail closed until a captcha

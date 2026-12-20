@@ -230,6 +230,14 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
           input: false,
           returned: false,
         },
+        // Trash flag (0042), same treatment: server-only, never input
+        // or returned, read by the session-create hook below.
+        deletedAt: {
+          type: "date",
+          required: false,
+          input: false,
+          returned: false,
+        },
       },
       changeEmail: {
         enabled: true,
@@ -331,17 +339,20 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
             // (the same pattern Better Auth's admin ban hook uses).
             const internalAdapter = context?.context.internalAdapter;
             let disabledAt: unknown;
+            let deletedAt: unknown;
             if (internalAdapter) {
               const target = await internalAdapter.findUserById(session.userId);
               disabledAt = (target as { disabledAt?: unknown } | null)?.disabledAt;
+              deletedAt = (target as { deletedAt?: unknown } | null)?.deletedAt;
             } else {
-              const target = await pool.query<{ disabled_at: Date | null }>(
-                `SELECT disabled_at FROM "user" WHERE id = $1`,
-                [session.userId],
-              );
+              const target = await pool.query<{
+                disabled_at: Date | null;
+                deleted_at: Date | null;
+              }>(`SELECT disabled_at, deleted_at FROM "user" WHERE id = $1`, [session.userId]);
               disabledAt = target.rows[0]?.disabled_at;
+              deletedAt = target.rows[0]?.deleted_at;
             }
-            if (disabledAt) {
+            if (disabledAt || deletedAt) {
               throw APIError.from("FORBIDDEN", {
                 message: "This account has been disabled. Please contact the hotel.",
                 code: "ACCOUNT_DISABLED",

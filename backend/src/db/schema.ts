@@ -32,6 +32,13 @@ export const user = pgTable("user", {
   // adapter on the sign-in transaction's own connection.
   disabledAt: tsOpt("disabled_at"),
   disabledBy: text("disabled_by"),
+  // 30-day trash (0042). Mapped for the same session-hook reason as
+  // disabledAt: a trashed account must never mint a session.
+  deletedAt: tsOpt("deleted_at"),
+  deletedBy: text("deleted_by"),
+  purgeAfter: tsOpt("purge_after"),
+  preTrashDisabledAt: tsOpt("pre_trash_disabled_at"),
+  preTrashDisabledBy: text("pre_trash_disabled_by"),
 });
 
 export const session = pgTable("session", {
@@ -191,6 +198,25 @@ export const emailChangeRequests = pgTable("email_change_requests", {
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   confirmedAt: tsOpt("confirmed_at"),
+});
+
+// Session-bound Sudo Mode elevation (0042): one scope, ten minutes,
+// cascades away with its Better Auth session.
+export const sudoSessions = pgTable("sudo_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => session.id, { onDelete: "cascade" }),
+  scope: text("scope").notNull(),
+  authMethod: text("auth_method").notNull(),
+  openedAt: ts("opened_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  lastUsedAt: tsOpt("last_used_at"),
+  closedAt: tsOpt("closed_at"),
+  closedReason: text("closed_reason"),
 });
 
 export const auditEvents = pgTable("audit_events", {
@@ -556,6 +582,7 @@ export const schema = {
   reauthGrants,
   googleReauthChallenges,
   emailChangeRequests,
+  sudoSessions,
   auditEvents,
   roomCategories,
   physicalRooms,
