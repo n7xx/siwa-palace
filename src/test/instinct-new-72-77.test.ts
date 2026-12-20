@@ -160,7 +160,7 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     expect(calendar).toContain('from "@/components/ui/calendar"');
     expect(calendar).toContain("numberOfMonths={1}");
     expect(calendar).toContain(
-      "bg-card p-4 [--cell-size:2.25rem] min-[380px]:[--cell-size:2.5rem]",
+      "[--cell-size:2.65rem] min-[420px]:[--cell-size:3.1rem] sm:p-5 sm:[--cell-size:3.35rem]",
     );
     expect(calendar).toContain('caption_label: "text-base font-medium"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');

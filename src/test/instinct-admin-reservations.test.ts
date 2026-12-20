@@ -82,10 +82,11 @@ describe("Instinct admin reservations batch", () => {
   it("does not repeat source, paid and balance inside reservation detail", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     const detail = page.slice(page.indexOf("function ReservationDetail"));
-    // Summary strip keeps one copy of each.
-    expect(detail.match(/bc\("adm\.res\.paid"\)/g)).toHaveLength(1);
-    expect(detail.match(/dc\("balance"\)/g)).toHaveLength(1);
-    expect(detail.match(/o\("source"\)/g)).toHaveLength(1);
+    const fullDetail = detail.slice(detail.indexOf('bc("adm.res.detail")'));
+    // Summary strip keeps one copy of each; the separate manual modal is not shown with it.
+    expect(fullDetail.match(/bc\("adm\.res\.paid"\)/g)).toHaveLength(1);
+    expect(fullDetail.match(/dc\("balance"\)/g)).toHaveLength(1);
+    expect(fullDetail.match(/o\("source"\)/g)).toHaveLength(1);
     // Tab due/deadline live only in the copy-fields grid, not a summary strip too.
     expect(detail).not.toContain('o("tabDueNow")');
     expect(detail.match(/o\("tabAmountDue"\)/g)).toHaveLength(1);
@@ -125,7 +126,7 @@ describe("Instinct admin reservations batch", () => {
 
   it("uses custom errors only, without native duplicate validation", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(page.match(/noValidate/g)).toHaveLength(2);
+    expect(page.match(/noValidate/g)).toHaveLength(3);
     const deposits = read("src/routes/_authenticated/admin.deposits.tsx");
     expect(deposits).toContain("noValidate");
     const modal = read("src/components/admin/ManualBookingModal.tsx");

@@ -1100,6 +1100,13 @@ export const dashboardData = {
   calPartial: "Частично доступно",
   calBooked: "Забронировано",
   calClosed: "Закрыто",
+  calendarFreeOfTotal: "Свободно {free} из {total} номеров",
+  calendarCountHint:
+    "Число в каждом дне означает свободные номера / все номера. Например, 5/5 значит, что все 5 номеров свободны.",
+  calendarBookedRooms: "Забронировано: {count}",
+  calendarClosedRooms: "Закрыто: {count}",
+  calendarOutOfServiceRooms: "Не работает: {count}",
+  calendarSelectedDay: "Выбранный день",
   previousMonth: "Предыдущий месяц",
   nextMonth: "Следующий месяц",
   calendarRoom: "Номер",
@@ -1341,6 +1348,18 @@ export const opsData = {
   payCustom: "Своя сумма",
   amountReceived: "Полученная сумма (USD)",
   paymentMethod: "Способ оплаты",
+  paymentChoiceTitle: "Как этот гость будет платить?",
+  paymentChoiceHint:
+    "Это ручное бронирование. Выберите ссылку оплаты Tab или запишите другой ручной платёж.",
+  paymentChoiceTab: "Оплатить по ссылке Tab",
+  paymentChoiceTabHint:
+    "Откройте существующие детали Tab, чтобы подготовить, отправить и проверить ссылку.",
+  paymentChoiceManual: "Оплатить вручную другим способом",
+  paymentChoiceManualHint:
+    "Откройте простую форму для наличных, карты в отеле, перевода или другого способа.",
+  paymentChoiceDetails: "Посмотреть все детали бронирования",
+  manualPaymentTitle: "Ручной платёж",
+  manualPaymentHint: "Записывайте только деньги, уже полученные и проверенные вне Tab.",
   balanceAfter: "Остаток после сохранения",
   paidAfter: "Оплачено после сохранения",
   availabilityRooms: "Конкретные номера, свободные на все ночи",
