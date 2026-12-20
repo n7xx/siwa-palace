@@ -19,7 +19,7 @@ const decimalSurfaces: Record<string, number> = {
   // converter amount
   "src/components/admin/ExchangeRateConverter.tsx": 1,
   // record-payment amount plus Tab USD amount
-  "src/routes/_authenticated/admin.reservations.tsx": 2,
+  "src/routes/_authenticated/admin.reservations.tsx": 3,
   // guest max-price filter
   "src/routes/book.index.tsx": 1,
 };

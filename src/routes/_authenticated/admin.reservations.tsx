@@ -75,6 +75,7 @@ import {
   Download,
   Plus,
   Search,
+  Link2,
   TriangleAlert,
   Wallet,
   X,
@@ -132,6 +133,8 @@ function ReservationsPage() {
   const dc = useDashboardCopy();
   const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
+  const [paymentChoice, setPaymentChoice] = useState<string | null>(null);
+  const [detailPaymentMode, setDetailPaymentMode] = useState<"full" | "tab" | "manual">("full");
   const [creating, setCreating] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const statusBusyRef = useRef(false);
@@ -268,6 +271,24 @@ function ReservationsPage() {
   };
 
   const sel = detail ? data.reservations.find((r) => r.id === detail) : null;
+  const paymentChoiceReservation = paymentChoice
+    ? data.reservations.find((r) => r.id === paymentChoice)
+    : null;
+  const openReservation = (reservation: Reservation) => {
+    const isManual = reservation.source === "staff" || reservation.sourceChannel !== "website";
+    const balanceMinor = reservationFinance(data, reservation).balanceMinor;
+    const needsPaymentChoice =
+      canWrite &&
+      isManual &&
+      balanceMinor > 0 &&
+      ["pending", "awaiting_payment", "payment_failed", "confirmed"].includes(reservation.status);
+    if (needsPaymentChoice) {
+      setPaymentChoice(reservation.id);
+      return;
+    }
+    setDetailPaymentMode("full");
+    setDetail(reservation.id);
+  };
 
   const counts = useMemo(
     () =>
@@ -603,7 +624,7 @@ function ReservationsPage() {
                   key={r.id}
                   role="listitem"
                   className={`reservation-row group cursor-pointer rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md sm:p-5 ${r.status === "cancelled" ? "opacity-75" : ""}`}
-                  onClick={() => setDetail(r.id)}
+                  onClick={() => openReservation(r)}
                 >
                   <div className="grid gap-5 xl:grid-cols-[minmax(220px,1.25fr)_minmax(170px,0.9fr)_minmax(170px,0.9fr)_minmax(210px,1fr)_minmax(230px,1.1fr)] xl:items-start">
                     <section aria-label={bc("adm.res.guest")}>
@@ -612,7 +633,7 @@ function ReservationsPage() {
                         className="flex w-full min-w-0 items-start gap-3 rounded-xl p-1 text-start outline-none transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setDetail(r.id);
+                          openReservation(r);
                         }}
                       >
                         <Initials name={r.guest.name} />
@@ -841,12 +862,83 @@ function ReservationsPage() {
           }}
         />
       )}
-      {sel && <ReservationDetail res={sel} onClose={() => setDetail(null)} show={show} />}
+      {paymentChoiceReservation && (
+        <Modal
+          title={`${o("paymentChoiceTitle")} — ${paymentChoiceReservation.reference}`}
+          onClose={() => setPaymentChoice(null)}
+        >
+          <p className="text-sm leading-6 text-muted-foreground">{o("paymentChoiceHint")}</p>
+          <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+            <p className="font-semibold">
+              <bdi>{paymentChoiceReservation.guest.name}</bdi>
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              {bc("bk.review.balance")}:{" "}
+              <bdi className="font-bold tabular-nums text-foreground">
+                {price(reservationFinance(data, paymentChoiceReservation).balanceMinor)}
+              </bdi>
+            </p>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              className="rounded-2xl border-2 border-primary/50 bg-primary/5 p-4 text-start transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                setDetailPaymentMode("tab");
+                setDetail(paymentChoiceReservation.id);
+                setPaymentChoice(null);
+              }}
+            >
+              <Link2 aria-hidden className="text-primary" />
+              <span className="mt-3 block font-bold">{o("paymentChoiceTab")}</span>
+              <span className="mt-1 block text-sm leading-6 text-muted-foreground">
+                {o("paymentChoiceTabHint")}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="rounded-2xl border-2 border-border bg-card p-4 text-start transition hover:border-copper hover:bg-copper/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                setDetailPaymentMode("manual");
+                setDetail(paymentChoiceReservation.id);
+                setPaymentChoice(null);
+              }}
+            >
+              <Wallet aria-hidden className="text-copper" />
+              <span className="mt-3 block font-bold">{o("paymentChoiceManual")}</span>
+              <span className="mt-1 block text-sm leading-6 text-muted-foreground">
+                {o("paymentChoiceManualHint")}
+              </span>
+            </button>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            className={btnOutline + " mt-4 w-full"}
+            onClick={() => {
+              setDetailPaymentMode("full");
+              setDetail(paymentChoiceReservation.id);
+              setPaymentChoice(null);
+            }}
+          >
+            {o("paymentChoiceDetails")}
+          </Button>
+        </Modal>
+      )}
+      {sel && (
+        <ReservationDetail
+          res={sel}
+          paymentMode={detailPaymentMode}
+          onClose={() => setDetail(null)}
+          show={show}
+        />
+      )}
       {creating && (
         <ManualBookingModal
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             setCreating(false);
+            setDetailPaymentMode("full");
             setDetail(id);
             show(o("created"));
           }}
@@ -859,10 +951,12 @@ function ReservationsPage() {
 
 function ReservationDetail({
   res,
+  paymentMode = "full",
   onClose,
   show,
 }: {
   res: Reservation;
+  paymentMode?: "full" | "tab" | "manual";
   onClose: () => void;
   show: (m: string) => void;
 }) {
@@ -918,6 +1012,15 @@ function ReservationDetail({
     const timer = window.setTimeout(() => setTabLinkFeedback(null), 10_000);
     return () => window.clearTimeout(timer);
   }, [tabLinkFeedback]);
+  useEffect(() => {
+    if (paymentMode !== "tab") return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById("reservation-tab-payment")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [paymentMode, res.id]);
   const canReschedule = ["pending", "awaiting_payment", "confirmed"].includes(res.status);
   // Reschedule failures render below the controls, away from the
   // button that failed, so focus moves to the alert itself.
@@ -1280,6 +1383,113 @@ function ReservationDetail({
   const staffName = (id: string | null | undefined) =>
     team.find((t) => t.id === id)?.label ?? (id ? id.slice(0, 8) : dc("unassigned"));
 
+  if (paymentMode === "manual") {
+    return (
+      <Modal title={`${o("manualPaymentTitle")} — ${res.reference}`} onClose={onClose}>
+        <p className="text-sm leading-6 text-muted-foreground">{o("manualPaymentHint")}</p>
+        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-border bg-muted/30 p-4 text-sm">
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.guest")}</dt>
+            <dd className="mt-1 font-semibold">
+              <bdi>{res.guest.name}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">
+              {bc("bk.review.balance")}
+            </dt>
+            <dd className="mt-1 font-bold tabular-nums">
+              <bdi>{price(financial.balanceMinor)}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.dates")}</dt>
+            <dd className="mt-1 font-medium">
+              <bdi>{formatDate(res.checkIn, lang)}</bdi> →{" "}
+              <bdi>{formatDate(res.checkOut, lang)}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.paid")}</dt>
+            <dd className="mt-1 font-semibold tabular-nums">
+              <bdi>{price(financial.settledNet)}</bdi>
+            </dd>
+          </div>
+        </dl>
+        {role.isAdmin ? (
+          <form
+            noValidate
+            onSubmit={(e) => void recordPayment(e)}
+            className="mt-4 grid gap-3 rounded-2xl border border-border p-4 sm:grid-cols-3 sm:items-end"
+          >
+            <label className="text-sm font-medium">
+              {dc("amount")} (USD)
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                required
+                disabled={!payable}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder={(financial.balanceMinor / 100).toFixed(2)}
+                className={inputCls + " mt-1"}
+                aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                aria-describedby={
+                  fieldErrors["amountMinor"] ? "manual-payment-amount-error" : undefined
+                }
+              />
+              <FieldError id="manual-payment-amount-error" message={fieldErrors["amountMinor"]} />
+            </label>
+            <label className="text-sm font-medium">
+              {o("paymentMethod")}
+              <select
+                value={method}
+                disabled={!payable}
+                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                className={inputCls + " mt-1"}
+              >
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {dc(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              {dc("note")}
+              <input
+                value={note}
+                disabled={!payable}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+                className={inputCls + " mt-1"}
+              />
+            </label>
+            {!payable && (
+              <p role="alert" className="text-sm font-medium sm:col-span-3">
+                {dc("paymentNotPayable")}
+              </p>
+            )}
+            <Button
+              type="submit"
+              variant="ghost"
+              disabled={busy || !payable}
+              className={btnPrimary + " min-h-11 sm:col-span-3"}
+            >
+              {dc("recordPayment")}
+            </Button>
+          </form>
+        ) : (
+          <p className="mt-4 rounded-xl border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+            {dc("adminOnly")}
+          </p>
+        )}
+      </Modal>
+    );
+  }
+
   return (
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
       <section
@@ -1633,7 +1843,8 @@ function ReservationDetail({
 
       {role.canWrite && ["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
         <section
-          className="mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
+          id="reservation-tab-payment"
+          className="mt-4 scroll-mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
           aria-label={o("tabTitle")}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">

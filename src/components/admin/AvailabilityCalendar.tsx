@@ -18,6 +18,7 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 import { formatDate } from "@/lib/currency";
+import { formatNumber } from "@/lib/locales";
 
 const STATUS_DOT: Record<CalendarDayStatus, string> = {
   available: "bg-primary",
@@ -50,6 +51,7 @@ export function AvailabilityCalendar({
   const [categoryId, setCategoryId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [month, setMonth] = useState<Date>(() => parseISO(`${todayISO().slice(0, 7)}-01`));
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayISO());
 
   const selectedCategory =
     data.categories.find((c) => c.id === categoryId) ?? data.categories[0] ?? null;
@@ -87,6 +89,12 @@ export function AvailabilityCalendar({
             : dc("outOfService");
   const hasStatus = (status: CalendarDayStatus) => (date: Date) =>
     dayByDate.get(format(date, "yyyy-MM-dd"))?.status === status;
+  const selectedDay = dayByDate.get(selectedDate);
+  const selectedCategoryDay = mode === "category" ? categoryDayByDate.get(selectedDate) : undefined;
+  const freeOfTotal = (day: CategoryCalendarDay) =>
+    dc("calendarFreeOfTotal")
+      .replace("{free}", formatNumber(lang, day.freeRooms))
+      .replace("{total}", formatNumber(lang, day.totalRooms));
 
   if (data.categories.length === 0 && data.rooms.length === 0) return null;
 
@@ -151,6 +159,17 @@ export function AvailabilityCalendar({
         </p>
       </div>
 
+      {mode === "category" && (
+        <p className="mt-4 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-sm leading-6">
+          <bdi
+            dir="ltr"
+            className="me-2 inline-flex rounded-md bg-primary/15 px-2 py-0.5 font-bold tabular-nums text-primary"
+          >
+            5/5
+          </bdi>
+          {dc("calendarCountHint")}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
         {(["available", "partial", "booked", "closed", "out_of_service"] as const).map((status) => (
           <span key={status} className="flex items-center gap-1.5">
@@ -165,10 +184,16 @@ export function AvailabilityCalendar({
           mode="single"
           numberOfMonths={1}
           month={month}
-          onMonthChange={setMonth}
+          selected={parseISO(selectedDate)}
+          onSelect={(date) => date && setSelectedDate(format(date, "yyyy-MM-dd"))}
+          onMonthChange={(nextMonth) => {
+            setMonth(nextMonth);
+            const nextKey = format(nextMonth, "yyyy-MM");
+            if (!selectedDate.startsWith(nextKey)) setSelectedDate(`${nextKey}-01`);
+          }}
           locale={locale}
           dir={lang === "ar" ? "rtl" : "ltr"}
-          className="mx-auto w-fit max-w-full bg-card p-4 [--cell-size:2.25rem] min-[380px]:[--cell-size:2.5rem]"
+          className="mx-auto w-fit max-w-full rounded-2xl border border-border bg-card p-3 shadow-sm [--cell-size:2.65rem] min-[420px]:[--cell-size:3.1rem] sm:p-5 sm:[--cell-size:3.35rem]"
           classNames={{
             caption_label: "text-base font-medium",
             today: "rounded-md bg-secondary text-copper ring-1 ring-inset ring-copper/40",
@@ -182,11 +207,14 @@ export function AvailabilityCalendar({
             outOfService: hasStatus("out_of_service"),
           }}
           modifiersClassNames={{
-            available: "[&_button]:text-primary [&_button]:bg-primary/5",
-            partial: "[&_button]:text-copper [&_button]:bg-copper/15",
+            available:
+              "[&_button]:border [&_button]:border-primary/30 [&_button]:text-primary [&_button]:bg-primary/10",
+            partial:
+              "[&_button]:border [&_button]:border-copper/40 [&_button]:text-copper [&_button]:bg-copper/15",
             booked:
-              "[&_button]:!text-destructive [&_button]:!bg-destructive/15 [&_button]:disabled:opacity-100",
-            closed: "[&_button]:text-muted-foreground [&_button]:bg-muted",
+              "[&_button]:border [&_button]:border-destructive/35 [&_button]:!text-destructive [&_button]:!bg-destructive/15 [&_button]:disabled:opacity-100",
+            closed:
+              "[&_button]:border [&_button]:border-border [&_button]:text-muted-foreground [&_button]:bg-muted",
             outOfService:
               "[&_button]:text-muted-foreground [&_button]:line-through [&_button]:opacity-60",
           }}
@@ -197,7 +225,7 @@ export function AvailabilityCalendar({
               const categoryDay = mode === "category" ? categoryDayByDate.get(date) : undefined;
               const detail = day
                 ? categoryDay
-                  ? `${statusLabel(day.status)} · ${categoryDay.freeRooms}/${categoryDay.totalRooms}`
+                  ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
                   : statusLabel(day.status)
                 : "";
               const label = `${formatDate(date, lang)}${detail ? ` · ${detail}` : ""}`;
@@ -209,10 +237,16 @@ export function AvailabilityCalendar({
                   data-status={day?.status}
                   data-date={date}
                 >
-                  <span className="leading-none">{props.day.date.getDate()}</span>
+                  <span className="text-sm font-bold leading-none tabular-nums">
+                    {props.day.date.getDate()}
+                  </span>
                   {categoryDay && (
-                    <span className="text-[9px] leading-none text-muted-foreground">
-                      {categoryDay.freeRooms}/{categoryDay.totalRooms}
+                    <span
+                      dir="ltr"
+                      className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums shadow-sm"
+                    >
+                      {formatNumber(lang, categoryDay.freeRooms)}/
+                      {formatNumber(lang, categoryDay.totalRooms)}
                     </span>
                   )}
                 </CalendarDayButton>
@@ -221,6 +255,58 @@ export function AvailabilityCalendar({
           }}
         />
       </div>
+
+      {selectedDay && (
+        <section
+          aria-label={dc("calendarSelectedDay")}
+          className="mx-auto mt-4 grid max-w-2xl gap-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm sm:grid-cols-[1fr_auto] sm:items-center"
+        >
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {dc("calendarSelectedDay")}
+            </p>
+            <p className="mt-1 text-base font-bold">
+              <bdi>{formatDate(selectedDate, lang)}</bdi>
+              <span className="ms-2 font-semibold text-muted-foreground">
+                {statusLabel(selectedDay.status)}
+              </span>
+            </p>
+            {selectedCategoryDay && (
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                <span>
+                  {dc("calendarBookedRooms").replace(
+                    "{count}",
+                    formatNumber(lang, selectedCategoryDay.bookedRooms),
+                  )}
+                </span>
+                <span>
+                  {dc("calendarClosedRooms").replace(
+                    "{count}",
+                    formatNumber(lang, selectedCategoryDay.closedRooms),
+                  )}
+                </span>
+                {selectedCategoryDay.outOfServiceRooms > 0 && (
+                  <span>
+                    {dc("calendarOutOfServiceRooms").replace(
+                      "{count}",
+                      formatNumber(lang, selectedCategoryDay.outOfServiceRooms),
+                    )}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          {selectedCategoryDay && (
+            <p className="rounded-xl bg-primary/10 px-4 py-3 text-center font-bold text-primary">
+              <bdi dir="ltr" className="block text-xl tabular-nums">
+                {formatNumber(lang, selectedCategoryDay.freeRooms)}/
+                {formatNumber(lang, selectedCategoryDay.totalRooms)}
+              </bdi>
+              <span className="mt-1 block text-xs">{freeOfTotal(selectedCategoryDay)}</span>
+            </p>
+          )}
+        </section>
+      )}
 
       {canWrite && (
         <div className="mt-4 flex justify-end">
