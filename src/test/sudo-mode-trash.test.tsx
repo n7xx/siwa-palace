@@ -379,13 +379,18 @@ describe("sudo banner and trash rendering", () => {
     );
 
     expect(await screen.findByText(enDashboard.sudoClosedState)).toBeTruthy();
+    expect(await screen.findByText(enDashboard.sudoChooseMethod)).toBeTruthy();
     expect(
-      await screen.findByRole("button", { name: new RegExp(enDashboard.sudoOpen) }),
+      await screen.findByRole("button", { name: new RegExp(enDashboard.sudoOpenGoogle) }),
     ).toBeTruthy();
-    expect(screen.getByText(enDashboard.sudoPasskeyHint)).toBeTruthy();
+    expect(screen.getByText(enDashboard.sudoGoogleNoPasswordHint)).toBeTruthy();
+    expect(screen.queryByLabelText(enDashboard.passwordConfirm)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: new RegExp(enDashboard.sudoOpenPassword) }),
+    ).toBeNull();
     // The passkey button actually opens sudo; it is not a hint only.
     expect(
-      screen.getByRole("button", { name: new RegExp(enDashboard.passkeyConfirm) }),
+      screen.getByRole("button", { name: new RegExp(enDashboard.sudoOpenPasskey) }),
     ).toBeTruthy();
     expect(await screen.findByText("Guest One")).toBeTruthy();
     expect(screen.getByText(enDashboard.trashLockedHint)).toBeTruthy();
@@ -397,6 +402,42 @@ describe("sudo banner and trash rendering", () => {
     expect(restoreButton).toHaveProperty("disabled", false);
     fireEvent.click(restoreButton);
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  });
+
+  it("keeps local password optional and collapsed when Google is available", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          active: false,
+          expiresAt: null,
+          scope: "user-management",
+          methods: { google: true, password: true, passkey: true },
+        }),
+      ),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider>
+          <UserManagementSudoProvider enabled showReauthPassword={false} googleKind="sudo">
+            <SudoModeBanner />
+          </UserManagementSudoProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: new RegExp(enDashboard.sudoOpenGoogle) }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: new RegExp(enDashboard.sudoOpenPasskey) }),
+    ).toBeTruthy();
+    expect(screen.getByText(enDashboard.sudoPasswordOptionalHint)).toBeTruthy();
+    const details = container.querySelector("details");
+    expect(details).toBeTruthy();
+    expect(details?.hasAttribute("open")).toBe(false);
+    expect(details?.textContent).toContain(enDashboard.sudoOpenPassword);
   });
 });
 

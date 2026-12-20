@@ -782,6 +782,14 @@ export const dashboardData = {
   sudoScopeHint:
     "Abre la gestión de usuarios para crear, editar, desactivar, restaurar y eliminar cuentas. Permanece abierta poco tiempo y luego se cierra sola. Solo cubre la gestión de usuarios, nada más del panel.",
   sudoOpen: "Abrir gestión de usuarios",
+  sudoChooseMethod: "Elige un método de confirmación para abrir la gestión de usuarios.",
+  sudoOpenGoogle: "Abrir con Google",
+  sudoOpenPasskey: "Abrir con clave de acceso",
+  sudoOpenPassword: "Abrir con contraseña",
+  sudoGoogleNoPasswordHint:
+    "Esta cuenta de Google no tiene contraseña local, así que no necesitas ninguna contraseña. Confirma con Google o con tu clave de acceso.",
+  sudoPasswordOptionalHint:
+    "Google o la clave de acceso es suficiente. La contraseña local de abajo es solo otra opción.",
   sudoActive: "La gestión de usuarios está abierta",
   sudoClosedState: "La gestión de usuarios está cerrada",
   sudoExpiresIn: "Se cierra en",
@@ -961,6 +969,16 @@ export const dashboardData = {
     "escribe exactamente el nombre de usuario o la dirección de correo mostrados para este usuario antes de eliminar la cuenta.",
   saveErrorReauth:
     "la confirmación de contraseña falta o es incorrecta. Introduce tu contraseña actual y reinténtalo.",
+  saveErrorReauthGeneric:
+    "La confirmación falta o caducó. Confirma de nuevo con Google, tu clave de acceso o tu contraseña si aparece.",
+  saveErrorGoogleReauth:
+    "La confirmación de Google no se completó. Confirma la misma cuenta de Google e inténtalo de nuevo. No necesitas una contraseña local.",
+  saveErrorPasskeyReauth:
+    "La confirmación con clave de acceso no se completó. Inténtalo de nuevo o confirma con Google.",
+  saveErrorPasswordNotSet:
+    "Esta cuenta no tiene contraseña local. Confirma con Google o con tu clave de acceso.",
+  saveErrorSessionNotFresh:
+    "Tu inicio de sesión es demasiado antiguo para esta confirmación. Inicia sesión de nuevo y confirma con Google o con tu clave de acceso.",
   saveErrorLastAdmin:
     "esta es la última cuenta Admin, por lo que no puede quitarse ni eliminarse. Da Admin primero a otra cuenta.",
   saveErrorCannotDeleteSelf:

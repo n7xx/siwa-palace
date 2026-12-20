@@ -177,9 +177,23 @@ describe("exact conflict causes", () => {
   });
 
   it("names Google reauth and discount-window causes exactly", () => {
+    const google = saveErrorInfo({ code: "google_account_not_linked", status: 409 }, "ar");
+    expect(google.message).not.toContain("بيكسر قاعدة");
+    expect(google.message).toContain("Google");
+    expect(google.message).toContain("مش محتاج كلمة مرور محلية");
+    expect(google.message).not.toContain("اكتب كلمة مرورك الحالية");
+    expect(saveErrorInfo({ code: "admin_reauth_required", status: 403 }, "ar").message).toContain(
+      "Google",
+    );
     expect(
-      saveErrorInfo({ code: "google_account_not_linked", status: 409 }, "ar").message,
-    ).not.toContain("بيكسر قاعدة");
+      saveErrorInfo({ code: "admin_reauth_required", status: 403 }, "ar").message,
+    ).not.toContain("اكتب كلمة مرورك الحالية");
+    expect(saveErrorInfo({ code: "password_not_set", status: 409 }, "ar").message).toContain(
+      "معندوش كلمة مرور محلية",
+    );
+    expect(saveErrorInfo({ code: "passkey_stepup_failed", status: 403 }, "ar").message).toContain(
+      "Passkey",
+    );
     const discount = saveErrorInfo(
       {
         code: "invalid_discount_window",

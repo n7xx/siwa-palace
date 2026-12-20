@@ -698,65 +698,91 @@ export function SudoModeBanner() {
           </Button>
         </div>
       ) : (
-        <form
-          onSubmit={state.openWithPassword}
-          autoComplete="off"
-          className="mt-4 flex flex-wrap items-end gap-3"
-        >
-          {canPassword && (
-            <label className="users-field min-w-56 flex-1 sm:max-w-xs">
-              {dc("passwordConfirm")}
-              <input
-                id="sudo-mode-password"
-                type="password"
-                autoComplete="current-password"
-                maxLength={128}
-                value={state.sudoPassword}
-                aria-invalid={state.sudoPasswordError ? true : undefined}
-                aria-describedby={state.sudoPasswordError ? "sudo-mode-password-error" : undefined}
-                onChange={(event) => state.setSudoPassword(event.target.value)}
-                className={inputCls + " mt-1"}
-              />
-              <FieldError id="sudo-mode-password-error" message={state.sudoPasswordError} />
-            </label>
+        <div className="mt-4 space-y-3">
+          {(canGoogle || canPasskey || canPassword) && (
+            <p className="text-sm font-bold">{dc("sudoChooseMethod")}</p>
           )}
-          {canPassword && (
-            <Button type="submit" disabled={busy || !state.sudoPassword}>
-              <KeyRound /> {dc("sudoOpen")}
-            </Button>
+          {(canGoogle || canPasskey) && (
+            <div className="flex flex-wrap gap-3">
+              {canGoogle && (
+                <Button type="button" disabled={busy} onClick={state.openWithGoogle}>
+                  <ShieldCheck /> {dc("sudoOpenGoogle")}
+                </Button>
+              )}
+              {canPasskey && (
+                <Button
+                  type="button"
+                  variant={canGoogle ? "outline" : "default"}
+                  disabled={busy}
+                  onClick={state.openWithPasskey}
+                >
+                  <Fingerprint /> {dc("sudoOpenPasskey")}
+                </Button>
+              )}
+            </div>
           )}
-          {canGoogle && (
-            <Button
-              type="button"
-              variant={canPassword ? "outline" : "default"}
-              disabled={busy}
-              onClick={state.openWithGoogle}
-            >
-              <ShieldCheck /> {canPassword ? dc("googleConfirm") : dc("sudoOpen")}
-            </Button>
+          {canGoogle && !canPassword && (
+            <p className="flex items-start gap-2 text-xs font-semibold leading-5 text-muted-foreground">
+              <ShieldCheck size={15} className="mt-0.5 shrink-0" aria-hidden />
+              <span>{dc("sudoGoogleNoPasswordHint")}</span>
+            </p>
           )}
-          {canPasskey && (
-            <Button
-              type="button"
-              variant={canPassword || canGoogle ? "outline" : "default"}
-              disabled={busy}
-              onClick={state.openWithPasskey}
-            >
-              <Fingerprint /> {dc("passkeyConfirm")}
-            </Button>
+          {canPassword && (canGoogle || canPasskey) && (
+            <p className="text-xs font-semibold leading-5 text-muted-foreground">
+              {dc("sudoPasswordOptionalHint")}
+            </p>
           )}
+          {canPassword &&
+            (() => {
+              const passwordForm = (
+                <form
+                  onSubmit={state.openWithPassword}
+                  autoComplete="off"
+                  className="flex flex-wrap items-end gap-3"
+                >
+                  <label className="users-field min-w-56 flex-1 sm:max-w-xs">
+                    {dc("passwordConfirm")}
+                    <input
+                      id="sudo-mode-password"
+                      type="password"
+                      autoComplete="current-password"
+                      maxLength={128}
+                      value={state.sudoPassword}
+                      aria-invalid={state.sudoPasswordError ? true : undefined}
+                      aria-describedby={
+                        state.sudoPasswordError ? "sudo-mode-password-error" : undefined
+                      }
+                      onChange={(event) => state.setSudoPassword(event.target.value)}
+                      className={inputCls + " mt-1"}
+                    />
+                    <FieldError id="sudo-mode-password-error" message={state.sudoPasswordError} />
+                  </label>
+                  <Button
+                    type="submit"
+                    variant={canGoogle || canPasskey ? "outline" : "default"}
+                    disabled={busy || !state.sudoPassword}
+                  >
+                    <KeyRound /> {dc("sudoOpenPassword")}
+                  </Button>
+                </form>
+              );
+              return canGoogle || canPasskey ? (
+                <details className="rounded-xl border border-border/70 p-3">
+                  <summary className="cursor-pointer text-sm font-bold">
+                    {dc("sudoOpenPassword")}
+                  </summary>
+                  <div className="mt-3">{passwordForm}</div>
+                </details>
+              ) : (
+                passwordForm
+              );
+            })()}
           {!canPassword && !canGoogle && !canPasskey && (
             <p role="alert" className="text-sm font-semibold text-destructive">
               {dc("sudoNoMethod")}
             </p>
           )}
-          {canPasskey && (
-            <p className="flex w-full items-start gap-2 text-xs font-semibold leading-5 text-muted-foreground">
-              <Fingerprint size={15} className="mt-0.5 shrink-0" aria-hidden />
-              <span>{dc("sudoPasskeyHint")}</span>
-            </p>
-          )}
-        </form>
+        </div>
       )}
     </section>
   );
