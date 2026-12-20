@@ -1606,6 +1606,15 @@ export const opsData = {
   maxNights: "Höchstnächte",
   seasons: "Saisonpreise",
   seasonsHint: "Der Saisonpreis ersetzt den Grundpreis vom Start- bis vor dem Enddatum.",
+  occupancyPricing: "Belegungspreise",
+  occupancyPricingHint:
+    "Optionaler Preis für das ganze Zimmer pro Nacht nach Gästezahl. Ein Belegungspreis gilt zuerst, danach der Preis pro Person, wenn aktiviert, sonst der Nacht- oder Saisonpreis oben. Leer lassen, um zu überspringen. Das ganze Zimmer ist immer blockiert: Einzel 1 Gast, Doppel 1 bis 2, Dreibett 2 bis 3.",
+  occupancyGuestsPerNight: "{count} Gast/Gäste im Zimmer, pro Nacht (USD)",
+  occupancyPriceOptional: "Optional",
+  perPersonPricing: "Preis pro Person",
+  perPersonPricingHint:
+    "Wenn aktiviert, ist der Zimmerpreis pro Nacht dieser Preis mal die Gäste im Zimmer, sofern oben kein Belegungspreis für diese Gästezahl gesetzt ist.",
+  perPersonRate: "Preis pro Person und Nacht (USD)",
   addSeason: "Saison hinzufügen",
   from: "Von",
   until: "Bis",

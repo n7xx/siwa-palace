@@ -60,3 +60,35 @@ test("cancellation policy: 1000 passes, 1001 refused with cancellationPolicy.<la
     { path: "cancellationPolicy.es", code: "too_big" },
   ]);
 });
+
+test("occupancy pricing fields: optional, capped, per-person needs a price", () => {
+  const base = { categoryId: "cat-1", nightlyRateMinor: 10000 };
+  // Legacy payload without the new fields still parses with safe defaults.
+  const legacy = ratePlanSchema.safeParse(base);
+  assert.equal(legacy.success, true);
+  if (legacy.success) {
+    assert.equal(legacy.data.occupancy1RateMinor, null);
+    assert.equal(legacy.data.perPersonPricingEnabled, false);
+    assert.equal(legacy.data.perPersonRateMinor, null);
+  }
+  assert.equal(
+    ratePlanSchema.safeParse({
+      ...base,
+      occupancy2RateMinor: 90000,
+      occupancy3RateMinor: null,
+      perPersonPricingEnabled: true,
+      perPersonRateMinor: 40000,
+    }).success,
+    true,
+  );
+  // Above the 100,000 USD/night cap, zero, and enabled-without-price refuse.
+  assert.equal(
+    ratePlanSchema.safeParse({ ...base, occupancy1RateMinor: 10_000_001 }).success,
+    false,
+  );
+  assert.equal(ratePlanSchema.safeParse({ ...base, occupancy1RateMinor: 0 }).success, false);
+  const noPrice = ratePlanSchema.safeParse({ ...base, perPersonPricingEnabled: true });
+  assert.deepEqual(refusalPaths(noPrice as never), [
+    { path: "perPersonRateMinor", code: "custom" },
+  ]);
+});

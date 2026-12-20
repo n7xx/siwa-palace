@@ -75,6 +75,17 @@ export interface RatePlan {
   maxNights?: number;
   /** Date-range prices [start, end) in minor units that replace the base nightly rate. */
   seasonalRates?: SeasonalRate[];
+  /**
+   * Occupancy pricing (0045): whole-room nightly price in minor units by
+   * guest count. Null/undefined = not set. Precedence per room: occupancy
+   * price, else per-person price x guests when enabled, else the existing
+   * nightly rate (seasonal, else base).
+   */
+  occupancy1RateMinor?: number | null;
+  occupancy2RateMinor?: number | null;
+  occupancy3RateMinor?: number | null;
+  perPersonPricingEnabled?: boolean;
+  perPersonRateMinor?: number | null;
 }
 
 export interface SeasonalRate {
@@ -118,10 +129,24 @@ export interface GuestInfo {
 
 export interface NightlyRate {
   date: ISODate;
-  /** Payable rate after any category discount. */
+  /**
+   * Payable rate after any category discount. Per room when every room
+   * prices the same; totalRateMinor is authoritative for uneven parties.
+   */
   rateMinor: number;
   originalRateMinor?: number;
   discountPercent?: number;
+  /** Payable total for all rooms that night (occupancy pricing, 0045). */
+  totalRateMinor?: number;
+  originalTotalRateMinor?: number;
+}
+
+export type OccupancyPricingSource = "occupancy" | "per_person" | "nightly" | "mixed";
+
+/** How the frozen price was resolved per room (0045). */
+export interface OccupancyPricing {
+  guestsPerRoom: number[];
+  source: OccupancyPricingSource;
 }
 
 export interface PriceBreakdown {
@@ -133,6 +158,7 @@ export interface PriceBreakdown {
   discountStartDate?: ISODate;
   discountEndDate?: ISODate;
   subtotalMinor: number;
+  occupancyPricing?: OccupancyPricing;
   taxPercent: number;
   taxMinor: number;
   feesMinor: number;
@@ -179,6 +205,7 @@ export interface Reservation {
     payment: PaymentKind;
     paymentChoice?: PaymentChoice | null;
     depositPercent?: number;
+    occupancyPricing?: OccupancyPricing;
     discountPercent?: number;
     discountStartDate?: ISODate;
     discountEndDate?: ISODate;

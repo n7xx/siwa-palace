@@ -20,6 +20,8 @@ import {
   checkoutAfterCheckInChange,
   nightsBetween,
   firstLoadStay,
+  guestsPerRoom,
+  occupancyRange,
   pruneHolds,
   quote,
   todayISO,
@@ -304,7 +306,7 @@ function BookPage() {
             (convert(averageNightlyMinor(r.cheapest.price, nights, f.rooms)) ?? Infinity) <=
               maxPrice * 100),
       )
-      .filter((r) => r.cat.maxOccupancy * f.rooms >= f.adults + f.children)
+      .filter((r) => guestsPerRoom(r.cat.maxOccupancy, f.rooms, f.adults + f.children) !== null)
       .sort((a, b) => {
         if (sort === "capacity") return b.cat.maxOccupancy - a.cat.maxOccupancy;
         const pa = a.cheapest.ok ? a.cheapest.price.totalMinor : 0;
@@ -611,7 +613,10 @@ function BookPage() {
                               <BedDouble className="size-4 shrink-0 text-copper" aria-hidden />
                               {[
                                 ownerLabel(lang, cat.beds),
-                                `≤ ${cat.maxOccupancy}`,
+                                occupancyRange(cat.maxOccupancy).min ===
+                                occupancyRange(cat.maxOccupancy).max
+                                  ? `${cat.maxOccupancy}`
+                                  : `${occupancyRange(cat.maxOccupancy).min}–${cat.maxOccupancy}`,
                                 ...cat.amenities.map((a) => ownerLabel(lang, a)),
                               ]
                                 .filter(Boolean)

@@ -149,6 +149,7 @@ before(async () => {
     "0042_sudo_mode_user_trash.sql",
     "0043_passkey_stepup.sql",
     "0044_password_only_reauth.sql",
+    "0045_occupancy_pricing.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);

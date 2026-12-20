@@ -65,6 +65,8 @@ const num = (row: Row, key: string): number => {
   const value = Number(row[key]);
   return Number.isFinite(value) ? value : 0;
 };
+const numOrNull = (row: Row, key: string): number | null =>
+  row[key] === null || row[key] === undefined ? null : num(row, key);
 const strArray = (row: Row, key: string): string[] =>
   Array.isArray(row[key]) ? row[key].filter((v): v is string => typeof v === "string") : [];
 const l7 = (value: unknown): L7 => ({
@@ -149,6 +151,11 @@ export const mapApiRate = (row: Row): RatePlan => ({
   seasonalRates: Array.isArray(row["seasonal_rates"])
     ? (row["seasonal_rates"] as NonNullable<RatePlan["seasonalRates"]>)
     : [],
+  occupancy1RateMinor: numOrNull(row, "occupancy_1_rate_minor"),
+  occupancy2RateMinor: numOrNull(row, "occupancy_2_rate_minor"),
+  occupancy3RateMinor: numOrNull(row, "occupancy_3_rate_minor"),
+  perPersonPricingEnabled: row["per_person_pricing_enabled"] === true,
+  perPersonRateMinor: numOrNull(row, "per_person_rate_minor"),
 });
 
 export const mapApiBlock = (row: Row): InventoryBlock => ({
@@ -300,6 +307,11 @@ const rateBody = (p: RatePlan): Row => ({
   minNights: p.minNights ?? 1,
   maxNights: p.maxNights ?? 60,
   seasonalRates: p.seasonalRates ?? [],
+  occupancy1RateMinor: p.occupancy1RateMinor ?? null,
+  occupancy2RateMinor: p.occupancy2RateMinor ?? null,
+  occupancy3RateMinor: p.occupancy3RateMinor ?? null,
+  perPersonPricingEnabled: p.perPersonPricingEnabled ?? false,
+  perPersonRateMinor: p.perPersonRateMinor ?? null,
   active: p.active && !p.archived,
   archived: p.archived ?? false,
   isTest: p.isTest ?? false,

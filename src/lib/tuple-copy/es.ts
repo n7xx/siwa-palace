@@ -1590,6 +1590,15 @@ export const opsData = {
   maxNights: "Noches máximas",
   seasons: "Precios de temporada",
   seasonsHint: "El precio de temporada sustituye al base desde el inicio hasta el fin (excluido).",
+  occupancyPricing: "Precios por ocupación",
+  occupancyPricingHint:
+    "Precio opcional de la habitación completa por noche según el número de huéspedes. El precio por ocupación tiene prioridad; después, el precio por persona si está activado; si no, el precio nocturno o de temporada anterior. Deje el campo vacío para omitirlo. La habitación completa siempre se bloquea: Individual 1 huésped, Doble 1 a 2, Triple 2 a 3.",
+  occupancyGuestsPerNight: "{count} huésped(es) en la habitación, por noche (USD)",
+  occupancyPriceOptional: "Opcional",
+  perPersonPricing: "Precio por persona",
+  perPersonPricingHint:
+    "Si está activado, el precio de la habitación por noche es este precio multiplicado por los huéspedes de la habitación, salvo que arriba haya un precio por ocupación para ese número de huéspedes.",
+  perPersonRate: "Precio por persona y noche (USD)",
   addSeason: "Añadir temporada",
   from: "Desde",
   until: "Hasta",

@@ -9,6 +9,8 @@ import {
   nightsBetween,
   confirmWithBalanceAllowed,
   effectiveDepositPercent,
+  guestsPerRoom,
+  occupancyRange,
   offlinePendingHoldHours,
   quotePrice,
   requestFingerprint,
@@ -278,4 +280,171 @@ test("Instinct #98: offline pending hold hours are bounded with a 24h default", 
   assert.equal(offlinePendingHoldHours(1.5), 24);
   assert.equal(offlinePendingHoldHours(undefined), 24);
   assert.equal(offlinePendingHoldHours("48"), 48);
+});
+
+// --- Occupancy pricing (0045) -------------------------------------------------
+
+const catFor = (maxOccupancy: number): CategoryRow => ({
+  ...category,
+  name: { en: maxOccupancy === 1 ? "Single" : maxOccupancy === 2 ? "Double" : "Triple" },
+  max_occupancy: maxOccupancy,
+});
+
+test("occupancy matrix: Single 1 only, Double 1-2, Triple 2-3 never 1", () => {
+  assert.deepEqual(occupancyRange(1), { min: 1, max: 1 });
+  assert.deepEqual(occupancyRange(2), { min: 1, max: 2 });
+  assert.deepEqual(occupancyRange(3), { min: 2, max: 3 });
+  const matrix: Array<[number, number, boolean]> = [
+    [1, 1, true],
+    [1, 2, false],
+    [1, 3, false],
+    [2, 1, true],
+    [2, 2, true],
+    [2, 3, false],
+    [3, 1, false],
+    [3, 2, true],
+    [3, 3, true],
+    [3, 4, false],
+  ];
+  for (const [maxOccupancy, guests, ok] of matrix) {
+    const attempt = () =>
+      quotePrice(catFor(maxOccupancy), plan(), settings, stay({ adults: guests }));
+    if (ok) assert.equal(attempt().occupancyPricing?.guestsPerRoom[0], guests);
+    else assert.equal(quoteError(attempt), "occupancy", `${maxOccupancy}/${guests}`);
+  }
+  // Children count as guests: 1 adult + 1 child fills a Triple, not a Single.
+  assert.ok(quotePrice(catFor(3), plan(), settings, stay({ adults: 1, children: 1 })));
+  assert.equal(
+    quoteError(() => quotePrice(catFor(1), plan(), settings, stay({ adults: 1, children: 1 }))),
+    "occupancy",
+  );
+});
+
+test("occupancy matrix: multi-room parties must fill every room in range", () => {
+  assert.deepEqual(guestsPerRoom(3, 2, 5), [3, 2]);
+  assert.deepEqual(guestsPerRoom(2, 2, 3), [2, 1]);
+  assert.equal(guestsPerRoom(3, 2, 3), null);
+  assert.equal(guestsPerRoom(2, 2, 1), null);
+  assert.equal(guestsPerRoom(1, 2, 3), null);
+  assert.equal(
+    quoteError(() => quotePrice(catFor(3), plan(), settings, stay({ rooms: 2, adults: 3 }))),
+    "occupancy",
+  );
+});
+
+test("occupancy pricing precedence: occupancy, then per-person, then nightly", () => {
+  const priced = plan({
+    occupancy_1_rate_minor: "60000",
+    occupancy_2_rate_minor: "90000",
+    per_person_pricing_enabled: true,
+    per_person_rate_minor: "40000",
+  });
+  // Occupancy price set for 2 guests wins over per-person (2 x 40000).
+  const two = quotePrice(category, priced, settings, stay({ adults: 2 }));
+  assert.equal(two.nightly[0]?.rateMinor, 90000);
+  assert.equal(two.occupancyPricing?.source, "occupancy");
+  assert.equal(two.subtotalMinor, 3 * 90000);
+  // Occupancy price set for 1 guest wins too.
+  const one = quotePrice(category, priced, settings, stay({ adults: 1 }));
+  assert.equal(one.nightly[0]?.rateMinor, 60000);
+  // No occupancy price for the count: per-person x guests.
+  const perPerson = quotePrice(
+    category,
+    plan({ per_person_pricing_enabled: true, per_person_rate_minor: "40000" }),
+    settings,
+    stay({ adults: 2 }),
+  );
+  assert.equal(perPerson.nightly[0]?.rateMinor, 80000);
+  assert.equal(perPerson.occupancyPricing?.source, "per_person");
+  // Per-person price stored but mode off: existing nightly rate.
+  const off = quotePrice(
+    category,
+    plan({ per_person_pricing_enabled: false, per_person_rate_minor: "40000" }),
+    settings,
+    stay({ adults: 2 }),
+  );
+  assert.equal(off.nightly[0]?.rateMinor, 100000);
+  assert.equal(off.occupancyPricing?.source, "nightly");
+  // Nothing set: existing rates untouched (backward compatible).
+  const legacy = quotePrice(category, plan(), settings, stay({ adults: 1 }));
+  assert.equal(legacy.nightly[0]?.rateMinor, 100000);
+  assert.equal(legacy.subtotalMinor, 300000);
+});
+
+test("occupancy pricing: seasonal fallback, uneven rooms, deposit/tax consistency", () => {
+  const checkIn = addDays(todayUtc(), 30);
+  const seasonal = plan({
+    seasonal_rates: [
+      { start: addDays(checkIn, 1), end: addDays(checkIn, 3), nightlyRateMinor: 150000 },
+    ],
+  });
+  const fallback = quotePrice(category, seasonal, settings, stay({ adults: 1 }));
+  assert.deepEqual(
+    fallback.nightly.map((n) => n.rateMinor),
+    [100000, 150000, 150000],
+  );
+  // Occupancy price overrides the seasonal price for that guest count.
+  const overridden = quotePrice(
+    category,
+    plan({ ...seasonal, occupancy_1_rate_minor: "70000" }),
+    settings,
+    stay({ adults: 1 }),
+  );
+  assert.deepEqual(
+    overridden.nightly.map((n) => n.rateMinor),
+    [70000, 70000, 70000],
+  );
+  // 3 guests across 2 Doubles price as occupancy-2 + occupancy-1 per night.
+  const uneven = quotePrice(
+    category,
+    plan({ occupancy_1_rate_minor: "60000", occupancy_2_rate_minor: "90000" }),
+    settings,
+    stay({ rooms: 2, adults: 3 }),
+  );
+  assert.deepEqual(uneven.occupancyPricing?.guestsPerRoom, [2, 1]);
+  assert.equal(uneven.nightly[0]?.totalRateMinor, 150000);
+  assert.equal(uneven.subtotalMinor, 3 * 150000);
+  assert.equal(uneven.taxMinor, Math.round(uneven.subtotalMinor * 0.14));
+  assert.equal(uneven.feesMinor, 2000);
+  assert.equal(uneven.totalMinor, uneven.subtotalMinor + uneven.taxMinor + uneven.feesMinor);
+  assert.equal(uneven.depositMinor, Math.round(uneven.totalMinor * 0.25));
+  assert.equal(uneven.balanceMinor, uneven.totalMinor - uneven.depositMinor);
+  // Mixed sources across rooms are reported as mixed.
+  const mixed = quotePrice(
+    category,
+    plan({
+      occupancy_2_rate_minor: "90000",
+      per_person_pricing_enabled: true,
+      per_person_rate_minor: "40000",
+    }),
+    settings,
+    stay({ rooms: 2, adults: 3 }),
+  );
+  assert.equal(mixed.nightly[0]?.totalRateMinor, 90000 + 40000);
+  assert.equal(mixed.occupancyPricing?.source, "mixed");
+});
+
+test("occupancy pricing: out-of-cap stored prices refuse the quote", () => {
+  assert.equal(
+    quoteError(() =>
+      quotePrice(
+        category,
+        plan({ occupancy_2_rate_minor: "10000001" }),
+        settings,
+        stay({ adults: 2 }),
+      ),
+    ),
+    "rate_unavailable",
+  );
+  assert.equal(
+    quoteError(() =>
+      quotePrice(
+        catFor(3),
+        plan({ per_person_pricing_enabled: true, per_person_rate_minor: "4000000" }),
+        settings,
+        stay({ adults: 3 }),
+      ),
+    ),
+    "rate_unavailable",
+  );
 });

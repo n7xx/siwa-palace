@@ -33,6 +33,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  Users,
   WalletCards,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ import { useRef, useState } from "react";
 import { formValuesEqual, useSyncedForm } from "@/lib/admin-form-sync";
 import { useI18n, pick, pickAdminName } from "@/lib/i18n";
 import { useBooking } from "@/lib/booking/db";
-import { effectiveDepositPercent, makeId } from "@/lib/booking/engine";
+import { effectiveDepositPercent, makeId, occupancyRange } from "@/lib/booking/engine";
 import { useBc } from "@/lib/booking/copy";
 import type { RatePlan } from "@/lib/booking/types";
 import {
@@ -752,6 +753,49 @@ function RatesPage() {
                     </dd>
                   </div>
                 </dl>
+                {(p.occupancy1RateMinor ||
+                  p.occupancy2RateMinor ||
+                  p.occupancy3RateMinor ||
+                  (p.perPersonPricingEnabled && p.perPersonRateMinor)) && (
+                  <div className="mt-4">
+                    <p className={premiumEyebrow + " flex items-center gap-1.5"}>
+                      <Users size={13} className="text-copper" />
+                      {o("occupancyPricing")}
+                    </p>
+                    <ul className="mt-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80">
+                      {[
+                        { count: 1, rate: p.occupancy1RateMinor },
+                        { count: 2, rate: p.occupancy2RateMinor },
+                        { count: 3, rate: p.occupancy3RateMinor },
+                      ]
+                        .filter((entry) => entry.rate)
+                        .map((entry) => (
+                          <li
+                            key={entry.count}
+                            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-secondary/25 px-3.5 py-2.5 text-xs font-semibold text-muted-foreground"
+                          >
+                            <span>
+                              {o("occupancyGuestsPerNight").replace(
+                                "{count}",
+                                formatNumber(lang, entry.count),
+                              )}
+                            </span>
+                            <bdi className="font-extrabold tabular-nums text-foreground">
+                              {price(entry.rate as number)}
+                            </bdi>
+                          </li>
+                        ))}
+                      {p.perPersonPricingEnabled && p.perPersonRateMinor ? (
+                        <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-secondary/25 px-3.5 py-2.5 text-xs font-semibold text-muted-foreground">
+                          <span>{o("perPersonRate")}</span>
+                          <bdi className="font-extrabold tabular-nums text-foreground">
+                            {price(p.perPersonRateMinor)}
+                          </bdi>
+                        </li>
+                      ) : null}
+                    </ul>
+                  </div>
+                )}
                 {(p.seasonalRates ?? []).length > 0 && (
                   <div className="mt-4">
                     <p className={premiumEyebrow + " flex items-center gap-1.5"}>
@@ -1185,6 +1229,32 @@ function PlanModal({
       usd: String(x.nightlyRateMinor / 100),
     })),
   );
+  // Occupancy pricing (0045): optional whole-room nightly price per guest
+  // count plus an optional per-person mode. Empty field = not set.
+  const initialOccupancyUsd = [
+    plan.occupancy1RateMinor ? String(plan.occupancy1RateMinor / 100) : "",
+    plan.occupancy2RateMinor ? String(plan.occupancy2RateMinor / 100) : "",
+    plan.occupancy3RateMinor ? String(plan.occupancy3RateMinor / 100) : "",
+  ];
+  const [occupancyUsd, setOccupancyUsd] = useState<string[]>(initialOccupancyUsd);
+  const initialPerPersonUsd = plan.perPersonRateMinor ? String(plan.perPersonRateMinor / 100) : "";
+  const [perPersonUsd, setPerPersonUsd] = useState(initialPerPersonUsd);
+  const planCategory = data.categories.find((c) => c.id === p.categoryId);
+  const guestRange = occupancyRange(planCategory?.maxOccupancy ?? 2);
+  const occupancyCounts = [1, 2, 3].filter(
+    (count) => count >= guestRange.min && count <= guestRange.max,
+  );
+  const occupancyResults = occupancyUsd.map((value) =>
+    value.trim() ? validateRatePriceInput(value) : null,
+  );
+  const perPersonResult = perPersonUsd.trim() ? validateRatePriceInput(perPersonUsd) : null;
+  const occupancyOk =
+    occupancyCounts.every((count) => {
+      const result = occupancyResults[count - 1];
+      return result === null || result?.ok;
+    }) &&
+    (!p.perPersonPricingEnabled || perPersonResult?.ok === true) &&
+    (perPersonResult === null || perPersonResult.ok);
   const { price } = usePriceDisplay();
   // Inline price validation: a field starts reporting as soon as it has
   // been touched (blurred) or a save was attempted, then keeps
@@ -1233,10 +1303,12 @@ function PlanModal({
   const highestCandidateMinor = Math.max(
     Number.isFinite(base) ? base * 100 : 0,
     ...parsedSeasons.map((x) => x.nightlyRateMinor).filter(Number.isFinite),
+    ...occupancyResults.map((result) => (result?.ok ? result.minor : 0)),
+    p.perPersonPricingEnabled && perPersonResult?.ok ? perPersonResult.minor * guestRange.max : 0,
   );
   const isUnusuallyHigh = averageRateMinor > 0 && highestCandidateMinor > averageRateMinor * 10;
   const dirty = !formValuesEqual(
-    { p, usd, seasons },
+    { p, usd, seasons, occupancyUsd, perPersonUsd },
     {
       p: plan,
       usd: initialUsd,
@@ -1245,6 +1317,8 @@ function PlanModal({
         end: x.end,
         usd: String(x.nightlyRateMinor / 100),
       })),
+      occupancyUsd: initialOccupancyUsd,
+      perPersonUsd: initialPerPersonUsd,
     },
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -1278,6 +1352,10 @@ function PlanModal({
     if (p.payment === "deposit" && roomDeposit <= 0) {
       local["depositPercent"] = fieldError("depositPercent", "deposit_required");
     }
+    if (!occupancyOk) {
+      // Inline messages under each occupancy field carry the detail.
+      local["occupancyPricing"] = "";
+    }
     if (!seasonsOk) {
       // The per-row inline messages carry the detail; this entry only
       // stops the save (and stays empty so no duplicate summary shows).
@@ -1302,6 +1380,16 @@ function PlanModal({
         maxNights: max,
         nightlyRateMinor: Math.round(base * 100),
         seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)),
+        // Only guest counts inside this category's range keep a price;
+        // switching category never leaves a meaningless price behind.
+        occupancy1RateMinor:
+          occupancyCounts.includes(1) && occupancyResults[0]?.ok ? occupancyResults[0].minor : null,
+        occupancy2RateMinor:
+          occupancyCounts.includes(2) && occupancyResults[1]?.ok ? occupancyResults[1].minor : null,
+        occupancy3RateMinor:
+          occupancyCounts.includes(3) && occupancyResults[2]?.ok ? occupancyResults[2].minor : null,
+        perPersonPricingEnabled: p.perPersonPricingEnabled ?? false,
+        perPersonRateMinor: perPersonResult?.ok ? perPersonResult.minor : null,
       });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
     } finally {
@@ -1610,6 +1698,132 @@ function PlanModal({
                   {dc("testDataHint")}
                 </span>
               </span>
+            </label>
+          </div>
+        </section>
+
+        <section className={premiumSection} aria-label={o("occupancyPricing")}>
+          <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+            <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+              <Users size={17} />
+            </span>
+            {o("occupancyPricing")}
+            <span className="ms-auto rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-[11px] font-extrabold text-muted-foreground">
+              {o("occupancyPriceOptional")}
+            </span>
+          </h3>
+          <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
+            {o("occupancyPricingHint")}
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {occupancyCounts.map((count) => {
+              const result = occupancyResults[count - 1];
+              const error = result && !result.ok ? priceErrorMessage(result, false) : undefined;
+              return (
+                <label key={count} className="block">
+                  <span className={premiumFieldLabel}>
+                    {o("occupancyGuestsPerNight").replace("{count}", formatNumber(lang, count))}
+                  </span>
+                  <span className="relative mt-2 block">
+                    <input
+                      type="number"
+                      min={0.01}
+                      max={100000}
+                      step="0.01"
+                      inputMode="decimal"
+                      dir="ltr"
+                      placeholder={o("occupancyPriceOptional")}
+                      className={
+                        premiumInput + " pe-14 text-left text-base font-extrabold tabular-nums"
+                      }
+                      value={occupancyUsd[count - 1] ?? ""}
+                      onChange={(e) => {
+                        setConfirmHighRate(false);
+                        setOccupancyUsd(
+                          occupancyUsd.map((value, i) =>
+                            i === count - 1 ? e.target.value : value,
+                          ),
+                        );
+                      }}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? `plan-occupancy-${count}-error` : undefined}
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                    >
+                      USD
+                    </span>
+                  </span>
+                  <FieldError id={`plan-occupancy-${count}-error`} message={error} />
+                </label>
+              );
+            })}
+          </div>
+          <div className="mt-4 grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-2">
+            <label className={premiumToggle}>
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={p.perPersonPricingEnabled ?? false}
+                onChange={(e) => setP({ ...p, perPersonPricingEnabled: e.target.checked })}
+              />
+              <span className="min-w-0">
+                {o("perPersonPricing")}
+                <span className="mt-0.5 block text-xs font-medium leading-5 text-muted-foreground">
+                  {o("perPersonPricingHint")}
+                </span>
+              </span>
+            </label>
+            <label className="block">
+              <span className={premiumFieldLabel}>{o("perPersonRate")}</span>
+              <span className="relative mt-2 block">
+                <input
+                  type="number"
+                  min={0.01}
+                  max={100000}
+                  step="0.01"
+                  inputMode="decimal"
+                  dir="ltr"
+                  placeholder={o("occupancyPriceOptional")}
+                  className={
+                    premiumInput + " pe-14 text-left text-base font-extrabold tabular-nums"
+                  }
+                  value={perPersonUsd}
+                  onChange={(e) => {
+                    setConfirmHighRate(false);
+                    setPerPersonUsd(e.target.value);
+                  }}
+                  aria-invalid={
+                    (p.perPersonPricingEnabled && !perPersonResult?.ok) ||
+                    (perPersonResult && !perPersonResult.ok)
+                      ? true
+                      : undefined
+                  }
+                  aria-describedby={
+                    (p.perPersonPricingEnabled && !perPersonResult?.ok) ||
+                    (perPersonResult && !perPersonResult.ok)
+                      ? "plan-per-person-error"
+                      : undefined
+                  }
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                >
+                  USD
+                </span>
+              </span>
+              <FieldError
+                id="plan-per-person-error"
+                message={
+                  perPersonResult && !perPersonResult.ok
+                    ? priceErrorMessage(perPersonResult, false)
+                    : p.perPersonPricingEnabled && !perPersonResult
+                      ? priceErrorMessage(validateRatePriceInput(""), false)
+                      : undefined
+                }
+              />
             </label>
           </div>
         </section>

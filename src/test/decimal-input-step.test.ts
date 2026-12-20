@@ -10,8 +10,9 @@ import { describe, expect, it } from "vitest";
 // units. Every decimal field must declare a fractional step and the
 // decimal mobile keyboard.
 const decimalSurfaces: Record<string, number> = {
-  // tax, service fee, plan and room deposit percent, two USD rate fields
-  "src/routes/_authenticated/admin.rates.tsx": 6,
+  // tax, service fee, plan and room deposit percent, two USD rate fields,
+  // occupancy price and per-person price (0045)
+  "src/routes/_authenticated/admin.rates.tsx": 8,
   // tax percent (deposit percent lives only in Rates, Instinct #41)
   "src/routes/_authenticated/admin.settings.tsx": 1,
   // category discount percent and physical room size

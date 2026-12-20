@@ -208,6 +208,15 @@ function toRate(row: Record<string, unknown>): RatePlan {
     seasonalRates: Array.isArray(row["seasonal_rates"])
       ? (row["seasonal_rates"] as NonNullable<RatePlan["seasonalRates"]>)
       : [],
+    occupancy1RateMinor:
+      row["occupancy_1_rate_minor"] == null ? null : num(row, "occupancy_1_rate_minor"),
+    occupancy2RateMinor:
+      row["occupancy_2_rate_minor"] == null ? null : num(row, "occupancy_2_rate_minor"),
+    occupancy3RateMinor:
+      row["occupancy_3_rate_minor"] == null ? null : num(row, "occupancy_3_rate_minor"),
+    perPersonPricingEnabled: row["per_person_pricing_enabled"] === true,
+    perPersonRateMinor:
+      row["per_person_rate_minor"] == null ? null : num(row, "per_person_rate_minor"),
   };
 }
 

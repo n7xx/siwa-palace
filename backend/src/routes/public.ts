@@ -136,7 +136,9 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
     );
     const plans = await ctx.pool.query(
       `SELECT p.id, p.category_id, p.name, p.nightly_rate_minor, p.cancellation,
-              p.payment, p.deposit_percent, p.min_nights, p.max_nights, p.seasonal_rates
+              p.payment, p.deposit_percent, p.min_nights, p.max_nights, p.seasonal_rates,
+              p.occupancy_1_rate_minor, p.occupancy_2_rate_minor, p.occupancy_3_rate_minor,
+              p.per_person_pricing_enabled, p.per_person_rate_minor
          FROM rate_plans p
          JOIN room_categories c ON c.id = p.category_id
         WHERE p.active = true AND p.archived = false
