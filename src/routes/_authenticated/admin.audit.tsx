@@ -87,14 +87,17 @@ function AuditPage() {
     </label>
   );
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 pb-4">
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
+    <div className="premium-page max-w-7xl">
+      <div className="premium-hero flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 className="flex items-center gap-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <span className="premium-eyebrow">{dc("workspace")}</span>
+          <h1 className="mt-4 flex items-center gap-3 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
             <ScrollText />
             {dc("auditLogs")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{dc("auditLogsHint")}</p>
+          <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-muted-foreground">
+            {dc("auditLogsHint")}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <AdminExportButtons
@@ -163,14 +166,28 @@ function AuditPage() {
           </button>
         </div>
       </div>
+      <section className="premium-kpis" aria-label={dc("auditLogs")}>
+        {[
+          [dc("auditResults"), q.data?.total ?? 0],
+          [dc("auditActor"), q.data?.facets.actors.length ?? 0],
+          [dc("auditAction"), q.data?.facets.actions.length ?? 0],
+          [dc("auditEntity"), q.data?.facets.entities.length ?? 0],
+        ].map(([label, value]) => (
+          <article key={String(label)} className="premium-kpi">
+            <p className="premium-kpi-label">{label}</p>
+            <p className="premium-kpi-value">{formatNumber(lang, Number(value))}</p>
+            <p className="premium-kpi-hint">{dc("auditWhen")}</p>
+          </article>
+        ))}
+      </section>
       {q.data && (
-        <p className="mt-4 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-4 text-sm">
+        <p className="premium-panel p-5 text-sm font-semibold leading-7">
           <strong>{dc("auditRetention")}:</strong>{" "}
           {dc("auditRetentionHint").replace("{days}", formatNumber(lang, q.data.retention.days))}
         </p>
       )}
       <form
-        className="mt-5 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="premium-toolbar grid sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply();
@@ -206,7 +223,7 @@ function AuditPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             {formatNumber(lang, q.data.total)} {dc("auditResults")}
           </p>
-          <div className="mt-3 grid gap-3">
+          <div className="audit-timeline mt-5">
             {q.data.items.map((row) => {
               const lines = auditDetailLines(row.detail, lang);
               const actor =
@@ -224,10 +241,7 @@ function AuditPage() {
                       ? "النظام"
                       : "System");
               return (
-                <article
-                  key={row.id}
-                  className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
-                >
+                <article key={row.id} className="audit-event premium-panel p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h2 className="text-base font-semibold leading-7">
                       {lang === "ar" || lang === "en"
