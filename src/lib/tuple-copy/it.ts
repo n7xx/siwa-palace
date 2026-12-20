@@ -1217,6 +1217,9 @@ export const dashboardData = {
   archiveRatePlan: "Archivia piano tariffario",
   restoreRatePlan: "Ripristina piano tariffario",
   archivedRatePlans: "Piani tariffari archiviati",
+  searchRatePlans: "Cerca piani o tipi di camera",
+  showTestData: "Mostra dati di prova",
+  noRatePlansMatch: "Nessun piano corrisponde ai filtri.",
   ratePlanArchived:
     "Piano tariffario archiviato. È nascosto dalle prenotazioni e può essere ripristinato.",
   ratePlanRestored: "Piano tariffario ripristinato.",
