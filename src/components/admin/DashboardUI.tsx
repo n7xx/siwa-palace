@@ -218,7 +218,7 @@ export function LiveIndicator() {
   );
 }
 
-/** Segmented filter with counts: one quiet track, one clear active pill. */
+/** Segmented filter with counts: every tab keeps a visible surface, the active one is strongest. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -235,7 +235,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex w-fit max-w-full flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-border bg-card p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap"
+      className="flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain rounded-full border border-foreground/15 bg-muted/70 p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap"
     >
       {options.map((o) => {
         const active = value === o.value;
@@ -248,17 +248,19 @@ export function Segmented<T extends string>({
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
             }
             onClick={() => onChange(o.value)}
-            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
               active
-                ? "bg-foreground font-bold text-background shadow-md hover:bg-foreground/90"
-                : "font-semibold text-foreground/80 hover:bg-foreground/10 hover:text-foreground hover:ring-1 hover:ring-inset hover:ring-foreground/10 focus-visible:bg-foreground/10 focus-visible:text-foreground"
+                ? "border-foreground bg-foreground font-bold text-background shadow-md hover:bg-foreground/90"
+                : "border-foreground/20 bg-card font-bold text-foreground shadow-sm hover:border-foreground/35 hover:bg-secondary focus-visible:border-foreground/35 focus-visible:bg-secondary"
             }`}
           >
             {o.tone && (
               <span
                 aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  o.tone === "attention" ? "bg-amber-400" : "bg-emerald-400"
+                className={`h-2 w-2 shrink-0 rounded-full ring-2 ${
+                  o.tone === "attention"
+                    ? "bg-amber-500 ring-amber-500/25"
+                    : "bg-emerald-500 ring-emerald-500/25"
                 }`}
               />
             )}
@@ -268,12 +270,12 @@ export function Segmented<T extends string>({
                 aria-hidden="true"
                 className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums ${
                   active
-                    ? "bg-background/20 text-background"
+                    ? "bg-background/25 text-background"
                     : o.tone === "attention"
-                      ? "bg-amber-400/25 text-amber-800 dark:text-amber-200"
+                      ? "bg-amber-400/40 text-amber-900 dark:text-amber-100"
                       : o.tone === "success"
-                        ? "bg-emerald-400/25 text-emerald-800 dark:text-emerald-200"
-                        : "bg-foreground/10 text-foreground"
+                        ? "bg-emerald-400/40 text-emerald-900 dark:text-emerald-100"
+                        : "bg-foreground/15 text-foreground"
                 }`}
               >
                 <bdi>{formatNumber(lang, o.count)}</bdi>
