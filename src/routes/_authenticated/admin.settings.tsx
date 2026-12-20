@@ -392,6 +392,10 @@ function AdminSettings() {
         </nav>
 
         <div className="min-w-0 overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden
+            className="h-1.5 bg-gradient-to-br from-copper/20 via-copper to-primary"
+          />
           <section
             id="settings-operations"
             aria-labelledby="settings-operations-title"

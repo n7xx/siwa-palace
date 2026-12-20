@@ -17,7 +17,7 @@ describe("settings workspace premium UI", () => {
     }
     expect(settings).toContain("IntersectionObserver");
     expect(settings).toContain('aria-current={active ? "true" : undefined}');
-    expect(settings).not.toContain("from-copper/20");
+    expect(settings).toContain("bg-gradient-to-br from-copper/20 via-copper to-primary");
     expect(settings).not.toContain("size-14");
   });
 
