@@ -46,10 +46,10 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden rounded-[1.75rem] border-border/80 p-0 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
         <div className="premium-dialog-head z-10 shrink-0 border-b border-border px-5 py-5 pe-16 sm:px-7 sm:pe-16">
-          <DialogTitle className="break-words text-lg font-semibold leading-7 sm:text-xl">
+          <DialogTitle className="break-words text-lg font-extrabold leading-7 tracking-tight sm:text-xl">
             {title}
           </DialogTitle>
           {subtitle && (
@@ -99,7 +99,7 @@ export function ConfirmDialog({
       <DialogContent
         role="alertdialog"
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-sm gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-sm gap-0 overflow-hidden rounded-[1.75rem] border-border/80 p-0 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
         <DialogTitle className="sr-only">{t("common.confirm")}</DialogTitle>
         <div className="admin-scroll min-h-0 overflow-y-auto overscroll-contain p-6 pe-16">
@@ -120,7 +120,7 @@ export function ConfirmDialog({
               variant="ghost"
               onClick={onConfirm}
               disabled={busy}
-              className="min-h-11 rounded-full bg-destructive px-5 py-2.5 text-sm font-extrabold text-destructive-foreground shadow-lg transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50"
+              className="min-h-11 rounded-full bg-destructive px-5 py-2.5 text-sm font-extrabold text-destructive-foreground shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:translate-y-0 disabled:opacity-50"
             >
               {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
               {confirmLabel ?? t("common.confirm")}

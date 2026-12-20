@@ -42,7 +42,7 @@ describe("CSS source boundary", () => {
     expect(styles).toContain('@source not "../src/components/admin";');
     expect(styles).not.toContain(".admin-shell");
     expect(adminStyles).toContain('@source "./routes/_authenticated/admin*.tsx";');
-    expect(adminStyles).toContain('@source "./components/admin";');
+    expect(adminStyles).toContain('@source "./components/admin/**/*.tsx";');
     expect(adminStyles).toContain(".admin-shell");
     // The admin sheet must not repeat preflight or the public theme.
     expect(adminStyles).not.toContain("tailwindcss/preflight");
