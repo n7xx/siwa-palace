@@ -47,7 +47,11 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { BookingVisibilityNote } from "@/components/admin/BookingVisibilityNote";
-import { AvailabilityCalendar } from "@/components/admin/AvailabilityCalendar";
+import {
+  AvailabilityCalendar,
+  SelectAllToggle,
+  type CalendarClosureTarget,
+} from "@/components/admin/AvailabilityCalendar";
 import {
   clientSaveError,
   showSaveErrorToast,
@@ -364,16 +368,21 @@ function InventoryPage() {
       end: "",
       reason: "",
     });
-  const openBlockFor = (target: { scope: "room" | "category"; id: string }) =>
-    setEditBlock({
-      id: makeId("block"),
-      scope: target.scope,
-      roomId: target.scope === "room" ? target.id : null,
-      categoryId: target.scope === "category" ? target.id : null,
-      start: "",
-      end: "",
-      reason: "",
-    });
+  const closeFromCalendar = (
+    targets: CalendarClosureTarget[],
+    input: { start: string; end: string; reason: string },
+  ) =>
+    saveBlocks(
+      targets.map((t) => ({
+        id: makeId("block"),
+        scope: t.scope,
+        roomId: t.scope === "room" ? t.id : null,
+        categoryId: t.scope === "category" ? t.id : null,
+        start: input.start,
+        end: input.end,
+        reason: input.reason,
+      })),
+    );
 
   return (
     <div className="space-y-6">
@@ -434,16 +443,21 @@ function InventoryPage() {
             <>
               {canWrite && (
                 <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedBlocks(new Set(sortedBlocks.map((b) => b.id)))}
-                  >
-                    {dc("closureSelectAll")}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setSelectedBlocks(new Set())}>
-                    {dc("closureClearSelection")}
-                  </Button>
+                  <SelectAllToggle
+                    checked={sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length}
+                    indeterminate={
+                      selectedBlocks.size > 0 && selectedBlocks.size < sortedBlocks.length
+                    }
+                    selectLabel={dc("closureSelectAll")}
+                    clearLabel={dc("closureClearSelection")}
+                    onToggle={() =>
+                      setSelectedBlocks(
+                        selectedBlocks.size === sortedBlocks.length
+                          ? new Set()
+                          : new Set(sortedBlocks.map((b) => b.id)),
+                      )
+                    }
+                  />
                   <span className="text-sm text-muted-foreground">
                     {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
                   </span>
@@ -529,7 +543,7 @@ function InventoryPage() {
         </Panel>
       </section>
 
-      <AvailabilityCalendar canWrite={canWrite} onCloseRooms={openBlockFor} />
+      <AvailabilityCalendar canWrite={canWrite} onCloseRooms={closeFromCalendar} />
 
       <section id="room-categories" className="scroll-mt-24" aria-label={bc("adm.inv.categories")}>
         <Panel
@@ -1479,34 +1493,34 @@ function BlockModal({
       <span className="min-w-0 flex-1 break-words">{label}</span>
     </label>
   );
+  const selectableCount = data.categories.length + data.rooms.length;
+  const checkedCount = categoryIds.size + roomIds.size;
+  const allSelected = allRooms || (selectableCount > 0 && checkedCount === selectableCount);
+  const partiallySelected = !allSelected && checkedCount > 0;
+  const toggleSelectAll = () => {
+    setSkipConflicting(false);
+    if (allSelected) {
+      setRoomIds(new Set());
+      setCategoryIds(new Set());
+      setAllRooms(false);
+    } else {
+      setRoomIds(new Set(data.rooms.map((r) => r.id)));
+      setCategoryIds(new Set(data.categories.map((c) => c.id)));
+    }
+  };
   return (
     <Modal title={isNew ? dc("closeRooms") : dc("editBlock")} onClose={onClose}>
       <div className="space-y-4">
         {isNew ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setRoomIds(new Set(data.rooms.map((r) => r.id)));
-                  setCategoryIds(new Set(data.categories.map((c) => c.id)));
-                }}
-              >
-                {dc("closureSelectAll")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setRoomIds(new Set());
-                  setCategoryIds(new Set());
-                  setAllRooms(false);
-                  setSkipConflicting(false);
-                }}
-              >
-                {dc("closureClearSelection")}
-              </Button>
+              <SelectAllToggle
+                checked={allSelected}
+                indeterminate={partiallySelected}
+                selectLabel={dc("closureSelectAll")}
+                clearLabel={dc("closureClearSelection")}
+                onToggle={toggleSelectAll}
+              />
               <span className="text-sm text-muted-foreground" aria-live="polite">
                 {formatNumber(lang, targets.length)} {dc("closureSelectedCount")} ·{" "}
                 {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
