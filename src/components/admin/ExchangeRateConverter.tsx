@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowLeftRight, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Coins, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/FormError";
 import { CONVERTER_CURRENCIES, localeFor } from "@/lib/currency";
@@ -47,25 +47,35 @@ export function ExchangeRateConverter({
     }).format(n);
   };
   const inputClass =
-    "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground";
+    "h-12 w-full min-w-0 rounded-xl border border-border bg-background/90 px-3.5 text-base font-bold tabular-nums text-foreground shadow-inner outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/40";
   return (
-    <div className="mt-4 border-y border-border py-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">{ec("title")}</h3>
+    <div className="flex flex-col rounded-[1.5rem] lg:col-span-3 border border-border/70 bg-card/90 p-4 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.8)] sm:p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
+          <Coins size={20} aria-hidden />
+        </span>
+        <h3 className="min-w-0 flex-1 font-extrabold">{ec("title")}</h3>
         <Button
           variant="outline"
-          size="icon"
+          className="h-10 shrink-0 rounded-full px-3.5 font-bold shadow-sm transition hover:-translate-y-0.5"
           disabled={loading}
           onClick={refresh}
           title={ec("refresh")}
           aria-label={ec("refresh")}
         >
-          <RefreshCw className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+          />
+          {ec("refresh")}
         </Button>
       </div>
-      <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">{ec("note")}</p>
-      <div className="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <label htmlFor={id + "-amount"} className="space-y-2 text-xs">
+      <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">{ec("note")}</p>
+      <div className="mt-4 grid items-end gap-3 sm:grid-cols-12">
+        <label
+          htmlFor={id + "-amount"}
+          className="block space-y-1.5 text-xs font-bold sm:col-span-4"
+        >
           {ec("amount")}
           <input
             id={id + "-amount"}
@@ -81,11 +91,11 @@ export function ExchangeRateConverter({
             aria-describedby={!valid ? id + "-amount-error" : undefined}
           />
         </label>
-        <label htmlFor={id + "-from"} className="space-y-2 text-xs">
+        <label htmlFor={id + "-from"} className="block space-y-1.5 text-xs font-bold sm:col-span-3">
           {ec("from")}
           <select
             id={id + "-from"}
-            className={inputClass + " block"}
+            className={inputClass + " block cursor-pointer"}
             value={from}
             onChange={(e) => {
               const c = CONVERTER_CURRENCIES.find((c) => c === e.target.value);
@@ -98,9 +108,8 @@ export function ExchangeRateConverter({
           </select>
         </label>
         <Button
-          variant="ghost"
-          className="h-11"
-          size="icon"
+          variant="outline"
+          className="mx-auto grid size-11 sm:col-span-1 shrink-0 place-items-center rounded-full bg-primary p-0 text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:bg-primary/90"
           title={ec("swap")}
           aria-label={ec("swap")}
           onClick={() => {
@@ -108,13 +117,13 @@ export function ExchangeRateConverter({
             setTo(from);
           }}
         >
-          <ArrowLeftRight />
+          <ArrowLeftRight size={18} />
         </Button>
-        <label htmlFor={id + "-to"} className="space-y-2 text-xs">
+        <label htmlFor={id + "-to"} className="block space-y-1.5 text-xs font-bold sm:col-span-4">
           {ec("to")}
           <select
             id={id + "-to"}
-            className={inputClass + " block"}
+            className={inputClass + " block cursor-pointer"}
             value={to}
             onChange={(e) => {
               const c = CONVERTER_CURRENCIES.find((c) => c === e.target.value);
@@ -127,48 +136,58 @@ export function ExchangeRateConverter({
           </select>
         </label>
       </div>
-      <div className="mt-4" aria-live="polite">
+      <div
+        className="mt-4 flex-1 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/15 via-secondary/50 to-amber-500/15 px-4 py-3.5"
+        aria-live="polite"
+      >
         {!valid ? (
           <FormError id={id + "-amount-error"} message={ec("invalid")} className="text-sm" />
         ) : snapshot ? (
           <>
             <p
               data-testid="exchange-result"
-              className="break-words text-xl font-semibold tabular-nums"
+              className="break-words text-xl font-extrabold tabular-nums sm:text-2xl"
             >
               <bdi>
                 {format(value, from)} ≈{" "}
                 {format(convertCurrency(value, from, to, snapshot.rates), to)}
               </bdi>
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs font-semibold text-muted-foreground">
               <bdi>
                 {format(1, from)} ≈ {format(convertCurrency(1, from, to, snapshot.rates), to)}
               </bdi>
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">{ec(loading ? "loading" : "unavailable")}</p>
-        )}
-        {snapshot && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {ec("updated")}: {new Date(snapshot.updatedAt).toLocaleString(localeFor(lang))}
+          <p className="text-sm font-semibold text-muted-foreground">
+            {ec(loading ? "loading" : "unavailable")}
           </p>
         )}
         {snapshot && (error || ratesExpired(snapshot)) && (
-          <p role="status" className="mt-2 text-xs text-destructive">
+          <p role="status" className="mt-2 text-xs font-bold text-destructive">
             {ec(ratesExpired(snapshot) ? "stale" : "cached")}
           </p>
         )}
       </div>
-      <a
-        className="mt-3 inline-block text-xs text-primary underline underline-offset-4"
-        href="https://www.exchangerate-api.com"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {ui("Rates source")}
-      </a>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {snapshot ? (
+          <span>
+            {ec("updated")}: {new Date(snapshot.updatedAt).toLocaleString(localeFor(lang))}
+          </span>
+        ) : (
+          <span />
+        )}
+        <a
+          className="inline-flex items-center gap-1 font-bold text-primary underline-offset-4 hover:underline"
+          href="https://www.exchangerate-api.com"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {ui("Rates source")}
+          <ExternalLink size={12} aria-hidden />
+        </a>
+      </div>
     </div>
   );
 }
