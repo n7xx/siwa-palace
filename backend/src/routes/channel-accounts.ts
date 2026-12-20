@@ -89,10 +89,10 @@ export function registerChannelAccountRoutes(app: FastifyInstance, ctx: RouteCon
     };
   });
 
-  app.patch("/api/admin/channel-settings/:channel", async (req, reply) => {
+  app.patch("/api/admin/channel-settings/:id", async (req, reply) => {
     const identity = await requireAdmin(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
-    const { channel } = req.params as { channel: string };
+    const { id: channel } = req.params as { id: string };
     if (!(CHANNELS as readonly string[]).includes(channel)) return deny(reply, 404, "not_found");
     const parsed = settingsSchema.safeParse(req.body);
     if (!parsed.success) return deny(reply, 400, "invalid_settings");

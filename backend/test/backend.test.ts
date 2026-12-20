@@ -152,6 +152,7 @@ before(async () => {
     "0045_per_person_occupancy_pricing.sql",
     "0046_placeholder_room_pricing.sql",
     "0047_placeholder_pricing_consistency.sql",
+    "0048_channel_accounts.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
