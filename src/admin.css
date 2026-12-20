@@ -1667,3 +1667,48 @@
 .users-premium-page .trash-user-row {
   box-shadow: none;
 }
+
+/* Users page on phones: rows become cards, actions stay readable. */
+@media (max-width: 767px) {
+  .team-profiles-table,
+  .registered-guests-table,
+  .team-profiles-table tbody,
+  .registered-guests-table tbody,
+  .team-profiles-table tr,
+  .registered-guests-table tr,
+  .team-profiles-table td,
+  .team-profiles-table th,
+  .registered-guests-table td,
+  .registered-guests-table th {
+    display: block;
+    width: 100%;
+  }
+  .team-profiles-table thead,
+  .registered-guests-table thead {
+    display: none;
+  }
+  .team-profile-row,
+  .registered-guest-row {
+    margin: 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 1.1rem;
+    background: var(--card);
+    padding: 0.35rem 0.25rem;
+  }
+  .team-profiles-table tbody td,
+  .team-profiles-table tbody th,
+  .registered-guests-table tbody td,
+  .registered-guests-table tbody th {
+    padding: 0.45rem 0.75rem;
+  }
+  .team-profile-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-profile-actions .team-profile-action {
+    min-height: 2.75rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-align: center;
+  }
+}
