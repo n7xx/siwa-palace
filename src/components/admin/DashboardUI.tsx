@@ -1,4 +1,4 @@
-import type { ComponentType, CSSProperties, ReactNode } from "react";
+import { useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { ReservationStatus } from "@/lib/booking/types";
 import { retryLiveNow, useLiveState } from "@/lib/backend/realtime";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -218,7 +218,7 @@ export function LiveIndicator() {
   );
 }
 
-/** Segmented filter with counts: hover/focus lifts in primary, selected stays solid foreground. */
+/** Segmented filter with counts: explicit inline hover/focus and selected states stay readable in both themes. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -231,6 +231,8 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   const { lang } = useI18n();
+  const [hovered, setHovered] = useState<T | null>(null);
+  const [focused, setFocused] = useState<T | null>(null);
   return (
     <div
       role="group"
@@ -239,12 +241,18 @@ export function Segmented<T extends string>({
     >
       {options.map((o) => {
         const active = value === o.value;
+        const highlighted = !active && (hovered === o.value || focused === o.value);
         return (
           <button
             key={o.value}
             type="button"
             aria-pressed={active}
             data-active={active ? "true" : undefined}
+            data-hovered={highlighted ? "true" : undefined}
+            onMouseEnter={() => setHovered(o.value)}
+            onMouseLeave={() => setHovered((current) => (current === o.value ? null : current))}
+            onFocus={() => setFocused(o.value)}
+            onBlur={() => setFocused((current) => (current === o.value ? null : current))}
             style={
               active
                 ? {
@@ -255,7 +263,16 @@ export function Segmented<T extends string>({
                     transform: "translateY(-2px) scale(1.04)",
                     zIndex: 10,
                   }
-                : undefined
+                : highlighted
+                  ? {
+                      backgroundColor: "#f59e0b",
+                      borderColor: "#fbbf24",
+                      color: "#111827",
+                      boxShadow: "0 0 0 3px #111827, 0 12px 26px rgba(0,0,0,.45)",
+                      transform: "translateY(-2px) scale(1.04)",
+                      zIndex: 10,
+                    }
+                  : undefined
             }
             aria-label={
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
@@ -298,11 +315,15 @@ export function Segmented<T extends string>({
                 }`}
               />
             )}
-            <span>{o.label}</span>
+            <span style={highlighted ? { color: "#111827" } : undefined}>{o.label}</span>
             {o.count !== undefined && (
               <span
                 aria-hidden="true"
-                style={active ? { backgroundColor: "#111827", color: "#ffffff" } : undefined}
+                style={
+                  active || highlighted
+                    ? { backgroundColor: "#111827", color: "#ffffff" }
+                    : undefined
+                }
                 className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums transition-colors ${
                   active
                     ? "bg-background/25 text-background"
