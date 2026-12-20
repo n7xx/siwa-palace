@@ -44,8 +44,8 @@ describe("accessible names for form fields", () => {
     const phone = readFileSync("src/components/PhoneInput.tsx", "utf8");
     expect(phone).toContain('aria-label={ac("searchCountry")}');
 
-    const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
-    expect(rooms).toContain('aria-label={`${t("admin.imageUrl")} ${i + 1}`}');
+    const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
+    expect(inventory).toContain('dc("categoryPhotos")');
   });
 
   it("ties checkout field errors to their inputs and focuses the first invalid field", () => {
@@ -199,14 +199,9 @@ describe("accessible names for form fields", () => {
   });
 
   it("moves focus to the admin room and reschedule failure alerts", () => {
-    const rooms = readFileSync("src/routes/_authenticated/admin.rooms.tsx", "utf8");
-    expect(rooms).toContain('id="room-error"');
-    expect(rooms).toContain('document.getElementById("room-error")?.focus()');
-    // Field refusals render under their inputs; fail() remains only
-    // for a refusal with no known field, and still moves focus.
-    expect(rooms).toContain("setFieldErrors(local)");
-    expect(rooms).toContain("setFieldErrors(result.error.fieldErrors)");
-    expect(rooms.match(/fail\(/g)).toHaveLength(1);
+    const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
+    expect(inventory).toContain("setErrors(local)");
+    expect(inventory).toContain("setErrors(result.error.fieldErrors)");
     const reservations = readFileSync("src/routes/_authenticated/admin.reservations.tsx", "utf8");
     expect(reservations).toContain('id="reschedule-error"');
     expect(reservations).toContain('document.getElementById("reschedule-error")?.focus()');

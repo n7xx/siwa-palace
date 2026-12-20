@@ -171,7 +171,6 @@ describe("Instinct #2: explicit is_test flag", () => {
 
   it("dashboard exposes a toggle and badge for categories and plans", () => {
     for (const path of [
-      "src/routes/_authenticated/admin.rooms.tsx",
       "src/routes/_authenticated/admin.rates.tsx",
       "src/routes/_authenticated/admin.inventory.tsx",
     ]) {

@@ -506,7 +506,7 @@ function AdminOverview() {
             {
               label: t("admin.rooms"),
               value: data.rooms.length,
-              to: "/admin/rooms" as const,
+              to: "/admin/inventory" as const,
               icon: Hotel,
             },
             {
