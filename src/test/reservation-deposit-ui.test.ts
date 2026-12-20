@@ -8,7 +8,7 @@ describe("reservation and collect-balance card hierarchy", () => {
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(page).toContain('role="list"');
     expect(page).not.toContain("min-w-[980px]");
-    expect(page).toContain("reservation-row group cursor-pointer rounded-2xl");
+    expect(page).toContain("reservation-row group cursor-pointer rounded-[1.5rem]");
     expect(page).toContain('bc("adm.res.filterStatus")');
     expect(page).toContain("grid min-w-0 grid-cols-2");
     expect(page).not.toContain("whitespace-nowrap text-base font-bold");
@@ -21,7 +21,7 @@ describe("reservation and collect-balance card hierarchy", () => {
     const page = read("src/routes/_authenticated/admin.deposits.tsx");
     expect(page).toContain("sm:grid-cols-2");
     expect(page).toContain("sm:col-span-2");
-    expect(page).toContain("min-h-11 w-full");
+    expect(page).toContain("min-h-12 w-full");
     expect(page).toContain("min-[420px]:grid-cols-3");
     expect(page).toContain("apiCollectDepositBalance");
   });
