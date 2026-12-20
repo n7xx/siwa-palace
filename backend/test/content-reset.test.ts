@@ -84,8 +84,9 @@ test(
          VALUES ('pay-fake', 'res-fake', 'payment', 1000, 'USD', 'succeeded', 1000, 1)`,
       );
       const storage = await pool.query<{ id: string }>(
-        `INSERT INTO storage_objects (bucket, object_key, content_type, size_bytes)
-         VALUES ('site-media', 'fake.jpg', 'image/jpeg', 10) RETURNING id::text AS id`,
+        `INSERT INTO storage_objects (bucket, object_key, content_type, size_bytes, sha256)
+         VALUES ('site-media', 'fake.jpg', 'image/jpeg', 10, $1) RETURNING id::text AS id`,
+        ["a".repeat(64)],
       );
       await pool.query(
         `INSERT INTO gallery_items (id, url, storage_object_id)
