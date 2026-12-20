@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   BadgeCheck,
   Fingerprint,
+  CalendarDays,
 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -3053,14 +3054,13 @@ function UsersPage() {
         </form>
       )}
       {role.isAdmin && (
-        <section className="premium-panel p-4 sm:p-5">
+        <section className="premium-panel registered-guests-panel p-4 sm:p-5">
           <div className="users-section-head">
             <span className="users-section-icon" aria-hidden>
               <Users size={19} />
             </span>
             <div className="min-w-0">
               <h2 className="users-section-title">{dc("guests")}</h2>
-              <p className="users-section-subtitle">{dc("usersResultsLabel")}</p>
             </div>
             <span className="users-count-pill ms-auto">{formatNumber(lang, guests.length)}</span>
           </div>
@@ -3075,108 +3075,120 @@ function UsersPage() {
               )}
             </p>
           ) : (
-            <div className="premium-table-wrap mt-3.5">
-              <table className="w-full min-w-[760px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-start text-xs text-muted-foreground">
-                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                      {dc("fullName")}
-                    </th>
-                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
+            <div className="premium-table-wrap registered-guests-wrap mt-3.5">
+              <table className="registered-guests-table w-full border-collapse text-sm">
+                <caption className="sr-only">{dc("guests")}</caption>
+                <thead className="bg-muted/50 text-start">
+                  <tr>
+                    <th scope="col">{dc("fullName")}</th>
+                    <th scope="col">
                       {dc("phone")} · {dc("country")}
                     </th>
-                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                      {dc("history")}
-                    </th>
-                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
-                      {dc("accountStatus")}
-                    </th>
-                    <th scope="col" className="px-3.5 py-2.5 text-end font-extrabold">
-                      {dc("actions")}
-                    </th>
+                    <th scope="col">{dc("history")}</th>
+                    <th scope="col">{dc("accountStatus")}</th>
+                    <th scope="col">{dc("actions")}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {guests.map((p) => (
-                    <tr key={p.id} className="border-t border-border first:border-0">
-                      <td className="px-3.5 py-3">
-                        <span className="flex items-center gap-2.5">
-                          <span className="users-avatar size-9 text-xs" aria-hidden>
-                            {(p.full_name || p.email || "?").trim().charAt(0).toUpperCase()}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-extrabold">
-                              {p.full_name || "—"}
+                <tbody className="divide-y divide-border">
+                  {guests.map((p) => {
+                    const displayName = p.full_name || p.email || "—";
+                    const initials = displayName
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase())
+                      .join("");
+                    const bookingCount = bookingsByEmail.get(p.email) ?? 0;
+                    return (
+                      <tr key={p.id} className="registered-guest-row">
+                        <th scope="row" className="registered-guest-member">
+                          <div className="flex items-center gap-3">
+                            <span className="users-avatar" aria-hidden>
+                              {initials || "SP"}
                             </span>
-                            <span
-                              dir="ltr"
-                              className="block truncate text-start text-xs text-muted-foreground"
+                            <div className="min-w-0">
+                              <p className="registered-guest-name">{displayName}</p>
+                              <p className="team-profile-identifier" dir="ltr">
+                                {p.email || "—"}
+                              </p>
+                            </div>
+                          </div>
+                        </th>
+                        <td className="team-profile-contact registered-guest-contact">
+                          <span dir="ltr">{p.phone || "—"}</span>
+                          <span>{p.country || "—"}</span>
+                        </td>
+                        <td className="registered-guest-history">
+                          <span
+                            className="registered-guest-history-pill"
+                            aria-label={`${dc("history")}: ${formatNumber(lang, bookingCount)}`}
+                          >
+                            <CalendarDays size={14} aria-hidden />
+                            {formatNumber(lang, bookingCount)}
+                          </span>
+                        </td>
+                        <td className="team-profile-status registered-guest-status">
+                          {statusBadge(p.accountStatus)}
+                        </td>
+                        <td className="registered-guest-actions-cell">
+                          <div className="team-profile-actions registered-guest-actions">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="team-profile-action is-edit registered-guest-invite"
+                              disabled={busy || !p.email || p.accountStatus === "disabled"}
+                              onClick={() => void createInvitation(p.email, "staff")}
                             >
-                              {p.email}
-                            </span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-3.5 py-3 text-muted-foreground">
-                        {p.phone || "—"} · {p.country || "—"}
-                      </td>
-                      <td className="px-3.5 py-3 tabular-nums">
-                        {bookingsByEmail.get(p.email) ?? 0}
-                      </td>
-                      <td className="px-3.5 py-3">{statusBadge(p.accountStatus)}</td>
-                      <td className="px-3.5 py-3 text-end">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy || !p.email || p.accountStatus === "disabled"}
-                          onClick={() => void createInvitation(p.email, "staff")}
-                        >
-                          {dc("staff")}
-                        </Button>{" "}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className={
-                            p.accountStatus === "disabled" ? undefined : "text-destructive"
-                          }
-                          disabled={busy}
-                          onClick={() => {
-                            setPendingStatusChange({
-                              userId: p.id,
-                              email: p.email,
-                              disabled: p.accountStatus !== "disabled",
-                              targetIsAdmin: false,
-                            });
-                            setReauthPassword("");
-                            setGoogleGrant(null);
-                          }}
-                        >
-                          {p.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
-                          {dc(p.accountStatus === "disabled" ? "enableAccount" : "disableAccount")}
-                        </Button>{" "}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="text-destructive"
-                          onClick={() => {
-                            setPendingDelete({
-                              userId: p.id,
-                              label: p.email,
-                              identifiers: deleteConfirmationIdentifiers(null, p.email),
-                              targetIsAdmin: false,
-                            });
-                            setDeleteConfirm("");
-                            setGoogleGrant(null);
-                            setReauthPassword("");
-                          }}
-                        >
-                          {dc("moveUserToTrash")}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                              <UserPlus /> {dc("invite")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className={`team-profile-action ${p.accountStatus === "disabled" ? "is-enable" : "is-disable"}`}
+                              disabled={busy}
+                              onClick={() => {
+                                setPendingStatusChange({
+                                  userId: p.id,
+                                  email: p.email,
+                                  disabled: p.accountStatus !== "disabled",
+                                  targetIsAdmin: false,
+                                });
+                                setReauthPassword("");
+                                setGoogleGrant(null);
+                              }}
+                            >
+                              {p.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
+                              {dc(
+                                p.accountStatus === "disabled" ? "enableAccount" : "disableAccount",
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="team-profile-action is-delete"
+                              disabled={busy}
+                              onClick={() => {
+                                setPendingDelete({
+                                  userId: p.id,
+                                  label: p.email,
+                                  identifiers: deleteConfirmationIdentifiers(null, p.email),
+                                  targetIsAdmin: false,
+                                });
+                                setDeleteConfirm("");
+                                setGoogleGrant(null);
+                                setReauthPassword("");
+                              }}
+                            >
+                              {dc("moveUserToTrash")}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
