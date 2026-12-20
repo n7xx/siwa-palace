@@ -112,6 +112,9 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/dashboard",
   "GET /api/admin/users",
   "POST /api/admin/users",
+  "GET /api/admin/users/sudo-mode",
+  "POST /api/admin/users/sudo-mode/close",
+  "GET /api/admin/users/trash",
   "GET /api/admin/team-profiles",
   "POST /api/admin/exports/audit",
   "GET /api/admin/audit-events",
@@ -158,6 +161,8 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/enable$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/reset-password$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/restore$/ },
+  { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/permanent$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/profile$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/email-change$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
@@ -393,6 +398,10 @@ export function isAllowedApiRoute(method: string, pathname: string): boolean {
     return true;
   }
   if (EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
+  // "trash" and "sudo-mode" are reserved segments under /admin/users,
+  // never user ids: DELETE /admin/users/trash must not fall through to
+  // the move-to-trash route as if "trash" were an account id.
+  if (/^\/api\/admin\/users\/(?:trash|sudo-mode)(?:\/|$)/.test(pathname)) return false;
   if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
     return true;
   }

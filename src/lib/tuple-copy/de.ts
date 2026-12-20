@@ -775,9 +775,55 @@ export const dashboardData = {
   profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",
   deleteUserWarning:
-    "Dieses Konto endgültig löschen? Sitzungen, Rollen und Profil werden entfernt. Reservierungen bleiben ohne Kontoverknüpfung erhalten. Das kann nicht rückgängig gemacht werden.",
+    "Dieses Konto in den Papierkorb verschieben? Die Person wird überall abgemeldet und kann sich nicht mehr anmelden. Das Konto bleibt 30 Tage im Papierkorb und kann wiederhergestellt werden; danach wird es endgültig gelöscht. Reservierungen bleiben erhalten.",
   deleteUserTypeEmail: "Geben Sie zur Bestätigung den Benutzernamen oder die E-Mail-Adresse ein",
   userDeleted: "Benutzer gelöscht.",
+  sudoTitle: "Benutzerverwaltung (Sudo-Modus)",
+  sudoScopeHint:
+    "Öffnen Sie die Benutzerverwaltung, um Konten zu erstellen, zu bearbeiten, zu deaktivieren, wiederherzustellen und zu löschen. Sie bleibt nur kurz geöffnet und schließt sich dann von selbst. Sie gilt nur für die Benutzerverwaltung, für nichts anderes im Dashboard.",
+  sudoOpen: "Benutzerverwaltung öffnen",
+  sudoActive: "Die Benutzerverwaltung ist geöffnet",
+  sudoClosedState: "Die Benutzerverwaltung ist geschlossen",
+  sudoExpiresIn: "Schließt in",
+  sudoCloseNow: "Jetzt schließen",
+  sudoOpened: "Die Benutzerverwaltung ist geöffnet.",
+  sudoClosedDone: "Benutzerverwaltung geschlossen.",
+  sudoExpired:
+    "Die Benutzerverwaltung wurde geschlossen, weil ihre Zeit abgelaufen ist. Öffnen Sie sie erneut, um fortzufahren.",
+  sudoStatusLoadError: "Der Status der Benutzerverwaltung konnte nicht geladen werden.",
+  sudoRetry: "Erneut versuchen",
+  saveErrorSudoRequired:
+    "Die Benutzerverwaltung ist geschlossen. Öffnen Sie sie oben und versuchen Sie es erneut.",
+  sudoPasskeyHint:
+    "Für dieses Konto ist ein Passkey verfügbar, aber die Passkey-Bestätigung ist hier noch nicht bereit. Verwenden Sie Google oder Ihr Passwort, falls angezeigt.",
+  sudoNoMethod:
+    "Für dieses Konto ist keine Bestätigungsmethode verfügbar, daher kann die Benutzerverwaltung hier nicht geöffnet werden.",
+  sudoDeleteSeparate:
+    "Auch bei geöffneter Benutzerverwaltung braucht das Löschen eines Kontos, besonders eines Admins, weiterhin eine eigene, separate Bestätigung: Geben Sie den Benutzernamen oder die E-Mail ein und bestätigen Sie Ihre Identität erneut.",
+  moveUserToTrash: "In den Papierkorb",
+  userMovedToTrash: "Benutzer für 30 Tage in den Papierkorb verschoben.",
+  trashTitle: "Papierkorb",
+  trashHint:
+    "Gelöschte Konten bleiben hier 30 Tage. Stellen Sie eines wieder her, um es zurückzubringen, oder löschen Sie es endgültig, bevor seine Zeit abläuft.",
+  trashEmpty: "Der Papierkorb ist leer. Gelöschte Konten erscheinen hier für 30 Tage.",
+  trashLoadError: "Der Papierkorb konnte nicht geladen werden.",
+  trashLockedHint:
+    "Öffnen Sie oben die Benutzerverwaltung, um Konten wiederherzustellen oder endgültig zu löschen.",
+  trashDeletedAt: "In den Papierkorb verschoben",
+  trashPurgeAfter: "Endgültig gelöscht nach",
+  trashDeletedBy: "Gelöscht von",
+  trashRestore: "Wiederherstellen",
+  trashRestored: "Konto wiederhergestellt.",
+  trashPermanentDelete: "Endgültig löschen",
+  trashPermanentWarning:
+    "Dieses Konto jetzt endgültig löschen? Das Konto wird für immer gelöscht und kann nicht rückgängig gemacht oder wiederhergestellt werden. Reservierungen bleiben ohne Kontoverknüpfung erhalten. Geben Sie den Benutzernamen oder die E-Mail ein und bestätigen Sie Ihre Identität erneut, um fortzufahren.",
+  trashPermanentDone: "Konto endgültig gelöscht.",
+  trashPurgeDue: "Endgültige Löschung fällig",
+  trashDaysLeftOne: "Noch 1 Tag",
+  trashDaysLeftTwo: "Noch 2 Tage",
+  trashDaysLeftFew: "Noch {days} Tage",
+  trashDaysLeftMany: "Noch {days} Tage",
+  trashDaysLeftOther: "Noch {days} Tage",
   pendingInvites: "Offene Einladungen",
   resendInvite: "Einladung erneut senden",
   resendAllInvites: "Alle offenen Einladungen erneut senden",
