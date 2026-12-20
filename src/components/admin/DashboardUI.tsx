@@ -231,7 +231,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card p-1.5"
+      className="flex max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border-2 border-foreground/25 bg-muted p-2 shadow-inner [scrollbar-width:thin]"
     >
       {options.map((o) => (
         <button
@@ -242,36 +242,32 @@ export function Segmented<T extends string>({
             o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
           }
           onClick={() => onChange(o.value)}
-          className={`flex min-h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+          className={`flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border-2 px-3.5 py-2 text-sm font-bold leading-none shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted ${
             o.tone === "attention"
               ? value === o.value
-                ? "bg-amber-500 font-semibold text-white shadow-sm dark:bg-amber-400 dark:text-amber-950"
-                : "bg-amber-500/15 font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/60 hover:bg-amber-500/25 dark:text-amber-300"
+                ? "border-amber-950 bg-amber-400 text-amber-950 ring-2 ring-amber-100 dark:border-amber-100"
+                : "border-amber-700 bg-amber-200 text-amber-950 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-300 dark:hover:bg-amber-200"
               : o.tone === "success"
                 ? value === o.value
-                  ? "bg-emerald-600 font-semibold text-white shadow-sm dark:bg-emerald-500 dark:text-emerald-950"
-                  : "bg-emerald-500/15 font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/50 hover:bg-emerald-500/25 dark:text-emerald-300"
+                  ? "border-emerald-950 bg-emerald-400 text-emerald-950 ring-2 ring-emerald-100 dark:border-emerald-100"
+                  : "border-emerald-700 bg-emerald-200 text-emerald-950 hover:bg-emerald-300 dark:border-emerald-300 dark:bg-emerald-300 dark:hover:bg-emerald-200"
                 : value === o.value
-                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
-                  : "font-medium text-muted-foreground ring-1 ring-inset ring-border/70 hover:bg-secondary hover:text-foreground"
+                  ? "border-primary-foreground bg-primary text-primary-foreground ring-2 ring-foreground/70"
+                  : "border-foreground/45 bg-card text-foreground hover:border-foreground hover:bg-secondary"
           }`}
         >
           <span>{o.label}</span>
           {o.count !== undefined && (
             <span
               aria-hidden="true"
-              className={`inline-flex h-6 min-w-7 items-center justify-center rounded-full px-2 text-[13px] font-extrabold leading-none tabular-nums ring-1 ring-inset ring-black/10 dark:ring-white/15 ${
+              className={`inline-flex h-7 min-w-8 items-center justify-center rounded-md border px-2 text-sm font-black leading-none tabular-nums ${
                 o.tone === "attention"
-                  ? value === o.value
-                    ? "bg-white/25 dark:bg-amber-950/20"
-                    : "bg-amber-500 text-white dark:text-amber-950"
+                  ? "border-amber-950 bg-amber-950 text-amber-100"
                   : o.tone === "success"
-                    ? value === o.value
-                      ? "bg-white/25 dark:bg-emerald-950/20"
-                      : "bg-emerald-600 text-white dark:text-emerald-950"
+                    ? "border-emerald-950 bg-emerald-950 text-emerald-100"
                     : value === o.value
-                      ? "bg-primary-foreground/25 text-primary-foreground"
-                      : "bg-foreground/10 text-foreground"
+                      ? "border-primary-foreground bg-primary-foreground text-primary"
+                      : "border-foreground bg-foreground text-background"
               }`}
             >
               <bdi>{formatNumber(lang, o.count)}</bdi>

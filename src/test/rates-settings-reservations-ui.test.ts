@@ -16,13 +16,13 @@ describe("rates settings reservations RTL UI", () => {
     expect(formatDate("2027-06-10", "ar")).toContain("2027");
   });
 
-  it("wraps reservation filters instead of overflowing horizontally", () => {
+  it("keeps reservation filters in one clean scrollable row", () => {
     const ui = read("src/components/admin/DashboardUI.tsx");
-    expect(ui).toContain("flex flex-wrap gap-1.5");
-    expect(ui).not.toContain("overflow-x-auto");
+    expect(ui).toContain("flex max-w-full flex-nowrap gap-2 overflow-x-auto");
+    expect(ui).not.toContain("flex flex-wrap gap-1.5");
     expect(ui).toContain("formatNumber(lang, o.count)");
-    expect(ui).toContain("inline-flex h-6 min-w-7 items-center justify-center rounded-full px-2");
-    expect(ui).toContain("text-[13px] font-extrabold leading-none tabular-nums");
+    expect(ui).toContain("inline-flex h-7 min-w-8 items-center justify-center rounded-md");
+    expect(ui).toContain("text-sm font-black leading-none tabular-nums");
     expect(ui).toContain("aria-label={");
     expect(ui).toContain("`${o.label}: ${formatNumber(lang, o.count)}`");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
