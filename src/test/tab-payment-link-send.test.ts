@@ -80,26 +80,39 @@ describe("Staging-only Tab link note", () => {
     );
   });
 
-  it("shows exact template and rejection reasons under the input", () => {
+  it("keeps exact template and rejection reasons in the collapsed details", () => {
     const admin = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(admin).toContain('id="staging-tab-link-note"');
     expect(admin).toContain("https://book.tab.travel/&lt;advance-booking-link&gt;");
     expect(admin).toContain("مش لازم Gmail");
     expect(admin).toContain("حساب Siwa Palace");
     expect(admin).toContain("مهلة الدفع");
-    const inputIndex = admin.indexOf('id="tab-payment-link"');
+    const sendIndex = admin.indexOf('o("tabLinkSend")');
     const noteIndex = admin.indexOf('id="staging-tab-link-note"');
-    const feedbackIndex = admin.indexOf('id="tab-payment-link-feedback"');
-    expect(noteIndex).toBeGreaterThan(inputIndex);
-    expect(feedbackIndex).toBeGreaterThan(noteIndex);
+    expect(noteIndex).toBeGreaterThan(sendIndex);
   });
 });
 
 describe("Tab modal simplification", () => {
-  it("keeps amount, deadline and status prominent and collapses instructions", () => {
+  it("front shows only amount, link and send; everything else is collapsed", () => {
     const admin = read("src/routes/_authenticated/admin.reservations.tsx");
-    expect(admin).toContain('o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>');
-    expect(admin).toContain("<details");
-    expect(admin).toContain('id="tab-payment-link-feedback"');
+    const section = admin.slice(admin.indexOf('id="reservation-tab-payment"'));
+    const amountIndex = section.indexOf('o("tabAmountDue")');
+    const inputIndex = section.indexOf('id="tab-payment-link"');
+    const feedbackIndex = section.indexOf('id="tab-payment-link-feedback"');
+    const sendIndex = section.indexOf('o("tabLinkSend")');
+    const detailsIndex = section.indexOf("<details");
+    expect(amountIndex).toBeGreaterThan(-1);
+    expect(inputIndex).toBeGreaterThan(amountIndex);
+    expect(feedbackIndex).toBeGreaterThan(inputIndex);
+    expect(sendIndex).toBeGreaterThan(feedbackIndex);
+    expect(detailsIndex).toBeGreaterThan(sendIndex);
+    const front = section.slice(0, detailsIndex);
+    expect(front).not.toContain('o("tabPaymentDeadline")');
+    expect(front).not.toContain('o("tabCopyAll")');
+    expect(front).not.toContain('o("tabVerify")');
+    expect(section).toContain('o("tabPaymentDeadline")');
+    expect(section).toContain('o("tabCopyAll")');
+    expect(section).toContain('o("tabVerify")');
   });
 });

@@ -1860,139 +1860,200 @@ function ReservationDetail({
               <span className="rounded-full bg-primary px-3 py-1.5 font-bold text-primary-foreground tabular-nums">
                 {o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>
               </span>
-              <span className="rounded-full border bg-background px-3 py-1.5 font-medium tabular-nums">
-                {o("tabPaymentDeadline")}:{" "}
-                <bdi>
-                  {res.paymentDueAt
-                    ? formatDateTime(lang, res.paymentDueAt)
-                    : o("tabDeadlineUnset")}
-                </bdi>
-              </span>
-              <span className="rounded-full border bg-background px-3 py-1.5 font-medium">
-                {bc(`bk.status.${res.status}`)}
-              </span>
             </div>
           </div>
-          <details className="mt-2 text-sm text-muted-foreground">
-            <summary className="cursor-pointer font-medium">{o("tabStep2Title")}</summary>
-            <p className="mt-1 max-w-2xl leading-6">{o("tabHint")}</p>
-          </details>
-
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              {tabStepTitles[currentTabStep - 1]}
-            </summary>
-            <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {tabStepTitles.map((title, index) => {
-                const step = index + 1;
-                const state =
-                  step < currentTabStep
-                    ? o("tabCompletedStep")
-                    : step === currentTabStep
-                      ? o("tabCurrentStep")
-                      : o("tabUpcomingStep");
-                return (
-                  <li
-                    key={title}
-                    aria-current={step === currentTabStep ? "step" : undefined}
-                    className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
-                      step === currentTabStep
-                        ? "border-primary bg-primary/10 font-semibold"
-                        : step < currentTabStep
-                          ? "bg-background text-muted-foreground"
-                          : "bg-background/60 text-muted-foreground"
-                    }`}
-                  >
-                    <span
-                      aria-hidden
-                      className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
-                    >
-                      {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block leading-5">{title}</span>
-                      <span className="block text-xs font-normal">{state}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </details>
-
-          <div className="mt-3 grid gap-3">
-            <section className="rounded-md border bg-background p-3">
-              <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
-              <details className="mt-1 text-sm text-muted-foreground">
-                <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
-                <p className="mt-1 leading-6">
-                  {res.status === "awaiting_payment" && res.paymentDueAt
-                    ? o("tabStep1Done")
-                    : o("tabStep1Body")}
-                </p>
-              </details>
-              {res.status !== "awaiting_payment" && (
+          <div className="mt-3">
+            <label className="block text-base font-semibold" htmlFor="tab-payment-link">
+              {o("tabLinkLabel")}
+            </label>
+            <input
+              id="tab-payment-link"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              dir="ltr"
+              maxLength={2048}
+              value={tabPaymentLink}
+              aria-describedby={
+                [
+                  showStagingTabLinkNote ? "staging-tab-link-note" : null,
+                  tabLinkFeedback ? "tab-payment-link-feedback" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              onChange={(e) => {
+                setTabPaymentLink(e.target.value);
+                setTabLinkFeedback(null);
+              }}
+              placeholder="https://book.tab.travel/..."
+              className={inputCls + " mt-3 min-h-12 text-left text-base"}
+            />
+            {tabLinkFeedback && (
+              <div
+                id="tab-payment-link-feedback"
+                role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
+                aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
+                className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
+                  tabLinkFeedback.kind === "success"
+                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                    : "border-destructive/50 bg-destructive/10 text-destructive"
+                }`}
+              >
+                <span className="flex min-w-0 items-start gap-2">
+                  {tabLinkFeedback.kind === "success" && (
+                    <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
+                  )}
+                  <span>
+                    {tabLinkFeedback.message}
+                    {tabLinkFeedback.kind === "success" && (
+                      <>
+                        {" "}
+                        <bdi className="tabular-nums">{res.reference}</bdi>
+                      </>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTabLinkFeedback(null)}
+                  aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
+                  className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy || !tabPaymentLink.trim()}
+                className={btnPrimary + " min-h-12"}
+                onClick={() => void sendTabPaymentLink(false)}
+              >
+                <BellRing size={16} /> {o("tabLinkSend")}
+              </Button>
+              {res.tabPaymentLinkUrl && (
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={busy || !canTransition(res.status, "awaiting_payment")}
-                  onClick={() => setStatus("awaiting_payment")}
-                  className={btnPrimary + " mt-2 min-h-11"}
+                  disabled={busy || !tabPaymentLink.trim()}
+                  className={btnOutline + " min-h-12"}
+                  onClick={() => void sendTabPaymentLink(true)}
                 >
-                  {o("tabStartDeadline")}
+                  {o("tabLinkResend")}
                 </Button>
               )}
-            </section>
-
-            <section className="rounded-md border bg-background p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
-                  <details className="mt-1 text-sm text-muted-foreground">
-                    <summary className="cursor-pointer">{o("tabCopyAll")}</summary>
-                    <p className="mt-1 max-w-3xl leading-6">{o("tabStep2Body")}</p>
-                    <p className="mt-1 font-medium text-destructive">{o("tabCurrencyWarning")}</p>
-                  </details>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={btnOutline + " min-h-11 shrink-0"}
-                  onClick={() => void copyAllTabFields()}
-                >
-                  <Copy size={15} /> {o("tabCopyAll")}
-                </Button>
+            </div>
+          </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium">{o("tabStep2Title")}</summary>
+            <div className="mt-3 grid gap-3">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <span className="rounded-full border bg-background px-3 py-1.5 font-medium tabular-nums">
+                  {o("tabPaymentDeadline")}:{" "}
+                  <bdi>
+                    {res.paymentDueAt
+                      ? formatDateTime(lang, res.paymentDueAt)
+                      : o("tabDeadlineUnset")}
+                  </bdi>
+                </span>
+                <span className="rounded-full border bg-background px-3 py-1.5 font-medium">
+                  {bc(`bk.status.${res.status}`)}
+                </span>
               </div>
-              <div className="mt-4 rounded-lg border-2 border-primary/50 bg-primary/5 p-4">
-                <label className="block text-base font-semibold" htmlFor="tab-payment-link">
-                  {o("tabLinkLabel")}
-                </label>
+              <details className="mt-2 text-sm text-muted-foreground">
+                <summary className="cursor-pointer font-medium">{o("tabStep2Title")}</summary>
+                <p className="mt-1 max-w-2xl leading-6">{o("tabHint")}</p>
+              </details>
+
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-medium">
+                  {tabStepTitles[currentTabStep - 1]}
+                </summary>
+                <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                  {tabStepTitles.map((title, index) => {
+                    const step = index + 1;
+                    const state =
+                      step < currentTabStep
+                        ? o("tabCompletedStep")
+                        : step === currentTabStep
+                          ? o("tabCurrentStep")
+                          : o("tabUpcomingStep");
+                    return (
+                      <li
+                        key={title}
+                        aria-current={step === currentTabStep ? "step" : undefined}
+                        className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
+                          step === currentTabStep
+                            ? "border-primary bg-primary/10 font-semibold"
+                            : step < currentTabStep
+                              ? "bg-background text-muted-foreground"
+                              : "bg-background/60 text-muted-foreground"
+                        }`}
+                      >
+                        <span
+                          aria-hidden
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
+                        >
+                          {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block leading-5">{title}</span>
+                          <span className="block text-xs font-normal">{state}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </details>
+
+              <section className="rounded-md border bg-background p-3">
+                <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
+                  <p className="mt-1 leading-6">
+                    {res.status === "awaiting_payment" && res.paymentDueAt
+                      ? o("tabStep1Done")
+                      : o("tabStep1Body")}
+                  </p>
+                </details>
+                {res.status !== "awaiting_payment" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy || !canTransition(res.status, "awaiting_payment")}
+                    onClick={() => setStatus("awaiting_payment")}
+                    className={btnPrimary + " mt-2 min-h-11"}
+                  >
+                    {o("tabStartDeadline")}
+                  </Button>
+                )}
+              </section>
+              <section className="rounded-md border bg-background p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
+                    <details className="mt-1 text-sm text-muted-foreground">
+                      <summary className="cursor-pointer">{o("tabCopyAll")}</summary>
+                      <p className="mt-1 max-w-3xl leading-6">{o("tabStep2Body")}</p>
+                      <p className="mt-1 font-medium text-destructive">{o("tabCurrencyWarning")}</p>
+                    </details>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={btnOutline + " min-h-11 shrink-0"}
+                    onClick={() => void copyAllTabFields()}
+                  >
+                    <Copy size={15} /> {o("tabCopyAll")}
+                  </Button>
+                </div>
                 <details className="mt-1 text-sm text-muted-foreground">
                   <summary className="cursor-pointer">{o("tabLinkLabel")}</summary>
                   <p className="mt-1 leading-6">{o("tabLinkHint")}</p>
                 </details>
-                <input
-                  id="tab-payment-link"
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  dir="ltr"
-                  maxLength={2048}
-                  value={tabPaymentLink}
-                  aria-describedby={
-                    [
-                      showStagingTabLinkNote ? "staging-tab-link-note" : null,
-                      tabLinkFeedback ? "tab-payment-link-feedback" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                  onChange={(e) => {
-                    setTabPaymentLink(e.target.value);
-                    setTabLinkFeedback(null);
-                  }}
-                  placeholder="https://book.tab.travel/..."
-                  className={inputCls + " mt-3 min-h-12 text-left text-base"}
-                />
                 {showStagingTabLinkNote && (
                   <div
                     id="staging-tab-link-note"
@@ -2027,63 +2088,6 @@ function ReservationDetail({
                     </ul>
                   </div>
                 )}
-                {tabLinkFeedback && (
-                  <div
-                    id="tab-payment-link-feedback"
-                    role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
-                    aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
-                    className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
-                      tabLinkFeedback.kind === "success"
-                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-                        : "border-destructive/50 bg-destructive/10 text-destructive"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-start gap-2">
-                      {tabLinkFeedback.kind === "success" && (
-                        <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
-                      )}
-                      <span>
-                        {tabLinkFeedback.message}
-                        {tabLinkFeedback.kind === "success" && (
-                          <>
-                            {" "}
-                            <bdi className="tabular-nums">{res.reference}</bdi>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabLinkFeedback(null)}
-                      aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
-                      className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <X size={16} aria-hidden />
-                    </button>
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={busy || !tabPaymentLink.trim()}
-                    className={btnPrimary + " min-h-12"}
-                    onClick={() => void sendTabPaymentLink(false)}
-                  >
-                    <BellRing size={16} /> {o("tabLinkSend")}
-                  </Button>
-                  {res.tabPaymentLinkUrl && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={busy || !tabPaymentLink.trim()}
-                      className={btnOutline + " min-h-12"}
-                      onClick={() => void sendTabPaymentLink(true)}
-                    >
-                      {o("tabLinkResend")}
-                    </Button>
-                  )}
-                </div>
                 {res.tabPaymentLinkSentAt && (
                   <div className="mt-3 space-y-1 text-sm" role="status">
                     <p className="text-xs text-muted-foreground">
@@ -2126,176 +2130,180 @@ function ReservationDetail({
                     </p>
                   </div>
                 )}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {tabFields.map((field) => (
-                  <div
-                    key={field.label}
-                    className="flex items-start justify-between gap-2 rounded-md border p-2.5"
-                  >
-                    <span className="min-w-0 text-sm">
-                      <span className="block text-xs text-muted-foreground">{field.label}</span>
-                      <span className="mt-0.5 block break-words font-medium leading-5">
-                        <bdi>{field.display}</bdi>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {tabFields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="flex items-start justify-between gap-2 rounded-md border p-2.5"
+                    >
+                      <span className="min-w-0 text-sm">
+                        <span className="block text-xs text-muted-foreground">{field.label}</span>
+                        <span className="mt-0.5 block break-words font-medium leading-5">
+                          <bdi>{field.display}</bdi>
+                        </span>
                       </span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={btnOutline + " min-h-10 shrink-0"}
-                      onClick={() => void copyTabField(field.label, field.value)}
-                      aria-label={`${o("tabCopy")} ${field.label}`}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={btnOutline + " min-h-10 shrink-0"}
+                        onClick={() => void copyTabField(field.label, field.value)}
+                        aria-label={`${o("tabCopy")} ${field.label}`}
+                      >
+                        <Copy size={14} /> {o("tabCopy")}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <details className="rounded-md border bg-background p-3">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  3. {o("tabStep3Title")}
+                </summary>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+                    {o("tabStep3Body")}
+                  </p>
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
+                    {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
+                    {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {[
+                    o("tabCheckPaid"),
+                    o("tabCheckGuestDates"),
+                    o("tabCheckAmount"),
+                    o("tabCheckDescription"),
+                  ].map((label, index) => (
+                    <label
+                      key={label}
+                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
+                        tabChecks[index] ? "border-primary bg-primary/10" : ""
+                      }`}
                     >
-                      <Copy size={14} /> {o("tabCopy")}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <details className="rounded-md border bg-background p-3">
-              <summary className="cursor-pointer text-sm font-semibold">
-                3. {o("tabStep3Title")}
-              </summary>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-                  {o("tabStep3Body")}
-                </p>
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
-                  {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
-                  {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
-                </span>
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {[
-                  o("tabCheckPaid"),
-                  o("tabCheckGuestDates"),
-                  o("tabCheckAmount"),
-                  o("tabCheckDescription"),
-                ].map((label, index) => (
-                  <label
-                    key={label}
-                    className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
-                      tabChecks[index] ? "border-primary bg-primary/10" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-5 shrink-0"
-                      checked={tabChecks[index]}
-                      onChange={(e) =>
-                        setTabChecks((checks) =>
-                          checks.map((checked, i) => (i === index ? e.target.checked : checked)),
-                        )
-                      }
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </details>
-
-            <section className="rounded-md border bg-background p-3">
-              <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
-              <details className="mt-1 text-sm text-muted-foreground">
-                <summary className="cursor-pointer font-medium">{o("tabWhatHappensTitle")}</summary>
-                <p className="mt-1 leading-6">{o("tabStep4Body")}</p>
-                <p className="mt-1 leading-6">{o("tabWhatHappensBody")}</p>
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0"
+                        checked={tabChecks[index]}
+                        onChange={(e) =>
+                          setTabChecks((checks) =>
+                            checks.map((checked, i) => (i === index ? e.target.checked : checked)),
+                          )
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
               </details>
-              {role.isAdmin ? (
-                <form
-                  noValidate
-                  onSubmit={(e) => void verifyTabPayment(e)}
-                  className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-                >
-                  <label className="text-sm">
-                    {o("tabReference")}
-                    <input
-                      required
-                      maxLength={128}
-                      dir="ltr"
-                      autoComplete="off"
-                      value={tabReference}
-                      onChange={(e) => setTabReference(e.target.value)}
-                      className={inputCls + " mt-1 text-left"}
-                      aria-invalid={fieldErrors["tabReference"] ? true : undefined}
-                      aria-describedby={
-                        fieldErrors["tabReference"] ? "tab-reference-error" : undefined
-                      }
-                    />
-                    <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabReferenceHint")}
-                    </span>
-                  </label>
-                  <label className="text-sm">
-                    {o("tabAmount")}
-                    <input
-                      required
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      inputMode="decimal"
-                      dir="ltr"
-                      placeholder="0.00"
-                      value={tabAmount}
-                      onChange={(e) => setTabAmount(e.target.value)}
-                      className={inputCls + " mt-1 text-left tabular-nums"}
-                      aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
-                      aria-describedby={fieldErrors["amountMinor"] ? "tab-amount-error" : undefined}
-                    />
-                    <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabAmountHint")}
-                    </span>
-                  </label>
-                  <div
-                    id="tab-verify-reasons"
-                    className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
-                      tabBlockers.length
-                        ? "border-destructive/40 bg-destructive/10"
-                        : "border-primary/40 bg-primary/10"
-                    }`}
-                    aria-live="polite"
+
+              <section className="rounded-md border bg-background p-3">
+                <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer font-medium">
+                    {o("tabWhatHappensTitle")}
+                  </summary>
+                  <p className="mt-1 leading-6">{o("tabStep4Body")}</p>
+                  <p className="mt-1 leading-6">{o("tabWhatHappensBody")}</p>
+                </details>
+                {role.isAdmin ? (
+                  <form
+                    noValidate
+                    onSubmit={(e) => void verifyTabPayment(e)}
+                    className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
                   >
-                    {tabBlockers.length ? (
-                      <>
-                        <p className="font-semibold">{o("tabVerifyBlockedTitle")}</p>
-                        <ul className="mt-1 list-disc space-y-0.5 ps-5">
-                          {tabBlockers.map((blocker) => (
-                            <li key={blocker}>{tabBlockerCopy[blocker]}</li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : (
-                      <p className="font-semibold">{o("tabVerifyReady")}</p>
-                    )}
-                  </div>
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    disabled={tabBlockers.length > 0}
-                    aria-describedby="tab-verify-reasons"
-                    className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
-                  >
-                    {o("tabVerify")}
-                  </Button>
-                  {tabError && (
-                    <p
-                      role="alert"
-                      className="text-sm text-destructive sm:col-span-2 xl:col-span-4"
+                    <label className="text-sm">
+                      {o("tabReference")}
+                      <input
+                        required
+                        maxLength={128}
+                        dir="ltr"
+                        autoComplete="off"
+                        value={tabReference}
+                        onChange={(e) => setTabReference(e.target.value)}
+                        className={inputCls + " mt-1 text-left"}
+                        aria-invalid={fieldErrors["tabReference"] ? true : undefined}
+                        aria-describedby={
+                          fieldErrors["tabReference"] ? "tab-reference-error" : undefined
+                        }
+                      />
+                      <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        {o("tabReferenceHint")}
+                      </span>
+                    </label>
+                    <label className="text-sm">
+                      {o("tabAmount")}
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        dir="ltr"
+                        placeholder="0.00"
+                        value={tabAmount}
+                        onChange={(e) => setTabAmount(e.target.value)}
+                        className={inputCls + " mt-1 text-left tabular-nums"}
+                        aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                        aria-describedby={
+                          fieldErrors["amountMinor"] ? "tab-amount-error" : undefined
+                        }
+                      />
+                      <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        {o("tabAmountHint")}
+                      </span>
+                    </label>
+                    <div
+                      id="tab-verify-reasons"
+                      className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
+                        tabBlockers.length
+                          ? "border-destructive/40 bg-destructive/10"
+                          : "border-primary/40 bg-primary/10"
+                      }`}
+                      aria-live="polite"
                     >
-                      {tabError}
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
-                  {o("tabStaffNote")}
-                </p>
-              )}
-            </section>
-          </div>
+                      {tabBlockers.length ? (
+                        <>
+                          <p className="font-semibold">{o("tabVerifyBlockedTitle")}</p>
+                          <ul className="mt-1 list-disc space-y-0.5 ps-5">
+                            {tabBlockers.map((blocker) => (
+                              <li key={blocker}>{tabBlockerCopy[blocker]}</li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <p className="font-semibold">{o("tabVerifyReady")}</p>
+                      )}
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      disabled={tabBlockers.length > 0}
+                      aria-describedby="tab-verify-reasons"
+                      className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
+                    >
+                      {o("tabVerify")}
+                    </Button>
+                    {tabError && (
+                      <p
+                        role="alert"
+                        className="text-sm text-destructive sm:col-span-2 xl:col-span-4"
+                      >
+                        {tabError}
+                      </p>
+                    )}
+                  </form>
+                ) : (
+                  <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
+                    {o("tabStaffNote")}
+                  </p>
+                )}
+              </section>
+            </div>
+          </details>
         </section>
       )}
 
