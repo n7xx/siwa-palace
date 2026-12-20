@@ -218,7 +218,7 @@ export function LiveIndicator() {
   );
 }
 
-/** Segmented filter with counts: every tab keeps a visible surface, the active one is strongest. */
+/** Segmented filter with counts: hover/focus lifts in primary, selected stays solid foreground. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -248,10 +248,10 @@ export function Segmented<T extends string>({
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
             }
             onClick={() => onChange(o.value)}
-            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+            className={`group relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none ${
               active
-                ? "border-foreground bg-foreground font-bold text-background shadow-md hover:bg-foreground/90"
-                : "border-foreground/20 bg-card font-bold text-foreground shadow-sm hover:border-foreground/35 hover:bg-secondary focus-visible:border-foreground/35 focus-visible:bg-secondary"
+                ? "z-10 -translate-y-0.5 scale-[1.03] border-foreground bg-foreground font-extrabold text-background shadow-xl ring-4 ring-foreground/25 hover:scale-[1.05] hover:bg-foreground focus-visible:ring-4 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                : "border-foreground/20 bg-card font-bold text-foreground shadow-sm hover:z-10 hover:-translate-y-0.5 hover:scale-[1.04] hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-lg hover:ring-4 hover:ring-primary/30 focus-visible:z-10 focus-visible:-translate-y-0.5 focus-visible:scale-[1.04] focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:ring-4 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             }`}
           >
             {o.tone && (
@@ -268,14 +268,16 @@ export function Segmented<T extends string>({
             {o.count !== undefined && (
               <span
                 aria-hidden="true"
-                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums ${
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums transition-colors ${
                   active
                     ? "bg-background/25 text-background"
-                    : o.tone === "attention"
-                      ? "bg-amber-400/40 text-amber-900 dark:text-amber-100"
-                      : o.tone === "success"
-                        ? "bg-emerald-400/40 text-emerald-900 dark:text-emerald-100"
-                        : "bg-foreground/15 text-foreground"
+                    : `${
+                        o.tone === "attention"
+                          ? "bg-amber-400/40 text-amber-900 dark:text-amber-100"
+                          : o.tone === "success"
+                            ? "bg-emerald-400/40 text-emerald-900 dark:text-emerald-100"
+                            : "bg-foreground/15 text-foreground"
+                      } group-hover:bg-primary-foreground/25 group-hover:text-primary-foreground group-focus-visible:bg-primary-foreground/25 group-focus-visible:text-primary-foreground`
                 }`}
               >
                 <bdi>{formatNumber(lang, o.count)}</bdi>

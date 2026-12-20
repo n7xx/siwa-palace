@@ -6,7 +6,7 @@ import { I18nProvider } from "@/lib/i18n";
 afterEach(cleanup);
 
 describe("booking filter tabs", () => {
-  it("keeps a visible high-contrast surface on every tab, not only on hover", () => {
+  it("makes hover, focus, and selected tabs unmistakable and distinct", () => {
     render(
       <I18nProvider>
         <Segmented
@@ -39,12 +39,17 @@ describe("booking filter tabs", () => {
     const active = screen.getByRole("button", { name: "All: 25" });
     expect(active.getAttribute("aria-pressed")).toBe("true");
     expect(active.className).toContain("bg-foreground");
-    expect(active.className).toContain("hover:bg-foreground/90");
+    expect(active.className).toContain("hover:bg-foreground");
+    expect(active.className).toContain("ring-4");
+    expect(active.className).toContain("ring-foreground/25");
+    expect(active.className).toContain("scale-[1.03]");
+    expect(active.className).toContain("-translate-y-0.5");
+    expect(active.className).toContain("shadow-xl");
     expect(active.className).toContain("text-background");
     expect(active.className).toContain("text-[13.5px]");
-    expect(active.className).toContain("font-bold");
+    expect(active.className).toContain("font-extrabold");
     expect(active.className).toContain("h-10");
-    expect(active.className).not.toContain("ring-1");
+    expect(active.className).not.toContain("hover:bg-primary");
     expect(active.className).toContain("rounded-full");
     expect(active.className).toContain("border-foreground");
     expect(active.querySelector("span:last-child")?.className).toContain("bg-background/25");
@@ -76,10 +81,26 @@ describe("booking filter tabs", () => {
     expect(inactive.className).toContain("border-foreground/20");
     expect(inactive.className).toContain("shadow-sm");
     expect(inactive.className).toContain("text-foreground");
-    expect(inactive.className).toContain("hover:bg-secondary");
-    expect(inactive.className).toContain("hover:border-foreground/35");
-    expect(inactive.className).toContain("focus-visible:bg-secondary");
+    expect(inactive.className).toContain("hover:bg-primary");
+    expect(inactive.className).toContain("hover:text-primary-foreground");
+    expect(inactive.className).toContain("hover:border-primary");
+    expect(inactive.className).toContain("hover:ring-4");
+    expect(inactive.className).toContain("hover:ring-primary/30");
+    expect(inactive.className).toContain("hover:-translate-y-0.5");
+    expect(inactive.className).toContain("hover:scale-[1.04]");
+    expect(inactive.className).toContain("hover:shadow-lg");
+    expect(inactive.className).toContain("focus-visible:bg-primary");
+    expect(inactive.className).toContain("focus-visible:text-primary-foreground");
+    expect(inactive.className).toContain("focus-visible:ring-4");
+    expect(inactive.className).toContain("focus-visible:ring-primary/40");
+    expect(inactive.className).not.toContain("bg-foreground");
     expect(inactive.querySelector("span:last-child")?.className).toContain("bg-foreground/15");
     expect(inactive.querySelector("span:last-child")?.className).toContain("text-foreground");
+    expect(inactive.querySelector("span:last-child")?.className).toContain(
+      "group-hover:bg-primary-foreground/25",
+    );
+    expect(inactive.querySelector("span:last-child")?.className).toContain(
+      "group-hover:text-primary-foreground",
+    );
   });
 });
