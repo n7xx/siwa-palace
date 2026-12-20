@@ -36,7 +36,9 @@ describe("deep premium admin redesign", () => {
   it("gives modals, notifications and toasts one premium surface language", () => {
     expect(read("components/ui/dialog.tsx")).toContain("premium-dialog");
     expect(read("components/admin/AdminUI.tsx")).toContain("premium-admin-modal");
-    expect(read("components/admin/AdminNotifications.tsx")).toContain("premium-notifications-panel");
+    expect(read("components/admin/AdminNotifications.tsx")).toContain(
+      "premium-notifications-panel",
+    );
     expect(read("components/ui/sonner.tsx")).toContain("premium-toast");
     const css = read("admin.css");
     expect(css).toContain(".premium-workspace");
