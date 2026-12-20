@@ -216,7 +216,7 @@ describe("room closures are easy to find", () => {
 
   it("has a dedicated dashboard navigation entry to the closures section", () => {
     const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
-    expect(admin).toContain('hash: "room-closures"');
+    expect(admin).toContain('to: "/admin/closures"');
     expect(admin).toContain('key: "dash.roomClosures"');
     expect(admin).toContain("icon: CalendarOff");
     expect(admin).toContain("includeHash: true");

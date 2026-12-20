@@ -14,6 +14,7 @@ export const DASHBOARD_READ_PATHS = [
   "/admin/reservations",
   "/admin/deposits",
   "/admin/inventory",
+  "/admin/closures",
   "/admin/payments",
   "/admin/messages",
   "/admin/support",

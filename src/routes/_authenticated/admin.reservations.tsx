@@ -90,6 +90,8 @@ import {
 } from "@/lib/api/contracts";
 import { clientSaveError, localizedSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { toast } from "sonner";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { reservationSheet } from "@/lib/admin-export-sheets";
 
 export const Route = createFileRoute("/_authenticated/admin/reservations")({
   head: () => ({
@@ -437,9 +439,15 @@ function ReservationsPage() {
                 {o("newBooking")}
               </Button>
             )}
+            <AdminExportButtons
+              section="reservations"
+              title={bc("adm.res.title")}
+              filename="siwa-palace-reservations"
+              sheets={(range) => [reservationSheet(data, list, lang, range, bc("adm.res.title"))]}
+            />
             <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}>
               <Download />
-              {bc("adm.res.export")}
+              CSV
             </Button>
           </>
         }

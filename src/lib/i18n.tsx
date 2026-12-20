@@ -56,7 +56,7 @@ export const ALL_LANGUAGES: {
   dir: "ltr" | "rtl";
   machine: boolean;
 }[] = [
-  { code: "ar", label: "العربية", flag: "sa", dir: "rtl", machine: false },
+  { code: "ar", label: "العربية (مصر)", flag: "eg", dir: "rtl", machine: false },
   { code: "en", label: "English (US)", flag: "us", dir: "ltr", machine: false },
   { code: "fr", label: "Français", flag: "fr", dir: "ltr", machine: false },
   { code: "de", label: "Deutsch", flag: "de", dir: "ltr", machine: false },
