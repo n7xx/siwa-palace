@@ -19,6 +19,8 @@ import { useTableChanges } from "@/lib/backend/realtime";
 import { useSupportChatCopy } from "@/lib/support-chat-copy";
 import { SUPPORT_CHAT_OPEN_EVENT } from "@/lib/support-chat-entry";
 import { Captcha, useCaptchaConfig } from "@/components/booking/Captcha";
+import { CountryPicker } from "@/components/CountryPicker";
+import { useI18n } from "@/lib/i18n";
 
 const UNREAD_KEY = ["support-chat", "me", "unread"] as const;
 const THREAD_KEY = ["support-chat", "me", "thread"] as const;
@@ -32,6 +34,7 @@ const THREAD_KEY = ["support-chat", "me", "thread"] as const;
  */
 export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
   const copy = useSupportChatCopy();
+  const { lang } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [older, setOlder] = useState<ApiSupportMessage[]>([]);
@@ -48,6 +51,7 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
   });
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  const [guestNationality, setGuestNationality] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const captchaConfig = useCaptchaConfig();
@@ -158,6 +162,7 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
         token: guestToken || undefined,
         name: guestName.trim() || undefined,
         email: guestEmail.trim() || undefined,
+        nationality: guestNationality || undefined,
         captchaToken: guestToken ? undefined : captchaToken || undefined,
       }).then((result) => {
         if (result.guestToken) {
@@ -297,6 +302,14 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
                     onChange={(e) => setGuestEmail(e.target.value)}
                     className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
                   />
+                  <label className="text-sm">
+                    {lang === "ar" ? "الجنسية" : "Nationality"}
+                    <CountryPicker
+                      id="support-guest-nationality"
+                      value={guestNationality}
+                      onChange={setGuestNationality}
+                    />
+                  </label>
                   {captchaConfig.data?.siteKey ? (
                     <Captcha
                       siteKey={captchaConfig.data.siteKey}

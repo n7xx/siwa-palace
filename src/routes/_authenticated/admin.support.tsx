@@ -279,6 +279,8 @@ function SupportInboxPage() {
     selectedSummary?.customerEmail ||
     copy("customer");
   const selectedEmail = thread?.conversation?.customerEmail ?? selectedSummary?.customerEmail ?? "";
+  const selectedNationality =
+    thread?.conversation?.customerNationality ?? selectedSummary?.customerNationality ?? "";
 
   // Local labels follow the support copy rule: Arabic authored, every
   // other dashboard language falls back to English so nothing is blank.
@@ -866,6 +868,11 @@ function SupportInboxPage() {
                       {selectedEmail && (
                         <span dir="ltr" className="min-w-0 truncate font-medium">
                           {selectedEmail}
+                        </span>
+                      )}
+                      {selectedNationality && (
+                        <span className="min-w-0 truncate font-medium">
+                          {lang === "ar" ? "الجنسية" : "Nationality"}: {selectedNationality}
                         </span>
                       )}
                       <span className="hidden shrink-0 items-center gap-1 font-medium md:inline-flex">
