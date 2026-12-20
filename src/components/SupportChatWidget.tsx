@@ -226,10 +226,22 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
         <section
           role="dialog"
           aria-label={copy("title")}
-          className="flex h-[min(560px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+          className="premium-support-dialog relative flex h-[min(560px,calc(100dvh-7rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] border border-copper/35 bg-gradient-to-br from-card via-background to-secondary/60 text-card-foreground shadow-[0_34px_90px_-34px_rgba(0,0,0,0.95)] ring-1 ring-foreground/10 backdrop-blur-xl"
         >
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <h2 className="text-base font-semibold">{copy("title")}</h2>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-copper via-amber-400 to-primary"
+          />
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-copper/25 bg-gradient-to-br from-copper/20 via-card to-secondary/70 px-4 py-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden
+                className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg"
+              >
+                <MessageCircle className="size-5" />
+              </span>
+              <h2 className="truncate text-lg font-extrabold">{copy("title")}</h2>
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -318,7 +330,7 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
         // covers as little content, footer and form fields as possible,
         // labelled pill from sm up. The accessible name always carries
         // the full label.
-        className="support-compact relative size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+        className="support-compact relative size-12 rounded-full border border-copper/40 bg-gradient-to-br from-primary to-copper p-0 font-extrabold text-primary-foreground shadow-[0_20px_44px_-20px_rgba(0,0,0,0.9)] transition hover:-translate-y-0.5 hover:from-primary hover:to-copper focus-visible:ring-4 focus-visible:ring-copper/30 sm:h-12 sm:w-auto sm:px-5"
         aria-expanded={open}
         aria-label={unread > 0 ? `${copy("open")}: ${unread} ${copy("unread")}` : copy("open")}
         title={copy("title")}
@@ -329,7 +341,7 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
+            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 border-background bg-gradient-to-br from-destructive to-amber-500 px-1 text-[10px] font-extrabold text-white shadow-md"
           >
             {unread > 99 ? "99+" : unread}
           </span>

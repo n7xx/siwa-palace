@@ -448,15 +448,25 @@ export function AdminNotifications() {
             }
           : { visibility: "hidden" }
       }
-      className="fixed z-[70] flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+      className="premium-notifications-panel fixed z-[70] flex flex-col overflow-hidden rounded-[1.75rem] border border-copper/35 bg-gradient-to-br from-card via-background to-secondary/60 text-card-foreground shadow-[0_34px_90px_-34px_rgba(0,0,0,0.95)] ring-1 ring-foreground/10 backdrop-blur-xl"
     >
-      <div className="shrink-0 border-b border-border p-4 pb-3">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-copper via-amber-400 to-primary"
+      />
+      <div className="relative shrink-0 overflow-hidden border-b border-copper/25 bg-gradient-to-br from-copper/20 via-card to-secondary/70 p-4 pb-4">
         <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden
+            className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-[0_16px_34px_-18px_rgba(0,0,0,0.85)]"
+          >
+            <BellRing className="size-5" />
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold leading-tight">{copy("title")}</h2>
+              <h2 className="text-lg font-extrabold leading-tight">{copy("title")}</h2>
               {unread > 0 && (
-                <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">
+                <span className="rounded-full bg-gradient-to-br from-destructive to-amber-500 px-2.5 py-0.5 text-xs font-extrabold text-white shadow-md">
                   {unread > 99 ? "99+" : unread}
                 </span>
               )}
@@ -468,7 +478,7 @@ export function AdminNotifications() {
           <Button
             variant="ghost"
             size="icon"
-            className="shrink-0 focus-visible:ring-2"
+            className="size-11 shrink-0 rounded-full border border-copper/30 bg-card/80 shadow-sm transition hover:-translate-y-0.5 hover:border-copper/70 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25"
             title={copy("close")}
             aria-label={copy("close")}
             onClick={() => setOpen(false)}
@@ -480,7 +490,7 @@ export function AdminNotifications() {
           <Button
             variant="outline"
             size="sm"
-            className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+            className="h-auto min-h-11 whitespace-normal rounded-full border-copper/30 bg-card/80 px-3 py-2 text-center font-extrabold leading-tight shadow-sm transition hover:-translate-y-0.5 hover:border-copper/70 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0"
             disabled={unread === 0}
             onClick={() => setItems((rows) => rows.map((row) => ({ ...row, read: true })))}
           >
@@ -489,7 +499,7 @@ export function AdminNotifications() {
           <Button
             variant="outline"
             size="sm"
-            className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+            className="h-auto min-h-11 whitespace-normal rounded-full border-copper/30 bg-card/80 px-3 py-2 text-center font-extrabold leading-tight shadow-sm transition hover:-translate-y-0.5 hover:border-copper/70 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0"
             disabled={items.length === 0}
             onClick={() => setItems([])}
           >
@@ -498,7 +508,7 @@ export function AdminNotifications() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+      <div className="admin-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-gradient-to-b from-background/35 to-secondary/25 p-3">
         {groups.length ? (
           groups.map((group) => {
             const item = group.latest;
@@ -507,10 +517,10 @@ export function AdminNotifications() {
             return (
               <div
                 key={group.key}
-                className={`flex min-w-0 items-stretch gap-1 rounded-xl border p-2 transition-colors ${
+                className={`group/notification flex min-w-0 items-stretch gap-1 rounded-[1.25rem] border p-2 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-copper/60 hover:shadow-[0_18px_42px_-28px_rgba(0,0,0,0.85)] ${
                   group.unreadCount
-                    ? "border-primary/40 bg-primary/5"
-                    : "border-border bg-background/40"
+                    ? "border-copper/45 bg-gradient-to-br from-copper/15 via-card to-secondary/60 ring-1 ring-copper/15"
+                    : "border-border/80 bg-card/75"
                 }`}
               >
                 <Link
@@ -521,28 +531,28 @@ export function AdminNotifications() {
                     );
                     setOpen(false);
                   }}
-                  className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-2xl p-1.5 text-sm outline-none focus-visible:ring-4 focus-visible:ring-copper/25"
                 >
                   <span
-                    className={`grid size-10 shrink-0 place-items-center rounded-full ${CATEGORY_STYLES[item.category]}`}
+                    className={`grid size-11 shrink-0 place-items-center rounded-2xl border border-current/15 shadow-sm ${CATEGORY_STYLES[item.category]}`}
                   >
                     <Icon className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="min-w-0 break-words font-medium leading-snug">
+                      <span className="min-w-0 break-words font-extrabold leading-snug">
                         {titleFor(item)}
                       </span>
                       {group.count > 1 && (
                         <span
-                          className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+                          className="shrink-0 rounded-full border border-copper/25 bg-secondary px-2 py-0.5 text-[11px] font-extrabold text-secondary-foreground"
                           aria-label={`${group.count} ${copy("updates")}`}
                         >
                           ×{group.count}
                         </span>
                       )}
                       {group.unreadCount > 0 && (
-                        <span className="size-2 shrink-0 rounded-full bg-destructive" />
+                        <span className="size-2.5 shrink-0 rounded-full bg-gradient-to-br from-destructive to-amber-400 shadow-[0_0_0_4px_rgba(245,158,11,0.16)]" />
                       )}
                     </span>
                     <span className="mt-1 block break-words text-xs leading-relaxed text-muted-foreground">
@@ -560,12 +570,17 @@ export function AdminNotifications() {
                       {notificationTime(item.at)}
                     </time>
                   </span>
-                  <ArrowUpRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                  <span
+                    aria-hidden
+                    className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition group-hover/notification:border-copper/60 group-hover/notification:text-copper"
+                  >
+                    <ArrowUpRight className="size-4 rtl:-scale-x-100" />
+                  </span>
                 </Link>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="shrink-0 self-start text-muted-foreground focus-visible:ring-2"
+                  className="size-10 shrink-0 self-start rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:ring-4 focus-visible:ring-destructive/20"
                   title={`${copy("dismiss")}: ${titleFor(item)}`}
                   aria-label={`${copy("dismiss")}: ${titleFor(item)}`}
                   onClick={() => setItems((rows) => rows.filter((row) => !groupIds.has(row.id)))}
@@ -576,27 +591,27 @@ export function AdminNotifications() {
             );
           })
         ) : (
-          <div className="grid place-items-center px-4 py-10 text-center">
-            <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
-              <Bell className="size-6" />
+          <div className="grid place-items-center rounded-[1.25rem] border border-dashed border-copper/35 bg-gradient-to-br from-copper/10 via-card to-secondary/50 px-4 py-10 text-center">
+            <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
+              <Bell className="size-7" />
             </span>
-            <p className="mt-3 text-sm text-muted-foreground">{copy("empty")}</p>
+            <p className="mt-3 text-sm font-bold text-muted-foreground">{copy("empty")}</p>
           </div>
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border p-3">
+      <div className="shrink-0 border-t border-copper/25 bg-gradient-to-br from-card to-secondary/60 p-3">
         <Button
           variant="ghost"
           size="sm"
-          className="h-auto min-h-9 w-full whitespace-normal px-2 py-2"
+          className="h-auto min-h-11 w-full whitespace-normal rounded-full border border-copper/25 bg-card/75 px-3 py-2 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25"
           aria-expanded={settingsOpen}
           onClick={() => setSettingsOpen((value) => !value)}
         >
           <Settings2 className="shrink-0" /> {copy("settings")}
         </Button>
         {settingsOpen && (
-          <fieldset className="mt-2 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-xl bg-muted/40 p-3">
+          <fieldset className="admin-scroll mt-2 max-h-[42dvh] overflow-y-auto overscroll-contain rounded-[1.25rem] border border-border/80 bg-card/80 p-3 shadow-inner">
             <legend className="sr-only">{copy("settings")}</legend>
             <div className="grid grid-cols-1 gap-2 text-sm min-[420px]:grid-cols-2">
               {CATEGORIES.map((category) => (
@@ -663,7 +678,7 @@ export function AdminNotifications() {
       <Button
         variant="ghost"
         size="icon"
-        className="relative focus-visible:ring-2"
+        className="relative size-11 rounded-full border border-copper/30 bg-gradient-to-br from-card to-secondary shadow-[0_14px_32px_-20px_rgba(0,0,0,0.85)] transition hover:-translate-y-0.5 hover:border-copper/70 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25"
         title={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-label={`${copy("title")}: ${formatNumber(lang, unread)} ${copy("unread")}`}
         aria-expanded={open}
@@ -677,7 +692,7 @@ export function AdminNotifications() {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
+            className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 border-background bg-gradient-to-br from-destructive to-amber-500 px-1 text-[10px] font-extrabold text-white shadow-md"
           >
             {unread > 99 ? "99+" : formatNumber(lang, unread)}
           </span>
