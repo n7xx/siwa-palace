@@ -114,7 +114,7 @@ const KNOWN_CATEGORY_LABELS: Record<string, Partial<Record<string, string>>> = {
   },
 };
 export function isInternalMediaSlotSlug(slug: string): boolean {
-  return slug.startsWith("destination-");
+  return slug.startsWith("destination-") || slug.startsWith("home-");
 }
 export function galleryCategoryLabel(category: GalleryCategory, lang: SiteLang): string {
   const entered = pick(category.name, lang);

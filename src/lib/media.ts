@@ -20,6 +20,7 @@ export const MEDIA_SLOTS = {
   aboutStory: "about-story",
   rooms: "rooms",
   trip: "destination-trip",
+  homeImpressions: "home-impressions",
 } as const;
 
 export type MediaSlot = (typeof MEDIA_SLOTS)[keyof typeof MEDIA_SLOTS];

@@ -30,13 +30,45 @@ export const CATEGORIES = [
   { key: "double", en: "Double", ar: "مزدوجة", min: 1, max: 2, sort: 20 },
   { key: "triple", en: "Triple", ar: "ثلاثية", min: 2, max: 3, sort: 30 },
 ] as const;
+export const BATHROOM_SHA_PREFIXES = ["8ddf577b", "c5ac62c6", "7bedf098", "e183f995"];
+export const HOME_CURATED_SHA_PREFIXES = [
+  "db039e76",
+  "01ce9fbb",
+  "58d2acc2",
+  "4741d9db",
+  "b1693cc5",
+];
+const ATTRACTIVE_SHA_PREFIXES = [
+  "e769e83d",
+  "aa6218f6",
+  "593e343a",
+  "45ecd970",
+  "e5819516",
+  "b59faa6e",
+  "58d2acc2",
+  "18fb8775",
+  "fd68b638",
+  "9d3511c4",
+  "20e8f9e4",
+  "a5982eba",
+];
+export function curatedPhotoOrder<T extends { sha256: string; order: number }>(items: T[]): T[] {
+  const rank = (i: T) => {
+    const p = i.sha256.slice(0, 8);
+    const a = ATTRACTIVE_SHA_PREFIXES.indexOf(p);
+    if (a >= 0) return a;
+    if (BATHROOM_SHA_PREFIXES.includes(p)) return 1000 + i.order;
+    return 100 + i.order;
+  };
+  return [...items].sort((a, b) => rank(a) - rank(b));
+}
 export function gallerySlug(role: string): string | null {
   if (role === "gallery") return "experience";
   if (role === "hero") return "hero";
   if (role === "rooms-section") return "rooms";
   if (role === "about") return "about-story";
   if (role === "trip") return "destination-trip";
-  if (role.startsWith("destination-")) return role;
+  if (role.startsWith("destination-") || role === "home-impressions") return role;
   return null;
 }
 export function validateManifest(m: PhotoManifest): void {
@@ -107,6 +139,9 @@ export async function importPhotos(
       (i) => gallerySlug(i.role) && !i.role.startsWith("destination-"),
     ).length,
     mediaSlotItems: manifest.items.filter((i) => gallerySlug(i.role)).length,
+    homeCuratedItems: HOME_CURATED_SHA_PREFIXES.filter((p) =>
+      manifest.items.some((i) => i.sha256.startsWith(p)),
+    ).length,
     rooms: 15,
     dryRun,
   };
@@ -161,9 +196,7 @@ export async function importPhotos(
         );
         catIds[c.key] = ins.rows[0].id;
       }
-      const photos = manifest.items
-        .filter((i) => i.role === `room-${c.key}`)
-        .sort((a, b) => a.order - b.order);
+      const photos = curatedPhotoOrder(manifest.items.filter((i) => i.role === `room-${c.key}`));
       // dedupe identical room photos preserving order
       const seen = new Set<string>();
       const uniq = photos.filter((p) => !seen.has(p.sha256) && seen.add(p.sha256));
@@ -223,6 +256,7 @@ export async function importPhotos(
         es: "Sobre el hotel",
         ru: "Об отеле",
       },
+      "home-impressions": { en: "Home impressions", ar: "أجمل صور الفندق" },
       "destination-trip": {
         en: "Trip programme",
         ar: "برنامج الرحلة",
@@ -244,7 +278,11 @@ export async function importPhotos(
       "destination-museum": { en: "Siwan House Museum", ar: "متحف البيت السيوي" },
     };
     const slugs = [
-      ...new Set(manifest.items.map((i) => gallerySlug(i.role)).filter(Boolean) as string[]),
+      ...new Set(
+        [...manifest.items.map((i) => gallerySlug(i.role)), "home-impressions"].filter(
+          Boolean,
+        ) as string[],
+      ),
     ];
     const galCat: Record<string, string> = {};
     for (const [idx, slug] of slugs.entries()) {
@@ -258,7 +296,26 @@ export async function importPhotos(
       galCat[slug] = r.rows[0].id;
     }
     await client.query(`DELETE FROM gallery_items WHERE caption->>'importKey' LIKE 'siwa-photo:%'`);
-    for (const item of manifest.items) {
+    const homeItems = HOME_CURATED_SHA_PREFIXES.flatMap((prefix, index) => {
+      const found = manifest.items.find((i) => i.sha256.startsWith(prefix));
+      return found
+        ? [
+            {
+              ...found,
+              role: "home-impressions",
+              order: index + 1,
+              alt: "Siwa Palace pool, gardens and dining",
+            },
+          ]
+        : [];
+    });
+    const galleryManifestItems = curatedPhotoOrder(
+      manifest.items.filter((i) => i.role === "about"),
+    ).concat(
+      manifest.items.filter((i) => i.role !== "about"),
+      homeItems,
+    );
+    for (const item of galleryManifestItems) {
       const slug = gallerySlug(item.role);
       if (!slug) continue;
       const caption = {
@@ -279,7 +336,9 @@ export async function importPhotos(
           galCat[slug],
           JSON.stringify(caption),
           item.alt.slice(0, 300),
-          item.order,
+          item.role === "about" || item.role === "home-impressions"
+            ? galleryManifestItems.filter((x) => x.role === item.role).indexOf(item) + 1
+            : item.order,
           storageId(item.sha256),
         ],
       );
