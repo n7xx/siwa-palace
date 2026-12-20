@@ -3,7 +3,7 @@ import { flagUrl, loadFlagUrl } from "@/lib/flag-assets";
 
 describe("flag assets", () => {
   it("ships hand-written language flags in the always-on bundle", () => {
-    for (const code of ["sa", "us", "fr", "de", "it", "es", "ru"]) {
+    for (const code of ["eg", "us", "fr", "de", "it", "es", "ru"]) {
       expect(flagUrl(code)).toBeTruthy();
     }
   });

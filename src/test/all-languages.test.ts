@@ -11,7 +11,11 @@ describe("Booking-style language list", () => {
     expect(new Set(ALL_LANGUAGES.map((l) => l.code)).size).toBe(43);
   });
   it("lays out Arabic right-to-left", () => {
-    expect(ALL_LANGUAGES.find((l) => l.code === "ar")?.dir).toBe("rtl");
+    expect(ALL_LANGUAGES.find((l) => l.code === "ar")).toMatchObject({
+      dir: "rtl",
+      flag: "eg",
+      label: "العربية (مصر)",
+    });
   });
   it("has a translation file covering shared labels for every extra language", () => {
     for (const { code } of EXTRA_LANGUAGES) {
