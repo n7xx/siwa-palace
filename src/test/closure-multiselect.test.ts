@@ -74,7 +74,8 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain('dc("closureSelectedCount")');
     expect(calendar).toContain("modeChecked.size");
     expect(calendar).not.toContain("grid max-h-56 gap-2 overflow-y-auto");
-    expect(calendar).toContain("min-h-12 cursor-pointer");
+    expect(calendar).toContain("min-h-12 cursor-pointer items-center gap-3 rounded-2xl");
+    expect(calendar).toContain("max-h-80 overflow-y-auto overscroll-contain");
   });
 
   it("calendar days are clean with plain available/total text and visible status colors", () => {

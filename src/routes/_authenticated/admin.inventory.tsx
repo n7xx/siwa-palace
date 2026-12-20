@@ -70,6 +70,7 @@ import {
   CANONICAL_ROOM_CATEGORIES,
   canonicalRoomCategories,
   canonicalRoomKind,
+  groupAllRoomsForClosure,
 } from "@/lib/room-categories";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
@@ -877,7 +878,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 canWrite && missingCategory ? (
                   <Button
                     size="sm"
-                    className="min-h-11 rounded-full px-5 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    className="min-h-11 rounded-full px-5 font-extrabold transition focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     onClick={() =>
                       setEditCat({
                         id: makeId("cat"),
@@ -899,7 +900,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 ) : undefined
               }
             >
-              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/25 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5">
+              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/35 bg-card px-4 py-3.5">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground">
                   <Sparkles size={20} aria-hidden />
                 </span>
@@ -907,9 +908,13 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                   {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
                 </p>
                 {archivedCategoryCount > 0 && (
-                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-xs font-extrabold text-foreground">
+                  <span
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 text-xs font-extrabold text-foreground"
+                    aria-label={`${dc("legacyRoom")}: ${formatNumber(lang, archivedCategoryCount)}`}
+                  >
                     <Archive size={14} className="text-copper" aria-hidden />
-                    <bdi>{formatNumber(lang, archivedCategoryCount)}</bdi>
+                    {dc("legacyRoom")}
+                    <bdi className="tabular-nums">{formatNumber(lang, archivedCategoryCount)}</bdi>
                   </span>
                 )}
                 <Button
@@ -938,7 +943,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     <li key={c.id} className="min-w-0">
                       <article
                         data-room-category-card={kind ?? c.id}
-                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-gradient-to-b from-card via-card to-background/70 transition duration-300 hover:-translate-y-1 hover: ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
+                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
                       >
                         <div
                           aria-hidden
@@ -1037,7 +1042,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold transition hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                                 aria-label={`${dc("editCategory")}: ${categoryName}`}
                                 title={`${dc("editCategory")}: ${categoryName}`}
                                 disabled={busy}
@@ -1049,7 +1054,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className={`min-h-11 rounded-full border px-4 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
+                                className={`min-h-11 rounded-full border px-4 font-extrabold transition focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
                                 title={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-pressed={c.active}
@@ -1280,8 +1285,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                   <div>
                     <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                       <Sparkles size={16} className="text-copper" />
-                      {formatNumber(lang, visibleRooms.length)} /{" "}
-                      {formatNumber(lang, data.rooms.length)}
+                      {bc("adm.inv.rooms")}:{" "}
+                      <bdi className="tabular-nums">
+                        {formatNumber(lang, visibleRooms.length)} /{" "}
+                        {formatNumber(lang, data.rooms.length)}
+                      </bdi>
                     </p>
                     <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                       {dc("physicalRoomsHint")}
@@ -1413,7 +1421,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li key={r.id}>
                           <article
-                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 hover:-translate-y-1 hover: ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
+                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
                           >
                             <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-copper/25 via-secondary to-background">
                               {(r.photos?.length ?? 0) > 0 ? (
@@ -2570,6 +2578,7 @@ function BlockModal({
   );
   const [allRooms, setAllRooms] = useState(block.scope === "all");
   const [skipConflicting, setSkipConflicting] = useState(false);
+  const [roomSearch, setRoomSearch] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
@@ -2710,7 +2719,12 @@ function BlockModal({
     </label>
   );
   const categories = canonicalRoomCategories(data.categories);
-  const rooms = data.rooms.filter((room) => categories.some((c) => c.id === room.categoryId));
+  // Match the calendar droplist: every physical room is selectable here,
+  // including legacy or archived category rooms.
+  const rooms = data.rooms;
+  const roomGroups = groupAllRoomsForClosure(data.categories, rooms, roomSearch, (category) =>
+    [importedText(category.name, lang), ...Object.values(category.name)].join(" "),
+  );
   const selectableCount = categories.length + rooms.length;
   const checkedCount = categoryIds.size + roomIds.size;
   const allSelected = allRooms || (selectableCount > 0 && checkedCount === selectableCount);
@@ -2805,17 +2819,65 @@ function BlockModal({
               <legend className="rounded-full border border-copper/30 bg-card px-3 py-1 text-sm font-extrabold text-foreground">
                 {dc("closureSelectRooms")}
               </legend>
-              <div className="grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
-                {rooms.map((r) =>
-                  checkboxRow(
-                    r.id,
-                    `${r.label} · ${importedText(data.categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" }, lang)}`,
-                    roomIds.has(r.id),
-                    (checked) => {
-                      setRoomIds((prev) => toggle(prev, r.id, checked));
-                      setSkipConflicting(false);
-                    },
-                  ),
+              <label className="relative block">
+                <span className="sr-only">{dc("roomSearchPlaceholder")}</span>
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="search"
+                  value={roomSearch}
+                  onChange={(event) => setRoomSearch(event.target.value)}
+                  placeholder={dc("roomSearchPlaceholder")}
+                  className="min-h-11 w-full rounded-full border border-border bg-card py-2 pe-4 ps-10 text-sm font-semibold outline-none transition placeholder:text-muted-foreground focus:border-copper/60 focus:ring-2 focus:ring-copper/25"
+                />
+              </label>
+              <div
+                className="max-h-80 space-y-3 overflow-y-auto overscroll-contain pe-1"
+                data-testid="closure-all-rooms-list"
+              >
+                {roomGroups.length ? (
+                  roomGroups.map((group) => {
+                    const groupName = group.category
+                      ? importedText(group.category.name, lang) || dc("unnamedRoom")
+                      : dc("unnamedRoom");
+                    return (
+                      <section
+                        key={group.category?.id ?? "missing-category"}
+                        aria-label={groupName}
+                      >
+                        <div className="sticky top-0 z-10 flex items-center gap-2 bg-background px-1 py-2 text-xs font-extrabold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                          <span className="min-w-0 flex-1 truncate">{groupName}</span>
+                          {group.legacy && (
+                            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 normal-case tracking-normal text-amber-700 dark:text-amber-300">
+                              {dc("legacyRoom")}
+                            </span>
+                          )}
+                          <span className="tabular-nums">
+                            {formatNumber(lang, group.rooms.length)}
+                          </span>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {group.rooms.map((r) =>
+                            checkboxRow(
+                              r.id,
+                              r.label || dc("unnamedRoom"),
+                              roomIds.has(r.id),
+                              (checked) => {
+                                setRoomIds((prev) => toggle(prev, r.id, checked));
+                                setSkipConflicting(false);
+                              },
+                            ),
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })
+                ) : (
+                  <p className="px-3 py-6 text-center text-sm font-semibold text-muted-foreground">
+                    {dc("noRoomsMatch")}
+                  </p>
                 )}
               </div>
             </fieldset>
@@ -2856,10 +2918,21 @@ function BlockModal({
                   value={b.roomId ?? ""}
                   onChange={(e) => setB({ ...b, roomId: e.target.value })}
                 >
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
-                    </option>
+                  {groupAllRoomsForClosure(data.categories, rooms).map((group) => (
+                    <optgroup
+                      key={group.category?.id ?? "missing-category"}
+                      label={
+                        group.category
+                          ? importedText(group.category.name, lang) || dc("unnamedRoom")
+                          : dc("unnamedRoom")
+                      }
+                    >
+                      {group.rooms.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label || dc("unnamedRoom")}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 <FieldError id="block-room-error" message={errors["roomId"]} />

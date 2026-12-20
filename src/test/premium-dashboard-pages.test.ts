@@ -45,7 +45,8 @@ describe("premium dashboard design system", () => {
 
     expect(dashboardUi).toContain('data-premium-page-header="true"');
     expect(dashboardUi).toContain("rounded-[1.75rem]");
-    expect(dashboardUi).toContain("hover:-translate-y-0.5");
+    expect(dashboardUi).not.toContain("hover:-translate-y");
+    expect(dashboardUi).not.toContain("shadow-[");
     expect(adminUi).toContain("rounded-2xl border border-input");
     expect(adminUi).toContain("rounded-full bg-gradient-to-br from-primary to-copper");
     expect(adminCss).toContain("border-radius: 28px");
