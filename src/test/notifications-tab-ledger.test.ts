@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  createNotificationToastGate,
   DEFAULT_NOTIFICATION_PREFERENCES,
   groupNotifications,
   isDuplicateNotification,
   mergeNotifications,
   notificationCategory,
+  notificationToastId,
   notificationTone,
   shouldNotify,
   unreadNotificationCount,
@@ -82,6 +84,53 @@ describe("admin notifications", () => {
     expect(groups[0]!.count).toBe(3);
     expect(groups[0]!.unreadCount).toBe(2);
     expect(groups[0]!.latest.id).toBe("11");
+  });
+  it("shows exactly one toast for one action fanning out to many events", () => {
+    // One save writes reservations + payments + email_outbox + settings;
+    // each table trigger emits its own SSE frame in the same burst.
+    const gate = createNotificationToastGate();
+    const burst = ["reservations", "payments", "email_outbox", "site_settings"].map(
+      (resource, index) =>
+        shouldNotify(
+          { ...event(resource, String(20 + index)), subjectId: `subject-${index}` },
+          DEFAULT_NOTIFICATION_PREFERENCES,
+          new Set(),
+          now,
+        )!,
+    );
+    const shown = burst.filter((item) => gate.tryAcquire(item, now));
+    expect(shown).toHaveLength(1);
+    // A genuinely later, different action still toasts.
+    const later = shouldNotify(
+      { ...event("contact_messages", "30"), subjectId: "other" },
+      DEFAULT_NOTIFICATION_PREFERENCES,
+      new Set(),
+      now,
+    )!;
+    expect(gate.tryAcquire(later, now + 5_000)).toBe(true);
+  });
+  it("collapses same-subject and same-key repeats arriving seconds apart", () => {
+    const gate = createNotificationToastGate();
+    const first = shouldNotify(
+      event("reservations", "40"),
+      DEFAULT_NOTIFICATION_PREFERENCES,
+      new Set(),
+      now,
+    )!;
+    expect(gate.tryAcquire(first, now)).toBe(true);
+    // Same subject, different resource, after the burst window.
+    const sameSubject = shouldNotify(
+      event("payments", "41"),
+      DEFAULT_NOTIFICATION_PREFERENCES,
+      new Set(),
+      now,
+    )!;
+    expect(gate.tryAcquire(sameSubject, now + 3_000)).toBe(false);
+    // Same resource/action/subject repeat inside the duplicate window.
+    const repeat = { ...first, id: "42" };
+    expect(gate.tryAcquire(repeat, now + 30_000)).toBe(false);
+    // Stable Sonner id: repeats replace instead of stacking.
+    expect(notificationToastId(first)).toBe(notificationToastId(sameSubject));
   });
   it("clamps the panel inside narrow and edge-anchored viewports", () => {
     // English/LTR shifts left from the bell; Arabic/RTL mirrors it and
