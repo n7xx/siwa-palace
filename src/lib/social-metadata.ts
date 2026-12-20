@@ -137,11 +137,23 @@ export function lodgingJsonLd() {
         availableLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
         address: {
           "@type": "PostalAddress",
+          streetAddress: "El-Shahayem Street",
           addressLocality: "Siwa Oasis",
           addressRegion: "Matrouh Governorate",
+          postalCode: "51714",
           addressCountry: "EG",
         },
-        sameAs: ["https://www.instagram.com/siwa_palace/", "https://www.facebook.com/siwapalace/"],
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: 29.18165,
+          longitude: 25.502354,
+        },
+        hasMap: "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge+Siwa+Oasis",
+        sameAs: [
+          "https://www.instagram.com/siwa_palace/",
+          "https://www.facebook.com/siwapalace/",
+          "https://www.booking.com/hotel/eg/siwa-palace-lodge.html",
+        ],
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
