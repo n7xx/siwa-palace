@@ -65,6 +65,7 @@ import {
   CANONICAL_ROOM_CATEGORIES,
   canonicalRoomCategories,
   canonicalRoomKind,
+  groupAllRoomsForClosure,
 } from "@/lib/room-categories";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
@@ -2039,6 +2040,7 @@ function BlockModal({
   );
   const [allRooms, setAllRooms] = useState(block.scope === "all");
   const [skipConflicting, setSkipConflicting] = useState(false);
+  const [roomSearch, setRoomSearch] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const o = useOpsCopy();
@@ -2178,7 +2180,12 @@ function BlockModal({
     </label>
   );
   const categories = canonicalRoomCategories(data.categories);
-  const rooms = data.rooms.filter((room) => categories.some((c) => c.id === room.categoryId));
+  // Match the calendar droplist: every physical room is selectable here,
+  // including legacy or archived category rooms.
+  const rooms = data.rooms;
+  const roomGroups = groupAllRoomsForClosure(data.categories, rooms, roomSearch, (category) =>
+    [importedText(category.name, lang), ...Object.values(category.name)].join(" "),
+  );
   const selectableCount = categories.length + rooms.length;
   const checkedCount = categoryIds.size + roomIds.size;
   const allSelected = allRooms || (selectableCount > 0 && checkedCount === selectableCount);
@@ -2234,17 +2241,65 @@ function BlockModal({
             </fieldset>
             <fieldset className="space-y-2">
               <legend className="pb-1 text-sm font-medium">{dc("closureSelectRooms")}</legend>
-              <div className="grid max-h-64 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
-                {rooms.map((r) =>
-                  checkboxRow(
-                    r.id,
-                    `${r.label} · ${importedText(data.categories.find((c) => c.id === r.categoryId)?.name ?? { en: "" }, lang)}`,
-                    roomIds.has(r.id),
-                    (checked) => {
-                      setRoomIds((prev) => toggle(prev, r.id, checked));
-                      setSkipConflicting(false);
-                    },
-                  ),
+              <label className="relative block">
+                <span className="sr-only">{dc("roomSearchPlaceholder")}</span>
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="search"
+                  value={roomSearch}
+                  onChange={(event) => setRoomSearch(event.target.value)}
+                  placeholder={dc("roomSearchPlaceholder")}
+                  className="min-h-11 w-full rounded-full border border-border bg-background/70 py-2 pe-4 ps-10 text-sm font-semibold outline-none transition placeholder:text-muted-foreground focus:border-copper/60 focus:ring-2 focus:ring-copper/25"
+                />
+              </label>
+              <div
+                className="max-h-80 space-y-3 overflow-y-auto overscroll-contain pe-1"
+                data-testid="closure-all-rooms-list"
+              >
+                {roomGroups.length ? (
+                  roomGroups.map((group) => {
+                    const groupName = group.category
+                      ? importedText(group.category.name, lang) || dc("unnamedRoom")
+                      : dc("unnamedRoom");
+                    return (
+                      <section
+                        key={group.category?.id ?? "missing-category"}
+                        aria-label={groupName}
+                      >
+                        <div className="sticky top-0 z-10 flex items-center gap-2 bg-background/95 px-1 py-2 text-xs font-extrabold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                          <span className="min-w-0 flex-1 truncate">{groupName}</span>
+                          {group.legacy && (
+                            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 normal-case tracking-normal text-amber-700 dark:text-amber-300">
+                              {dc("legacyRoom")}
+                            </span>
+                          )}
+                          <span className="tabular-nums">
+                            {formatNumber(lang, group.rooms.length)}
+                          </span>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {group.rooms.map((r) =>
+                            checkboxRow(
+                              r.id,
+                              r.label || dc("unnamedRoom"),
+                              roomIds.has(r.id),
+                              (checked) => {
+                                setRoomIds((prev) => toggle(prev, r.id, checked));
+                                setSkipConflicting(false);
+                              },
+                            ),
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })
+                ) : (
+                  <p className="px-3 py-6 text-center text-sm font-semibold text-muted-foreground">
+                    {dc("noRoomsMatch")}
+                  </p>
                 )}
               </div>
             </fieldset>
@@ -2285,10 +2340,21 @@ function BlockModal({
                   value={b.roomId ?? ""}
                   onChange={(e) => setB({ ...b, roomId: e.target.value })}
                 >
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
-                    </option>
+                  {groupAllRoomsForClosure(data.categories, rooms).map((group) => (
+                    <optgroup
+                      key={group.category?.id ?? "missing-category"}
+                      label={
+                        group.category
+                          ? importedText(group.category.name, lang) || dc("unnamedRoom")
+                          : dc("unnamedRoom")
+                      }
+                    >
+                      {group.rooms.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label || dc("unnamedRoom")}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 <FieldError id="block-room-error" message={errors["roomId"]} />
