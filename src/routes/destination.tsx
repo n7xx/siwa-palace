@@ -38,7 +38,13 @@ import {
 import { useDestinationCopy } from "@/lib/destination/copy";
 import { useTripCopy } from "@/lib/destination/trip";
 import { useStore } from "@/lib/store-context";
-import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  resolveMedia,
+  resolveMediaItems,
+  MEDIA_SLOTS,
+} from "@/lib/media";
 
 export const Route = createFileRoute("/destination")({
   head: () => ({
@@ -223,7 +229,11 @@ const FEATURE_ICONS = [MapPin, Coffee, Compass, ShieldCheck, Sparkles];
 function TripSection() {
   const { copy } = useTripCopy();
   const { data } = useStore();
-  const tripPhoto = galleryDisplayUrl(resolveMedia(data, MEDIA_SLOTS.trip));
+  const trip =
+    resolveMedia(data, MEDIA_SLOTS.trip) ??
+    resolveMediaItems(data, MEDIA_SLOTS.homeImpressions)[3] ??
+    resolveMediaItems(data, MEDIA_SLOTS.aboutStory)[0];
+  const tripPhoto = galleryDisplayUrl(trip);
   return (
     <section
       id="itinerary"
@@ -244,6 +254,8 @@ function TripSection() {
           <img
             src={tripPhoto}
             alt={copy.title}
+            srcSet={gallerySrcSet(trip)}
+            sizes="100vw"
             className="mt-10 aspect-[21/9] w-full rounded-2xl object-cover"
             loading="lazy"
           />
@@ -311,7 +323,7 @@ function DestinationPage() {
             : undefined
         }
       />
-      <div className="photo-disclosure-strip illustrative-strip">
+      <div className="photo-disclosure-strip">
         <p className="mx-auto max-w-7xl">
           {c("img.shali")}
           {ownerHeroUrl ? "" : ""}

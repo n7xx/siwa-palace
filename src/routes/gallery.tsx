@@ -10,8 +10,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 
-import { DEST, DEST_LIST } from "@/lib/editorial-media";
-import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
@@ -32,12 +30,11 @@ export const Route = createFileRoute("/gallery")({
       { title: "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis" },
       {
         name: "description",
-        content:
-          "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available.",
+        content: "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
       },
       ...pageSocialMetadata(
         "Gallery — Siwa Palace",
-        "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available.",
+        "Owner photographs of Siwa Palace and Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/gallery").links,
@@ -154,36 +151,8 @@ function GalleryPage() {
     // Temporary licensed room references join the gallery only while no
     // owner room photograph exists, so real owner photos replace them
     // instead of mixing with illustrative stock.
-    const references: Item[] =
-      roomPhotos.length > 0
-        ? []
-        : ROOM_REFERENCES.map((photo) => ({
-            id: photo.id,
-            src: photo.url,
-            srcSet: photo.srcSet,
-            w: photo.w,
-            h: photo.h,
-            alt: c(photo.altKey),
-            caption: c(photo.altKey),
-            kind: "reference" as const,
-            credit: localizePhotoCredit(photo.credit, lang),
-            source: photo.source,
-          })).filter((item) => !ownerSrcs.has(item.src));
-    const dest: Item[] =
-      ownerGroups.length > 0
-        ? []
-        : DEST_LIST.map((d) => ({
-            id: d.id,
-            src: d.src,
-            srcSet: d.srcSet,
-            w: d.w,
-            h: d.h,
-            alt: c(d.caption),
-            caption: c(d.caption),
-            kind: "oasis" as const,
-            credit: localizePhotoCredit(d.credit, lang),
-            ...(d.source ? { source: d.source } : {}),
-          })).filter((item) => !ownerSrcs.has(item.src));
+    const references: Item[] = [];
+    const dest: Item[] = [];
     const supplementaryGroups: DisplayGroup[] = [
       ...(roomPhotos.length + references.length > 0
         ? [
@@ -291,7 +260,7 @@ function GalleryPage() {
             : undefined
         }
       />
-      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
+      <p className="border-b border-border photo-disclosure-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : ""}
       </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
@@ -391,11 +360,7 @@ function GalleryPage() {
                     <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
                       <span>{it.caption}</span>
                       <span className="text-[10px] leading-relaxed">
-                        {it.kind === "reference"
-                          ? `${c("room.photoBadge")}${it.credit ? ` · ${it.credit}` : ""}`
-                          : it.kind === "oasis"
-                            ? c("gal.illustrative")
-                            : (it.categoryLabel ?? ui("Siwa Palace"))}
+                        {it.categoryLabel ?? ui("Siwa Palace")}
                       </span>
                     </figcaption>
                   </figure>
@@ -501,8 +466,6 @@ function GalleryPage() {
           <p className="shrink-0 px-5 pb-6 text-center text-sm text-ink-foreground/80">
             <span className="line-clamp-3">
               {cur.caption}
-              {cur.kind === "reference" && ` · ${c("room.photoBadge")}`}
-              {cur.kind === "oasis" && ` · ${c("gal.illustrative")}`}
               {cur.categoryLabel && ` · ${cur.categoryLabel}`}
               {cur.credit && ` · ${cur.credit}`}
             </span>

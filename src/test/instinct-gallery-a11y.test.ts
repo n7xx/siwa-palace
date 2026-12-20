@@ -100,7 +100,7 @@ describe("visible English translated in Arabic", () => {
       expect(copyFor("en", photo.altKey)).toBe(photo.alt);
     }
     const gallery = read("src/routes/gallery.tsx");
-    expect(gallery).toContain("caption: c(photo.altKey)");
+    expect(gallery).toContain("caption: importedText(g.caption, lang)");
     expect(gallery).not.toContain("caption: photo.alt");
     // Owner alt is English-only; other languages use the category label.
     expect(gallery).toContain('(lang === "en" ? g.alt : "")');

@@ -93,9 +93,9 @@ describe("Instinct batch 3 public content", () => {
   it("#63 gallery notice uses the illustrative strip pairing", () => {
     const gallery = source("src/routes/gallery.tsx");
     expect(gallery).toContain("photo-disclosure-strip");
-    expect(gallery).toContain("illustrative-strip px-5 py-3 text-center text-xs");
+    expect(gallery).toContain("photo-disclosure-strip px-5 py-3 text-center text-xs");
     expect(gallery).not.toContain("bg-secondary px-5 py-3");
-    expect(source("src/styles.css")).toContain(".illustrative-strip {");
+    expect(source("src/styles.css")).toContain(".photo-disclosure-strip {");
     expect(gallery).not.toContain('c("room.photoNote")');
   });
 });

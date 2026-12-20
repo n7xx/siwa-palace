@@ -355,7 +355,7 @@ export const siteData = {
   "gal.leadIllustrative":
     "Illustrative views of Siwa Oasis. Owner photographs of Siwa Palace are shown when available.",
   "gal.metaDescription":
-    "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available.",
+    "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
   "gal.all": "All",
   "gal.uncategorized": "Uncategorized",
   "gal.property": "The lodge",
