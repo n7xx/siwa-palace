@@ -19,6 +19,7 @@ import {
   MEDIA_SLOTS,
 } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
+import { GoogleReviews } from "@/components/GoogleReviews";
 import { ArrowDown, ArrowUpRight, MapPin, Sun, HeartHandshake, Backpack } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
@@ -549,6 +550,8 @@ function HomePage() {
           </div>
         </div>
       </section>
+
+      <GoogleReviews />
 
       {/* Closing */}
       <section
