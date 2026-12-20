@@ -4,6 +4,7 @@ import {
   createNotificationToastGate,
   DEFAULT_NOTIFICATION_PREFERENCES,
   groupNotifications,
+  hasVisibleActionToast,
   isDuplicateNotification,
   mergeNotifications,
   notificationCategory,
@@ -131,6 +132,15 @@ describe("admin notifications", () => {
     expect(gate.tryAcquire(repeat, now + 30_000)).toBe(false);
     // Stable Sonner id: repeats replace instead of stacking.
     expect(notificationToastId(first)).toBe(notificationToastId(sameSubject));
+  });
+  it("stands the SSE toast down when the action toast is already visible", () => {
+    const root = (found: boolean) =>
+      ({ querySelector: () => (found ? ({} as Element) : null) }) as Pick<
+        Document,
+        "querySelector"
+      >;
+    expect(hasVisibleActionToast(root(true))).toBe(true);
+    expect(hasVisibleActionToast(root(false))).toBe(false);
   });
   it("clamps the panel inside narrow and edge-anchored viewports", () => {
     // English/LTR shifts left from the bell; Arabic/RTL mirrors it and

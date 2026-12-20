@@ -228,6 +228,16 @@ export function createNotificationToastGate(
   };
 }
 
+/**
+ * True while the action's own feedback toast is on screen (Sonner toast
+ * or the dashboard's premium admin toast). The SSE toast waits a beat
+ * and stands down when this is true, so the user sees exactly one
+ * notification per action instead of the local toast plus the SSE one.
+ */
+export function hasVisibleActionToast(root: Pick<Document, "querySelector"> = document): boolean {
+  return root.querySelector("[data-sonner-toast], .premium-admin-toast") !== null;
+}
+
 /** Stable Sonner id so any residual repeat replaces instead of stacking. */
 export function notificationToastId(
   notification: Pick<AdminNotification, "resource" | "action" | "subjectId">,

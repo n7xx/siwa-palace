@@ -27,6 +27,7 @@ import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   createNotificationToastGate,
   groupNotifications,
+  hasVisibleActionToast,
   markNotificationsReadForRoute,
   mergeNotifications,
   notificationRoute,
@@ -105,6 +106,14 @@ export function AdminNotifications() {
   // One toast per action: the gate records synchronously, unlike items
   // state, so an SSE burst from one multi-table write collapses to one.
   const toastGateRef = useRef(createNotificationToastGate());
+  const toastTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
   const unread = unreadNotificationCount(items);
 
   useEffect(() => {
@@ -310,35 +319,43 @@ export function AdminNotifications() {
                 const isTabDelivery = notification.resource === "tab_payment_link_delivery";
                 if (!toastGateRef.current.tryAcquire(notification)) continue;
                 const title = titleFor(notification);
-                if (isTabDelivery && notification.action === "failed") {
-                  toast.error(title, {
-                    id: notificationToastId(notification),
-                    description: copy("tabPaymentLink"),
-                    duration: 10_000,
-                    closeButton: true,
-                  });
-                } else if (isTabDelivery) {
-                  toast.success(title, {
-                    id: notificationToastId(notification),
-                    description: copy("tabPaymentLink"),
-                    duration: 10_000,
-                    closeButton: true,
-                  });
-                } else {
-                  toast(title, {
-                    id: notificationToastId(notification),
-                    description: copy(notification.category),
-                  });
-                }
-                void playSound(notification.category);
-                if (
-                  preferencesRef.current.browser &&
-                  document.visibilityState === "hidden" &&
-                  "Notification" in window &&
-                  Notification.permission === "granted"
-                ) {
-                  new Notification(title, { body: "Siwa Palace", tag: `siwa-${id}` });
-                }
+                // Wait a beat: if the action's own feedback toast is
+                // already on screen, that is the one notification for
+                // this action and the SSE toast stands down.
+                const timer = setTimeout(() => {
+                  toastTimersRef.current.delete(timer);
+                  if (hasVisibleActionToast()) return;
+                  if (isTabDelivery && notification.action === "failed") {
+                    toast.error(title, {
+                      id: notificationToastId(notification),
+                      description: copy("tabPaymentLink"),
+                      duration: 10_000,
+                      closeButton: true,
+                    });
+                  } else if (isTabDelivery) {
+                    toast.success(title, {
+                      id: notificationToastId(notification),
+                      description: copy("tabPaymentLink"),
+                      duration: 10_000,
+                      closeButton: true,
+                    });
+                  } else {
+                    toast(title, {
+                      id: notificationToastId(notification),
+                      description: copy(notification.category),
+                    });
+                  }
+                  void playSound(notification.category);
+                  if (
+                    preferencesRef.current.browser &&
+                    document.visibilityState === "hidden" &&
+                    "Notification" in window &&
+                    Notification.permission === "granted"
+                  ) {
+                    new Notification(title, { body: "Siwa Palace", tag: `siwa-${id}` });
+                  }
+                }, 700);
+                toastTimersRef.current.add(timer);
               } catch {
                 // Ignore malformed frames; data refetch streams remain authoritative.
               }
