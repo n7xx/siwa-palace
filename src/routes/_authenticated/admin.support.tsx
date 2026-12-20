@@ -64,7 +64,7 @@ function initials(name: string): string {
   if (parts.length === 0) return "?";
   return parts
     .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .map((part) => Array.from(part)[0] ?? "")
     .join("");
 }
 
@@ -428,6 +428,7 @@ function SupportInboxPage() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span
+                            dir="auto"
                             className={`min-w-0 flex-1 truncate text-[15px] text-foreground ${
                               unread ? "font-bold" : "font-semibold"
                             }`}
@@ -553,7 +554,9 @@ function SupportInboxPage() {
                     />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold text-foreground">{selectedName}</p>
+                    <p dir="auto" className="truncate text-[15px] font-bold text-foreground">
+                      {selectedName}
+                    </p>
                     <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                       <span
                         className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
@@ -625,6 +628,7 @@ function SupportInboxPage() {
                   loadingOlder={loadingOlder}
                   placeholder={copy("replyPlaceholder")}
                   readOnly={!canWrite}
+                  customerName={selectedName}
                 />
               </>
             )}

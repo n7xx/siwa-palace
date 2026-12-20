@@ -306,3 +306,17 @@ describe("professional support chat redesign", () => {
     expect(supportChatCopy("ar", "today")).toBe("النهاردة");
   });
 });
+
+describe("customer name in support chat", () => {
+  it("uses the exact registered or guest-written name in list, header, bubble, and avatar", () => {
+    const backend = readFileSync("backend/src/routes/support-chat.ts", "utf8");
+    const inbox = readFileSync("src/routes/_authenticated/admin.support.tsx", "utf8");
+    const thread = readFileSync("src/components/SupportChatThread.tsx", "utf8");
+    expect(backend.match(/WHEN u\.name/g)).toHaveLength(2);
+    expect(backend.match(/c\.guest_name/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(inbox).toContain("customerName={selectedName}");
+    expect(thread).toContain('exactCustomerName ?? copy("customer")');
+    expect(thread).not.toContain("toLocaleUpperCase(lang)");
+    expect(inbox).not.toContain("toLocaleUpperCase()");
+  });
+});

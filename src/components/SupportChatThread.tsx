@@ -43,6 +43,7 @@ export function SupportChatThread({
   placeholder,
   autoFocus = false,
   readOnly = false,
+  customerName,
 }: {
   messages: ApiSupportMessage[];
   ownRole: SupportSenderRole;
@@ -56,6 +57,8 @@ export function SupportChatThread({
   autoFocus?: boolean;
   /** Viewer role: thread stays readable, composer is not rendered. */
   readOnly?: boolean;
+  /** Exact name the customer wrote when registering or starting as guest. */
+  customerName?: string;
 }) {
   const copy = useSupportChatCopy();
   const { lang } = useI18n();
@@ -140,7 +143,7 @@ export function SupportChatThread({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background/45">
+    <div className="flex min-h-0 flex-1 flex-col bg-[radial-gradient(circle_at_top,hsl(var(--secondary)/0.55),transparent_55%)] bg-background/60">
       <div
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth px-3 py-4 sm:px-5"
@@ -177,12 +180,13 @@ export function SupportChatThread({
         <div className="mx-auto flex w-full max-w-3xl flex-col">
           {groupedMessages.map(({ message, dayKey, startsDay, startsGroup, endsGroup }) => {
             const own = message.senderRole === ownRole;
+            const exactCustomerName = customerName?.trim() ? customerName : undefined;
             const senderLabel =
               message.senderRole === "staff"
                 ? copy("team")
                 : ownRole === "customer"
                   ? copy("you")
-                  : copy("customer");
+                  : (exactCustomerName ?? copy("customer"));
             return (
               <div key={message.id}>
                 {startsDay && (
@@ -203,33 +207,33 @@ export function SupportChatThread({
                   {!own && (
                     <span
                       aria-hidden
-                      className={`grid size-8 shrink-0 place-items-center rounded-full border text-[11px] font-bold shadow-sm ${
-                        endsGroup
-                          ? "border-border bg-secondary text-secondary-foreground"
-                          : "invisible border-transparent"
+                      className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white shadow-sm ring-2 ring-background ${
+                        endsGroup ? "bg-primary" : "invisible"
                       }`}
                     >
-                      {senderLabel.trim().charAt(0).toLocaleUpperCase(lang)}
+                      {Array.from(senderLabel.trim())[0] ?? "?"}
                     </span>
                   )}
                   <article
                     aria-label={senderLabel}
-                    className={`max-w-[min(82%,34rem)] px-3.5 py-2.5 text-[15px] leading-relaxed shadow-sm sm:max-w-[72%] ${
+                    className={`min-w-24 max-w-[min(82%,34rem)] px-4 py-2.5 text-[15px] leading-relaxed shadow-[0_2px_10px_hsl(var(--foreground)/0.08)] ring-1 ring-foreground/5 sm:max-w-[68%] ${
                       own
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-card text-card-foreground"
+                        ? "bg-gradient-to-br from-primary to-primary/85 text-primary-foreground"
+                        : "bg-card text-card-foreground"
                     } ${
                       own
-                        ? `rounded-2xl ${startsGroup ? "rounded-se-md" : ""} ${
+                        ? `rounded-[1.35rem] ${startsGroup ? "rounded-se-md" : ""} ${
                             endsGroup ? "rounded-ee-md" : ""
                           }`
-                        : `rounded-2xl ${startsGroup ? "rounded-ss-md" : ""} ${
+                        : `rounded-[1.35rem] ${startsGroup ? "rounded-ss-md" : ""} ${
                             endsGroup ? "rounded-es-md" : ""
                           }`
                     }`}
                   >
                     {startsGroup && !own && (
-                      <p className="mb-1 text-[11px] font-bold text-primary">{senderLabel}</p>
+                      <p dir="auto" className="mb-0.5 text-xs font-bold text-primary">
+                        {senderLabel}
+                      </p>
                     )}
                     <p
                       dir="auto"
