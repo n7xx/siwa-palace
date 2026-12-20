@@ -386,7 +386,7 @@ export function crawlerResponse(
         .join("\n");
       const image =
         path === "/" || path === "/gallery" || path === "/rooms"
-          ? `\n    <image:image><image:loc>${origin}/og-share-v2.webp</image:loc><image:title>Siwa Palace in Siwa Oasis, Egypt</image:title></image:image>`
+          ? `\n    <image:image><image:loc>${origin}/og-share-v3.jpg</image:loc><image:title>Siwa Palace in Siwa Oasis, Egypt</image:title></image:image>`
           : "";
       return `  <url>\n    <loc>${origin}${path}</loc>\n${alternates}\n    <xhtml:link rel="alternate" hreflang="x-default" href="${origin}${path}"/>${image}\n  </url>`;
     }).join("\n");
