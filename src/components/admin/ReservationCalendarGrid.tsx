@@ -157,7 +157,7 @@ export function ReservationCalendarGrid({
         </div>
       </div>
 
-      <div className="flex items-center justify-between px-4 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
         <button
           type="button"
           onClick={() => setWindowStart(addDays(windowStart, -7))}
@@ -249,7 +249,7 @@ export function ReservationCalendarGrid({
                                 res ? onOpenReservation(res.id) : clickCell(room.id, d)
                               }
                               className={
-                                "h-9 w-full min-w-11 rounded-md text-[10px] font-extrabold transition " +
+                                "h-11 w-full min-w-11 sm:h-9 rounded-md text-[10px] font-extrabold transition " +
                                 (res
                                   ? "text-white shadow-sm hover:brightness-110"
                                   : blocked
