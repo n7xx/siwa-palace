@@ -33,6 +33,7 @@ import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerChannelAccountRoutes } from "./routes/channel-accounts.js";
+import { registerCalendarColorRoutes } from "./routes/calendar-colors.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
 import { registerUserTrashRoutes } from "./routes/user-trash.js";
@@ -475,6 +476,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   };
   registerPublicRoutes(app, ctx);
   registerChannelAccountRoutes(app, ctx);
+  registerCalendarColorRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
   registerEmailChangeRoutes(app, ctx);
