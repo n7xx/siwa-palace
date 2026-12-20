@@ -94,3 +94,12 @@ describe("Staging-only Tab link note", () => {
     expect(feedbackIndex).toBeGreaterThan(noteIndex);
   });
 });
+
+describe("Tab modal simplification", () => {
+  it("keeps amount, deadline and status prominent and collapses instructions", () => {
+    const admin = read("src/routes/_authenticated/admin.reservations.tsx");
+    expect(admin).toContain('o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>');
+    expect(admin).toContain("<details");
+    expect(admin).toContain('id="tab-payment-link-feedback"');
+  });
+});
