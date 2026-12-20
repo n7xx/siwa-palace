@@ -143,6 +143,14 @@ export function roomNightlyRateFor(ratePlan: RatePlan, date: ISODate, occupancy:
   const key = String(occupancy) as "1" | "2" | "3";
   const seasonalOccupancy = season?.occupancyRates?.[key];
   if (seasonalOccupancy && seasonalOccupancy > 0) return seasonalOccupancy;
+  // A season covering the night wins over the base occupancy table: the
+  // dashboard seasonal editor sets a nightly or per-person price, and it
+  // must raise the booking price for Eid/season dates.
+  if (season) {
+    if (season.perPersonRateMinor && season.perPersonRateMinor > 0)
+      return season.perPersonRateMinor * occupancy;
+    if (season.nightlyRateMinor > 0) return season.nightlyRateMinor;
+  }
   const explicit = ratePlan.occupancyRates?.[key];
   if (explicit && explicit > 0) return explicit;
   if (ratePlan.pricingMode === "per_person") {

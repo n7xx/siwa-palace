@@ -8,6 +8,7 @@ import {
   pruneHolds,
   quote,
   rangesOverlap,
+  roomNightlyRateFor,
 } from "@/lib/booking/engine";
 import { emptyBookingData } from "@/lib/booking/seed";
 import { seedBookingData } from "./fixtures/booking-fixture";
@@ -218,5 +219,20 @@ describe("references", () => {
     const refs = Array.from({ length: 50 }, () => makeReference([]));
     expect(new Set(refs).size).toBe(50);
     expect(refs[0]).toMatch(/^SP-[A-Z2-9]{6}$/);
+  });
+});
+
+describe("seasonal price precedence", () => {
+  it("season nightly price wins over base occupancy table", () => {
+    const { ratePlan } = seedQuote();
+    const plan = {
+      ...ratePlan,
+      occupancyRates: { "1": 1500, "2": 4000, "3": 6000 },
+      seasonalRates: [
+        { start: "2026-12-24", end: "2027-01-03", nightlyRateMinor: 9000 },
+      ],
+    };
+    expect(roomNightlyRateFor(plan, "2026-12-25", 2)).toBe(9000);
+    expect(roomNightlyRateFor(plan, "2026-12-10", 2)).toBe(4000);
   });
 });
