@@ -141,7 +141,11 @@ function MessagesPage() {
 
   return (
     <div data-deep-premium="messages" className="mx-auto w-full max-w-[1500px] space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-copper/30 pb-5">
+      <header className="relative flex flex-wrap items-end justify-between gap-5 border-b border-copper/30 pb-5">
+        <span
+          aria-hidden
+          className="absolute -top-3 inset-x-0 h-1 rounded-full bg-gradient-to-br from-copper/20 via-copper to-primary"
+        />
         <div className="flex min-w-0 items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-foreground text-background shadow-lg">
             <Inbox size={22} aria-hidden />
@@ -302,7 +306,7 @@ function MessagesPage() {
                             </time>
                           </span>
                           <span dir="auto" className="mt-0.5 block truncate text-sm font-bold">
-                            {m.subject}
+                            <bdi dir="auto">{m.subject}</bdi>
                           </span>
                           <span
                             dir="auto"
@@ -349,6 +353,9 @@ function MessagesPage() {
                     {formatDateTime(lang, selected.created_at)}
                   </time>
                 </div>
+                <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-copper">
+                  {o("messageSubject")}
+                </p>
                 <h2
                   dir="auto"
                   className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl"
