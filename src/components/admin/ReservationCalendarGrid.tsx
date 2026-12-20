@@ -28,12 +28,14 @@ export function ReservationCalendarGrid({
   canWrite,
   onBook,
   onOpenReservation,
+  onPickChange,
 }: {
   data: BookingData;
   lang: string;
   canWrite: boolean;
   onBook: (pick: CalendarBookingPick) => void;
   onOpenReservation: (id: string) => void;
+  onPickChange?: (pick: CalendarBookingPick | null) => void;
 }) {
   const ar = lang === "ar";
   const today = iso(new Date());
@@ -88,11 +90,19 @@ export function ReservationCalendarGrid({
 
   const clickCell = (roomId: string, date: string) => {
     if (!canWrite) return;
-    if (!pick || pick.roomId !== roomId || date < pick.start) {
-      setPick({ roomId, start: date, end: date });
-    } else {
-      setPick({ roomId, start: pick.start, end: date });
-    }
+    const next =
+      !pick || pick.roomId !== roomId || date < pick.start
+        ? { roomId, start: date, end: date }
+        : { roomId, start: pick.start, end: date };
+    setPick(next);
+    const room = data.rooms.find((r) => r.id === roomId);
+    if (room)
+      onPickChange?.({
+        checkIn: next.start,
+        checkOut: addDays(next.end, 1),
+        roomId: room.id,
+        categoryId: room.categoryId,
+      });
   };
 
   const pickedRoom = pick ? data.rooms.find((r) => r.id === pick.roomId) : undefined;
@@ -299,11 +309,30 @@ export function ReservationCalendarGrid({
           <button
             type="button"
             className="min-h-11 rounded-full border border-border bg-card px-4 font-bold"
-            onClick={() => setPick(null)}
+            onClick={() => {
+              setPick(null);
+              onPickChange?.(null);
+            }}
           >
             {ar ? "إلغاء الاختيار" : "Clear"}
           </button>
         </div>
+      )}
+      {pick && pickedRoom && (
+        <button
+          type="button"
+          onClick={() =>
+            onBook({
+              checkIn: pick.start,
+              checkOut: addDays(pick.end, 1),
+              roomId: pickedRoom.id,
+              categoryId: pickedRoom.categoryId,
+            })
+          }
+          className="fixed bottom-24 end-4 z-50 min-h-14 rounded-full bg-primary px-7 text-base font-extrabold text-primary-foreground shadow-lg ring-2 ring-copper/50 transition hover:brightness-110 sm:bottom-8"
+        >
+          {ar ? "احجز دلوقتي" : "Book now"} · {pickedRoom.label}
+        </button>
       )}
       <p className="px-4 pb-4 text-xs text-muted-foreground">
         {ar
