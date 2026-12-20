@@ -45,13 +45,13 @@ describe("Instinct 81-83 strict gaps", () => {
     expect(enGuest.changePasswordRequirements).toContain("different from the temporary password");
   });
 
-  it("83: create and invite role selects describe viewer, staff and admin", () => {
+  it("83: create and invite role selects describe only the selected role", () => {
     const users = read("src/routes/_authenticated/admin.users.tsx");
-    expect(users).toContain('roleDescriptions("create-role-descriptions", createRole)');
-    expect(users).toContain('roleDescriptions("invite-role-descriptions", newRole)');
-    expect(users).toContain('aria-describedby="create-role-descriptions"');
-    expect(users).toContain('aria-describedby="invite-role-descriptions"');
-    expect(users).toContain('(["viewer", "staff", "admin"] as const).map');
-    expect(users).toContain("dc(`${value}Permissions`)");
+    expect(users).toContain('roleDescription("create-role-description", createRole)');
+    expect(users).toContain('roleDescription("invite-role-description", newRole)');
+    expect(users).toContain('aria-describedby="create-role-description"');
+    expect(users).toContain('aria-describedby="invite-role-description"');
+    expect(users).toContain("dc(`${selected}Permissions`)");
+    expect(users).not.toContain('(["viewer", "staff", "admin"] as const).map');
   });
 });

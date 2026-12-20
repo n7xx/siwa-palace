@@ -1385,20 +1385,12 @@ function UsersPage() {
     </span>
   );
 
-  const roleDescriptions = (id: string, selected: Role) => (
-    <span id={id} className="mt-2 grid gap-1.5 text-xs leading-relaxed text-muted-foreground">
-      {(["viewer", "staff", "admin"] as const).map((value) => (
-        <span
-          key={value}
-          className={`block rounded-xl border px-2.5 py-2 ${
-            selected === value
-              ? "border-copper/45 bg-copper/10 font-bold text-foreground"
-              : "border-border/70 bg-background/35"
-          }`}
-        >
-          <strong>{dc(value)}:</strong> {dc(`${value}Permissions`)}
-        </span>
-      ))}
+  const roleDescription = (id: string, selected: Role) => (
+    <span
+      id={id}
+      className="mt-2 block rounded-xl border border-copper/45 bg-copper/10 px-2.5 py-2 text-xs font-bold leading-relaxed text-foreground"
+    >
+      <strong>{dc(selected)}:</strong> {dc(`${selected}Permissions`)}
     </span>
   );
 
@@ -1674,14 +1666,14 @@ function UsersPage() {
             <select
               value={createRole}
               onChange={(e) => setCreateRole(e.target.value as Role)}
-              aria-describedby="create-role-descriptions"
+              aria-describedby="create-role-description"
               className={inputCls + " mt-1"}
             >
               <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
-            {roleDescriptions("create-role-descriptions", createRole)}
+            {roleDescription("create-role-description", createRole)}
           </label>
           <TemporaryPasswordField
             id="create-team-password"
@@ -1829,14 +1821,14 @@ function UsersPage() {
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as Role)}
-              aria-describedby="invite-role-descriptions"
+              aria-describedby="invite-role-description"
               className={inputCls + " mt-1"}
             >
               <option value="viewer">{dc("viewer")}</option>
               <option value="staff">{dc("staff")}</option>
               <option value="admin">{dc("admin")}</option>
             </select>
-            {roleDescriptions("invite-role-descriptions", newRole)}
+            {roleDescription("invite-role-description", newRole)}
           </label>
           <Button
             type="submit"
