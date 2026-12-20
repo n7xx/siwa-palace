@@ -36,5 +36,9 @@ describe("footer headings and kershef photography", () => {
     expect(ar.siteData["home.storyPhotoCaption"]).toContain("جدران الكرشيف");
     expect(ar.siteData["home.storyPhotoCaption"]).toContain("ملكية عامة");
     expect(copyFor("en", "home.storyPhotoCaption")).toContain("public domain");
+    expect(ar.interfaceData["Images are resized and converted to WebP."]).toContain("WebP");
+    expect(ar.interfaceData["Images are resized and converted to WebP."]).not.toContain(
+      "الترجمة مش متاحة",
+    );
   });
 });

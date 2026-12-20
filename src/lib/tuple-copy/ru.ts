@@ -12,6 +12,8 @@ export const interfaceData = {
   Save: "Сохранить",
   Description: "Описание",
   Images: "Изображения",
+  "Images are resized and converted to WebP.":
+    "Изображения изменяют размер и преобразуются в WebP.",
   Image: "Изображение",
   Video: "Видео",
   "Alt text": "Альтернативный текст",
