@@ -30,7 +30,7 @@ describe("deep premium admin redesign", () => {
     expect(shell).toContain("visibleNav");
     expect(shell).toContain("navSearch");
     expect(shell).toContain("admin-scroll min-h-0 flex-1");
-    expect(shell).toContain("admin-sidebar-footer shrink-0");
+    expect(shell).toContain("admin-sidebar-footer relative z-10 m-3 mt-1 shrink-0");
   });
 
   it("gives modals, notifications and toasts one premium surface language", () => {

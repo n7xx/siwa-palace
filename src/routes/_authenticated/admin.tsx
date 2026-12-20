@@ -449,7 +449,7 @@ function AdminShell({
             </p>
           )}
         </nav>
-        <div className="admin-sidebar-footer relative z-10 m-3 shrink-0 mt-1 rounded-[1.5rem] p-2.5">
+        <div className="admin-sidebar-footer relative z-10 m-3 mt-1 shrink-0 rounded-[1.5rem] p-2.5">
           {email && (
             <div
               className={`admin-sidebar-user mb-2 flex items-center gap-3 rounded-2xl px-3 py-3 ${collapsed ? "justify-center px-0" : ""}`}
