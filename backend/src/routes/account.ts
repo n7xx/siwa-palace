@@ -16,6 +16,7 @@ import {
   requireVerified,
   safeHashEqual,
 } from "../identity.js";
+import { closeSudoSessions } from "../sudo.js";
 import type { RouteContext } from "./context.js";
 import { parsePagination } from "../pagination.js";
 
@@ -41,6 +42,10 @@ const profileSchema = z
 
 const reauthActionSchema = z.enum([
   "delete_user",
+  "delete_admin_user",
+  "permanent_delete_user",
+  "restore_user",
+  "open_sudo",
   "revoke_role",
   "create_user",
   "reset_password",
@@ -54,7 +59,9 @@ const reauthActionSchema = z.enum([
  * Admin actions bind under purpose 'admin'; change_email additionally
  * binds under 'sensitive' so a staff member can confirm changing
  * their own email (the handler pins subjectId to the caller there).
- * create_user is the only subjectless binding.
+ * create_user and open_sudo are the subjectless bindings; every other
+ * action (including delete_admin_user and permanent_delete_user) must
+ * name its target.
  */
 function validReauthBinding(v: {
   purpose: string;
@@ -62,7 +69,7 @@ function validReauthBinding(v: {
   subjectId?: string | undefined;
 }): boolean {
   if (v.action === undefined) return v.subjectId === undefined;
-  if (v.action === "create_user") {
+  if (v.action === "create_user" || v.action === "open_sudo") {
     return v.purpose === "admin" && v.subjectId === undefined;
   }
   if (v.subjectId === undefined) return false;
@@ -572,13 +579,27 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
     ) {
       return deny(reply, 403, "reauth_required");
     }
-    const deleted = await ctx.pool.query(`DELETE FROM session WHERE user_id = $1`, [
-      identity.userId,
-    ]);
-    await audit(ctx.pool, identity.userId, "security.revoke_all_sessions", identity.userId, {
-      revoked: deleted.rowCount,
-    });
-    return { ok: true, revoked: deleted.rowCount };
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await closeSudoSessions(client, {
+        userId: identity.userId,
+        reason: "session_revocation",
+      });
+      const deleted = await client.query(`DELETE FROM session WHERE user_id = $1`, [
+        identity.userId,
+      ]);
+      await audit(client, identity.userId, "security.revoke_all_sessions", identity.userId, {
+        revoked: deleted.rowCount,
+      });
+      await client.query("COMMIT");
+      return { ok: true, revoked: deleted.rowCount };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   /**
@@ -701,10 +722,13 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
         email: string;
         email_verified: boolean;
         created_at: Date;
-      }>(`SELECT email, email_verified, created_at FROM "user" WHERE id = $1 FOR UPDATE`, [
-        identity.userId,
-      ]);
+        deleted_at: Date | null;
+      }>(
+        `SELECT email, email_verified, created_at, deleted_at FROM "user" WHERE id = $1 FOR UPDATE`,
+        [identity.userId],
+      );
       const me = userRow.rows[0];
+      if (me?.deleted_at) return reject(409, "user_in_trash");
       if (!me?.email_verified) return reject(403, "email_unverified");
       // Email identity is case-insensitive: invitations are stored
       // lowercased, while provider accounts may keep mixed case. A

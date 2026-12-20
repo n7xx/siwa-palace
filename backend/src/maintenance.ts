@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import type { MaintenanceConfig } from "./config.js";
 import { audit } from "./identity.js";
 import { expireAwaitingPaymentReservations } from "./booking.js";
+import { purgeExpiredTrashedUsers } from "./sudo.js";
 import type { StorageService, StorageSweepResult } from "./storage.js";
 
 /**
@@ -51,6 +52,9 @@ export interface MaintenanceTickSummary {
   domainEventsPruned: number;
   auditEventsPruned: number;
   paymentDeadlinesExpired: number;
+  /** Trash accounts hard-deleted after their 30-day retention (0042). */
+  trashUsersPurged: number;
+  trashPurgeSkippedLastAdmin: number;
   domainEventBatches: number;
   /** True when the batch cap was hit with a full final batch. */
   domainEventPruneTruncated: boolean;
@@ -64,7 +68,10 @@ export interface MaintenanceTickSummary {
   storageDeletedUnreferencedObjects: number;
   storageSweepErrors: number;
   /** Section failures as machine codes only, never messages or PII. */
-  errors: { section: "prune" | "sweep" | "audit" | "lock" | "payment_expiry"; code: string }[];
+  errors: {
+    section: "prune" | "sweep" | "audit" | "lock" | "payment_expiry" | "trash_purge";
+    code: string;
+  }[];
   startedAt: string;
   finishedAt: string;
 }
@@ -175,6 +182,8 @@ export class MaintenanceWorker {
       domainEventsPruned: 0,
       auditEventsPruned: 0,
       paymentDeadlinesExpired: 0,
+      trashUsersPurged: 0,
+      trashPurgeSkippedLastAdmin: 0,
       domainEventBatches: 0,
       domainEventPruneTruncated: false,
       storageSweepRan: false,
@@ -220,6 +229,7 @@ export class MaintenanceWorker {
       }
       summary.ran = true;
       await this.expirePaymentDeadlines(summary);
+      await this.purgeTrash(summary);
       await this.pruneDomainEvents(summary);
       await this.pruneAuditEvents(summary);
       await this.runStorageSweep(summary);
@@ -248,6 +258,20 @@ export class MaintenanceWorker {
       summary.paymentDeadlinesExpired = await expireAwaitingPaymentReservations(this.pool, 100);
     } catch (error) {
       summary.errors.push({ section: "payment_expiry", code: errorCode(error) });
+    }
+  }
+
+  private async purgeTrash(summary: MaintenanceTickSummary): Promise<void> {
+    try {
+      const result = await purgeExpiredTrashedUsers(this.pool, {
+        actorId: MAINTENANCE_ACTOR,
+        trigger: "maintenance",
+        limit: 50,
+      });
+      summary.trashUsersPurged = result.purged;
+      summary.trashPurgeSkippedLastAdmin = result.skippedLastAdmin;
+    } catch (error) {
+      summary.errors.push({ section: "trash_purge", code: errorCode(error) });
     }
   }
 
@@ -316,6 +340,8 @@ export class MaintenanceWorker {
         auditEventsPruned: summary.auditEventsPruned,
         auditRetentionDays: this.config.auditRetentionDays,
         paymentDeadlinesExpired: summary.paymentDeadlinesExpired,
+        trashUsersPurged: summary.trashUsersPurged,
+        trashPurgeSkippedLastAdmin: summary.trashPurgeSkippedLastAdmin,
         domainEventBatches: summary.domainEventBatches,
         domainEventPruneTruncated: summary.domainEventPruneTruncated,
         domainEventRetentionDays: this.config.domainEventRetentionDays,

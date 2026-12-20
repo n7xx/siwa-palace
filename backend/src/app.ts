@@ -12,7 +12,8 @@ import type { BackendConfig } from "./config.js";
 import { attachPoolErrorHandler, createDb, createPool, type Db } from "./db/index.js";
 import { randomUUID } from "node:crypto";
 import { EventHub } from "./events.js";
-import { clientIp, deny } from "./identity.js";
+import { clientIp, currentIdentity, deny } from "./identity.js";
+import { closeSudoSessions } from "./sudo.js";
 import {
   EmailOutboxDispatcher,
   EmailOutboxWorker,
@@ -33,6 +34,7 @@ import { registerOpsRoutes } from "./routes/ops.js";
 import { registerPublicRoutes } from "./routes/public.js";
 import { registerStagingDashboardRoutes } from "./routes/staging-dashboard.js";
 import { registerStorageRoutes } from "./routes/storage.js";
+import { registerSudoTrashRoutes } from "./routes/sudo-trash.js";
 import { registerSupportChatRoutes } from "./routes/support-chat.js";
 import { registerTeamCredentialRoutes } from "./routes/team-credentials.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
@@ -373,6 +375,20 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
             : reply.code(200).send({ status: true });
         }
       }
+      // Logout closes Sudo Mode with an audit row before Better Auth
+      // deletes the session (the sudo row would cascade silently).
+      // Session binding is the backstop: sudo can never outlive or
+      // move to another session even if this close is skipped.
+      if (pathname === "/api/auth/sign-out" && req.method === "POST") {
+        const identity = await currentIdentity(auth, pool, req).catch(() => null);
+        if (identity) {
+          await closeSudoSessions(pool, {
+            userId: identity.userId,
+            sessionId: identity.sessionId,
+            reason: "logout",
+          }).catch(() => undefined);
+        }
+      }
       const headers = fromNodeHeaders(req.headers);
       for (const name of [
         "x-forwarded-for",
@@ -447,6 +463,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerStorageRoutes(app, ctx);
   registerSupportChatRoutes(app, ctx);
   registerTeamCredentialRoutes(app, ctx);
+  registerSudoTrashRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerWebhookRoutes(app, { ...ctx, emailOutbox });
   registerOpsRoutes(app, {

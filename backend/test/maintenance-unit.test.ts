@@ -140,6 +140,7 @@ test("maintenance: enabled tick prunes in bounded batches and audits counts", as
   const summary = await worker.tick();
   assert.equal(summary.ran, true);
   assert.equal(summary.domainEventsPruned, 5);
+  assert.equal(summary.trashUsersPurged, 0);
   assert.equal(summary.domainEventBatches, 3);
   assert.equal(summary.domainEventPruneTruncated, false);
   assert.equal(summary.storageSweepRan, true);
@@ -267,7 +268,10 @@ test("maintenance: section failures are coded, not fatal, and sweep still runs",
   const client = {
     query: async (sql: string) => {
       queries.push(sql);
-      return { rows: [{ acquired: true }], rowCount: 1 };
+      if (sql.includes("pg_try_advisory_lock")) {
+        return { rows: [{ acquired: true }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
     },
     release: () => undefined,
   };

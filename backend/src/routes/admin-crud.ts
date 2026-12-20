@@ -2168,7 +2168,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     const { limit, offset } = pagination(req);
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
-        ${status ? `WHERE ${accountStatusWhere(status)}` : ""}
+        WHERE u.deleted_at IS NULL ${status ? `AND ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id ORDER BY u.created_at DESC, u.id LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
@@ -2196,7 +2196,8 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     }
     const rows = await ctx.pool.query(
       `${teamProfileSelect}
-        WHERE EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
+        WHERE u.deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM user_roles team_role WHERE team_role.user_id = u.id)
         ${status ? `AND ${accountStatusWhere(status)}` : ""}
         GROUP BY u.id, p.id, tc.user_id
         ORDER BY CASE WHEN bool_or(r.role = 'admin') THEN 0 WHEN bool_or(r.role = 'staff') THEN 1 ELSE 2 END,
@@ -2265,7 +2266,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
         `SELECT CASE WHEN tc.credential_kind = 'username' THEN '' ELSE u.email END AS email,
                 u.name FROM "user" u
           LEFT JOIN team_credentials tc ON tc.user_id = u.id
-          WHERE u.id = $1
+          WHERE u.id = $1 AND u.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id)
           FOR UPDATE OF u`,
         [id],
