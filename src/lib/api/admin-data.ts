@@ -228,7 +228,13 @@ export async function fetchApiStaffBookingData(
     ...base,
     reservations: reservationRows.map(mapApiAdminReservation),
     blocks: blockRows.map(mapApiBlock),
-    categories: categories.map(mapApiCategory),
+    categories: categories.map((row) => {
+      const category = mapApiCategory(row);
+      const publicCategory = base.categories.find((candidate) => candidate.id === category.id);
+      return publicCategory?.publicRooms?.length
+        ? { ...category, publicRooms: publicCategory.publicRooms }
+        : category;
+    }),
     rooms: rooms.map(mapApiRoom),
     ratePlans: rates.map(mapApiRate),
     payments: payments.map(mapApiPayment),
@@ -560,7 +566,7 @@ export function mergeAdminGalleryDisplayUrls(
   return adminGallery.map((item) => {
     const publicItem = publicGallery.find((candidate) => candidate.id === item.id);
     const displayUrl = publicItem?.displayUrl || publicItem?.url;
-    return displayUrl ? { ...item, displayUrl } : item;
+    return displayUrl ? { ...item, displayUrl, srcSet: publicItem?.srcSet } : item;
   });
 }
 

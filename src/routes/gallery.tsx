@@ -56,6 +56,7 @@ interface Item {
   caption: string;
   /** Owner items carry their dashboard category; the rest are supplementary. */
   kind: "owner" | "room" | "reference" | "oasis";
+  type?: "image" | "video";
   categoryLabel?: string;
   credit?: string;
   source?: string;
@@ -107,11 +108,7 @@ function GalleryPage() {
   // after the dashboard groups instead of inventing extra categories.
   const { ownerGroups, supplementaryGroups } = useMemo(() => {
     const renderable = data.gallery.filter(
-      (g) =>
-        g.visible &&
-        isRenderableMediaUrl(galleryDisplayUrl(g)) &&
-        !g.isPlaceholder &&
-        g.type === "image",
+      (g) => g.visible && isRenderableMediaUrl(galleryDisplayUrl(g)) && !g.isPlaceholder,
     );
     const ownerGroups: DisplayGroup[] = groupGalleryItems(data.galleryCategories, renderable).map(
       (group) => {
@@ -133,6 +130,7 @@ function GalleryPage() {
             alt: importedText(g.caption, lang) || (lang === "en" ? g.alt : "") || title,
             caption: importedText(g.caption, lang),
             kind: g.sample ? ("reference" as const) : ("owner" as const),
+            type: g.type,
             categoryLabel: title,
           })),
         };
@@ -171,18 +169,21 @@ function GalleryPage() {
             credit: localizePhotoCredit(photo.credit, lang),
             source: photo.source,
           })).filter((item) => !ownerSrcs.has(item.src));
-    const dest: Item[] = DEST_LIST.map((d) => ({
-      id: d.id,
-      src: d.src,
-      srcSet: d.srcSet,
-      w: d.w,
-      h: d.h,
-      alt: c(d.caption),
-      caption: c(d.caption),
-      kind: "oasis" as const,
-      credit: localizePhotoCredit(d.credit, lang),
-      ...(d.source ? { source: d.source } : {}),
-    })).filter((item) => !ownerSrcs.has(item.src));
+    const dest: Item[] =
+      ownerGroups.length > 0
+        ? []
+        : DEST_LIST.map((d) => ({
+            id: d.id,
+            src: d.src,
+            srcSet: d.srcSet,
+            w: d.w,
+            h: d.h,
+            alt: c(d.caption),
+            caption: c(d.caption),
+            kind: "oasis" as const,
+            credit: localizePhotoCredit(d.credit, lang),
+            ...(d.source ? { source: d.source } : {}),
+          })).filter((item) => !ownerSrcs.has(item.src));
     const supplementaryGroups: DisplayGroup[] = [
       ...(roomPhotos.length + references.length > 0
         ? [
@@ -357,21 +358,32 @@ function GalleryPage() {
                       className="gallery-photo group relative block h-auto w-full overflow-hidden bg-sand p-0"
                       aria-label={`${c("gal.open")}: ${it.alt}`}
                     >
-                      <img
-                        src={it.src}
-                        srcSet={it.srcSet}
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        width={it.w}
-                        height={it.h}
-                        alt={it.alt}
-                        // The PageIntro hero is this page's LCP image and the
-                        // grid starts below it, so eager grid photos only
-                        // compete with the hero for bandwidth on slow links.
-                        loading="lazy"
-                        decoding="async"
-                        onError={() => onImageError(it)}
-                        className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
-                      />
+                      {it.type === "video" ? (
+                        <video
+                          src={it.src}
+                          controls
+                          preload="metadata"
+                          playsInline
+                          className="w-full"
+                          aria-label={it.alt}
+                        />
+                      ) : (
+                        <img
+                          src={it.src}
+                          srcSet={it.srcSet}
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          width={it.w}
+                          height={it.h}
+                          alt={it.alt}
+                          // The PageIntro hero is this page's LCP image and the
+                          // grid starts below it, so eager grid photos only
+                          // compete with the hero for bandwidth on slow links.
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => onImageError(it)}
+                          className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
+                        />
+                      )}
                       <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
                         <Maximize2 size={18} aria-hidden />
                       </span>
@@ -455,15 +467,26 @@ function GalleryPage() {
             >
               <ChevronLeft aria-hidden />
             </Button>
-            <img
-              src={cur.src}
-              alt={cur.alt}
-              onError={() => {
-                onImageError(cur);
-                setOpen(null);
-              }}
-              className="h-full min-h-0 max-h-full max-w-full object-contain"
-            />
+            {cur.type === "video" ? (
+              <video
+                src={cur.src}
+                controls
+                autoPlay
+                playsInline
+                className="h-full min-h-0 max-h-full max-w-full"
+                aria-label={cur.alt}
+              />
+            ) : (
+              <img
+                src={cur.src}
+                alt={cur.alt}
+                onError={() => {
+                  onImageError(cur);
+                  setOpen(null);
+                }}
+                className="h-full min-h-0 max-h-full max-w-full object-contain"
+              />
+            )}
             <Button
               variant="ghost"
               size="icon"

@@ -97,8 +97,16 @@ export async function importPhotos(
   }
   const summary = {
     items: manifest.items.length,
+    images: manifest.items.filter((i) => i.type === "image").length,
+    videos: manifest.items.filter((i) => i.type === "video").length,
+    landmarkItems: manifest.items.filter(
+      (i) => i.role.startsWith("destination-") && i.role !== "destination-trip",
+    ).length,
     uniqueObjects: unique.length,
-    galleryItems: manifest.items.filter((i) => gallerySlug(i.role)).length,
+    galleryItems: manifest.items.filter(
+      (i) => gallerySlug(i.role) && !i.role.startsWith("destination-"),
+    ).length,
+    mediaSlotItems: manifest.items.filter((i) => gallerySlug(i.role)).length,
     rooms: 15,
     dryRun,
   };
@@ -178,15 +186,74 @@ export async function importPhotos(
           );
       }
     }
+    const categoryNames: Record<string, Record<string, string>> = {
+      experience: {
+        en: "Experience",
+        ar: "التجربة",
+        fr: "Expérience",
+        de: "Erlebnis",
+        it: "Esperienza",
+        es: "Experiencia",
+        ru: "Впечатления",
+      },
+      hero: {
+        en: "Main image",
+        ar: "الصورة الرئيسية",
+        fr: "Image principale",
+        de: "Hauptbild",
+        it: "Immagine principale",
+        es: "Imagen principal",
+        ru: "Главное изображение",
+      },
+      rooms: {
+        en: "Rooms",
+        ar: "الغرف",
+        fr: "Chambres",
+        de: "Zimmer",
+        it: "Camere",
+        es: "Habitaciones",
+        ru: "Номера",
+      },
+      "about-story": {
+        en: "About the hotel",
+        ar: "عن الفندق",
+        fr: "À propos de l’hôtel",
+        de: "Über das Hotel",
+        it: "Chi siamo",
+        es: "Sobre el hotel",
+        ru: "Об отеле",
+      },
+      "destination-trip": {
+        en: "Trip programme",
+        ar: "برنامج الرحلة",
+        fr: "Programme du voyage",
+        de: "Reiseprogramm",
+        it: "Programma del viaggio",
+        es: "Programa del viaje",
+        ru: "Программа поездки",
+      },
+      "destination-shali": { en: "Shali Fortress", ar: "قلعة شالي" },
+      "destination-oracle": { en: "Temple of the Oracle", ar: "معبد الوحي" },
+      "destination-umm": { en: "Temple of Umm Ubayda", ar: "معبد أم عبيدة" },
+      "destination-salt": { en: "Salt Lakes", ar: "بحيرات الملح" },
+      "destination-cleopatra": { en: "Cleopatra’s Spring", ar: "عين كليوباترا" },
+      "destination-fatnas": { en: "Fatnas Island", ar: "جزيرة فطناس" },
+      "destination-dunes": { en: "Great Sand Sea", ar: "بحر الرمال العظيم" },
+      "destination-dakrour": { en: "Dakrour Mountain", ar: "جبل الدكرور" },
+      "destination-reserve": { en: "Siwa Protected Area", ar: "محمية سيوة الطبيعية" },
+      "destination-museum": { en: "Siwan House Museum", ar: "متحف البيت السيوي" },
+    };
     const slugs = [
       ...new Set(manifest.items.map((i) => gallerySlug(i.role)).filter(Boolean) as string[]),
     ];
     const galCat: Record<string, string> = {};
     for (const [idx, slug] of slugs.entries()) {
-      const label = slug.replace(/-/g, " ").replace(/\b\w/g, (s) => s.toUpperCase());
+      const names = categoryNames[slug] ?? {
+        en: slug.replace(/-/g, " ").replace(/\b\w/g, (s) => s.toUpperCase()),
+      };
       const r = await client.query(
-        `INSERT INTO gallery_categories(slug,name,description,active,sort_order) VALUES($1,jsonb_build_object('en',$2::text),'{}',true,$3) ON CONFLICT(slug) DO UPDATE SET active=true RETURNING id`,
-        [slug, label, 100 + idx * 10],
+        `INSERT INTO gallery_categories(slug,name,description,active,sort_order) VALUES($1,$2::jsonb,'{}',true,$3) ON CONFLICT(slug) DO UPDATE SET name=EXCLUDED.name,active=true RETURNING id`,
+        [slug, JSON.stringify(names), 100 + idx * 10],
       );
       galCat[slug] = r.rows[0].id;
     }
@@ -217,6 +284,13 @@ export async function importPhotos(
         ],
       );
     }
+    // Repair legacy path refs from earlier imports to canonical object refs.
+    await client.query(
+      `UPDATE physical_rooms r SET photos=ARRAY(SELECT CASE WHEN p LIKE 'storage://site-media/%' THEN COALESCE((SELECT 'storage://'||o.id::text FROM storage_objects o WHERE o.bucket='site-media' AND o.object_key=regexp_replace(p,'^.*/','') LIMIT 1),p) ELSE p END FROM unnest(r.photos) p) WHERE EXISTS(SELECT 1 FROM unnest(r.photos) p WHERE p LIKE 'storage://site-media/%')`,
+    );
+    await client.query(
+      `UPDATE gallery_items g SET storage_object_id=o.id,url='storage://'||o.id::text FROM storage_objects o WHERE g.url LIKE 'storage://site-media/%' AND o.bucket='site-media' AND o.object_key=regexp_replace(g.url,'^.*/','')`,
+    );
     await audit(client, null, "ops.photo_import", null, summary);
     await client.query("COMMIT");
     return summary;

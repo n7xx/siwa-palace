@@ -48,7 +48,7 @@ describe("gallery category slugs", () => {
   it("never renders a blank category label", () => {
     const rooms = category({});
     expect(galleryCategoryLabel(rooms, "ar")).toBe("الغرف");
-    expect(galleryCategoryLabel(rooms, "fr")).toBe("Rooms");
+    expect(galleryCategoryLabel(rooms, "fr")).toBe("Chambres");
     expect(galleryCategoryLabel(category({ name: L(""), slug: "salt-lakes" }), "en")).toBe(
       "salt lakes",
     );
@@ -114,6 +114,36 @@ describe("website gallery grouping", () => {
     expect(resolveMedia(activeData, MEDIA_SLOTS.hero)?.id).toBe("hero-1");
   });
 
+  it("keeps landmark slot photos out of public gallery and localizes known labels", () => {
+    const landmark = category({
+      id: "cat-shali",
+      slug: "destination-shali",
+      name: L("Shali Fortress"),
+      order: 0,
+    });
+    const experience = category({
+      id: "cat-exp",
+      slug: "experience",
+      name: L("Experience"),
+      order: 1,
+    });
+    expect(
+      groupGalleryItems(
+        [landmark, experience],
+        [
+          item({ id: "landmark", categoryId: "cat-shali", category: "destination-shali" }),
+          item({ id: "video", categoryId: "cat-exp", category: "experience", type: "video" }),
+        ],
+      ).flatMap((g) => g.items.map((i) => i.id)),
+    ).toEqual(["video"]);
+    expect(galleryCategoryLabel(experience, "ar")).toBe("التجربة");
+    const data = {
+      ...seedData(),
+      gallery: [item({ id: "landmark", categoryId: "cat-shali", category: "destination-shali" })],
+      galleryCategories: [landmark],
+    };
+    expect(resolveMedia(data, "destination-shali")?.id).toBe("landmark");
+  });
   it("sorts mixed lists by category order then item order", () => {
     const sorted = sortGalleryItemsForDisplay(categories, [
       item({ id: "loose", categoryId: null, category: "", order: 0 }),
