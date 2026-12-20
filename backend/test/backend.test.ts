@@ -2292,7 +2292,7 @@ test("support chat: verified customer, staff inbox, unread, permissions, rate li
      RETURNING id`,
     [createHash("sha256").update(guestToken).digest("hex")],
   );
-  const guestConversationId = guestConversation.rows[0].id;
+  const guestConversationId = guestConversation.rows[0]?.id as string;
   r = await req("GET", "/api/support-chat/guest", {
     origin: null,
     headers: { "x-support-guest-token": guestToken },
