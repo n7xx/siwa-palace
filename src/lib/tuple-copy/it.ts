@@ -717,8 +717,6 @@ export const dashboardData = {
   emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
   emailChangeConfirmFailed:
     "This link is invalid, expired, or already used. Request a new link from your profile.",
-  googleReauthExpiredGeneric:
-    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Attivo",
   accountStatusDisabled: "Disattivato",
   accountStatusMustChangePassword: "Cambio password in sospeso",
@@ -732,17 +730,24 @@ export const dashboardData = {
   accountDisabledDone: "Account disattivato. Tutte le sessioni sono state chiuse.",
   accountEnabledDone: "Account riattivato.",
   noAccountsForStatus: "Nessun account con questo stato.",
-  passwordConfirm: "Conferma con la tua password",
-  googleConfirm: "Conferma con Google",
-  googleConfirmHint:
-    "Non serve una password locale. Conferma lo stesso account Google, poi completa l’azione qui.",
-  googleConfirmed: "Google confermato. Completa l’azione entro 2 minuti.",
-  passkeyConfirm: "Conferma con passkey",
-  passkeyConfirmed: "Passkey confermata. Completa l’azione entro 2 minuti.",
-  passkeyConfirmHint:
-    "Usa una passkey registrata nella sicurezza dell’account oppure conferma con Google.",
-  googleReauthExpired:
-    "La conferma di identità è scaduta, quindi l’utente non è stato creato. Conferma di nuovo con Google e continua. I dati del modulo sono conservati; dopo la conferma digiterai di nuovo la password temporanea.",
+  passwordConfirm: "Conferma con la tua password Siwa",
+  passwordConfirmHint:
+    "Inserisci la tua password Siwa personale per confermare questa azione. Viene verificata una volta, solo per questa azione.",
+  siwaPasswordBannerTitle: "Crea la tua password Siwa",
+  siwaPasswordBannerHint:
+    "Non hai ancora una password Siwa. Crea la tua password personale per l’accesso via email e per confermare le azioni sensibili sugli utenti. Non è condivisa con nessuno.",
+  siwaPasswordBannerAction: "Crea la mia password",
+  revokeSessions: "Revoca sessioni",
+  revokeSessionsWarning:
+    "Disconnettere questa persona da tutti i dispositivi? Account e cronologia restano invariati.",
+  revokeSessionsDone: "Sessioni revocate. La persona deve accedere di nuovo.",
+  invitesSkippedAdmin:
+    "{count} inviti amministratore sono stati saltati. Reinvia ogni invito amministratore singolarmente con la tua password Siwa.",
+  trashRetry: "Riprova",
+  trashRestoreHint:
+    "Il ripristino riporta l’account con lo stato che aveva prima del cestino. Conferma con la tua password Siwa.",
+  deleteConfirmHint:
+    "Ogni spostamento nel cestino richiede la tua password Siwa, anche per un altro amministratore.",
   usernameErrorSpaces: "Gli spazi non sono consentiti nel nome utente.",
   usernameErrorLength: "Il nome utente deve avere da 3 a 32 caratteri.",
   usernameErrorStart: "Il nome utente deve iniziare con una lettera inglese minuscola.",
@@ -776,35 +781,6 @@ export const dashboardData = {
     "Spostare questo account nel cestino? La persona verrà disconnessa ovunque e non potrà più accedere. L’account resta nel cestino per 30 giorni e può essere ripristinato; dopo viene eliminato definitivamente. Le prenotazioni vengono conservate.",
   deleteUserTypeEmail: "Digita il nome utente o l’indirizzo e-mail per confermare",
   userDeleted: "Utente eliminato.",
-  sudoTitle: "Gestione utenti (modalità Sudo)",
-  sudoScopeHint:
-    "Apri la gestione utenti per creare, modificare, disattivare, ripristinare ed eliminare account. Resta aperta per poco tempo, poi si chiude da sola. Riguarda solo la gestione utenti, nient’altro nella dashboard.",
-  sudoOpen: "Apri gestione utenti",
-  sudoChooseMethod: "Scegli un metodo di conferma per aprire la gestione utenti.",
-  sudoOpenGoogle: "Apri con Google",
-  sudoOpenPasskey: "Apri con passkey",
-  sudoOpenPassword: "Apri con password",
-  sudoGoogleNoPasswordHint:
-    "Questo account Google non ha una password locale, quindi non serve nessuna password. Conferma con Google o con la passkey.",
-  sudoPasswordOptionalHint:
-    "Google o la passkey sono sufficienti. La password locale qui sotto è solo un’altra opzione.",
-  sudoActive: "La gestione utenti è aperta",
-  sudoClosedState: "La gestione utenti è chiusa",
-  sudoExpiresIn: "Si chiude tra",
-  sudoCloseNow: "Chiudi ora",
-  sudoOpened: "La gestione utenti è aperta.",
-  sudoClosedDone: "Gestione utenti chiusa.",
-  sudoExpired:
-    "La gestione utenti si è chiusa perché il suo tempo è scaduto. Aprila di nuovo per continuare.",
-  sudoStatusLoadError: "Lo stato della gestione utenti non è stato caricato.",
-  sudoRetry: "Riprova",
-  saveErrorSudoRequired: "La gestione utenti è chiusa. Aprila qui sopra e riprova.",
-  sudoPasskeyHint:
-    "Puoi aprire la gestione utenti con la tua passkey, oppure usare Google o la password, se mostrati.",
-  sudoNoMethod:
-    "Nessun metodo di conferma è disponibile per questo account, quindi la gestione utenti non può essere aperta qui.",
-  sudoDeleteSeparate:
-    "Eliminare un altro admin richiede sempre una sua conferma recente, anche con la gestione utenti aperta. Gli altri account richiedono nome utente o e-mail digitati, e una conferma recente solo con la gestione utenti chiusa.",
   moveUserToTrash: "Sposta nel cestino",
   userMovedToTrash: "Utente spostato nel cestino per 30 giorni.",
   trashTitle: "Cestino",
@@ -812,8 +788,6 @@ export const dashboardData = {
     "Gli account eliminati restano qui per 30 giorni. Ripristinane uno per riportarlo attivo, oppure eliminalo definitivamente prima che scada il tempo.",
   trashEmpty: "Il cestino è vuoto. Gli account eliminati appariranno qui per 30 giorni.",
   trashLoadError: "Il cestino non è stato caricato.",
-  trashLockedHint:
-    "La gestione utenti è chiusa, quindi ripristinare o eliminare definitivamente un account chiederà una conferma recente. Ripristinare un admin la chiede sempre.",
   trashDeletedAt: "Spostato nel cestino",
   trashPurgeAfter: "Eliminato definitivamente dopo",
   trashDeletedBy: "Eliminato da",
@@ -833,7 +807,7 @@ export const dashboardData = {
   resendInvite: "Invia di nuovo l’invito",
   resendAllInvites: "Invia di nuovo tutti gli inviti in attesa",
   resendAllInvitesConfirm:
-    "Inviare un nuovo link di invito a ogni invitato in attesa su questo sito?",
+    "Inviare un nuovo link di invito a ogni invitato staff e viewer in attesa? Gli inviti amministratore vengono saltati e vanno reinviati uno alla volta.",
   inviteResent: "Invito inviato di nuovo a",
   invitesResent: "Inviti in attesa inviati di nuovo",
   accessDenied: "Quest’area è riservata allo staff di Siwa Palace.",
@@ -969,17 +943,13 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "digita esattamente il nome utente o l’indirizzo e-mail mostrati per questo utente prima di eliminare l’account.",
   saveErrorReauth:
-    "la conferma della password manca o è errata. Inserisci la password attuale e riprova.",
+    "la conferma con password manca o non è corretta. Inserisci la tua password Siwa e riprova.",
   saveErrorReauthGeneric:
-    "La conferma manca o è scaduta. Conferma di nuovo con Google, la passkey o la password se mostrata.",
-  saveErrorGoogleReauth:
-    "La conferma Google non è stata completata. Conferma lo stesso account Google e riprova. Non serve una password locale.",
-  saveErrorPasskeyReauth:
-    "La conferma con passkey non è stata completata. Riprova la passkey o conferma con Google.",
+    "la conferma manca o è scaduta. Inserisci di nuovo la tua password Siwa e continua.",
   saveErrorPasswordNotSet:
-    "Questo account non ha una password locale. Conferma invece con Google o con la passkey.",
+    "questo account non ha ancora una password Siwa. Crea la tua password personale nella sicurezza dell’account, poi riprova.",
   saveErrorSessionNotFresh:
-    "Il tuo accesso è troppo vecchio per questa conferma. Accedi di nuovo, poi conferma con Google o con la passkey.",
+    "il tuo accesso è troppo vecchio per questo. Accedi di nuovo e riprova entro cinque minuti.",
   saveErrorLastAdmin:
     "questo è l’ultimo account Admin, quindi non può essere rimosso o eliminato. Dai prima Admin a un altro account.",
   saveErrorCannotDeleteSelf:

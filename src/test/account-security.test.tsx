@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountSecurity } from "@/components/AccountSecurity";
+import { ApiError } from "@/lib/api/client";
 import { I18nProvider } from "@/lib/i18n";
 
 const mocks = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   apiUnlinkAccount: vi.fn(),
   apiRevokeAllSessions: vi.fn(),
   apiBootstrapClaim: vi.fn(),
+  apiSetPassword: vi.fn(),
+  apiChangePassword: vi.fn(),
   refreshIdentity: vi.fn(async () => null),
 }));
 
@@ -23,6 +26,8 @@ vi.mock("@/lib/api/contracts", () => ({
   apiUnlinkAccount: mocks.apiUnlinkAccount,
   apiRevokeAllSessions: mocks.apiRevokeAllSessions,
   apiBootstrapClaim: mocks.apiBootstrapClaim,
+  apiSetPassword: mocks.apiSetPassword,
+  apiChangePassword: mocks.apiChangePassword,
 }));
 
 vi.mock("@/lib/auth-context", () => ({
@@ -90,6 +95,8 @@ beforeEach(() => {
   mocks.apiUnlinkAccount.mockResolvedValue(undefined);
   mocks.apiRevokeAllSessions.mockResolvedValue(undefined);
   mocks.apiBootstrapClaim.mockResolvedValue(undefined);
+  mocks.apiSetPassword.mockResolvedValue({ ok: true, revokedOtherSessions: 1 });
+  mocks.apiChangePassword.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -181,7 +188,7 @@ describe("AccountSecurity", () => {
     expect(unlink.disabled).toBe(true);
     expect(screen.getAllByText(/only sign-in method/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Link/ })).toBeNull();
-    expect(screen.getAllByText(/no password yet/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/needs your Siwa password/).length).toBeGreaterThan(0);
   });
 
   it("requires a verified email before linking, revoking or claiming", async () => {
@@ -198,5 +205,91 @@ describe("AccountSecurity", () => {
     setLocation("?linkError=1");
     renderSecurity();
     expect(await screen.findByText(/Linking did not complete/)).toBeTruthy();
+  });
+
+  it("creates the admin own Siwa password from a Google-only account", async () => {
+    mocks.fetchApiMe.mockResolvedValue(me(true, ["admin"]));
+    mocks.apiListLinkedAccounts.mockResolvedValue([
+      { id: "row-google", providerId: "google", accountId: "g-123" },
+    ]);
+    renderSecurity();
+    expect(await screen.findByText("Your Siwa password")).toBeTruthy();
+    expect(screen.getByText(/not shared with anyone/)).toBeTruthy();
+    expect(screen.getByText(/within five minutes of signing in/)).toBeTruthy();
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    const next = screen.getByLabelText("New password") as HTMLInputElement;
+    fireEvent.change(next, { target: { value: "Tr7!mango-river-42" } });
+    fireEvent.change(screen.getByLabelText("Repeat the new password"), {
+      target: { value: "Tr7!mango-river-42" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Show password: New password" }));
+    expect(next.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: "Create my Siwa password" }));
+    await waitFor(() =>
+      expect(mocks.apiSetPassword).toHaveBeenCalledWith("Tr7!mango-river-42", "Tr7!mango-river-42"),
+    );
+    expect(await screen.findByText(/Your Siwa password is set/)).toBeTruthy();
+    expect(next.value).toBe("");
+  });
+
+  it("refuses a mismatched repeat and explains a stale session", async () => {
+    mocks.fetchApiMe.mockResolvedValue(me(true, ["staff"]));
+    mocks.apiListLinkedAccounts.mockResolvedValue([
+      { id: "row-google", providerId: "google", accountId: "g-123" },
+    ]);
+    renderSecurity();
+    await screen.findByText("Your Siwa password");
+    fireEvent.change(screen.getByLabelText("New password"), {
+      target: { value: "Tr7!mango-river-42" },
+    });
+    fireEvent.change(screen.getByLabelText("Repeat the new password"), {
+      target: { value: "Tr7!mango-river-43" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create my Siwa password" }));
+    expect(await screen.findByText("The two new passwords do not match.")).toBeTruthy();
+    expect(mocks.apiSetPassword).not.toHaveBeenCalled();
+    mocks.apiSetPassword.mockRejectedValueOnce(
+      new ApiError(403, "session_not_fresh", "session_not_fresh"),
+    );
+    fireEvent.change(screen.getByLabelText("Repeat the new password"), {
+      target: { value: "Tr7!mango-river-42" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create my Siwa password" }));
+    expect(await screen.findByText(/Sign out, sign in again/)).toBeTruthy();
+  });
+
+  it("changes an existing Siwa password even before email verification", async () => {
+    mocks.fetchApiMe.mockResolvedValue(me(false, ["staff"]));
+    renderSecurity();
+    await screen.findByText("Your Siwa password");
+    fireEvent.change(screen.getByLabelText("Current password"), {
+      target: { value: "Old!mango-river-41" },
+    });
+    fireEvent.change(screen.getByLabelText("New password"), {
+      target: { value: "Tr7!mango-river-42" },
+    });
+    fireEvent.change(screen.getByLabelText("Repeat the new password"), {
+      target: { value: "Tr7!mango-river-42" },
+    });
+    const submit = screen.getByRole("button", {
+      name: "Change my Siwa password",
+    }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(mocks.apiChangePassword).toHaveBeenCalledWith(
+        "Old!mango-river-41",
+        "Tr7!mango-river-42",
+      ),
+    );
+    expect(await screen.findByText("Your Siwa password was changed.")).toBeTruthy();
+  });
+
+  it("hides the Siwa password section from guests and viewers", async () => {
+    mocks.fetchApiMe.mockResolvedValue(me(true, ["viewer"]));
+    renderSecurity();
+    expect(await screen.findByText("Google")).toBeTruthy();
+    expect(screen.queryByText("Your Siwa password")).toBeNull();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
   });
 });

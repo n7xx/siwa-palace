@@ -719,8 +719,6 @@ export const dashboardData = {
   emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
   emailChangeConfirmFailed:
     "This link is invalid, expired, or already used. Request a new link from your profile.",
-  googleReauthExpiredGeneric:
-    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Activa",
   accountStatusDisabled: "Desactivada",
   accountStatusMustChangePassword: "Cambio de contraseña pendiente",
@@ -734,17 +732,24 @@ export const dashboardData = {
   accountDisabledDone: "Cuenta desactivada. Se cerraron todas las sesiones.",
   accountEnabledDone: "Cuenta reactivada.",
   noAccountsForStatus: "No hay cuentas con este estado.",
-  passwordConfirm: "Confirma con tu contraseña",
-  googleConfirm: "Confirmar con Google",
-  googleConfirmHint:
-    "No necesitas una contraseña local. Confirma la misma cuenta de Google y termina la acción aquí.",
-  googleConfirmed: "Google confirmado. Termina la acción en 2 minutos.",
-  passkeyConfirm: "Confirmar con clave de acceso",
-  passkeyConfirmed: "Clave de acceso confirmada. Termina la acción en 2 minutos.",
-  passkeyConfirmHint:
-    "Usa una clave de acceso registrada en la seguridad de la cuenta o confirma con Google.",
-  googleReauthExpired:
-    "La confirmación de identidad caducó, así que el usuario no se creó. Confirma de nuevo con Google y continúa. Los datos del formulario se conservan; escribirás la contraseña temporal otra vez después de confirmar.",
+  passwordConfirm: "Confirma con tu contraseña de Siwa",
+  passwordConfirmHint:
+    "Introduce tu contraseña personal de Siwa para confirmar esta acción. Se comprueba una vez, solo para esta acción.",
+  siwaPasswordBannerTitle: "Crea tu contraseña de Siwa",
+  siwaPasswordBannerHint:
+    "Aún no tienes una contraseña de Siwa. Crea tu contraseña personal para iniciar sesión con tu correo y confirmar acciones sensibles de usuarios. No se comparte con nadie.",
+  siwaPasswordBannerAction: "Crear mi contraseña",
+  revokeSessions: "Revocar sesiones",
+  revokeSessionsWarning:
+    "¿Cerrar la sesión de esta persona en todos los dispositivos? Su cuenta y su historial quedan igual.",
+  revokeSessionsDone: "Sesiones revocadas. La persona debe iniciar sesión de nuevo.",
+  invitesSkippedAdmin:
+    "Se omitieron {count} invitaciones de administrador. Reenvía cada invitación de administrador por separado con tu contraseña de Siwa.",
+  trashRetry: "Intentar de nuevo",
+  trashRestoreHint:
+    "Restaurar devuelve la cuenta con el estado que tenía antes de la papelera. Confirma con tu contraseña de Siwa.",
+  deleteConfirmHint:
+    "Cada traslado a la papelera necesita tu contraseña de Siwa, también para otro administrador.",
   usernameErrorSpaces: "No se permiten espacios en el nombre de usuario.",
   usernameErrorLength: "El nombre de usuario debe tener de 3 a 32 caracteres.",
   usernameErrorStart: "El nombre de usuario debe empezar con una letra inglesa minúscula.",
@@ -778,35 +783,6 @@ export const dashboardData = {
     "¿Mover esta cuenta a la papelera? La persona cerrará sesión en todas partes y no podrá iniciar sesión. La cuenta permanece en la papelera 30 días y se puede restaurar; después se elimina definitivamente. Las reservas se conservan.",
   deleteUserTypeEmail: "Escribe el nombre de usuario o la dirección de correo para confirmar",
   userDeleted: "Usuario eliminado.",
-  sudoTitle: "Gestión de usuarios (modo Sudo)",
-  sudoScopeHint:
-    "Abre la gestión de usuarios para crear, editar, desactivar, restaurar y eliminar cuentas. Permanece abierta poco tiempo y luego se cierra sola. Solo cubre la gestión de usuarios, nada más del panel.",
-  sudoOpen: "Abrir gestión de usuarios",
-  sudoChooseMethod: "Elige un método de confirmación para abrir la gestión de usuarios.",
-  sudoOpenGoogle: "Abrir con Google",
-  sudoOpenPasskey: "Abrir con clave de acceso",
-  sudoOpenPassword: "Abrir con contraseña",
-  sudoGoogleNoPasswordHint:
-    "Esta cuenta de Google no tiene contraseña local, así que no necesitas ninguna contraseña. Confirma con Google o con tu clave de acceso.",
-  sudoPasswordOptionalHint:
-    "Google o la clave de acceso es suficiente. La contraseña local de abajo es solo otra opción.",
-  sudoActive: "La gestión de usuarios está abierta",
-  sudoClosedState: "La gestión de usuarios está cerrada",
-  sudoExpiresIn: "Se cierra en",
-  sudoCloseNow: "Cerrar ahora",
-  sudoOpened: "La gestión de usuarios está abierta.",
-  sudoClosedDone: "Gestión de usuarios cerrada.",
-  sudoExpired:
-    "La gestión de usuarios se cerró porque se acabó su tiempo. Ábrela de nuevo para continuar.",
-  sudoStatusLoadError: "No se pudo cargar el estado de la gestión de usuarios.",
-  sudoRetry: "Intentar de nuevo",
-  saveErrorSudoRequired: "La gestión de usuarios está cerrada. Ábrela arriba e inténtalo de nuevo.",
-  sudoPasskeyHint:
-    "Puedes abrir la gestión de usuarios con tu clave de acceso, o usar Google o tu contraseña si aparecen.",
-  sudoNoMethod:
-    "No hay ningún método de confirmación disponible para esta cuenta, así que la gestión de usuarios no se puede abrir aquí.",
-  sudoDeleteSeparate:
-    "Eliminar a otro administrador siempre necesita su propia confirmación nueva, incluso con la gestión de usuarios abierta. Las demás cuentas necesitan escribir el nombre de usuario o el correo, y una confirmación nueva solo con la gestión de usuarios cerrada.",
   moveUserToTrash: "Mover a la papelera",
   userMovedToTrash: "Usuario movido a la papelera por 30 días.",
   trashTitle: "Papelera",
@@ -814,8 +790,6 @@ export const dashboardData = {
     "Las cuentas eliminadas permanecen aquí 30 días. Restaura una para recuperarla, o elimínala definitivamente antes de que se acabe su tiempo.",
   trashEmpty: "La papelera está vacía. Las cuentas eliminadas aparecerán aquí durante 30 días.",
   trashLoadError: "No se pudo cargar la papelera.",
-  trashLockedHint:
-    "La gestión de usuarios está cerrada, así que restaurar o eliminar definitivamente una cuenta pedirá una confirmación nueva. Restaurar a un administrador siempre la pide.",
   trashDeletedAt: "Movido a la papelera",
   trashPurgeAfter: "Eliminado definitivamente después de",
   trashDeletedBy: "Eliminado por",
@@ -835,7 +809,7 @@ export const dashboardData = {
   resendInvite: "Reenviar invitación",
   resendAllInvites: "Reenviar todas las invitaciones pendientes",
   resendAllInvitesConfirm:
-    "¿Enviar un enlace de invitación nuevo a cada invitado pendiente en este sitio?",
+    "¿Enviar un enlace de invitación nuevo a cada invitado de personal y lector pendiente? Las invitaciones de administrador se omiten y deben reenviarse una a una.",
   inviteResent: "Invitación reenviada a",
   invitesResent: "Invitaciones pendientes reenviadas",
   accessDenied: "Esta área es para el personal de Siwa Palace.",
@@ -968,17 +942,13 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "escribe exactamente el nombre de usuario o la dirección de correo mostrados para este usuario antes de eliminar la cuenta.",
   saveErrorReauth:
-    "la confirmación de contraseña falta o es incorrecta. Introduce tu contraseña actual y reinténtalo.",
+    "la confirmación con contraseña falta o es incorrecta. Introduce tu contraseña de Siwa e inténtalo de nuevo.",
   saveErrorReauthGeneric:
-    "La confirmación falta o caducó. Confirma de nuevo con Google, tu clave de acceso o tu contraseña si aparece.",
-  saveErrorGoogleReauth:
-    "La confirmación de Google no se completó. Confirma la misma cuenta de Google e inténtalo de nuevo. No necesitas una contraseña local.",
-  saveErrorPasskeyReauth:
-    "La confirmación con clave de acceso no se completó. Inténtalo de nuevo o confirma con Google.",
+    "la confirmación falta o caducó. Introduce tu contraseña de Siwa de nuevo y continúa.",
   saveErrorPasswordNotSet:
-    "Esta cuenta no tiene contraseña local. Confirma con Google o con tu clave de acceso.",
+    "esta cuenta aún no tiene contraseña de Siwa. Crea tu contraseña personal en la seguridad de la cuenta y vuelve a intentarlo.",
   saveErrorSessionNotFresh:
-    "Tu inicio de sesión es demasiado antiguo para esta confirmación. Inicia sesión de nuevo y confirma con Google o con tu clave de acceso.",
+    "tu inicio de sesión es demasiado antiguo para esto. Vuelve a iniciar sesión e inténtalo en cinco minutos.",
   saveErrorLastAdmin:
     "esta es la última cuenta Admin, por lo que no puede quitarse ni eliminarse. Da Admin primero a otra cuenta.",
   saveErrorCannotDeleteSelf:

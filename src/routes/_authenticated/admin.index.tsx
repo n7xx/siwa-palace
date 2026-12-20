@@ -58,6 +58,7 @@ import { useOpsCopy } from "@/lib/ops-copy";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
 import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
+import { SiwaPasswordBanner } from "@/components/admin/SiwaPasswordBanner";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { overviewSheets } from "@/lib/admin-export-sheets";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
@@ -268,6 +269,7 @@ function AdminOverview() {
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
+      <SiwaPasswordBanner />
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
         <div className="min-w-0">
           <p className={labelCls}>

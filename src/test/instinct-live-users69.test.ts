@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  apiCompleteChangeEmailGoogleReauth,
   apiMintChangeEmailGrant,
   apiRequestEmailChange,
-  apiStartChangeEmailGoogleReauth,
   compareUsersForSort,
   parseChangeEmailGrant,
   profileFormIsDirty,
@@ -228,16 +226,12 @@ describe("Instinct 68 email change in edit profile", () => {
     );
   });
 
-  it("mints password and Google grants bound to change_email and the subject", async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.endsWith("/reauth/google/start")) return Response.json({ challenge: "ch-1" });
-      return Response.json({ grant: "grant-2", action: "change_email", subjectId: "u1" });
-    });
+  it("mints a password grant bound to change_email and the subject", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ grant: "grant-2", action: "change_email", subjectId: "u1" }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     await expect(apiMintChangeEmailGrant("secret-password", "u1")).resolves.toBe("grant-2");
-    await expect(apiStartChangeEmailGoogleReauth("u1")).resolves.toBe("ch-1");
-    await expect(apiCompleteChangeEmailGoogleReauth("ch-1", "u1")).resolves.toBe("grant-2");
     const bodies = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).map(
       ([url, init]) => [url, JSON.parse(String(init.body))],
     );
@@ -246,9 +240,9 @@ describe("Instinct 68 email change in edit profile", () => {
         "/api/reauth",
         { password: "secret-password", purpose: "admin", action: "change_email", subjectId: "u1" },
       ],
-      ["/api/reauth/google/start", { purpose: "admin", action: "change_email", subjectId: "u1" }],
-      ["/api/reauth/google/complete", { challenge: "ch-1" }],
     ]);
+    expect(usersPage).not.toContain("startGoogleReauth");
+    expect(usersPage).not.toContain("sessionStorage");
   });
 
   it("refuses a grant bound to another action or subject", () => {
@@ -265,8 +259,9 @@ describe("Instinct 68 email change in edit profile", () => {
     expect(usersPage).toContain('id="profile-new-email"');
     expect(usersPage).toContain('dc("newEmailHint")');
     expect(usersPage).toContain('dc("requestEmailChange")');
-    expect(usersPage).toContain('boundGoogleGrant("change_email", editingProfile.id)');
-    expect(usersPage).toContain('kind: "email_change"');
+    expect(usersPage).toContain('id="profile-email-reauth-password"');
+    expect(usersPage).toContain('dc("passwordConfirm")');
+    expect(usersPage).toContain('dc("passwordConfirmHint")');
   });
 });
 
@@ -297,7 +292,6 @@ describe("users search, sort and email-change copy", () => {
     "emailChangeExpires",
     "emailChangeSame",
     "emailChangeInvalid",
-    "googleReauthExpiredGeneric",
   ];
 
   it("has Arabic and English labels, with English fallback for other tuple locales", () => {
@@ -314,5 +308,15 @@ describe("users search, sort and email-change copy", () => {
     expect(dashboardCopyFor("en", "newEmailHint")).toContain("verification link");
     expect(dashboardCopyFor("en", "newEmailHint")).toContain("Confirm your identity");
     expect(dashboardCopyFor("ar", "newEmailHint")).toContain("لينك تأكيد");
+  });
+
+  it("has password confirmation copy in all seven core languages, no long dash", () => {
+    for (const key of ["passwordConfirm", "passwordConfirmHint"] as const) {
+      for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"] as const) {
+        const value = dashboardCopyFor(lang, key);
+        expect(value, `${lang}:${key}`).not.toBe("");
+        expect(value, `${lang}:${key}`).not.toContain("\u2014");
+      }
+    }
   });
 });

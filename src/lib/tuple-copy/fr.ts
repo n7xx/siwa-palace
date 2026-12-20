@@ -723,8 +723,6 @@ export const dashboardData = {
   emailChangeConfirmed: "Email confirmed. Sign in with your new email.",
   emailChangeConfirmFailed:
     "This link is invalid, expired, or already used. Request a new link from your profile.",
-  googleReauthExpiredGeneric:
-    "Identity confirmation expired, so nothing was sent. Confirm with Google again and continue. Your entries are kept.",
   accountStatusActive: "Actif",
   accountStatusDisabled: "Désactivé",
   accountStatusMustChangePassword: "Changement de mot de passe en attente",
@@ -738,17 +736,24 @@ export const dashboardData = {
   accountDisabledDone: "Compte désactivé. Toutes les sessions ont été fermées.",
   accountEnabledDone: "Compte réactivé.",
   noAccountsForStatus: "Aucun compte avec ce statut.",
-  passwordConfirm: "Confirmez avec votre mot de passe",
-  googleConfirm: "Confirmer avec Google",
-  googleConfirmHint:
-    "Aucun mot de passe local n’est nécessaire. Confirmez le même compte Google, puis terminez l’action ici.",
-  googleConfirmed: "Google confirmé. Terminez l’action dans les 2 minutes.",
-  passkeyConfirm: "Confirmer avec la clé d’accès",
-  passkeyConfirmed: "Clé d’accès confirmée. Terminez l’action dans les 2 minutes.",
-  passkeyConfirmHint:
-    "Utilisez une clé d’accès enregistrée dans la sécurité du compte, ou confirmez avec Google.",
-  googleReauthExpired:
-    "La confirmation d’identité a expiré, l’utilisateur n’a donc pas été créé. Confirmez à nouveau avec Google et continuez. Vos saisies sont conservées ; vous retaperez le mot de passe temporaire après la confirmation.",
+  passwordConfirm: "Confirmez avec votre mot de passe Siwa",
+  passwordConfirmHint:
+    "Saisissez votre mot de passe Siwa personnel pour confirmer cette action. Il est vérifié une fois, pour cette action seulement.",
+  siwaPasswordBannerTitle: "Créez votre mot de passe Siwa",
+  siwaPasswordBannerHint:
+    "Vous n’avez pas encore de mot de passe Siwa. Créez votre mot de passe personnel pour la connexion par e-mail et la confirmation des actions sensibles. Il n’est partagé avec personne.",
+  siwaPasswordBannerAction: "Créer mon mot de passe",
+  revokeSessions: "Révoquer les sessions",
+  revokeSessionsWarning:
+    "Déconnecter cette personne sur tous les appareils ? Son compte et son historique restent inchangés.",
+  revokeSessionsDone: "Sessions révoquées. La personne doit se reconnecter.",
+  invitesSkippedAdmin:
+    "{count} invitations administrateur ont été ignorées. Renvoyez chaque invitation administrateur séparément avec votre mot de passe Siwa.",
+  trashRetry: "Réessayer",
+  trashRestoreHint:
+    "La restauration ramène le compte avec le statut qu’il avait avant la corbeille. Confirmez avec votre mot de passe Siwa.",
+  deleteConfirmHint:
+    "Chaque mise à la corbeille nécessite votre mot de passe Siwa, y compris pour un autre administrateur.",
   usernameErrorSpaces: "Les espaces sont interdits dans le nom d’utilisateur.",
   usernameErrorLength: "Le nom d’utilisateur doit contenir de 3 à 32 caractères.",
   usernameErrorStart: "Le nom d’utilisateur doit commencer par une lettre anglaise minuscule.",
@@ -782,37 +787,6 @@ export const dashboardData = {
     "Déplacer ce compte vers la corbeille ? La personne sera déconnectée partout et ne pourra plus se connecter. Le compte reste dans la corbeille 30 jours et peut être restauré ; ensuite il est supprimé définitivement. Les réservations sont conservées.",
   deleteUserTypeEmail: "Saisissez le nom d’utilisateur ou l’adresse e-mail pour confirmer",
   userDeleted: "Utilisateur supprimé.",
-  sudoTitle: "Gestion des utilisateurs (mode Sudo)",
-  sudoScopeHint:
-    "Ouvrez la gestion des utilisateurs pour créer, modifier, désactiver, restaurer et supprimer des comptes. Elle reste ouverte peu de temps, puis se ferme toute seule. Elle concerne uniquement la gestion des utilisateurs, rien d’autre dans le tableau de bord.",
-  sudoOpen: "Ouvrir la gestion des utilisateurs",
-  sudoChooseMethod:
-    "Choisissez une méthode de confirmation pour ouvrir la gestion des utilisateurs.",
-  sudoOpenGoogle: "Ouvrir avec Google",
-  sudoOpenPasskey: "Ouvrir avec la clé d’accès",
-  sudoOpenPassword: "Ouvrir avec le mot de passe",
-  sudoGoogleNoPasswordHint:
-    "Ce compte Google n’a pas de mot de passe local, aucun mot de passe n’est donc nécessaire. Confirmez avec Google ou votre clé d’accès.",
-  sudoPasswordOptionalHint:
-    "Google ou la clé d’accès suffit. Le mot de passe local ci-dessous est seulement une autre option.",
-  sudoActive: "La gestion des utilisateurs est ouverte",
-  sudoClosedState: "La gestion des utilisateurs est fermée",
-  sudoExpiresIn: "Fermeture dans",
-  sudoCloseNow: "Fermer maintenant",
-  sudoOpened: "La gestion des utilisateurs est ouverte.",
-  sudoClosedDone: "Gestion des utilisateurs fermée.",
-  sudoExpired:
-    "La gestion des utilisateurs s’est fermée car son délai est écoulé. Ouvrez-la à nouveau pour continuer.",
-  sudoStatusLoadError: "L’état de la gestion des utilisateurs n’a pas pu être chargé.",
-  sudoRetry: "Réessayer",
-  saveErrorSudoRequired:
-    "La gestion des utilisateurs est fermée. Ouvrez-la ci-dessus, puis réessayez.",
-  sudoPasskeyHint:
-    "Vous pouvez ouvrir la gestion des utilisateurs avec votre clé d’accès, ou utiliser Google ou votre mot de passe s’ils sont affichés.",
-  sudoNoMethod:
-    "Aucune méthode de confirmation n’est disponible pour ce compte, la gestion des utilisateurs ne peut donc pas être ouverte ici.",
-  sudoDeleteSeparate:
-    "Supprimer un autre administrateur demande toujours sa propre confirmation récente, même lorsque la gestion des utilisateurs est ouverte. Les autres comptes demandent le nom d’utilisateur ou l’e-mail saisi, et une confirmation récente uniquement lorsque la gestion des utilisateurs est fermée.",
   moveUserToTrash: "Déplacer vers la corbeille",
   userMovedToTrash: "Utilisateur déplacé vers la corbeille pour 30 jours.",
   trashTitle: "Corbeille",
@@ -820,8 +794,6 @@ export const dashboardData = {
     "Les comptes supprimés restent ici 30 jours. Restaurez-en un pour le rétablir, ou supprimez-le définitivement avant la fin du délai.",
   trashEmpty: "La corbeille est vide. Les comptes supprimés apparaîtront ici pendant 30 jours.",
   trashLoadError: "La corbeille n’a pas pu être chargée.",
-  trashLockedHint:
-    "La gestion des utilisateurs est fermée : restaurer ou supprimer définitivement un compte demandera une confirmation récente. Restaurer un administrateur la demande toujours.",
   trashDeletedAt: "Déplacé vers la corbeille",
   trashPurgeAfter: "Suppression définitive après le",
   trashDeletedBy: "Supprimé par",
@@ -841,7 +813,7 @@ export const dashboardData = {
   resendInvite: "Renvoyer l’invitation",
   resendAllInvites: "Renvoyer toutes les invitations en attente",
   resendAllInvitesConfirm:
-    "Envoyer un nouveau lien d’invitation à chaque invité en attente sur ce site ?",
+    "Envoyer un nouveau lien d’invitation à chaque invité personnel et lecteur en attente ? Les invitations administrateur sont ignorées et doivent être renvoyées une par une.",
   inviteResent: "Invitation renvoyée à",
   invitesResent: "Invitations en attente renvoyées",
   accessDenied: "Cet espace est réservé à l’équipe de Siwa Palace.",
@@ -980,17 +952,13 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "saisissez exactement le nom d’utilisateur ou l’adresse e-mail affichés pour cet utilisateur avant de supprimer le compte.",
   saveErrorReauth:
-    "la confirmation du mot de passe est absente ou incorrecte. Saisissez votre mot de passe actuel et réessayez.",
+    "la confirmation par mot de passe est manquante ou incorrecte. Saisissez votre mot de passe Siwa et réessayez.",
   saveErrorReauthGeneric:
-    "La confirmation est manquante ou expirée. Confirmez à nouveau avec Google, votre clé d’accès ou votre mot de passe s’il est affiché.",
-  saveErrorGoogleReauth:
-    "La confirmation Google n’a pas été terminée. Confirmez le même compte Google et réessayez. Aucun mot de passe local n’est nécessaire.",
-  saveErrorPasskeyReauth:
-    "La confirmation par clé d’accès n’a pas été terminée. Réessayez la clé d’accès ou confirmez avec Google.",
+    "la confirmation est manquante ou expirée. Saisissez à nouveau votre mot de passe Siwa et continuez.",
   saveErrorPasswordNotSet:
-    "Ce compte n’a pas de mot de passe local. Confirmez plutôt avec Google ou votre clé d’accès.",
+    "ce compte n’a pas encore de mot de passe Siwa. Créez votre mot de passe personnel dans la sécurité du compte, puis réessayez.",
   saveErrorSessionNotFresh:
-    "Votre connexion est trop ancienne pour cette confirmation. Reconnectez-vous, puis confirmez avec Google ou votre clé d’accès.",
+    "votre connexion est trop ancienne pour cela. Reconnectez-vous, puis essayez dans les cinq minutes.",
   saveErrorLastAdmin:
     "c’est le dernier compte Admin, il ne peut donc pas être retiré ou supprimé. Donnez d’abord Admin à un autre compte.",
   saveErrorCannotDeleteSelf:

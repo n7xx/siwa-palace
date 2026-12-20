@@ -58,7 +58,6 @@ export function AuthForm({
   >({});
   const [sent, setSent] = useState<"confirm" | "reset" | null>(null);
   const [mustChange, setMustChange] = useState(false);
-  const [emailOpen, setEmailOpen] = useState(initialMode !== "signin");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
@@ -67,7 +66,6 @@ export function AuthForm({
   >({});
   const changeMode = (value: typeof mode) => {
     setMode(value);
-    if (value === "forgot") setEmailOpen(true);
     setError("");
     setFieldErrors({});
     setSent(null);
@@ -305,31 +303,27 @@ export function AuthForm({
           {ac("backendPending")}
         </p>
       )}
-      {!sent &&
-        !mustChange &&
-        !sessionUser?.mustChangePassword &&
-        mode !== "forgot" &&
-        emailOpen && (
-          <div
-            className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1"
-            role="group"
-            aria-label={ac("account")}
-          >
-            {(["signin", "signup"] as const).map((value) => (
-              <Button
-                key={value}
-                type="button"
-                aria-pressed={mode === value}
-                variant="ghost"
-                disabled={busy}
-                onClick={() => changeMode(value)}
-                className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${mode === value ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
-              >
-                {ac(value === "signin" ? "signIn" : "signUp")}
-              </Button>
-            ))}
-          </div>
-        )}
+      {!sent && !mustChange && !sessionUser?.mustChangePassword && mode !== "forgot" && (
+        <div
+          className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1"
+          role="group"
+          aria-label={ac("account")}
+        >
+          {(["signin", "signup"] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              variant="ghost"
+              disabled={busy}
+              onClick={() => changeMode(value)}
+              className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${mode === value ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
+            >
+              {ac(value === "signin" ? "signIn" : "signUp")}
+            </Button>
+          ))}
+        </div>
+      )}
       {mustChange || sessionUser?.mustChangePassword ? (
         <form onSubmit={changePassword} className="mt-8 space-y-4" noValidate>
           <p role="status" className="text-sm leading-relaxed text-muted-foreground">
@@ -459,178 +453,163 @@ export function AuthForm({
                   </Button>
                 )}
               </div>
-              {!emailOpen ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  aria-expanded={false}
-                  aria-controls="auth-email-form"
-                  onClick={() => setEmailOpen(true)}
-                  className="mt-4 h-auto min-h-11 w-full whitespace-normal px-4"
-                >
-                  {ac("or")}
-                </Button>
-              ) : (
-                <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
-                  {ac("or")}
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-              )}
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                {ac("or")}
+                <span className="h-px flex-1 bg-border" />
+              </div>
             </>
           )}
-          {(emailOpen || mode === "forgot") && (
-            <form id="auth-email-form" onSubmit={submit} className="mt-5 space-y-4" noValidate>
-              {mode === "signup" && (
-                <div>
-                  <label htmlFor="auth-name" className="text-xs font-medium">
-                    {ac("name")}
-                  </label>
-                  <div className="relative mt-1.5">
-                    <UserRound
-                      aria-hidden
-                      className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
-                    />
-                    <input
-                      id="auth-name"
-                      autoComplete="name"
-                      maxLength={120}
-                      value={name}
-                      onChange={(e) => {
-                        setName(e.target.value);
-                        setFieldErrors((f) => ({ ...f, name: undefined }));
-                      }}
-                      className={inputClass}
-                      aria-invalid={!!fieldErrors.name}
-                      aria-describedby={fieldErrors.name ? "auth-error" : undefined}
-                      required
-                    />
-                  </div>
-                </div>
-              )}
+          <form id="auth-email-form" onSubmit={submit} className="mt-5 space-y-4" noValidate>
+            {mode === "signup" && (
               <div>
-                <label htmlFor="auth-email" className="text-xs font-medium">
-                  {ac(mode === "signin" ? "emailOrUsername" : "email")}
+                <label htmlFor="auth-name" className="text-xs font-medium">
+                  {ac("name")}
                 </label>
                 <div className="relative mt-1.5">
-                  <Mail
+                  <UserRound
                     aria-hidden
                     className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
                   />
                   <input
-                    id="auth-email"
-                    type={mode === "signin" ? "text" : "email"}
-                    autoComplete={mode === "signin" ? "username" : "email"}
-                    maxLength={254}
-                    value={email}
+                    id="auth-name"
+                    autoComplete="name"
+                    maxLength={120}
+                    value={name}
                     onChange={(e) => {
-                      setEmail(e.target.value);
-                      setFieldErrors((f) => ({ ...f, email: undefined }));
+                      setName(e.target.value);
+                      setFieldErrors((f) => ({ ...f, name: undefined }));
                     }}
                     className={inputClass}
-                    aria-invalid={!!fieldErrors.email}
-                    aria-describedby={fieldErrors.email ? "auth-error" : undefined}
+                    aria-invalid={!!fieldErrors.name}
+                    aria-describedby={fieldErrors.name ? "auth-error" : undefined}
                     required
                   />
                 </div>
               </div>
-              {mode !== "forgot" && (
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label htmlFor="auth-password" className="text-xs font-medium">
-                      {ac("password")}
-                    </label>
-                    {mode === "signin" && (
-                      <Button
-                        type="button"
-                        variant="link"
-                        onClick={() => changeMode("forgot")}
-                        className="h-auto px-0 py-0 text-xs"
-                      >
-                        {ac("forgot")}
-                      </Button>
-                    )}
-                  </div>
-                  <div className="relative mt-1.5">
-                    <LockKeyhole
-                      aria-hidden
-                      className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
-                    />
-                    <input
-                      id="auth-password"
-                      type={show ? "text" : "password"}
-                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                      minLength={mode === "signup" ? minPasswordLength(true) : undefined}
-                      maxLength={128}
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setFieldErrors((f) => ({ ...f, password: undefined }));
-                      }}
-                      className={`${inputClass} pe-12`}
-                      aria-invalid={!!fieldErrors.password}
-                      aria-describedby={
-                        fieldErrors.password
-                          ? mode === "signup"
-                            ? "auth-password-hint auth-error"
-                            : "auth-error"
-                          : mode === "signup"
-                            ? "auth-password-hint"
-                            : undefined
-                      }
-                      required
-                    />
+            )}
+            <div>
+              <label htmlFor="auth-email" className="text-xs font-medium">
+                {ac(mode === "signin" ? "emailOrUsername" : "email")}
+              </label>
+              <div className="relative mt-1.5">
+                <Mail
+                  aria-hidden
+                  className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
+                />
+                <input
+                  id="auth-email"
+                  type={mode === "signin" ? "text" : "email"}
+                  autoComplete={mode === "signin" ? "username" : "email"}
+                  maxLength={254}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((f) => ({ ...f, email: undefined }));
+                  }}
+                  className={inputClass}
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={fieldErrors.email ? "auth-error" : undefined}
+                  required
+                />
+              </div>
+            </div>
+            {mode !== "forgot" && (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="text-xs font-medium">
+                    {ac("password")}
+                  </label>
+                  {mode === "signin" && (
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setShow(!show)}
-                      aria-label={ac(show ? "hidePassword" : "showPassword")}
-                      className="absolute end-1 top-1 size-10"
+                      variant="link"
+                      onClick={() => changeMode("forgot")}
+                      className="h-auto px-0 py-0 text-xs"
                     >
-                      {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                      {ac("forgot")}
                     </Button>
-                  </div>
-                  {mode === "signup" && (
-                    <p id="auth-password-hint" className="mt-2 text-xs text-muted-foreground">
-                      {ac("passwordHint12")}
-                    </p>
                   )}
                 </div>
+                <div className="relative mt-1.5">
+                  <LockKeyhole
+                    aria-hidden
+                    className="pointer-events-none absolute start-3.5 top-4 size-4 text-muted-foreground"
+                  />
+                  <input
+                    id="auth-password"
+                    type={show ? "text" : "password"}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    minLength={mode === "signup" ? minPasswordLength(true) : undefined}
+                    maxLength={128}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setFieldErrors((f) => ({ ...f, password: undefined }));
+                    }}
+                    className={`${inputClass} pe-12`}
+                    aria-invalid={!!fieldErrors.password}
+                    aria-describedby={
+                      fieldErrors.password
+                        ? mode === "signup"
+                          ? "auth-password-hint auth-error"
+                          : "auth-error"
+                        : mode === "signup"
+                          ? "auth-password-hint"
+                          : undefined
+                    }
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShow(!show)}
+                    aria-label={ac(show ? "hidePassword" : "showPassword")}
+                    className="absolute end-1 top-1 size-10"
+                  >
+                    {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                  </Button>
+                </div>
+                {mode === "signup" && (
+                  <p id="auth-password-hint" className="mt-2 text-xs text-muted-foreground">
+                    {ac("passwordHint12")}
+                  </p>
+                )}
+              </div>
+            )}
+            <Button
+              type="submit"
+              disabled={busy || offline}
+              variant="hospitality"
+              className="h-auto min-h-12 w-full justify-between whitespace-normal px-5"
+            >
+              {ac(
+                busy
+                  ? "busy"
+                  : mode === "forgot"
+                    ? "sendLink"
+                    : mode === "signup"
+                      ? "signUp"
+                      : "signIn",
               )}
+              {busy ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : (
+                <ArrowRight aria-hidden className="rtl:rotate-180" />
+              )}
+            </Button>
+            {mode === "forgot" && (
               <Button
-                type="submit"
-                disabled={busy || offline}
-                variant="hospitality"
-                className="h-auto min-h-12 w-full justify-between whitespace-normal px-5"
+                type="button"
+                variant="link"
+                onClick={() => changeMode("signin")}
+                className="px-0"
               >
-                {ac(
-                  busy
-                    ? "busy"
-                    : mode === "forgot"
-                      ? "sendLink"
-                      : mode === "signup"
-                        ? "signUp"
-                        : "signIn",
-                )}
-                {busy ? (
-                  <LoaderCircle aria-hidden className="animate-spin" />
-                ) : (
-                  <ArrowRight aria-hidden className="rtl:rotate-180" />
-                )}
+                {ac("back")}
               </Button>
-              {mode === "forgot" && (
-                <Button
-                  type="button"
-                  variant="link"
-                  onClick={() => changeMode("signin")}
-                  className="px-0"
-                >
-                  {ac("back")}
-                </Button>
-              )}
-            </form>
-          )}
+            )}
+          </form>
         </>
       )}
       {error && (

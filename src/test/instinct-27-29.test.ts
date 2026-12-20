@@ -41,15 +41,11 @@ describe("Instinct 27-29 strict verification", () => {
     expect(rooms).toContain('title={l("rooms")}');
   });
 
-  it("#29 shows Google first and reveals email only on explicit choice", () => {
+  it("#29 shows Google and the email form together, nothing hidden", () => {
     const form = source("src/components/AuthForm.tsx");
-    expect(form).toContain('useState(initialMode !== "signin")');
-    expect(form).toContain('aria-controls="auth-email-form"');
-    expect(form).toContain("onClick={() => setEmailOpen(true)}");
-    expect(form).toContain('{(emailOpen || mode === "forgot") && (');
-    expect(form.indexOf('social("google")')).toBeLessThan(
-      form.indexOf('aria-controls="auth-email-form"'),
-    );
+    expect(form).not.toContain("emailOpen");
+    expect(form).toContain('id="auth-email-form"');
+    expect(form.indexOf('social("google")')).toBeLessThan(form.indexOf('id="auth-email-form"'));
     expect(form).not.toContain("Staging Dashboard");
     expect(form).not.toContain('ac("guest")');
   });

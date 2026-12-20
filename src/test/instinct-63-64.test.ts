@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
-import { isExpiredReauthError, teamUsernameIssue } from "@/lib/team-user-create";
+import { teamUsernameIssue } from "@/lib/team-user-create";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -34,7 +34,7 @@ describe("Instinct 63-64 create team user feedback", () => {
     // The reset-password form is not gated by create-user fields.
     const resetForm = users.slice(users.indexOf("{pendingReset && ("));
     expect(resetForm).not.toContain("!createIdentifierValid");
-    expect(resetForm).not.toContain('startGoogleReauth({ kind: "create" })');
+    expect(resetForm).not.toContain("startGoogleReauth");
   });
 
   it("surfaces exact server username reasons in Arabic under the field", () => {
@@ -66,16 +66,12 @@ describe("Instinct 63-64 create team user feedback", () => {
     expect(backend).toContain("validationFieldDetails(parsed.error)");
   });
 
-  it("expires the Google grant visibly with a direct confirm-again action", () => {
-    expect(users).toContain("GOOGLE_REAUTH_GRANT_MS");
-    expect(users).toContain("setGoogleReauthExpired(true)");
-    expect(users).toContain('dc("googleReauthExpired")');
-    expect(users).toContain('onClick={() => void startGoogleReauth({ kind: "create" })}');
-    expect(isExpiredReauthError(new Error("admin_reauth_required"))).toBe(true);
-    expect(isExpiredReauthError(new Error("username_taken"))).toBe(false);
-    // A failed return from Google restores the typed draft and shows
-    // the expired alert instead of dropping the form silently.
-    expect(users).toContain('if (actionKind === "create")');
-    expect(users).toContain("restoreCreateDraft();");
+  it("confirms create with the admin Siwa password only, no provider return", () => {
+    expect(users).not.toContain("GOOGLE_REAUTH_GRANT_MS");
+    expect(users).not.toContain("startGoogleReauth");
+    expect(users).not.toContain("sessionStorage");
+    expect(users).toContain('id="create-reauth-password"');
+    expect(users).toContain('action: "create_user"');
+    expect(users).toContain('setCreateReauthPassword("")');
   });
 });

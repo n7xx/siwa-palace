@@ -18,6 +18,8 @@ import {
   apiResendPendingInvitations,
   apiRevokeAllSessions,
   apiRevokeRole,
+  apiRevokeUserSessions,
+  apiSetPassword,
   apiSignInEmail,
   apiSignStorageObject,
   apiSocialSignInUrl,
@@ -206,12 +208,13 @@ describe("admin contracts", () => {
             resent: 1,
             sent: 1,
             manual: 0,
+            skippedAdmin: 2,
             remaining: 0,
             results: [row],
           })
         : Response.json(row),
     );
-    await expect(apiResendInvitation("i9")).resolves.toMatchObject({
+    await expect(apiResendInvitation("i9", "grant-create")).resolves.toMatchObject({
       origin: "https://staging.siwapalace.com",
       delivery: { status: "sent" },
     });
@@ -219,10 +222,74 @@ describe("admin contracts", () => {
       origin: "https://staging.siwapalace.com",
       resent: 1,
       sent: 1,
+      skippedAdmin: 2,
       results: [{ id: "i9" }],
     });
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/admin/invitations/i9/resend");
+    const [, resendInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new Headers(resendInit.headers).get("x-reauth-grant")).toBe("grant-create");
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/admin/invitations/resend-pending");
+  });
+
+  it("sets the first Siwa password through the set-password contract", async () => {
+    const fetchMock = mockFetch(() => Response.json({ ok: true, revokedOtherSessions: 2 }));
+    await expect(apiSetPassword("Tr7!mango-river-42", "Tr7!mango-river-42")).resolves.toEqual({
+      ok: true,
+      revokedOtherSessions: 2,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/me/set-password");
+    expect(JSON.parse(String(init.body))).toEqual({
+      password: "Tr7!mango-river-42",
+      confirmPassword: "Tr7!mango-river-42",
+    });
+    mockFetch(() => Response.json({ ok: false }));
+    await expect(apiSetPassword("Tr7!mango-river-42", "Tr7!mango-river-42")).rejects.toThrow();
+  });
+
+  it("spends a create_user grant only for admin invitations", async () => {
+    const fetchMock = mockFetch((url, init) => {
+      const body = JSON.parse(String(init.body)) as { email: string; role: string };
+      return Response.json(
+        {
+          id: "i-admin",
+          email: body.email,
+          role: body.role,
+          delivery: { status: "sent" },
+          expiresAt: "2027-01-01",
+        },
+        { status: 201 },
+      );
+    });
+    await apiCreateInvitation("a@hotel.example", "admin", "grant-create");
+    await apiCreateInvitation("s@hotel.example", "staff");
+    const [, adminInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [, staffInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(new Headers(adminInit.headers).get("x-reauth-grant")).toBe("grant-create");
+    expect(new Headers(staffInit.headers).get("x-reauth-grant")).toBeNull();
+  });
+
+  it("mints and spends a revoke_sessions grant bound to the target", async () => {
+    const fetchMock = mockFetch((url) =>
+      url.endsWith("/reauth")
+        ? Response.json({ grant: "grant-revoke", action: "revoke_sessions", subjectId: "u9" })
+        : Response.json({ ok: true }),
+    );
+    const grant = await apiReauth("own-password-123", "admin", undefined, {
+      action: "revoke_sessions",
+      subjectId: "u9",
+    });
+    await apiRevokeUserSessions("u9", grant);
+    const [, reauthInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(reauthInit.body))).toEqual({
+      password: "own-password-123",
+      purpose: "admin",
+      action: "revoke_sessions",
+      subjectId: "u9",
+    });
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toContain("/admin/users/u9/revoke-sessions");
+    expect(new Headers(init.headers).get("x-reauth-grant")).toBe("grant-revoke");
   });
 
   it("keeps the manual token fallback and rejects malformed delivery", async () => {
