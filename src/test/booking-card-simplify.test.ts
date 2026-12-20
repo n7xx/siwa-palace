@@ -24,22 +24,32 @@ describe("simplified booking card", () => {
     expect(card).not.toContain("price(balanceMinor)");
   });
 
-  it("makes the booking details label clearly readable", () => {
+  it("presents details, nights and guests as elegant icon chips", () => {
     const summary = card.slice(card.indexOf("<summary"), card.indexOf("</summary>"));
-    expect(summary).toContain("text-sm font-extrabold text-foreground");
-    expect(summary).toContain("underline");
+    expect(summary).toContain('data-booking-chip="details"');
+    expect(summary).toContain("rounded-full border");
+    expect(summary).toContain("bg-secondary/70");
+    expect(summary).toContain("<ListChecks");
     expect(summary).toContain("<ChevronDown");
-    expect(summary).not.toContain("text-foreground/75");
+    expect(summary).not.toContain("underline");
+    expect(card).toContain('data-booking-chip="nights"');
+    expect(card).toContain("<Moon");
+    expect(card).toContain('data-booking-chip="guests"');
+    expect(card).toContain("<Users");
+    expect(page).toContain("bookingMetaChipCls");
   });
 
-  it("makes status, nights and guests labels and values clearly readable", () => {
-    expect(card).toContain(
-      'text-sm font-extrabold text-foreground">\n                        {bookingCount(lang, r.nights',
-    );
-    expect(card).toContain(
-      'text-sm font-extrabold text-foreground">\n                        {bookingCount(lang, r.adults + r.children',
-    );
-    expect(card).toContain("text-[13px] font-extrabold");
+  it("colors booking status chips by meaning with high contrast", () => {
+    expect(card).toContain('data-booking-chip="status"');
+    expect(card).toContain("data-status={r.status}");
+    expect(page).toContain('status === "confirmed"');
+    expect(page).toContain("bg-emerald-500/15 text-emerald-800");
+    expect(page).toContain("dark:text-emerald-200");
+    expect(page).toContain('status === "pending"');
+    expect(page).toContain("bg-amber-500/15 text-amber-900");
+    expect(page).toContain('status === "cancelled"');
+    expect(page).toContain("bg-rose-500/12 text-rose-800");
+    expect(page).toContain("bg-secondary text-secondary-foreground");
   });
 
   it("stays responsive and high contrast in RTL and on mobile", () => {
