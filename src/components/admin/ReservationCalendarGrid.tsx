@@ -6,7 +6,9 @@ import { canonicalRoomCategories } from "@/lib/room-categories";
 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (date: string, n: number) => iso(new Date(Date.parse(date) + n * DAY));
+const validDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+const addDays = (date: string, n: number) =>
+  validDate(date) ? iso(new Date(Date.parse(date) + n * DAY)) : date;
 const ACTIVE = new Set(["pending", "awaiting_payment", "confirmed", "checked_in"]);
 
 export interface CalendarBookingPick {
@@ -111,8 +113,9 @@ export function ReservationCalendarGrid({
               type="date"
               value={from}
               onChange={(e) => {
+                if (!validDate(e.target.value)) return;
                 setFrom(e.target.value);
-                if (e.target.value) setWindowStart(e.target.value);
+                setWindowStart(e.target.value);
               }}
               className={dateInput + " mt-1 block"}
             />
@@ -123,7 +126,7 @@ export function ReservationCalendarGrid({
               type="date"
               value={to}
               min={addDays(from, 1)}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => validDate(e.target.value) && setTo(e.target.value)}
               className={dateInput + " mt-1 block"}
             />
           </label>
