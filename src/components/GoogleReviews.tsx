@@ -88,16 +88,30 @@ export function GoogleReviews() {
           {reviews.map((review) => (
             <figure
               key={review.name}
-              className="flex w-[85%] shrink-0 snap-start flex-col rounded-3xl border border-border bg-card p-6 shadow-sm sm:w-[420px]"
+              className="relative flex w-[85%] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] border border-copper/30 bg-[linear-gradient(160deg,var(--card),color-mix(in_oklch,var(--sand)_28%,var(--card)))] p-6 shadow-[0_18px_40px_-18px_rgba(120,72,20,0.45)] sm:w-[420px]"
             >
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -top-3 end-4 font-display text-7xl leading-none text-copper/20"
+              >
+                ”
+              </span>
               <Stars />
               <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-muted-foreground">
                 {review.text}
               </blockquote>
-              <figcaption className="mt-5 text-sm font-semibold">
-                {review.name}
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {ar ? "تقييم على Google" : "Review on Google"}
+              <figcaption className="mt-5 flex items-center gap-3 text-sm font-semibold">
+                <span
+                  aria-hidden
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-copper font-display text-lg text-white"
+                >
+                  {review.name.charAt(0).toUpperCase()}
+                </span>
+                <span>
+                  {review.name}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {ar ? "تقييم على Google" : "Review on Google"}
+                  </span>
                 </span>
               </figcaption>
             </figure>
@@ -117,7 +131,7 @@ export function GoogleReviews() {
             </p>
             <div className="mt-2 flex flex-wrap gap-4 text-sm font-semibold">
               <a
-                className="underline underline-offset-4"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sand px-5 py-2.5 text-ink shadow-lg transition hover:brightness-110"
                 href={MAPS_URL}
                 target="_blank"
                 rel="noreferrer"
@@ -125,7 +139,7 @@ export function GoogleReviews() {
                 {ar ? "افتح في خرائط Google" : "Open in Google Maps"}
               </a>
               <a
-                className="underline underline-offset-4"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-sand/60 px-5 py-2.5 text-sand transition hover:bg-sand/10"
                 href={REVIEW_URL}
                 target="_blank"
                 rel="noreferrer"

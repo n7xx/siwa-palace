@@ -590,7 +590,7 @@ function HomePage() {
           <Button
             asChild
             variant="link"
-            className="mt-8 h-auto min-h-11 max-w-full whitespace-normal px-2 py-2 text-base text-sand underline-offset-4 hover:text-ink-foreground"
+            className="mt-8 h-auto min-h-14 max-w-full whitespace-normal rounded-full bg-sand px-8 py-3.5 text-base font-semibold text-ink shadow-[0_16px_36px_-12px_rgba(0,0,0,0.55)] transition hover:brightness-110"
           >
             <Link to="/book">
               {c("nav.enquire")} <ArrowUpRight aria-hidden className="shrink-0 rtl:-scale-x-100" />
