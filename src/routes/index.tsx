@@ -7,9 +7,8 @@ import {
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
-import { DestFigure } from "@/components/Editorial";
+import { OwnerFigure } from "@/components/Editorial";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
-import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import {
@@ -25,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
-import { localizePhotoCredit } from "@/lib/photo-credit";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -49,10 +47,10 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const PLACES: { key: CopyKey; body: CopyKey; img: keyof typeof DEST }[] = [
-  { key: "place.salt", body: "place.saltBody", img: "salt" },
-  { key: "place.spring", body: "place.springBody", img: "spring" },
-  { key: "place.dunes", body: "place.dunesBody", img: "dunes" },
+const PLACES: { key: CopyKey; body: CopyKey; slot: string }[] = [
+  { key: "place.salt", body: "place.saltBody", slot: "destination-salt-lakes" },
+  { key: "place.spring", body: "place.springBody", slot: "destination-cleopatra-spring" },
+  { key: "place.dunes", body: "place.dunesBody", slot: "destination-great-sand-sea" },
 ];
 
 function HomePage() {
@@ -75,13 +73,7 @@ function HomePage() {
       ? curatedImpressions
       : resolveMediaItems(data, MEDIA_SLOTS.aboutStory)
   ).slice(0, 5);
-  const editorialImpressions = [
-    DEST.dakrourDay,
-    DEST.zeitoun,
-    DEST.reflection,
-    DEST.spring,
-    DEST.dusk,
-  ];
+  const dunesPhoto = resolveMedia(data, "destination-great-sand-sea") ?? ownerImpressions[0];
 
   return (
     <PageShell overlay footerBookingCta={false}>
@@ -222,7 +214,7 @@ function HomePage() {
                   </figcaption>
                 </figure>
               ) : (
-                <DestFigure img={DEST.palms} ratio="aspect-[4/3]" />
+                <OwnerFigure index={1} ratio="aspect-[4/3]" />
               )}
             </div>
           </div>
@@ -267,19 +259,15 @@ function HomePage() {
       {/* Asymmetric visual: story */}
       <section id="land-story" className="land-story bg-secondary">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 md:grid-cols-12 lg:px-8">
-          <DestFigure
-            img={DEST.kershef}
-            ratio="aspect-[3/4]"
-            className="story-portrait md:col-span-5"
-          />
+          <OwnerFigure index={2} ratio="aspect-[3/4]" className="story-portrait md:col-span-5" />
           <div className="md:col-span-6 md:col-start-7">
             <p className="section-eyebrow">{c("home.storyEyebrow")}</p>
             <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
               {c("home.storyTitle")}
             </h2>
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">{c("home.storyBody")}</p>
-            <DestFigure
-              img={DEST.shali}
+            <OwnerFigure
+              index={3}
               className="story-detail mt-9 md:ms-auto md:w-4/5"
               ratio="aspect-[16/9]"
             />
@@ -319,13 +307,9 @@ function HomePage() {
           </div>
         ) : (
           <div className="mt-10 grid items-start gap-8 md:grid-cols-12">
-            <DestFigure
-              img={DEST.palms}
-              ratio="aspect-[4/5]"
-              className="stay-portrait md:col-span-4"
-            />
+            <OwnerFigure index={4} ratio="aspect-[4/5]" className="stay-portrait md:col-span-4" />
             <div className="flex flex-col md:col-span-8 md:pt-12">
-              <DestFigure img={DEST.dusk} ratio="aspect-[16/9]" />
+              <OwnerFigure index={5} ratio="aspect-[16/9]" />
               <ol className="mt-8 grid gap-6 sm:grid-cols-3">
                 {(["stay.how1", "stay.how2", "stay.how3"] as const).map((k, i) => (
                   <li key={k} className="border-t border-border pt-5">
@@ -344,8 +328,8 @@ function HomePage() {
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
         <img
-          src={DEST.dunes.src}
-          srcSet={DEST.dunes.srcSet}
+          src={galleryDisplayUrl(dunesPhoto)}
+          srcSet={gallerySrcSet(dunesPhoto)}
           sizes="100vw"
           alt={c("img.dunes")}
           loading="lazy"
@@ -370,9 +354,6 @@ function HomePage() {
               {c("home.destCta")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
-          <p className="mt-4 text-[10px] uppercase tracking-[0.18em] opacity-70">
-            {c("gal.illustrative")}
-          </p>
         </div>
       </section>
 
@@ -396,7 +377,7 @@ function HomePage() {
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
               <Link to="/destination" className="block" aria-label={c(p.key)}>
-                <DestFigure img={DEST[p.img]} ratio="aspect-[4/5]" />
+                <OwnerFigure slot={p.slot} index={i} ratio="aspect-[4/5]" />
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
                 <Link to="/destination" className="hover:text-copper">
@@ -460,48 +441,9 @@ function HomePage() {
                     </span>
                   </Link>
                 ))
-              : editorialImpressions.map((img, i) => (
-                  <Link
-                    key={img.id}
-                    to="/gallery"
-                    className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
-                    aria-label={`${c(img.caption)} — ${c("gal.illustrative")}`}
-                  >
-                    <img
-                      src={img.src}
-                      srcSet={img.srcSet}
-                      sizes={
-                        i === 0
-                          ? "(max-width: 767px) calc(100vw - 2.5rem), 42vw"
-                          : "(max-width: 767px) 50vw, 30vw"
-                      }
-                      alt={c(img.caption)}
-                      width={img.w}
-                      height={img.h}
-                      loading="lazy"
-                      decoding="async"
-                      fetchPriority="low"
-                      className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-4 pb-4 pt-12 text-ink-foreground">
-                      <span className="block text-sm font-medium leading-snug">
-                        {c(img.caption)}
-                      </span>
-                      <span className="mt-1 block text-[10px] leading-snug opacity-80">
-                        {localizePhotoCredit(img.credit, lang)}
-                      </span>
-                    </span>
-                    {i === 0 && (
-                      <span className="absolute start-3 top-3 rounded-full bg-ink/75 px-3 py-1.5 text-[11px] font-medium text-ink-foreground backdrop-blur">
-                        {c("gal.illustrative")}
-                      </span>
-                    )}
-                  </Link>
-                ))}
+              : null}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            {ownerImpressions.length > 0 ? l("photos") : c("gal.awaiting")}
-          </p>
+          <p className="mt-4 text-xs text-muted-foreground">{l("photos")}</p>
         </div>
       </section>
 
@@ -513,7 +455,7 @@ function HomePage() {
             <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">
               {c("home.practicalTitle")}
             </h2>
-            <DestFigure img={DEST.palms} ratio="aspect-[4/3]" className="mt-8" />
+            <OwnerFigure index={7} ratio="aspect-[4/3]" className="mt-8" />
             <Button
               asChild
               variant="link"

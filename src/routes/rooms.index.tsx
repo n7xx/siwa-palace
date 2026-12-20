@@ -7,11 +7,10 @@ import {
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
-import { DestFigure } from "@/components/Editorial";
+import { OwnerFigure } from "@/components/Editorial";
 import { RoomCard } from "@/components/RoomCard";
 import { RoomPhotoLink } from "@/components/RoomPhotoLink";
 import { useCopy } from "@/lib/site-copy";
-import { DEST } from "@/lib/editorial-media";
 import { Button } from "@/components/ui/button";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { BedDouble, ArrowUpRight } from "lucide-react";
@@ -84,7 +83,7 @@ function StayPage() {
             : undefined
         }
       />
-      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
+      <p className="border-b border-border photo-disclosure-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : ""}
       </p>
 
@@ -183,8 +182,8 @@ function StayPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-4 md:col-span-6">
-          <DestFigure img={DEST.kershef} ratio="aspect-[3/4]" />
-          <DestFigure img={DEST.palms} ratio="aspect-[3/4]" className="mt-12" />
+          <OwnerFigure index={1} ratio="aspect-[3/4]" />
+          <OwnerFigure index={2} ratio="aspect-[3/4]" className="mt-12" />
         </div>
       </section>
     </PageShell>

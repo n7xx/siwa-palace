@@ -12,41 +12,62 @@ import { ArrowUpRight, CalendarDays, Users, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { useCopy } from "@/lib/site-copy";
-import type { EditorialImage } from "@/lib/editorial-media";
+import { useStore } from "@/lib/store-context";
+import { useI18n } from "@/lib/i18n";
+import { importedText } from "@/lib/booking-listing-copy";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  MEDIA_SLOTS,
+  resolveMedia,
+  resolveMediaItems,
+} from "@/lib/media";
 
-/** Destination image with caption + mandatory "illustrative" disclosure. */
-export function DestFigure({
-  img,
+/** Owner-curated photograph for public editorial sections. Never falls back to illustrative stock. */
+export function OwnerFigure({
+  index = 0,
+  slot,
   className = "",
   ratio = "aspect-[4/3]",
   priority = false,
 }: {
-  img: EditorialImage;
+  index?: number;
+  slot?: string;
   className?: string;
   ratio?: string;
   priority?: boolean;
 }) {
-  const c = useCopy();
+  const { data } = useStore();
+  const { lang } = useI18n();
+  const pool = [
+    ...resolveMediaItems(data, MEDIA_SLOTS.homeImpressions),
+    ...resolveMediaItems(data, MEDIA_SLOTS.aboutStory),
+    ...resolveMediaItems(data, MEDIA_SLOTS.experience),
+    resolveMedia(data, MEDIA_SLOTS.hero),
+  ].filter(
+    (photo, i, all) =>
+      photo && galleryDisplayUrl(photo) && all.findIndex((x) => x?.id === photo.id) === i,
+  );
+  const photo =
+    (slot ? resolveMedia(data, slot) : undefined) ?? pool[index % Math.max(pool.length, 1)];
+  if (!photo)
+    return <div className={`${className} ${ratio} rounded-2xl bg-secondary`} aria-hidden />;
+  const caption = importedText(photo.caption, lang) || photo.alt || "Siwa Palace";
   return (
     <figure className={className}>
-      <div className={`editorial-photo overflow-hidden bg-sand ${ratio}`}>
+      <div className={`editorial-photo overflow-hidden rounded-2xl bg-sand ${ratio}`}>
         <img
-          src={img.src}
-          srcSet={img.srcSet}
+          src={galleryDisplayUrl(photo)}
+          srcSet={gallerySrcSet(photo)}
           sizes="(max-width: 768px) calc(100vw - 2.5rem), 50vw"
-          alt={c(img.caption)}
-          width={img.w}
-          height={img.h}
+          alt={caption}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}
           className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
         />
       </div>
-      <figcaption className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
-        <span>{c(img.caption)}</span>
-        <span className="text-[10px] leading-relaxed">{c("gal.illustrative")}</span>
-      </figcaption>
+      <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>
     </figure>
   );
 }
