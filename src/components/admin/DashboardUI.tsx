@@ -214,7 +214,7 @@ export function LiveIndicator() {
   );
 }
 
-/** Segmented filter with counts. */
+/** Segmented filter with counts: one quiet track, one clear active pill. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -231,50 +231,53 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border-2 border-foreground/25 bg-muted p-2 shadow-inner [scrollbar-width:thin]"
+      className="flex w-fit max-w-full flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-border bg-card p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap"
     >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          aria-label={
-            o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
-          }
-          onClick={() => onChange(o.value)}
-          className={`flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border-2 px-3.5 py-2 text-sm font-bold leading-none shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted ${
-            o.tone === "attention"
-              ? value === o.value
-                ? "border-amber-950 bg-amber-400 text-amber-950 ring-2 ring-amber-100 dark:border-amber-100"
-                : "border-amber-700 bg-amber-200 text-amber-950 hover:bg-amber-300 dark:border-amber-300 dark:bg-amber-300 dark:hover:bg-amber-200"
-              : o.tone === "success"
-                ? value === o.value
-                  ? "border-emerald-950 bg-emerald-400 text-emerald-950 ring-2 ring-emerald-100 dark:border-emerald-100"
-                  : "border-emerald-700 bg-emerald-200 text-emerald-950 hover:bg-emerald-300 dark:border-emerald-300 dark:bg-emerald-300 dark:hover:bg-emerald-200"
-                : value === o.value
-                  ? "border-primary-foreground bg-primary text-primary-foreground ring-2 ring-foreground/70"
-                  : "border-foreground/45 bg-card text-foreground hover:border-foreground hover:bg-secondary"
-          }`}
-        >
-          <span>{o.label}</span>
-          {o.count !== undefined && (
-            <span
-              aria-hidden="true"
-              className={`inline-flex h-7 min-w-8 items-center justify-center rounded-md border px-2 text-sm font-black leading-none tabular-nums ${
-                o.tone === "attention"
-                  ? "border-amber-950 bg-amber-950 text-amber-100"
-                  : o.tone === "success"
-                    ? "border-emerald-950 bg-emerald-950 text-emerald-100"
-                    : value === o.value
-                      ? "border-primary-foreground bg-primary-foreground text-primary"
-                      : "border-foreground bg-foreground text-background"
-              }`}
-            >
-              <bdi>{formatNumber(lang, o.count)}</bdi>
-            </span>
-          )}
-        </button>
-      ))}
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={active}
+            aria-label={
+              o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
+            }
+            onClick={() => onChange(o.value)}
+            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+              active
+                ? "bg-foreground font-bold text-background shadow-md"
+                : "font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            {o.tone && (
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  o.tone === "attention" ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+              />
+            )}
+            <span>{o.label}</span>
+            {o.count !== undefined && (
+              <span
+                aria-hidden="true"
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none tabular-nums ${
+                  active
+                    ? "bg-background/20 text-background"
+                    : o.tone === "attention"
+                      ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                      : o.tone === "success"
+                        ? "bg-emerald-400/20 text-emerald-700 dark:text-emerald-300"
+                        : "bg-muted text-foreground"
+                }`}
+              >
+                <bdi>{formatNumber(lang, o.count)}</bdi>
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

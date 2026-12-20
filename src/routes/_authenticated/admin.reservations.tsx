@@ -482,19 +482,13 @@ function ReservationsPage() {
       </div>
 
       <div className="admin-card">
-        <div className="grid gap-3 border-b border-border p-3 sm:p-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] xl:items-start">
-          <Segmented
-            label={bc("adm.res.filterStatus")}
-            value={status}
-            onChange={setStatus}
-            options={tabs}
-          />
-          <label className="relative block">
+        <div className="flex flex-col items-center gap-4 border-b border-border p-4 sm:p-5">
+          <label className="relative block w-full max-w-xl">
             <span className="sr-only">{bc("adm.res.search")}</span>
             <Search
               aria-hidden
               size={16}
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="search"
@@ -503,9 +497,17 @@ function ReservationsPage() {
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className={inputCls + " ps-9 text-start"}
+              className={inputCls + " h-11 rounded-full ps-10 text-start shadow-sm"}
             />
           </label>
+          <div className="flex w-full justify-center">
+            <Segmented
+              label={bc("adm.res.filterStatus")}
+              value={status}
+              onChange={setStatus}
+              options={tabs}
+            />
+          </div>
         </div>
         {status === "awaiting-deposit" && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm sm:px-4">
