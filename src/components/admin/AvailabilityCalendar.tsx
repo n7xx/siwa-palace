@@ -1,9 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, addMonths, format, parseISO, startOfMonth, type Locale } from "date-fns";
 import { CalendarDays, CalendarOff, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/admin/DashboardUI";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useBooking } from "@/lib/booking/db";
 import { todayISO } from "@/lib/booking/engine";
 import {
@@ -92,8 +100,10 @@ const STATUS_ORDER = ["available", "partial", "booked", "closed", "out_of_servic
 
 export function AvailabilityStatusLegend({
   statusLabel,
+  pastLabel,
 }: {
   statusLabel: (status: CalendarDayStatus) => string;
+  pastLabel?: string;
 }) {
   return (
     <div
@@ -131,6 +141,31 @@ export function AvailabilityStatusLegend({
           {statusLabel(status)}
         </span>
       ))}
+      {pastLabel ? (
+        <span
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+        >
+          <span
+            aria-hidden
+            data-status-dot="past"
+            style={{
+              backgroundColor: "#71717a",
+              borderColor: "#3f3f46",
+              display: "inline-block",
+              width: 16,
+              height: 16,
+              minWidth: 16,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderStyle: "solid",
+              boxSizing: "border-box",
+              flexShrink: 0,
+              opacity: 0.65,
+            }}
+          />
+          {pastLabel}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -160,6 +195,13 @@ export function AvailabilityMonthGrid({
   nextMonthLabel,
   onSelectDate,
   onMonthChange,
+  pastLabel,
+  rangeStart,
+  rangeEnd,
+  selectable = false,
+  onRangeStart,
+  onRangeExtend,
+  onRangeEnd,
 }: {
   month: Date;
   selectedDate: string;
@@ -175,6 +217,13 @@ export function AvailabilityMonthGrid({
   nextMonthLabel: string;
   onSelectDate: (date: string) => void;
   onMonthChange: (month: Date) => void;
+  pastLabel?: string;
+  rangeStart?: string;
+  rangeEnd?: string;
+  selectable?: boolean;
+  onRangeStart?: (date: string) => void;
+  onRangeExtend?: (date: string) => void;
+  onRangeEnd?: () => void;
 }) {
   const weekStartsOn = locale.options?.weekStartsOn ?? 0;
   const firstOfMonth = startOfMonth(month);
@@ -284,32 +333,63 @@ export function AvailabilityMonthGrid({
           const day = inMonth ? dayByDate.get(iso) : undefined;
           const categoryDay = inMonth ? categoryDayByDate.get(iso) : undefined;
           const selected = iso === selectedDate;
-          const detail = day
-            ? categoryDay
-              ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
-              : statusLabel(day.status)
-            : "";
+          const isPast = iso < today;
+          const rangeLow =
+            rangeStart && rangeEnd ? (rangeStart < rangeEnd ? rangeStart : rangeEnd) : rangeStart;
+          const rangeHigh =
+            rangeStart && rangeEnd ? (rangeStart < rangeEnd ? rangeEnd : rangeStart) : rangeEnd;
+          const inRange = Boolean(rangeLow && rangeHigh && iso >= rangeLow && iso <= rangeHigh);
+          const detail = isPast
+            ? (pastLabel ?? "")
+            : day
+              ? categoryDay
+                ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
+                : statusLabel(day.status)
+              : "";
           const label = `${dayLabel(iso)}${detail ? ` · ${detail}` : ""}`;
           return (
             <button
               key={iso}
               type="button"
               data-date={iso}
-              data-status={day?.status}
+              data-status={isPast ? "past" : day?.status}
+              data-past={isPast || undefined}
+              data-in-range={inRange || undefined}
+              disabled={isPast}
               aria-label={label}
-              aria-pressed={selected}
+              aria-pressed={selected || inRange}
               aria-current={iso === today ? "date" : undefined}
               title={label}
-              onClick={() => onSelectDate(iso)}
+              onPointerDown={(event) => {
+                if (!selectable || isPast || (event.button ?? 0) !== 0) return;
+                event.preventDefault();
+                onRangeStart?.(iso);
+              }}
+              onPointerEnter={() => {
+                if (selectable && !isPast) onRangeExtend?.(iso);
+              }}
+              onPointerUp={() => {
+                if (selectable && !isPast) onRangeEnd?.();
+              }}
+              onClick={(event) => {
+                if (!isPast && event.detail === 0) onSelectDate(iso);
+                else if (!selectable && !isPast) onSelectDate(iso);
+              }}
               style={{
-                ...(day
-                  ? STATUS_STYLE[day.status]
-                  : {
-                      backgroundColor: "transparent",
-                      borderColor: "transparent",
-                      color: "inherit",
-                    }),
-                color: day ? STATUS_STYLE[day.status].color : "#a1a1aa",
+                ...(isPast
+                  ? {
+                      backgroundColor: "#e4e4e7",
+                      borderColor: "#a1a1aa",
+                      color: "#52525b",
+                    }
+                  : day
+                    ? STATUS_STYLE[day.status]
+                    : {
+                        backgroundColor: "transparent",
+                        borderColor: "transparent",
+                        color: "inherit",
+                      }),
+                color: isPast ? "#52525b" : day ? STATUS_STYLE[day.status].color : "#a1a1aa",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -323,24 +403,26 @@ export function AvailabilityMonthGrid({
                 borderWidth: 1,
                 borderStyle: "solid",
                 boxSizing: "border-box",
-                cursor: "pointer",
-                opacity: inMonth ? 1 : 0.55,
-                fontWeight: selected || iso === today ? 800 : 600,
+                cursor: isPast ? "not-allowed" : "pointer",
+                touchAction: selectable && !isPast ? "none" : undefined,
+                userSelect: selectable ? "none" : undefined,
+                opacity: isPast ? 0.65 : inMonth ? 1 : 0.55,
+                fontWeight: selected || inRange || iso === today ? 800 : 600,
                 textDecoration:
-                  day?.status === "out_of_service"
+                  !isPast && day?.status === "out_of_service"
                     ? "line-through"
                     : iso === today
                       ? "underline"
                       : "none",
-                outline: selected ? "3px solid #d97706" : "none",
-                outlineOffset: selected ? -3 : 0,
-                boxShadow: selected ? "inset 0 0 0 2px #ffffff" : "none",
+                outline: selected || inRange ? "3px solid #d97706" : "none",
+                outlineOffset: selected || inRange ? -3 : 0,
+                boxShadow: selected || inRange ? "inset 0 0 0 2px #ffffff" : "none",
               }}
             >
               <span style={{ fontSize: 14, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
                 {date.getDate()}
               </span>
-              {categoryDay ? (
+              {categoryDay && !isPast ? (
                 <span
                   dir="ltr"
                   style={{
@@ -397,6 +479,12 @@ export function AvailabilityCalendar({
   const [closing, setClosing] = useState(false);
   const [month, setMonth] = useState<Date>(() => parseISO(`${todayISO().slice(0, 7)}-01`));
   const [selectedDate, setSelectedDate] = useState<string>(() => todayISO());
+  const [rangeAnchor, setRangeAnchor] = useState("");
+  const [rangeFocus, setRangeFocus] = useState("");
+  const [rangeDragging, setRangeDragging] = useState(false);
+  const [awaitingRangeEnd, setAwaitingRangeEnd] = useState(false);
+  const [closureModalOpen, setClosureModalOpen] = useState(false);
+  const rangeDraggingRef = useRef(false);
 
   const selectedCategory = categories.find((c) => c.id === categoryId) ?? categories[0] ?? null;
   const selectedRoom = rooms.find((r) => r.id === roomId) ?? rooms[0] ?? null;
@@ -418,7 +506,7 @@ export function AvailabilityCalendar({
   );
   const currentMonthDays = days.filter((day) => day.date.startsWith(monthKey));
   const freeDays = currentMonthDays.filter(
-    (day) => day.status === "available" || day.status === "partial",
+    (day) => day.date >= todayISO() && (day.status === "available" || day.status === "partial"),
   ).length;
 
   const statusLabel = (status: CalendarDayStatus) =>
@@ -505,11 +593,66 @@ export function AvailabilityCalendar({
       if (!modeAllSelected && rooms[0]) setRoomId(rooms[0].id);
     }
   };
+  const openClosureForRange = (first: string, last: string) => {
+    const start = first < last ? first : last;
+    const endNight = first < last ? last : first;
+    setRangeAnchor(start);
+    setRangeFocus(endNight);
+    setClosureStart(start);
+    setClosureEnd(format(addDays(parseISO(endNight), 1), "yyyy-MM-dd"));
+    setClosureErrors({});
+    setClosureModalOpen(true);
+  };
+  const beginRange = (date: string) => {
+    if (!canWrite || date < todayISO()) return;
+    setSelectedDate(date);
+    setRangeAnchor(date);
+    setRangeFocus(date);
+    setAwaitingRangeEnd(false);
+    rangeDraggingRef.current = true;
+    setRangeDragging(true);
+  };
+  const extendRange = (date: string) => {
+    if (!rangeDraggingRef.current || date < todayISO()) return;
+    setSelectedDate(date);
+    setRangeFocus(date);
+  };
+  const finishRange = () => {
+    if (!rangeDraggingRef.current) return;
+    rangeDraggingRef.current = false;
+    setRangeDragging(false);
+    if (rangeAnchor && rangeFocus) openClosureForRange(rangeAnchor, rangeFocus);
+  };
+  useEffect(() => {
+    if (!rangeDragging) return;
+    const finish = () => finishRange();
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    return () => {
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+    };
+  });
+  const selectDate = (date: string) => {
+    if (date < todayISO()) return;
+    setSelectedDate(date);
+    if (!date.startsWith(monthKey)) setMonth(parseISO(`${date.slice(0, 7)}-01`));
+    if (!canWrite) return;
+    if (awaitingRangeEnd && rangeAnchor) {
+      setAwaitingRangeEnd(false);
+      openClosureForRange(rangeAnchor, date);
+    } else {
+      setRangeAnchor(date);
+      setRangeFocus(date);
+      setAwaitingRangeEnd(true);
+    }
+  };
   const submitClosure = async (onlyNonConflicting = false) => {
     if (closing) return;
     const local: Record<string, string> = {};
     if (!closureTargets.length) local["roomId"] = dc("closureSelectOne");
-    if (!closureStart || !closureEnd || closureEnd <= closureStart)
+    if (!closureStart || closureStart < todayISO()) local["startDate"] = dc("calPast");
+    if (!closureEnd || closureEnd <= closureStart)
       local["endDate"] = clientSaveError(lang, "invalid_body", "endDate").fieldErrors["endDate"]!;
     if (!closureReason.trim())
       local["reason"] = clientSaveError(lang, "invalid_body", "reason").fieldErrors["reason"]!;
@@ -542,6 +685,9 @@ export function AvailabilityCalendar({
         setClosureStart("");
         setClosureEnd("");
         setClosureReason("");
+        setRangeAnchor("");
+        setRangeFocus("");
+        setClosureModalOpen(false);
       } else if (result) setClosureErrors(result.error.fieldErrors);
     } finally {
       setClosing(false);
@@ -567,199 +713,134 @@ export function AvailabilityCalendar({
     </label>
   );
 
+  const modeToggle = (
+    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1" role="group">
+      {(
+        [
+          ["category", dc("roomTypes")],
+          ["room", dc("calendarRoom")],
+        ] as const
+      ).map(([value, text]) => (
+        <Button
+          key={value}
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-pressed={mode === value}
+          disabled={value === "room" && data.rooms.length === 0}
+          onClick={() => setMode(value)}
+          className={
+            mode === value
+              ? "border border-border bg-card text-copper shadow-sm"
+              : "border border-transparent text-muted-foreground"
+          }
+        >
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
+  const targetDroplist = (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-between gap-3 sm:w-80"
+          aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+        >
+          <span className="min-w-0 truncate text-start">
+            {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">
+              {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
+            </span>
+            <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="z-[60] w-[min(92vw,22rem)] p-2"
+        aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+      >
+        <div className="border-b border-border pb-1">
+          <SelectAllToggle
+            checked={modeAllSelected}
+            indeterminate={modePartiallySelected}
+            selectLabel={dc("closureSelectAll")}
+            clearLabel={dc("closureClearSelection")}
+            onToggle={toggleModeSelectAll}
+          />
+        </div>
+        <div className="max-h-64 overflow-y-auto pt-1">
+          {mode === "category"
+            ? categories.map((c) =>
+                checkboxRow(
+                  c.id,
+                  importedText(c.name, lang) || dc("unnamedRoom"),
+                  checkedCategoryIds.has(c.id),
+                  (checked) => {
+                    setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
+                    if (checked) setCategoryId(c.id);
+                  },
+                ),
+              )
+            : rooms.map((r) =>
+                checkboxRow(
+                  r.id,
+                  r.label || dc("unnamedRoom"),
+                  checkedRoomIds.has(r.id),
+                  (checked) => {
+                    setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
+                    if (checked) setRoomId(r.id);
+                  },
+                ),
+              )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+
   if (categories.length === 0 && rooms.length === 0) return null;
 
   return (
     <Panel title={dc("availabilityCalendar")} icon={CalendarDays}>
       <p className="text-sm text-muted-foreground">{dc("availabilityCalendarHint")}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1" role="group">
-          {(
-            [
-              ["category", dc("roomTypes")],
-              ["room", dc("calendarRoom")],
-            ] as const
-          ).map(([value, text]) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-pressed={mode === value}
-              disabled={value === "room" && data.rooms.length === 0}
-              onClick={() => setMode(value)}
-              className={
-                mode === value
-                  ? "border border-border bg-card text-copper shadow-sm"
-                  : "border border-transparent text-muted-foreground"
-              }
-            >
-              {text}
-            </Button>
-          ))}
-        </div>
+        {modeToggle}
         <p role="status" className="ms-auto text-sm font-medium">
           {freeDays} {dc("calendarFreeDays")}
         </p>
       </div>
 
-      <div className="mt-4">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full justify-between gap-3 sm:w-80"
-              aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
-            >
-              <span className="min-w-0 truncate text-start">
-                {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">
-                  {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
-                </span>
-                <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
-              </span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[min(92vw,22rem)] p-2"
-            aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
-          >
-            <div className="border-b border-border pb-1">
-              <SelectAllToggle
-                checked={modeAllSelected}
-                indeterminate={modePartiallySelected}
-                selectLabel={dc("closureSelectAll")}
-                clearLabel={dc("closureClearSelection")}
-                onToggle={toggleModeSelectAll}
-              />
-            </div>
-            <div className="max-h-64 overflow-y-auto pt-1">
-              {mode === "category"
-                ? categories.map((c) =>
-                    checkboxRow(
-                      c.id,
-                      importedText(c.name, lang) || dc("unnamedRoom"),
-                      checkedCategoryIds.has(c.id),
-                      (checked) => {
-                        setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
-                        if (checked) setCategoryId(c.id);
-                      },
-                    ),
-                  )
-                : rooms.map((r) =>
-                    checkboxRow(
-                      r.id,
-                      r.label || dc("unnamedRoom"),
-                      checkedRoomIds.has(r.id),
-                      (checked) => {
-                        setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
-                        if (checked) setRoomId(r.id);
-                      },
-                    ),
-                  )}
-            </div>
-          </PopoverContent>
-        </Popover>
-      </div>
+      <div className="mt-4">{targetDroplist}</div>
 
       {canWrite && (
-        <section
-          aria-label={dc("closeRooms")}
-          className="mt-4 space-y-3 rounded-2xl border border-border bg-background/50 p-4"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="me-auto flex items-center gap-2 text-sm font-bold">
-              <CalendarOff aria-hidden className="size-4" />
-              {dc("closeRooms")}
-            </h3>
-            <span className="text-sm text-muted-foreground" aria-live="polite">
-              {formatNumber(lang, closureTargets.length)} {dc("closureSelectedCount")} ·{" "}
-              {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
-            </span>
-          </div>
-          {checkboxRow("all", dc("closureAll"), allRooms, setAllRooms)}
-          <FieldError id="calendar-closure-room-error" message={closureErrors["roomId"]} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="text-sm">
-              {dc("closedFrom")}
-              <input
-                type="date"
-                className={inputCls}
-                value={closureStart}
-                onChange={(e) => setClosureStart(e.target.value)}
-              />
-              <FieldError id="calendar-closure-start-error" message={closureErrors["startDate"]} />
-            </label>
-            <label className="text-sm">
-              {dc("reopenDate")}
-              <input
-                type="date"
-                className={inputCls}
-                value={closureEnd}
-                onChange={(e) => setClosureEnd(e.target.value)}
-              />
-              <FieldError id="calendar-closure-end-error" message={closureErrors["endDate"]} />
-            </label>
-            <label className="text-sm">
-              {bc("adm.inv.reason")}
-              <input
-                autoComplete="off"
-                maxLength={300}
-                className={inputCls}
-                value={closureReason}
-                onChange={(e) => setClosureReason(e.target.value)}
-              />
-              <FieldError id="calendar-closure-reason-error" message={closureErrors["reason"]} />
-            </label>
-          </div>
-          {conflictRows.length > 0 && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
-            >
-              <p className="font-medium">{dc("closureBookingConflict")}</p>
-              <p className="text-muted-foreground">{dc("closureConflictHint")}</p>
-              <ul className="space-y-1">
-                {conflictRows.map(({ target, reservations }) => (
-                  <li key={`${target.scope}-${target.id}`}>
-                    {target.label}:{" "}
-                    {reservations
-                      .map((r) => `${r.reference} (${r.checkIn} → ${r.checkOut})`)
-                      .join("، ")}
-                  </li>
-                ))}
-              </ul>
-              {closureTargets.length > conflictRows.length && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={closing}
-                  onClick={() => void submitClosure(true)}
-                >
-                  {dc("closureCloseNonConflicting")}
-                </Button>
-              )}
-            </div>
-          )}
-          <div className="flex justify-end">
-            <Button type="button" size="sm" disabled={closing} onClick={() => void submitClosure()}>
-              <CalendarOff aria-hidden />
-              {dc("closeRooms")}
-            </Button>
-          </div>
-        </section>
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/50 p-4">
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+            {dc("calendarSelectRangeHint")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              const first = selectedDate >= todayISO() ? selectedDate : todayISO();
+              openClosureForRange(first, first);
+            }}
+          >
+            <CalendarOff aria-hidden />
+            {dc("closeRooms")}
+          </Button>
+        </div>
       )}
 
       {mode === "category" && (
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{dc("calendarCountHint")}</p>
       )}
       <div className="mt-3 text-muted-foreground">
-        <AvailabilityStatusLegend statusLabel={statusLabel} />
+        <AvailabilityStatusLegend statusLabel={statusLabel} pastLabel={dc("calPast")} />
       </div>
 
       <div className="availability-calendar mt-4">
@@ -776,19 +857,25 @@ export function AvailabilityCalendar({
           dayLabel={(date) => formatDate(date, lang)}
           previousMonthLabel={dc("previousMonth")}
           nextMonthLabel={dc("nextMonth")}
-          onSelectDate={(date) => {
-            setSelectedDate(date);
-            if (!date.startsWith(monthKey)) setMonth(parseISO(`${date.slice(0, 7)}-01`));
-          }}
+          pastLabel={dc("calPast")}
+          rangeStart={rangeAnchor}
+          rangeEnd={rangeFocus}
+          selectable={canWrite}
+          onRangeStart={beginRange}
+          onRangeExtend={extendRange}
+          onRangeEnd={finishRange}
+          onSelectDate={selectDate}
           onMonthChange={(nextMonth) => {
             setMonth(nextMonth);
             const nextKey = format(nextMonth, "yyyy-MM");
-            if (!selectedDate.startsWith(nextKey)) setSelectedDate(`${nextKey}-01`);
+            const today = todayISO();
+            if (nextKey === today.slice(0, 7)) setSelectedDate(today);
+            else if (nextKey > today.slice(0, 7)) setSelectedDate(`${nextKey}-01`);
           }}
         />
       </div>
 
-      {selectedDay && (
+      {selectedDay && selectedDate >= todayISO() && (
         <section
           aria-label={dc("calendarSelectedDay")}
           className="mx-auto mt-4 grid max-w-xl gap-3 border-t border-border pt-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center"
@@ -841,6 +928,118 @@ export function AvailabilityCalendar({
           )}
         </section>
       )}
+
+      <Dialog open={closureModalOpen} onOpenChange={setClosureModalOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CalendarOff aria-hidden className="size-5" />
+              {dc("closeRooms")}
+            </DialogTitle>
+            <DialogDescription>
+              {closureStart && closureEnd
+                ? `${formatDate(closureStart, lang)} → ${formatDate(format(addDays(parseISO(closureEnd), -1), "yyyy-MM-dd"), lang)}`
+                : dc("calendarSelectRangeHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {modeToggle}
+              <span className="ms-auto text-sm text-muted-foreground" aria-live="polite">
+                {formatNumber(lang, closureTargets.length)} {dc("closureSelectedCount")} ·{" "}
+                {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
+              </span>
+            </div>
+            {targetDroplist}
+            {checkboxRow("all", dc("closureAll"), allRooms, setAllRooms)}
+            <FieldError id="calendar-closure-room-error" message={closureErrors["roomId"]} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="text-sm">
+                {dc("closedFrom")}
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={closureStart}
+                  min={todayISO()}
+                  onChange={(e) => {
+                    setClosureStart(e.target.value);
+                    setRangeAnchor(e.target.value);
+                  }}
+                />
+                <FieldError
+                  id="calendar-closure-start-error"
+                  message={closureErrors["startDate"]}
+                />
+              </label>
+              <label className="text-sm">
+                {dc("reopenDate")}
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={closureEnd}
+                  min={closureStart || todayISO()}
+                  onChange={(e) => {
+                    setClosureEnd(e.target.value);
+                    if (e.target.value)
+                      setRangeFocus(format(addDays(parseISO(e.target.value), -1), "yyyy-MM-dd"));
+                  }}
+                />
+                <FieldError id="calendar-closure-end-error" message={closureErrors["endDate"]} />
+              </label>
+              <label className="text-sm">
+                {bc("adm.inv.reason")}
+                <input
+                  autoComplete="off"
+                  maxLength={300}
+                  className={inputCls}
+                  value={closureReason}
+                  onChange={(e) => setClosureReason(e.target.value)}
+                />
+                <FieldError id="calendar-closure-reason-error" message={closureErrors["reason"]} />
+              </label>
+            </div>
+            {conflictRows.length > 0 && (
+              <div
+                role="alert"
+                className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+              >
+                <p className="font-medium">{dc("closureBookingConflict")}</p>
+                <p className="text-muted-foreground">{dc("closureConflictHint")}</p>
+                <ul className="space-y-1">
+                  {conflictRows.map(({ target, reservations }) => (
+                    <li key={`${target.scope}-${target.id}`}>
+                      {target.label}:{" "}
+                      {reservations
+                        .map((r) => `${r.reference} (${r.checkIn} → ${r.checkOut})`)
+                        .join("، ")}
+                    </li>
+                  ))}
+                </ul>
+                {closureTargets.length > conflictRows.length && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={closing}
+                    onClick={() => void submitClosure(true)}
+                  >
+                    {dc("closureCloseNonConflicting")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setClosureModalOpen(false)}>
+              {dc("cancel")}
+            </Button>
+            <Button type="button" disabled={closing} onClick={() => void submitClosure()}>
+              <CalendarOff aria-hidden />
+              {dc("closeRooms")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

@@ -663,6 +663,9 @@ export const dashboardData = {
   calPartial: "Partly available",
   calBooked: "Booked",
   calClosed: "Closed",
+  calPast: "Past",
+  calendarSelectRangeHint:
+    "Select one day or drag across the days to close, then choose rooms or room types in the dialog.",
   calendarFreeOfTotal: "{free} free of {total} rooms",
   calendarCountHint:
     "The number in each day means free rooms / total rooms. For example, 5/5 means all 5 rooms are free.",

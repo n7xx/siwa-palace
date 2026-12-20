@@ -1051,6 +1051,9 @@ export const dashboardData = {
   calPartial: "متاح جزئيًا",
   calBooked: "محجوز",
   calClosed: "مقفول",
+  calPast: "فات",
+  calendarSelectRangeHint:
+    "حدد يوم أو اسحب على الأيام اللي عايز تقفلها، وبعدها اختار الغرف أو الأنواع من المودال.",
   calendarFreeOfTotal: "{free} متاح من {total} غرفة",
   calendarCountHint:
     "الرقم اللي في كل يوم معناه الغرف المتاحة / إجمالي الغرف. مثال: 5/5 يعني الخمس غرف كلهم متاحين.",
