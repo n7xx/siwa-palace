@@ -42,7 +42,11 @@ export type SupportChatCopyKey =
   | "staffInbox"
   | "guestName"
   | "guestEmail"
-  | "optional";
+  | "optional"
+  | "deleteConversation"
+  | "confirmDeleteConversation"
+  | "conversationDeleted"
+  | "deleteError";
 
 const en: Record<SupportChatCopyKey, string> = {
   title: "Support chat",
@@ -81,6 +85,11 @@ const en: Record<SupportChatCopyKey, string> = {
   guestName: "Name (optional)",
   guestEmail: "Email (optional)",
   optional: "Optional",
+  deleteConversation: "Delete conversation",
+  confirmDeleteConversation:
+    "Delete this conversation? It will disappear from the inbox and the customer or guest will no longer be able to open it. This cannot be undone from the dashboard.",
+  conversationDeleted: "Conversation deleted.",
+  deleteError: "Could not delete the conversation. Please try again.",
 };
 
 const ar: Record<SupportChatCopyKey, string> = {
@@ -120,6 +129,11 @@ const ar: Record<SupportChatCopyKey, string> = {
   guestName: "الاسم (اختياري)",
   guestEmail: "الإيميل (اختياري)",
   optional: "اختياري",
+  deleteConversation: "احذف المحادثة",
+  confirmDeleteConversation:
+    "تحذف المحادثة دي؟ هتختفي من صندوق الدعم والعميل أو الضيف مش هيقدر يفتحها تاني. ومش هتقدر ترجعها من الداشبورد.",
+  conversationDeleted: "المحادثة اتحذفت.",
+  deleteError: "المحادثة ما اتحذفتش. حاول تاني.",
 };
 
 export function supportChatCopy(lang: SiteLang, key: SupportChatCopyKey): string {

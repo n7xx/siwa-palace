@@ -24,8 +24,11 @@ import type { RouteContext } from "./context.js";
  * - Customer routes never take a conversation id; the conversation is
  *   resolved from the session user, so there is no id to tamper with.
  * - Inbox reads require a verified dashboard session (viewer included);
- *   sends, read cursors and status changes require staff/admin, so a
- *   viewer is refused with viewer_read_only.
+ *   sends, read cursors, status changes and soft deletion require
+ *   staff/admin, so a viewer is refused with viewer_read_only.
+ * - Deleted conversations are retained for audit but excluded from every
+ *   customer, guest and inbox query; guest token/contact details are
+ *   scrubbed in the delete transaction.
  * - Bodies are plain text (strict schema, no attachment fields), trimmed,
  *   1..2000 chars, no control characters besides newline/tab.
  * - Sends are idempotent per (sender, clientRequestId) and rate limited
@@ -285,7 +288,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const found = await ctx.pool.query<ConversationRow>(
       `SELECT id, customer_user_id, status, last_message_at,
               last_message_seq::text AS last_message_seq, created_at, updated_at
-         FROM support_conversations WHERE customer_user_id = $1`,
+         FROM support_conversations WHERE customer_user_id = $1 AND deleted_at IS NULL`,
       [identity.userId],
     );
     const conversation = found.rows[0];
@@ -311,7 +314,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       `SELECT count(*)::text AS count
          FROM support_conversations c
          JOIN support_messages m ON m.conversation_id = c.id AND m.sender_role = 'staff'
-        WHERE c.customer_user_id = $1
+        WHERE c.customer_user_id = $1 AND c.deleted_at IS NULL
           AND m.seq > COALESCE(
             (SELECT last_read_seq FROM support_conversation_reads
               WHERE conversation_id = c.id AND user_id = $1), 0)`,
@@ -335,13 +338,14 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       await client.query("BEGIN");
       await client.query(
         `INSERT INTO support_conversations (customer_user_id) VALUES ($1)
-         ON CONFLICT (customer_user_id) DO NOTHING`,
+         ON CONFLICT (customer_user_id) WHERE customer_user_id IS NOT NULL AND deleted_at IS NULL
+         DO NOTHING`,
         [identity.userId],
       );
       const found = await client.query<ConversationRow>(
         `SELECT id, customer_user_id, status, last_message_at,
                 last_message_seq::text AS last_message_seq, created_at, updated_at
-           FROM support_conversations WHERE customer_user_id = $1 FOR UPDATE`,
+           FROM support_conversations WHERE customer_user_id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [identity.userId],
       );
       const conversation = found.rows[0] as ConversationRow;
@@ -401,7 +405,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       const found = await client.query<ConversationRow>(
         `SELECT id, customer_user_id, status, last_message_at,
                 last_message_seq::text AS last_message_seq, created_at, updated_at
-           FROM support_conversations WHERE customer_user_id = $1 FOR UPDATE`,
+           FROM support_conversations WHERE customer_user_id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [identity.userId],
       );
       const conversation = found.rows[0];
@@ -443,7 +447,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const found = await ctx.pool.query<ConversationRow>(
       `SELECT id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
               last_message_seq::text AS last_message_seq, created_at, updated_at
-         FROM support_conversations WHERE guest_token_hash = $1`,
+         FROM support_conversations WHERE guest_token_hash = $1 AND deleted_at IS NULL`,
       [hashGuestSupportToken(token)],
     );
     return found.rows[0] ?? null;
@@ -507,7 +511,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
         const locked = await client.query<ConversationRow>(
           `SELECT id, customer_user_id, guest_name, guest_email, guest_last_read_seq::text AS guest_last_read_seq, status, last_message_at,
                   last_message_seq::text AS last_message_seq, created_at, updated_at
-             FROM support_conversations WHERE id = $1 FOR UPDATE`,
+             FROM support_conversations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
           [conversation.id],
         );
         conversation = locked.rows[0] as ConversationRow;
@@ -577,7 +581,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const { limit, offset } = parsePagination(query, 50);
     const total = await ctx.pool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM support_conversations
-        WHERE ($1::text IS NULL OR status = $1)`,
+        WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1)`,
       [query.status ?? null],
     );
     const rows = await ctx.pool.query(
@@ -597,7 +601,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
          LEFT JOIN profiles p ON p.id = c.customer_user_id
          LEFT JOIN support_messages last
            ON last.conversation_id = c.id AND last.seq = c.last_message_seq
-        WHERE ($1::text IS NULL OR c.status = $1)
+        WHERE c.deleted_at IS NULL AND ($1::text IS NULL OR c.status = $1)
         ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC, c.id DESC
         LIMIT $2 OFFSET $4`,
       [query.status ?? null, limit, identity.userId, offset],
@@ -630,6 +634,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     const result = await ctx.pool.query<{ count: string }>(
       `SELECT count(*)::text AS count
          FROM support_messages m
+         JOIN support_conversations c ON c.id = m.conversation_id AND c.deleted_at IS NULL
         WHERE m.sender_role = 'customer'
           AND m.seq > COALESCE(
             (SELECT last_read_seq FROM support_conversation_reads
@@ -656,7 +661,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
          FROM support_conversations c
          LEFT JOIN "user" u ON u.id = c.customer_user_id
          LEFT JOIN profiles p ON p.id = c.customer_user_id
-        WHERE c.id = $1`,
+        WHERE c.id = $1 AND c.deleted_at IS NULL`,
       [id],
     );
     const conversation = found.rows[0];
@@ -695,7 +700,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       const found = await client.query<ConversationRow>(
         `SELECT id, customer_user_id, status, last_message_at,
                 last_message_seq::text AS last_message_seq, created_at, updated_at
-           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+           FROM support_conversations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [id],
       );
       const conversation = found.rows[0];
@@ -768,7 +773,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       const found = await client.query<ConversationRow>(
         `SELECT id, customer_user_id, status, last_message_at,
                 last_message_seq::text AS last_message_seq, created_at, updated_at
-           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+           FROM support_conversations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [id],
       );
       const conversation = found.rows[0];
@@ -819,7 +824,7 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       const found = await client.query<ConversationRow>(
         `SELECT id, customer_user_id, status, last_message_at,
                 last_message_seq::text AS last_message_seq, created_at, updated_at
-           FROM support_conversations WHERE id = $1 FOR UPDATE`,
+           FROM support_conversations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [id],
       );
       const conversation = found.rows[0];
@@ -850,6 +855,73 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
       }
       await client.query("COMMIT");
       return { ok: true, status: parsed.data.status };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.delete("/api/admin/support-chat/conversations/:id", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "support_conversation_not_found");
+    const allowed = await consumeRateLimit(
+      ctx.pool,
+      `support-chat-delete:${identity.userId}`,
+      30,
+      300,
+    );
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<
+        ConversationRow & { message_count: string; guest_token_hash: string | null }
+      >(
+        `SELECT c.id, c.customer_user_id, c.guest_token_hash, c.status,
+                c.last_message_at, c.last_message_seq::text AS last_message_seq,
+                c.created_at, c.updated_at,
+                (SELECT count(*)::text FROM support_messages m
+                  WHERE m.conversation_id = c.id) AS message_count
+           FROM support_conversations c
+          WHERE c.id = $1 AND c.deleted_at IS NULL FOR UPDATE`,
+        [id],
+      );
+      const conversation = found.rows[0];
+      if (!conversation) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "support_conversation_not_found");
+      }
+      await client.query(
+        `UPDATE support_conversations
+            SET deleted_at = now(), deleted_by = $2, status = 'closed',
+                guest_token_hash = NULL, guest_name = NULL, guest_email = NULL,
+                updated_at = now()
+          WHERE id = $1`,
+        [id, identity.userId],
+      );
+      await emitEvent(client, "staff", "support_inbox", "updated", id);
+      if (conversation.customer_user_id) {
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "updated",
+          id,
+          conversation.customer_user_id,
+        );
+      }
+      await audit(client, identity.userId, "support_chat.conversation_deleted", id, {
+        ownerType: conversation.customer_user_id ? "account" : "guest",
+        previousStatus: conversation.status,
+        messageCount: Number(conversation.message_count),
+        softDelete: true,
+      });
+      await client.query("COMMIT");
+      return { ok: true, deleted: true };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;

@@ -65,6 +65,21 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
   });
   const unread = unreadQuery.data ?? 0;
 
+  // If staff deleted the guest conversation, its token is scrubbed on the
+  // server. Drop the stale local token so the guest can start a fresh,
+  // captcha-checked conversation instead of being stuck on a 404.
+  useEffect(() => {
+    const error = unreadQuery.error;
+    if (!guest || !guestToken || !(error instanceof ApiError) || error.status !== 404) return;
+    setGuestToken("");
+    setOlder([]);
+    try {
+      localStorage.removeItem("siwapalace.supportGuestToken");
+    } catch {
+      /* ignore */
+    }
+  }, [guest, guestToken, unreadQuery.error]);
+
   // The Contact page card and the post-sign-in return (?support=open)
   // open this same floating chat instead of a second thread surface.
   useEffect(() => {
@@ -121,7 +136,9 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
   const threadUnread = threadQuery.data?.unreadCount ?? 0;
   useEffect(() => {
     if (!open || threadUnread === 0) return;
-    void apiMarkMySupportChatRead()
+    void (
+      guest && guestToken ? apiMarkGuestSupportChatRead(guestToken) : apiMarkMySupportChatRead()
+    )
       .then(() => {
         void qc.invalidateQueries({ queryKey: UNREAD_KEY });
         void qc.invalidateQueries({ queryKey: THREAD_KEY });

@@ -5,6 +5,7 @@ import {
   apiGetMySupportChat,
   apiListSupportConversations,
   apiSendMySupportMessage,
+  apiDeleteSupportConversation,
   apiSendStaffSupportMessage,
 } from "@/lib/api/support-chat";
 import { isAllowedApiRoute } from "@/lib/api/proxy.server";
@@ -161,9 +162,7 @@ describe("support chat proxy allowlist", () => {
     expect(isAllowedApiRoute("POST", "/api/support-chat/guest/messages")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/support-chat/guest/read")).toBe(true);
     expect(isAllowedApiRoute("DELETE", "/api/me/support-chat")).toBe(false);
-    expect(isAllowedApiRoute("DELETE", "/api/admin/support-chat/conversations/abc-123")).toBe(
-      false,
-    );
+    expect(isAllowedApiRoute("DELETE", "/api/admin/support-chat/conversations/abc-123")).toBe(true);
   });
 });
 
@@ -256,5 +255,30 @@ describe("support chat entry points", () => {
     expect(supportChatCopy("ar", "signInToChat")).toContain("افتح الشات");
     expect(supportChatCopy("en", "signInToChat")).toContain("open the chat");
     expect(supportChatCopy("ar", "entryHint")).toContain("هيرد عليك");
+  });
+});
+
+describe("support conversation deletion", () => {
+  it("calls the staff delete endpoint and has Arabic confirmation copy", async () => {
+    const calls: Array<{ url: string; method: string }> = [];
+    mockFetch((url, init) => {
+      calls.push({ url, method: String(init.method) });
+      return new Response(JSON.stringify({ ok: true, deleted: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    await apiDeleteSupportConversation("c 1");
+    expect(calls).toEqual([
+      { url: "/api/admin/support-chat/conversations/c%201", method: "DELETE" },
+    ]);
+    expect(supportChatCopy("ar", "deleteConversation")).toBe("احذف المحادثة");
+    expect(supportChatCopy("ar", "confirmDeleteConversation")).toContain("هتختفي");
+    const inbox = readFileSync("src/routes/_authenticated/admin.support.tsx", "utf8");
+    expect(inbox).toContain("ConfirmDialog");
+    expect(inbox).toContain("canWrite");
+    expect(inbox).toContain("btnDanger");
+    const widget = readFileSync("src/components/SupportChatWidget.tsx", "utf8");
+    expect(widget).toContain("localStorage.removeItem");
   });
 });

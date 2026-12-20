@@ -269,3 +269,10 @@ export async function apiMarkGuestSupportChatRead(token: string): Promise<number
   if (!isApiRecord(value)) throw invalidApiResponse();
   return parseCount(value["unreadCount"]);
 }
+
+export async function apiDeleteSupportConversation(conversationId: string): Promise<void> {
+  await apiJson<unknown>(
+    `/admin/support-chat/conversations/${encodeURIComponent(conversationId)}`,
+    { method: "DELETE" },
+  );
+}

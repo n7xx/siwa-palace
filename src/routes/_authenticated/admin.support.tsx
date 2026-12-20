@@ -2,9 +2,15 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AdminDataGate, useToast, Toast } from "@/components/admin/AdminUI";
+import {
+  AdminDataGate,
+  ConfirmDialog,
+  btnDanger,
+  useToast,
+  Toast,
+} from "@/components/admin/AdminUI";
 import { SupportChatThread } from "@/components/SupportChatThread";
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/locales";
@@ -15,6 +21,7 @@ import {
   apiListSupportConversations,
   apiMarkSupportConversationRead,
   apiSendStaffSupportMessage,
+  apiDeleteSupportConversation,
   apiSetSupportConversationStatus,
   type ApiSupportConversationSummary,
   type ApiSupportMessage,
@@ -61,6 +68,8 @@ function SupportInboxPage() {
   const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const pendingRequest = useRef<{ body: string; id: string } | null>(null);
 
   const listQuery = useQuery({
@@ -192,6 +201,25 @@ function SupportInboxPage() {
       await qc.invalidateQueries({ queryKey: ["support-chat", "admin", "thread", selectedId] });
     } catch {
       setSendError(copy("sendError"));
+    }
+  };
+
+  const deleteConversation = async () => {
+    if (!selectedId || deleting) return;
+    setDeleting(true);
+    try {
+      await apiDeleteSupportConversation(selectedId);
+      setConfirmDelete(false);
+      setSelectedId(null);
+      setExtraConversations((current) => current.filter((c) => c.id !== selectedId));
+      show(copy("conversationDeleted"));
+      await qc.invalidateQueries({ queryKey: LIST_KEY });
+      await qc.invalidateQueries({ queryKey: ["support-chat", "admin", "unread"] });
+      qc.removeQueries({ queryKey: ["support-chat", "admin", "thread", selectedId] });
+    } catch {
+      setSendError(copy("deleteError"));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -350,16 +378,35 @@ function SupportInboxPage() {
                     </p>
                   </div>
                   {canWrite && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void toggleStatus()}
-                    >
-                      {thread.conversation.status === "open"
-                        ? copy("closeConversation")
-                        : copy("reopenConversation")}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void toggleStatus()}
+                      >
+                        {thread.conversation.status === "open"
+                          ? copy("closeConversation")
+                          : copy("reopenConversation")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={btnDanger}
+                        aria-label={`${copy("deleteConversation")}: ${
+                          thread.conversation.customerName ||
+                          selectedSummary?.customerName ||
+                          thread.conversation.customerEmail ||
+                          selectedSummary?.customerEmail ||
+                          copy("customer")
+                        }`}
+                        onClick={() => setConfirmDelete(true)}
+                      >
+                        <Trash2 aria-hidden />
+                        {copy("deleteConversation")}
+                      </Button>
+                    </div>
                   )}
                 </header>
                 <SupportChatThread
@@ -378,6 +425,15 @@ function SupportInboxPage() {
             )}
           </section>
         </div>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          message={copy("confirmDeleteConversation")}
+          confirmLabel={copy("deleteConversation")}
+          busy={deleting}
+          onConfirm={() => void deleteConversation()}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
       <Toast message={msg} />
     </div>

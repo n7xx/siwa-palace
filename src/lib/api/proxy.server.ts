@@ -200,6 +200,10 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
     method: "PATCH",
     pattern: /^\/api\/admin\/support-chat\/conversations\/[A-Za-z0-9_-]+\/status$/,
   },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/admin\/support-chat\/conversations\/[A-Za-z0-9_-]+$/,
+  },
   { method: "DELETE", pattern: /^\/api\/admin\/contact-messages\/[A-Za-z0-9_-]+$/ },
   { method: "POST", pattern: /^\/api\/public\/holds\/[A-Za-z0-9_-]+\/release$/ },
   { method: "GET", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+$/ },
