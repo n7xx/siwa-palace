@@ -1162,6 +1162,16 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Diese Kategorie kann noch nicht gelöscht werden, weil diese physischen Zimmer noch zu ihr gehören:",
   goToPhysicalRooms: "Zu den physischen Zimmern",
+  roomSearchPlaceholder: "Zimmer suchen…",
+  roomAllCategories: "Alle Kategorien",
+  roomAllStatuses: "Alle Status",
+  roomSort: "Sortieren",
+  roomSortName: "Zimmername",
+  roomSortCategory: "Kategorie",
+  roomSortStatus: "Status",
+  showLegacyRooms: "Alte / archivierte Zimmer anzeigen",
+  legacyRoom: "Alt",
+  noRoomsMatch: "Keine Zimmer entsprechen Suche oder Filtern.",
   archivedCategoriesHidden:
     "Nur Single, Double und Triple werden angezeigt. Ältere Kategorien sind archiviert und ausgeblendet, nicht gelöscht.",
   roomPhotos: "Zimmerfotos",

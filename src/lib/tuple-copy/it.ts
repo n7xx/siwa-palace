@@ -1150,6 +1150,16 @@ export const dashboardData = {
   categoryDeleteBlocked:
     "Questa categoria non può ancora essere eliminata perché queste camere fisiche le appartengono ancora:",
   goToPhysicalRooms: "Vai alle camere fisiche",
+  roomSearchPlaceholder: "Cerca camere…",
+  roomAllCategories: "Tutte le categorie",
+  roomAllStatuses: "Tutti gli stati",
+  roomSort: "Ordina",
+  roomSortName: "Nome camera",
+  roomSortCategory: "Categoria",
+  roomSortStatus: "Stato",
+  showLegacyRooms: "Mostra camere vecchie / archiviate",
+  legacyRoom: "Vecchia",
+  noRoomsMatch: "Nessuna camera corrisponde alla ricerca o ai filtri.",
   archivedCategoriesHidden:
     "Sono mostrate solo Single, Double e Triple. Le vecchie categorie sono archiviate e nascoste, non eliminate.",
   roomPhotos: "Foto della camera",

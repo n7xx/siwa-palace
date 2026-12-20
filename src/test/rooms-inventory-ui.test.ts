@@ -22,8 +22,14 @@ describe("rooms and inventory UI", () => {
     expect(inventory).toContain('bc("adm.inv.category")');
     expect(inventory).toContain('bc("adm.pay.status")');
     expect(inventory).toContain('{dc("deleteRoom")}');
-    expect(inventory).toContain("md:hidden");
-    expect(inventory).toContain("hidden overflow-x-auto md:block");
+    expect(inventory).toContain('dc("roomSearchPlaceholder")');
+    expect(inventory).toContain('dc("roomAllCategories")');
+    expect(inventory).toContain('dc("roomAllStatuses")');
+    expect(inventory).toContain('dc("roomSort")');
+    expect(inventory).toContain('dc("showLegacyRooms")');
+    expect(inventory).toContain("showLegacyRooms || !isLegacyRoom(room)");
+    expect(inventory).toContain("aspect-[16/10]");
+    expect(inventory).toContain("sm:grid-cols-2 2xl:grid-cols-3");
   });
 
   it("names blocking physical rooms and links to their section", () => {
