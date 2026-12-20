@@ -68,16 +68,22 @@ import {
   statusTone,
 } from "@/components/admin/DashboardUI";
 import {
+  BedDouble,
   BellRing,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  CircleX,
+  Clock3,
   Copy,
   Download,
+  ListChecks,
+  Moon,
   Plus,
   Search,
   Link2,
   TriangleAlert,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -124,6 +130,32 @@ const STATUSES: ReservationStatus[] = [
   "refund_pending",
   "refunded",
 ];
+
+const bookingMetaChipCls =
+  "mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/80 bg-secondary/70 px-2.5 py-1 text-[13px] font-extrabold leading-none text-foreground shadow-sm";
+const bookingMetaIconCls = "size-3.5 shrink-0 text-copper";
+
+function bookingStatusChip(status: ReservationStatus) {
+  if (status === "confirmed")
+    return {
+      Icon: CheckCircle2,
+      cls: "border-emerald-600/35 bg-emerald-500/15 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-200",
+    };
+  if (status === "pending" || status === "awaiting_payment" || status === "refund_pending")
+    return {
+      Icon: Clock3,
+      cls: "border-amber-600/40 bg-amber-500/15 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-200",
+    };
+  if (status === "cancelled" || status === "payment_failed")
+    return {
+      Icon: CircleX,
+      cls: "border-rose-600/35 bg-rose-500/12 text-rose-800 dark:border-rose-400/35 dark:bg-rose-400/15 dark:text-rose-200",
+    };
+  return {
+    Icon: Clock3,
+    cls: "border-border bg-secondary text-secondary-foreground",
+  };
+}
 
 function ReservationsPage() {
   const { canWrite } = useStaffRole();
@@ -638,6 +670,8 @@ function ReservationsPage() {
               const roomLabels =
                 r.roomLabels?.join(", ") ||
                 (r.roomId ? (data.rooms.find((x) => x.id === r.roomId)?.label ?? "") : "");
+              const statusChip = bookingStatusChip(r.status);
+              const StatusIcon = statusChip.Icon;
               return (
                 <article
                   key={r.id}
@@ -685,27 +719,38 @@ function ReservationsPage() {
                           {formatDate(r.checkOut, lang)}
                         </bdi>
                       </p>
-                      <p className="mt-0.5 text-sm font-extrabold text-foreground">
-                        {bookingCount(lang, r.nights, "bk.results.nights")}
+                      <p>
+                        <span data-booking-chip="nights" className={bookingMetaChipCls}>
+                          <Moon aria-hidden="true" className={bookingMetaIconCls} />
+                          {bookingCount(lang, r.nights, "bk.results.nights")}
+                        </span>
                       </p>
                     </section>
 
                     <section aria-label={bc("bk.review.room")} className="min-w-0">
-                      <p className="truncate text-sm font-extrabold leading-6 text-foreground">
-                        <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
+                      <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-extrabold leading-6 text-foreground">
+                        <BedDouble aria-hidden="true" className={bookingMetaIconCls} />
+                        <bdi className="truncate">{catName(r.categoryId)}</bdi>
+                        <span aria-hidden>×</span>
                         <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
                       </p>
-                      <p className="mt-0.5 text-sm font-extrabold text-foreground">
-                        {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
+                      <p>
+                        <span data-booking-chip="guests" className={bookingMetaChipCls}>
+                          <Users aria-hidden="true" className={bookingMetaIconCls} />
+                          {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
+                        </span>
                       </p>
                     </section>
 
                     <section aria-label={bc("adm.res.filterStatus")} className="min-w-0">
-                      <Badge tone={statusTone(r.status)} dot>
-                        <span className="text-[13px] font-extrabold">
-                          {bc(`bk.status.${r.status}`)}
-                        </span>
-                      </Badge>
+                      <span
+                        data-booking-chip="status"
+                        data-status={r.status}
+                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-extrabold leading-none shadow-sm ${statusChip.cls}`}
+                      >
+                        <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
+                        {bc(`bk.status.${r.status}`)}
+                      </span>
                       <label className="mt-2 block" onClick={(e) => e.stopPropagation()}>
                         <span className="sr-only">{bc("adm.res.transition")}</span>
                         <select
@@ -775,12 +820,16 @@ function ReservationsPage() {
                     className="group mt-3 border-t border-border pt-2"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-extrabold text-foreground underline decoration-primary/70 decoration-2 underline-offset-4 outline-none transition hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                    <summary
+                      data-booking-chip="details"
+                      className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-full border border-border/80 bg-secondary/70 px-3 py-1.5 text-sm font-extrabold leading-none text-foreground shadow-sm outline-none transition hover:border-primary/50 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+                    >
+                      <ListChecks aria-hidden="true" className="size-4 shrink-0 text-copper" />
+                      {bc("adm.res.detail")}
                       <ChevronDown
                         aria-hidden="true"
-                        className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                        className="size-4 shrink-0 text-foreground/70 transition-transform group-open:rotate-180"
                       />
-                      {bc("adm.res.detail")}
                       {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
                         <span className="ms-1 text-amber-800 dark:text-amber-200">•</span>
                       )}
