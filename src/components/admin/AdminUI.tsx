@@ -18,13 +18,13 @@ import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export const inputCls =
-  "w-full min-h-11 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+  "w-full min-h-12 rounded-2xl border border-input bg-card px-3.5 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground hover:border-copper/45 focus:border-copper focus:ring-4 focus:ring-copper/20 disabled:cursor-not-allowed disabled:opacity-60";
 export const btnPrimary =
-  "min-h-10 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground disabled:opacity-50";
+  "min-h-11 rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] transition hover:-translate-y-0.5 hover:text-primary-foreground hover:shadow-[0_20px_42px_-20px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
 export const btnOutline =
-  "min-h-10 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-secondary";
+  "min-h-11 rounded-full border border-border bg-card px-4 py-2 text-sm font-extrabold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-copper/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/20 disabled:translate-y-0 disabled:opacity-50";
 export const btnDanger =
-  "min-h-10 rounded-md border border-destructive/50 px-3 py-1.5 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground";
+  "min-h-11 rounded-full border border-destructive/45 bg-destructive/5 px-4 py-2 text-sm font-extrabold text-destructive shadow-sm transition hover:-translate-y-0.5 hover:bg-destructive hover:text-destructive-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-destructive/20 disabled:translate-y-0 disabled:opacity-50";
 
 export function Modal({
   title,
@@ -46,10 +46,10 @@ export function Modal({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl gap-0 overflow-hidden rounded-[1.75rem] border-copper/25 p-0 shadow-[0_34px_100px_-42px_rgba(0,0,0,0.9)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
-        <div className="z-10 shrink-0 border-b border-border bg-background px-4 py-4 pe-16 sm:px-6 sm:pe-16">
-          <DialogTitle className="break-words text-lg font-semibold leading-7 sm:text-xl">
+        <div className="z-10 shrink-0 border-b border-copper/20 bg-gradient-to-br from-copper/15 via-card to-background px-5 py-5 pe-16 shadow-sm sm:px-6 sm:pe-16">
+          <DialogTitle className="break-words text-xl font-extrabold leading-7 sm:text-2xl">
             {title}
           </DialogTitle>
           {subtitle && (
@@ -99,11 +99,13 @@ export function ConfirmDialog({
       <DialogContent
         role="alertdialog"
         aria-describedby={undefined}
-        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-sm gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md gap-0 overflow-hidden rounded-[1.75rem] border-copper/25 p-0 shadow-[0_34px_100px_-42px_rgba(0,0,0,0.9)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
       >
         <DialogTitle className="sr-only">{t("common.confirm")}</DialogTitle>
         <div className="admin-scroll min-h-0 overflow-y-auto overscroll-contain p-6 pe-16">
-          <p className="text-sm">{message}</p>
+          <p className="rounded-2xl border border-copper/20 bg-gradient-to-br from-copper/10 via-background/70 to-card px-4 py-3.5 text-sm font-semibold leading-6 shadow-inner">
+            {message}
+          </p>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <Button
               variant="ghost"
@@ -118,7 +120,7 @@ export function ConfirmDialog({
               variant="ghost"
               onClick={onConfirm}
               disabled={busy}
-              className="rounded-sm bg-destructive px-4 py-1.5 text-sm text-destructive-foreground disabled:opacity-50"
+              className="min-h-11 rounded-full bg-destructive px-5 py-2.5 text-sm font-extrabold text-destructive-foreground shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] transition hover:-translate-y-0.5 hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-destructive/25 disabled:translate-y-0 disabled:opacity-50"
             >
               {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
               {confirmLabel ?? t("common.confirm")}
@@ -153,15 +155,19 @@ export function AdminDataGate({
       <div
         role="status"
         aria-busy="true"
-        className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground"
+        className="grid min-h-[40vh] place-items-center px-5 text-sm text-muted-foreground"
       >
-        <LoaderCircle aria-hidden className="size-6 animate-spin" />
+        <span className="grid size-16 place-items-center rounded-[1.25rem] border border-copper/25 bg-gradient-to-br from-copper/15 via-card to-background text-copper shadow-[0_22px_55px_-30px_rgba(0,0,0,0.85)]">
+          <LoaderCircle aria-hidden className="size-7 animate-spin" />
+        </span>
       </div>
     );
   return (
     <div role="alert" className="grid min-h-[40vh] place-items-center px-5 text-center">
-      <div>
-        <p className="text-sm text-destructive">{loadErrorMessage(lang, error)}</p>
+      <div className="w-full max-w-lg rounded-[1.75rem] border border-destructive/30 bg-gradient-to-br from-destructive/10 via-card to-background px-6 py-8 shadow-[0_28px_80px_-42px_rgba(0,0,0,0.85)]">
+        <p className="text-sm font-bold leading-6 text-destructive">
+          {loadErrorMessage(lang, error)}
+        </p>
         {onRetry && (
           <Button
             variant="ghost"
@@ -333,12 +339,12 @@ export function LocalizedField({
   );
   const visibleLangs = showAllLangs ? LANGUAGES : primaryLangs;
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+    <section className="min-w-0 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-inner sm:p-5">
       <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
         <label htmlFor={fieldId} className="text-sm font-semibold">
           {label}
         </label>
-        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+        <span className="rounded-full border border-copper/25 bg-copper/10 px-3 py-1 text-[11px] font-extrabold text-copper shadow-sm">
           {languageName(edit)}
         </span>
       </div>
@@ -359,7 +365,7 @@ export function LocalizedField({
                 : languageName(l.code)
             }
             onClick={() => setEdit(l.code)}
-            className={`h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ${edit === l.code ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : missing.includes(l.code) && (showAllLangs || error) ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "bg-secondary hover:bg-secondary/80"}`}
+            className={`h-auto min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-extrabold shadow-sm transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper ${edit === l.code ? "border-primary bg-gradient-to-br from-primary to-copper text-primary-foreground hover:text-primary-foreground" : missing.includes(l.code) && (showAllLangs || error) ? "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15" : "border-border bg-card hover:border-copper/50 hover:bg-copper/10"}`}
             title={missing.includes(l.code) ? d("translationMissingHint") : languageName(l.code)}
           >
             {languageName(l.code)}
@@ -375,7 +381,7 @@ export function LocalizedField({
           type="button"
           aria-expanded={showAllLangs}
           onClick={() => setShowAllLangs((v) => !v)}
-          className="h-auto min-h-8 shrink-0 whitespace-nowrap rounded-full bg-secondary px-3 py-1 text-xs hover:bg-secondary/80"
+          className="h-auto min-h-9 shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/50 hover:bg-copper/10 focus-visible:ring-2 focus-visible:ring-copper"
         >
           {showAllLangs ? d("hideExtraLanguages") : d("showAllLanguages")}
         </Button>
@@ -446,7 +452,7 @@ export function LocalizedField({
         </Button>
       </div>
       {(status !== null || ((showAllLangs || error) && missing.length > 0)) && (
-        <div className="mt-3 space-y-1 rounded-lg bg-background/70 px-3 py-2">
+        <div className="mt-3 space-y-1 rounded-2xl border border-border/80 bg-background/70 px-3.5 py-2.5 shadow-inner">
           {status && (
             <p
               role={status.kind === "error" ? "alert" : "status"}
@@ -480,7 +486,7 @@ export function Toast({
   if (!message) return null;
   return (
     <div
-      className="fixed bottom-4 end-4 z-[70] flex items-center gap-3 rounded-sm bg-ink px-4 py-2.5 text-sm text-background shadow-lg"
+      className="fixed bottom-4 end-4 z-[70] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-[1.25rem] border border-copper/40 bg-ink px-4 py-3 text-sm font-bold text-background shadow-[0_28px_80px_-32px_rgba(0,0,0,0.9)]"
       role="status"
     >
       <span>{message}</span>
@@ -489,7 +495,7 @@ export function Toast({
           variant="ghost"
           type="button"
           onClick={onAction}
-          className="h-auto min-h-8 shrink-0 rounded-sm px-2 py-1 text-sm font-semibold text-background underline underline-offset-2 hover:bg-background/15 hover:text-background"
+          className="h-auto min-h-9 shrink-0 rounded-full border border-background/25 px-3 py-1.5 text-sm font-extrabold text-background shadow-sm transition hover:-translate-y-0.5 hover:bg-background/15 hover:text-background focus-visible:ring-2 focus-visible:ring-copper"
         >
           {actionLabel}
         </Button>

@@ -20,20 +20,36 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="grid gap-4 sm:flex sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow && (
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="truncate">{title}</h1>
-        {description && (
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>
+    <header
+      data-premium-page-header="true"
+      className="relative rounded-[1.75rem] border border-copper/25 bg-gradient-to-br from-copper/15 via-card to-background/80 px-5 py-5 shadow-[0_24px_70px_-42px_rgba(0,0,0,0.85)] sm:px-6 sm:py-6"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+      >
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-copper via-amber-400 to-primary" />
+        <div className="absolute -end-16 -top-20 size-48 rounded-full bg-copper/15 blur-3xl" />
+      </div>
+      <div className="relative grid gap-4 sm:flex sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          {eyebrow && (
+            <p className="mb-2.5 inline-flex max-w-full items-center rounded-full border border-copper/30 bg-card/85 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-copper shadow-sm">
+              <span className="truncate">{eyebrow}</span>
+            </p>
+          )}
+          <h1 className="break-words">{title}</h1>
+          {description && (
+            <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && (
+          <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
-    </div>
+    </header>
   );
 }
 
@@ -63,20 +79,26 @@ export function StatCard({
   progress?: number;
 }) {
   return (
-    <div className="admin-card group relative overflow-hidden p-4 sm:p-5">
+    <div className="admin-card group relative overflow-hidden p-4 transition duration-300 hover:-translate-y-0.5 hover:border-copper/45 hover:shadow-[0_28px_70px_-38px_rgba(0,0,0,0.8)] sm:p-5">
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-copper via-amber-400 to-primary opacity-80"
+      />
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tones[tone]}`}>
-          <I size={17} />
+        <p className="min-w-0 text-[13px] font-bold leading-5 text-muted-foreground">{label}</p>
+        <span
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl border border-current/15 shadow-inner transition group-hover:scale-105 ${tones[tone]}`}
+        >
+          <I size={20} />
         </span>
       </div>
-      <p className="mt-2 min-w-0 text-[1.75rem] font-semibold leading-tight tracking-tight tabular-nums">
+      <p className="mt-3 min-w-0 text-[1.85rem] font-extrabold leading-tight tracking-tight tabular-nums">
         <bdi className="block truncate">{value}</bdi>
       </p>
       {progress !== undefined && (
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted shadow-inner" aria-hidden>
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-copper to-primary transition-[width] duration-500"
             style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
           />
         </div>
@@ -105,10 +127,14 @@ export function Panel({
   return (
     <div className={`admin-card min-w-0 max-w-full ${className}`}>
       {(title || action) && (
-        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <h2 className="flex min-w-0 items-center gap-2 truncate text-[15px] font-semibold">
-            {I && <I size={16} className="shrink-0 text-muted-foreground" />}
-            {title}
+        <div className="flex min-h-16 items-center justify-between gap-3 border-b border-copper/20 bg-gradient-to-r from-copper/10 via-card to-card px-5 py-3.5">
+          <h2 className="flex min-w-0 items-center gap-2.5 truncate text-[15px] font-extrabold">
+            {I && (
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-copper/25 bg-gradient-to-br from-copper/20 via-secondary to-background text-copper shadow-inner">
+                <I size={17} />
+              </span>
+            )}
+            <span className="truncate">{title}</span>
           </h2>
           {action}
         </div>
@@ -130,12 +156,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="grid place-items-center px-6 py-14 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-secondary text-muted-foreground">
-        <I size={22} />
+    <div className="m-3 grid place-items-center rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-6 py-12 text-center shadow-inner sm:m-4">
+      <span className="grid size-16 place-items-center rounded-[1.25rem] border border-copper/25 bg-gradient-to-br from-copper/20 via-card to-background text-copper shadow-[0_18px_42px_-24px_rgba(0,0,0,0.8)]">
+        <I size={26} />
       </span>
-      <p className="mt-4 text-sm font-medium">{title}</p>
-      {hint && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p>}
+      <p className="mt-4 text-base font-extrabold">{title}</p>
+      {hint && <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">{hint}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -154,7 +180,7 @@ export function Badge({
     tone === "success" ? { backgroundColor: "#dcfce7", color: "#14532d" } : undefined;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-current/20 px-3 py-1 text-xs font-extrabold shadow-sm ${tones[tone]}`}
       style={style}
     >
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
@@ -181,7 +207,7 @@ export function Initials({ name }: { name: string }) {
       .join("") || "?";
   return (
     <span
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+      className="grid size-11 shrink-0 place-items-center rounded-2xl border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-xs font-extrabold text-copper shadow-inner"
       aria-hidden
     >
       {letters}
@@ -203,7 +229,7 @@ export function LiveIndicator() {
       disabled={live === "live"}
       title={hint}
       aria-label={`${label}. ${hint}`}
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-default ${live === "offline" ? "border-copper/50 text-foreground hover:bg-secondary" : "border-border text-muted-foreground"}`}
+      className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-extrabold shadow-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper disabled:cursor-default disabled:hover:translate-y-0 ${live === "offline" ? "border-copper/60 bg-copper/10 text-foreground hover:bg-copper/15" : "border-border bg-card text-foreground"}`}
     >
       <span className="relative flex size-2">
         {live === "live" && (

@@ -583,7 +583,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             <Panel
               title={dc("roomClosures")}
               icon={CalendarOff}
-              bodyClassName="p-2"
+              bodyClassName="p-3 sm:p-4"
               action={
                 canWrite ? (
                   <Button size="sm" onClick={openNewBlock}>
@@ -593,17 +593,17 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 ) : undefined
               }
             >
-              <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">
+              <p className="rounded-2xl border border-copper/20 bg-gradient-to-br from-copper/10 via-background/70 to-card px-4 py-3 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
                 {dc("roomClosuresHint")}
               </p>
               {sortedBlocks.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                <p className="mt-3 rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-5 py-10 text-center text-sm font-bold text-muted-foreground shadow-inner">
                   {dc("noBlocks")}
                 </p>
               ) : (
                 <>
                   {canWrite && (
-                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-inner">
                       <SelectAllToggle
                         checked={
                           sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length
@@ -635,7 +635,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       </Button>
                     </div>
                   )}
-                  <ul>
+                  <ul className="mt-3 space-y-3">
                     {sortedBlocks.map((b) => {
                       const r = data.rooms.find((x) => x.id === b.roomId);
                       const phase =
@@ -643,7 +643,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li
                           key={b.id}
-                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+                          className="flex flex-wrap items-center gap-3 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 px-4 py-3.5 text-sm shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-copper/45 hover:shadow-[0_18px_45px_-30px_rgba(0,0,0,0.75)]"
                         >
                           {canWrite && (
                             <input
@@ -661,7 +661,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               }
                             />
                           )}
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper shadow-inner">
                             <CalendarOff size={16} />
                           </span>
                           <div className="min-w-0 flex-1">
@@ -1231,7 +1231,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             </ul>
             <a
               href="#physical-rooms"
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              className="inline-flex min-h-11 items-center rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25"
               onClick={() => setBlockedDeleteCategory(null)}
             >
               {dc("goToPhysicalRooms")}
@@ -1330,7 +1330,7 @@ function CategoryModal({
   return (
     <Modal title={bc("adm.inv.addCategory")} onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-xl border border-border bg-card/40 px-3 py-2">
+        <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card to-background/60 px-4 py-3 shadow-inner">
           <p className="font-semibold">{importedText(c.name, lang) || c.name.en}</p>
           <p className="text-xs text-muted-foreground">
             {dc("fixedCategoriesHint")} · ≤ {c.maxOccupancy}
@@ -1358,7 +1358,7 @@ function CategoryModal({
           />
           <FieldError id="category-beds-error" message={errors["beds"]} />
         </label>
-        <div className="rounded-xl border border-border bg-card/40 p-3">
+        <div className="rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-inner">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="text-sm">
               {dc("discountPercent")}
@@ -1418,7 +1418,7 @@ function CategoryModal({
           />
           <FieldError id="category-amenities-error" message={errors["amenities"]} />
         </label>
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
+        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 text-sm font-bold shadow-sm transition hover:border-copper/50 hover:bg-copper/10 has-[:checked]:border-copper/60 has-[:checked]:bg-copper/15 sm:px-4">
           <input
             type="checkbox"
             className="mt-0.5 size-4 shrink-0 accent-primary"
@@ -1627,12 +1627,12 @@ function RoomModal({
           <FieldError id="inventory-room-category-error" message={errors["categoryId"]} />
         </label>
 
-        <fieldset className="space-y-3 rounded-xl border border-border bg-card/40 p-3">
+        <fieldset className="space-y-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-inner">
           <legend className="px-1 text-sm font-medium">{dc("physicalRoomDetails")}</legend>
           <div className="space-y-2">
             <p className="text-sm font-medium">{dc("roomPhotos")}</p>
             <label
-              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${draggingFiles ? "border-primary bg-primary/10" : "border-border bg-background/40 hover:border-primary/60"}`}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[1.5rem] border-2 border-dashed px-4 py-8 text-center shadow-inner transition duration-200 hover:-translate-y-0.5 ${draggingFiles ? "border-copper bg-copper/15" : "border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card hover:border-copper/60"}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDraggingFiles(true);
@@ -1679,14 +1679,14 @@ function RoomModal({
                       if (dragPhotoIndex !== null) movePhoto(dragPhotoIndex, index);
                       setDragPhotoIndex(null);
                     }}
-                    className={`space-y-2 rounded-xl border border-border bg-background/50 p-2 ${dragPhotoIndex === index ? "opacity-60" : ""}`}
+                    className={`space-y-2 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-2.5 shadow-sm transition hover:border-copper/45 ${dragPhotoIndex === index ? "opacity-60" : ""}`}
                   >
                     <div className="relative">
                       <GalleryMediaPreview
                         url={photo}
                         type="image"
                         alt={r.photoAlts?.[index] || r.label}
-                        className="aspect-[4/3] w-full rounded-md object-cover"
+                        className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
                         placeholderClassName="aspect-[4/3] w-full"
                       />
                       <span className="absolute start-1 top-1 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-bold text-ink-foreground">
@@ -1781,12 +1781,12 @@ function RoomModal({
                 {pendingPhotos.map((photo) => (
                   <li
                     key={photo.id}
-                    className="space-y-2 rounded-xl border border-border bg-background/50 p-2"
+                    className="space-y-2 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-2.5 shadow-sm transition hover:border-copper/45"
                   >
                     <img
                       src={photo.preview}
                       alt={photo.name}
-                      className="aspect-[4/3] w-full rounded-md object-cover"
+                      className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
                     />
                     <p className="truncate text-xs" title={photo.name}>
                       {photo.name}
@@ -1835,7 +1835,7 @@ function RoomModal({
                 ))}
               </ul>
             )}
-            <details className="rounded-xl border border-border bg-background/30 p-3">
+            <details className="rounded-[1.25rem] border border-border/80 bg-background/50 p-4 shadow-inner">
               <summary className="cursor-pointer text-sm font-medium">
                 {dc("roomPhotoUrls")}
               </summary>
@@ -1954,7 +1954,7 @@ function RoomModal({
             <span className="mt-1 block text-xs text-muted-foreground">{o("notSellable")}</span>
           )}
         </label>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium">
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 text-sm font-bold shadow-sm transition hover:border-copper/50 hover:bg-copper/10 has-[:checked]:border-copper/60 has-[:checked]:bg-copper/15">
           <input
             type="checkbox"
             className="size-4 accent-primary"
@@ -2140,7 +2140,7 @@ function BlockModal({
   ) => (
     <label
       key={id}
-      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
+      className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 text-sm font-bold shadow-sm transition hover:border-copper/50 hover:bg-copper/10 has-[:checked]:border-copper/60 has-[:checked]:bg-copper/15"
     >
       <input
         type="checkbox"
@@ -2329,7 +2329,7 @@ function BlockModal({
         {isNew && conflictRows.length > 0 && (
           <div
             role="alert"
-            className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+            className="space-y-2 rounded-[1.25rem] border border-destructive/50 bg-gradient-to-br from-destructive/10 via-card to-background p-4 text-sm font-semibold shadow-sm"
           >
             <p className="font-medium">{dc("closureBookingConflict")}</p>
             <p className="text-muted-foreground">{dc("closureConflictHint")}</p>

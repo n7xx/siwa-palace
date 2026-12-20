@@ -27,6 +27,7 @@ import {
 } from "@/lib/api/contracts";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { PageHeader } from "@/components/admin/DashboardUI";
 import { inExportRange } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/_authenticated/admin/emails")({
@@ -187,42 +188,50 @@ function EmailsPage() {
   };
 
   return (
-    <div className="max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{o("emails")}</h1>
-        <AdminExportButtons
-          section="emails"
-          title={o("emails")}
-          filename="siwa-palace-emails"
-          sheets={(range) => [
-            {
-              name: o("emails"),
-              columns:
-                lang === "ar"
-                  ? ["التاريخ", "النوع", "إلى", "الحالة", "المحاولات", "أرسل في", "آخر خطأ"]
-                  : ["Created", "Kind", "To", "Status", "Attempts", "Sent", "Last error"],
-              rows: (log.data ?? [])
-                .filter((row) => inExportRange(row.created_at, range))
-                .map((row) => [
-                  row.created_at,
-                  kindLabel(row.kind),
-                  row.to_email,
-                  row.status,
-                  row.attempts,
-                  row.sent_at ?? "",
-                  row.last_error ?? "",
-                ]),
-            },
-            {
-              name: o("emailSettings"),
-              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
-              rows: form ? Object.entries(form).map(([key, value]) => [key, String(value)]) : [],
-            },
-          ]}
-        />
-      </div>
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      <PageHeader
+        title={o("emails")}
+        actions={
+          <AdminExportButtons
+            section="emails"
+            title={o("emails")}
+            filename="siwa-palace-emails"
+            sheets={(range) => [
+              {
+                name: o("emails"),
+                columns:
+                  lang === "ar"
+                    ? ["التاريخ", "النوع", "إلى", "الحالة", "المحاولات", "أرسل في", "آخر خطأ"]
+                    : ["Created", "Kind", "To", "Status", "Attempts", "Sent", "Last error"],
+                rows: (log.data ?? [])
+                  .filter((row) => inExportRange(row.created_at, range))
+                  .map((row) => [
+                    row.created_at,
+                    kindLabel(row.kind),
+                    row.to_email,
+                    row.status,
+                    row.attempts,
+                    row.sent_at ?? "",
+                    row.last_error ?? "",
+                  ]),
+              },
+              {
+                name: o("emailSettings"),
+                columns: [
+                  lang === "ar" ? "الإعداد" : "Setting",
+                  lang === "ar" ? "القيمة" : "Value",
+                ],
+                rows: form ? Object.entries(form).map(([key, value]) => [key, String(value)]) : [],
+              },
+            ]}
+          />
+        }
+      />
       {status.data && !status.data.email && (
-        <p role="status" className="mt-4 rounded-md border border-border bg-muted/40 p-4 text-sm">
+        <p
+          role="status"
+          className="rounded-[1.5rem] border border-amber-500/40 bg-gradient-to-br from-amber-500/15 via-card to-background px-5 py-4 text-sm font-bold leading-6 shadow-sm"
+        >
           {o("providerMissing")}
         </p>
       )}
@@ -232,24 +241,26 @@ function EmailsPage() {
         <AdminDataGate state="error" onRetry={() => settingsQ.refetch()} error={settingsQ.error} />
       )}
       {form && (
-        <form
-          onSubmit={(e) => void save(e)}
-          className="mt-6 rounded-md border border-border bg-card p-5"
-        >
-          <h2 className="text-base font-semibold">{o("emailSettings")}</h2>
-          <label className="mt-4 flex items-center gap-2 text-sm">
+        <form onSubmit={(e) => void save(e)} className="admin-card p-5 sm:p-6">
+          <h2 className="text-xl font-extrabold">{o("emailSettings")}</h2>
+          <label className="mt-5 flex min-h-14 cursor-pointer items-center gap-3 rounded-[1.25rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-background/70 to-card px-4 py-3 text-sm font-extrabold shadow-sm transition hover:border-copper/50">
             <input
               type="checkbox"
+              className="size-5 shrink-0 accent-copper"
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
             />
             {o("emailsEnabled")}
           </label>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {TOGGLES.map((k) => (
-              <label key={k} className="flex items-center gap-2 text-sm">
+              <label
+                key={k}
+                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 text-sm font-bold shadow-sm transition hover:border-copper/50 hover:bg-copper/10 has-[:checked]:border-copper/60 has-[:checked]:bg-copper/15"
+              >
                 <input
                   type="checkbox"
+                  className="size-5 shrink-0 accent-copper"
                   disabled={!form.enabled}
                   checked={form[k]}
                   onChange={(e) => setForm({ ...form, [k]: e.target.checked })}
@@ -307,7 +318,7 @@ function EmailsPage() {
       )}
 
       <form
-        className="mt-6 rounded-md border border-border bg-card p-5"
+        className="admin-card p-5 sm:p-6"
         onSubmit={async (e) => {
           e.preventDefault();
           if (busyRef.current) return;
@@ -340,7 +351,7 @@ function EmailsPage() {
           }
         }}
       >
-        <h2 className="text-base font-semibold">{o("emailPreviewTitle")}</h2>
+        <h2 className="text-xl font-extrabold">{o("emailPreviewTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{o("emailPreviewHint")}</p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-64 flex-1 text-sm">
@@ -369,8 +380,8 @@ function EmailsPage() {
         </div>
       </form>
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{o("emailLog")}</h2>
+      <div className="admin-card flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+        <h2 className="text-xl font-extrabold">{o("emailLog")}</h2>
         <Button
           variant="ghost"
           className={btnOutline}
@@ -397,14 +408,14 @@ function EmailsPage() {
         <AdminDataGate state="error" onRetry={() => log.refetch()} error={log.error} />
       )}
       {log.isSuccess && log.data.length === 0 && (
-        <p className="mt-3 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-[1.75rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-card to-background px-6 py-12 text-center text-sm font-bold text-muted-foreground shadow-inner">
           {o("noEmails")}
         </p>
       )}
       {!!log.data?.length && (
-        <div className="mt-3 overflow-x-auto rounded-md border border-border">
+        <div className="admin-card admin-scroll overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-secondary">
+            <thead>
               <tr>
                 <th className="px-3 py-2 text-start">{o("emails")}</th>
                 <th className="px-3 py-2 text-start">{o("guestEmail")}</th>

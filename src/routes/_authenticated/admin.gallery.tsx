@@ -36,6 +36,7 @@ import {
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast, type SaveResult } from "@/lib/save-errors";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { PageHeader } from "@/components/admin/DashboardUI";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery")({
   head: () => ({
@@ -323,58 +324,60 @@ function AdminGallery() {
   );
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{t("admin.gallery")}</h1>
-        <div className="flex flex-wrap gap-2">
-          <AdminExportButtons
-            section="gallery"
-            title={t("admin.gallery")}
-            filename="siwa-palace-gallery"
-            dateRange={false}
-            sheets={() => [
-              {
-                name: dc("galleryCategories"),
-                columns:
-                  lang === "ar"
-                    ? ["الفئة", "الرابط", "نشطة", "الترتيب", "عدد العناصر"]
-                    : ["Category", "Slug", "Active", "Order", "Items"],
-                rows: categories.map((c) => [
-                  categoryName(c),
-                  c.slug,
-                  c.active,
-                  c.order,
-                  itemsIn(c.id).length,
-                ]),
-              },
-              {
-                name: t("admin.gallery"),
-                columns:
-                  lang === "ar"
-                    ? ["النوع", "الفئة", "الوصف", "النص البديل", "ظاهر", "الترتيب", "الرابط"]
-                    : ["Type", "Category", "Caption", "Alt", "Visible", "Order", "URL"],
-                rows: items.map((item) => [
-                  item.type,
-                  categoryOf(item) ? categoryName(categoryOf(item)!) : "",
-                  pickAdminName(item.caption, lang),
-                  item.alt,
-                  item.visible,
-                  item.order,
-                  item.url,
-                ]),
-              },
-            ]}
-          />
-          <Button variant="ghost" className={btnPrimary} onClick={() => openNewItem()}>
-            + {t("admin.newGalleryItem")}
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl space-y-6">
+      <PageHeader
+        title={t("admin.gallery")}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <AdminExportButtons
+              section="gallery"
+              title={t("admin.gallery")}
+              filename="siwa-palace-gallery"
+              dateRange={false}
+              sheets={() => [
+                {
+                  name: dc("galleryCategories"),
+                  columns:
+                    lang === "ar"
+                      ? ["الفئة", "الرابط", "نشطة", "الترتيب", "عدد العناصر"]
+                      : ["Category", "Slug", "Active", "Order", "Items"],
+                  rows: categories.map((c) => [
+                    categoryName(c),
+                    c.slug,
+                    c.active,
+                    c.order,
+                    itemsIn(c.id).length,
+                  ]),
+                },
+                {
+                  name: t("admin.gallery"),
+                  columns:
+                    lang === "ar"
+                      ? ["النوع", "الفئة", "الوصف", "النص البديل", "ظاهر", "الترتيب", "الرابط"]
+                      : ["Type", "Category", "Caption", "Alt", "Visible", "Order", "URL"],
+                  rows: items.map((item) => [
+                    item.type,
+                    categoryOf(item) ? categoryName(categoryOf(item)!) : "",
+                    pickAdminName(item.caption, lang),
+                    item.alt,
+                    item.visible,
+                    item.order,
+                    item.url,
+                  ]),
+                },
+              ]}
+            />
+            <Button variant="ghost" className={btnPrimary} onClick={() => openNewItem()}>
+              + {t("admin.newGalleryItem")}
+            </Button>
+          </div>
+        }
+      />
 
-      <section aria-labelledby="gallery-categories-heading" className="mt-8">
+      <section aria-labelledby="gallery-categories-heading" className="admin-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-2xl">
-            <h2 id="gallery-categories-heading" className="font-display text-2xl font-semibold">
+            <h2 id="gallery-categories-heading" className="text-2xl font-extrabold tracking-tight">
               {dc("galleryCategories")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">{dc("galleryCategoriesHint")}</p>
@@ -384,21 +387,24 @@ function AdminGallery() {
           </Button>
         </div>
         {categories.length === 0 ? (
-          <p className="mt-4 border-y border-border py-6 text-sm text-muted-foreground">
+          <p className="mt-5 rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-5 py-10 text-center text-sm font-bold text-muted-foreground shadow-inner">
             {dc("galleryNoCategories")}
           </p>
         ) : (
-          <ol className="mt-4 divide-y divide-border border-y border-border">
+          <ol className="mt-5 grid gap-3 lg:grid-cols-2">
             {categories.map((category, index) => (
-              <li key={category.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                <span className="w-8 shrink-0 text-sm tabular-nums text-muted-foreground">
+              <li
+                key={category.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-copper/45 hover:shadow-[0_22px_55px_-34px_rgba(0,0,0,0.75)]"
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-copper/25 bg-gradient-to-br from-copper/20 via-secondary to-background text-sm font-extrabold tabular-nums text-copper shadow-inner">
                   #{index + 1}
                 </span>
                 <div
                   className="min-w-48 flex-1"
                   title={`${dc("galleryCategorySlug")}: ${category.slug}`}
                 >
-                  <p className="text-sm font-medium">{categoryName(category)}</p>
+                  <p className="text-base font-extrabold">{categoryName(category)}</p>
                   <p className="text-xs text-muted-foreground">
                     {itemCountLabel(itemsIn(category.id).length)} ·{" "}
                     {category.active ? dc("galleryCategoryActive") : dc("galleryCategoryInactive")}
@@ -479,14 +485,17 @@ function AdminGallery() {
         )}
       </section>
 
-      <section aria-labelledby="gallery-items-heading" className="mt-10">
-        <h2 id="gallery-items-heading" className="font-display text-2xl font-semibold">
+      <section aria-labelledby="gallery-items-heading" className="admin-card p-5 sm:p-6">
+        <h2 id="gallery-items-heading" className="text-2xl font-extrabold tracking-tight">
           {dc("galleryItems")}
         </h2>
         {groups.map((group) => (
-          <div key={group.category?.id ?? "uncategorized"} className="mt-8">
+          <div
+            key={group.category?.id ?? "uncategorized"}
+            className="mt-6 rounded-[1.5rem] border border-border/80 bg-background/45 p-4 shadow-inner sm:p-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold">
+              <h3 className="text-lg font-extrabold">
                 {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
                 <span className="text-sm font-normal text-muted-foreground">
                   · {itemCountLabel(group.items.length)}
@@ -511,7 +520,7 @@ function AdminGallery() {
               </p>
             )}
             {group.items.length === 0 ? (
-              <p className="mt-3 border-y border-border py-5 text-sm text-muted-foreground">
+              <p className="mt-4 rounded-2xl border border-dashed border-copper/30 bg-card/70 px-4 py-8 text-center text-sm font-bold text-muted-foreground">
                 {itemCountLabel(0)}
               </p>
             ) : (
@@ -519,9 +528,9 @@ function AdminGallery() {
                 {group.items.map((g, index) => (
                   <div
                     key={g.id}
-                    className="overflow-hidden rounded-md border border-border bg-card"
+                    className="group overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-[0_20px_55px_-34px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-1 hover:border-copper/50 hover:shadow-[0_30px_75px_-36px_rgba(0,0,0,0.85)]"
                   >
-                    <div className="aspect-video">
+                    <div className="aspect-video overflow-hidden bg-gradient-to-br from-copper/20 via-secondary to-background [&_img]:transition [&_img]:duration-500 group-hover:[&_img]:scale-105">
                       {g.url && !g.isPlaceholder ? (
                         <GalleryMediaPreview
                           url={g.url}
@@ -533,8 +542,10 @@ function AdminGallery() {
                         <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
                       )}
                     </div>
-                    <div className="p-3">
-                      <p className="text-sm font-medium">{importedText(g.caption, lang) || "—"}</p>
+                    <div className="p-4">
+                      <p className="truncate text-base font-extrabold">
+                        {importedText(g.caption, lang) || "—"}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {group.category ? categoryName(group.category) : dc("galleryUncategorized")}{" "}
                         · #{index + 1} · {g.visible ? t("admin.visible") : "—"}
@@ -791,8 +802,8 @@ function AdminGallery() {
                 url={editing.url}
                 type={editing.type}
                 alt=""
-                className="max-h-40 rounded-md object-cover"
-                placeholderClassName="h-40 max-w-64 rounded-md"
+                className="max-h-40 rounded-2xl object-cover shadow-md"
+                placeholderClassName="h-40 max-w-64 rounded-2xl"
               />
             )}
             {editing.isPlaceholder && (

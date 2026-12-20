@@ -140,9 +140,9 @@ function DepositsPage() {
         />
       </div>
 
-      <section className="admin-card">
-        <div className="border-b border-border p-3 sm:p-4">
-          <label className="relative block max-w-xl">
+      <section className="admin-card overflow-hidden">
+        <div className="flex justify-center border-b border-copper/20 bg-gradient-to-br from-copper/10 via-card to-background/70 p-4 sm:p-5">
+          <label className="relative block w-full max-w-xl">
             <span className="sr-only">{bc("adm.dep.search")}</span>
             <Search
               aria-hidden
@@ -156,7 +156,7 @@ function DepositsPage() {
               placeholder={bc("adm.dep.search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className={inputCls + " ps-9 text-start"}
+              className={inputCls + " rounded-full ps-11 text-start"}
             />
           </label>
         </div>
@@ -167,7 +167,7 @@ function DepositsPage() {
             hint={query.trim() ? undefined : bc("adm.dep.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="space-y-3 p-3 sm:p-4">
             {rows.map(({ reservation, finance }) => (
               <DepositBalanceRow
                 key={reservation.id}
@@ -247,7 +247,7 @@ function DepositBalanceRow({
   };
 
   return (
-    <li className="grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(440px,540px)] xl:items-start">
+    <li className="grid gap-5 rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-card via-card to-background/70 p-4 shadow-[0_20px_55px_-36px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-0.5 hover:border-copper/50 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(440px,540px)] xl:items-start">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
           <Initials name={reservation.guest.name} />
@@ -292,7 +292,7 @@ function DepositBalanceRow({
           </span>
         </div>
         <dl className="mt-4 grid grid-cols-1 gap-2 text-sm min-[420px]:grid-cols-3">
-          <div className="rounded-xl bg-muted/35 px-3 py-2.5">
+          <div className="rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-background/80 to-secondary/45 px-3.5 py-3 shadow-inner">
             <dt className="text-[11px] font-semibold text-muted-foreground">
               {bc("adm.res.total")}
             </dt>
@@ -300,7 +300,7 @@ function DepositBalanceRow({
               <bdi className="tabular-nums">{formatMinor(reservation.price.totalMinor, lang)}</bdi>
             </dd>
           </div>
-          <div className="rounded-xl bg-muted/35 px-3 py-2.5">
+          <div className="rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-background/80 to-secondary/45 px-3.5 py-3 shadow-inner">
             <dt className="text-[11px] font-semibold text-muted-foreground">
               {bc("adm.dep.collected")}
             </dt>
@@ -308,7 +308,7 @@ function DepositBalanceRow({
               <bdi className="tabular-nums">{formatMinor(paidMinor, lang)}</bdi>
             </dd>
           </div>
-          <div className="rounded-xl border border-copper/30 bg-copper/10 px-3 py-2.5">
+          <div className="rounded-[1.25rem] border border-copper/35 bg-gradient-to-br from-copper/20 via-card to-background px-3.5 py-3 shadow-sm">
             <dt className="text-[11px] font-semibold text-copper">{bc("adm.dep.remaining")}</dt>
             <dd className="mt-1 font-semibold tabular-nums text-copper">
               <bdi className="tabular-nums">{formatMinor(remainingMinor, lang)}</bdi>
@@ -320,7 +320,7 @@ function DepositBalanceRow({
         <form
           noValidate
           onSubmit={(event) => void collect(event)}
-          className="grid gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-sm sm:grid-cols-2"
+          className="grid gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-background/70 to-card p-4 shadow-inner sm:grid-cols-2 sm:p-5"
         >
           <label className="text-xs font-semibold text-muted-foreground">
             {dc("amount")} (USD)
@@ -372,7 +372,7 @@ function DepositBalanceRow({
           <Button
             type="submit"
             disabled={busy}
-            className="min-h-11 w-full text-sm font-semibold sm:col-span-2"
+            className="min-h-12 w-full rounded-full bg-gradient-to-br from-primary to-copper text-sm font-extrabold shadow-[0_16px_38px_-20px_rgba(0,0,0,0.8)] transition hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-copper/25 sm:col-span-2"
           >
             <Wallet />
             {bc(busy ? "adm.dep.collecting" : "adm.dep.collect")}

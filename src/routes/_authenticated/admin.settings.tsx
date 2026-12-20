@@ -14,12 +14,14 @@ import {
   Toast,
   useToast,
   inputCls,
+  btnOutline,
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
 import { TriangleAlert } from "lucide-react";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { PageHeader } from "@/components/admin/DashboardUI";
 import { canonicalRoomCategories } from "@/lib/room-categories";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
@@ -149,42 +151,50 @@ function AdminSettings() {
 
   return (
     <form
-      className="mx-auto w-full max-w-5xl space-y-4"
+      className="mx-auto w-full max-w-6xl space-y-5"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
-        <AdminExportButtons
-          section="settings"
-          title={t("admin.settings")}
-          filename="siwa-palace-settings"
-          dateRange={false}
-          sheets={() => [
-            {
-              name: t("admin.settings"),
-              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
-              rows: Object.entries(data.settings).map(([key, value]) => [
-                key,
-                typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
-              ]),
-            },
-            {
-              name: lang === "ar" ? "سياسات الحجز" : "Booking policies",
-              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
-              rows: Object.entries(bookingData.settings).map(([key, value]) => [
-                key,
-                String(value ?? ""),
-              ]),
-            },
-          ]}
-        />
-      </div>
+      <PageHeader
+        title={t("admin.settings")}
+        actions={
+          <AdminExportButtons
+            section="settings"
+            title={t("admin.settings")}
+            filename="siwa-palace-settings"
+            dateRange={false}
+            sheets={() => [
+              {
+                name: t("admin.settings"),
+                columns: [
+                  lang === "ar" ? "الإعداد" : "Setting",
+                  lang === "ar" ? "القيمة" : "Value",
+                ],
+                rows: Object.entries(data.settings).map(([key, value]) => [
+                  key,
+                  typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
+                ]),
+              },
+              {
+                name: lang === "ar" ? "سياسات الحجز" : "Booking policies",
+                columns: [
+                  lang === "ar" ? "الإعداد" : "Setting",
+                  lang === "ar" ? "القيمة" : "Value",
+                ],
+                rows: Object.entries(bookingData.settings).map(([key, value]) => [
+                  key,
+                  String(value ?? ""),
+                ]),
+              },
+            ]}
+          />
+        }
+      />
 
-      <section className="admin-card p-4 sm:p-5">
+      <section className="admin-card p-5 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.taxPercent")}
@@ -242,7 +252,7 @@ function AdminSettings() {
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
-        <div className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
+        <div className="mt-5 rounded-[1.25rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-background/70 to-card px-4 py-3.5 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
           <p>{dc("depositSingleSourceHint")}</p>
           {bookingData.categories.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium text-foreground">
@@ -257,7 +267,7 @@ function AdminSettings() {
             </ul>
           )}
         </div>
-        <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
+        <label className="mt-4 flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-[1.25rem] border border-border/80 bg-background/60 px-4 py-3 text-sm font-extrabold shadow-sm transition hover:border-copper/50 hover:bg-copper/10">
           <span>{t("common.children")}</span>
           <input
             type="checkbox"
@@ -268,12 +278,12 @@ function AdminSettings() {
         </label>
       </section>
 
-      <section className="admin-card p-4 sm:p-5">
-        <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
+      <section className="admin-card p-5 sm:p-6">
+        <h2 className="text-xl font-extrabold">{t("admin.contactDetails")}</h2>
         {missingContact.length > 0 && (
           <div
             role="alert"
-            className="mt-4 flex gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900 dark:text-amber-100"
+            className="mt-4 flex gap-3 rounded-[1.25rem] border border-amber-500/50 bg-gradient-to-br from-amber-500/15 via-card to-background p-4 text-sm font-semibold leading-6 text-amber-900 shadow-sm dark:text-amber-100"
           >
             <TriangleAlert aria-hidden size={18} className="mt-0.5 shrink-0" />
             <div>
@@ -350,7 +360,7 @@ function AdminSettings() {
         </div>
       </section>
 
-      <section className="admin-card p-4 sm:p-5">
+      <section className="admin-card p-5 sm:p-6">
         <LocalizedField
           maxLength={1000}
           label={t("admin.cancellationPolicy")}
@@ -375,15 +385,11 @@ function AdminSettings() {
         />
       </section>
 
-      <div className="flex flex-wrap gap-3 pt-1">
+      <div className="admin-card flex flex-wrap gap-3 p-4 sm:p-5">
         <Button type="submit" variant="ghost" className={btnPrimary} disabled={saving || !dirty}>
           {t("common.save")}
         </Button>
-        <Button
-          variant="ghost"
-          className="rounded-sm border border-input px-4 py-2 text-sm"
-          onClick={exportJson}
-        >
+        <Button variant="ghost" className={btnOutline} onClick={exportJson}>
           {t("admin.export")}
         </Button>
       </div>

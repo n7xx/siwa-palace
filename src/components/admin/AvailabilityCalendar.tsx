@@ -52,7 +52,7 @@ export function SelectAllToggle({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-secondary/60">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border border-transparent px-3 py-2 text-sm font-bold transition hover:border-copper/40 hover:bg-copper/10 has-[:checked]:border-copper/50 has-[:checked]:bg-copper/15">
       <input
         type="checkbox"
         className="size-4 shrink-0 accent-current"
@@ -701,7 +701,7 @@ export function AvailabilityCalendar({
   ) => (
     <label
       key={id}
-      className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary/60"
+      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border border-transparent px-3 py-2 text-sm font-bold transition hover:border-copper/40 hover:bg-copper/10 has-[:checked]:border-copper/50 has-[:checked]:bg-copper/15"
     >
       <input
         type="checkbox"
@@ -714,7 +714,10 @@ export function AvailabilityCalendar({
   );
 
   const modeToggle = (
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1" role="group">
+    <div
+      className="grid grid-cols-2 gap-1.5 rounded-full border border-foreground/15 bg-muted/70 p-1.5 shadow-inner"
+      role="group"
+    >
       {(
         [
           ["category", dc("roomTypes")],
@@ -746,14 +749,14 @@ export function AvailabilityCalendar({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-between gap-3 sm:w-80"
+          className="h-12 w-full justify-between gap-3 rounded-full border-copper/30 bg-card px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-copper/10 focus-visible:ring-2 focus-visible:ring-copper sm:w-80"
           aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
         >
           <span className="min-w-0 truncate text-start">
             {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">
+            <span className="rounded-full border border-copper/25 bg-copper/10 px-2.5 py-1 text-xs font-extrabold tabular-nums text-copper shadow-sm">
               {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
             </span>
             <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
@@ -762,7 +765,7 @@ export function AvailabilityCalendar({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="z-[60] w-[min(92vw,22rem)] p-2"
+        className="z-[60] w-[min(92vw,22rem)] rounded-[1.5rem] border-copper/25 p-2.5 shadow-[0_30px_85px_-38px_rgba(0,0,0,0.9)]"
         aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
       >
         <div className="border-b border-border pb-1">
@@ -807,7 +810,9 @@ export function AvailabilityCalendar({
 
   return (
     <Panel title={dc("availabilityCalendar")} icon={CalendarDays}>
-      <p className="text-sm text-muted-foreground">{dc("availabilityCalendarHint")}</p>
+      <p className="rounded-2xl border border-copper/20 bg-gradient-to-br from-copper/10 via-background/70 to-card px-4 py-3 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
+        {dc("availabilityCalendarHint")}
+      </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {modeToggle}
         <p role="status" className="ms-auto text-sm font-medium">
@@ -818,7 +823,7 @@ export function AvailabilityCalendar({
       <div className="mt-4">{targetDroplist}</div>
 
       {canWrite && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/50 p-4">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-background/70 to-card p-4 shadow-inner sm:p-5">
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
             {dc("calendarSelectRangeHint")}
           </p>
@@ -878,7 +883,7 @@ export function AvailabilityCalendar({
       {selectedDay && selectedDate >= todayISO() && (
         <section
           aria-label={dc("calendarSelectedDay")}
-          className="mx-auto mt-4 grid max-w-xl gap-3 border-t border-border pt-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center"
+          className="mx-auto mt-4 grid max-w-xl gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-background p-5 text-sm shadow-sm sm:grid-cols-[1fr_auto] sm:items-center"
         >
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -930,7 +935,7 @@ export function AvailabilityCalendar({
       )}
 
       <Dialog open={closureModalOpen} onOpenChange={setClosureModalOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="admin-shell max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[1.75rem] border-copper/25 shadow-[0_34px_100px_-42px_rgba(0,0,0,0.9)] sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CalendarOff aria-hidden className="size-5" />
@@ -1001,7 +1006,7 @@ export function AvailabilityCalendar({
             {conflictRows.length > 0 && (
               <div
                 role="alert"
-                className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+                className="space-y-2 rounded-[1.25rem] border border-destructive/50 bg-gradient-to-br from-destructive/10 via-card to-background p-4 text-sm font-semibold shadow-sm"
               >
                 <p className="font-medium">{dc("closureBookingConflict")}</p>
                 <p className="text-muted-foreground">{dc("closureConflictHint")}</p>

@@ -525,8 +525,8 @@ function ReservationsPage() {
         />
       </div>
 
-      <div className="admin-card">
-        <div className="flex flex-col items-center gap-4 border-b border-border p-4 sm:p-5">
+      <div className="admin-card overflow-hidden">
+        <div className="flex flex-col items-center gap-4 border-b border-copper/20 bg-gradient-to-br from-copper/10 via-card to-background/70 p-4 sm:p-5">
           <label className="relative block w-full max-w-xl">
             <span className="sr-only">{bc("adm.res.search")}</span>
             <Search
@@ -541,7 +541,7 @@ function ReservationsPage() {
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className={inputCls + " h-11 rounded-full ps-10 text-start shadow-sm"}
+              className={inputCls + " h-12 rounded-full ps-11 text-start shadow-sm"}
             />
           </label>
           <div className="flex w-full justify-center">
@@ -554,7 +554,7 @@ function ReservationsPage() {
           </div>
         </div>
         {status === "awaiting-deposit" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm sm:px-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-card to-background px-4 py-3 text-sm font-semibold sm:px-5">
             <span className="font-semibold text-amber-700 dark:text-amber-300">
               {bc("adm.res.awaitingDeposit")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
@@ -570,7 +570,7 @@ function ReservationsPage() {
           </div>
         )}
         {status === "deposits" && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-3 py-2.5 text-sm sm:px-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-copper/20 bg-gradient-to-r from-copper/10 via-card to-background px-4 py-3 text-sm font-semibold sm:px-5">
             <span className="font-semibold">
               {bc("adm.res.deposits")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
@@ -588,7 +588,7 @@ function ReservationsPage() {
         {confirmedBalanceCount > 0 && (
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm sm:px-4"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-card to-background px-4 py-3 text-sm font-semibold sm:px-5"
           >
             <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
               <TriangleAlert aria-hidden size={16} />
@@ -639,7 +639,7 @@ function ReservationsPage() {
             />
           )
         ) : (
-          <div className="space-y-3" role="list" aria-label={bc("adm.res.title")}>
+          <div className="space-y-3 p-3 sm:p-4" role="list" aria-label={bc("adm.res.title")}>
             {list.map((r) => {
               const finance = reservationFinance(data, r);
               const balanceMinor = finance.balanceMinor;
@@ -687,7 +687,7 @@ function ReservationsPage() {
                 <article
                   key={r.id}
                   role="listitem"
-                  className={`reservation-row group cursor-pointer rounded-2xl border border-border bg-card p-4 text-foreground shadow-sm transition hover:border-primary/60 hover:shadow-md ${r.status === "cancelled" ? "opacity-80" : ""}`}
+                  className={`reservation-row group relative cursor-pointer overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-card via-card to-background/70 p-4 text-foreground shadow-[0_20px_55px_-36px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-0.5 hover:border-copper/55 hover:shadow-[0_30px_75px_-38px_rgba(0,0,0,0.85)] sm:p-5 ${r.status === "cancelled" ? "opacity-80" : ""}`}
                   onClick={() => openReservation(r)}
                 >
                   <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
@@ -803,7 +803,7 @@ function ReservationsPage() {
                       aria-label={bc("adm.res.total")}
                       className="min-w-0 sm:col-span-2 xl:col-span-1"
                     >
-                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
+                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-background/80 to-secondary/50 px-3.5 py-3 shadow-inner">
                         <div className="min-w-0">
                           <dt className="text-[11px] font-bold text-foreground/70">
                             {bc("adm.res.total")}
@@ -829,7 +829,7 @@ function ReservationsPage() {
                   </div>
 
                   <details
-                    className="group mt-3 border-t border-border pt-2"
+                    className="group mt-4 rounded-[1.25rem] border border-border/70 bg-background/45 px-3 py-2.5 shadow-inner"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <summary
@@ -901,7 +901,7 @@ function ReservationsPage() {
                         <p
                           id={statusReasonId}
                           role={existingConfirmedBalance ? "alert" : "note"}
-                          className="rounded-lg border border-amber-600/50 bg-amber-500/15 px-2.5 py-2 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                          className="rounded-2xl border border-amber-600/50 bg-gradient-to-br from-amber-500/20 via-card to-background px-3.5 py-3 text-xs font-bold leading-5 text-amber-900 shadow-sm dark:text-amber-100 sm:col-span-2"
                         >
                           {existingConfirmedBalance
                             ? existingConfirmedMessage
@@ -911,7 +911,7 @@ function ReservationsPage() {
                       {offlineHold && (
                         <p
                           role={offlineHoldEnded ? "alert" : "note"}
-                          className="rounded-lg border border-amber-600/50 bg-amber-500/15 px-2.5 py-2 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                          className="rounded-2xl border border-amber-600/50 bg-gradient-to-br from-amber-500/20 via-card to-background px-3.5 py-3 text-xs font-bold leading-5 text-amber-900 shadow-sm dark:text-amber-100 sm:col-span-2"
                         >
                           {offlineHoldMessage}
                         </p>
@@ -943,7 +943,7 @@ function ReservationsPage() {
           onClose={() => setPaymentChoice(null)}
         >
           <p className="text-sm leading-6 text-muted-foreground">{o("paymentChoiceHint")}</p>
-          <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+          <div className="mt-3 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-background/80 to-secondary/40 p-4 text-sm shadow-inner">
             <p className="font-semibold">
               <bdi>{paymentChoiceReservation.guest.name}</bdi>
             </p>
@@ -1557,7 +1557,7 @@ function ReservationDetail({
             </Button>
           </form>
         ) : (
-          <p className="mt-4 rounded-xl border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+          <p className="mt-4 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-background/80 to-secondary/40 p-4 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
             {dc("adminOnly")}
           </p>
         )}
@@ -1705,11 +1705,14 @@ function ReservationDetail({
         )}
       </dl>
       <p className="mt-2 text-xs text-muted-foreground">{cc("base")}</p>
-      <p className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6 text-muted-foreground">
+      <p className="mt-2 rounded-2xl border border-border/80 bg-gradient-to-br from-background/80 to-secondary/40 px-3.5 py-3 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
       {res.archivedAt ? (
-        <div role="status" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
+        <div
+          role="status"
+          className="mt-2 rounded-2xl border border-border/80 bg-gradient-to-br from-background/80 to-secondary/40 px-3.5 py-3 text-sm font-semibold leading-6 shadow-inner"
+        >
           <p>
             {o("archivedReservations")} ·{" "}
             <bdi className="tabular-nums">{formatDateTime(lang, res.archivedAt)}</bdi>
@@ -1727,7 +1730,7 @@ function ReservationDetail({
           )}
         </div>
       ) : archiveAllowed ? (
-        <div className="mt-3 rounded-md border border-border p-3">
+        <div className="mt-3 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm">
           <p className="text-sm leading-6 text-muted-foreground">{o("archiveReservationHint")}</p>
           <Button
             type="button"
@@ -1740,7 +1743,10 @@ function ReservationDetail({
           </Button>
         </div>
       ) : archiveBlockedByPayments ? (
-        <p role="note" className="mt-2 rounded-md border bg-muted/40 p-2.5 text-sm leading-6">
+        <p
+          role="note"
+          className="mt-2 rounded-2xl border border-border/80 bg-gradient-to-br from-background/80 to-secondary/40 px-3.5 py-3 text-sm font-semibold leading-6 shadow-inner"
+        >
           {o("archiveBlockedPayments")}
         </p>
       ) : null}
@@ -1837,7 +1843,7 @@ function ReservationDetail({
       )}
 
       {canReschedule && role.isAdmin && (
-        <div className="mt-4 rounded-md border border-border p-3">
+        <div className="mt-4 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm">
           <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
             {o("changeDates")}
           </h3>
@@ -1919,7 +1925,7 @@ function ReservationDetail({
       {role.canWrite && ["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
         <section
           id="reservation-tab-payment"
-          className="mt-4 scroll-mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
+          className="mt-4 scroll-mt-4 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-background p-4 shadow-sm sm:p-5"
           aria-label={o("tabTitle")}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1962,7 +1968,7 @@ function ReservationDetail({
                 id="tab-payment-link-feedback"
                 role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
                 aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
-                className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
+                className={`mt-2 flex items-start justify-between gap-3 rounded-[1.25rem] border p-4 shadow-sm text-sm font-semibold leading-6 ${
                   tabLinkFeedback.kind === "success"
                     ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
                     : "border-destructive/50 bg-destructive/10 text-destructive"
@@ -1986,7 +1992,7 @@ function ReservationDetail({
                   type="button"
                   onClick={() => setTabLinkFeedback(null)}
                   aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
-                  className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="shrink-0 rounded-full p-1.5 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X size={16} aria-hidden />
                 </button>
@@ -2053,7 +2059,7 @@ function ReservationDetail({
                       <li
                         key={title}
                         aria-current={step === currentTabStep ? "step" : undefined}
-                        className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
+                        className={`flex items-center gap-2 rounded-2xl border p-3 text-sm font-semibold shadow-sm ${
                           step === currentTabStep
                             ? "border-primary bg-primary/10 font-semibold"
                             : step < currentTabStep
@@ -2077,7 +2083,7 @@ function ReservationDetail({
                 </ol>
               </details>
 
-              <section className="rounded-md border bg-background p-3">
+              <section className="rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm sm:p-5">
                 <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
                 <details className="mt-1 text-sm text-muted-foreground">
                   <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
@@ -2099,7 +2105,7 @@ function ReservationDetail({
                   </Button>
                 )}
               </section>
-              <section className="rounded-md border bg-background p-3">
+              <section className="rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
@@ -2125,7 +2131,7 @@ function ReservationDetail({
                 {showStagingTabLinkNote && (
                   <div
                     id="staging-tab-link-note"
-                    className="mt-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-950 dark:text-amber-100"
+                    className="mt-2 rounded-[1.25rem] border border-amber-500/50 bg-gradient-to-br from-amber-500/15 via-card to-background p-4 shadow-sm text-sm leading-6 text-amber-950 dark:text-amber-100"
                   >
                     <p className="font-semibold">Staging note: why Tab link sending is rejected</p>
                     <p className="mt-1">
@@ -2202,7 +2208,7 @@ function ReservationDetail({
                   {tabFields.map((field) => (
                     <div
                       key={field.label}
-                      className="flex items-start justify-between gap-2 rounded-md border p-2.5"
+                      className="flex items-start justify-between gap-2 rounded-2xl border p-3 shadow-sm"
                     >
                       <span className="min-w-0 text-sm">
                         <span className="block text-xs text-muted-foreground">{field.label}</span>
@@ -2224,7 +2230,7 @@ function ReservationDetail({
                 </div>
               </section>
 
-              <details className="rounded-md border bg-background p-3">
+              <details className="rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm sm:p-5">
                 <summary className="cursor-pointer text-sm font-semibold">
                   3. {o("tabStep3Title")}
                 </summary>
@@ -2246,7 +2252,7 @@ function ReservationDetail({
                   ].map((label, index) => (
                     <label
                       key={label}
-                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
+                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[1.25rem] border p-4 shadow-sm text-sm leading-5 ${
                         tabChecks[index] ? "border-primary bg-primary/10" : ""
                       }`}
                     >
@@ -2266,7 +2272,7 @@ function ReservationDetail({
                 </div>
               </details>
 
-              <section className="rounded-md border bg-background p-3">
+              <section className="rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 shadow-sm sm:p-5">
                 <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
                 <details className="mt-1 text-sm text-muted-foreground">
                   <summary className="cursor-pointer font-medium">
@@ -2326,7 +2332,7 @@ function ReservationDetail({
                     </label>
                     <div
                       id="tab-verify-reasons"
-                      className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
+                      className={`rounded-[1.25rem] border p-4 shadow-sm text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
                         tabBlockers.length
                           ? "border-destructive/40 bg-destructive/10"
                           : "border-primary/40 bg-primary/10"
@@ -2365,7 +2371,7 @@ function ReservationDetail({
                     )}
                   </form>
                 ) : (
-                  <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
+                  <p className="mt-3 rounded-[1.25rem] border p-4 shadow-sm text-sm leading-6 text-muted-foreground">
                     {o("tabStaffNote")}
                   </p>
                 )}
@@ -2428,7 +2434,7 @@ function ReservationDetail({
         <form
           noValidate
           onSubmit={(e) => void recordPayment(e)}
-          className="mt-3 grid gap-2 rounded-md border border-border p-3 sm:grid-cols-4 sm:items-end"
+          className="mt-3 grid gap-2 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-background p-4 shadow-inner sm:grid-cols-4 sm:p-5 sm:items-end"
         >
           {payable && (
             <>

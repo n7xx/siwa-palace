@@ -10,6 +10,7 @@ import { useOpsCopy } from "@/lib/ops-copy";
 import { independentApiEnabled } from "@/lib/api/config";
 import { apiOpsStatus } from "@/lib/api/contracts";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { PageHeader } from "@/components/admin/DashboardUI";
 
 export const Route = createFileRoute("/_authenticated/admin/integrations")({
   head: () => ({
@@ -116,33 +117,38 @@ function AdminIntegrations() {
     },
   ];
   return (
-    <div className="max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{t("admin.integrations")}</h1>
-        <AdminExportButtons
-          section="integrations"
-          title={t("admin.integrations")}
-          filename="siwa-palace-integrations"
-          dateRange={false}
-          sheets={() => [
-            {
-              name: t("admin.integrations"),
-              columns:
-                lang === "ar"
-                  ? ["الخدمة", "الحالة", "متصلة", "ملاحظة"]
-                  : ["Service", "Status", "Connected", "Note"],
-              rows: live.map((item) => [item.name, item.status, item.ok, item.note]),
-            },
-          ]}
-        />
-      </div>
-      <ul className="mt-6 divide-y divide-border rounded-md border border-border bg-card">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      <PageHeader
+        title={t("admin.integrations")}
+        actions={
+          <AdminExportButtons
+            section="integrations"
+            title={t("admin.integrations")}
+            filename="siwa-palace-integrations"
+            dateRange={false}
+            sheets={() => [
+              {
+                name: t("admin.integrations"),
+                columns:
+                  lang === "ar"
+                    ? ["الخدمة", "الحالة", "متصلة", "ملاحظة"]
+                    : ["Service", "Status", "Connected", "Note"],
+                rows: live.map((item) => [item.name, item.status, item.ok, item.note]),
+              },
+            ]}
+          />
+        }
+      />
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {live.map((i) => (
-          <li key={i.name} className="p-5">
+          <li
+            key={i.name}
+            className="admin-card relative overflow-hidden p-5 transition duration-300 hover:-translate-y-0.5 hover:border-copper/45 sm:p-6"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{i.name}</h2>
+              <h2 className="text-lg font-extrabold">{i.name}</h2>
               <span
-                className={`rounded-full px-3 py-1 text-xs font-medium ${i.ok ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
+                className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-extrabold shadow-sm ${i.ok ? "border-emerald-600/35 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200" : "border-amber-600/35 bg-amber-500/15 text-amber-900 dark:text-amber-100"}`}
               >
                 {i.status}
               </span>
@@ -151,17 +157,19 @@ function AdminIntegrations() {
           </li>
         ))}
       </ul>
-      <p className="mt-8 text-sm text-muted-foreground">{t("admin.integration.note")}</p>
-      <div className="mt-4 space-y-4">
+      <p className="rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-background px-5 py-4 text-sm font-semibold leading-6 text-muted-foreground shadow-inner">
+        {t("admin.integration.note")}
+      </p>
+      <div className="grid gap-4">
         {SPECS.map((s) => (
-          <div key={s.provider} className="rounded-md border border-border bg-card p-5">
+          <div key={s.provider} className="admin-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-semibold">{ui(s.provider)}</h2>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+              <h2 className="text-xl font-extrabold">{ui(s.provider)}</h2>
+              <span className="inline-flex min-h-8 items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-extrabold text-muted-foreground shadow-sm">
                 {t("admin.integration.notConnected")}
               </span>
             </div>
-            <ul className="mt-3 list-disc ps-4 text-sm text-muted-foreground">
+            <ul className="mt-4 grid gap-2 text-sm font-semibold text-muted-foreground sm:grid-cols-3 [&>li]:rounded-2xl [&>li]:border [&>li]:border-border/80 [&>li]:bg-background/60 [&>li]:px-4 [&>li]:py-3 [&>li]:shadow-sm">
               {s.requires.map((r) => (
                 <li key={r}>{ui(r)}</li>
               ))}

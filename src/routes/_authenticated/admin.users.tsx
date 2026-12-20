@@ -54,6 +54,7 @@ import {
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { PageHeader } from "@/components/admin/DashboardUI";
 import { inExportRange } from "@/lib/admin-export";
 import { apiJson } from "@/lib/api/client";
 import {
@@ -1369,7 +1370,7 @@ function UsersPage() {
     );
   const statusBadge = (status: ApiAccountStatus) => (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium ${
+      className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-extrabold shadow-sm ${
         status === "disabled"
           ? "border-destructive/40 bg-destructive/10 text-destructive"
           : status === "active"
@@ -1463,102 +1464,102 @@ function UsersPage() {
       : Boolean(createIdentifier) && !usernameIssue;
 
   return (
-    <div className="max-w-6xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">
-          {dc(role.isAdmin ? "users" : "teamProfiles")}
-        </h1>
-        <AdminExportButtons
-          section="users"
-          title={dc(role.isAdmin ? "users" : "teamProfiles")}
-          filename="siwa-palace-users"
-          sheets={(range) => [
-            {
-              name: dc("teamProfiles"),
-              columns:
-                lang === "ar"
-                  ? [
-                      "الاسم",
-                      "الإيميل",
-                      "اسم المستخدم",
-                      "الأدوار",
-                      "الحالة",
-                      "الموبايل",
-                      "الدولة",
-                      "المسمى",
-                      "القسم",
-                      "تاريخ الإنشاء",
-                    ]
-                  : [
-                      "Name",
-                      "Email",
-                      "Username",
-                      "Roles",
-                      "Status",
-                      "Phone",
-                      "Country",
-                      "Job title",
-                      "Department",
-                      "Created",
-                    ],
-              rows: team
-                .filter((u) => inExportRange(u.createdAt, range))
-                .map((u) => [
-                  u.fullName || u.name,
-                  u.email,
-                  u.username ?? "",
-                  u.roles.join(", "),
-                  u.accountStatus,
-                  u.phone,
-                  u.country,
-                  u.jobTitle,
-                  u.department,
-                  u.createdAt,
-                ]),
-            },
-            ...(role.isAdmin
-              ? [
-                  {
-                    name: lang === "ar" ? "الضيوف" : "Guests",
-                    columns:
-                      lang === "ar"
-                        ? ["الاسم", "الإيميل", "الموبايل", "الدولة", "الحالة", "تاريخ الإنشاء"]
-                        : ["Name", "Email", "Phone", "Country", "Status", "Created"],
-                    rows: guests
-                      .filter((u) => inExportRange(u.created_at, range))
-                      .map((u) => [
-                        u.full_name || u.name,
-                        u.email,
-                        u.phone,
-                        u.country,
-                        u.accountStatus,
-                        u.created_at,
-                      ]),
-                  },
-                  {
-                    name: lang === "ar" ? "الدعوات المعلقة" : "Pending invitations",
-                    columns:
-                      lang === "ar"
-                        ? ["الإيميل", "الدور", "تاريخ الإنشاء"]
-                        : ["Email", "Role", "Created"],
-                    rows: pending
-                      .filter((i) => inExportRange(i.created_at, range))
-                      .map((i) => [i.email, i.role, i.created_at]),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </div>
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title={dc(role.isAdmin ? "users" : "teamProfiles")}
+        actions={
+          <AdminExportButtons
+            section="users"
+            title={dc(role.isAdmin ? "users" : "teamProfiles")}
+            filename="siwa-palace-users"
+            sheets={(range) => [
+              {
+                name: dc("teamProfiles"),
+                columns:
+                  lang === "ar"
+                    ? [
+                        "الاسم",
+                        "الإيميل",
+                        "اسم المستخدم",
+                        "الأدوار",
+                        "الحالة",
+                        "الموبايل",
+                        "الدولة",
+                        "المسمى",
+                        "القسم",
+                        "تاريخ الإنشاء",
+                      ]
+                    : [
+                        "Name",
+                        "Email",
+                        "Username",
+                        "Roles",
+                        "Status",
+                        "Phone",
+                        "Country",
+                        "Job title",
+                        "Department",
+                        "Created",
+                      ],
+                rows: team
+                  .filter((u) => inExportRange(u.createdAt, range))
+                  .map((u) => [
+                    u.fullName || u.name,
+                    u.email,
+                    u.username ?? "",
+                    u.roles.join(", "),
+                    u.accountStatus,
+                    u.phone,
+                    u.country,
+                    u.jobTitle,
+                    u.department,
+                    u.createdAt,
+                  ]),
+              },
+              ...(role.isAdmin
+                ? [
+                    {
+                      name: lang === "ar" ? "الضيوف" : "Guests",
+                      columns:
+                        lang === "ar"
+                          ? ["الاسم", "الإيميل", "الموبايل", "الدولة", "الحالة", "تاريخ الإنشاء"]
+                          : ["Name", "Email", "Phone", "Country", "Status", "Created"],
+                      rows: guests
+                        .filter((u) => inExportRange(u.created_at, range))
+                        .map((u) => [
+                          u.full_name || u.name,
+                          u.email,
+                          u.phone,
+                          u.country,
+                          u.accountStatus,
+                          u.created_at,
+                        ]),
+                    },
+                    {
+                      name: lang === "ar" ? "الدعوات المعلقة" : "Pending invitations",
+                      columns:
+                        lang === "ar"
+                          ? ["الإيميل", "الدور", "تاريخ الإنشاء"]
+                          : ["Email", "Role", "Created"],
+                      rows: pending
+                        .filter((i) => inExportRange(i.created_at, range))
+                        .map((i) => [i.email, i.role, i.created_at]),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        }
+      />
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="admin-card mt-6 grid gap-4 p-5 sm:grid-cols-2 sm:p-6"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">{dc("createTeamUser")}</h2>
+          <h2 className="text-xl font-extrabold sm:col-span-2">{dc("createTeamUser")}</h2>
           <p className="text-xs text-muted-foreground sm:col-span-2">{dc("createTeamUserHint")}</p>
           <div
-            className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 sm:col-span-2"
+            className="grid grid-cols-2 gap-1.5 rounded-full border border-foreground/15 bg-muted/70 p-1.5 shadow-inner sm:col-span-2"
             role="group"
           >
             {(["username", "email"] as const).map((mode) => (
@@ -1574,7 +1575,7 @@ function UsersPage() {
                     clearFieldErrors(prev, ["createIdentifier", "create", "email", "username"]),
                   );
                 }}
-                className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${createMode === mode ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
+                className={`h-auto min-h-11 whitespace-normal rounded-full border px-3 py-2 font-extrabold shadow-sm transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper ${createMode === mode ? "border-foreground bg-foreground text-background shadow-lg hover:bg-foreground hover:text-background" : "border-foreground/20 bg-card text-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground"}`}
               >
                 {dc(mode === "username" ? "usernameLogin" : "emailLogin")}
               </Button>
@@ -1719,7 +1720,7 @@ function UsersPage() {
           {googleReauthExpired && (
             <div
               role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2"
+              className="flex flex-wrap items-center gap-3 rounded-[1.25rem] border border-destructive/40 bg-gradient-to-br from-destructive/10 via-card to-background p-4 text-sm font-bold text-destructive shadow-sm sm:col-span-2"
             >
               <span>{dc("googleReauthExpired")}</span>
               <Button
@@ -1740,7 +1741,7 @@ function UsersPage() {
           {createdUser && (
             <p
               role="status"
-              className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
+              className="rounded-[1.25rem] border border-emerald-600/35 bg-gradient-to-br from-emerald-500/15 via-card to-background px-4 py-3.5 text-sm font-bold text-emerald-900 shadow-sm dark:text-emerald-100 sm:col-span-2"
             >
               {dc("userCreated")} <strong>{createdUser.name}</strong>{" "}
               <span dir="ltr">({createdUser.identifier})</span>
@@ -1751,7 +1752,7 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={invite}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start"
+          className="admin-card mt-6 grid gap-4 p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start sm:p-6"
         >
           <label className="text-sm">
             {dc("invite")}
@@ -1819,7 +1820,7 @@ function UsersPage() {
       {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {pendingRevoke && (
         <form
-          className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-5"
+          className="admin-card mt-6 flex flex-wrap items-end gap-4 p-5 sm:p-6"
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
@@ -1893,7 +1894,7 @@ function UsersPage() {
           key={pendingDelete.userId}
           autoComplete="off"
           onSubmit={confirmDelete}
-          className="mt-6 grid gap-3 rounded-lg border border-destructive/50 bg-card p-5"
+          className="admin-card mt-6 grid gap-4 border-destructive/50 p-5 sm:p-6"
         >
           <p className="text-sm font-medium">
             {dc("deleteUser")}: <span dir="ltr">{pendingDelete.label}</span>
@@ -1914,7 +1915,7 @@ function UsersPage() {
               data-1p-ignore="true"
               dir="ltr"
               placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+              className={inputCls + " mt-1"}
               value={deleteConfirm}
               aria-invalid={errors["deleteConfirm"] ? true : undefined}
               aria-describedby={errors["deleteConfirm"] ? "delete-confirm-error" : undefined}
@@ -1930,7 +1931,7 @@ function UsersPage() {
                 type="password"
                 autoComplete="current-password"
                 maxLength={128}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                className={inputCls + " mt-1"}
                 value={reauthPassword}
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "delete-password-error" : undefined}
@@ -1991,9 +1992,9 @@ function UsersPage() {
       {pendingReset && (
         <form
           onSubmit={confirmResetPassword}
-          className="mt-6 grid gap-3 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="admin-card mt-6 grid gap-4 p-5 sm:grid-cols-2 sm:p-6"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">
+          <h2 className="text-xl font-extrabold sm:col-span-2">
             {dc("resetPassword")}: <span dir="ltr">{pendingReset.identifier}</span>
           </h2>
           <TemporaryPasswordField
@@ -2078,7 +2079,7 @@ function UsersPage() {
           key={`${pendingStatusChange.userId}-${pendingStatusChange.disabled ? "disable" : "enable"}`}
           autoComplete="off"
           onSubmit={confirmStatusChange}
-          className={`mt-6 grid gap-3 rounded-lg border bg-card p-5 ${
+          className={`admin-card mt-6 grid gap-4 p-5 sm:p-6 ${
             pendingStatusChange.disabled ? "border-destructive/50" : "border-border"
           }`}
         >
@@ -2096,7 +2097,7 @@ function UsersPage() {
                 type="password"
                 autoComplete="current-password"
                 maxLength={128}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                className={inputCls + " mt-1"}
                 value={reauthPassword}
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "status-password-error" : undefined}
@@ -2164,7 +2165,7 @@ function UsersPage() {
           </div>
         </form>
       )}
-      <div className="mt-8 flex flex-wrap items-end gap-3">
+      <div className="admin-card mt-6 flex flex-wrap items-end gap-4 p-5 sm:p-6">
         <label className="text-sm">
           {dc("usersSearch")}
           <input
@@ -2238,9 +2239,9 @@ function UsersPage() {
         </p>
       </div>
       {pendingAll.length > 0 && statusFilter === "all" && (
-        <section className="mt-8">
+        <section className="admin-card mt-6 p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
+            <h2 className="text-xl font-extrabold">{dc("pendingInvites")}</h2>
             <Button
               type="button"
               size="sm"
@@ -2275,13 +2276,16 @@ function UsersPage() {
             </ul>
           )}
           {pending.length === 0 && (
-            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <p className="mt-4 rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-5 py-10 text-center text-sm font-bold text-muted-foreground shadow-inner">
               {dc("usersSearchNoResults")}
             </p>
           )}
-          <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card">
+          <ul className="mt-4 space-y-3">
             {pending.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
+              <li
+                key={i.id}
+                className="flex flex-wrap items-center gap-3 rounded-[1.25rem] border border-border/80 bg-gradient-to-br from-card to-background/60 p-4 text-sm shadow-sm transition hover:border-copper/45"
+              >
                 <span className="font-medium">{i.email}</span>
                 <span className="text-muted-foreground">{dc(i.role)}</span>
                 <Button
@@ -2309,10 +2313,10 @@ function UsersPage() {
           </ul>
         </section>
       )}
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
+      <section className="admin-card mt-6 p-5 sm:p-6">
+        <h2 className="text-xl font-extrabold">{dc("teamProfiles")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
-        <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
+        <div className="admin-scroll mt-4 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-inner">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <caption className="sr-only">{dc("teamProfiles")}</caption>
             <thead className="bg-muted/50 text-start">
@@ -2364,12 +2368,12 @@ function UsersPage() {
                           <img
                             src={profile.avatarDisplayUrl}
                             alt={displayName}
-                            className="h-12 w-12 shrink-0 rounded-full object-cover"
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-copper/25 object-cover shadow-md"
                           />
                         ) : (
                           <span
                             aria-hidden
-                            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary font-semibold"
+                            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background font-extrabold text-copper shadow-inner"
                           >
                             {initials || "SP"}
                           </span>
@@ -2419,7 +2423,7 @@ function UsersPage() {
                         {profile.roles.map((profileRole) => (
                           <span
                             key={profileRole}
-                            className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-extrabold shadow-sm"
                           >
                             {dc(profileRole)}
                             {role.isAdmin && (
@@ -2542,7 +2546,7 @@ function UsersPage() {
           </table>
         </div>
         {!q.isLoading && team.length === 0 && (
-          <p className="mt-4 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          <p className="mt-4 rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-5 py-10 text-center text-sm font-bold text-muted-foreground shadow-inner">
             {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
           </p>
         )}
@@ -2551,9 +2555,9 @@ function UsersPage() {
       {editingProfile && (
         <form
           onSubmit={saveProfile}
-          className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
+          className="admin-card mt-6 grid gap-4 p-5 sm:grid-cols-2 sm:p-6"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">
+          <h2 className="text-xl font-extrabold sm:col-span-2">
             {dc("editProfile")}: {teamProfileIdentifier(editingProfile)}
           </h2>
           <div className="flex items-center gap-4 sm:col-span-2">
@@ -2561,16 +2565,16 @@ function UsersPage() {
               <img
                 src={avatarPreview}
                 alt={dc("avatar")}
-                className="h-20 w-20 rounded-full object-cover"
+                className="h-24 w-24 rounded-[1.5rem] border border-copper/25 object-cover shadow-lg"
               />
             ) : (
-              <span className="grid h-20 w-20 place-items-center rounded-full bg-secondary font-semibold">
+              <span className="grid h-24 w-24 place-items-center rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-xl font-extrabold text-copper shadow-inner">
                 SP
               </span>
             )}
             <label className="text-sm">
               {dc("avatar")}
-              <span className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2">
+              <span className="mt-2 flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-border bg-background/60 px-4 py-3 font-bold shadow-sm transition hover:border-copper/50 hover:bg-copper/10">
                 <Upload size={16} /> {dc("upload")}
               </span>
               <span id="avatar-file-hint" className="mt-1 block text-xs text-muted-foreground">
@@ -2619,7 +2623,7 @@ function UsersPage() {
               onChange={(e) => setProfileForm((form) => ({ ...form, bio: e.target.value }))}
             />
           </label>
-          <div className="grid gap-3 rounded-md border border-border p-4 sm:col-span-2 sm:grid-cols-2">
+          <div className="grid gap-4 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-background/60 to-card p-5 shadow-inner sm:col-span-2 sm:grid-cols-2">
             <h3 className="text-base font-semibold sm:col-span-2">{dc("emailChangeTitle")}</h3>
             {editingProfile.email && (
               <p className="text-sm text-muted-foreground sm:col-span-2">
@@ -2732,7 +2736,7 @@ function UsersPage() {
             {emailChangeResult && (
               <p
                 role="status"
-                className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
+                className="rounded-[1.25rem] border border-emerald-600/35 bg-gradient-to-br from-emerald-500/15 via-card to-background px-4 py-3.5 text-sm font-bold text-emerald-900 shadow-sm dark:text-emerald-100 sm:col-span-2"
               >
                 {dc("emailChangePending")} <span dir="ltr">{emailChangeResult.pendingEmail}</span>
                 {" · "}
@@ -2774,10 +2778,10 @@ function UsersPage() {
         </form>
       )}
       {role.isAdmin && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold">{dc("guests")}</h2>
+        <section className="admin-card mt-6 p-5 sm:p-6">
+          <h2 className="text-xl font-extrabold">{dc("guests")}</h2>
           {data && guests.length === 0 ? (
-            <p className="mt-3 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <p className="mt-4 rounded-[1.5rem] border border-dashed border-copper/30 bg-gradient-to-br from-copper/10 via-background/60 to-card px-5 py-10 text-center text-sm font-bold text-muted-foreground shadow-inner">
               {dc(
                 searchQuery
                   ? "usersSearchNoResults"
@@ -2787,7 +2791,7 @@ function UsersPage() {
               )}
             </p>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
+            <div className="admin-scroll mt-4 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-inner">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">
