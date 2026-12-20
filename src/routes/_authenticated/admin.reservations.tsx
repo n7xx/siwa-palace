@@ -1855,59 +1855,82 @@ function ReservationDetail({
           className="mt-4 scroll-mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
           aria-label={o("tabTitle")}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                {o("tabHint")}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="rounded-full bg-primary px-3 py-1.5 font-bold text-primary-foreground tabular-nums">
+                {o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>
+              </span>
+              <span className="rounded-full border bg-background px-3 py-1.5 font-medium tabular-nums">
+                {o("tabPaymentDeadline")}:{" "}
+                <bdi>
+                  {res.paymentDueAt
+                    ? formatDateTime(lang, res.paymentDueAt)
+                    : o("tabDeadlineUnset")}
+                </bdi>
+              </span>
+              <span className="rounded-full border bg-background px-3 py-1.5 font-medium">
+                {bc(`bk.status.${res.status}`)}
+              </span>
             </div>
           </div>
+          <details className="mt-2 text-sm text-muted-foreground">
+            <summary className="cursor-pointer font-medium">{o("tabStep2Title")}</summary>
+            <p className="mt-1 max-w-2xl leading-6">{o("tabHint")}</p>
+          </details>
 
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {tabStepTitles.map((title, index) => {
-              const step = index + 1;
-              const state =
-                step < currentTabStep
-                  ? o("tabCompletedStep")
-                  : step === currentTabStep
-                    ? o("tabCurrentStep")
-                    : o("tabUpcomingStep");
-              return (
-                <li
-                  key={title}
-                  aria-current={step === currentTabStep ? "step" : undefined}
-                  className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
-                    step === currentTabStep
-                      ? "border-primary bg-primary/10 font-semibold"
-                      : step < currentTabStep
-                        ? "bg-background text-muted-foreground"
-                        : "bg-background/60 text-muted-foreground"
-                  }`}
-                >
-                  <span
-                    aria-hidden
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              {tabStepTitles[currentTabStep - 1]}
+            </summary>
+            <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {tabStepTitles.map((title, index) => {
+                const step = index + 1;
+                const state =
+                  step < currentTabStep
+                    ? o("tabCompletedStep")
+                    : step === currentTabStep
+                      ? o("tabCurrentStep")
+                      : o("tabUpcomingStep");
+                return (
+                  <li
+                    key={title}
+                    aria-current={step === currentTabStep ? "step" : undefined}
+                    className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
+                      step === currentTabStep
+                        ? "border-primary bg-primary/10 font-semibold"
+                        : step < currentTabStep
+                          ? "bg-background text-muted-foreground"
+                          : "bg-background/60 text-muted-foreground"
+                    }`}
                   >
-                    {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block leading-5">{title}</span>
-                    <span className="block text-xs font-normal">{state}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+                    <span
+                      aria-hidden
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
+                    >
+                      {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block leading-5">{title}</span>
+                      <span className="block text-xs font-normal">{state}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
 
           <div className="mt-3 grid gap-3">
             <section className="rounded-md border bg-background p-3">
               <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {res.status === "awaiting_payment" && res.paymentDueAt
-                  ? o("tabStep1Done")
-                  : o("tabStep1Body")}
-              </p>
+              <details className="mt-1 text-sm text-muted-foreground">
+                <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
+                <p className="mt-1 leading-6">
+                  {res.status === "awaiting_payment" && res.paymentDueAt
+                    ? o("tabStep1Done")
+                    : o("tabStep1Body")}
+                </p>
+              </details>
               {res.status !== "awaiting_payment" && (
                 <Button
                   type="button"
@@ -1925,9 +1948,11 @@ function ReservationDetail({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
-                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-                    {o("tabStep2Body")}
-                  </p>
+                  <details className="mt-1 text-sm text-muted-foreground">
+                    <summary className="cursor-pointer">{o("tabCopyAll")}</summary>
+                    <p className="mt-1 max-w-3xl leading-6">{o("tabStep2Body")}</p>
+                    <p className="mt-1 font-medium text-destructive">{o("tabCurrencyWarning")}</p>
+                  </details>
                 </div>
                 <Button
                   type="button"
@@ -1938,14 +1963,14 @@ function ReservationDetail({
                   <Copy size={15} /> {o("tabCopyAll")}
                 </Button>
               </div>
-              <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm font-medium leading-6 text-destructive">
-                {o("tabCurrencyWarning")}
-              </p>
               <div className="mt-4 rounded-lg border-2 border-primary/50 bg-primary/5 p-4">
                 <label className="block text-base font-semibold" htmlFor="tab-payment-link">
                   {o("tabLinkLabel")}
                 </label>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabLinkHint")}</p>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer">{o("tabLinkLabel")}</summary>
+                  <p className="mt-1 leading-6">{o("tabLinkHint")}</p>
+                </details>
                 <input
                   id="tab-payment-link"
                   type="url"
@@ -2129,14 +2154,14 @@ function ReservationDetail({
               </div>
             </section>
 
-            <section className="rounded-md border bg-background p-3">
+            <details className="rounded-md border bg-background p-3">
+              <summary className="cursor-pointer text-sm font-semibold">
+                3. {o("tabStep3Title")}
+              </summary>
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-semibold">3. {o("tabStep3Title")}</h4>
-                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-                    {o("tabStep3Body")}
-                  </p>
-                </div>
+                <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+                  {o("tabStep3Body")}
+                </p>
                 <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
                   {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
                   {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
@@ -2169,17 +2194,15 @@ function ReservationDetail({
                   </label>
                 ))}
               </div>
-            </section>
+            </details>
 
             <section className="rounded-md border bg-background p-3">
               <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabStep4Body")}</p>
-              <div className="mt-2 rounded-md bg-muted/50 p-3">
-                <h5 className="text-sm font-semibold">{o("tabWhatHappensTitle")}</h5>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {o("tabWhatHappensBody")}
-                </p>
-              </div>
+              <details className="mt-1 text-sm text-muted-foreground">
+                <summary className="cursor-pointer font-medium">{o("tabWhatHappensTitle")}</summary>
+                <p className="mt-1 leading-6">{o("tabStep4Body")}</p>
+                <p className="mt-1 leading-6">{o("tabWhatHappensBody")}</p>
+              </details>
               {role.isAdmin ? (
                 <form
                   noValidate
