@@ -15,3 +15,24 @@ No provider can guarantee first place. Ranking depends on relevance, content qua
 ## Implemented in code
 
 Canonical apex URLs, localized `?lang=` alternates with hreflang, XML sitemap with language and image entries, robots policy, staging/preview noindex, Hotel and room structured data, breadcrumbs, FAQ and destination schema, Open Graph and Twitter cards, descriptive titles and descriptions, WebP/srcSet images and internal public links.
+
+## External registrations checklist (owner approval and real data required)
+
+Do not create or claim accounts without the owner. Exact name, address, phone, coordinates, check-in/out, amenities, final prices, deposit percentages and cancellation/refund policy must come from the owner and match everywhere.
+
+- Google Search Console Domain property and Google Business Profile.
+- Bing Webmaster Tools (import from Search Console or verify independently; submit sitemap; IndexNow status).
+- Yandex Webmaster (add site, verify, submit sitemap; IndexNow notifies updates but does not replace the account).
+- Apple Business Connect and Apple Maps.
+- TripAdvisor hotel listing.
+- Booking.com, Expedia/Hotels.com, Agoda and Hostelworld where the property fits each platform rules.
+- Egypt tourism directories, Siwa travel guides and reputable hotel/travel directories.
+- Facebook and Instagram for Siwa Palace plus 4 Creative, with bio/profile website set to `https://siwapalace.com`.
+- Real guest reviews and replies; no bought or invented reviews.
+- Real citations/backlinks from listings, guides and partners.
+
+## IndexNow
+
+Production serves the IndexNow key file at the domain root. After a production deploy, run `node scripts/indexnow-submit.mjs`. It first verifies the live key file, then submits public URLs and language alternates to IndexNow for participating engines such as Bing and Yandex. Google does not participate. IndexNow is a crawl hint, not an indexing or ranking guarantee.
+
+Optional verification meta values can be set at build time with `VITE_GOOGLE_SITE_VERIFICATION`, `VITE_BING_SITE_VERIFICATION`, and `VITE_YANDEX_SITE_VERIFICATION`. No placeholder values are shipped.
