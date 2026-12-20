@@ -92,6 +92,7 @@ export interface GalleryItem {
   url: string;
   /** Short-lived signed URL for public rendering; url stays durable for saves. */
   displayUrl?: string;
+  srcSet?: string | undefined;
   type: "image" | "video";
   /** Assigned gallery category, or null when uncategorized. */
   categoryId: string | null;

@@ -61,6 +61,7 @@ function toGallery(row: Record<string, unknown>): GalleryItem {
     id,
     url: media.url,
     displayUrl: media.url,
+    srcSet: typeof row["srcSet"] === "string" ? row["srcSet"] : undefined,
     type: row["type"] === "video" ? "video" : "image",
     categoryId: typeof row["category_id"] === "string" ? row["category_id"] : null,
     category: str(row, "category_slug") || str(row, "category"),
