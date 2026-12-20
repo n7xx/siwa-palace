@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   CalendarRange,
   ChevronDown,
@@ -161,6 +161,56 @@ export function AdminExportButtons({
   const [range, setRange] = useState<ExportRange>({ from: "", to: "" });
   const [busy, setBusy] = useState<"xlsx" | "pdf" | null>(null);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const [panelStyle, setPanelStyle] = useState<CSSProperties | undefined>(undefined);
+  const rootRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const positionPanel = useCallback(() => {
+    const summary = summaryRef.current;
+    if (!summary || window.innerWidth < 768) {
+      setPanelStyle(undefined);
+      return;
+    }
+    const rect = summary.getBoundingClientRect();
+    const margin = 16;
+    const width = Math.min(544, window.innerWidth - margin * 2);
+    const rtl = document.documentElement.dir === "rtl";
+    const preferredLeft = rtl ? rect.left : rect.right - width;
+    const left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - width - margin));
+    const panelHeight = panelRef.current?.offsetHeight ?? 0;
+    let top = rect.bottom + 10;
+    if (panelHeight && top + panelHeight > window.innerHeight - margin) {
+      const above = rect.top - panelHeight - 10;
+      top = above >= margin ? above : Math.max(margin, window.innerHeight - panelHeight - margin);
+    }
+    setPanelStyle({ left, top, width });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    positionPanel();
+    const frame = window.requestAnimationFrame(positionPanel);
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("resize", positionPanel);
+    window.addEventListener("scroll", positionPanel, true);
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", positionPanel);
+      window.removeEventListener("scroll", positionPanel, true);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, positionPanel]);
+
   const c = copy[lang as keyof typeof copy] ?? copy.en;
   const d = detailsCopy[lang as keyof typeof detailsCopy] ?? detailsCopy.en;
   if (!canWrite) return null;
@@ -187,10 +237,14 @@ export function AdminExportButtons({
 
   return (
     <details
+      ref={rootRef}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
       className="group relative inline-block max-w-full align-top"
       data-export-premium="true"
     >
       <summary
+        ref={summaryRef}
         className="box-border inline-flex h-11 w-fit max-w-full shrink-0 cursor-pointer list-none select-none items-center gap-2.5 whitespace-nowrap rounded-full border border-copper/35 bg-gradient-to-br from-card via-card to-copper/15 py-1 pe-3.5 ps-1 text-sm font-extrabold leading-none text-foreground shadow-[0_14px_34px_-20px_rgba(0,0,0,0.75)] transition duration-200 hover:border-copper/70 hover:shadow-[0_20px_42px_-22px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden"
         aria-label={`${c.export}: ${title}`}
       >
@@ -204,7 +258,12 @@ export function AdminExportButtons({
           className="shrink-0 text-muted-foreground transition duration-200 group-open:rotate-180"
         />
       </summary>
-      <div className="fixed inset-x-3 bottom-3 z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] border border-copper/25 bg-card shadow-[0_28px_80px_-32px_rgba(0,0,0,0.85)] ring-1 ring-foreground/5 sm:absolute sm:inset-x-auto sm:bottom-auto sm:end-0 sm:top-full sm:mt-2.5 sm:w-[26rem] sm:max-w-[calc(100vw-2rem)]">
+      <div
+        ref={panelRef}
+        data-export-panel="true"
+        style={panelStyle}
+        className="admin-export-panel overflow-y-auto overscroll-contain rounded-[1.5rem] border border-copper/25 bg-card shadow-[0_28px_80px_-32px_rgba(0,0,0,0.85)] ring-1 ring-foreground/5"
+      >
         <div className="border-b border-border/80 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5 sm:px-5">
           <p className="flex items-center gap-2 text-sm font-extrabold text-foreground">
             <Sparkles size={16} aria-hidden className="shrink-0 text-copper" />
