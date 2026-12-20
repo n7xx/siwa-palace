@@ -771,6 +771,9 @@ export const dashboardData = {
   archiveRatePlan: "Archive rate plan",
   restoreRatePlan: "Restore rate plan",
   archivedRatePlans: "Archived rate plans",
+  searchRatePlans: "Search rate plans or room types",
+  showTestData: "Show test data",
+  noRatePlansMatch: "No rate plans match your filters.",
   ratePlanArchived: "Rate plan archived. It is hidden from booking and can be restored.",
   ratePlanRestored: "Rate plan restored.",
   archiveRatePlanConfirm:

@@ -1143,6 +1143,9 @@ export const dashboardData = {
   archiveRatePlan: "أرشف خطة السعر",
   restoreRatePlan: "رجّع خطة السعر",
   archivedRatePlans: "خطط الأسعار المؤرشفة",
+  searchRatePlans: "ابحث في خطط الأسعار أو أنواع الغرف",
+  showTestData: "إظهار البيانات التجريبية",
+  noRatePlansMatch: "لا توجد خطط أسعار مطابقة للفلاتر.",
   ratePlanArchived: "خطة السعر اتأرشفت. مخفية من الحجز وتقدر ترجعها.",
   ratePlanRestored: "خطة السعر رجعت.",
   archiveRatePlanConfirm:

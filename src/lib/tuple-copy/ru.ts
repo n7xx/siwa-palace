@@ -1206,6 +1206,9 @@ export const dashboardData = {
   archiveRatePlan: "Архивировать тарифный план",
   restoreRatePlan: "Восстановить тарифный план",
   archivedRatePlans: "Архивированные тарифные планы",
+  searchRatePlans: "Поиск тарифов или типов номеров",
+  showTestData: "Показать тестовые данные",
+  noRatePlansMatch: "Нет тарифов, соответствующих фильтрам.",
   ratePlanArchived:
     "Тарифный план архивирован. Он скрыт от бронирования и может быть восстановлен.",
   ratePlanRestored: "Тарифный план восстановлен.",
