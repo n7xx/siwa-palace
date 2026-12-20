@@ -154,8 +154,8 @@ function NavBadge({ count, collapsed = false }: { count: number; collapsed?: boo
   return (
     <span
       aria-hidden
-      className={`grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground ${
-        collapsed ? "absolute -end-1 -top-1" : "ms-auto"
+      className={`admin-nav-badge grid min-h-[1.375rem] min-w-[1.375rem] shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-extrabold leading-none ${
+        collapsed ? "absolute -end-1.5 -top-1.5 z-10" : "ms-auto"
       }`}
     >
       {count > 99 ? "99+" : count}
@@ -356,37 +356,41 @@ function AdminShell({
         {skipToMainLabel(lang)}
       </a>
       <aside
-        className={`admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-e border-border bg-card md:flex ${collapsed ? "w-[76px]" : "w-64"}`}
+        className={`admin-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col md:flex ${collapsed ? "w-[5.5rem]" : "w-72"}`}
       >
         <Link
           to="/admin"
-          className={`flex h-20 items-center gap-3 border-b border-border ${collapsed ? "justify-center px-2" : "px-5"}`}
+          className={`admin-sidebar-brand group m-3 mb-1 flex min-h-[5.25rem] items-center gap-3 rounded-[1.5rem] px-3.5 py-3 ${collapsed ? "justify-center px-1" : ""}`}
         >
           <img
             src={brandLogo}
             alt={ui("Siwa Palace")}
-            className="h-11 w-11 shrink-0 rounded-md object-contain"
+            className={`admin-sidebar-logo shrink-0 rounded-[1.1rem] object-contain p-1 ${collapsed ? "h-11 w-11" : "h-14 w-14"}`}
           />
           {!collapsed && (
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold">{ui("Siwa Palace")}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {dc("workspace")}
+              <span className="block truncate text-base font-extrabold tracking-tight text-foreground">
+                {ui("Siwa Palace")}
+              </span>
+              <span className="admin-sidebar-workspace mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-bold">
+                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                <span className="truncate">{dc("workspace")}</span>
               </span>
             </span>
           )}
         </Link>
-        <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-4" aria-label={dc("workspace")}>
+        <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-3" aria-label={dc("workspace")}>
           {(["operations", "website", "tools"] as const)
             .filter((g) => nav.some((n) => n.group === g))
             .map((group) => (
-              <div key={group} className="mb-5">
+              <div key={group} className="mb-6 last:mb-2">
                 {!collapsed ? (
-                  <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
-                    {dc(group)}
+                  <p className="admin-sidebar-group-label mb-2.5 flex items-center gap-2 px-2 text-[11px] font-extrabold uppercase tracking-[0.14em]">
+                    <span className="shrink-0">{dc(group)}</span>
+                    <span className="h-px flex-1" aria-hidden />
                   </p>
                 ) : (
-                  <div className="mx-3 mb-2 border-t border-border" aria-hidden />
+                  <div className="admin-sidebar-group-divider mx-3 mb-3" aria-hidden />
                 )}
                 {nav
                   .filter((n) => n.group === group)
@@ -401,49 +405,71 @@ function AdminShell({
                           ? `${navLabel(n)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
                           : navLabel(n)
                       }
-                      className={`admin-nav-link relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${collapsed ? "justify-center" : ""}`}
+                      className={`admin-nav-link group relative mb-1.5 flex min-h-12 items-center gap-3 rounded-2xl px-2.5 py-1.5 text-sm ${collapsed ? "justify-center px-1.5" : ""}`}
                     >
-                      <n.icon size={18} className="shrink-0" />
-                      {!collapsed && <span className="truncate">{navLabel(n)}</span>}
+                      <span
+                        className="admin-nav-icon grid size-9 shrink-0 place-items-center rounded-xl"
+                        aria-hidden
+                      >
+                        <n.icon size={18} strokeWidth={2.2} />
+                      </span>
+                      {!collapsed && (
+                        <span className="min-w-0 flex-1 truncate font-bold">{navLabel(n)}</span>
+                      )}
                       <NavBadge count={notificationCounts[n.to] ?? 0} collapsed={collapsed} />
                     </Link>
                   ))}
               </div>
             ))}
         </nav>
-        <div className="border-t border-border p-3">
-          {!collapsed && email && (
-            <div className="mb-2 flex items-center gap-3 rounded-lg bg-secondary/60 px-3 py-2.5">
-              <Initials name={email} />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium">{email}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {dc(isAdmin ? "admin" : isViewer ? "viewer" : "staff")}
-                </p>
-              </div>
+        <div className="admin-sidebar-footer m-3 mt-1 rounded-[1.5rem] p-2.5">
+          {email && (
+            <div
+              className={`admin-sidebar-user mb-2 flex items-center gap-3 rounded-2xl px-3 py-3 ${collapsed ? "justify-center px-0" : ""}`}
+              title={collapsed ? email : undefined}
+            >
+              <span className="admin-sidebar-avatar grid shrink-0 place-items-center rounded-2xl">
+                <Initials name={email} />
+              </span>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-extrabold text-foreground">{email}</p>
+                  <p className="admin-sidebar-role mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-extrabold">
+                    {dc(isAdmin ? "admin" : isViewer ? "viewer" : "staff")}
+                  </p>
+                </div>
+              )}
             </div>
           )}
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className={`w-full text-muted-foreground ${collapsed ? "justify-center px-0" : "justify-start"}`}
+          <Link
+            to="/"
+            title={t("admin.backToSite")}
+            aria-label={t("admin.backToSite")}
+            className={`admin-sidebar-action group mb-1.5 flex min-h-11 w-full items-center gap-3 rounded-2xl px-2.5 py-1.5 text-sm font-bold ${collapsed ? "justify-center px-1.5" : ""}`}
           >
-            <Link to="/" title={t("admin.backToSite")}>
-              <ExternalLink />
-              {!collapsed && t("admin.backToSite")}
-            </Link>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
+            <span
+              className="admin-sidebar-action-icon grid size-8 shrink-0 place-items-center rounded-xl"
+              aria-hidden
+            >
+              <ExternalLink size={16} strokeWidth={2.2} />
+            </span>
+            {!collapsed && <span className="truncate">{t("admin.backToSite")}</span>}
+          </Link>
+          <button
+            type="button"
             title={dc("signOut")}
-            className={`w-full text-muted-foreground ${collapsed ? "justify-center px-0" : "justify-start"}`}
+            aria-label={dc("signOut")}
+            className={`admin-sidebar-action admin-sidebar-signout group flex min-h-11 w-full items-center gap-3 rounded-2xl px-2.5 py-1.5 text-sm font-bold ${collapsed ? "justify-center px-1.5" : ""}`}
             onClick={() => setConfirmSignOut(true)}
           >
-            <LogOut />
-            {!collapsed && dc("signOut")}
-          </Button>
+            <span
+              className="admin-sidebar-action-icon grid size-8 shrink-0 place-items-center rounded-xl"
+              aria-hidden
+            >
+              <LogOut size={16} strokeWidth={2.2} />
+            </span>
+            {!collapsed && <span className="truncate">{dc("signOut")}</span>}
+          </button>
           <SignOutConfirmDialog
             open={confirmSignOut}
             busy={signingOut}
@@ -462,7 +488,7 @@ function AdminShell({
               title={dc(collapsed ? "expand" : "collapse")}
               aria-label={dc(collapsed ? "expand" : "collapse")}
               onClick={() => setCollapsed(!collapsed)}
-              className="hidden shrink-0 md:inline-flex"
+              className="admin-sidebar-collapse hidden shrink-0 md:inline-flex"
             >
               {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
@@ -505,7 +531,7 @@ function AdminShell({
           </div>
         </header>
         <nav
-          className="admin-scroll flex gap-1 overflow-x-auto border-b border-border bg-card p-2 md:hidden"
+          className="admin-mobile-nav admin-scroll flex gap-2 overflow-x-auto p-2.5 md:hidden"
           aria-label={dc("workspace")}
         >
           {nav.map((n) => (
@@ -518,10 +544,15 @@ function AdminShell({
                   ? `${navLabel(n)}: ${notificationCounts[n.to]} ${notificationCopy(lang, "unread")}`
                   : navLabel(n)
               }
-              className="relative flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
+              className="admin-mobile-nav-link relative flex min-h-11 shrink-0 items-center gap-2 rounded-2xl py-1.5 pe-3 ps-1.5 text-sm font-bold"
             >
-              <n.icon size={16} />
-              {navLabel(n)}
+              <span
+                className="admin-nav-icon grid size-8 shrink-0 place-items-center rounded-xl"
+                aria-hidden
+              >
+                <n.icon size={16} strokeWidth={2.2} />
+              </span>
+              <span className="whitespace-nowrap">{navLabel(n)}</span>
               <NavBadge count={notificationCounts[n.to] ?? 0} />
             </Link>
           ))}
