@@ -1423,10 +1423,12 @@
   font-weight: 700;
 }
 /* Team profiles: one aligned member row, concise access, tidy actions. */
-.team-profiles-panel {
+.team-profiles-panel,
+.registered-guests-panel {
   padding: 1rem;
 }
-.team-profiles-wrap {
+.team-profiles-wrap,
+.registered-guests-wrap {
   max-width: 100%;
   overflow-x: clip;
   border: 1px solid var(--border);
@@ -1437,7 +1439,13 @@
   min-width: 0;
   table-layout: fixed;
 }
-.team-profiles-table thead th {
+.registered-guests-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.team-profiles-table thead th,
+.registered-guests-table thead th {
   padding: 0.62rem 0.85rem;
   background: color-mix(in oklab, var(--secondary) 58%, var(--card));
   color: var(--muted-foreground);
@@ -1448,16 +1456,20 @@
   white-space: nowrap;
 }
 .team-profiles-table tbody td,
-.team-profiles-table tbody th {
+.team-profiles-table tbody th,
+.registered-guests-table tbody td,
+.registered-guests-table tbody th {
   min-width: 0;
   padding: 0.68rem 0.65rem;
   overflow-wrap: anywhere;
   vertical-align: middle;
 }
-.team-profile-row {
+.team-profile-row,
+.registered-guest-row {
   transition: background-color 160ms ease;
 }
-.team-profile-row:hover {
+.team-profile-row:hover,
+.registered-guest-row:hover {
   background: color-mix(in oklab, var(--copper) 5%, transparent);
 }
 .team-profile-row.is-new {
@@ -1471,7 +1483,14 @@
   font-weight: 400;
   text-align: start;
 }
-.team-profile-member .users-avatar {
+.registered-guest-member {
+  width: 30%;
+  min-width: 0;
+  font-weight: 400;
+  text-align: start;
+}
+.team-profile-member .users-avatar,
+.registered-guest-member .users-avatar {
   width: 2.55rem;
   height: 2.55rem;
 }
@@ -1564,6 +1583,47 @@
 .team-profile-actions .is-enable {
   border-color: rgb(22 163 74 / 0.45);
   color: #86efac;
+}
+/* Registered guests share the team-profile row language, with booking history. */
+.registered-guest-name {
+  overflow-wrap: anywhere;
+  font-weight: 950;
+  line-height: 1.35;
+}
+.registered-guest-contact {
+  width: 14%;
+  min-width: 0;
+}
+.registered-guest-history {
+  width: 11%;
+  min-width: 0;
+  white-space: nowrap;
+}
+.registered-guest-status {
+  width: 11%;
+  min-width: 0;
+}
+.registered-guest-history-pill {
+  display: inline-flex;
+  min-width: 3.4rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  border: 1px solid color-mix(in oklab, var(--copper) 42%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--copper) 12%, var(--card));
+  padding: 0.34rem 0.65rem;
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+.registered-guest-actions-cell {
+  width: 34%;
+  min-width: 0;
+}
+.registered-guest-actions .registered-guest-invite {
+  grid-column: 1 / -1;
 }
 @media (max-width: 767px) {
   .users-premium-page .premium-toolbar {

@@ -43,6 +43,17 @@ describe("deep premium admin redesign", () => {
     expect(arabic).toContain('viewerPermissions: "قراءة فقط"');
   });
 
+  it("keeps registered guests aligned with the compact team profile rows", () => {
+    const users = read("routes/_authenticated/admin.users.tsx");
+    const css = read("admin.css");
+    expect(users).toContain("registered-guests-table");
+    expect(users).toContain("registered-guest-history-pill");
+    expect(users).toContain("registered-guest-actions");
+    expect(users).not.toContain("min-w-[760px]");
+    expect(css).toContain(".registered-guests-table {");
+    expect(css).toContain(".registered-guest-actions .registered-guest-invite {");
+  });
+
   it("keeps sidebar searchable and footer outside the scrolling nav", () => {
     const shell = read("routes/_authenticated/admin.tsx");
     expect(shell).toContain("visibleNav");
