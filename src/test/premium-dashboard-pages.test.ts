@@ -28,7 +28,10 @@ describe("premium dashboard design system", () => {
         expect(
           source.includes("<PageHeader") ||
             source.includes("premium-hero") ||
-            source.includes("bg-gradient-to-br from-copper/20 via-"),
+            source.includes("bg-gradient-to-br from-copper/20 via-") ||
+            // Deep flat premium pages: hierarchy from spacing, typography
+            // and hairline borders, with no obvious shadows.
+            source.includes("border-b border-border pb-6"),
           page,
         ).toBe(true);
       }
