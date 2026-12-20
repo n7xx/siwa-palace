@@ -7,7 +7,7 @@ import {
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
-import { OwnerFigure } from "@/components/Editorial";
+import { KershefFigure, OwnerFigure } from "@/components/Editorial";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
@@ -65,9 +65,10 @@ function HomePage() {
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest).slice(0, 4);
-  // Owner-curated media only: curated home impressions first, then the
-  // wider owner gallery. No destination stock anywhere on
-  // the home page; empty slots render neutral placeholders.
+  // Property photography is owner-curated: curated home impressions
+  // first, then the wider owner gallery. The kershef heritage section
+  // is the documented exception and uses a credited public-domain
+  // photograph of old Shali. Empty owner slots render placeholders.
   const curated = ownerMediaPool(data, [
     MEDIA_SLOTS.homeImpressions,
     MEDIA_SLOTS.aboutStory,
@@ -275,10 +276,8 @@ function HomePage() {
       {/* Asymmetric visual: story */}
       <section id="land-story" className="land-story bg-secondary">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 md:grid-cols-12 lg:px-8">
-          <OwnerFigure
-            item={storyPhotos[1] ?? storyPhotos[0]}
-            caption={c("home.storyTitle")}
-            ratio="aspect-[3/4]"
+          <KershefFigure
+            caption={c("home.storyPhotoCaption")}
             className="story-portrait md:col-span-5"
           />
           <div className="md:col-span-6 md:col-start-7">
@@ -289,7 +288,7 @@ function HomePage() {
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">{c("home.storyBody")}</p>
             <OwnerFigure
               item={storyPhotos[2] ?? storyPhotos[0]}
-              caption={c("home.storyTitle")}
+              caption={ui("Siwa Palace")}
               className="story-detail mt-9 md:ms-auto md:w-4/5"
               ratio="aspect-[16/9]"
             />

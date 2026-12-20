@@ -404,7 +404,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="flex flex-col justify-between gap-6 border-b border-footer-border py-10 md:flex-row md:items-center md:py-12">
             <div>
-              <h2 className="font-display text-3xl leading-tight md:text-4xl">
+              <h2 className="footer-plan-title font-display text-3xl leading-tight md:text-4xl">
                 {c("footer.plan")}
               </h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-footer-muted">
@@ -472,7 +472,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           </div>
         </div>
         <nav className="lg:col-span-2" aria-label={c("footer.explore")}>
-          <h2 className="text-sm font-semibold">{c("footer.explore")}</h2>
+          <h2 className="footer-heading">{c("footer.explore")}</h2>
           <ul className="mt-3">
             {NAV.filter((n) => n.to !== "/faq" && n.to !== "/contact").map((n) => (
               <li key={n.to}>
@@ -484,7 +484,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           </ul>
         </nav>
         <nav className="lg:col-span-3" aria-label={c("footer.guest")}>
-          <h2 className="text-sm font-semibold">{c("footer.guest")}</h2>
+          <h2 className="footer-heading">{c("footer.guest")}</h2>
           <ul className="mt-3">
             <li>
               <Link to="/book" className={footerLink}>
@@ -519,7 +519,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           </ul>
         </nav>
         <div className="min-w-0 lg:col-span-3">
-          <h2 className="text-sm font-semibold">{c("contact.title")}</h2>
+          <h2 className="footer-heading">{c("contact.title")}</h2>
           <ul className="mt-3 space-y-3">
             <li className="flex items-start gap-3 pt-3 text-sm leading-relaxed text-footer-muted">
               <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-footer-accent" />

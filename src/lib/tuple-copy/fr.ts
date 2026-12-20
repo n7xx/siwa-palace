@@ -271,6 +271,8 @@ export const siteData = {
   "home.stayCta": "Voir les chambres",
   "home.storyEyebrow": "Bâti avec la terre",
   "home.storyTitle": "L'art du kershef",
+  "home.storyPhotoCaption":
+    "Murs en kershef dans la vieille Shali, à Siwa. Photo : Walaa, domaine public via Wikimedia Commons.",
   "home.storyBody":
     "La vieille ville de Shali fut élevée au XIIIᵉ siècle en kershef, une boue salée qui durcit comme la pierre. En 1926, de fortes pluies ramollirent ses murs et les habitants s'installèrent plus bas — mais la technique demeure, gardant les intérieurs frais l'été et tièdes les nuits du désert.",
   "home.galleryEyebrow": "Impressions",
@@ -422,7 +424,7 @@ export const siteData = {
   "faq.more": "Plus d'informations",
   "footer.tagline": "Écolodges dans l'oasis de Siwa, Égypte.",
   "footer.imagery":
-    "Les photographies de ce site sont des médias du Siwa Palace et de l'oasis de Siwa, sélectionnés par le propriétaire.",
+    "Les photos de l’établissement sont choisies par le propriétaire. Les vues patrimoniales sous licence sont créditées sur la page des sources.",
   "footer.imageSources": "Sources des images",
   "footer.explore": "Explorer",
   "footer.follow": "Suivre",

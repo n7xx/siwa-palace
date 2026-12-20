@@ -264,6 +264,8 @@ export const siteData = {
   "home.stayCta": "View rooms",
   "home.storyEyebrow": "Built from the land",
   "home.storyTitle": "The craft of kershef",
+  "home.storyPhotoCaption":
+    "Kershef walls in old Shali, Siwa. Photo: Walaa, public domain via Wikimedia Commons.",
   "home.storyBody":
     "Siwa's historic town of Shali was raised in the 13th century from kershef, salt-rich mud that dries as hard as stone. Heavy rains in 1926 softened its walls, and the townspeople moved to new houses below — yet the technique endures, keeping interiors cool in summer and warm on desert nights.",
   "home.galleryEyebrow": "Impressions",
@@ -413,7 +415,7 @@ export const siteData = {
   "faq.more": "More from the lodge",
   "footer.tagline": "Ecolodges Houses in Siwa Oasis, Egypt.",
   "footer.imagery":
-    "Photography on this website is owner-curated media of Siwa Palace and Siwa Oasis.",
+    "Property photos are owner-curated. Licensed Siwa heritage views are credited on the image sources page.",
   "footer.imageSources": "Image sources",
   "footer.explore": "Explore",
   "footer.follow": "Follow",
