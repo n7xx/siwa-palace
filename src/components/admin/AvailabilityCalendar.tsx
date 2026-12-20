@@ -962,14 +962,14 @@ export function AvailabilityCalendar({
       </div>
 
       <div className="mt-5 rounded-3xl border border-border bg-secondary/30 p-4">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           {modeToggle}
-          <div className="min-w-0 flex-1 sm:flex-none">{targetDroplist}</div>
+          <div className="min-w-0 w-full sm:w-auto sm:flex-1">{targetDroplist}</div>
           {canWrite && (
             <Button
               type="button"
               size="sm"
-              className="ms-auto min-h-12 rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              className="min-h-12 w-full rounded-full px-5 font-extrabold focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:ms-auto sm:w-auto"
               onClick={() => {
                 const first = selectedDate >= todayISO() ? selectedDate : todayISO();
                 openClosureForRange(first, first);
