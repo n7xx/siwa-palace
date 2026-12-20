@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n";
 const MAPS_URL =
   "https://www.google.com/maps/place/Siwa+Palace+Eco-Lodge/data=!4m2!3m1!1s0x147aaf53148b9f4f:0xc69436dcbecbc615";
 const REVIEW_URL = "https://g.page/r/CRXGy77cNpTGEBM/review";
-const EMBED_URL = "https://www.google.com/maps?q=place_id:ChIJT5-LFFOvehQRFcbLvtw2lMY&output=embed";
+const EMBED_URL = "https://www.google.com/maps?q=Siwa+Palace+Eco-Lodge,+El-Shahayem+Street,+Siwa+Oasis,+Egypt&z=16&output=embed";
 
 /** Real Google reviews for Siwa Palace Eco-Lodge, checked 20 Dec 2026. */
 const REVIEWS = [
