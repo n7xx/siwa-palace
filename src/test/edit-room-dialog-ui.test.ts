@@ -9,7 +9,9 @@ describe("edit room category dialog UI", () => {
     expect(adminUi).toContain("overflow-x-auto");
     expect(adminUi).toContain("min-h-8 shrink-0 whitespace-nowrap rounded-full");
     expect(adminUi).toContain("min-w-40 shrink-0 rounded-full");
-    expect(adminUi).toContain("rounded-xl border border-border bg-card/40");
+    expect(adminUi).toContain(
+      "rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-card to-copper/5",
+    );
   });
 
   it("edits categories in the single inventory view without a UUID title", () => {
