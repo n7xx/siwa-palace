@@ -636,10 +636,10 @@ function BookPage() {
                   return (
                     <li
                       key={cat.id}
-                      className="room-card booking-result-card overflow-hidden rounded-lg border border-border bg-card transition-shadow"
+                      className="room-card booking-result-card overflow-hidden rounded-[1.75rem] border border-copper/25 bg-card shadow-[0_20px_44px_-20px_rgba(120,72,20,0.45)] transition-shadow"
                     >
                       <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-                        <div className="group relative min-h-52 overflow-hidden bg-secondary">
+                        <div className="group relative min-h-60 overflow-hidden bg-secondary sm:min-h-52">
                           {photo && (
                             <img
                               src={photo}
