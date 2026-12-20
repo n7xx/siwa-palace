@@ -232,7 +232,7 @@ function AdminSettings() {
 
   return (
     <form
-      className="mx-auto w-full max-w-5xl space-y-5"
+      className="mx-auto w-full max-w-5xl space-y-5 pb-32 [&>section]:scroll-mb-36"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -667,7 +667,7 @@ function AdminSettings() {
         </div>
       </div>
 
-      <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-card/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.75)] backdrop-blur">
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-card/95 p-3 backdrop-blur sm:p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-bold">
           {dirty ? (
             <span

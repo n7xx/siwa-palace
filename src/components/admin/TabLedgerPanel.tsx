@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Landmark, ReceiptText, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { inputCls } from "@/components/admin/AdminUI";
+import { AdminDataGate, inputCls } from "@/components/admin/AdminUI";
 import { useI18n } from "@/lib/i18n";
 import { formatMinor } from "@/lib/booking/copy";
 import { apiCreateTabReceipt, apiTabReceipts, apiVoidTabReceipt } from "@/lib/api/contracts";
@@ -81,7 +81,7 @@ export function TabLedgerPanel() {
         {copy("adminOnly")}
       </p>
     );
-  if (query.isLoading) return <p className="p-6 text-sm text-muted-foreground">…</p>;
+  if (query.isLoading) return <AdminDataGate state="loading" />;
   if (query.isError || !query.data) {
     return (
       <div className="rounded-[1.5rem] border border-destructive/40 bg-card p-6 shadow-sm">

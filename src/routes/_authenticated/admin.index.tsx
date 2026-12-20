@@ -268,7 +268,7 @@ function AdminOverview() {
             />
           ) : (
             <div
-              className="h-48 w-full min-w-0 max-w-full overflow-hidden sm:h-64"
+              className="h-48 w-full min-w-0 max-w-full overflow-hidden rounded-[1.25rem] border border-border/70 bg-gradient-to-b from-secondary/45 to-card px-2 pt-3 sm:h-64"
               role="img"
               aria-label={dc("forecast")}
             >
@@ -278,15 +278,25 @@ function AdminOverview() {
                   margin={{ top: 4, right: 8, left: -18, bottom: 0 }}
                   barCategoryGap="22%"
                 >
+                  <defs>
+                    <linearGradient id="forecastBooked" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--primary)" />
+                      <stop offset="100%" stopColor="var(--copper)" />
+                    </linearGradient>
+                    <linearGradient id="forecastFree" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.45} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
                   <XAxis
                     dataKey="date"
                     tickFormatter={dayLabel}
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                    tick={{ fill: "var(--foreground)", fontSize: 11, fontWeight: 600 }}
                     interval={0}
-                    angle={-35}
+                    angle={-28}
                     textAnchor="end"
                     height={52}
                     tickMargin={8}
@@ -295,7 +305,7 @@ function AdminOverview() {
                     allowDecimals={false}
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tick={{ fill: "var(--foreground)", fontSize: 11, fontWeight: 600 }}
                     domain={[0, Math.max(1, sellable)]}
                   />
                   <Tooltip
@@ -304,17 +314,30 @@ function AdminOverview() {
                     contentStyle={{
                       background: "var(--popover)",
                       border: "1px solid var(--border)",
-                      borderRadius: 10,
+                      borderRadius: 16,
                       color: "var(--foreground)",
                       fontSize: 12,
+                      padding: "10px 12px",
                     }}
                     formatter={(v, name) => [
                       v as number,
                       name === "booked" ? dc("bookedRooms") : dc("freeRooms"),
                     ]}
                   />
-                  <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 4, 4]} />
-                  <Bar dataKey="free" stackId="a" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="booked"
+                    stackId="a"
+                    fill="url(#forecastBooked)"
+                    radius={[0, 0, 6, 6]}
+                    maxBarSize={34}
+                  />
+                  <Bar
+                    dataKey="free"
+                    stackId="a"
+                    fill="url(#forecastFree)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={34}
+                  />
                 </BarChart>
               </ResponsiveContainer>
               <table className="sr-only">
@@ -339,12 +362,12 @@ function AdminOverview() {
             </div>
           )}
           {sellable > 0 && (
-            <div className="mt-2 flex gap-5 px-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap gap-2 px-1 text-xs font-bold text-foreground">
+              <span className="flex items-center gap-2 rounded-full border border-border/70 bg-secondary/50 px-3 py-1.5">
                 <span className="size-2.5 rounded-sm bg-primary" />
                 {dc("bookedRooms")}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 rounded-full border border-border/70 bg-secondary/50 px-3 py-1.5">
                 <span className="size-2.5 rounded-sm bg-accent" />
                 {dc("freeRooms")}
               </span>
@@ -705,21 +728,31 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
         <div className="min-w-0 max-w-full">
           <h3 className="text-sm font-extrabold tracking-tight">{dc("createdPerDay")}</h3>
           <div
-            className="mt-2 h-36 w-full min-w-0 max-w-full overflow-hidden sm:h-44"
+            className="mt-2 h-36 w-full min-w-0 max-w-full overflow-hidden rounded-[1.25rem] border border-border/70 bg-gradient-to-b from-secondary/45 to-card px-2 pt-3 sm:h-44"
             role="img"
             aria-label={dc("createdPerDay")}
           >
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart data={series} margin={{ top: 4, right: 8, left: -22, bottom: 0 }}>
+              <BarChart
+                data={series}
+                margin={{ top: 4, right: 8, left: -22, bottom: 0 }}
+                barCategoryGap="24%"
+              >
+                <defs>
+                  <linearGradient id="createdBookings" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--primary)" />
+                    <stop offset="100%" stopColor="var(--copper)" />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={dayLabel}
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                  tick={{ fill: "var(--foreground)", fontSize: 11, fontWeight: 600 }}
                   interval={0}
-                  angle={-35}
+                  angle={-28}
                   textAnchor="end"
                   height={48}
                   tickMargin={8}
@@ -728,7 +761,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   allowDecimals={false}
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                  tick={{ fill: "var(--foreground)", fontSize: 11, fontWeight: 600 }}
                 />
                 <Tooltip
                   cursor={{ fill: "var(--muted)", opacity: 0.5 }}
@@ -736,15 +769,17 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   contentStyle={{
                     background: "var(--popover)",
                     border: "1px solid var(--border)",
-                    borderRadius: 10,
+                    borderRadius: 16,
                     color: "var(--foreground)",
                     fontSize: 12,
+                    padding: "10px 12px",
                   }}
                   formatter={(v) => [v as number, dc("bookingsCreated")]}
                 />
                 <Bar
                   dataKey="count"
-                  radius={[4, 4, 0, 0]}
+                  radius={[7, 7, 0, 0]}
+                  maxBarSize={30}
                   cursor="pointer"
                   onClick={(entry) => {
                     const date = (entry as { date?: string })?.date;
@@ -752,7 +787,11 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
                   }}
                 >
                   {series.map((d) => (
-                    <Cell key={d.date} fill={d.date === day ? "var(--primary)" : "var(--accent)"} />
+                    <Cell
+                      key={d.date}
+                      fill={d.date === day ? "url(#createdBookings)" : "var(--accent)"}
+                      fillOpacity={d.date === day ? 1 : 0.55}
+                    />
                   ))}
                 </Bar>
               </BarChart>

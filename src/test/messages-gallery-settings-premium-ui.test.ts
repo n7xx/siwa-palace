@@ -27,7 +27,8 @@ describe("messages, gallery and settings premium UI", () => {
     expect(settings).toContain("rounded-[1.75rem]");
     expect(settings).toContain('t("admin.unsavedChanges")');
     expect(settings).toContain('t("admin.taxAndTimes")');
-    expect(settings).toContain("sticky bottom-4");
+    expect(settings).toContain("sticky bottom-3");
+    expect(settings).toContain("pb-32");
     expect(settings).toContain("#dcfce7");
   });
 
