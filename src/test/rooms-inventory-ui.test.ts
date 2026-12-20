@@ -32,6 +32,19 @@ describe("rooms and inventory UI", () => {
     expect(inventory).toContain("sm:grid-cols-2 2xl:grid-cols-3");
   });
 
+  it("exposes a clear rooms and categories archive with safe restore actions", () => {
+    expect(inventory).toContain('id="rooms-categories-archive"');
+    expect(inventory).toContain('dc("archiveRoomsCategories")');
+    expect(inventory).toContain('dc(showArchive ? "hideArchive" : "showArchive")');
+    expect(inventory).toContain("archivedCategories.map");
+    expect(inventory).toContain("archivedRooms.map");
+    expect(inventory).toContain('dc("restoreCategory")');
+    expect(inventory).toContain('dc("restoreRoomTo")');
+    expect(inventory).toContain("archived: false");
+    expect(inventory).toContain("categoryId: target.id");
+    expect(inventory).toContain('status: "in_service"');
+  });
+
   it("names blocking physical rooms and links to their section", () => {
     expect(inventory).toContain("setBlockedDeleteCategory(c)");
     expect(inventory).toContain('dc("categoryDeleteBlocked")');
