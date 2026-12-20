@@ -17,6 +17,9 @@ import type { GalleryItem } from "@/lib/types";
 import { galleryDisplayUrl, gallerySrcSet } from "@/lib/media";
 import { importedText } from "@/lib/booking-listing-copy";
 import { PlaceholderImage } from "./PlaceholderImage";
+import kershef540 from "@/assets/siwa-kershef-540.webp";
+import kershef720 from "@/assets/siwa-kershef-720.webp";
+import kershef900 from "@/assets/siwa-kershef.webp";
 
 /**
  * Owner-curated photograph with a neutral caption. Replaces the former
@@ -60,6 +63,43 @@ export function OwnerFigure({
         )}
       </div>
       {url && <figcaption className="mt-2 text-xs text-muted-foreground">{text}</figcaption>}
+    </figure>
+  );
+}
+
+/**
+ * The kershef story needs a photograph of the material itself, not a
+ * general hotel view. This public-domain Wikimedia Commons photograph
+ * shows the textured salt-and-mud walls of old Shali at sunset; its
+ * credit is rendered in the caption and documented in
+ * docs/image-licenses.md.
+ */
+export function KershefFigure({
+  caption,
+  className = "",
+}: {
+  caption: string;
+  className?: string;
+}) {
+  return (
+    <figure className={className}>
+      <div className="editorial-photo aspect-[3/4] overflow-hidden bg-sand">
+        <img
+          src={kershef900}
+          srcSet={`${kershef540} 540w, ${kershef720} 720w, ${kershef900} 900w`}
+          sizes="(max-width: 768px) calc(100vw - 2.5rem), 34vw"
+          width={900}
+          height={1200}
+          alt={caption}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+        />
+      </div>
+      <figcaption className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {caption}
+      </figcaption>
     </figure>
   );
 }

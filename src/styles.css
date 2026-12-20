@@ -1269,9 +1269,23 @@ html[dir="rtl"] * {
   border-radius: 1rem;
   padding-inline: 1.1rem;
 }
-.public-page-shell footer h2 {
+/* Only the booking call-to-action gets display type. Footer navigation
+   headings stay compact so Arabic words never break inside a column. */
+.public-page-shell footer .footer-plan-title {
   font-size: clamp(2.8rem, 6vw, 5.5rem);
-  line-height: 0.95;
+  line-height: 1.08;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-wrap: balance;
+}
+.public-page-shell footer .footer-heading {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-wrap: balance;
 }
 @media (max-width: 767px) {
   .home-hero {

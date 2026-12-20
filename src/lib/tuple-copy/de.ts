@@ -272,6 +272,8 @@ export const siteData = {
   "home.stayCta": "Zimmer ansehen",
   "home.storyEyebrow": "Aus dem Land gebaut",
   "home.storyTitle": "Die Kunst des Kershef",
+  "home.storyPhotoCaption":
+    "Kershef-Mauern im alten Shali, Siwa. Foto: Walaa, gemeinfrei über Wikimedia Commons.",
   "home.storyBody":
     "Siwas historische Stadt Shali entstand im 13. Jahrhundert aus Kershef, salzhaltigem Lehm, der hart wie Stein trocknet. Starke Regenfälle 1926 weichten die Mauern auf, und die Bewohner zogen in neue Häuser darunter — doch die Technik lebt weiter und hält Räume im Sommer kühl und in Wüstennächten warm.",
   "home.galleryEyebrow": "Eindrücke",
@@ -421,7 +423,7 @@ export const siteData = {
   "faq.more": "Mehr von der Lodge",
   "footer.tagline": "Ecolodges in der Oase Siwa, Ägypten.",
   "footer.imagery":
-    "Die Fotografien auf dieser Website sind vom Eigentümer ausgewählte Medien des Siwa Palace und der Oase Siwa.",
+    "Fotos des Hauses wählt der Eigentümer aus. Lizenzierte Ansichten des Erbes von Siwa sind auf der Bildquellenseite genannt.",
   "footer.imageSources": "Bildquellen",
   "footer.explore": "Entdecken",
   "footer.follow": "Folgen",
