@@ -19,7 +19,7 @@ import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { canonicalRoomCategories } from "@/lib/room-categories";
 import { normalizePhone } from "@/lib/phone";
-import { CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } from "@/lib/calendar-colors";
+import { CALENDAR_COLOR_MEANINGS, DEFAULT_CALENDAR_COLOR } from "@/lib/calendar-colors";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
@@ -634,34 +634,32 @@ export function ManualBookingModal({
             className={inputCls + " mt-1"}
           />
         </label>
-        <div className="text-sm sm:col-span-2">
-          <span className="font-bold">
-            {lang === "ar" ? "لون الحجز في الكاليندر" : "Calendar colour"}
+        <label className="text-sm sm:col-span-2">
+          {lang === "ar" ? "لون الحجز في الكاليندر" : "Calendar colour"}
+          <span className="mt-1 flex items-center gap-2">
+            <span
+              aria-hidden
+              className="size-6 shrink-0 rounded-full border border-black/20"
+              style={{ backgroundColor: f.calendarColor }}
+            />
+            <select
+              value={f.calendarColor}
+              onChange={(e) => set("calendarColor", e.target.value)}
+              className={inputCls + " flex-1"}
+            >
+              {CALENDAR_COLOR_MEANINGS.map((m) => (
+                <option key={m.color} value={m.color}>
+                  {lang === "ar" ? m.ar : m.en}
+                </option>
+              ))}
+            </select>
           </span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {CALENDAR_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={c}
-                aria-pressed={f.calendarColor === c}
-                onClick={() => set("calendarColor", c)}
-                className={
-                  "size-9 rounded-full border-2 transition " +
-                  (f.calendarColor === c
-                    ? "scale-110 border-foreground ring-2 ring-copper ring-offset-2"
-                    : "border-white/60 hover:scale-105")
-                }
-                style={{ backgroundColor: c }}
-              />
-            ))}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
+          <span className="mt-1 block text-xs text-muted-foreground">
             {lang === "ar"
-              ? "اللون الأول هو الافتراضي للحجوزات العادية، واختار لون تاني لو عايز تميز حجز معين زي شركات أو مجموعات."
-              : "First colour is the default for normal bookings; pick another to mark e.g. companies or groups."}
-          </p>
-        </div>
+              ? "كل لون معين لحاجة، اختار من القايمة والحجز هيظهر في الكاليندر بنفس اللون."
+              : "Each colour is assigned to a meaning; pick from the list."}
+          </span>
+        </label>
         <label className="text-sm">
           {o("guestName")}
           <input
