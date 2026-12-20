@@ -8,12 +8,18 @@ const settings = readFileSync("src/routes/_authenticated/admin.settings.tsx", "u
 const adminUi = readFileSync("src/components/admin/AdminUI.tsx", "utf8");
 
 describe("archive visibility and premium polish", () => {
-  it("puts the open rooms and categories archive before category cards with a header jump", () => {
-    expect(inventory).toContain("useState(true)");
+  it("keeps the rooms and categories archive closed by default at the bottom", () => {
+    expect(inventory).toContain("const [showArchive, setShowArchive] = useState(false)");
+    expect(inventory).not.toContain("const [showArchive, setShowArchive] = useState(true)");
     expect(inventory).toContain('href="#rooms-categories-archive"');
-    expect(inventory.indexOf('id="rooms-categories-archive"')).toBeLessThan(
+    expect(inventory.indexOf('id="rooms-categories-archive"')).toBeGreaterThan(
       inventory.indexOf('id="room-categories"'),
     );
+    expect(inventory.indexOf('id="rooms-categories-archive"')).toBeGreaterThan(
+      inventory.indexOf('id="physical-rooms"'),
+    );
+    expect(inventory).toContain("onClick={() => setShowArchive(true)}");
+    expect(inventory).toContain("onClick={() => setShowArchive((value) => !value)}");
     expect(inventory).toContain('dc("archiveRoomsCategories")');
     expect(inventory).toContain("archivedCategories.map");
     expect(inventory).toContain("archivedRooms.map");
