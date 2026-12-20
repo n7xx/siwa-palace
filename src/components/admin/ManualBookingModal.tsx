@@ -23,6 +23,7 @@ import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
   "whatsapp",
+  "instagram",
   "messenger",
   "walk_in",
   "booking_com",
