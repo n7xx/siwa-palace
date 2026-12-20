@@ -187,11 +187,21 @@ function EmailsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-          {o("emails")}
-        </h1>
+    <div className="premium-page premium-email-layout max-w-7xl">
+      <div className="premium-hero premium-email-hero flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <span className="premium-eyebrow">{o("emailSettings")}</span>
+          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {o("emails")}
+          </h1>
+          <p className="mt-3 flex items-center gap-3 text-sm font-bold text-muted-foreground">
+            <span
+              className={`premium-status-dot ${status.data?.email ? "" : "is-off"}`}
+              aria-hidden
+            />
+            {status.data?.email ? o("configured") : o("providerMissing")}
+          </p>
+        </div>
         <AdminExportButtons
           section="emails"
           title={o("emails")}
@@ -223,10 +233,32 @@ function EmailsPage() {
           ]}
         />
       </div>
+      <section className="premium-kpis premium-email-kpis" aria-label={o("emailLog")}>
+        {[
+          [o("em_sent"), (log.data ?? []).filter((row) => row.status === "sent").length],
+          [
+            o("em_failed"),
+            (log.data ?? []).filter((row) => row.status === "failed" || row.status === "skipped")
+              .length,
+          ],
+          [
+            o("em_pending"),
+            (log.data ?? []).filter((row) => row.status !== "sent" && row.status !== "failed")
+              .length,
+          ],
+          [o("attempts"), (log.data ?? []).reduce((sum, row) => sum + row.attempts, 0)],
+        ].map(([label, value]) => (
+          <article key={String(label)} className="premium-kpi">
+            <p className="premium-kpi-label">{label}</p>
+            <p className="premium-kpi-value">{formatNumber(lang, Number(value))}</p>
+            <p className="premium-kpi-hint">{o("emailLog")}</p>
+          </article>
+        ))}
+      </section>
       {status.data && !status.data.email && (
         <p
           role="status"
-          className="mt-4 rounded-[1.5rem] border border-copper/40 bg-copper/10 font-semibold p-4 text-sm"
+          className="premium-email-warning premium-panel border-copper/50 bg-copper/10 p-5 text-sm font-extrabold"
         >
           {o("providerMissing")}
         </p>
@@ -239,10 +271,10 @@ function EmailsPage() {
       {form && (
         <form
           onSubmit={(e) => void save(e)}
-          className="mt-6 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
+          className="premium-panel premium-email-settings p-5 sm:p-7"
         >
           <h2 className="text-base font-semibold">{o("emailSettings")}</h2>
-          <label className="mt-4 flex items-center gap-2 text-sm">
+          <label className="premium-switch-row mt-5 text-sm">
             <input
               type="checkbox"
               checked={form.enabled}
@@ -250,7 +282,7 @@ function EmailsPage() {
             />
             {o("emailsEnabled")}
           </label>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="premium-switch-grid mt-3">
             {TOGGLES.map((k) => (
               <label key={k} className="flex items-center gap-2 text-sm">
                 <input
@@ -312,7 +344,7 @@ function EmailsPage() {
       )}
 
       <form
-        className="mt-6 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
+        className="premium-panel premium-email-preview p-5 sm:p-7"
         onSubmit={async (e) => {
           e.preventDefault();
           if (busyRef.current) return;
@@ -374,7 +406,7 @@ function EmailsPage() {
         </div>
       </form>
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+      <div className="premium-panel premium-email-log-head flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
         <h2 className="text-base font-semibold">{o("emailLog")}</h2>
         <Button
           variant="ghost"
@@ -407,7 +439,7 @@ function EmailsPage() {
         </p>
       )}
       {!!log.data?.length && (
-        <div className="mt-3 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
+        <div className="premium-table-wrap premium-email-log">
           <table className="w-full text-sm">
             <thead className="bg-secondary">
               <tr>
@@ -420,7 +452,11 @@ function EmailsPage() {
             </thead>
             <tbody>
               {log.data.map((r) => (
-                <tr key={r.id} className="border-t border-border align-top">
+                <tr
+                  key={r.id}
+                  data-status={r.status}
+                  className="email-delivery-card border-t border-border align-top"
+                >
                   <td className="px-3 py-2">
                     {kindLabel(r.kind)}
                     <span className="block font-mono text-xs text-muted-foreground">
