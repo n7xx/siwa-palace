@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, CalendarOff } from "lucide-react";
+import { CalendarDays, CalendarOff, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { Panel } from "@/components/admin/DashboardUI";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBooking } from "@/lib/booking/db";
 import { todayISO } from "@/lib/booking/engine";
 import {
@@ -43,10 +44,10 @@ export function SelectAllToggle({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-secondary/60">
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-secondary/60">
       <input
         type="checkbox"
-        className="size-5 shrink-0 accent-current"
+        className="size-4 shrink-0 accent-current"
         checked={checked}
         aria-checked={indeterminate ? "mixed" : checked}
         ref={(el) => {
@@ -201,18 +202,19 @@ export function AvailabilityCalendar({
   const conflictRows = closureTargets
     .map((target) => ({ target, reservations: conflictsFor(target) }))
     .filter((row) => row.reservations.length);
-  const selectableCount = data.categories.length + data.rooms.length;
-  const checkedCount = checkedCategoryIds.size + checkedRoomIds.size;
-  const allSelected = allRooms || (selectableCount > 0 && checkedCount === selectableCount);
-  const partiallySelected = !allSelected && checkedCount > 0;
-  const toggleSelectAll = () => {
-    if (allSelected) {
-      setCheckedRoomIds(new Set());
-      setCheckedCategoryIds(new Set());
-      setAllRooms(false);
+  const modeItems = mode === "category" ? data.categories : data.rooms;
+  const modeChecked = mode === "category" ? checkedCategoryIds : checkedRoomIds;
+  const modeAllSelected = modeItems.length > 0 && modeChecked.size === modeItems.length;
+  const modePartiallySelected = !modeAllSelected && modeChecked.size > 0;
+  const toggleModeSelectAll = () => {
+    if (mode === "category") {
+      setCheckedCategoryIds(
+        modeAllSelected ? new Set() : new Set(data.categories.map((c) => c.id)),
+      );
+      if (!modeAllSelected && data.categories[0]) setCategoryId(data.categories[0].id);
     } else {
-      setCheckedRoomIds(new Set(data.rooms.map((r) => r.id)));
-      setCheckedCategoryIds(new Set(data.categories.map((c) => c.id)));
+      setCheckedRoomIds(modeAllSelected ? new Set() : new Set(data.rooms.map((r) => r.id)));
+      if (!modeAllSelected && data.rooms[0]) setRoomId(data.rooms[0].id);
     }
   };
   const submitClosure = async (onlyNonConflicting = false) => {
@@ -265,11 +267,11 @@ export function AvailabilityCalendar({
   ) => (
     <label
       key={id}
-      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
+      className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary/60"
     >
       <input
         type="checkbox"
-        className="size-5 shrink-0 accent-current"
+        className="size-4 shrink-0 accent-current"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -313,36 +315,68 @@ export function AvailabilityCalendar({
         </p>
       </div>
 
-      <fieldset className="mt-4 space-y-2">
-        <legend className="pb-1 text-sm font-semibold">
-          {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
-        </legend>
-        <div className="grid max-h-56 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-3">
-          {mode === "category"
-            ? data.categories.map((c) =>
-                checkboxRow(
-                  c.id,
-                  importedText(c.name, lang) || dc("unnamedRoom"),
-                  checkedCategoryIds.has(c.id),
-                  (checked) => {
-                    setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
-                    if (checked) setCategoryId(c.id);
-                  },
-                ),
-              )
-            : data.rooms.map((r) =>
-                checkboxRow(
-                  r.id,
-                  r.label || dc("unnamedRoom"),
-                  checkedRoomIds.has(r.id),
-                  (checked) => {
-                    setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
-                    if (checked) setRoomId(r.id);
-                  },
-                ),
-              )}
-        </div>
-      </fieldset>
+      <div className="mt-4">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full justify-between gap-3 sm:w-80"
+              aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+            >
+              <span className="min-w-0 truncate text-start">
+                {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">
+                  {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
+                </span>
+                <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+              </span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="w-[min(92vw,22rem)] p-2"
+            aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
+          >
+            <div className="border-b border-border pb-1">
+              <SelectAllToggle
+                checked={modeAllSelected}
+                indeterminate={modePartiallySelected}
+                selectLabel={dc("closureSelectAll")}
+                clearLabel={dc("closureClearSelection")}
+                onToggle={toggleModeSelectAll}
+              />
+            </div>
+            <div className="max-h-64 overflow-y-auto pt-1">
+              {mode === "category"
+                ? data.categories.map((c) =>
+                    checkboxRow(
+                      c.id,
+                      importedText(c.name, lang) || dc("unnamedRoom"),
+                      checkedCategoryIds.has(c.id),
+                      (checked) => {
+                        setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
+                        if (checked) setCategoryId(c.id);
+                      },
+                    ),
+                  )
+                : data.rooms.map((r) =>
+                    checkboxRow(
+                      r.id,
+                      r.label || dc("unnamedRoom"),
+                      checkedRoomIds.has(r.id),
+                      (checked) => {
+                        setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
+                        if (checked) setRoomId(r.id);
+                      },
+                    ),
+                  )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
 
       {canWrite && (
         <section
@@ -354,13 +388,6 @@ export function AvailabilityCalendar({
               <CalendarOff aria-hidden className="size-4" />
               {dc("closeRooms")}
             </h3>
-            <SelectAllToggle
-              checked={allSelected}
-              indeterminate={partiallySelected}
-              selectLabel={dc("closureSelectAll")}
-              clearLabel={dc("closureClearSelection")}
-              onToggle={toggleSelectAll}
-            />
             <span className="text-sm text-muted-foreground" aria-live="polite">
               {formatNumber(lang, closureTargets.length)} {dc("closureSelectedCount")} ·{" "}
               {formatNumber(lang, affectedRoomIds.size)} {dc("closureAffectedRooms")}
@@ -441,32 +468,18 @@ export function AvailabilityCalendar({
       )}
 
       {mode === "category" && (
-        <p className="mt-4 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-sm leading-6">
-          <bdi
-            dir="ltr"
-            className="me-2 inline-flex rounded-full border border-primary/30 bg-primary/15 px-2.5 py-1 text-base font-extrabold tabular-nums text-primary"
-          >
-            5/5
-          </bdi>
-          {dc("calendarCountHint")}
-        </p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">{dc("calendarCountHint")}</p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         {(["available", "partial", "booked", "closed", "out_of_service"] as const).map((status) => (
-          <span
-            key={status}
-            className="flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1"
-          >
-            <span
-              aria-hidden
-              className={`size-2.5 rounded-full ring-2 ring-background ${STATUS_DOT[status]}`}
-            />
+          <span key={status} className="flex items-center gap-1.5">
+            <span aria-hidden className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
             {statusLabel(status)}
           </span>
         ))}
       </div>
 
-      <div className="availability-calendar mt-5 flex justify-center overflow-x-auto rounded-2xl border border-border bg-gradient-to-b from-background/80 to-muted/30 px-2 py-5 sm:px-4">
+      <div className="availability-calendar mt-4 overflow-x-auto">
         <Calendar
           mode="single"
           numberOfMonths={1}
@@ -480,13 +493,15 @@ export function AvailabilityCalendar({
           }}
           locale={locale}
           dir={lang === "ar" ? "rtl" : "ltr"}
-          className="mx-auto w-fit max-w-full rounded-3xl border border-border bg-card p-3 shadow-md [--cell-size:2.65rem] min-[420px]:[--cell-size:3.1rem] sm:p-5 sm:[--cell-size:3.35rem]"
+          className="mx-auto w-full max-w-xl bg-transparent p-1 [--cell-size:2.9rem] min-[420px]:[--cell-size:3.4rem] sm:p-2 sm:[--cell-size:3.8rem]"
           classNames={{
-            caption_label: "text-lg font-bold tracking-tight",
-            today: "rounded-xl bg-secondary text-copper ring-2 ring-inset ring-copper/60",
+            caption_label: "text-base font-semibold tracking-tight",
+            weekday: "pb-2 text-xs font-medium text-muted-foreground",
+            week: "mt-1 flex w-full gap-1",
+            today: "[&_button]:font-bold [&_button]:text-copper",
             outside: "text-muted-foreground opacity-40",
             selected:
-              "[&_button]:!ring-2 [&_button]:!ring-copper [&_button]:!ring-offset-2 [&_button]:!ring-offset-card [&_button]:shadow-md",
+              "[&_button]:!bg-primary [&_button]:!text-primary-foreground [&_button]:shadow-sm",
           }}
           modifiers={{
             available: hasStatus("available"),
@@ -497,13 +512,11 @@ export function AvailabilityCalendar({
           }}
           modifiersClassNames={{
             available:
-              "[&_button]:rounded-xl [&_button]:border [&_button]:border-primary/40 [&_button]:text-primary [&_button]:bg-primary/15 [&_button]:hover:bg-primary/25",
-            partial:
-              "[&_button]:rounded-xl [&_button]:border [&_button]:border-copper/50 [&_button]:text-copper [&_button]:bg-copper/20 [&_button]:hover:bg-copper/30",
+              "[&_button]:rounded-lg [&_button]:bg-primary/[0.06] [&_button]:hover:bg-primary/10",
+            partial: "[&_button]:rounded-lg [&_button]:bg-copper/10 [&_button]:hover:bg-copper/15",
             booked:
-              "[&_button]:rounded-xl [&_button]:border [&_button]:border-destructive/45 [&_button]:!text-destructive [&_button]:!bg-destructive/20 [&_button]:disabled:opacity-100",
-            closed:
-              "[&_button]:rounded-xl [&_button]:border [&_button]:border-border [&_button]:text-muted-foreground [&_button]:bg-muted [&_button]:bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,hsl(var(--border)/0.35)_6px,hsl(var(--border)/0.35)_12px)]",
+              "[&_button]:rounded-lg [&_button]:bg-destructive/[0.07] [&_button]:disabled:opacity-100",
+            closed: "[&_button]:rounded-lg [&_button]:bg-muted/70 [&_button]:text-muted-foreground",
             outOfService:
               "[&_button]:text-muted-foreground [&_button]:line-through [&_button]:opacity-60",
           }}
@@ -526,13 +539,13 @@ export function AvailabilityCalendar({
                   data-status={day?.status}
                   data-date={date}
                 >
-                  <span className="text-base font-extrabold leading-none tabular-nums">
+                  <span className="text-sm font-semibold leading-none tabular-nums">
                     {props.day.date.getDate()}
                   </span>
                   {categoryDay && (
                     <span
                       dir="ltr"
-                      className="rounded-full border border-current/30 bg-background/90 px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums shadow-sm"
+                      className="text-[11px] font-medium leading-none tabular-nums opacity-75"
                     >
                       {formatNumber(lang, categoryDay.freeRooms)}/
                       {formatNumber(lang, categoryDay.totalRooms)}
@@ -548,7 +561,7 @@ export function AvailabilityCalendar({
       {selectedDay && (
         <section
           aria-label={dc("calendarSelectedDay")}
-          className="mx-auto mt-4 grid max-w-2xl gap-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm sm:grid-cols-[1fr_auto] sm:items-center"
+          className="mx-auto mt-4 grid max-w-xl gap-3 border-t border-border pt-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center"
         >
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -586,12 +599,14 @@ export function AvailabilityCalendar({
             )}
           </div>
           {selectedCategoryDay && (
-            <p className="rounded-xl bg-primary/10 px-4 py-3 text-center font-bold text-primary">
-              <bdi dir="ltr" className="block text-xl tabular-nums">
-                {formatNumber(lang, selectedCategoryDay.freeRooms)}/
+            <p className="text-start sm:text-end">
+              <bdi dir="ltr" className="block text-lg font-semibold tabular-nums">
+                {formatNumber(lang, selectedCategoryDay.freeRooms)} /{" "}
                 {formatNumber(lang, selectedCategoryDay.totalRooms)}
               </bdi>
-              <span className="mt-1 block text-xs">{freeOfTotal(selectedCategoryDay)}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {freeOfTotal(selectedCategoryDay)}
+              </span>
             </p>
           )}
         </section>

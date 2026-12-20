@@ -160,9 +160,9 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     expect(calendar).toContain('from "@/components/ui/calendar"');
     expect(calendar).toContain("numberOfMonths={1}");
     expect(calendar).toContain(
-      "[--cell-size:2.65rem] min-[420px]:[--cell-size:3.1rem] sm:p-5 sm:[--cell-size:3.35rem]",
+      "[--cell-size:2.9rem] min-[420px]:[--cell-size:3.4rem] sm:p-2 sm:[--cell-size:3.8rem]",
     );
-    expect(calendar).toContain('caption_label: "text-lg font-bold tracking-tight"');
+    expect(calendar).toContain('caption_label: "text-base font-semibold tracking-tight"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
     expect(calendar).not.toContain("md:grid-cols-2");
     expect(calendar).not.toContain("max-w-[760px]");
