@@ -82,8 +82,8 @@ export function StatCard({
 }) {
   return (
     <div
-      data-stat-card="solid"
-      className="group relative min-h-36 overflow-hidden rounded-[1.5rem] border border-border bg-card p-5 text-card-foreground"
+      data-stat-card="compact"
+      className="group relative flex h-full min-h-32 flex-col overflow-hidden rounded-[1.5rem] border border-border bg-card p-4 text-card-foreground transition duration-200 hover:border-copper/45"
     >
       <div
         aria-hidden
@@ -94,17 +94,17 @@ export function StatCard({
           {label}
         </p>
         <span
-          className={`grid size-11 shrink-0 place-items-center rounded-2xl border border-border/70 ${tones[tone]}`}
+          className={`grid size-10 shrink-0 place-items-center rounded-2xl border border-border/70 ${tones[tone]}`}
         >
           <I size={20} />
         </span>
       </div>
-      <p className="mt-3 min-w-0 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums">
+      <p className="mt-auto min-w-0 pt-3 text-[2rem] font-extrabold leading-none tracking-tight tabular-nums">
         <bdi className="block break-words">{value}</bdi>
       </p>
       {progress !== undefined && (
         <div
-          className="mt-4 h-2.5 overflow-hidden rounded-full border border-border/70 bg-secondary"
+          className="mt-3 h-2.5 overflow-hidden rounded-full border border-border/70 bg-secondary"
           aria-hidden
         >
           <div
@@ -114,7 +114,7 @@ export function StatCard({
         </div>
       )}
       {hint && (
-        <p className="mt-3 break-words text-xs font-semibold leading-5 text-muted-foreground">
+        <p className="mt-2 break-words text-xs font-semibold leading-5 text-muted-foreground">
           {hint}
         </p>
       )}

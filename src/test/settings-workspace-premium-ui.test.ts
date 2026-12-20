@@ -65,6 +65,6 @@ describe("settings workspace premium UI", () => {
     expect(settings).toContain("exportJson");
     expect(settings).toContain("<LocalizedField");
     expect(settings).toContain("maxLength={1000}");
-    expect(settings).toContain("sticky bottom-4");
+    expect(settings).toContain("sticky bottom-3");
   });
 });
