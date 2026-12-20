@@ -780,6 +780,14 @@ export const dashboardData = {
   sudoScopeHint:
     "Apri la gestione utenti per creare, modificare, disattivare, ripristinare ed eliminare account. Resta aperta per poco tempo, poi si chiude da sola. Riguarda solo la gestione utenti, nient’altro nella dashboard.",
   sudoOpen: "Apri gestione utenti",
+  sudoChooseMethod: "Scegli un metodo di conferma per aprire la gestione utenti.",
+  sudoOpenGoogle: "Apri con Google",
+  sudoOpenPasskey: "Apri con passkey",
+  sudoOpenPassword: "Apri con password",
+  sudoGoogleNoPasswordHint:
+    "Questo account Google non ha una password locale, quindi non serve nessuna password. Conferma con Google o con la passkey.",
+  sudoPasswordOptionalHint:
+    "Google o la passkey sono sufficienti. La password locale qui sotto è solo un’altra opzione.",
   sudoActive: "La gestione utenti è aperta",
   sudoClosedState: "La gestione utenti è chiusa",
   sudoExpiresIn: "Si chiude tra",
@@ -962,6 +970,16 @@ export const dashboardData = {
     "digita esattamente il nome utente o l’indirizzo e-mail mostrati per questo utente prima di eliminare l’account.",
   saveErrorReauth:
     "la conferma della password manca o è errata. Inserisci la password attuale e riprova.",
+  saveErrorReauthGeneric:
+    "La conferma manca o è scaduta. Conferma di nuovo con Google, la passkey o la password se mostrata.",
+  saveErrorGoogleReauth:
+    "La conferma Google non è stata completata. Conferma lo stesso account Google e riprova. Non serve una password locale.",
+  saveErrorPasskeyReauth:
+    "La conferma con passkey non è stata completata. Riprova la passkey o conferma con Google.",
+  saveErrorPasswordNotSet:
+    "Questo account non ha una password locale. Conferma invece con Google o con la passkey.",
+  saveErrorSessionNotFresh:
+    "Il tuo accesso è troppo vecchio per questa conferma. Accedi di nuovo, poi conferma con Google o con la passkey.",
   saveErrorLastAdmin:
     "questo è l’ultimo account Admin, quindi non può essere rimosso o eliminato. Dai prima Admin a un altro account.",
   saveErrorCannotDeleteSelf:

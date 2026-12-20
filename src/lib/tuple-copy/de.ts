@@ -783,6 +783,14 @@ export const dashboardData = {
   sudoScopeHint:
     "Öffnen Sie die Benutzerverwaltung, um Konten zu erstellen, zu bearbeiten, zu deaktivieren, wiederherzustellen und zu löschen. Sie bleibt nur kurz geöffnet und schließt sich dann von selbst. Sie gilt nur für die Benutzerverwaltung, für nichts anderes im Dashboard.",
   sudoOpen: "Benutzerverwaltung öffnen",
+  sudoChooseMethod: "Wählen Sie eine Bestätigungsmethode, um die Benutzerverwaltung zu öffnen.",
+  sudoOpenGoogle: "Mit Google öffnen",
+  sudoOpenPasskey: "Mit Passkey öffnen",
+  sudoOpenPassword: "Mit Passwort öffnen",
+  sudoGoogleNoPasswordHint:
+    "Dieses Google-Konto hat kein lokales Passwort, daher ist kein Passwort nötig. Bestätigen Sie mit Google oder Ihrem Passkey.",
+  sudoPasswordOptionalHint:
+    "Google oder Passkey genügt. Das lokale Passwort unten ist nur eine weitere Option.",
   sudoActive: "Die Benutzerverwaltung ist geöffnet",
   sudoClosedState: "Die Benutzerverwaltung ist geschlossen",
   sudoExpiresIn: "Schließt in",
@@ -973,6 +981,16 @@ export const dashboardData = {
     "geben Sie genau den für diesen Benutzer angezeigten Benutzernamen oder die E-Mail ein, bevor Sie das Konto löschen.",
   saveErrorReauth:
     "die Passwortbestätigung fehlt oder ist falsch. Geben Sie Ihr aktuelles Passwort ein und versuchen Sie es erneut.",
+  saveErrorReauthGeneric:
+    "Die Bestätigung fehlt oder ist abgelaufen. Bestätigen Sie erneut mit Google, Ihrem Passkey oder Ihrem Passwort, falls angezeigt.",
+  saveErrorGoogleReauth:
+    "Die Google-Bestätigung wurde nicht abgeschlossen. Bestätigen Sie dasselbe Google-Konto und versuchen Sie es erneut. Kein lokales Passwort ist nötig.",
+  saveErrorPasskeyReauth:
+    "Die Passkey-Bestätigung wurde nicht abgeschlossen. Versuchen Sie den Passkey erneut oder bestätigen Sie mit Google.",
+  saveErrorPasswordNotSet:
+    "Dieses Konto hat kein lokales Passwort. Bestätigen Sie stattdessen mit Google oder Ihrem Passkey.",
+  saveErrorSessionNotFresh:
+    "Ihre Anmeldung ist für diese Bestätigung zu alt. Melden Sie sich erneut an und bestätigen Sie dann mit Google oder Ihrem Passkey.",
   saveErrorLastAdmin:
     "dies ist das letzte Admin-Konto und kann nicht entfernt oder gelöscht werden. Geben Sie zuerst einem anderen Konto Admin.",
   saveErrorCannotDeleteSelf:

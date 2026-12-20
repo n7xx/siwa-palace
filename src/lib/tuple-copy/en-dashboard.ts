@@ -338,6 +338,14 @@ export const dashboardData = {
   sudoScopeHint:
     "Open user management to create, edit, disable, restore and delete accounts. It stays open for a short time, then closes on its own. It covers user management only, nothing else in the dashboard.",
   sudoOpen: "Open user management",
+  sudoChooseMethod: "Choose one confirmation method to open user management.",
+  sudoOpenGoogle: "Open with Google",
+  sudoOpenPasskey: "Open with passkey",
+  sudoOpenPassword: "Open with password",
+  sudoGoogleNoPasswordHint:
+    "This Google account has no local password, so no password is needed. Confirm with Google or your passkey.",
+  sudoPasswordOptionalHint:
+    "Google or passkey is enough. The local password below is only another option.",
   sudoActive: "User management is open",
   sudoClosedState: "User management is closed",
   sudoExpiresIn: "Closes in",
@@ -515,6 +523,16 @@ export const dashboardData = {
     "type the exact username or email address shown for this user before deleting the account.",
   saveErrorReauth:
     "password confirmation was missing or incorrect. Enter your current password and try again.",
+  saveErrorReauthGeneric:
+    "confirmation is missing or expired. Confirm again with Google, your passkey, or your password if shown.",
+  saveErrorGoogleReauth:
+    "Google confirmation was not completed. Confirm the same Google account and try again. No local password is needed.",
+  saveErrorPasskeyReauth:
+    "passkey confirmation was not completed. Try your passkey again, or confirm with Google.",
+  saveErrorPasswordNotSet:
+    "this account has no local password. Confirm with Google or your passkey instead.",
+  saveErrorSessionNotFresh:
+    "your sign-in is too old for this confirmation. Sign in again, then confirm with Google or your passkey.",
   saveErrorLastAdmin:
     "this is the last Admin account, so it cannot be removed or deleted. Grant Admin to another account first.",
   saveErrorCannotDeleteSelf:

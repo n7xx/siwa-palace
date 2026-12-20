@@ -786,6 +786,15 @@ export const dashboardData = {
   sudoScopeHint:
     "Ouvrez la gestion des utilisateurs pour créer, modifier, désactiver, restaurer et supprimer des comptes. Elle reste ouverte peu de temps, puis se ferme toute seule. Elle concerne uniquement la gestion des utilisateurs, rien d’autre dans le tableau de bord.",
   sudoOpen: "Ouvrir la gestion des utilisateurs",
+  sudoChooseMethod:
+    "Choisissez une méthode de confirmation pour ouvrir la gestion des utilisateurs.",
+  sudoOpenGoogle: "Ouvrir avec Google",
+  sudoOpenPasskey: "Ouvrir avec la clé d’accès",
+  sudoOpenPassword: "Ouvrir avec le mot de passe",
+  sudoGoogleNoPasswordHint:
+    "Ce compte Google n’a pas de mot de passe local, aucun mot de passe n’est donc nécessaire. Confirmez avec Google ou votre clé d’accès.",
+  sudoPasswordOptionalHint:
+    "Google ou la clé d’accès suffit. Le mot de passe local ci-dessous est seulement une autre option.",
   sudoActive: "La gestion des utilisateurs est ouverte",
   sudoClosedState: "La gestion des utilisateurs est fermée",
   sudoExpiresIn: "Fermeture dans",
@@ -972,6 +981,16 @@ export const dashboardData = {
     "saisissez exactement le nom d’utilisateur ou l’adresse e-mail affichés pour cet utilisateur avant de supprimer le compte.",
   saveErrorReauth:
     "la confirmation du mot de passe est absente ou incorrecte. Saisissez votre mot de passe actuel et réessayez.",
+  saveErrorReauthGeneric:
+    "La confirmation est manquante ou expirée. Confirmez à nouveau avec Google, votre clé d’accès ou votre mot de passe s’il est affiché.",
+  saveErrorGoogleReauth:
+    "La confirmation Google n’a pas été terminée. Confirmez le même compte Google et réessayez. Aucun mot de passe local n’est nécessaire.",
+  saveErrorPasskeyReauth:
+    "La confirmation par clé d’accès n’a pas été terminée. Réessayez la clé d’accès ou confirmez avec Google.",
+  saveErrorPasswordNotSet:
+    "Ce compte n’a pas de mot de passe local. Confirmez plutôt avec Google ou votre clé d’accès.",
+  saveErrorSessionNotFresh:
+    "Votre connexion est trop ancienne pour cette confirmation. Reconnectez-vous, puis confirmez avec Google ou votre clé d’accès.",
   saveErrorLastAdmin:
     "c’est le dernier compte Admin, il ne peut donc pas être retiré ou supprimé. Donnez d’abord Admin à un autre compte.",
   saveErrorCannotDeleteSelf:

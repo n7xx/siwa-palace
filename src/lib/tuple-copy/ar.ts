@@ -753,6 +753,14 @@ export const dashboardData = {
   sudoScopeHint:
     "افتح إدارة المستخدمين عشان تنشئ وتعدل وتعطل وترجع وتحذف حسابات. هتفضل مفتوحة وقت قصير وبعدين تقفل لوحدها. هي خاصة بإدارة المستخدمين بس، مش بأي حاجة تانية في الداشبورد.",
   sudoOpen: "افتح إدارة المستخدمين",
+  sudoChooseMethod: "اختار طريقة تأكيد واحدة عشان تفتح إدارة المستخدمين.",
+  sudoOpenGoogle: "افتح بتأكيد Google",
+  sudoOpenPasskey: "افتح بالـ Passkey",
+  sudoOpenPassword: "افتح بكلمة المرور",
+  sudoGoogleNoPasswordHint:
+    "حساب Google ده معندوش كلمة مرور محلية، فمش محتاج تكتب كلمة مرور. أكد بـ Google أو بالـ Passkey.",
+  sudoPasswordOptionalHint:
+    "تأكيد Google أو الـ Passkey كفاية. كلمة المرور المحلية اللي تحت اختيار إضافي بس.",
   sudoActive: "إدارة المستخدمين مفتوحة",
   sudoClosedState: "إدارة المستخدمين مقفولة",
   sudoExpiresIn: "هتقفل بعد",
@@ -916,6 +924,15 @@ export const dashboardData = {
   saveErrorDeleteConfirmEmail:
     "اكتب اسم المستخدم أو البريد الإلكتروني بالضبط زي ما هو ظاهر للمستخدم ده قبل حذف الحساب.",
   saveErrorReauth: "تأكيد كلمة المرور ناقص أو غلط. اكتب كلمة مرورك الحالية وحاول تاني.",
+  saveErrorReauthGeneric:
+    "التأكيد ناقص أو وقته خلص. أكد تاني بـ Google أو الـ Passkey أو كلمة المرور لو ظاهرة.",
+  saveErrorGoogleReauth:
+    "تأكيد Google ما كملش. أكد نفس حساب Google وحاول تاني. مش محتاج كلمة مرور محلية.",
+  saveErrorPasskeyReauth: "تأكيد الـ Passkey ما كملش. جرب الـ Passkey تاني أو أكد بـ Google.",
+  saveErrorPasswordNotSet:
+    "الحساب ده معندوش كلمة مرور محلية. أكد بـ Google أو بالـ Passkey بدل كده.",
+  saveErrorSessionNotFresh:
+    "تسجيل دخولك قديم على التأكيد ده. سجل دخولك تاني وبعدين أكد بـ Google أو بالـ Passkey.",
   saveErrorLastAdmin:
     "ده آخر حساب Admin، فمش ممكن إزالته أو حذفه. ادي صلاحية Admin لحساب تاني الأول.",
   saveErrorCannotDeleteSelf: "مش ممكن تحذف حسابك اللي مسجل دخولك بيه. اطلب من أدمن تاني يعمل ده.",
