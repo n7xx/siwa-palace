@@ -27,14 +27,14 @@ describe("Instinct #74-#78 residual fixes", () => {
       "src/routes/about.tsx",
       "src/routes/destination.tsx",
     ]) {
-      expect(read(page)).toContain("illustrative-strip");
+      expect(read(page)).toContain("photo-disclosure-strip");
       expect(read(page)).not.toContain("bg-secondary px-5 py-3");
     }
     const css = read("src/styles.css");
-    expect(css).toContain(".illustrative-strip");
+    expect(css).toContain(".photo-disclosure-strip");
     expect(css).toContain("var(--brand-terracotta) 14%");
     expect(css).toContain("color: var(--brand-earth)");
-    expect(css).toContain(".dark .illustrative-strip");
+    expect(css).toContain(".dark .photo-disclosure-strip");
   });
 
   it("#77 nights validation is human and attached to the max-nights field", () => {

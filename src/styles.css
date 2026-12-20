@@ -887,11 +887,11 @@ h3 {
 }
 
 /* Illustrative-photo strip: warm earthy site colors, not the blue secondary. */
-.illustrative-strip {
+.photo-disclosure-strip {
   background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background));
   color: var(--brand-earth);
 }
-.dark .illustrative-strip {
+.dark .photo-disclosure-strip {
   background: color-mix(in oklab, var(--brand-terracotta) 24%, var(--card));
   color: var(--foreground);
 }

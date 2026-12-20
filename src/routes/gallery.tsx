@@ -31,11 +31,11 @@ export const Route = createFileRoute("/gallery")({
       {
         name: "description",
         content:
-          "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available.",
+          "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
       },
       ...pageSocialMetadata(
         "Gallery — Siwa Palace",
-        "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available.",
+        "Owner photographs of Siwa Palace and Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/gallery").links,
