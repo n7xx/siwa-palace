@@ -2760,24 +2760,41 @@ function BlockModal({
       setSaving(false);
     }
   };
+  const bookedRoomIds = new Set(
+    activeReservations
+      .filter(
+        (x) =>
+          !b.start || !b.end || b.end <= b.start || (x.checkIn < b.end && b.start < x.checkOut),
+      )
+      .flatMap((x) => x.roomIds ?? (x.roomId ? [x.roomId] : [])),
+  );
   const checkboxRow = (
     id: string,
     label: string,
     checked: boolean,
     onChange: (checked: boolean) => void,
+    booked = false,
   ) => (
     <label
       key={id}
-      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-sm transition-colors ${checked ? "border-copper bg-copper/10 font-extrabold text-foreground" : "border-border bg-card font-semibold text-foreground/85 hover:border-copper/50"}`}
+      aria-disabled={booked || undefined}
+      className={`flex min-h-12 items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-sm transition-colors ${booked ? "cursor-not-allowed border-red-600 bg-red-100 font-extrabold text-red-950" : checked ? "cursor-pointer border-copper bg-copper/10 font-extrabold text-foreground" : "cursor-pointer border-border bg-card font-semibold text-foreground/85 hover:border-copper/50"}`}
     >
       <input
         type="checkbox"
         className="size-5 shrink-0 accent-current"
-        checked={checked}
+        checked={booked ? false : checked}
+        disabled={booked}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="min-w-0 flex-1 break-words">{label}</span>
-      {checked && <CircleCheck size={17} className="shrink-0 text-copper" aria-hidden />}
+      {booked ? (
+        <span className="shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-xs font-extrabold text-white">
+          {lang === "ar" ? "محجوزة" : "Booked"}
+        </span>
+      ) : (
+        checked && <CircleCheck size={17} className="shrink-0 text-copper" aria-hidden />
+      )}
     </label>
   );
   const categories = canonicalRoomCategories(data.categories);
@@ -2798,7 +2815,7 @@ function BlockModal({
       setCategoryIds(new Set());
       setAllRooms(false);
     } else {
-      setRoomIds(new Set(rooms.map((r) => r.id)));
+      setRoomIds(new Set(rooms.filter((r) => !bookedRoomIds.has(r.id)).map((r) => r.id)));
       setCategoryIds(new Set(categories.map((c) => c.id)));
     }
   };
@@ -2930,6 +2947,7 @@ function BlockModal({
                                 setRoomIds((prev) => toggle(prev, r.id, checked));
                                 setSkipConflicting(false);
                               },
+                              bookedRoomIds.has(r.id),
                             ),
                           )}
                         </div>
