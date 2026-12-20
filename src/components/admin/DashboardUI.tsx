@@ -20,19 +20,34 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-copper/20 via-card to-secondary/60 p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:flex sm:items-end sm:justify-between sm:p-7">
-      <div className="min-w-0">
-        {eyebrow && (
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">
-            {eyebrow}
+    <div className="relative rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
+      />
+      <div className="relative grid gap-4 sm:flex sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-copper">
+            Siwa Palace
           </p>
-        )}
-        <h1 className="truncate text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
-        {description && (
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>
+          {eyebrow && (
+            <p className="mt-2 inline-flex max-w-full items-center rounded-full border border-copper/30 bg-copper/10 px-3 py-1 text-[11px] font-bold text-copper">
+              {eyebrow}
+            </p>
+          )}
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
+          {description && (
+            <p className="mt-1.5 max-w-2xl text-sm font-medium text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && (
+          <div className="flex shrink-0 flex-wrap gap-2 [&>a]:min-h-11 [&>a]:rounded-full [&>a]:px-5 [&>a]:font-bold [&>a]:shadow-sm [&>a]:transition [&>a:hover]:-translate-y-0.5 [&>a:hover]:shadow-md [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:shadow-sm [&>button]:transition [&>button:hover]:-translate-y-0.5 [&>button:hover]:shadow-md [&>div>a]:min-h-11 [&>div>a]:rounded-full [&>div>a]:px-5 [&>div>a]:font-bold [&>div>a]:shadow-sm [&>div>a]:transition [&>div>a:hover]:-translate-y-0.5 [&>div>a:hover]:shadow-md [&>div>button]:min-h-11 [&>div>button]:rounded-full [&>div>button]:px-5 [&>div>button]:font-bold [&>div>button]:shadow-sm [&>div>button]:transition [&>div>button:hover]:-translate-y-0.5 [&>div>button:hover]:shadow-md">
+            {actions}
+          </div>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
@@ -63,27 +78,33 @@ export function StatCard({
   progress?: number;
 }) {
   return (
-    <div className="admin-card group relative overflow-hidden p-4 sm:p-5">
+    <div className="group relative overflow-hidden rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_55px_-30px_rgba(0,0,0,0.8)]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-copper to-primary/40"
+      />
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
+        <p className="min-w-0 text-xs font-bold uppercase leading-5 tracking-wide text-muted-foreground">
+          {label}
+        </p>
         <span
-          className={`grid size-11 shrink-0 place-items-center rounded-2xl shadow-sm ${tones[tone]}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl shadow-sm ring-1 ring-border/60 ${tones[tone]}`}
         >
-          <I size={17} />
+          <I size={20} />
         </span>
       </div>
-      <p className="mt-2 min-w-0 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums">
+      <p className="mt-3 min-w-0 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums">
         <bdi className="block truncate">{value}</bdi>
       </p>
       {progress !== undefined && (
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted shadow-inner" aria-hidden>
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-primary to-copper transition-[width] duration-500"
             style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
           />
         </div>
       )}
-      {hint && <p className="mt-3 truncate text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-3 truncate text-xs font-medium text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -105,14 +126,24 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <div className={`admin-card min-w-0 max-w-full ${className}`}>
+    <div
+      className={`admin-card min-w-0 max-w-full overflow-hidden rounded-[1.75rem] shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)] ${className}`}
+    >
       {(title || action) && (
-        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 bg-gradient-to-r from-copper/10 via-transparent to-secondary/40 px-5 py-3">
-          <h2 className="flex min-w-0 items-center gap-2 truncate text-base font-extrabold">
-            {I && <I size={16} className="shrink-0 text-muted-foreground" />}
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-gradient-to-br from-copper/10 via-transparent to-secondary/50 px-5 py-3">
+          <h2 className="flex min-w-0 items-center gap-3 truncate text-[15px] font-extrabold tracking-tight">
+            {I && (
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                <I size={18} aria-hidden />
+              </span>
+            )}
             {title}
           </h2>
-          {action}
+          {action && (
+            <div className="[&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-4 [&>button]:font-bold [&>button]:shadow-sm [&>button]:transition [&>button:hover]:-translate-y-0.5 [&>button:hover]:shadow-md">
+              {action}
+            </div>
+          )}
         </div>
       )}
       <div className={`min-w-0 max-w-full ${bodyClassName}`}>{children}</div>
@@ -133,12 +164,16 @@ export function EmptyState({
 }) {
   return (
     <div className="grid place-items-center px-6 py-14 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
-        <I size={22} />
+      <span className="grid size-16 place-items-center rounded-[1.25rem] bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg ring-4 ring-copper/15">
+        <I size={28} aria-hidden />
       </span>
-      <p className="mt-4 text-base font-extrabold">{title}</p>
-      {hint && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      <p className="mt-5 text-base font-extrabold tracking-tight">{title}</p>
+      {hint && <p className="mt-1.5 max-w-sm text-sm font-medium text-muted-foreground">{hint}</p>}
+      {action && (
+        <div className="mt-6 [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:shadow-md [&>button]:transition [&>button:hover]:-translate-y-0.5">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
@@ -156,7 +191,7 @@ export function Badge({
     tone === "success" ? { backgroundColor: "#dcfce7", color: "#14532d" } : undefined;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3 py-1.5 text-xs font-bold shadow-sm ${tones[tone]}`}
       style={style}
     >
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
@@ -183,7 +218,7 @@ export function Initials({ name }: { name: string }) {
       .join("") || "?";
   return (
     <span
-      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-sm font-extrabold text-primary-foreground shadow-md"
+      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-xs font-extrabold text-primary-foreground shadow-md ring-2 ring-copper/20"
       aria-hidden
     >
       {letters}
@@ -205,7 +240,7 @@ export function LiveIndicator() {
       disabled={live === "live"}
       title={hint}
       aria-label={`${label}. ${hint}`}
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-default ${live === "offline" ? "border-copper/50 text-foreground hover:bg-secondary" : "border-border text-muted-foreground"}`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 ${live === "offline" ? "border-copper/50 bg-copper/10 text-foreground hover:bg-copper/20" : "border-border bg-card text-foreground"}`}
     >
       <span className="relative flex size-2">
         {live === "live" && (

@@ -9,6 +9,7 @@ import {
   BedDouble,
   Wrench,
   CalendarOff,
+  CalendarDays,
   DoorOpen,
   Users,
   UserRound,
@@ -579,31 +580,53 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
 
       {closuresMode && (
         <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard
+              label={dc("closedNow")}
+              value={closedToday}
+              icon={CalendarOff}
+              tone={closedToday ? "copper" : "neutral"}
+            />
+            <StatCard
+              label={dc("activeNow")}
+              value={sortedBlocks.filter((b) => b.start <= today && b.end > today).length}
+              icon={DoorOpen}
+              tone="neutral"
+            />
+            <StatCard
+              label={dc("upcoming")}
+              value={sortedBlocks.filter((b) => b.start > today).length}
+              icon={CalendarDays}
+            />
+          </div>
           <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
             <Panel
               title={dc("roomClosures")}
               icon={CalendarOff}
-              bodyClassName="p-2"
+              bodyClassName="p-3 sm:p-4"
               action={
                 canWrite ? (
-                  <Button size="sm" onClick={openNewBlock}>
+                  <Button
+                    size="sm"
+                    className="min-h-11 rounded-full px-5 font-extrabold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+                    onClick={openNewBlock}
+                  >
                     <CalendarOff />
                     {dc("closeRooms")}
                   </Button>
                 ) : undefined
               }
             >
-              <p className="px-3 pb-2 pt-3 text-sm text-muted-foreground">
-                {dc("roomClosuresHint")}
-              </p>
               {sortedBlocks.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {dc("noBlocks")}
-                </p>
+                <EmptyState
+                  icon={CalendarOff}
+                  title={dc("noBlocks")}
+                  hint={dc("roomClosuresHint")}
+                />
               ) : (
                 <>
                   {canWrite && (
-                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 shadow-sm">
                       <SelectAllToggle
                         checked={
                           sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length
@@ -621,12 +644,13 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           )
                         }
                       />
-                      <span className="text-sm text-muted-foreground">
+                      <span className="rounded-full border border-border/70 bg-card px-3 py-1.5 text-sm font-bold text-muted-foreground shadow-sm">
                         {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
                       </span>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11 rounded-full px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                         disabled={!selectedBlocks.size || busy}
                         onClick={() => setPendingReopenSelected(true)}
                       >
@@ -635,7 +659,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       </Button>
                     </div>
                   )}
-                  <ul>
+                  <ul className="space-y-3">
                     {sortedBlocks.map((b) => {
                       const r = data.rooms.find((x) => x.id === b.roomId);
                       const phase =
@@ -643,7 +667,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li
                           key={b.id}
-                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-secondary/60"
+                          className="flex min-h-16 flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 px-4 py-3 text-sm shadow-sm transition hover:-translate-y-0.5 hover:border-copper/40 hover:shadow-md"
                         >
                           {canWrite && (
                             <input
@@ -661,11 +685,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               }
                             />
                           )}
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
-                            <CalendarOff size={16} />
+                          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                            <CalendarOff size={18} />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium">
+                            <p className="truncate font-extrabold">
                               {closureLabel(b)} · {dc("closedFrom")} {fmt(b.start)} ·{" "}
                               {dc("reopenDate")} {fmt(b.end)}
                             </p>
@@ -681,6 +705,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className="size-11 rounded-full border border-border/80 bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:shadow-md"
                                 aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
                                 disabled={busy}
                                 onClick={() => setEditBlock({ ...b })}
@@ -690,6 +715,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="outline"
                                 size="sm"
+                                className="min-h-11 rounded-full px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                                 aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
                                 disabled={busy}
                                 onClick={() => setPendingDeleteBlock(b)}
@@ -1231,7 +1257,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             </ul>
             <a
               href="#physical-rooms"
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              className="inline-flex min-h-11 items-center rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
               onClick={() => setBlockedDeleteCategory(null)}
             >
               {dc("goToPhysicalRooms")}
@@ -1686,7 +1712,7 @@ function RoomModal({
                         url={photo}
                         type="image"
                         alt={r.photoAlts?.[index] || r.label}
-                        className="aspect-[4/3] w-full rounded-md object-cover"
+                        className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
                         placeholderClassName="aspect-[4/3] w-full"
                       />
                       <span className="absolute start-1 top-1 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-bold text-ink-foreground">
@@ -1786,7 +1812,7 @@ function RoomModal({
                     <img
                       src={photo.preview}
                       alt={photo.name}
-                      className="aspect-[4/3] w-full rounded-md object-cover"
+                      className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
                     />
                     <p className="truncate text-xs" title={photo.name}>
                       {photo.name}
@@ -2140,7 +2166,7 @@ function BlockModal({
   ) => (
     <label
       key={id}
-      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
+      className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/50 hover:bg-secondary/60 hover:shadow-md has-[:checked]:border-copper/60 has-[:checked]:bg-copper/10"
     >
       <input
         type="checkbox"
@@ -2329,7 +2355,7 @@ function BlockModal({
         {isNew && conflictRows.length > 0 && (
           <div
             role="alert"
-            className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+            className="space-y-2 rounded-2xl border border-destructive/50 bg-destructive/10 p-4 text-sm shadow-sm"
           >
             <p className="font-medium">{dc("closureBookingConflict")}</p>
             <p className="text-muted-foreground">{dc("closureConflictHint")}</p>

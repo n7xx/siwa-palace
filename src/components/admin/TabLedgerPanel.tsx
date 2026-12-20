@@ -9,18 +9,9 @@ import { formatMinor } from "@/lib/booking/copy";
 import { apiCreateTabReceipt, apiTabReceipts, apiVoidTabReceipt } from "@/lib/api/contracts";
 import { useStaffRole } from "@/lib/backend/roles";
 import { tabLedgerCopy, type TabLedgerCopyKey } from "@/lib/tab-ledger-copy";
+import { minorToInput, moneyToMinor } from "@/lib/tab-ledger-money";
 import { toCsv } from "@/lib/csv";
 import { showSaveErrorToast } from "@/lib/save-errors";
-
-function moneyToMinor(value: string): number {
-  const normalized = value.trim().replace(",", ".");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return Number.NaN;
-  const [whole, fraction = ""] = normalized.split(".");
-  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-}
-function minorToInput(value: number): string {
-  return (value / 100).toFixed(2);
-}
 
 export function TabLedgerPanel() {
   const { lang } = useI18n();
@@ -40,6 +31,8 @@ export function TabLedgerPanel() {
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [selected, setSelected] = useState<Record<string, string>>({});
+  const [grossTouched, setGrossTouched] = useState(false);
+  const [grossAutoFilled, setGrossAutoFilled] = useState(false);
   const eligible = useMemo(
     () => (query.data?.eligiblePayments ?? []).filter((row) => Number(row.remaining_minor) > 0),
     [query.data],
@@ -66,6 +59,8 @@ export function TabLedgerPanel() {
     onSuccess: async () => {
       toast.success(copy("saved"));
       setGross("");
+      setGrossTouched(false);
+      setGrossAutoFilled(false);
       setFee("0.00");
       setReference("");
       setNote("");
@@ -107,26 +102,62 @@ export function TabLedgerPanel() {
     ["netReceived", summary.netReceivedMinor],
     ["unallocated", summary.unallocatedReceiptMinor],
   ] as const;
+  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(receivedOn);
+  const grossValid = Number.isSafeInteger(grossMinor) && grossMinor > 0;
+  const feeValid =
+    Number.isSafeInteger(feeMinor) && feeMinor >= 0 && (!grossValid || feeMinor <= grossMinor);
+  const allocationsValid = Object.entries(selected).every(([id, value]) => {
+    const row = eligible.find((payment) => payment.payment_id === id);
+    const amount = moneyToMinor(value);
+    return !amount || (row && amount <= Number(row.remaining_minor));
+  });
+  const allocationsExceedGross = grossValid && allocatedMinor > grossMinor;
   const valid =
-    /^\d{4}-\d{2}-\d{2}$/.test(receivedOn) &&
-    Number.isSafeInteger(grossMinor) &&
-    grossMinor > 0 &&
-    Number.isSafeInteger(feeMinor) &&
-    feeMinor >= 0 &&
-    feeMinor <= grossMinor &&
+    dateValid &&
+    grossValid &&
+    feeValid &&
     reference.trim().length > 0 &&
-    allocatedMinor <= grossMinor &&
-    Object.entries(selected).every(([id, value]) => {
-      const row = eligible.find((payment) => payment.payment_id === id);
-      const amount = moneyToMinor(value);
-      return !amount || (row && amount <= Number(row.remaining_minor));
-    });
+    !allocationsExceedGross &&
+    allocationsValid;
+  const saveBlockers: TabLedgerCopyKey[] = [
+    ...(!grossValid ? (["needGross"] as const) : []),
+    ...(reference.trim().length === 0 ? (["needReference"] as const) : []),
+    ...(allocationsExceedGross ? (["allocationsExceedGross"] as const) : []),
+    ...(!dateValid || !feeValid || !allocationsValid ? (["needValidAmounts"] as const) : []),
+  ];
+  const showSaveBlockers =
+    !valid && (allocatedMinor > 0 || gross.trim().length > 0 || reference.trim().length > 0);
+
+  const updateSelected = (next: Record<string, string>) => {
+    setSelected(next);
+    if (!grossTouched) {
+      const total = Object.values(next).reduce((sum, value) => sum + (moneyToMinor(value) || 0), 0);
+      if (total > 0) {
+        const fee = Number.isSafeInteger(feeMinor) && feeMinor > 0 ? feeMinor : 0;
+        setGross(minorToInput(total + fee));
+        setGrossAutoFilled(true);
+      } else {
+        setGross("");
+        setGrossAutoFilled(false);
+      }
+    }
+  };
 
   const autoAllocate = () => {
-    if (!Number.isSafeInteger(grossMinor) || grossMinor <= 0) return;
+    const sorted = [...eligible].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    if (!grossValid) {
+      // No receipt amount typed yet: match everything eligible and fill the
+      // gross from the matched total so the button visibly does its job.
+      // The amount stays editable and the reference is still required.
+      const next: Record<string, string> = {};
+      for (const row of sorted) next[row.payment_id] = minorToInput(Number(row.remaining_minor));
+      setGrossTouched(false);
+      updateSelected(next);
+      return;
+    }
     let left = grossMinor;
     const next: Record<string, string> = {};
-    for (const row of [...eligible].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    for (const row of sorted) {
       if (left <= 0) break;
       const amount = Math.min(left, Number(row.remaining_minor));
       next[row.payment_id] = minorToInput(amount);
@@ -235,10 +266,20 @@ export function TabLedgerPanel() {
               className={inputCls + " mt-1"}
               inputMode="decimal"
               value={gross}
-              onChange={(e) => setGross(e.target.value)}
+              onChange={(e) => {
+                setGross(e.target.value);
+                setGrossTouched(true);
+                setGrossAutoFilled(false);
+              }}
               placeholder="0.00"
               required
+              data-tab-gross
             />
+            {grossAutoFilled && (
+              <span className="mt-1 block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {copy("grossAutoFilled")}
+              </span>
+            )}
           </label>
           <label className="text-sm">
             {copy("fee")}
@@ -349,15 +390,13 @@ export function TabLedgerPanel() {
                       type="checkbox"
                       className="peer sr-only"
                       checked={isSelected}
-                      onChange={(event) =>
-                        setSelected((current) => {
-                          const next = { ...current };
-                          if (event.target.checked)
-                            next[row.payment_id] = minorToInput(Number(row.remaining_minor));
-                          else delete next[row.payment_id];
-                          return next;
-                        })
-                      }
+                      onChange={(event) => {
+                        const next = { ...selected };
+                        if (event.target.checked)
+                          next[row.payment_id] = minorToInput(Number(row.remaining_minor));
+                        else delete next[row.payment_id];
+                        updateSelected(next);
+                      }}
                     />
                     <Check size={21} strokeWidth={3} aria-hidden />
                   </label>
@@ -416,10 +455,7 @@ export function TabLedgerPanel() {
                       placeholder="0.00"
                       value={selected[row.payment_id] ?? ""}
                       onChange={(event) =>
-                        setSelected((current) => ({
-                          ...current,
-                          [row.payment_id]: event.target.value,
-                        }))
+                        updateSelected({ ...selected, [row.payment_id]: event.target.value })
                       }
                     />
                   </div>
@@ -443,13 +479,24 @@ export function TabLedgerPanel() {
             {copy("allocated")}:{" "}
             <bdi className="tabular-nums">{formatMinor(allocatedMinor, lang, "USD")}</bdi>
           </p>
-          <Button
-            type="submit"
-            className="min-h-11 rounded-full px-6 font-extrabold shadow-md transition hover:-translate-y-0.5 focus-visible:ring-2"
-            disabled={!valid || create.isPending}
-          >
-            {create.isPending ? copy("saving") : copy("save")}
-          </Button>
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            {showSaveBlockers && (
+              <p
+                data-save-blockers
+                role="status"
+                className="max-w-md rounded-2xl border border-amber-500/50 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-800 dark:text-amber-200"
+              >
+                {saveBlockers.map((key) => copy(key)).join(" ")}
+              </p>
+            )}
+            <Button
+              type="submit"
+              className="min-h-11 rounded-full px-6 font-extrabold shadow-md transition hover:-translate-y-0.5 focus-visible:ring-2"
+              disabled={!valid || create.isPending}
+            >
+              {create.isPending ? copy("saving") : copy("save")}
+            </Button>
+          </div>
         </div>
       </form>
 
