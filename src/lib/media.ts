@@ -18,6 +18,8 @@ export const MEDIA_SLOTS = {
   hero: "hero",
   experience: "experience",
   aboutStory: "about-story",
+  rooms: "rooms",
+  trip: "destination-trip",
 } as const;
 
 export type MediaSlot = (typeof MEDIA_SLOTS)[keyof typeof MEDIA_SLOTS];
@@ -29,7 +31,7 @@ export function galleryDisplayUrl(item: GalleryItem | undefined): string {
   return item.displayUrl || (item.url.startsWith("storage://") ? "" : item.url);
 }
 
-export function resolveMedia(data: StoreData, slot: MediaSlot): GalleryItem | undefined {
+export function resolveMedia(data: StoreData, slot: MediaSlot | string): GalleryItem | undefined {
   return data.gallery
     .filter((g) => {
       if (!g.visible || !g.url || g.isPlaceholder) return false;

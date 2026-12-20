@@ -37,6 +37,8 @@ import {
 } from "@/lib/destination/guide";
 import { useDestinationCopy } from "@/lib/destination/copy";
 import { useTripCopy } from "@/lib/destination/trip";
+import { useStore } from "@/lib/store-context";
+import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 
 export const Route = createFileRoute("/destination")({
   head: () => ({
@@ -90,6 +92,9 @@ function PlaceArticle({
   text: (key: string) => string;
 }) {
   const source = SOURCES.find((item) => item.id === place.sources[0]);
+  const { data } = useStore();
+  const ownerPhoto = resolveMedia(data, `destination-${place.id}`);
+  const ownerUrl = galleryDisplayUrl(ownerPhoto);
   return (
     <article
       id={place.id}
@@ -98,8 +103,8 @@ function PlaceArticle({
       <figure className="min-w-0 md:col-span-6">
         <div className="overflow-hidden rounded-sm">
           <img
-            src={place.image}
-            srcSet={place.srcSet}
+            src={ownerUrl || place.image}
+            srcSet={ownerUrl ? undefined : place.srcSet}
             sizes="(min-width: 768px) 50vw, 100vw"
             alt={text(`${place.id}.name`)}
             width={1200}
@@ -110,7 +115,7 @@ function PlaceArticle({
           />
         </div>
         <figcaption className="mt-2 text-xs text-muted-foreground">
-          {place.credit ?? text("photoNote")}
+          {ownerUrl ? "Siwa Palace" : (place.credit ?? text("photoNote"))}
         </figcaption>
       </figure>
       <div className="min-w-0 md:col-span-6">
@@ -217,6 +222,8 @@ const FEATURE_ICONS = [MapPin, Coffee, Compass, ShieldCheck, Sparkles];
 
 function TripSection() {
   const { copy } = useTripCopy();
+  const { data } = useStore();
+  const tripPhoto = galleryDisplayUrl(resolveMedia(data, MEDIA_SLOTS.trip));
   return (
     <section id="itinerary" className={`${anchorClass} border-y border-border bg-secondary/25`}>
       <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
@@ -230,6 +237,7 @@ function TripSection() {
           </h2>
           <p className="text-lg leading-relaxed text-foreground/85 md:col-span-5">{copy.slogan}</p>
         </div>
+        {tripPhoto && <img src={tripPhoto} alt={copy.title} className="mt-10 aspect-[21/9] w-full rounded-sm object-cover" loading="lazy" />}
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {copy.days.map((day, index) => (
             <article
