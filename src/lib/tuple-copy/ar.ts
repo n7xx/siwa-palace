@@ -713,6 +713,9 @@ export const dashboardData = {
   googleConfirm: "أكد باستخدام Google",
   googleConfirmHint: "مش محتاج كلمة مرور محلية. أكد نفس حساب Google وبعدين كمل الإجراء هنا.",
   googleConfirmed: "تم تأكيد Google. كمل الإجراء خلال دقيقتين.",
+  passkeyConfirm: "أكد بمفتاح المرور",
+  passkeyConfirmed: "تم تأكيد مفتاح المرور. كمل الإجراء خلال دقيقتين.",
+  passkeyConfirmHint: "استخدم مفتاح مرور مسجل في أمان الحساب، أو أكد باستخدام Google بدلاً من ذلك.",
   googleReauthExpired:
     "انتهى تأكيد الهوية، فالمستخدم ما اتعملش. أكد هويتك بـ Google تاني وكمل. بيانات الفورم محفوظة زي ما هي، وهتكتب كلمة المرور المؤقتة تاني بعد التأكيد.",
   usernameErrorSpaces: "ممنوع المسافات في اسم المستخدم.",

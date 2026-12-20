@@ -740,6 +740,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
   googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  passkeyConfirm: "Mit Passkey bestätigen",
+  passkeyConfirmed: "Passkey bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  passkeyConfirmHint:
+    "Nutzen Sie einen in der Kontosicherheit registrierten Passkey oder bestätigen Sie mit Google.",
   googleReauthExpired:
     "Die Identitätsbestätigung ist abgelaufen, der Benutzer wurde daher nicht erstellt. Bestätigen Sie erneut mit Google und fahren Sie fort. Ihre Eingaben bleiben erhalten; das temporäre Passwort geben Sie nach der Bestätigung erneut ein.",
   usernameErrorSpaces: "Leerzeichen sind im Benutzernamen nicht erlaubt.",

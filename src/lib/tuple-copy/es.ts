@@ -739,6 +739,10 @@ export const dashboardData = {
   googleConfirmHint:
     "No necesitas una contraseña local. Confirma la misma cuenta de Google y termina la acción aquí.",
   googleConfirmed: "Google confirmado. Termina la acción en 2 minutos.",
+  passkeyConfirm: "Confirmar con clave de acceso",
+  passkeyConfirmed: "Clave de acceso confirmada. Termina la acción en 2 minutos.",
+  passkeyConfirmHint:
+    "Usa una clave de acceso registrada en la seguridad de la cuenta o confirma con Google.",
   googleReauthExpired:
     "La confirmación de identidad caducó, así que el usuario no se creó. Confirma de nuevo con Google y continúa. Los datos del formulario se conservan; escribirás la contraseña temporal otra vez después de confirmar.",
   usernameErrorSpaces: "No se permiten espacios en el nombre de usuario.",

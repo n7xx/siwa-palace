@@ -743,6 +743,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Aucun mot de passe local n’est nécessaire. Confirmez le même compte Google, puis terminez l’action ici.",
   googleConfirmed: "Google confirmé. Terminez l’action dans les 2 minutes.",
+  passkeyConfirm: "Confirmer avec la clé d’accès",
+  passkeyConfirmed: "Clé d’accès confirmée. Terminez l’action dans les 2 minutes.",
+  passkeyConfirmHint:
+    "Utilisez une clé d’accès enregistrée dans la sécurité du compte, ou confirmez avec Google.",
   googleReauthExpired:
     "La confirmation d’identité a expiré, l’utilisateur n’a donc pas été créé. Confirmez à nouveau avec Google et continuez. Vos saisies sont conservées ; vous retaperez le mot de passe temporaire après la confirmation.",
   usernameErrorSpaces: "Les espaces sont interdits dans le nom d’utilisateur.",

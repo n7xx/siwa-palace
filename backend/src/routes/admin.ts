@@ -866,6 +866,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
           `DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`,
           [id],
         );
+        await client.query(
+          `DELETE FROM passkey_stepup_challenges WHERE user_id = $1 AND used_at IS NULL`,
+          [id],
+        );
       } else {
         await client.query(
           `UPDATE "user" SET disabled_at = NULL, disabled_by = NULL, updated_at = now()

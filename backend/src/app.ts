@@ -28,6 +28,7 @@ import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAdminCrudRoutes } from "./routes/admin-crud.js";
 import { registerBookingRoutes } from "./routes/booking.js";
 import { registerEmailChangeRoutes } from "./routes/email-change.js";
+import { registerPasskeyRoutes } from "./routes/passkey.js";
 import type { CaptchaVerifier, RouteContext } from "./routes/context.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerOpsRoutes } from "./routes/ops.js";
@@ -456,6 +457,7 @@ export function buildApp(config: BackendConfig, options: BuildAppOptions = {}): 
   registerPublicRoutes(app, ctx);
   registerBookingRoutes(app, ctx);
   registerAccountRoutes(app, ctx);
+  registerPasskeyRoutes(app, ctx);
   registerEmailChangeRoutes(app, ctx);
   registerStagingDashboardRoutes(app, ctx);
   registerAdminRoutes(app, ctx);

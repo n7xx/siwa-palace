@@ -304,7 +304,10 @@ export type ReauthAction =
   | "reset_password"
   | "disable_user"
   | "enable_user"
-  | "change_email";
+  | "change_email"
+  // Sudo Mode integration point (backend 0041): only a passkey
+  // step-up with purpose "sudo" mints a grant bound to this action.
+  | "sudo_open";
 
 export interface ReauthBinding {
   action: ReauthAction;
@@ -330,6 +333,7 @@ const REAUTH_ACTIONS: readonly string[] = [
   "disable_user",
   "enable_user",
   "change_email",
+  "sudo_open",
 ];
 
 function parseBoundGrant(value: unknown): BoundReauthGrant {
@@ -403,6 +407,109 @@ export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundR
     json: { challenge },
   });
   return parseBoundGrant(value);
+}
+
+// ---------- Admin passkey step-up (backend 0041) ----------
+
+/** Own passkey as listed by the backend; never carries key material. */
+export interface ApiPasskey {
+  id: string;
+  name: string | null;
+  deviceType: string;
+  backedUp: boolean;
+  transports: string[];
+  createdAt: string | null;
+}
+
+function parsePasskey(value: unknown): ApiPasskey {
+  if (!isRecord(value) || typeof value["id"] !== "string" || !value["id"]) {
+    throw invalidResponse();
+  }
+  return {
+    id: value["id"],
+    name: typeof value["name"] === "string" ? value["name"] : null,
+    deviceType: typeof value["deviceType"] === "string" ? value["deviceType"] : "",
+    backedUp: value["backedUp"] === true,
+    transports: Array.isArray(value["transports"])
+      ? value["transports"].filter((t): t is string => typeof t === "string")
+      : [],
+    createdAt: typeof value["createdAt"] === "string" ? value["createdAt"] : null,
+  };
+}
+
+export async function apiListPasskeys(): Promise<ApiPasskey[]> {
+  const value = await apiJson<unknown>("/me/passkeys", { method: "GET" });
+  if (!isRecord(value) || !Array.isArray(value["passkeys"])) throw invalidResponse();
+  return value["passkeys"].map(parsePasskey);
+}
+
+/**
+ * Register a passkey for the signed-in admin. The backend requires a
+ * fresh session for enrollment; the browser ceremony runs through
+ * @simplewebauthn/browser, loaded on demand so public pages never
+ * carry it. Throws ApiError session_not_fresh when the session is too
+ * old, and a DOMException when the user cancels the ceremony.
+ */
+export async function apiRegisterPasskey(name?: string): Promise<ApiPasskey> {
+  const started = await apiJson<unknown>("/me/passkeys/register/options", { json: {} });
+  if (!isRecord(started) || !isRecord(started["options"])) throw invalidResponse();
+  const { startRegistration } = await import("@simplewebauthn/browser");
+  const response = await startRegistration({
+    optionsJSON: started["options"] as never,
+  });
+  const value = await apiJson<unknown>("/me/passkeys/register/verify", {
+    json: { response, ...(name?.trim() ? { name: name.trim() } : {}) },
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  return parsePasskey(value["passkey"]);
+}
+
+export async function apiDeletePasskey(id: string): Promise<void> {
+  await apiJson<unknown>(`/me/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * What a passkey step-up proves: one bound admin operation, or
+ * opening Sudo Mode. The grant it returns is the same single-use
+ * bound reauth grant Google/password mint, so existing consumers
+ * spend it unchanged; a sudo grant is spent by the sudo branch.
+ */
+export type PasskeyStepUpRequest =
+  { purpose: "sudo" } | { purpose: "admin"; binding: ReauthBinding };
+
+export async function apiPasskeyStepUp(request: PasskeyStepUpRequest): Promise<BoundReauthGrant> {
+  const started = await apiJson<unknown>("/reauth/passkey/start", {
+    json:
+      request.purpose === "sudo"
+        ? { purpose: "sudo" }
+        : {
+            purpose: "admin",
+            action: request.binding.action,
+            ...(request.binding.subjectId ? { subjectId: request.binding.subjectId } : {}),
+          },
+  });
+  if (
+    !isRecord(started) ||
+    typeof started["challengeId"] !== "string" ||
+    !started["challengeId"] ||
+    !isRecord(started["options"])
+  ) {
+    throw invalidResponse();
+  }
+  const { startAuthentication } = await import("@simplewebauthn/browser");
+  const response = await startAuthentication({
+    optionsJSON: started["options"] as never,
+  });
+  const value = await apiJson<unknown>("/reauth/passkey/complete", {
+    json: { challengeId: started["challengeId"], response },
+  });
+  const grant = parseBoundGrant(value);
+  const expectedAction = request.purpose === "sudo" ? "sudo_open" : request.binding.action;
+  const expectedSubject = request.purpose === "sudo" ? null : (request.binding.subjectId ?? null);
+  if (grant.action !== expectedAction || grant.subjectId !== expectedSubject) {
+    throw invalidResponse();
+  }
+  return grant;
 }
 
 export async function apiRevokeAllSessions(grant: string): Promise<void> {

@@ -18,6 +18,7 @@ import {
   Search,
   SlidersHorizontal,
   BadgeCheck,
+  Fingerprint,
 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -54,6 +55,7 @@ import {
   apiUploadStorageObject,
   apiStartGoogleReauth,
   apiCompleteGoogleReauth,
+  apiPasskeyStepUp,
   apiSocialSignInUrl,
   type ApiAccountStatus,
   type ApiTeamProfile,
@@ -473,6 +475,9 @@ function UsersPage() {
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [googleGrant, setGoogleGrant] = useState<LocalBoundReauthGrant | null>(null);
+  // Which step-up minted the held bound grant, for honest copy. A
+  // passkey grant spends exactly like a Google one (backend 0041).
+  const [stepUpSource, setStepUpSource] = useState<"google" | "passkey">("google");
   const [googleGrantExpiresAt, setGoogleGrantExpiresAt] = useState(0);
   const [googleReauthExpired, setGoogleReauthExpired] = useState(false);
   // A Google grant only counts for the exact operation it was confirmed
@@ -697,6 +702,7 @@ function UsersPage() {
           throw new Error("google_reauth_required");
         }
         setGoogleGrant(grant);
+        setStepUpSource("google");
         setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
         setGoogleReauthExpired(false);
         setReauthPassword("");
@@ -979,6 +985,32 @@ function UsersPage() {
       } else {
         showSaveErrorToast(error, lang, { context: "delete-user" });
       }
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Passkey step-up for one bound admin operation (backend 0041). The
+   * ceremony stays on this page; the minted grant is held and spent
+   * exactly like a Google grant. Google remains the fallback when no
+   * passkey is registered or the ceremony is cancelled.
+   */
+  const confirmWithPasskey = async (binding: { action: ReauthAction; subjectId: string }) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant = await apiPasskeyStepUp({ purpose: "admin", binding });
+      setGoogleGrant(grant);
+      setStepUpSource("passkey");
+      setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
+      setGoogleReauthExpired(false);
+      setReauthPassword("");
+      toast.success(dc("passkeyConfirmed"));
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "delete-user" });
+    } finally {
       busyRef.current = false;
       setBusy(false);
     }
@@ -2007,10 +2039,25 @@ function UsersPage() {
           )}
           <p className="text-xs text-muted-foreground">
             {boundGoogleGrant("delete_user", pendingDelete.userId)
-              ? dc("googleConfirmed")
-              : dc("googleConfirmHint")}
+              ? dc(stepUpSource === "passkey" ? "passkeyConfirmed" : "googleConfirmed")
+              : dc("passkeyConfirmHint")}
           </p>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                busy || !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)
+              }
+              onClick={() =>
+                void confirmWithPasskey({
+                  action: "delete_user",
+                  subjectId: pendingDelete.userId,
+                })
+              }
+            >
+              <Fingerprint /> {dc("passkeyConfirm")}
+            </Button>
             <Button
               type="button"
               variant="outline"

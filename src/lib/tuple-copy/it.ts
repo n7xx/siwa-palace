@@ -737,6 +737,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Non serve una password locale. Conferma lo stesso account Google, poi completa l’azione qui.",
   googleConfirmed: "Google confermato. Completa l’azione entro 2 minuti.",
+  passkeyConfirm: "Conferma con passkey",
+  passkeyConfirmed: "Passkey confermata. Completa l’azione entro 2 minuti.",
+  passkeyConfirmHint:
+    "Usa una passkey registrata nella sicurezza dell’account oppure conferma con Google.",
   googleReauthExpired:
     "La conferma di identità è scaduta, quindi l’utente non è stato creato. Conferma di nuovo con Google e continua. I dati del modulo sono conservati; dopo la conferma digiterai di nuovo la password temporanea.",
   usernameErrorSpaces: "Gli spazi non sono consentiti nel nome utente.",

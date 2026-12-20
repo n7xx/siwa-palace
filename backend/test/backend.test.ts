@@ -147,10 +147,11 @@ before(async () => {
     "0040_room_photo_alts.sql",
     "0041_room_category_soft_delete.sql",
     "0042_sudo_mode_user_trash.sql",
+    "0043_passkey_stepup.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 42);
+  assert.equal(second.alreadyApplied.length, 43);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 

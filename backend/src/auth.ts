@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { passkey } from "@better-auth/passkey";
+import { passkeyRpConfig } from "./passkey.js";
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import type { BackendConfig } from "./config.js";
@@ -320,6 +322,29 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
       },
     },
     ...(Object.keys(socialProviders).length ? { socialProviders } : {}),
+    plugins: [
+      // Official passkey plugin (0041), used for enrollment only: its
+      // HTTP endpoints are absent from the backend and proxy
+      // allowlists, and registration is reached through the admin-only
+      // audited routes in routes/passkey.ts calling the server API.
+      // The plugin's sign-in verification stays unreachable, so a
+      // passkey can never mint a session; step-up assertions are
+      // purpose-bound in routes/passkey.ts. RP ID/origin come from
+      // APP_ORIGIN per environment, attestation is "none" (plugin
+      // default), credentials are discoverable-preferred and user
+      // verification is required at registration and step-up.
+      // Registration additionally requires a fresh session (the
+      // plugin's sensitive + fresh session middleware, freshAge
+      // above), so a hijacked old session cannot enroll a passkey.
+      passkey({
+        ...passkeyRpConfig(config.appOrigin),
+        authenticatorSelection: {
+          residentKey: "preferred",
+          userVerification: "required",
+        },
+        registration: { requireSession: true },
+      }),
+    ],
     databaseHooks: {
       session: {
         create: {
