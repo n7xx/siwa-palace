@@ -122,4 +122,18 @@ describe("password-only reauth and team profiles", () => {
       'to: "/admin/users", key: "dash.users", icon: Users, group: "tools", staff: true',
     );
   });
+
+  it("keeps the role pill as a plain label with no trash icon", () => {
+    const pill = usersPage.slice(
+      usersPage.indexOf('<span key={profileRole} className="users-role-pill">'),
+      usersPage.indexOf('dc("adminPermissions")'),
+    );
+    expect(pill).toContain("{dc(profileRole)}");
+    expect(pill).not.toContain("Trash2");
+    expect(pill).not.toContain("<button");
+    // Role revocation stays available as an explicit text action, and
+    // moving the user to Trash remains its own separate action.
+    expect(usersPage).toContain('{dc("revoke")} {dc(profileRole)}');
+    expect(usersPage).toContain('dc("moveUserToTrash")');
+  });
 });

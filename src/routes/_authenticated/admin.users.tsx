@@ -2238,24 +2238,6 @@ function UsersPage() {
                         {profile.roles.map((profileRole) => (
                           <span key={profileRole} className="users-role-pill">
                             {dc(profileRole)}
-                            {role.isAdmin && (
-                              <button
-                                type="button"
-                                aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}
-                                disabled={busy}
-                                className="text-destructive"
-                                onClick={() => {
-                                  setPendingRevoke({
-                                    userId: profile.id,
-                                    role: profileRole,
-                                    targetIsAdmin: profile.roles.includes("admin"),
-                                  });
-                                  setReauthPassword("");
-                                }}
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
                           </span>
                         ))}
                       </div>
@@ -2349,6 +2331,28 @@ function UsersPage() {
                             {dc("revokeSessions")}
                           </Button>
                         )}
+                        {role.isAdmin &&
+                          profile.roles.map((profileRole) => (
+                            <Button
+                              key={profileRole}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="team-profile-action"
+                              disabled={busy}
+                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}
+                              onClick={() => {
+                                setPendingRevoke({
+                                  userId: profile.id,
+                                  role: profileRole,
+                                  targetIsAdmin: profile.roles.includes("admin"),
+                                });
+                                setReauthPassword("");
+                              }}
+                            >
+                              {dc("revoke")} {dc(profileRole)}
+                            </Button>
+                          ))}
                         {role.isAdmin && profile.id !== role.userId && (
                           <Button
                             type="button"
