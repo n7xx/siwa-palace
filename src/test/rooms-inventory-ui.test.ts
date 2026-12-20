@@ -40,9 +40,9 @@ describe("rooms and inventory UI", () => {
     expect(inventory).toContain("archivedRooms.map");
     expect(inventory).toContain('dc("restoreCategory")');
     expect(inventory).toContain('dc("restoreRoomTo")');
-    expect(inventory).toContain("archived: false");
-    expect(inventory).toContain("categoryId: target.id");
-    expect(inventory).toContain('status: "in_service"');
+    expect(inventory).toContain("restoreArchivedCategory");
+    expect(inventory).toContain("restoreArchivedRoom");
+    expect(inventory).toContain('dc("restoreCategoryRoomsTo")');
   });
 
   it("names blocking physical rooms and links to their section", () => {

@@ -68,9 +68,13 @@ import {
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import {
   CANONICAL_ROOM_CATEGORIES,
+  archivedCategoryRestorePlan,
+  archivedRoomRestorePlan,
   canonicalRoomCategories,
   canonicalRoomKind,
   groupAllRoomsForClosure,
+  restoreArchivedCategory,
+  restoreArchivedRoom,
 } from "@/lib/room-categories";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
@@ -401,21 +405,31 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
   const archivedCategories = data.categories.filter((c) => !canonicalCategoryIds.has(c.id));
   const archivedRooms = data.rooms.filter((room) => isLegacyRoom(room) || !room.active);
   const archiveCount = archivedCategories.length + archivedRooms.length;
-  const restorableCategoryKind = (category: RoomCategory) => {
-    if (category.archived !== true) return null;
-    const kind = CANONICAL_ROOM_CATEGORIES.find(
-      (entry) =>
-        entry.kind === category.name.en.trim().toLowerCase() &&
-        entry.maxOccupancy === category.maxOccupancy,
-    )?.kind;
-    return kind && !categories.some((c) => canonicalRoomKind(c) === kind) ? kind : null;
+  const restoreCategory = async (category: RoomCategory) => {
+    await finish(
+      await guarded(() =>
+        update((d) => {
+          const restored = restoreArchivedCategory(d.categories, d.rooms, category.id);
+          return restored ? { ...d, categories: restored.categories, rooms: restored.rooms } : d;
+        }),
+      ),
+      "inventory-category-restore",
+      false,
+      dc("categoryRestored"),
+    );
   };
-  const restoreTargetForRoom = (room: PhysicalRoom) => {
-    if (canonicalCategoryIds.has(room.categoryId))
-      return categories.find((c) => c.id === room.categoryId) ?? null;
-    const source = data.categories.find((c) => c.id === room.categoryId);
-    const occupancy = Math.min(3, Math.max(1, source?.maxOccupancy ?? 2));
-    return categories.find((c) => c.maxOccupancy === occupancy) ?? categories[0] ?? null;
+  const restoreRoom = async (room: PhysicalRoom) => {
+    await finish(
+      await guarded(() =>
+        update((d) => {
+          const restored = restoreArchivedRoom(d.categories, d.rooms, room.id);
+          return restored ? { ...d, categories: restored.categories, rooms: restored.rooms } : d;
+        }),
+      ),
+      "inventory-room-restore",
+      false,
+      dc("roomRestored"),
+    );
   };
   const roomCategoryName = (room: PhysicalRoom) => {
     const category = data.categories.find((c) => c.id === room.categoryId);
@@ -1431,7 +1445,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                             const roomCount = data.rooms.filter(
                               (room) => room.categoryId === category.id,
                             ).length;
-                            const restorable = restorableCategoryKind(category);
+                            const restorePlan = archivedCategoryRestorePlan(
+                              category,
+                              data.categories,
+                              data.rooms,
+                            );
                             return (
                               <li
                                 key={category.id}
@@ -1451,27 +1469,34 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                 </div>
                                 <Badge tone="neutral">{dc("archivedCategories")}</Badge>
                                 {canWrite &&
-                                  (restorable ? (
+                                  (restorePlan ? (
                                     <Button
                                       type="button"
                                       size="sm"
                                       className="min-h-11 rounded-full px-4 font-extrabold"
                                       disabled={busy}
-                                      onClick={() =>
-                                        void saveCat({
-                                          ...category,
-                                          photos: [],
-                                          archived: false,
-                                          active: true,
-                                        })
-                                      }
+                                      onClick={() => void restoreCategory(category)}
                                     >
                                       <ArchiveRestore size={16} aria-hidden />
-                                      {dc("restoreCategory")}
+                                      {restorePlan.mode === "category" ? (
+                                        dc("restoreCategory")
+                                      ) : (
+                                        <>
+                                          {dc("restoreCategoryRoomsTo")}{" "}
+                                          <bdi>
+                                            {importedText(restorePlan.target.name, lang) ||
+                                              restorePlan.target.name.en}
+                                          </bdi>
+                                        </>
+                                      )}
                                     </Button>
                                   ) : (
                                     <span className="text-xs font-bold text-muted-foreground">
-                                      {dc("restoreUnavailable")}
+                                      {dc(
+                                        roomCount === 0
+                                          ? "restoreCategoryEmpty"
+                                          : "restoreUnavailable",
+                                      )}
                                     </span>
                                   ))}
                               </li>
@@ -1486,7 +1511,8 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                         </h3>
                         <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
                           {archivedRooms.map((room) => {
-                            const target = restoreTargetForRoom(room);
+                            const restorePlan = archivedRoomRestorePlan(room, data.categories);
+                            const target = restorePlan?.target ?? null;
                             const targetName = target
                               ? importedText(target.name, lang) || dc("unnamedRoom")
                               : null;
@@ -1519,14 +1545,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                       size="sm"
                                       className="min-h-11 rounded-full px-4 font-extrabold"
                                       disabled={busy}
-                                      onClick={() =>
-                                        void saveRoom({
-                                          ...room,
-                                          categoryId: target.id,
-                                          active: true,
-                                          status: "in_service",
-                                        })
-                                      }
+                                      onClick={() => void restoreRoom(room)}
                                     >
                                       <ArchiveRestore size={16} aria-hidden />
                                       {dc("restoreRoomTo")} <bdi>{targetName}</bdi>

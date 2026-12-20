@@ -1190,8 +1190,12 @@ export const dashboardData = {
   restoreRoom: "Zimmer wiederherstellen",
   restoreRoomTo: "Wiederherstellen in",
   archiveCategoryFixedHint:
-    "Nur Single, Double und Triple können wieder aktive Kategorien werden. Stelle ein altes Zimmer stattdessen in eine davon wieder her.",
+    "Nur Single, Double und Triple sind aktive Kategorien. Eine alte Kategorie stellt ihre Zimmer in die passende feste Kategorie wieder her; die alte Zeile bleibt für die Historie archiviert.",
   archiveEmpty: "Das Archiv ist leer.",
+  restoreCategoryRoomsTo: "Ihre Zimmer wiederherstellen in",
+  restoreCategoryEmpty: "Keine Zimmer in dieser Kategorie zum Wiederherstellen",
+  categoryRestored: "Kategorie und Zimmer wiederhergestellt",
+  roomRestored: "Zimmer wiederhergestellt",
   restoreUnavailable: "Wiederherstellung nicht verfügbar",
   legacyRoom: "Alt",
   noRoomsMatch: "Keine Zimmer entsprechen Suche oder Filtern.",

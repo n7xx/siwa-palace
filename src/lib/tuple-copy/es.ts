@@ -1176,8 +1176,12 @@ export const dashboardData = {
   restoreRoom: "Restaurar habitación",
   restoreRoomTo: "Restaurar en",
   archiveCategoryFixedHint:
-    "Solo Single, Double y Triple pueden volver como categorías activas. Restaura una habitación antigua en una de ellas.",
+    "Solo Single, Double y Triple son categorías activas. Restaurar una categoría antigua devuelve sus habitaciones a la categoría fija correspondiente; la fila antigua queda archivada para el historial.",
   archiveEmpty: "El archivo está vacío.",
+  restoreCategoryRoomsTo: "Restaurar sus habitaciones en",
+  restoreCategoryEmpty: "No hay habitaciones en esta categoría para restaurar",
+  categoryRestored: "Categoría y habitaciones restauradas",
+  roomRestored: "Habitación restaurada",
   restoreUnavailable: "Restauración no disponible",
   legacyRoom: "Antigua",
   noRoomsMatch: "Ninguna habitación coincide con la búsqueda o los filtros.",

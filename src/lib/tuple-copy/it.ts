@@ -1178,8 +1178,12 @@ export const dashboardData = {
   restoreRoom: "Ripristina camera",
   restoreRoomTo: "Ripristina in",
   archiveCategoryFixedHint:
-    "Solo Single, Double e Triple possono tornare categorie attive. Ripristina invece una vecchia camera in una di esse.",
+    "Solo Single, Double e Triple sono categorie attive. Ripristinare una vecchia categoria rimette le sue camere nella categoria fissa corrispondente; la vecchia riga resta archiviata per la cronologia.",
   archiveEmpty: "L’archivio è vuoto.",
+  restoreCategoryRoomsTo: "Ripristina le sue camere in",
+  restoreCategoryEmpty: "Nessuna camera da ripristinare in questa categoria",
+  categoryRestored: "Categoria e camere ripristinate",
+  roomRestored: "Camera ripristinata",
   restoreUnavailable: "Ripristino non disponibile",
   legacyRoom: "Vecchia",
   noRoomsMatch: "Nessuna camera corrisponde alla ricerca o ai filtri.",

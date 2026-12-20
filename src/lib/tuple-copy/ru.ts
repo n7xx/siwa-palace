@@ -1170,8 +1170,12 @@ export const dashboardData = {
   restoreRoom: "Восстановить номер",
   restoreRoomTo: "Восстановить в",
   archiveCategoryFixedHint:
-    "Только Single, Double и Triple могут снова стать рабочими категориями. Восстановите старый номер в одну из них.",
+    "Рабочие категории только Single, Double и Triple. Восстановление старой категории возвращает её номера в подходящую фиксированную категорию; старая строка остаётся в архиве для истории.",
   archiveEmpty: "Архив пуст.",
+  restoreCategoryRoomsTo: "Восстановить её номера в",
+  restoreCategoryEmpty: "В этой категории нет номеров для восстановления",
+  categoryRestored: "Категория и номера восстановлены",
+  roomRestored: "Номер восстановлен",
   restoreUnavailable: "Восстановление недоступно",
   legacyRoom: "Старый",
   noRoomsMatch: "Нет номеров, соответствующих поиску или фильтрам.",
