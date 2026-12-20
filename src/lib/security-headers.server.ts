@@ -9,6 +9,7 @@
  */
 
 import { canonicalApexUrl, CANONICAL_PRODUCTION_ORIGIN } from "./canonical-host";
+import { INDEXNOW_KEY, INDEXNOW_KEY_PATH } from "./indexnow";
 import { contentSecurityPolicy } from "./content-security-policy";
 
 export { contentSecurityPolicy };
@@ -296,6 +297,19 @@ export function crawlerResponse(
   const indexable = isIndexableProductionRequest(request, env);
   const origin = siteOrigin(env);
 
+  if (pathname === INDEXNOW_KEY_PATH) {
+    return applySecurityHeaders(
+      new Response(request.method === "HEAD" || !indexable ? null : INDEXNOW_KEY, {
+        status: indexable ? 200 : 404,
+        headers: {
+          "cache-control": "public, max-age=3600",
+          "content-type": "text/plain; charset=utf-8",
+        },
+      }),
+      request,
+      env,
+    );
+  }
   if (pathname === "/robots.txt") {
     const body = !indexable
       ? "User-agent: *\nDisallow: /\n"

@@ -125,6 +125,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+function searchVerificationMetadata() {
+  const values = [
+    ["google-site-verification", import.meta.env["VITE_GOOGLE_SITE_VERIFICATION"]],
+    ["msvalidate.01", import.meta.env["VITE_BING_SITE_VERIFICATION"]],
+    ["yandex-verification", import.meta.env["VITE_YANDEX_SITE_VERIFICATION"]],
+  ] as const;
+  return values.flatMap(([name, content]) =>
+    content?.trim() ? [{ name, content: content.trim() }] : [],
+  );
+}
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -137,6 +147,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Siwa Palace is an eco-lodge in Siwa Oasis, Egypt. Palm groves, salt lakes and earthen architecture — request your stay.",
       },
+      ...searchVerificationMetadata(),
       ...pageSocialMetadata(
         "Siwa Palace — Eco-lodge in Siwa Oasis",
         "An eco-lodge in the heart of Siwa Oasis, Egypt.",
