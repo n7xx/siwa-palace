@@ -20,7 +20,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="relative rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+    <div
+      data-premium-page-header="true"
+      className="relative rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7"
+    >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"

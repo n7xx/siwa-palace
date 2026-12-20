@@ -714,6 +714,20 @@ export const dashboardData = {
   roomSortCategory: "Category",
   roomSortStatus: "Status",
   showLegacyRooms: "Show legacy / archived rooms",
+  archiveRoomsCategories: "Rooms & categories archive",
+  archiveRoomsCategoriesHint:
+    "Archived categories and legacy or inactive rooms live here. Nothing here was deleted.",
+  showArchive: "Open archive",
+  hideArchive: "Hide archive",
+  archivedCategories: "Archived categories",
+  archivedRooms: "Archived / legacy rooms",
+  restoreCategory: "Restore category",
+  restoreRoom: "Restore room",
+  restoreRoomTo: "Restore to",
+  archiveCategoryFixedHint:
+    "Only Single, Double and Triple can return as working categories. Restore a legacy room into one of them instead.",
+  archiveEmpty: "The archive is empty.",
+  restoreUnavailable: "Restore unavailable",
   legacyRoom: "Legacy",
   noRoomsMatch: "No rooms match your search or filters.",
   archivedCategoriesHidden:

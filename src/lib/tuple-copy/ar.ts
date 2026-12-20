@@ -1101,6 +1101,20 @@ export const dashboardData = {
   roomSortCategory: "الفئة",
   roomSortStatus: "الحالة",
   showLegacyRooms: "اظهر الغرف القديمة / المؤرشفة",
+  archiveRoomsCategories: "أرشيف الغرف والفئات",
+  archiveRoomsCategoriesHint:
+    "الفئات المؤرشفة والغرف القديمة أو غير النشطة موجودة هنا. مفيش حاجة اتحذفت.",
+  showArchive: "افتح الأرشيف",
+  hideArchive: "اخفي الأرشيف",
+  archivedCategories: "الفئات المؤرشفة",
+  archivedRooms: "الغرف المؤرشفة / القديمة",
+  restoreCategory: "استرجع الفئة",
+  restoreRoom: "استرجع الغرفة",
+  restoreRoomTo: "استرجع إلى",
+  archiveCategoryFixedHint:
+    "Single وDouble وTriple بس يقدروا يرجعوا فئات شغالة. استرجع الغرفة القديمة داخل واحدة منهم.",
+  archiveEmpty: "الأرشيف فاضي.",
+  restoreUnavailable: "الاسترجاع غير متاح",
   legacyRoom: "قديمة",
   noRoomsMatch: "مفيش غرف مطابقة للبحث أو الفلاتر.",
   archivedCategoriesHidden:

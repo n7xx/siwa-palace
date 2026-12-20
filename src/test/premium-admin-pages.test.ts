@@ -21,7 +21,7 @@ describe("premium users, emails, integrations and audit pages", () => {
     expect(ui).toContain("rounded-full");
     expect(ui).toContain("focus:ring-copper/15");
     const css = read("src/admin.css");
-    expect(css).toContain("border-radius: 1.75rem");
+    expect(css).toContain("border-radius: 28px");
     expect(css).toContain("border-radius: 16px");
   });
 

@@ -1156,6 +1156,20 @@ export const dashboardData = {
   roomSortCategory: "Категория",
   roomSortStatus: "Статус",
   showLegacyRooms: "Показать старые / архивные номера",
+  archiveRoomsCategories: "Архив номеров и категорий",
+  archiveRoomsCategoriesHint:
+    "Архивные категории и старые или неактивные номера находятся здесь. Ничего не удалено.",
+  showArchive: "Открыть архив",
+  hideArchive: "Скрыть архив",
+  archivedCategories: "Архивные категории",
+  archivedRooms: "Архивные / старые номера",
+  restoreCategory: "Восстановить категорию",
+  restoreRoom: "Восстановить номер",
+  restoreRoomTo: "Восстановить в",
+  archiveCategoryFixedHint:
+    "Только Single, Double и Triple могут снова стать рабочими категориями. Восстановите старый номер в одну из них.",
+  archiveEmpty: "Архив пуст.",
+  restoreUnavailable: "Восстановление недоступно",
   legacyRoom: "Старый",
   noRoomsMatch: "Нет номеров, соответствующих поиску или фильтрам.",
   archivedCategoriesHidden:
