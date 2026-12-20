@@ -1196,6 +1196,242 @@
     grid-area: log;
   }
 }
+/* Users page: same premium language, flatter and denser than the legacy forms. */
+.users-premium-page {
+  max-width: 82rem;
+}
+.users-premium-page > * + * {
+  margin-top: 0.9rem;
+}
+.users-premium-page .premium-hero {
+  border-radius: 1.6rem;
+  padding: clamp(1.1rem, 2.4vw, 1.65rem);
+  box-shadow: none;
+}
+.users-premium-page .premium-kpis {
+  gap: 0.7rem;
+}
+.users-premium-page .premium-kpi {
+  min-height: 6.35rem;
+  border-radius: 1.3rem;
+  padding: 0.95rem 1rem;
+  box-shadow: none;
+}
+.users-premium-page .premium-kpi-value {
+  margin-top: 0.3rem;
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+}
+.users-premium-page .premium-kpi-hint {
+  margin-top: 0.4rem;
+}
+.users-premium-page .premium-panel,
+.users-premium-page .premium-toolbar,
+.users-premium-page .premium-table-wrap {
+  box-shadow: none;
+}
+.users-premium-page .premium-panel {
+  border-radius: 1.45rem;
+}
+.users-premium-page .premium-toolbar {
+  top: 4.9rem;
+  align-items: end;
+  border-radius: 1.3rem;
+  padding: 0.8rem;
+}
+.users-premium-page .premium-table-wrap {
+  border-radius: 1.2rem;
+}
+.users-premium-page .premium-table-wrap thead th {
+  padding-block: 0.7rem;
+}
+.users-premium-page .premium-table-wrap tbody td,
+.users-premium-page .premium-table-wrap tbody th {
+  padding-block: 0.8rem;
+}
+.users-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.users-section-icon {
+  display: grid;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--copper) 42%, var(--border));
+  border-radius: 0.9rem;
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--copper) 24%, var(--card)),
+    color-mix(in oklab, var(--primary) 16%, var(--card))
+  );
+  color: var(--copper);
+}
+.users-section-title {
+  font-size: 1.02rem;
+  font-weight: 950;
+  letter-spacing: -0.015em;
+}
+.users-section-subtitle {
+  margin-top: 0.12rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.users-count-pill,
+.users-role-pill,
+.users-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid color-mix(in oklab, var(--copper) 38%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--copper) 12%, var(--card));
+  padding: 0.28rem 0.65rem;
+  color: var(--foreground);
+  font-size: 0.72rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.users-field {
+  display: block;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+.users-field > input,
+.users-field > select,
+.users-field > textarea {
+  margin-top: 0.38rem;
+  min-height: 2.75rem;
+  border-radius: 1rem;
+  box-shadow: none;
+}
+.users-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background) 62%, var(--card));
+  padding: 0.3rem;
+}
+.users-segmented button {
+  min-height: 2.55rem;
+  border-radius: 999px;
+  font-weight: 900;
+}
+.users-segmented button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.users-alert {
+  border-radius: 1.15rem;
+  padding: 0.8rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+.users-alert-success {
+  border: 1px solid rgb(22 163 74 / 0.42);
+  background: rgb(22 163 74 / 0.1);
+  color: #86efac;
+}
+.users-alert-danger {
+  border: 1px solid color-mix(in oklab, var(--destructive) 45%, var(--border));
+  background: color-mix(in oklab, var(--destructive) 8%, var(--card));
+}
+.users-action-panel {
+  border: 1px solid color-mix(in oklab, var(--copper) 34%, var(--border));
+  border-radius: 1.45rem;
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklab, var(--card) 97%, var(--copper)),
+    color-mix(in oklab, var(--secondary) 22%, var(--card))
+  );
+  padding: 1rem;
+}
+.users-action-panel.is-danger {
+  border-color: color-mix(in oklab, var(--destructive) 48%, var(--border));
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklab, var(--destructive) 7%, var(--card)),
+    var(--card)
+  );
+}
+.users-inset-panel {
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: color-mix(in oklab, var(--background) 48%, var(--card));
+  padding: 1rem;
+}
+.users-avatar {
+  display: grid;
+  width: 2.65rem;
+  height: 2.65rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(145deg, var(--primary), var(--copper));
+  color: var(--primary-foreground);
+  font-weight: 950;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--copper) 18%, transparent);
+}
+.users-status-pill.is-active {
+  border-color: rgb(22 163 74 / 0.48);
+  background: rgb(22 163 74 / 0.13);
+  color: #86efac;
+}
+.users-status-pill.is-disabled {
+  border-color: color-mix(in oklab, var(--destructive) 48%, var(--border));
+  background: color-mix(in oklab, var(--destructive) 11%, var(--card));
+  color: var(--destructive);
+}
+.users-status-pill.is-pending {
+  border-color: rgb(245 158 11 / 0.5);
+  background: rgb(245 158 11 / 0.13);
+  color: #fcd34d;
+}
+.users-status-pill::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.users-invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: color-mix(in oklab, var(--background) 42%, var(--card));
+  padding: 0.8rem 0.9rem;
+}
+.users-empty {
+  border: 1px dashed color-mix(in oklab, var(--copper) 38%, var(--border));
+  border-radius: 1.25rem;
+  background: color-mix(in oklab, var(--secondary) 28%, var(--card));
+  padding: 1.6rem;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+@media (max-width: 767px) {
+  .users-premium-page .premium-toolbar {
+    top: 4.35rem;
+  }
+  .users-action-panel,
+  .users-inset-panel {
+    padding: 0.85rem;
+  }
+}
+
 @layer components {
   .admin-content button,
   .admin-shell button {

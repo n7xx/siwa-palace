@@ -11,6 +11,13 @@ import {
   Upload,
   UserX,
   UserCheck,
+  Users,
+  Mail,
+  Clock3,
+  KeyRound,
+  Search,
+  SlidersHorizontal,
+  BadgeCheck,
 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -374,7 +381,7 @@ function TemporaryPasswordField({
         ? dc("passwordStrengthFair")
         : dc("passwordStrengthWeak");
   return (
-    <label className="text-sm">
+    <label className="users-field">
       {dc("temporaryPassword")}
       <input
         id={id}
@@ -1370,12 +1377,8 @@ function UsersPage() {
     );
   const statusBadge = (status: ApiAccountStatus) => (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium ${
-        status === "disabled"
-          ? "border-destructive/40 bg-destructive/10 text-destructive"
-          : status === "active"
-            ? "border-border bg-secondary"
-            : "border-border bg-muted text-muted-foreground"
+      className={`users-status-pill ${
+        status === "disabled" ? "is-disabled" : status === "active" ? "is-active" : "is-pending"
       }`}
     >
       {statusLabel(status)}
@@ -1383,13 +1386,17 @@ function UsersPage() {
   );
 
   const roleDescriptions = (id: string, selected: Role) => (
-    <span id={id} className="mt-2 block space-y-1 text-xs leading-relaxed text-muted-foreground">
+    <span id={id} className="mt-2 grid gap-1.5 text-xs leading-relaxed text-muted-foreground">
       {(["viewer", "staff", "admin"] as const).map((value) => (
         <span
           key={value}
-          className={`block ${selected === value ? "font-medium text-foreground" : ""}`}
+          className={`block rounded-xl border px-2.5 py-2 ${
+            selected === value
+              ? "border-copper/45 bg-copper/10 font-bold text-foreground"
+              : "border-border/70 bg-background/35"
+          }`}
         >
-          {dc(value)}: {dc(`${value}Permissions`)}
+          <strong>{dc(value)}:</strong> {dc(`${value}Permissions`)}
         </span>
       ))}
     </span>
@@ -1464,16 +1471,21 @@ function UsersPage() {
       : Boolean(createIdentifier) && !usernameIssue;
 
   return (
-    <div className="premium-page max-w-7xl">
-      <div className="premium-hero flex flex-wrap items-end justify-between gap-5">
-        <div className="min-w-0">
-          <span className="premium-eyebrow">{dc("workspace")}</span>
-          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {dc(role.isAdmin ? "users" : "teamProfiles")}
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-muted-foreground">
-            {dc("teamProfilesHint")}
-          </p>
+    <div data-deep-premium="users" className="premium-page users-premium-page">
+      <div className="premium-hero flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="users-section-icon size-12 rounded-2xl" aria-hidden>
+            <Users size={22} />
+          </span>
+          <div className="min-w-0">
+            <span className="premium-eyebrow">{dc("workspace")}</span>
+            <h1 className="mt-2.5 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+              {dc(role.isAdmin ? "users" : "teamProfiles")}
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm font-semibold leading-6 text-muted-foreground">
+              {dc("teamProfilesHint")}
+            </p>
+          </div>
         </div>
         <AdminExportButtons
           section="users"
@@ -1579,14 +1591,18 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
-          className="premium-panel grid gap-4 p-5 sm:grid-cols-2 sm:p-7"
+          className="premium-panel grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">{dc("createTeamUser")}</h2>
-          <p className="text-xs text-muted-foreground sm:col-span-2">{dc("createTeamUserHint")}</p>
-          <div
-            className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 sm:col-span-2"
-            role="group"
-          >
+          <div className="users-section-head sm:col-span-2">
+            <span className="users-section-icon" aria-hidden>
+              <UserPlus size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">{dc("createTeamUser")}</h2>
+              <p className="users-section-subtitle">{dc("createTeamUserHint")}</p>
+            </div>
+          </div>
+          <div className="users-segmented sm:col-span-2" role="group">
             {(["username", "email"] as const).map((mode) => (
               <Button
                 key={mode}
@@ -1600,13 +1616,13 @@ function UsersPage() {
                     clearFieldErrors(prev, ["createIdentifier", "create", "email", "username"]),
                   );
                 }}
-                className={`h-auto min-h-10 whitespace-normal rounded-md px-2 py-2 ${createMode === mode ? "border border-border bg-card text-copper shadow-sm" : "border border-transparent text-muted-foreground"}`}
+                className="h-auto whitespace-normal px-3 py-2 text-sm"
               >
                 {dc(mode === "username" ? "usernameLogin" : "emailLogin")}
               </Button>
             ))}
           </div>
-          <label className="text-sm">
+          <label className="users-field">
             {dc("fullName")}
             <input
               id="create-team-name"
@@ -1621,7 +1637,7 @@ function UsersPage() {
               autoComplete="off"
             />
           </label>
-          <label className="text-sm">
+          <label className="users-field">
             {dc(createMode === "username" ? "username" : "saveFieldEmail")}
             <input
               id="create-team-identifier"
@@ -1653,7 +1669,7 @@ function UsersPage() {
               message={usernameIssueMessage || errors["createIdentifier"]}
             />
           </label>
-          <label className="text-sm">
+          <label className="users-field">
             {dc("role")}
             <select
               value={createRole}
@@ -1677,7 +1693,7 @@ function UsersPage() {
               setErrors((prev) => clearFieldErrors(prev, ["password", "create"]));
             }}
           />
-          <label className="text-sm">
+          <label className="users-field">
             {dc("jobTitle")}
             <input
               maxLength={120}
@@ -1686,7 +1702,7 @@ function UsersPage() {
               className={inputCls + " mt-1"}
             />
           </label>
-          <label className="text-sm">
+          <label className="users-field">
             {dc("department")}
             <input
               maxLength={120}
@@ -1695,7 +1711,7 @@ function UsersPage() {
               className={inputCls + " mt-1"}
             />
           </label>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <label className="premium-switch-row sm:col-span-2">
             <input
               type="checkbox"
               checked={createMustChange}
@@ -1704,7 +1720,7 @@ function UsersPage() {
             {dc("mustChangePassword")}
           </label>
           {showReauthPassword && (
-            <label className="text-sm">
+            <label className="users-field">
               {dc("passwordConfirm")}
               <input
                 type="password"
@@ -1745,7 +1761,7 @@ function UsersPage() {
           {googleReauthExpired && (
             <div
               role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2"
+              className="users-alert users-alert-danger flex flex-wrap items-center gap-3 text-destructive sm:col-span-2"
             >
               <span>{dc("googleReauthExpired")}</span>
               <Button
@@ -1764,10 +1780,7 @@ function UsersPage() {
             </p>
           )}
           {createdUser && (
-            <p
-              role="status"
-              className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
-            >
+            <p role="status" className="users-alert users-alert-success sm:col-span-2">
               {dc("userCreated")} <strong>{createdUser.name}</strong>{" "}
               <span dir="ltr">({createdUser.identifier})</span>
             </p>
@@ -1777,9 +1790,22 @@ function UsersPage() {
       {role.isAdmin && (
         <form
           onSubmit={invite}
-          className="premium-panel grid gap-4 p-5 sm:grid-cols-[1fr_260px_auto] sm:items-start sm:p-7"
+          className="premium-panel grid gap-3.5 p-4 sm:grid-cols-[1fr_260px_auto] sm:items-start sm:p-5"
         >
-          <label className="text-sm">
+          <div className="users-section-head sm:col-span-3">
+            <span className="users-section-icon" aria-hidden>
+              <Mail size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">{dc("invite")}</h2>
+              <p className="users-section-subtitle">{dc("inviteHint")}</p>
+            </div>
+            <span className="users-count-pill ms-auto">
+              <Clock3 size={13} aria-hidden />
+              {formatNumber(lang, pendingAll.length)}
+            </span>
+          </div>
+          <label className="users-field">
             {dc("invite")}
             <input
               id="invite-email"
@@ -1798,7 +1824,7 @@ function UsersPage() {
             />
             <FieldError id="invite-email-error" message={errors["inviteEmail"]} />
           </label>
-          <label className="text-sm">
+          <label className="users-field">
             {dc("role")}
             <select
               value={newRole}
@@ -1812,11 +1838,15 @@ function UsersPage() {
             </select>
             {roleDescriptions("invite-role-descriptions", newRole)}
           </label>
-          <Button type="submit" disabled={busy} className="sm:mt-6">
+          <Button
+            type="submit"
+            disabled={busy}
+            className="min-h-11 rounded-full px-5 font-extrabold sm:mt-6"
+          >
             <UserPlus />
             {dc("invite")}
           </Button>
-          <p className="text-xs text-muted-foreground sm:col-span-3">{dc("inviteHint")}</p>
+
           {inviteDelivery?.status === "sent" && (
             <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
               {dc("inviteEmailSent")} <span dir="ltr">{inviteDelivery.email}</span>
@@ -1827,7 +1857,7 @@ function UsersPage() {
               <p role="status" className="text-sm text-muted-foreground sm:col-span-3">
                 {dc("inviteEmailManual")} <span dir="ltr">{inviteDelivery.email}</span>
               </p>
-              <label className="text-sm sm:col-span-3">
+              <label className="users-field sm:col-span-3">
                 {dc("inviteManualLink")}
                 <input
                   readOnly
@@ -1845,7 +1875,7 @@ function UsersPage() {
       {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {pendingRevoke && (
         <form
-          className="mt-6 flex flex-wrap items-end gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5"
+          className="users-action-panel flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
@@ -1867,7 +1897,7 @@ function UsersPage() {
           }}
         >
           {showReauthPassword && (
-            <label className="text-sm">
+            <label className="users-field">
               {gc("password")}
               <input
                 type="password"
@@ -1919,13 +1949,13 @@ function UsersPage() {
           key={pendingDelete.userId}
           autoComplete="off"
           onSubmit={confirmDelete}
-          className="mt-6 grid gap-3 rounded-lg border border-destructive/50 bg-card p-5"
+          className="users-action-panel is-danger grid gap-3.5"
         >
-          <p className="text-sm font-medium">
+          <p className="users-section-title">
             {dc("deleteUser")}: <span dir="ltr">{pendingDelete.label}</span>
           </p>
           <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
-          <label className="text-sm">
+          <label className="users-field">
             {dc("deleteUserTypeEmail")}
             <input
               id="delete-confirm-email"
@@ -1940,7 +1970,7 @@ function UsersPage() {
               data-1p-ignore="true"
               dir="ltr"
               placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+              className={inputCls + " mt-1"}
               value={deleteConfirm}
               aria-invalid={errors["deleteConfirm"] ? true : undefined}
               aria-describedby={errors["deleteConfirm"] ? "delete-confirm-error" : undefined}
@@ -1950,13 +1980,13 @@ function UsersPage() {
             <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
           </label>
           {showReauthPassword && (
-            <label className="text-sm">
+            <label className="users-field">
               {dc("passwordConfirm")}
               <input
                 type="password"
                 autoComplete="current-password"
                 maxLength={128}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                className={inputCls + " mt-1"}
                 value={reauthPassword}
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "delete-password-error" : undefined}
@@ -2017,9 +2047,9 @@ function UsersPage() {
       {pendingReset && (
         <form
           onSubmit={confirmResetPassword}
-          className="mt-6 grid gap-3 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
+          className="users-action-panel grid gap-3.5 sm:grid-cols-2"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">
+          <h2 className="users-section-title sm:col-span-2">
             {dc("resetPassword")}: <span dir="ltr">{pendingReset.identifier}</span>
           </h2>
           <TemporaryPasswordField
@@ -2033,7 +2063,7 @@ function UsersPage() {
             }}
           />
           {showReauthPassword && (
-            <label className="text-sm">
+            <label className="users-field">
               {dc("passwordConfirm")}
               <input
                 type="password"
@@ -2046,7 +2076,7 @@ function UsersPage() {
               />
             </label>
           )}
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <label className="premium-switch-row sm:col-span-2">
             <input
               type="checkbox"
               checked={resetMustChange}
@@ -2104,11 +2134,11 @@ function UsersPage() {
           key={`${pendingStatusChange.userId}-${pendingStatusChange.disabled ? "disable" : "enable"}`}
           autoComplete="off"
           onSubmit={confirmStatusChange}
-          className={`mt-6 grid gap-3 rounded-lg border bg-card p-5 ${
-            pendingStatusChange.disabled ? "border-destructive/50" : "border-border"
+          className={`users-action-panel grid gap-3.5 ${
+            pendingStatusChange.disabled ? "is-danger" : ""
           }`}
         >
-          <p className="text-sm font-medium">
+          <p className="users-section-title">
             {dc(pendingStatusChange.disabled ? "disableAccount" : "enableAccount")}:{" "}
             <span dir="ltr">{pendingStatusChange.email}</span>
           </p>
@@ -2116,13 +2146,13 @@ function UsersPage() {
             {dc(pendingStatusChange.disabled ? "disableAccountWarning" : "enableAccountWarning")}
           </p>
           {showReauthPassword && (
-            <label className="text-sm">
+            <label className="users-field">
               {dc("passwordConfirm")}
               <input
                 type="password"
                 autoComplete="current-password"
                 maxLength={128}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+                className={inputCls + " mt-1"}
                 value={reauthPassword}
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "status-password-error" : undefined}
@@ -2191,25 +2221,35 @@ function UsersPage() {
         </form>
       )}
       <div className="premium-toolbar">
-        <label className="text-sm">
+        <span className="users-section-icon mb-0.5" aria-hidden>
+          <SlidersHorizontal size={18} />
+        </span>
+        <label className="users-field min-w-64 flex-1">
           {dc("usersSearch")}
-          <input
-            id="users-search"
-            type="search"
-            value={userSearch}
-            placeholder={dc("usersSearchPlaceholder")}
-            aria-label={dc("usersSearch")}
-            onChange={(e) => setUserSearch(e.target.value)}
-            className={inputCls + " mt-1 min-w-64"}
-            autoComplete="off"
-          />
+          <span className="relative mt-1 block">
+            <Search
+              aria-hidden
+              size={16}
+              className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              id="users-search"
+              type="search"
+              value={userSearch}
+              placeholder={dc("usersSearchPlaceholder")}
+              aria-label={dc("usersSearch")}
+              onChange={(e) => setUserSearch(e.target.value)}
+              className={inputCls + " ps-10"}
+              autoComplete="off"
+            />
+          </span>
         </label>
         {userSearch && (
           <Button type="button" variant="outline" onClick={() => setUserSearch("")}>
             {dc("usersSearchClear")}
           </Button>
         )}
-        <label className="text-sm">
+        <label className="users-field">
           {dc("usersSort")}
           <select
             id="users-sort"
@@ -2225,7 +2265,7 @@ function UsersPage() {
             <option value="created">{dc("usersSortCreated")}</option>
           </select>
         </label>
-        <label className="text-sm">
+        <label className="users-field">
           {dc("usersSortDirection")}
           <select
             id="users-sort-direction"
@@ -2238,7 +2278,7 @@ function UsersPage() {
             <option value="desc">{dc("usersSortDescending")}</option>
           </select>
         </label>
-        <label className="text-sm">
+        <label className="users-field">
           {dc("accountStatus")}
           <select
             id="account-status-filter"
@@ -2259,14 +2299,21 @@ function UsersPage() {
             )}
           </select>
         </label>
-        <p className="pb-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+        <p className="users-count-pill mb-1.5" role="status" aria-live="polite">
           {dc("usersResultsLabel")}: {team.length + guests.length + pending.length}
         </p>
       </div>
       {pendingAll.length > 0 && statusFilter === "all" && (
-        <section className="premium-panel p-5 sm:p-7">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-semibold">{dc("pendingInvites")}</h2>
+        <section className="premium-panel p-4 sm:p-5">
+          <div className="users-section-head">
+            <span className="users-section-icon" aria-hidden>
+              <Clock3 size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">{dc("pendingInvites")}</h2>
+              <p className="users-section-subtitle">{dc("inviteHint")}</p>
+            </div>
+            <span className="users-count-pill">{formatNumber(lang, pending.length)}</span>
             <Button
               type="button"
               size="sm"
@@ -2300,16 +2347,17 @@ function UsersPage() {
               ))}
             </ul>
           )}
-          {pending.length === 0 && (
-            <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
-              {dc("usersSearchNoResults")}
-            </p>
-          )}
-          <ul className="mt-3 divide-y divide-border rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)]">
+          {pending.length === 0 && <p className="users-empty mt-3">{dc("usersSearchNoResults")}</p>}
+          <ul className="mt-3 grid gap-2">
             {pending.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
-                <span className="font-medium">{i.email}</span>
-                <span className="text-muted-foreground">{dc(i.role)}</span>
+              <li key={i.id} className="users-invite-row text-sm">
+                <span className="users-avatar size-9 text-xs" aria-hidden>
+                  {(i.email || "?").trim().charAt(0).toUpperCase()}
+                </span>
+                <span dir="ltr" className="min-w-0 break-all font-extrabold">
+                  {i.email}
+                </span>
+                <span className="users-role-pill">{dc(i.role)}</span>
                 <Button
                   variant="outline"
                   size="sm"
@@ -2335,33 +2383,41 @@ function UsersPage() {
           </ul>
         </section>
       )}
-      <section className="premium-panel p-5 sm:p-7">
-        <h2 className="text-lg font-semibold">{dc("teamProfiles")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{dc("teamProfilesHint")}</p>
-        <div className="premium-table-wrap mt-4">
+      <section className="premium-panel p-4 sm:p-5">
+        <div className="users-section-head">
+          <span className="users-section-icon" aria-hidden>
+            <BadgeCheck size={19} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="users-section-title">{dc("teamProfiles")}</h2>
+            <p className="users-section-subtitle">{dc("teamProfilesHint")}</p>
+          </div>
+          <span className="users-count-pill ms-auto">{formatNumber(lang, team.length)}</span>
+        </div>
+        <div className="premium-table-wrap mt-3.5">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <caption className="sr-only">{dc("teamProfiles")}</caption>
             <thead className="bg-muted/50 text-start">
               <tr>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("fullName")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("saveFieldEmail")} / {dc("username")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("role")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("phone")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("country")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   {dc("accountStatus")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-start font-semibold">
+                <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                   <span className="sr-only">{dc("editProfile")}</span>
                 </th>
               </tr>
@@ -2384,24 +2440,21 @@ function UsersPage() {
                     data-newly-created={profile.id === createdUser?.id || undefined}
                     className={`align-top ${profile.id === createdUser?.id ? "bg-copper/10 outline outline-2 outline-copper/50" : ""}`}
                   >
-                    <th scope="row" className="px-4 py-4 text-start font-normal">
+                    <th scope="row" className="px-3.5 py-3 text-start font-normal">
                       <div className="flex items-start gap-3">
                         {profile.avatarDisplayUrl ? (
                           <img
                             src={profile.avatarDisplayUrl}
                             alt={displayName}
-                            className="h-12 w-12 shrink-0 rounded-full object-cover"
+                            className="users-avatar object-cover"
                           />
                         ) : (
-                          <span
-                            aria-hidden
-                            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary font-semibold"
-                          >
+                          <span aria-hidden className="users-avatar">
                             {initials || "SP"}
                           </span>
                         )}
                         <div className="min-w-0">
-                          <p className="flex items-center gap-2 font-semibold">
+                          <p className="flex flex-wrap items-center gap-2 font-extrabold">
                             <span>{displayName}</span>
                             {profile.id === createdUser?.id && (
                               <span className="shrink-0 rounded-full bg-copper px-2 py-0.5 text-[11px] font-bold text-copper-foreground">
@@ -2421,7 +2474,7 @@ function UsersPage() {
                         </div>
                       </div>
                     </th>
-                    <td className="px-4 py-4">
+                    <td className="px-3.5 py-3">
                       <p className="break-all" dir="ltr">
                         {profile.username ? `@${profile.username}` : profile.email || "—"}
                       </p>
@@ -2440,13 +2493,10 @@ function UsersPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-3.5 py-3">
                       <div className="flex flex-wrap gap-2">
                         {profile.roles.map((profileRole) => (
-                          <span
-                            key={profileRole}
-                            className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
-                          >
+                          <span key={profileRole} className="users-role-pill">
                             {dc(profileRole)}
                             {role.isAdmin && (
                               <button
@@ -2473,12 +2523,12 @@ function UsersPage() {
                             : dc("viewerPermissions")}
                       </p>
                     </td>
-                    <td className="px-4 py-4" dir="ltr">
+                    <td className="px-3.5 py-3" dir="ltr">
                       {profile.phone || "—"}
                     </td>
-                    <td className="px-4 py-4">{profile.country || "—"}</td>
-                    <td className="px-4 py-4">{statusBadge(profile.accountStatus)}</td>
-                    <td className="px-4 py-4">
+                    <td className="px-3.5 py-3">{profile.country || "—"}</td>
+                    <td className="px-3.5 py-3">{statusBadge(profile.accountStatus)}</td>
+                    <td className="px-3.5 py-3">
                       <div className="flex flex-wrap gap-2">
                         {canEdit && (
                           <Button
@@ -2568,7 +2618,7 @@ function UsersPage() {
           </table>
         </div>
         {!q.isLoading && team.length === 0 && (
-          <p className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
+          <p className="users-empty mt-3.5">
             {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
           </p>
         )}
@@ -2577,26 +2627,32 @@ function UsersPage() {
       {editingProfile && (
         <form
           onSubmit={saveProfile}
-          className="mt-6 grid gap-4 rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] p-5 sm:grid-cols-2"
+          className="premium-panel grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5"
         >
-          <h2 className="text-lg font-semibold sm:col-span-2">
-            {dc("editProfile")}: {teamProfileIdentifier(editingProfile)}
-          </h2>
-          <div className="flex items-center gap-4 sm:col-span-2">
+          <div className="users-section-head sm:col-span-2">
+            <span className="users-section-icon" aria-hidden>
+              <Pencil size={18} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">
+                {dc("editProfile")}: <span dir="ltr">{teamProfileIdentifier(editingProfile)}</span>
+              </h2>
+              <p className="users-section-subtitle">{dc("teamProfilesHint")}</p>
+            </div>
+          </div>
+          <div className="users-inset-panel flex flex-wrap items-center gap-4 sm:col-span-2">
             {avatarPreview ? (
               <img
                 src={avatarPreview}
                 alt={dc("avatar")}
-                className="h-20 w-20 rounded-full object-cover"
+                className="users-avatar size-16 object-cover"
               />
             ) : (
-              <span className="grid h-20 w-20 place-items-center rounded-full bg-secondary font-semibold">
-                SP
-              </span>
+              <span className="users-avatar size-16 text-lg">SP</span>
             )}
-            <label className="text-sm">
+            <label className="users-field">
               {dc("avatar")}
-              <span className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2">
+              <span className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-copper/40 bg-copper/10 px-4 py-2 font-extrabold transition hover:border-copper/70 hover:bg-copper/15">
                 <Upload size={16} /> {dc("upload")}
               </span>
               <span id="avatar-file-hint" className="mt-1 block text-xs text-muted-foreground">
@@ -2636,7 +2692,7 @@ function UsersPage() {
               />
             </label>
           ))}
-          <label className="text-sm sm:col-span-2">
+          <label className="users-field sm:col-span-2">
             {dc("bio")}
             <textarea
               className={inputCls + " mt-1 min-h-24"}
@@ -2645,14 +2701,19 @@ function UsersPage() {
               onChange={(e) => setProfileForm((form) => ({ ...form, bio: e.target.value }))}
             />
           </label>
-          <div className="grid gap-3 rounded-md border border-border p-4 sm:col-span-2 sm:grid-cols-2">
-            <h3 className="text-base font-semibold sm:col-span-2">{dc("emailChangeTitle")}</h3>
+          <div className="users-inset-panel grid gap-3.5 sm:col-span-2 sm:grid-cols-2">
+            <div className="users-section-head sm:col-span-2">
+              <span className="users-section-icon" aria-hidden>
+                <KeyRound size={18} />
+              </span>
+              <h3 className="users-section-title">{dc("emailChangeTitle")}</h3>
+            </div>
             {editingProfile.email && (
               <p className="text-sm text-muted-foreground sm:col-span-2">
                 {dc("currentEmail")}: <span dir="ltr">{editingProfile.email}</span>
               </p>
             )}
-            <label className="text-sm">
+            <label className="users-field">
               {dc("newEmail")}
               <input
                 id="profile-new-email"
@@ -2685,7 +2746,7 @@ function UsersPage() {
               <FieldError id="profile-new-email-error" message={errors["newEmail"]} />
             </label>
             {showReauthPassword && (
-              <label className="text-sm">
+              <label className="users-field">
                 {dc("passwordConfirm")}
                 <input
                   id="profile-email-reauth-password"
@@ -2756,10 +2817,7 @@ function UsersPage() {
               </p>
             )}
             {emailChangeResult && (
-              <p
-                role="status"
-                className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-primary sm:col-span-2"
-              >
+              <p role="status" className="users-alert users-alert-success sm:col-span-2">
                 {dc("emailChangePending")} <span dir="ltr">{emailChangeResult.pendingEmail}</span>
                 {" · "}
                 {dc("emailChangeExpires")}{" "}
@@ -2800,10 +2858,19 @@ function UsersPage() {
         </form>
       )}
       {role.isAdmin && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold">{dc("guests")}</h2>
+        <section className="premium-panel p-4 sm:p-5">
+          <div className="users-section-head">
+            <span className="users-section-icon" aria-hidden>
+              <Users size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">{dc("guests")}</h2>
+              <p className="users-section-subtitle">{dc("usersResultsLabel")}</p>
+            </div>
+            <span className="users-count-pill ms-auto">{formatNumber(lang, guests.length)}</span>
+          </div>
           {data && guests.length === 0 ? (
-            <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-8 text-center text-sm text-muted-foreground">
+            <p className="users-empty mt-3.5">
               {dc(
                 searchQuery
                   ? "usersSearchNoResults"
@@ -2813,23 +2880,23 @@ function UsersPage() {
               )}
             </p>
           ) : (
-            <div className="premium-table-wrap mt-3">
-              <table className="w-full min-w-[760px] text-sm">
+            <div className="premium-table-wrap mt-3.5">
+              <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border text-start text-xs text-muted-foreground">
-                    <th scope="col" className="p-4 font-medium">
+                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                       {dc("fullName")}
                     </th>
-                    <th scope="col" className="p-4 font-medium">
+                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                       {dc("phone")} · {dc("country")}
                     </th>
-                    <th scope="col" className="p-4 font-medium">
+                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                       {dc("history")}
                     </th>
-                    <th scope="col" className="p-4 font-medium">
+                    <th scope="col" className="px-3.5 py-2.5 text-start font-extrabold">
                       {dc("accountStatus")}
                     </th>
-                    <th scope="col" className="p-4 text-end font-medium">
+                    <th scope="col" className="px-3.5 py-2.5 text-end font-extrabold">
                       {dc("actions")}
                     </th>
                   </tr>
@@ -2837,16 +2904,32 @@ function UsersPage() {
                 <tbody>
                   {guests.map((p) => (
                     <tr key={p.id} className="border-t border-border first:border-0">
-                      <td className="p-4">
-                        <span className="font-medium">{p.full_name || "—"}</span>
-                        <span className="block text-xs text-muted-foreground">{p.email}</span>
+                      <td className="px-3.5 py-3">
+                        <span className="flex items-center gap-2.5">
+                          <span className="users-avatar size-9 text-xs" aria-hidden>
+                            {(p.full_name || p.email || "?").trim().charAt(0).toUpperCase()}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-extrabold">
+                              {p.full_name || "—"}
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="block truncate text-start text-xs text-muted-foreground"
+                            >
+                              {p.email}
+                            </span>
+                          </span>
+                        </span>
                       </td>
-                      <td className="p-4 text-muted-foreground">
+                      <td className="px-3.5 py-3 text-muted-foreground">
                         {p.phone || "—"} · {p.country || "—"}
                       </td>
-                      <td className="p-4 tabular-nums">{bookingsByEmail.get(p.email) ?? 0}</td>
-                      <td className="p-4">{statusBadge(p.accountStatus)}</td>
-                      <td className="p-4 text-end">
+                      <td className="px-3.5 py-3 tabular-nums">
+                        {bookingsByEmail.get(p.email) ?? 0}
+                      </td>
+                      <td className="px-3.5 py-3">{statusBadge(p.accountStatus)}</td>
+                      <td className="px-3.5 py-3 text-end">
                         <Button
                           variant="outline"
                           size="sm"
