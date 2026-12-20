@@ -71,12 +71,12 @@ describe("multi-select room closures", () => {
     expect(calendar).not.toContain("min-h-11 cursor-pointer");
   });
 
-  it("calendar days are clean with plain available/total text and subtle status colors", () => {
+  it("calendar days are clean with plain available/total text and visible status colors", () => {
     expect(calendar).toContain('dc("calendarCountHint")');
     expect(calendar).not.toContain("rounded-full border border-current/30");
     expect(calendar).toContain("text-sm font-semibold leading-none tabular-nums");
     expect(calendar).toContain("text-[11px] font-medium leading-none tabular-nums opacity-75");
-    expect(calendar).toContain("bg-primary/[0.06]");
+    expect(calendar).toContain("bg-emerald-500/20");
     expect(calendar).toContain("[&_button]:!bg-primary");
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
   });
