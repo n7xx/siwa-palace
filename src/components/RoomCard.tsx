@@ -35,7 +35,9 @@ export function RoomCard({ room }: { room: Room }) {
         )}
       </Link>
       <div className="flex flex-1 flex-col p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{c(`room.${room.category}`)}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">
+          {c(`room.${room.category}`)}
+        </p>
         <h3 className="mt-3 font-display text-3xl">
           <Link to="/rooms/$roomId" params={{ roomId: room.id }}>
             {pick(room.name, lang) || c(`room.${room.category}`)}
@@ -45,7 +47,9 @@ export function RoomCard({ room }: { room: Room }) {
           {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
           {room.physicalRooms?.[0]?.beds ? (
             <>
-              <span aria-hidden className="mx-2 text-copper">·</span>
+              <span aria-hidden className="mx-2 text-copper">
+                ·
+              </span>
               {room.physicalRooms?.[0]?.beds}
             </>
           ) : null}

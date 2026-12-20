@@ -209,11 +209,15 @@ export function ListedRoomCard({ room }: { room: Room }) {
         </h3>
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
-          <span aria-hidden className="mx-2 text-copper">·</span>
+          <span aria-hidden className="mx-2 text-copper">
+            ·
+          </span>
           {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
           {spec.areaM2 ? (
             <>
-              <span aria-hidden className="mx-2 text-copper">·</span>
+              <span aria-hidden className="mx-2 text-copper">
+                ·
+              </span>
               <bdi>{spec.areaM2} m²</bdi>
             </>
           ) : null}

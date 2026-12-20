@@ -28,7 +28,9 @@ describe("Instinct 75-77 strict gaps", () => {
     }
     const styles = source("src/styles.css");
     expect(styles).toContain(".photo-disclosure-strip");
-    expect(styles).toContain("background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background))");
+    expect(styles).toContain(
+      "background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background))",
+    );
     expect(styles).toContain("color: var(--brand-earth)");
   });
 
