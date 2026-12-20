@@ -4,7 +4,16 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -58,15 +67,7 @@ import {
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
-import {
-  Badge,
-  EmptyState,
-  Initials,
-  PageHeader,
-  Segmented,
-  StatCard,
-  statusTone,
-} from "@/components/admin/DashboardUI";
+import { Badge, Segmented, statusTone } from "@/components/admin/DashboardUI";
 import {
   BedDouble,
   BellRing,
@@ -131,8 +132,59 @@ const STATUSES: ReservationStatus[] = [
   "refunded",
 ];
 
+/**
+ * Flat premium surfaces: hierarchy from spacing, typography and hairline
+ * borders only. No shadows, no gradients on this page; shared shadowed
+ * button/input styles are flattened through the tokens below.
+ */
+const labelCls = "text-[11px] font-semibold uppercase text-muted-foreground ltr:tracking-[0.14em]";
+const flatInputCls = inputCls + " rounded-xl shadow-none!";
+const flatBtnPrimary = btnPrimary + " shadow-none! hover:translate-y-0!";
+const flatBtnOutline = btnOutline + " shadow-none! hover:translate-y-0!";
+
+function FlatInitials({ name }: { name: string }) {
+  const letters =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+  return (
+    <span
+      aria-hidden
+      className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-sm font-semibold text-foreground"
+    >
+      {letters}
+    </span>
+  );
+}
+
+function FlatEmpty({
+  icon: Icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: ComponentType<{ size?: number; className?: string }>;
+  title: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="grid place-items-center px-6 py-14 text-center">
+      <span className="grid size-11 place-items-center rounded-full border border-border bg-secondary/50 text-muted-foreground">
+        <Icon size={19} />
+      </span>
+      <p className="mt-4 text-sm font-semibold">{title}</p>
+      {hint && <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">{hint}</p>}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
 const bookingMetaChipCls =
-  "mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/80 bg-secondary/70 px-2.5 py-1 text-[13px] font-extrabold leading-none text-foreground";
+  "mt-2 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium leading-none text-muted-foreground";
 const bookingMetaIconCls = "size-3.5 shrink-0 text-copper";
 
 function bookingStatusChip(status: ReservationStatus): {
@@ -471,68 +523,93 @@ function ReservationsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
-      <PageHeader
-        title={bc("adm.res.title")}
-        description={dc("emptyHint")}
-        actions={
-          <>
-            {canWrite && (
-              <Button onClick={() => setCreating(true)}>
-                <Plus />
-                {o("newBooking")}
-              </Button>
-            )}
-            <AdminExportButtons
-              section="reservations"
-              title={bc("adm.res.title")}
-              filename="siwa-palace-reservations"
-              sheets={(range) => [reservationSheet(data, list, lang, range, bc("adm.res.title"))]}
-            />
-            <Button variant="outline" onClick={exportCsv} disabled={list.length === 0}>
-              <Download />
-              CSV
+    <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold tracking-tight">{bc("adm.res.title")}</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+            {dc("emptyHint")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canWrite && (
+            <Button onClick={() => setCreating(true)} className="shadow-none!">
+              <Plus />
+              {o("newBooking")}
             </Button>
-          </>
-        }
-      />
+          )}
+          <AdminExportButtons
+            section="reservations"
+            title={bc("adm.res.title")}
+            filename="siwa-palace-reservations"
+            sheets={(range) => [reservationSheet(data, list, lang, range, bc("adm.res.title"))]}
+          />
+          <Button
+            variant="outline"
+            onClick={exportCsv}
+            disabled={list.length === 0}
+            className="shadow-none!"
+          >
+            <Download />
+            CSV
+          </Button>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={dc("allBookings")}
-          value={
-            <bdi className="tabular-nums">{formatNumber(lang, visibleReservations.length)}</bdi>
-          }
-          icon={CalendarDays}
-          tone="neutral"
-        />
-        <StatCard
-          label={dc("pendingRequests")}
-          value={<bdi className="tabular-nums">{formatNumber(lang, pendingCount)}</bdi>}
-          icon={BellRing}
-          tone="copper"
-        />
-        <StatCard
-          label={dc("confirmedUpcoming")}
-          value={<bdi className="tabular-nums">{formatNumber(lang, confirmedUpcoming)}</bdi>}
-          icon={CheckCircle2}
-        />
-        <StatCard
-          label={bc("adm.dash.bookedValue")}
-          value={<bdi className="text-2xl tabular-nums">{price(bookedValue)}</bdi>}
-          icon={Wallet}
-          tone="neutral"
-        />
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: dc("allBookings"),
+            value: formatNumber(lang, visibleReservations.length),
+            icon: CalendarDays,
+            accent: false,
+          },
+          {
+            label: dc("pendingRequests"),
+            value: formatNumber(lang, pendingCount),
+            icon: BellRing,
+            accent: pendingCount > 0,
+          },
+          {
+            label: dc("confirmedUpcoming"),
+            value: formatNumber(lang, confirmedUpcoming),
+            icon: CheckCircle2,
+            accent: false,
+          },
+          {
+            label: bc("adm.dash.bookedValue"),
+            value: price(bookedValue),
+            icon: Wallet,
+            accent: false,
+          },
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className={`min-w-0 px-5 py-5 sm:px-6 ${kpi.accent ? "bg-copper/5" : "bg-card"}`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className={labelCls}>{kpi.label}</p>
+              <kpi.icon size={16} className="shrink-0 text-copper" aria-hidden />
+            </div>
+            <p
+              className={`mt-3 truncate text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums ${
+                kpi.accent ? "text-copper" : ""
+              }`}
+            >
+              <bdi>{kpi.value}</bdi>
+            </p>
+          </div>
+        ))}
       </div>
 
-      <div className="admin-card overflow-hidden">
-        <div className="flex flex-col items-center gap-4 border-b border-border/80 bg-gradient-to-br from-copper/10 via-transparent to-secondary/50 p-4 sm:p-5">
-          <label className="relative block w-full max-w-xl">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex flex-col gap-4 border-b border-border px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
+          <label className="relative block w-full max-w-md shrink-0">
             <span className="sr-only">{bc("adm.res.search")}</span>
             <Search
               aria-hidden
-              size={18}
-              className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-copper"
+              size={16}
+              className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="search"
@@ -541,10 +618,10 @@ function ReservationsPage() {
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className={inputCls + " min-h-12 rounded-full ps-11 text-start"}
+              className={flatInputCls + " h-11 ps-10 text-start"}
             />
           </label>
-          <div className="flex w-full justify-center">
+          <div className="flex min-w-0">
             <Segmented
               label={bc("adm.res.filterStatus")}
               value={status}
@@ -554,41 +631,41 @@ function ReservationsPage() {
           </div>
         </div>
         {status === "awaiting-deposit" && (
-          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold sm:mx-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6">
             <span className="font-semibold text-amber-700 dark:text-amber-300">
               {bc("adm.res.awaitingDeposit")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
             </span>
             <span>
               {bc("adm.res.depositStillDue")}:{" "}
-              <bdi className="font-medium tabular-nums">{price(awaitingDepositStillDue)}</bdi>
+              <bdi className="font-semibold tabular-nums">{price(awaitingDepositStillDue)}</bdi>
             </span>
             <span>
               {bc("bk.review.balance")}:{" "}
-              <bdi className="font-medium tabular-nums">{price(awaitingDepositBalanceTotal)}</bdi>
+              <bdi className="font-semibold tabular-nums">{price(awaitingDepositBalanceTotal)}</bdi>
             </span>
           </div>
         )}
         {status === "deposits" && (
-          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold sm:mx-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-secondary/40 px-5 py-3 text-sm sm:px-6">
             <span className="font-semibold">
               {bc("adm.res.deposits")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
             </span>
             <span>
               {bc("adm.res.paid")}:{" "}
-              <bdi className="font-medium tabular-nums">{price(depositPaidTotal)}</bdi>
+              <bdi className="font-semibold tabular-nums">{price(depositPaidTotal)}</bdi>
             </span>
             <span>
               {bc("bk.review.balance")}:{" "}
-              <bdi className="font-medium tabular-nums">{price(depositBalanceTotal)}</bdi>
+              <bdi className="font-semibold tabular-nums">{price(depositBalanceTotal)}</bdi>
             </span>
           </div>
         )}
         {confirmedBalanceCount > 0 && (
           <div
             role="alert"
-            className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold sm:mx-4"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-500/30 bg-amber-500/10 px-5 py-3 text-sm sm:px-6"
           >
             <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
               <TriangleAlert aria-hidden size={16} />
@@ -597,13 +674,13 @@ function ReservationsPage() {
             </span>
             <span>
               {bc("bk.review.balance")}:{" "}
-              <bdi className="font-medium tabular-nums">{price(confirmedBalanceTotal)}</bdi>
+              <bdi className="font-semibold tabular-nums">{price(confirmedBalanceTotal)}</bdi>
             </span>
             {status !== "confirmed-balance" && (
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 rounded-full px-4 py-2 text-xs font-extrabold transition"
+                className="min-h-9 px-3 py-1 text-xs shadow-none!"
                 onClick={() => setStatus("confirmed-balance")}
               >
                 {o("confirmedBalanceReview")}
@@ -613,13 +690,13 @@ function ReservationsPage() {
         )}
         {list.length === 0 ? (
           visibleReservations.length === 0 && status !== "archived" ? (
-            <EmptyState
+            <FlatEmpty
               icon={CalendarDays}
               title={bc("adm.res.empty")}
               hint={dc("emptyHint")}
               action={
                 canWrite ? (
-                  <Button onClick={() => setCreating(true)}>
+                  <Button onClick={() => setCreating(true)} className="shadow-none!">
                     <Plus />
                     {o("newBooking")}
                   </Button>
@@ -627,7 +704,7 @@ function ReservationsPage() {
               }
             />
           ) : (
-            <EmptyState
+            <FlatEmpty
               icon={Search}
               title={
                 !q.trim() && status === "deposits"
@@ -639,7 +716,7 @@ function ReservationsPage() {
             />
           )
         ) : (
-          <div className="space-y-3 p-3 sm:p-4" role="list" aria-label={bc("adm.res.title")}>
+          <div className="divide-y divide-border" role="list" aria-label={bc("adm.res.title")}>
             {list.map((r) => {
               const finance = reservationFinance(data, r);
               const balanceMinor = finance.balanceMinor;
@@ -687,30 +764,30 @@ function ReservationsPage() {
                 <article
                   key={r.id}
                   role="listitem"
-                  className={`reservation-row group cursor-pointer rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 p-4 text-foreground transition duration-200 hover:border-copper/50 focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 sm:p-5 ${r.status === "cancelled" ? "opacity-80" : ""}`}
+                  className={`reservation-row group cursor-pointer px-5 py-5 text-foreground transition-colors hover:bg-secondary/30 sm:px-6 ${r.status === "cancelled" ? "opacity-75" : ""}`}
                   onClick={() => openReservation(r)}
                 >
-                  <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
+                  <div className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
                     <section
                       aria-label={bc("adm.res.guest")}
                       className="min-w-0 sm:col-span-2 xl:col-span-1"
                     >
                       <button
                         type="button"
-                        className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-2xl p-1.5 text-start outline-none transition hover:bg-secondary/70 focus-visible:ring-4 focus-visible:ring-copper/25"
+                        className="flex w-full min-w-0 items-center gap-3.5 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={(e) => {
                           e.stopPropagation();
                           openReservation(r);
                         }}
                       >
-                        <Initials name={r.guest.name} />
+                        <FlatInitials name={r.guest.name} />
                         <span className="min-w-0">
-                          <bdi className="block truncate text-base font-bold leading-6">
+                          <bdi className="block truncate text-[15px] font-semibold leading-6">
                             {r.guest.name}
                           </bdi>
                           <bdi
                             dir="ltr"
-                            className="block font-mono text-xs font-semibold text-foreground/70"
+                            className="mt-0.5 block font-mono text-xs text-muted-foreground"
                           >
                             {r.reference}
                           </bdi>
@@ -719,7 +796,7 @@ function ReservationsPage() {
                     </section>
 
                     <section aria-label={bc("adm.res.dates")} className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-extrabold leading-6 text-foreground">
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-semibold leading-6 text-foreground">
                         <bdi className="whitespace-nowrap tabular-nums">
                           {formatDate(r.checkIn, lang)}
                         </bdi>
@@ -739,7 +816,7 @@ function ReservationsPage() {
                     </section>
 
                     <section aria-label={bc("bk.review.room")} className="min-w-0">
-                      <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-extrabold leading-6 text-foreground">
+                      <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold leading-6 text-foreground">
                         <BedDouble aria-hidden="true" className={bookingMetaIconCls} />
                         <bdi className="truncate">{catName(r.categoryId)}</bdi>
                         <span aria-hidden>×</span>
@@ -757,13 +834,13 @@ function ReservationsPage() {
                       <span
                         data-booking-chip="status"
                         data-status={r.status}
-                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-extrabold leading-none ${statusChip.cls}`}
+                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-semibold leading-none ${statusChip.cls}`}
                         style={statusChip.style}
                       >
                         <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
                         {bc(`bk.status.${r.status}`)}
                       </span>
-                      <label className="mt-2 block" onClick={(e) => e.stopPropagation()}>
+                      <label className="mt-2.5 block" onClick={(e) => e.stopPropagation()}>
                         <span className="sr-only">{bc("adm.res.transition")}</span>
                         <select
                           aria-label={`${bc("adm.res.transition")} ${r.reference}`}
@@ -779,8 +856,8 @@ function ReservationsPage() {
                             if (to) changeListStatus(r, to);
                           }}
                           className={
-                            inputCls +
-                            " min-h-11 w-full bg-background px-3 py-2 text-sm font-bold text-foreground"
+                            flatInputCls +
+                            " min-h-10 w-full bg-card px-3 py-2 text-sm font-medium text-foreground"
                           }
                         >
                           <option value="">
@@ -803,22 +880,20 @@ function ReservationsPage() {
                       aria-label={bc("adm.res.total")}
                       className="min-w-0 sm:col-span-2 xl:col-span-1"
                     >
-                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-background/70 to-secondary/60 px-4 py-3">
+                      <dl className="grid min-w-0 grid-cols-2 gap-4 border-s border-border ps-4">
                         <div className="min-w-0">
-                          <dt className="text-[11px] font-bold text-foreground/70">
-                            {bc("adm.res.total")}
-                          </dt>
-                          <dd className="mt-0.5 truncate text-base font-black tabular-nums">
+                          <dt className={labelCls}>{bc("adm.res.total")}</dt>
+                          <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
                             <bdi dir="ltr">{compactUsd(r.price.totalMinor)}</bdi>
                           </dd>
                         </div>
                         <div
                           className={`min-w-0 ${r.status === "cancelled" ? "text-foreground/70" : balanceMinor > 0 ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}
                         >
-                          <dt className="text-[11px] font-bold opacity-80">
+                          <dt className="text-[11px] font-semibold uppercase opacity-80 ltr:tracking-[0.14em]">
                             {bc("bk.review.balance")}
                           </dt>
-                          <dd className="mt-0.5 truncate text-base font-black tabular-nums">
+                          <dd className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums">
                             <bdi dir="ltr">
                               {r.status === "cancelled" ? "—" : compactUsd(balanceMinor)}
                             </bdi>
@@ -828,13 +903,10 @@ function ReservationsPage() {
                     </section>
                   </div>
 
-                  <details
-                    className="group mt-3 border-t border-border pt-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <details className="group mt-4" onClick={(e) => e.stopPropagation()}>
                     <summary
                       data-booking-chip="details"
-                      className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-border/80 bg-secondary/70 px-4 py-2 text-sm font-extrabold leading-none text-foreground outline-none transition hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden"
+                      className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1.5 text-sm font-medium leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
                     >
                       <ListChecks aria-hidden="true" className="size-4 shrink-0 text-copper" />
                       {bc("adm.res.detail")}
@@ -843,10 +915,10 @@ function ReservationsPage() {
                         className="size-4 shrink-0 text-foreground/70 transition-transform group-open:rotate-180"
                       />
                       {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
-                        <span className="ms-1 text-amber-800 dark:text-amber-200">•</span>
+                        <span aria-hidden className="ms-0.5 size-1.5 rounded-full bg-amber-500" />
                       )}
                     </summary>
-                    <div className="grid gap-x-5 gap-y-3 px-1 pb-1 pt-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="mt-3 grid gap-x-6 gap-y-3 rounded-xl bg-secondary/40 px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
                       {(r.guest.email || r.guest.phone) && (
                         <p className="min-w-0 break-words font-medium">
                           <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
@@ -881,7 +953,7 @@ function ReservationsPage() {
                           <bdi dir="ltr" className="font-bold tabular-nums">
                             {compactUsd(r.price.depositMinor)}
                           </bdi>
-                          <span className="block text-xs font-semibold text-foreground/70">
+                          <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
                             {bc(
                               r.status === "cancelled"
                                 ? finance.settledNet >= r.price.depositMinor
@@ -901,7 +973,7 @@ function ReservationsPage() {
                         <p
                           id={statusReasonId}
                           role={existingConfirmedBalance ? "alert" : "note"}
-                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                          className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
                         >
                           {existingConfirmedBalance
                             ? existingConfirmedMessage
@@ -911,7 +983,7 @@ function ReservationsPage() {
                       {offlineHold && (
                         <p
                           role={offlineHoldEnded ? "alert" : "note"}
-                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                          className="rounded-xl border border-amber-600/40 bg-amber-500/10 px-3 py-2.5 text-xs font-semibold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
                         >
                           {offlineHoldMessage}
                         </p>
@@ -943,7 +1015,7 @@ function ReservationsPage() {
           onClose={() => setPaymentChoice(null)}
         >
           <p className="text-sm leading-6 text-muted-foreground">{o("paymentChoiceHint")}</p>
-          <div className="mt-4 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/60 p-4 text-sm">
+          <div className="mt-4 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm">
             <p className="font-semibold">
               <bdi>{paymentChoiceReservation.guest.name}</bdi>
             </p>
@@ -957,16 +1029,14 @@ function ReservationsPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              className="rounded-[1.5rem] border-2 border-primary/50 bg-gradient-to-br from-primary/10 to-copper/10 p-5 text-start transition hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
+              className="rounded-2xl border border-border bg-card p-5 text-start transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 setDetailPaymentMode("tab");
                 setDetail(paymentChoiceReservation.id);
                 setPaymentChoice(null);
               }}
             >
-              <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
-                <Link2 aria-hidden />
-              </span>
+              <Link2 aria-hidden className="text-primary" />
               <span className="mt-3 block font-bold">{o("paymentChoiceTab")}</span>
               <span className="mt-1 block text-sm leading-6 text-muted-foreground">
                 {o("paymentChoiceTabHint")}
@@ -974,16 +1044,14 @@ function ReservationsPage() {
             </button>
             <button
               type="button"
-              className="rounded-[1.5rem] border-2 border-border bg-gradient-to-br from-card to-secondary/50 p-5 text-start transition hover:border-copper focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
+              className="rounded-2xl border border-border bg-card p-5 text-start transition-colors hover:border-copper/60 hover:bg-copper/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 setDetailPaymentMode("manual");
                 setDetail(paymentChoiceReservation.id);
                 setPaymentChoice(null);
               }}
             >
-              <span className="grid size-11 place-items-center rounded-2xl bg-copper/15 text-copper ring-1 ring-copper/30">
-                <Wallet aria-hidden />
-              </span>
+              <Wallet aria-hidden className="text-copper" />
               <span className="mt-3 block font-bold">{o("paymentChoiceManual")}</span>
               <span className="mt-1 block text-sm leading-6 text-muted-foreground">
                 {o("paymentChoiceManualHint")}
@@ -993,7 +1061,7 @@ function ReservationsPage() {
           <Button
             type="button"
             variant="ghost"
-            className={btnOutline + " mt-4 w-full"}
+            className={flatBtnOutline + " mt-4 w-full"}
             onClick={() => {
               setDetailPaymentMode("full");
               setDetail(paymentChoiceReservation.id);
@@ -1466,30 +1534,28 @@ function ReservationDetail({
     return (
       <Modal title={`${o("manualPaymentTitle")} — ${res.reference}`} onClose={onClose}>
         <p className="text-sm leading-6 text-muted-foreground">{o("manualPaymentHint")}</p>
-        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-border bg-muted/30 p-4 text-sm">
+        <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border text-sm [&>div]:bg-card [&>div]:px-4 [&>div]:py-3.5">
           <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.guest")}</dt>
+            <dt className={labelCls}>{bc("adm.res.guest")}</dt>
             <dd className="mt-1 font-semibold">
               <bdi>{res.guest.name}</bdi>
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-muted-foreground">
-              {bc("bk.review.balance")}
-            </dt>
+            <dt className={labelCls}>{bc("bk.review.balance")}</dt>
             <dd className="mt-1 font-bold tabular-nums">
               <bdi>{price(financial.balanceMinor)}</bdi>
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.dates")}</dt>
+            <dt className={labelCls}>{bc("adm.res.dates")}</dt>
             <dd className="mt-1 font-medium">
               <bdi>{formatDate(res.checkIn, lang)}</bdi> →{" "}
               <bdi>{formatDate(res.checkOut, lang)}</bdi>
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-muted-foreground">{bc("adm.res.paid")}</dt>
+            <dt className={labelCls}>{bc("adm.res.paid")}</dt>
             <dd className="mt-1 font-semibold tabular-nums">
               <bdi>{price(financial.settledNet)}</bdi>
             </dd>
@@ -1499,7 +1565,7 @@ function ReservationDetail({
           <form
             noValidate
             onSubmit={(e) => void recordPayment(e)}
-            className="mt-4 grid gap-3 rounded-2xl border border-border p-4 sm:grid-cols-3 sm:items-end"
+            className="mt-4 grid gap-4 rounded-2xl border border-border bg-secondary/30 p-5 sm:grid-cols-3 sm:items-end"
           >
             <label className="text-sm font-medium">
               {dc("amount")} (USD)
@@ -1513,7 +1579,7 @@ function ReservationDetail({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder={(financial.balanceMinor / 100).toFixed(2)}
-                className={inputCls + " mt-1"}
+                className={flatInputCls + " mt-1"}
                 aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
                 aria-describedby={
                   fieldErrors["amountMinor"] ? "manual-payment-amount-error" : undefined
@@ -1527,7 +1593,7 @@ function ReservationDetail({
                 value={method}
                 disabled={!payable}
                 onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                className={inputCls + " mt-1"}
+                className={flatInputCls + " mt-1"}
               >
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
@@ -1543,7 +1609,7 @@ function ReservationDetail({
                 disabled={!payable}
                 maxLength={500}
                 onChange={(e) => setNote(e.target.value)}
-                className={inputCls + " mt-1"}
+                className={flatInputCls + " mt-1"}
               />
             </label>
             {!payable && (
@@ -1555,13 +1621,13 @@ function ReservationDetail({
               type="submit"
               variant="ghost"
               disabled={busy || !payable}
-              className={btnPrimary + " min-h-11 sm:col-span-3"}
+              className={flatBtnPrimary + " min-h-11 sm:col-span-3"}
             >
               {dc("recordPayment")}
             </Button>
           </form>
         ) : (
-          <p className="mt-4 rounded-2xl border border-border/80 bg-secondary/50 p-4 text-sm font-medium text-muted-foreground">
+          <p className="mt-4 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm text-muted-foreground">
             {dc("adminOnly")}
           </p>
         )}
@@ -1573,21 +1639,19 @@ function ReservationDetail({
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
       <section
         aria-label={bc("adm.res.detail")}
-        className="mb-4 grid grid-cols-2 gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-secondary/60 p-4 text-sm lg:grid-cols-4 sm:p-5"
+        className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border text-sm [&>div]:bg-card [&>div]:px-4 [&>div]:py-3.5 lg:grid-cols-4"
       >
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {bc("adm.res.filterStatus")}
-          </p>
-          <p className="mt-1.5">
+          <p className={labelCls}>{bc("adm.res.filterStatus")}</p>
+          <p className="mt-2">
             <Badge tone={statusTone(res.status)} dot>
               {bc(`bk.status.${res.status}`)}
             </Badge>
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{o("source")}</p>
-          <p className="mt-1.5 font-medium">
+          <p className={labelCls}>{o("source")}</p>
+          <p className="mt-2 font-medium">
             {o(`src_${sourceChannel}`)}
             {res.externalReference ? (
               <bdi dir="ltr" className="ms-1.5 font-mono text-xs tabular-nums">
@@ -1597,25 +1661,23 @@ function ReservationDetail({
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {bc("adm.res.paid")}
-          </p>
-          <p className="mt-1.5 font-semibold tabular-nums">
+          <p className={labelCls}>{bc("adm.res.paid")}</p>
+          <p className="mt-2 font-semibold tabular-nums">
             <bdi className="tabular-nums">{price(financial.settledNet)}</bdi>
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{dc("balance")}</p>
+          <p className={labelCls}>{dc("balance")}</p>
           <p
-            className={`mt-1.5 font-semibold tabular-nums ${financial.balanceMinor > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+            className={`mt-2 font-semibold tabular-nums ${financial.balanceMinor > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
           >
             {res.status === "cancelled" ? "—" : price(financial.balanceMinor)}
           </p>
         </div>
       </section>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2 [&>div]:rounded-2xl [&>div]:border [&>div]:border-border/80 [&>div]:bg-background/60 [&>div]:p-4 [&_dd]:mt-1.5 [&_dd]:font-bold [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wide">
+      <dl className="grid gap-3 text-sm sm:grid-cols-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:bg-card [&>div]:px-4 [&>div]:py-3.5 [&_dd]:mt-1.5 [&_dd]:font-medium">
         <div>
-          <dt className="text-muted-foreground">{bc("adm.res.guest")}</dt>
+          <dt className={labelCls}>{bc("adm.res.guest")}</dt>
           <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
             <bdi>{res.guest.name}</bdi>
             <span aria-hidden>·</span>
@@ -1629,7 +1691,7 @@ function ReservationDetail({
             <Button
               type="button"
               variant="ghost"
-              className={btnOutline + " min-h-11 px-3 py-2 text-xs"}
+              className={flatBtnOutline + " min-h-8 px-2 py-1 text-xs"}
               onClick={() =>
                 void copyTabField(
                   o("tabCustomerEmail"),
@@ -1642,7 +1704,7 @@ function ReservationDetail({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{bc("adm.res.dates")}</dt>
+          <dt className={labelCls}>{bc("adm.res.dates")}</dt>
           <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
             <bdi className="whitespace-nowrap tabular-nums">{formatDate(res.checkIn, lang)}</bdi>
             <span aria-hidden className="inline-block rtl:rotate-180">
@@ -1653,7 +1715,7 @@ function ReservationDetail({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{bc("bk.review.room")}</dt>
+          <dt className={labelCls}>{bc("bk.review.room")}</dt>
           <dd>
             {cat ? pickAdminName(cat.name, lang, dc("roomTypes")) : "—"} ×{" "}
             {formatNumber(lang, res.rooms)} ·{" "}
@@ -1661,7 +1723,7 @@ function ReservationDetail({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{bc("bk.exactRoom.label")}</dt>
+          <dt className={labelCls}>{bc("bk.exactRoom.label")}</dt>
           <dd>
             {res.roomLabels?.length ? res.roomLabels.join(", ") : room ? room.label : "—"}{" "}
             <span className="text-xs text-muted-foreground">({bc("bk.exactRoom.note")})</span>
@@ -1669,7 +1731,7 @@ function ReservationDetail({
         </div>
         {(res.commissionMinor ?? 0) > 0 && (
           <div>
-            <dt className="text-muted-foreground">{o("commission")}</dt>
+            <dt className={labelCls}>{o("commission")}</dt>
             <dd>
               <bdi className="tabular-nums">{price(res.commissionMinor ?? 0)}</bdi>
               {" · "}
@@ -1680,26 +1742,26 @@ function ReservationDetail({
           </div>
         )}
         <div>
-          <dt className="text-muted-foreground">{bc("adm.res.total")}</dt>
+          <dt className={labelCls}>{bc("adm.res.total")}</dt>
           <dd>
             <bdi className="tabular-nums">{price(res.price.totalMinor)}</bdi>
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{dc("refunds")}</dt>
+          <dt className={labelCls}>{dc("refunds")}</dt>
           <dd>
             <bdi className="tabular-nums">{price(financial.refunded)}</bdi>
           </dd>
         </div>
         {res.guest.requests && (
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">{bc("bk.details.requests")}</dt>
+            <dt className={labelCls}>{bc("bk.details.requests")}</dt>
             <dd className="flex flex-wrap items-start gap-2">
               <span className="min-w-0 flex-1 whitespace-pre-wrap">{res.guest.requests}</span>
               <Button
                 type="button"
                 variant="ghost"
-                className={btnOutline + " min-h-11 px-3 py-2 text-xs"}
+                className={flatBtnOutline + " min-h-8 px-2 py-1 text-xs"}
                 onClick={() => void copyTabField(bc("bk.details.requests"), res.guest.requests)}
               >
                 <Copy size={13} /> {o("tabCopy")}
@@ -1708,12 +1770,15 @@ function ReservationDetail({
           </div>
         )}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">{cc("base")}</p>
-      <p className="mt-2 rounded-2xl border bg-muted/40 p-2.5 text-sm leading-6 text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">{cc("base")}</p>
+      <p className="mt-3 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm leading-6 text-muted-foreground">
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>
       {res.archivedAt ? (
-        <div role="status" className="mt-2 rounded-2xl border bg-muted/40 p-2.5 text-sm leading-6">
+        <div
+          role="status"
+          className="mt-3 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm leading-6"
+        >
           <p>
             {o("archivedReservations")} ·{" "}
             <bdi className="tabular-nums">{formatDateTime(lang, res.archivedAt)}</bdi>
@@ -1724,37 +1789,35 @@ function ReservationDetail({
               variant="ghost"
               disabled={busy}
               onClick={() => void restoreReservation()}
-              className={btnOutline + " mt-2 min-h-11"}
+              className={flatBtnOutline + " mt-2 min-h-11"}
             >
               {o("restoreReservation")}
             </Button>
           )}
         </div>
       ) : archiveAllowed ? (
-        <div className="mt-3 rounded-2xl border border-border p-3">
+        <div className="mt-3 rounded-xl border border-border px-4 py-3.5">
           <p className="text-sm leading-6 text-muted-foreground">{o("archiveReservationHint")}</p>
           <Button
             type="button"
             variant="ghost"
             disabled={busy}
             onClick={() => setPendingArchive(true)}
-            className={btnOutline + " mt-2 min-h-11"}
+            className={flatBtnOutline + " mt-2 min-h-11"}
           >
             {o("archiveReservation")}
           </Button>
         </div>
       ) : archiveBlockedByPayments ? (
-        <p role="note" className="mt-2 rounded-2xl border bg-muted/40 p-2.5 text-sm leading-6">
+        <p role="note" className="mt-3 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm leading-6">
           {o("archiveBlockedPayments")}
         </p>
       ) : null}
 
       {role.canWrite && (
-        <section className="mt-4 rounded-2xl border border-border bg-muted/30 p-3">
+        <section className="mt-5 rounded-2xl border border-border bg-secondary/30 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {bc("adm.res.transition")}:
-            </span>
+            <span className={labelCls}>{bc("adm.res.transition")}:</span>
             {TRANSITIONS[res.status].map((to) => {
               const blocked = to === "confirmed" && confirmBlocked;
               return (
@@ -1765,7 +1828,7 @@ function ReservationDetail({
                   aria-describedby={blocked ? "confirm-blocked-balance" : undefined}
                   title={blocked ? confirmBlockedMessage : undefined}
                   onClick={() => setStatus(to)}
-                  className={btnOutline}
+                  className={flatBtnOutline}
                 >
                   {bc(`bk.status.${to}`)}
                 </Button>
@@ -1824,7 +1887,7 @@ function ReservationDetail({
               onChange={(e) =>
                 void save((r) => ({ ...r, assignedTo: e.target.value || null }), dc("saved"))
               }
-              className={inputCls + " mt-1 w-auto"}
+              className={flatInputCls + " mt-1 w-auto"}
             >
               <option value="">{dc("unassigned")}</option>
               {team.map((t) => (
@@ -1841,10 +1904,8 @@ function ReservationDetail({
       )}
 
       {canReschedule && role.isAdmin && (
-        <div className="mt-4 rounded-2xl border border-border p-3">
-          <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
-            {o("changeDates")}
-          </h3>
+        <div className="mt-5 rounded-2xl border border-border p-4 sm:p-5">
+          <h3 className={labelCls}>{o("changeDates")}</h3>
           <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <label className="text-sm">
               {o("checkIn")}
@@ -1856,7 +1917,7 @@ function ReservationDetail({
                   setPreview(null);
                 }}
                 dir="ltr"
-                className={inputCls + " mt-1 text-left tabular-nums"}
+                className={flatInputCls + " mt-1 text-left tabular-nums"}
               />
             </label>
             <label className="text-sm">
@@ -1870,7 +1931,7 @@ function ReservationDetail({
                   setPreview(null);
                 }}
                 dir="ltr"
-                className={inputCls + " mt-1 text-left tabular-nums"}
+                className={flatInputCls + " mt-1 text-left tabular-nums"}
               />
             </label>
             <Button
@@ -1879,7 +1940,7 @@ function ReservationDetail({
                 busy || !newIn || !newOut || (newIn === res.checkIn && newOut === res.checkOut)
               }
               onClick={() => void runReschedule(false)}
-              className={btnOutline}
+              className={flatBtnOutline}
             >
               {o("preview")}
             </Button>
@@ -1901,7 +1962,7 @@ function ReservationDetail({
                 variant="ghost"
                 disabled={busy}
                 onClick={() => void runReschedule(true)}
-                className={btnPrimary + " mt-2"}
+                className={flatBtnPrimary + " mt-2"}
               >
                 {o("confirmChange")}
               </Button>
@@ -1923,13 +1984,13 @@ function ReservationDetail({
       {role.canWrite && ["pending", "awaiting_payment", "payment_failed"].includes(res.status) && (
         <section
           id="reservation-tab-payment"
-          className="mt-4 scroll-mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
+          className="mt-5 scroll-mt-4 rounded-2xl border border-border bg-secondary/30 p-4 sm:p-5"
           aria-label={o("tabTitle")}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-full bg-primary px-3 py-1.5 font-bold text-primary-foreground tabular-nums">
+              <span className="rounded-full bg-primary px-3 py-1.5 font-semibold text-primary-foreground tabular-nums">
                 {o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>
               </span>
             </div>
@@ -1959,14 +2020,14 @@ function ReservationDetail({
                 setTabLinkFeedback(null);
               }}
               placeholder="https://book.tab.travel/..."
-              className={inputCls + " mt-3 min-h-12 text-left text-base"}
+              className={flatInputCls + " mt-3 min-h-12 text-left text-base"}
             />
             {tabLinkFeedback && (
               <div
                 id="tab-payment-link-feedback"
                 role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
                 aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
-                className={`mt-2 flex items-start justify-between gap-3 rounded-2xl border p-3 text-sm font-semibold leading-6 ${
+                className={`mt-2 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold leading-6 ${
                   tabLinkFeedback.kind === "success"
                     ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
                     : "border-destructive/50 bg-destructive/10 text-destructive"
@@ -1990,7 +2051,7 @@ function ReservationDetail({
                   type="button"
                   onClick={() => setTabLinkFeedback(null)}
                   aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
-                  className="grid size-11 shrink-0 place-items-center rounded-full outline-none transition hover:bg-background/70 focus-visible:ring-4 focus-visible:ring-copper/25"
+                  className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X size={16} aria-hidden />
                 </button>
@@ -2001,7 +2062,7 @@ function ReservationDetail({
                 type="button"
                 variant="ghost"
                 disabled={busy || !tabPaymentLink.trim()}
-                className={btnPrimary + " min-h-12"}
+                className={flatBtnPrimary + " min-h-12"}
                 onClick={() => void sendTabPaymentLink(false)}
               >
                 <BellRing size={16} /> {o("tabLinkSend")}
@@ -2011,7 +2072,7 @@ function ReservationDetail({
                   type="button"
                   variant="ghost"
                   disabled={busy || !tabPaymentLink.trim()}
-                  className={btnOutline + " min-h-12"}
+                  className={flatBtnOutline + " min-h-12"}
                   onClick={() => void sendTabPaymentLink(true)}
                 >
                   {o("tabLinkResend")}
@@ -2020,9 +2081,7 @@ function ReservationDetail({
             </div>
           </div>
           <details className="mt-3">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
-              {o("tabStep2Title")}
-            </summary>
+            <summary className="cursor-pointer text-sm font-medium">{o("tabStep2Title")}</summary>
             <div className="mt-3 grid gap-3">
               <div className="flex flex-wrap gap-2 text-sm">
                 <span className="rounded-full border bg-background px-3 py-1.5 font-medium tabular-nums">
@@ -2038,14 +2097,12 @@ function ReservationDetail({
                 </span>
               </div>
               <details className="mt-2 text-sm text-muted-foreground">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
-                  {o("tabStep2Title")}
-                </summary>
+                <summary className="cursor-pointer font-medium">{o("tabStep2Title")}</summary>
                 <p className="mt-1 max-w-2xl leading-6">{o("tabHint")}</p>
               </details>
 
               <details className="mt-3">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
+                <summary className="cursor-pointer text-sm font-medium">
                   {tabStepTitles[currentTabStep - 1]}
                 </summary>
                 <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -2061,7 +2118,7 @@ function ReservationDetail({
                       <li
                         key={title}
                         aria-current={step === currentTabStep ? "step" : undefined}
-                        className={`flex items-center gap-2 rounded-2xl border p-2 text-sm ${
+                        className={`flex items-center gap-2 rounded-xl border p-2 text-sm ${
                           step === currentTabStep
                             ? "border-primary bg-primary/10 font-semibold"
                             : step < currentTabStep
@@ -2085,12 +2142,10 @@ function ReservationDetail({
                 </ol>
               </details>
 
-              <section className="rounded-2xl border bg-background p-3">
+              <section className="rounded-xl border bg-background p-3">
                 <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
                 <details className="mt-1 text-sm text-muted-foreground">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
-                    {o("tabPaymentDeadline")}
-                  </summary>
+                  <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
                   <p className="mt-1 leading-6">
                     {res.status === "awaiting_payment" && res.paymentDueAt
                       ? o("tabStep1Done")
@@ -2103,20 +2158,18 @@ function ReservationDetail({
                     variant="ghost"
                     disabled={busy || !canTransition(res.status, "awaiting_payment")}
                     onClick={() => setStatus("awaiting_payment")}
-                    className={btnPrimary + " mt-2 min-h-11"}
+                    className={flatBtnPrimary + " mt-2 min-h-11"}
                   >
                     {o("tabStartDeadline")}
                   </Button>
                 )}
               </section>
-              <section className="rounded-2xl border bg-background p-3">
+              <section className="rounded-xl border bg-background p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
                     <details className="mt-1 text-sm text-muted-foreground">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
-                        {o("tabCopyAll")}
-                      </summary>
+                      <summary className="cursor-pointer">{o("tabCopyAll")}</summary>
                       <p className="mt-1 max-w-3xl leading-6">{o("tabStep2Body")}</p>
                       <p className="mt-1 font-medium text-destructive">{o("tabCurrencyWarning")}</p>
                     </details>
@@ -2124,22 +2177,20 @@ function ReservationDetail({
                   <Button
                     type="button"
                     variant="ghost"
-                    className={btnOutline + " min-h-11 shrink-0"}
+                    className={flatBtnOutline + " min-h-11 shrink-0"}
                     onClick={() => void copyAllTabFields()}
                   >
                     <Copy size={15} /> {o("tabCopyAll")}
                   </Button>
                 </div>
                 <details className="mt-1 text-sm text-muted-foreground">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
-                    {o("tabLinkLabel")}
-                  </summary>
+                  <summary className="cursor-pointer">{o("tabLinkLabel")}</summary>
                   <p className="mt-1 leading-6">{o("tabLinkHint")}</p>
                 </details>
                 {showStagingTabLinkNote && (
                   <div
                     id="staging-tab-link-note"
-                    className="mt-2 rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-950 dark:text-amber-100"
+                    className="mt-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-950 dark:text-amber-100"
                   >
                     <p className="font-semibold">Staging note: why Tab link sending is rejected</p>
                     <p className="mt-1">
@@ -2212,11 +2263,11 @@ function ReservationDetail({
                     </p>
                   </div>
                 )}
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   {tabFields.map((field) => (
                     <div
                       key={field.label}
-                      className="flex items-start justify-between gap-2 rounded-2xl border p-2.5"
+                      className="flex items-start justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-3"
                     >
                       <span className="min-w-0 text-sm">
                         <span className="block text-xs text-muted-foreground">{field.label}</span>
@@ -2227,7 +2278,7 @@ function ReservationDetail({
                       <Button
                         type="button"
                         variant="ghost"
-                        className={btnOutline + " min-h-11 shrink-0"}
+                        className={flatBtnOutline + " min-h-10 shrink-0"}
                         onClick={() => void copyTabField(field.label, field.value)}
                         aria-label={`${o("tabCopy")} ${field.label}`}
                       >
@@ -2238,8 +2289,8 @@ function ReservationDetail({
                 </div>
               </section>
 
-              <details className="rounded-2xl border bg-background p-3">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
+              <details className="rounded-xl border bg-background p-3">
+                <summary className="cursor-pointer text-sm font-semibold">
                   3. {o("tabStep3Title")}
                 </summary>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2260,7 +2311,7 @@ function ReservationDetail({
                   ].map((label, index) => (
                     <label
                       key={label}
-                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border p-3 text-sm leading-5 ${
+                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm leading-5 ${
                         tabChecks[index] ? "border-primary bg-primary/10" : ""
                       }`}
                     >
@@ -2280,10 +2331,10 @@ function ReservationDetail({
                 </div>
               </details>
 
-              <section className="rounded-2xl border bg-background p-3">
+              <section className="rounded-xl border bg-background p-3">
                 <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
                 <details className="mt-1 text-sm text-muted-foreground">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-full px-3 py-2 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden">
+                  <summary className="cursor-pointer font-medium">
                     {o("tabWhatHappensTitle")}
                   </summary>
                   <p className="mt-1 leading-6">{o("tabStep4Body")}</p>
@@ -2304,7 +2355,7 @@ function ReservationDetail({
                         autoComplete="off"
                         value={tabReference}
                         onChange={(e) => setTabReference(e.target.value)}
-                        className={inputCls + " mt-1 text-left"}
+                        className={flatInputCls + " mt-1 text-left"}
                         aria-invalid={fieldErrors["tabReference"] ? true : undefined}
                         aria-describedby={
                           fieldErrors["tabReference"] ? "tab-reference-error" : undefined
@@ -2327,7 +2378,7 @@ function ReservationDetail({
                         placeholder="0.00"
                         value={tabAmount}
                         onChange={(e) => setTabAmount(e.target.value)}
-                        className={inputCls + " mt-1 text-left tabular-nums"}
+                        className={flatInputCls + " mt-1 text-left tabular-nums"}
                         aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
                         aria-describedby={
                           fieldErrors["amountMinor"] ? "tab-amount-error" : undefined
@@ -2340,7 +2391,7 @@ function ReservationDetail({
                     </label>
                     <div
                       id="tab-verify-reasons"
-                      className={`rounded-2xl border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
+                      className={`rounded-xl border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
                         tabBlockers.length
                           ? "border-destructive/40 bg-destructive/10"
                           : "border-primary/40 bg-primary/10"
@@ -2365,7 +2416,7 @@ function ReservationDetail({
                       variant="ghost"
                       disabled={tabBlockers.length > 0}
                       aria-describedby="tab-verify-reasons"
-                      className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
+                      className={flatBtnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
                     >
                       {o("tabVerify")}
                     </Button>
@@ -2379,7 +2430,7 @@ function ReservationDetail({
                     )}
                   </form>
                 ) : (
-                  <p className="mt-3 rounded-2xl border p-3 text-sm leading-6 text-muted-foreground">
+                  <p className="mt-3 rounded-xl border p-3 text-sm leading-6 text-muted-foreground">
                     {o("tabStaffNote")}
                   </p>
                 )}
@@ -2389,10 +2440,7 @@ function ReservationDetail({
         </section>
       )}
 
-      <label
-        className="mt-4 block text-xs uppercase tracking-wide text-muted-foreground"
-        htmlFor="res-notes"
-      >
+      <label className={`${labelCls} mt-6 block`} htmlFor="res-notes">
         {dc("internalNotes")}
       </label>
       <textarea
@@ -2402,7 +2450,7 @@ function ReservationDetail({
         value={notes}
         readOnly={!role.canWrite}
         onChange={(e) => setNotes(e.target.value)}
-        className={inputCls}
+        className={flatInputCls}
       />
       {role.canWrite && (
         <Button
@@ -2411,21 +2459,19 @@ function ReservationDetail({
           onClick={() =>
             void save((r) => ({ ...r, notes }), dc("saved")).then((ok) => ok && markNotesClean())
           }
-          className={btnOutline + " mt-2"}
+          className={flatBtnOutline + " mt-2"}
         >
           {dc("saveNotes")}
         </Button>
       )}
 
-      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">
-        {bc("bk.manage.payments")}
-      </h3>
+      <h3 className={`${labelCls} mt-7`}>{bc("bk.manage.payments")}</h3>
       {payments.length === 0 ? (
-        <p className="mt-1 text-sm text-muted-foreground">{bc("bk.manage.none")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{bc("bk.manage.none")}</p>
       ) : (
-        <ul className="mt-1 space-y-1 text-sm">
+        <ul className="mt-2 divide-y divide-border text-sm">
           {payments.map((p) => (
-            <li key={p.id} className="flex flex-wrap justify-between gap-2">
+            <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2.5">
               <span>
                 {dc(p.kind)} · {dc(paymentStatusKey(p.status))} · {dc(p.method)}
                 {p.externalReference ? ` · ${p.externalReference}` : ""}
@@ -2442,7 +2488,7 @@ function ReservationDetail({
         <form
           noValidate
           onSubmit={(e) => void recordPayment(e)}
-          className="mt-3 grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-4 sm:items-end"
+          className="mt-4 grid gap-4 rounded-2xl border border-border bg-secondary/30 p-4 sm:grid-cols-4 sm:items-end sm:p-5"
         >
           {payable && (
             <>
@@ -2458,7 +2504,7 @@ function ReservationDetail({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder={(financial.balanceMinor / 100).toFixed(2)}
-                  className={inputCls + " mt-1"}
+                  className={flatInputCls + " mt-1"}
                   aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
                   aria-describedby={fieldErrors["amountMinor"] ? "payment-amount-error" : undefined}
                 />
@@ -2470,7 +2516,7 @@ function ReservationDetail({
                   value={method}
                   disabled={!payable}
                   onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className={inputCls + " mt-1"}
+                  className={flatInputCls + " mt-1"}
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -2486,7 +2532,7 @@ function ReservationDetail({
                   disabled={!payable}
                   maxLength={500}
                   onChange={(e) => setNote(e.target.value)}
-                  className={inputCls + " mt-1"}
+                  className={flatInputCls + " mt-1"}
                 />
               </label>
             </>
@@ -2508,7 +2554,7 @@ function ReservationDetail({
                 variant="ghost"
                 disabled={busy}
                 onClick={() => setPendingRefund(true)}
-                className={btnOutline}
+                className={flatBtnOutline}
               >
                 {dc("recordRefund")}
               </Button>
@@ -2519,12 +2565,10 @@ function ReservationDetail({
         <p className="mt-2 text-xs text-muted-foreground">{dc("adminOnly")}</p>
       )}
 
-      <h3 className="mt-5 text-xs uppercase tracking-wide text-muted-foreground">
-        {dc("history")}
-      </h3>
-      <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+      <h3 className={`${labelCls} mt-7`}>{dc("history")}</h3>
+      <ul className="mt-2 divide-y divide-border text-xs text-muted-foreground">
         {history.map((h) => (
-          <li key={h.id} className="flex justify-between gap-3">
+          <li key={h.id} className="flex justify-between gap-3 py-2">
             <span>
               {h.action.startsWith("status_")
                 ? bc(`bk.status.${h.action.slice(7)}`)

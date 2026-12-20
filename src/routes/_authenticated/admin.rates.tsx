@@ -8,6 +8,17 @@ import { usePriceDisplay } from "@/lib/use-price-display";
 import {
   Archive,
   ArchiveRestore,
+  BedDouble,
+  Check,
+  Clock3,
+  Info,
+  Layers,
+  Mail,
+  Moon,
+  Percent,
+  Phone,
+  ReceiptText,
+  Trash2,
   Pencil,
   CircleCheck,
   Circle,
@@ -39,7 +50,6 @@ import {
   Modal,
   LocalizedField,
   emptyL,
-  inputCls,
   useToast,
   Toast,
 } from "@/components/admin/AdminUI";
@@ -74,16 +84,23 @@ export const Route = createFileRoute("/_authenticated/admin/rates")({
   component: RatesPage,
 });
 
-const premiumPanel =
-  "overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)]";
+const premiumPanel = "overflow-hidden rounded-3xl border border-border bg-card";
 const premiumPrimary =
-  "min-h-11 rounded-full bg-primary px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
+  "min-h-11 rounded-full bg-primary px-5 py-2.5 text-sm font-extrabold text-primary-foreground transition hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:opacity-50";
 const premiumOutline =
-  "min-h-11 justify-start rounded-full border border-border bg-background/70 px-4 py-2 text-sm font-bold text-foreground shadow-sm transition hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/20";
+  "min-h-11 justify-start rounded-full border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/20";
 const premiumInput =
-  "min-h-12 w-full rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15";
+  "min-h-12 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper focus:ring-4 focus:ring-copper/15 aria-invalid:border-destructive/70";
 const premiumChip =
-  "inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/70 px-3 py-1.5 text-xs font-bold text-foreground/90 shadow-sm";
+  "inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-xs font-bold text-foreground/90";
+const premiumEyebrow =
+  "text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground";
+const premiumFieldLabel = "block text-[13px] font-extrabold leading-5 text-foreground";
+const premiumTile = "rounded-xl border border-border/80 bg-secondary/35 px-3.5 py-3";
+const premiumWell = "rounded-xl border border-border/80 bg-secondary/45 px-4 py-3";
+const premiumSection = "rounded-2xl border border-border bg-background p-4 sm:p-5";
+const premiumToggle =
+  "flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-background px-4 py-3.5 text-sm font-bold transition hover:border-copper/60 has-[:checked]:border-copper has-[:checked]:bg-copper/10 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-copper/20";
 
 function RatesPage() {
   const ui = useInterfaceCopy();
@@ -296,12 +313,9 @@ function RatesPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-6">
       <header className={`${premiumPanel} relative p-5 sm:p-7`}>
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
-        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-secondary/25" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-copper">
@@ -377,7 +391,7 @@ function RatesPage() {
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold shadow-sm transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/15">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/10">
             <input
               type="checkbox"
               className="size-4 accent-primary"
@@ -386,7 +400,7 @@ function RatesPage() {
             />
             {dc("showTestData")}
           </label>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold shadow-sm transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/15">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/10">
             <input
               type="checkbox"
               className="size-4 accent-primary"
@@ -398,73 +412,123 @@ function RatesPage() {
         </div>
       </div>
 
-      <section className={`${premiumPanel} p-5 sm:p-6`} aria-labelledby="room-deposit-title">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper/15 text-copper shadow-inner">
-            <BadgePercent size={21} />
-          </span>
-          <div className="min-w-0">
-            <h2
-              id="room-deposit-title"
-              className="font-display text-xl font-semibold leading-tight"
-            >
-              {bc("bk.rate.roomDeposit")}
-            </h2>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-              {bc("adm.rates.roomDepositHint")}
-            </p>
+      <section className={`${premiumPanel} p-5 sm:p-7`} aria-labelledby="room-deposit-title">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-copper/30 bg-copper/10 text-copper">
+              <BadgePercent size={21} />
+            </span>
+            <div className="min-w-0">
+              <h2
+                id="room-deposit-title"
+                className="font-display text-[1.35rem] font-semibold leading-tight"
+              >
+                {bc("bk.rate.roomDeposit")}
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                {bc("adm.rates.roomDepositHint")}
+              </p>
+            </div>
           </div>
+          <span className={premiumChip}>
+            <BedDouble size={14} className="text-copper" />
+            <bdi className="tabular-nums">{formatNumber(lang, visibleCategories.length)}</bdi>
+            {bc("adm.inv.categories")}
+          </span>
         </div>
-        <div className="mt-5 grid gap-3">
+        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visibleCategories.map((c) => {
             const examplePlan = data.ratePlans
               .filter((p) => p.categoryId === c.id && p.active && !p.archived)
               .sort((a, b) => a.nightlyRateMinor - b.nightlyRateMinor)[0];
             const pct = c.depositPercent ?? 0;
             return (
-              <label
+              <article
                 key={c.id}
-                className="grid items-center gap-3 rounded-3xl border border-border/80 bg-background/55 p-3.5 shadow-sm transition hover:border-copper/50 hover:shadow-[0_18px_42px_-30px_rgba(0,0,0,0.65)] sm:grid-cols-[minmax(12rem,1fr)_9.5rem_minmax(15rem,1.2fr)] sm:p-4"
+                className="relative flex min-w-0 flex-col rounded-2xl border border-border bg-background p-5 transition hover:border-copper/50"
               >
-                <span className="min-w-0">
-                  {/* prettier-ignore */}
-                  <span className="block truncate text-[0.95rem] font-extrabold text-foreground">
-                    {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
-                  </span>
+                <span
+                  aria-hidden
+                  className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-copper/70"
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <p className={premiumEyebrow}>{bc("adm.inv.category")}</p>
                   {c.isTest && (
-                    <span className="mt-1.5 inline-flex rounded-full bg-copper/15 px-2.5 py-1 text-xs font-extrabold text-copper">
+                    <span className="shrink-0 rounded-full border border-copper/40 bg-copper/10 px-2.5 py-1 text-[11px] font-extrabold text-copper">
                       {dc("testDataBadge")}
                     </span>
                   )}
-                </span>
-                <span className="relative block">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="0.01"
-                    inputMode="decimal"
-                    dir="ltr"
-                    disabled={busy}
-                    className={
-                      premiumInput + " pe-10 text-left text-base font-extrabold tabular-nums"
-                    }
-                    defaultValue={c.depositPercent ?? 0}
-                    key={`${c.id}-${c.depositPercent ?? 0}`}
-                    aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
-                    onBlur={(e) => {
-                      const value = Number(e.target.value);
-                      if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
-                    }}
-                  />
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 font-extrabold text-copper"
-                  >
-                    %
+                </div>
+                <h3 className="mt-2 truncate font-display text-[1.4rem] font-semibold leading-tight">
+                  <bdi>{pickAdminName(c.name, lang) || dc("unnamedRoom")}</bdi>
+                </h3>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BedDouble size={14} className="text-copper" />
+                    <bdi className="tabular-nums">{formatNumber(lang, roomsInCategory(c.id))}</bdi>
+                    {bc("adm.inv.rooms")}
                   </span>
-                </span>
-                <span className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-xs font-semibold leading-5 text-muted-foreground">
+                  {examplePlan && (
+                    <span className="inline-flex items-baseline gap-1">
+                      <bdi className="font-extrabold tabular-nums text-foreground">
+                        {price(examplePlan.nightlyRateMinor)}
+                      </bdi>
+                      <span>/ {bc("bk.results.perNight")}</span>
+                    </span>
+                  )}
+                </div>
+                <div className="my-5 border-t border-border/80" />
+                <label className="block">
+                  {/* prettier-ignore */}
+                  <span className={premiumFieldLabel}>{pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %</span>
+                  <span className="relative mt-2 block">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      inputMode="decimal"
+                      dir="ltr"
+                      disabled={busy}
+                      className={
+                        premiumInput +
+                        " min-h-14 pe-12 text-left text-2xl font-extrabold tabular-nums"
+                      }
+                      defaultValue={c.depositPercent ?? 0}
+                      key={`${c.id}-${c.depositPercent ?? 0}`}
+                      aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
+                      onBlur={(e) => {
+                        const value = Number(e.target.value);
+                        if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
+                      }}
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-copper"
+                    >
+                      %
+                    </span>
+                  </span>
+                </label>
+                <div aria-hidden className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-secondary">
+                  <div
+                    className="h-full rounded-full bg-copper transition-[width] duration-300"
+                    style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                  />
+                </div>
+                <div
+                  aria-hidden
+                  dir="ltr"
+                  className="mt-1.5 flex justify-between text-[11px] font-bold tabular-nums text-muted-foreground"
+                >
+                  <span>0%</span>
+                  <span>100%</span>
+                </div>
+                <p
+                  className={
+                    premiumWell + " mt-5 text-[13px] font-semibold leading-6 text-muted-foreground"
+                  }
+                >
                   {dc("depositExample")
                     .replace("{percent}", formatNumber(lang, pct))
                     .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
@@ -472,14 +536,16 @@ function RatesPage() {
                       "{amount}",
                       price(Math.round(((examplePlan?.nightlyRateMinor ?? 10000) * pct) / 100)),
                     )}
-                </span>
-              </label>
+                </p>
+              </article>
             );
           })}
           {visibleCategories.length === 0 && (
-            <div className="grid place-items-center rounded-3xl border border-dashed border-border bg-background/45 px-5 py-9 text-center">
-              <SearchX size={28} className="text-copper" />
-              <p className="mt-3 text-sm font-bold text-muted-foreground">
+            <div className="grid place-items-center rounded-2xl border border-dashed border-border bg-background px-5 py-12 text-center md:col-span-2 xl:col-span-3">
+              <span className="grid size-12 place-items-center rounded-full border border-copper/30 bg-copper/10 text-copper">
+                <SearchX size={24} />
+              </span>
+              <p className="mt-3.5 text-sm font-extrabold text-foreground">
                 {dc("noRatePlansMatch")}
               </p>
             </div>
@@ -487,34 +553,92 @@ function RatesPage() {
         </div>
       </section>
 
-      <section className={`${premiumPanel} p-4 sm:p-5`}>
-        <ul className="grid gap-3">
+      <section className={`${premiumPanel} p-5 sm:p-7`} aria-labelledby="rate-plans-title">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-copper/30 bg-copper/10 text-copper">
+              <Layers size={21} />
+            </span>
+            <div className="min-w-0">
+              <h2
+                id="rate-plans-title"
+                className="font-display text-[1.35rem] font-semibold leading-tight"
+              >
+                {bc("bk.rate.title")}
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                {bc("adm.rates.title")} · USD
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className={premiumChip}>
+              <CircleDollarSign size={14} className="text-copper" />
+              <bdi className="tabular-nums">{formatNumber(lang, visiblePlans.length)}</bdi>
+            </span>
+            <span className={premiumChip + " border-emerald-500/40 bg-emerald-500/10"}>
+              <span aria-hidden className="size-2 rounded-full bg-emerald-500" />
+              <bdi className="tabular-nums">
+                {formatNumber(lang, visiblePlans.filter((p) => p.active).length)}
+              </bdi>
+              {dc("activeNow")}
+            </span>
+          </div>
+        </div>
+        <ul className="mt-6 grid gap-4 xl:grid-cols-2">
           {visiblePlans.map((p) => {
             const c = data.categories.find((x) => x.id === p.categoryId);
             return (
               <li
                 key={p.id}
-                className="min-w-0 rounded-3xl border border-border/80 bg-background/55 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_22px_48px_-34px_rgba(0,0,0,0.7)] sm:p-5"
+                className={`flex min-w-0 flex-col rounded-2xl border bg-background p-5 transition hover:border-copper/50 sm:p-6 ${
+                  p.archived ? "border-dashed border-border" : "border-border"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 leading-6">
-                    <bdi className="block truncate text-lg font-extrabold text-foreground">
-                      {pickAdminName(p.name, lang)}
-                    </bdi>
-                    {p.isTest && (
-                      <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
-                        {dc("testDataBadge")}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className={premiumEyebrow}>
+                      <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
+                    </p>
+                    <h3 className="mt-1.5 truncate text-[1.35rem] font-extrabold leading-tight text-foreground">
+                      <bdi>{pickAdminName(p.name, lang)}</bdi>
+                    </h3>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <span
+                        className={
+                          premiumChip +
+                          (p.active
+                            ? " border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "")
+                        }
+                      >
+                        <span
+                          aria-hidden
+                          className={`size-2 rounded-full ${p.active ? "bg-emerald-500" : "bg-muted-foreground"}`}
+                        />
+                        {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
                       </span>
-                    )}
-                  </p>
+                      {p.isTest && (
+                        <span className="inline-flex rounded-full border border-copper/40 bg-copper/10 px-2.5 py-1.5 text-xs font-extrabold text-copper">
+                          {dc("testDataBadge")}
+                        </span>
+                      )}
+                      {p.archived && (
+                        <span className={premiumChip}>
+                          <Archive size={13} className="text-copper" />
+                          {dc("archivedRatePlans")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                   <details className="relative shrink-0">
                     <summary
                       aria-label={`${dc("actions")}: ${planName(p)}`}
-                      className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition hover:border-copper/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/20 [&::-webkit-details-marker]:hidden"
+                      className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:border-copper/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/20 [&::-webkit-details-marker]:hidden"
                     >
                       <MoreHorizontal size={18} />
                     </summary>
-                    <div className="absolute end-0 z-20 mt-2 flex min-w-52 flex-col gap-1.5 rounded-3xl border border-border bg-popover p-2 shadow-[0_24px_55px_-28px_rgba(0,0,0,0.75)]">
+                    <div className="absolute end-0 z-20 mt-2 flex min-w-52 flex-col gap-1.5 rounded-2xl border border-border bg-popover p-2">
                       <Button
                         variant="ghost"
                         aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
@@ -554,91 +678,118 @@ function RatesPage() {
                     </div>
                   </details>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 text-muted-foreground">
-                  <span className={premiumChip}>
-                    <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
-                  </span>
-                  <span
-                    className={
-                      premiumChip +
-                      (p.active
-                        ? " border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "")
-                    }
-                  >
-                    <span
-                      aria-hidden
-                      className={`size-2 rounded-full ${p.active ? "bg-emerald-500" : "bg-muted-foreground"}`}
-                    />
-                    {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-copper/15 px-3 py-1.5 font-extrabold text-foreground">
-                    <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
-                    <span className="font-normal text-muted-foreground">
+                <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-y border-border/80 py-4">
+                  <p className="flex items-baseline gap-2">
+                    <bdi className="text-[2rem] font-extrabold leading-none tabular-nums text-foreground">
+                      {price(p.nightlyRateMinor)}
+                    </bdi>
+                    <span className="text-sm font-semibold text-muted-foreground">
                       / {bc("bk.results.perNight")}
                     </span>
-                  </span>
-                  <span className={premiumChip}>
-                    <ShieldCheck size={13} className="text-copper" />
-                    {bc(
-                      p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable",
-                    )}
-                  </span>
-                  <span className={premiumChip}>
-                    <WalletCards size={13} className="text-copper" />
-                    {bc(
-                      p.payment === "pay_at_property"
-                        ? "bk.rate.payAtProperty"
-                        : p.payment === "deposit"
-                          ? "bk.rate.deposit"
-                          : "bk.rate.fullPrepay",
-                    )}
-                    {p.payment === "deposit" ? (
-                      <>
-                        {" "}
-                        <bdi className="tabular-nums">
-                          {formatNumber(lang, c ? effectiveDepositPercent(c, p) : p.depositPercent)}
-                          %
-                        </bdi>
-                      </>
-                    ) : null}
-                  </span>
-                  <span className={premiumChip}>
-                    <CalendarRange size={13} className="text-copper" />
-                    {o("minNights")}{" "}
-                    <bdi className="tabular-nums">{formatNumber(lang, p.minNights ?? 1)}</bdi>
-                  </span>
-                  <span className={premiumChip}>
-                    {o("maxNights")}{" "}
-                    <bdi className="tabular-nums">{formatNumber(lang, p.maxNights ?? 60)}</bdi>
-                  </span>
+                  </p>
+                  <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground">
+                    <Moon size={14} className="text-copper" />
+                    <bdi className="tabular-nums text-foreground">
+                      {formatNumber(lang, p.minNights ?? 1)}
+                    </bdi>
+                    <span aria-hidden className="inline-block rtl:rotate-180">
+                      →
+                    </span>
+                    <bdi className="tabular-nums text-foreground">
+                      {formatNumber(lang, p.maxNights ?? 60)}
+                    </bdi>
+                  </p>
                 </div>
+                <dl className="mt-4 grid grid-cols-2 gap-2.5">
+                  <div className={premiumTile}>
+                    <dt className={premiumEyebrow}>{bc("adm.rates.payment")}</dt>
+                    <dd className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold leading-5 text-foreground">
+                      <WalletCards size={15} className="shrink-0 text-copper" />
+                      <span>
+                        {bc(
+                          p.payment === "pay_at_property"
+                            ? "bk.rate.payAtProperty"
+                            : p.payment === "deposit"
+                              ? "bk.rate.deposit"
+                              : "bk.rate.fullPrepay",
+                        )}
+                        {p.payment === "deposit" ? (
+                          <>
+                            {" "}
+                            <bdi className="tabular-nums">
+                              {formatNumber(
+                                lang,
+                                c ? effectiveDepositPercent(c, p) : p.depositPercent,
+                              )}
+                              %
+                            </bdi>
+                          </>
+                        ) : null}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className={premiumTile}>
+                    <dt className={premiumEyebrow}>{bc("adm.rates.cancellation")}</dt>
+                    <dd className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold leading-5 text-foreground">
+                      <ShieldCheck size={15} className="shrink-0 text-copper" />
+                      {bc(
+                        p.cancellation === "flexible"
+                          ? "bk.rate.flexible"
+                          : "bk.rate.nonRefundable",
+                      )}
+                    </dd>
+                  </div>
+                  <div className={premiumTile}>
+                    <dt className={premiumEyebrow}>{o("minNights")}</dt>
+                    <dd className="mt-1.5 text-base font-extrabold tabular-nums text-foreground">
+                      <bdi>{formatNumber(lang, p.minNights ?? 1)}</bdi>
+                    </dd>
+                  </div>
+                  <div className={premiumTile}>
+                    <dt className={premiumEyebrow}>{o("maxNights")}</dt>
+                    <dd className="mt-1.5 text-base font-extrabold tabular-nums text-foreground">
+                      <bdi>{formatNumber(lang, p.maxNights ?? 60)}</bdi>
+                    </dd>
+                  </div>
+                </dl>
                 {(p.seasonalRates ?? []).length > 0 && (
-                  <ul className="mt-3 grid gap-2 text-xs font-semibold text-muted-foreground sm:grid-cols-2">
-                    {(p.seasonalRates ?? []).map((x) => (
-                      <li
-                        key={x.start}
-                        className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-border/70 bg-card/70 px-3 py-2"
-                      >
-                        <span>{o("seasons")}:</span>
-                        <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
-                        <span aria-hidden className="inline-block rtl:rotate-180">
-                          →
-                        </span>
-                        <bdi className="tabular-nums">{formatDate(x.end, lang)}</bdi>
-                        <span aria-hidden>·</span>
-                        <bdi className="tabular-nums">{price(x.nightlyRateMinor)}</bdi>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-4">
+                    <p className={premiumEyebrow + " flex items-center gap-1.5"}>
+                      <CalendarRange size={13} className="text-copper" />
+                      {o("seasons")}
+                      <bdi className="tabular-nums">
+                        {formatNumber(lang, (p.seasonalRates ?? []).length)}
+                      </bdi>
+                    </p>
+                    <ul className="mt-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border/80">
+                      {(p.seasonalRates ?? []).map((x) => (
+                        <li
+                          key={x.start}
+                          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-secondary/25 px-3.5 py-2.5 text-xs font-semibold text-muted-foreground"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <span aria-hidden className="size-1.5 rounded-full bg-copper" />
+                            <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
+                            <span aria-hidden className="inline-block rtl:rotate-180">
+                              →
+                            </span>
+                            <bdi className="tabular-nums">{formatDate(x.end, lang)}</bdi>
+                          </span>
+                          <bdi className="text-[13px] font-extrabold tabular-nums text-foreground">
+                            {price(x.nightlyRateMinor)}
+                          </bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </li>
             );
           })}
         </ul>
         {visiblePlans.length === 0 && (
-          <div className="grid place-items-center rounded-[1.75rem] border border-dashed border-border bg-background/45 px-5 py-12 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-copper/15 text-copper shadow-inner">
+          <div className="mt-6 grid place-items-center rounded-2xl border border-dashed border-border bg-background px-5 py-14 text-center">
+            <span className="grid size-14 place-items-center rounded-full border border-copper/30 bg-copper/10 text-copper">
               <SearchX size={27} />
             </span>
             <p className="mt-4 max-w-md text-base font-extrabold text-foreground">
@@ -682,7 +833,7 @@ function RatesPage() {
       <details className={`${premiumPanel} group p-5 sm:p-6`}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-full px-1 font-display text-xl font-semibold outline-none transition hover:text-copper focus-visible:ring-4 focus-visible:ring-copper/20 [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-2xl bg-copper/15 text-copper shadow-inner">
+            <span className="grid size-11 place-items-center rounded-2xl bg-copper/10 text-copper">
               <Settings2 size={21} />
             </span>
             {bc("adm.rates.settings")}
@@ -692,143 +843,249 @@ function RatesPage() {
             className="shrink-0 text-copper transition duration-300 group-open:rotate-180"
           />
         </summary>
-        <div className="mt-5 grid gap-4 rounded-3xl border border-border/70 bg-background/45 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {bc("adm.rates.tax")}
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.taxPercent}
-              onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
-              aria-invalid={settingsErrors["taxPercent"] ? true : undefined}
-              aria-describedby={settingsErrors["taxPercent"] ? "rates-tax-error" : undefined}
-            />
-            <FieldError id="rates-tax-error" message={settingsErrors["taxPercent"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {bc("adm.rates.fee")}
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              inputMode="decimal"
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.serviceFeeMinor / 100}
-              onChange={(e) =>
-                setS({ ...s, serviceFeeMinor: Math.round(Number(e.target.value) * 100) })
-              }
-              aria-invalid={settingsErrors["serviceFeeMinor"] ? true : undefined}
-              aria-describedby={settingsErrors["serviceFeeMinor"] ? "rates-fee-error" : undefined}
-            />
-            <FieldError id="rates-fee-error" message={settingsErrors["serviceFeeMinor"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {ui("Check-in")}
-            <input
-              type="time"
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.checkInTime}
-              onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
-              aria-invalid={settingsErrors["checkInTime"] ? true : undefined}
-              aria-describedby={settingsErrors["checkInTime"] ? "rates-checkin-error" : undefined}
-            />
-            <FieldError id="rates-checkin-error" message={settingsErrors["checkInTime"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {ui("Check-out")}
-            <input
-              type="time"
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.checkOutTime}
-              onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
-              aria-invalid={settingsErrors["checkOutTime"] ? true : undefined}
-              aria-describedby={settingsErrors["checkOutTime"] ? "rates-checkout-error" : undefined}
-            />
-            <FieldError id="rates-checkout-error" message={settingsErrors["checkOutTime"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {bc("adm.rates.hold")}
-            <input
-              type="number"
-              min={1}
-              max={1440}
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.holdMinutes}
-              onChange={(e) => setS({ ...s, holdMinutes: Number(e.target.value) })}
-              aria-invalid={settingsErrors["holdMinutes"] ? true : undefined}
-              aria-describedby={settingsErrors["holdMinutes"] ? "rates-hold-error" : undefined}
-            />
-            <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {bc("adm.rates.offlineHold")}
-            <input
-              type="number"
-              min={1}
-              max={168}
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.offlinePendingHoldHours}
-              onChange={(e) => setS({ ...s, offlinePendingHoldHours: Number(e.target.value) })}
-              aria-invalid={settingsErrors["offlinePendingHoldHours"] ? true : undefined}
-              aria-describedby={
-                settingsErrors["offlinePendingHoldHours"] ? "rates-offline-hold-error" : undefined
-              }
-            />
-            <FieldError
-              id="rates-offline-hold-error"
-              message={settingsErrors["offlinePendingHoldHours"]}
-            />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {ui("Phone")}
-            <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              maxLength={40}
-              dir="ltr"
-              className={premiumInput + " text-left tabular-nums"}
-              value={s.contactPhone}
-              onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
-              aria-invalid={settingsErrors["contactPhone"] ? true : undefined}
-              aria-describedby={settingsErrors["contactPhone"] ? "rates-phone-error" : undefined}
-            />
-            <FieldError id="rates-phone-error" message={settingsErrors["contactPhone"]} />
-          </label>
-          <label className="block space-y-2 text-sm font-bold text-foreground">
-            {ui("Email")}
-            <input
-              type="email"
-              autoComplete="off"
-              maxLength={254}
-              dir="ltr"
-              className={premiumInput + " text-left"}
-              value={s.contactEmail}
-              onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
-              aria-invalid={settingsErrors["contactEmail"] ? true : undefined}
-              aria-describedby={settingsErrors["contactEmail"] ? "rates-email-error" : undefined}
-            />
-            <FieldError id="rates-email-error" message={settingsErrors["contactEmail"]} />
-          </label>
+        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+          <section className={premiumSection} aria-label={ui("Payments")}>
+            <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+              <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+                <ReceiptText size={17} />
+              </span>
+              {ui("Payments")}
+              <span className="ms-auto text-xs font-extrabold tabular-nums text-muted-foreground">
+                USD
+              </span>
+            </h3>
+            <div className="mt-5 space-y-5">
+              <label className="block">
+                <span className={premiumFieldLabel}>{bc("adm.rates.tax")}</span>
+                <span className="relative mt-2 block">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    inputMode="decimal"
+                    dir="ltr"
+                    className={
+                      premiumInput + " pe-11 text-left text-base font-extrabold tabular-nums"
+                    }
+                    value={s.taxPercent}
+                    onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
+                    aria-invalid={settingsErrors["taxPercent"] ? true : undefined}
+                    aria-describedby={settingsErrors["taxPercent"] ? "rates-tax-error" : undefined}
+                  />
+                  <Percent
+                    size={16}
+                    aria-hidden
+                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  />
+                </span>
+                <FieldError id="rates-tax-error" message={settingsErrors["taxPercent"]} />
+              </label>
+              <label className="block">
+                <span className={premiumFieldLabel}>{bc("adm.rates.fee")}</span>
+                <span className="relative mt-2 block">
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    inputMode="decimal"
+                    dir="ltr"
+                    className={
+                      premiumInput + " pe-14 text-left text-base font-extrabold tabular-nums"
+                    }
+                    value={s.serviceFeeMinor / 100}
+                    onChange={(e) =>
+                      setS({ ...s, serviceFeeMinor: Math.round(Number(e.target.value) * 100) })
+                    }
+                    aria-invalid={settingsErrors["serviceFeeMinor"] ? true : undefined}
+                    aria-describedby={
+                      settingsErrors["serviceFeeMinor"] ? "rates-fee-error" : undefined
+                    }
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                  >
+                    USD
+                  </span>
+                </span>
+                <FieldError id="rates-fee-error" message={settingsErrors["serviceFeeMinor"]} />
+              </label>
+            </div>
+          </section>
+          <section className={premiumSection} aria-label={`${ui("Check-in")} · ${ui("Check-out")}`}>
+            <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+              <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+                <Clock3 size={17} />
+              </span>
+              {ui("Check-in")} · {ui("Check-out")}
+            </h3>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className={premiumFieldLabel}>{ui("Check-in")}</span>
+                <input
+                  type="time"
+                  dir="ltr"
+                  className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                  value={s.checkInTime}
+                  onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
+                  aria-invalid={settingsErrors["checkInTime"] ? true : undefined}
+                  aria-describedby={
+                    settingsErrors["checkInTime"] ? "rates-checkin-error" : undefined
+                  }
+                />
+                <FieldError id="rates-checkin-error" message={settingsErrors["checkInTime"]} />
+              </label>
+              <label className="block">
+                <span className={premiumFieldLabel}>{ui("Check-out")}</span>
+                <input
+                  type="time"
+                  dir="ltr"
+                  className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                  value={s.checkOutTime}
+                  onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
+                  aria-invalid={settingsErrors["checkOutTime"] ? true : undefined}
+                  aria-describedby={
+                    settingsErrors["checkOutTime"] ? "rates-checkout-error" : undefined
+                  }
+                />
+                <FieldError id="rates-checkout-error" message={settingsErrors["checkOutTime"]} />
+              </label>
+            </div>
+            <div className="mt-5 space-y-5 border-t border-border/80 pt-5">
+              <label className="block">
+                <span className={premiumFieldLabel}>{bc("adm.rates.hold")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={1440}
+                  dir="ltr"
+                  className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                  value={s.holdMinutes}
+                  onChange={(e) => setS({ ...s, holdMinutes: Number(e.target.value) })}
+                  aria-invalid={settingsErrors["holdMinutes"] ? true : undefined}
+                  aria-describedby={settingsErrors["holdMinutes"] ? "rates-hold-error" : undefined}
+                />
+                <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
+              </label>
+              <label className="block">
+                <span className={premiumFieldLabel}>{bc("adm.rates.offlineHold")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  dir="ltr"
+                  className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                  value={s.offlinePendingHoldHours}
+                  onChange={(e) => setS({ ...s, offlinePendingHoldHours: Number(e.target.value) })}
+                  aria-invalid={settingsErrors["offlinePendingHoldHours"] ? true : undefined}
+                  aria-describedby={
+                    settingsErrors["offlinePendingHoldHours"]
+                      ? "rates-offline-hold-error"
+                      : undefined
+                  }
+                />
+                <FieldError
+                  id="rates-offline-hold-error"
+                  message={settingsErrors["offlinePendingHoldHours"]}
+                />
+              </label>
+            </div>
+          </section>
+          <section className={premiumSection} aria-label={`${ui("Phone")} · ${ui("Email")}`}>
+            <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+              <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+                <Phone size={17} />
+              </span>
+              {ui("Phone")} · {ui("Email")}
+            </h3>
+            <div className="mt-5 space-y-5">
+              <label className="block">
+                <span className={premiumFieldLabel}>{ui("Phone")}</span>
+                <span className="relative mt-2 block">
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    maxLength={40}
+                    dir="ltr"
+                    className={premiumInput + " ps-11 text-left tabular-nums"}
+                    value={s.contactPhone}
+                    onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
+                    aria-invalid={settingsErrors["contactPhone"] ? true : undefined}
+                    aria-describedby={
+                      settingsErrors["contactPhone"] ? "rates-phone-error" : undefined
+                    }
+                  />
+                  <Phone
+                    size={16}
+                    aria-hidden
+                    className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-copper"
+                  />
+                </span>
+                <FieldError id="rates-phone-error" message={settingsErrors["contactPhone"]} />
+              </label>
+              <label className="block">
+                <span className={premiumFieldLabel}>{ui("Email")}</span>
+                <span className="relative mt-2 block">
+                  <input
+                    type="email"
+                    autoComplete="off"
+                    maxLength={254}
+                    dir="ltr"
+                    className={premiumInput + " ps-11 text-left"}
+                    value={s.contactEmail}
+                    onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
+                    aria-invalid={settingsErrors["contactEmail"] ? true : undefined}
+                    aria-describedby={
+                      settingsErrors["contactEmail"] ? "rates-email-error" : undefined
+                    }
+                  />
+                  <Mail
+                    size={16}
+                    aria-hidden
+                    className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-copper"
+                  />
+                </span>
+                <FieldError id="rates-email-error" message={settingsErrors["contactEmail"]} />
+              </label>
+            </div>
+          </section>
         </div>
-        <Button
-          variant="ghost"
-          className={premiumPrimary + " mt-5"}
-          disabled={busy || !settingsDirty}
-          onClick={() => void saveSettings()}
-        >
-          {ui("Save")}
-        </Button>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={premiumChip}>
+              <Clock3 size={13} className="text-copper" />
+              <bdi dir="ltr" className="tabular-nums">
+                {s.checkInTime}
+              </bdi>
+              <span aria-hidden className="inline-block rtl:rotate-180">
+                →
+              </span>
+              <bdi dir="ltr" className="tabular-nums">
+                {s.checkOutTime}
+              </bdi>
+            </span>
+            <span className={premiumChip}>
+              <Percent size={13} className="text-copper" />
+              <bdi className="tabular-nums">{formatNumber(lang, s.taxPercent)}%</bdi>
+            </span>
+            <span className={premiumChip}>
+              <CircleDollarSign size={13} className="text-copper" />
+              <bdi className="tabular-nums">{price(s.serviceFeeMinor)}</bdi>
+            </span>
+            {settingsDirty && <span aria-hidden className="size-2 rounded-full bg-copper" />}
+          </div>
+          <Button
+            variant="ghost"
+            className={premiumPrimary + " min-w-36"}
+            disabled={busy || !settingsDirty}
+            onClick={() => void saveSettings()}
+          >
+            <Check size={16} />
+            {ui("Save")}
+          </Button>
+        </div>
       </details>
 
       {pendingDeactivate && (
@@ -1054,282 +1311,493 @@ function PlanModal({
   return (
     <Modal title={existing ? dc("editRatePlan") : bc("adm.rates.add")} onClose={onClose}>
       <div className="space-y-4">
-        <LocalizedField
-          maxLength={60}
-          label={bc("adm.rates.name")}
-          value={p.name}
-          error={nameErrorPath ? errors[nameErrorPath] : undefined}
-          errorLang={nameErrorPath?.split(".")[1] as never}
-          onChange={(v) => setP({ ...p, name: v })}
-        />
-        <label className="block text-sm">
-          {bc("adm.inv.category")}
-          <select
-            className={inputCls}
-            value={p.categoryId}
-            aria-invalid={errors["categoryId"] ? true : undefined}
-            aria-describedby={errors["categoryId"] ? "plan-category-error" : undefined}
-            onChange={(e) => setP({ ...p, categoryId: e.target.value })}
-          >
-            {canonicalRoomCategories(data.categories).map((c) => (
-              <option key={c.id} value={c.id}>
-                {pickAdminName(c.name, lang)}
-              </option>
-            ))}
-          </select>
-          <FieldError id="plan-category-error" message={errors["categoryId"]} />
-        </label>
-        <label className="block text-sm">
-          {bc("adm.rates.nightly")}
-          <input
-            type="number"
-            min={0.01}
-            max={100000}
-            step="0.01"
-            inputMode="decimal"
-            required
-            dir="ltr"
-            className={inputCls + " text-left tabular-nums"}
-            value={usd}
-            onChange={(e) => {
-              setUsd(e.target.value);
-              setConfirmHighRate(false);
-            }}
-            onBlur={() => setPriceTouched(true)}
-            aria-invalid={displayedPriceError ? true : undefined}
-            aria-describedby={displayedPriceError ? "plan-nightly-error" : undefined}
-          />
-          <FieldError id="plan-nightly-error" message={displayedPriceError} />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-sm">
-            {o("minNights")}
-            <input
-              type="number"
-              min={1}
-              max={60}
-              dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
-              value={min}
-              onChange={(e) => setP({ ...p, minNights: Number(e.target.value) })}
-              aria-invalid={errors["minNights"] ? true : undefined}
-              aria-describedby={errors["minNights"] ? "plan-min-error" : undefined}
-            />
-            <FieldError id="plan-min-error" message={errors["minNights"]} />
-          </label>
-          <label className="block space-y-1.5 text-sm">
-            {o("maxNights")}
-            <input
-              type="number"
-              min={1}
-              max={60}
-              dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
-              value={max}
-              onChange={(e) => setP({ ...p, maxNights: Number(e.target.value) })}
-              aria-invalid={errors["maxNights"] ? true : undefined}
-              aria-describedby={errors["maxNights"] ? "plan-max-error" : undefined}
-            />
-            <FieldError id="plan-max-error" message={errors["maxNights"]} />
-          </label>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-hidden>
+          <div className={premiumTile}>
+            <p className={premiumEyebrow}>{bc("adm.inv.category")}</p>
+            <p className="mt-1.5 truncate text-sm font-extrabold text-foreground">
+              <bdi>
+                {pickAdminName(
+                  data.categories.find((c) => c.id === p.categoryId)?.name ?? emptyL(),
+                  lang,
+                ) || "—"}
+              </bdi>
+            </p>
+          </div>
+          <div className={premiumTile}>
+            <p className={premiumEyebrow}>{bc("adm.rates.nightly")}</p>
+            <p className="mt-1.5 truncate text-sm font-extrabold tabular-nums text-foreground">
+              <bdi>{Number.isFinite(base) && base > 0 ? price(Math.round(base * 100)) : "—"}</bdi>
+            </p>
+          </div>
+          <div className={premiumTile}>
+            <p className={premiumEyebrow}>
+              {o("minNights")} · {o("maxNights")}
+            </p>
+            <p className="mt-1.5 text-sm font-extrabold tabular-nums text-foreground">
+              <bdi>
+                {formatNumber(lang, min)} → {formatNumber(lang, max)}
+              </bdi>
+            </p>
+          </div>
+          <div className={premiumTile}>
+            <p className={premiumEyebrow}>{bc("adm.rates.payment")}</p>
+            <p className="mt-1.5 truncate text-sm font-extrabold text-foreground">
+              {bc(
+                p.payment === "pay_at_property"
+                  ? "bk.rate.payAtProperty"
+                  : p.payment === "deposit"
+                    ? "bk.rate.deposit"
+                    : "bk.rate.fullPrepay",
+              )}
+            </p>
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1.5 text-sm">
-            {bc("adm.rates.cancellation")}
-            <select
-              className={inputCls}
-              value={p.cancellation}
-              onChange={(e) =>
-                setP({ ...p, cancellation: e.target.value as RatePlan["cancellation"] })
-              }
-            >
-              <option value="flexible">{bc("bk.rate.flexible")}</option>
-              <option value="non_refundable">{bc("bk.rate.nonRefundable")}</option>
-            </select>
-          </label>
-          <label className="block space-y-1.5 text-sm">
-            {bc("adm.rates.payment")}
-            <select
-              className={inputCls}
-              value={p.payment}
-              onChange={(e) => setP({ ...p, payment: e.target.value as RatePlan["payment"] })}
-            >
-              <option value="pay_at_property">{bc("bk.rate.payAtProperty")}</option>
-              <option value="deposit">{bc("bk.rate.deposit")}</option>
-              <option value="full_prepay">{bc("bk.rate.fullPrepay")}</option>
-            </select>
-          </label>
-        </div>
-        {p.payment === "deposit" && (
-          <label className="block text-sm">
-            {bc("adm.rates.depositPct")}
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              inputMode="decimal"
-              dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
-              value={data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0}
-              disabled
-              readOnly
-              aria-invalid={errors["depositPercent"] ? true : undefined}
-              aria-describedby={errors["depositPercent"] ? "plan-deposit-error" : undefined}
+
+        <section className={premiumSection}>
+          <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+            <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+              <Layers size={17} />
+            </span>
+            {bc("adm.rates.name")}
+          </h3>
+          <div className="mt-4 space-y-4">
+            <LocalizedField
+              maxLength={60}
+              label={bc("adm.rates.name")}
+              value={p.name}
+              error={nameErrorPath ? errors[nameErrorPath] : undefined}
+              errorLang={nameErrorPath?.split(".")[1] as never}
+              onChange={(v) => setP({ ...p, name: v })}
             />
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {dc("depositSetInRoomDeposit")}
+            <label className="block">
+              <span className={premiumFieldLabel}>{bc("adm.inv.category")}</span>
+              <span className="relative mt-2 block">
+                <select
+                  className={premiumInput + " appearance-none pe-11"}
+                  value={p.categoryId}
+                  aria-invalid={errors["categoryId"] ? true : undefined}
+                  aria-describedby={errors["categoryId"] ? "plan-category-error" : undefined}
+                  onChange={(e) => setP({ ...p, categoryId: e.target.value })}
+                >
+                  {canonicalRoomCategories(data.categories).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {pickAdminName(c.name, lang)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                />
+              </span>
+              <FieldError id="plan-category-error" message={errors["categoryId"]} />
+            </label>
+          </div>
+        </section>
+
+        <section className={premiumSection}>
+          <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+            <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+              <CircleDollarSign size={17} />
             </span>
-            <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
-          </label>
-        )}
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
-            checked={p.active}
-            onChange={(e) => setP({ ...p, active: e.target.checked })}
-          />
-          <span>{dc(p.active ? "activeNow" : "galleryCategoryInactive")}</span>
-        </label>
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card/40 px-3 py-2 text-sm font-medium sm:px-4">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
-            checked={p.isTest ?? false}
-            onChange={(e) => setP({ ...p, isTest: e.target.checked })}
-          />
-          <span>
-            {dc("testDataToggle")}
-            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-              {dc("testDataHint")}
+            {bc("adm.rates.nightly")}
+            <span className="ms-auto text-xs font-extrabold tabular-nums text-muted-foreground">
+              USD
             </span>
-          </span>
-        </label>
-        <fieldset className="rounded-md border border-border p-3">
-          <legend className="px-1 text-sm font-medium">{o("seasons")}</legend>
-          <p className="text-xs text-muted-foreground">{o("seasonsHint")}</p>
-          {seasons.map((x, i) => {
-            const seasonPriceError = seasonPriceTouched.has(i)
-              ? priceErrorMessage(seasonPriceResults[i]!, true)
-              : undefined;
-            const seasonDatesError = seasonDatesTouched.has(i)
-              ? seasonDateErrors[i] === "overlap"
-                ? dc("seasonalDatesOverlap")
-                : seasonDateErrors[i] === "invalid"
-                  ? dc("seasonalDatesInvalid")
-                  : undefined
-              : undefined;
-            return (
-              <div
-                key={i}
-                className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end"
+          </h3>
+          <label className="mt-4 block">
+            <span className={premiumFieldLabel}>{bc("adm.rates.nightly")}</span>
+            <span className="relative mt-2 block">
+              <input
+                type="number"
+                min={0.01}
+                max={100000}
+                step="0.01"
+                inputMode="decimal"
+                required
+                dir="ltr"
+                className={
+                  premiumInput + " min-h-14 pe-14 text-left text-xl font-extrabold tabular-nums"
+                }
+                value={usd}
+                onChange={(e) => {
+                  setUsd(e.target.value);
+                  setConfirmHighRate(false);
+                }}
+                onBlur={() => setPriceTouched(true)}
+                aria-invalid={displayedPriceError ? true : undefined}
+                aria-describedby={displayedPriceError ? "plan-nightly-error" : undefined}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
               >
-                <label className="text-xs">
-                  {o("from")}
-                  <input
-                    type="date"
-                    dir="ltr"
-                    className={inputCls + " text-left tabular-nums"}
-                    value={x.start}
-                    onChange={(e) =>
-                      setSeasons(
-                        seasons.map((y, j) => (j === i ? { ...y, start: e.target.value } : y)),
-                      )
-                    }
-                    onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
-                    aria-invalid={seasonDatesError ? true : undefined}
-                    aria-describedby={seasonDatesError ? `plan-season-${i}-dates-error` : undefined}
-                  />
-                </label>
-                <label className="text-xs">
-                  {o("until")}
-                  <input
-                    type="date"
-                    dir="ltr"
-                    className={inputCls + " text-left tabular-nums"}
-                    value={x.end}
-                    min={x.start}
-                    onChange={(e) =>
-                      setSeasons(
-                        seasons.map((y, j) => (j === i ? { ...y, end: e.target.value } : y)),
-                      )
-                    }
-                    onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
-                    aria-invalid={seasonDatesError ? true : undefined}
-                    aria-describedby={seasonDatesError ? `plan-season-${i}-dates-error` : undefined}
-                  />
-                </label>
-                <label className="text-xs">
-                  {o("pricePerNight")}
+                USD
+              </span>
+            </span>
+            <FieldError id="plan-nightly-error" message={displayedPriceError} />
+          </label>
+          <div className="mt-4 grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-2">
+            <label className="block">
+              <span className={premiumFieldLabel + " flex items-center gap-1.5"}>
+                <Moon size={14} className="text-copper" />
+                {o("minNights")}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                dir="ltr"
+                className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                value={min}
+                onChange={(e) => setP({ ...p, minNights: Number(e.target.value) })}
+                aria-invalid={errors["minNights"] ? true : undefined}
+                aria-describedby={errors["minNights"] ? "plan-min-error" : undefined}
+              />
+              <FieldError id="plan-min-error" message={errors["minNights"]} />
+            </label>
+            <label className="block">
+              <span className={premiumFieldLabel + " flex items-center gap-1.5"}>
+                <Moon size={14} className="text-copper" />
+                {o("maxNights")}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                dir="ltr"
+                className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
+                value={max}
+                onChange={(e) => setP({ ...p, maxNights: Number(e.target.value) })}
+                aria-invalid={errors["maxNights"] ? true : undefined}
+                aria-describedby={errors["maxNights"] ? "plan-max-error" : undefined}
+              />
+              <FieldError id="plan-max-error" message={errors["maxNights"]} />
+            </label>
+          </div>
+        </section>
+
+        <section
+          className={premiumSection}
+          aria-label={`${bc("adm.rates.cancellation")} · ${bc("adm.rates.payment")}`}
+        >
+          <h3 className="flex items-center gap-2.5 text-[15px] font-extrabold text-foreground">
+            <span className="grid size-9 place-items-center rounded-lg border border-copper/30 bg-copper/10 text-copper">
+              <ShieldCheck size={17} />
+            </span>
+            {bc("adm.rates.cancellation")} · {bc("adm.rates.payment")}
+          </h3>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className={premiumFieldLabel}>{bc("adm.rates.cancellation")}</span>
+              <span className="relative mt-2 block">
+                <select
+                  className={premiumInput + " appearance-none pe-11"}
+                  value={p.cancellation}
+                  onChange={(e) =>
+                    setP({ ...p, cancellation: e.target.value as RatePlan["cancellation"] })
+                  }
+                >
+                  <option value="flexible">{bc("bk.rate.flexible")}</option>
+                  <option value="non_refundable">{bc("bk.rate.nonRefundable")}</option>
+                </select>
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                />
+              </span>
+            </label>
+            <label className="block">
+              <span className={premiumFieldLabel}>{bc("adm.rates.payment")}</span>
+              <span className="relative mt-2 block">
+                <select
+                  className={premiumInput + " appearance-none pe-11"}
+                  value={p.payment}
+                  onChange={(e) => setP({ ...p, payment: e.target.value as RatePlan["payment"] })}
+                >
+                  <option value="pay_at_property">{bc("bk.rate.payAtProperty")}</option>
+                  <option value="deposit">{bc("bk.rate.deposit")}</option>
+                  <option value="full_prepay">{bc("bk.rate.fullPrepay")}</option>
+                </select>
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                />
+              </span>
+            </label>
+          </div>
+          {p.payment === "deposit" && (
+            <div className={premiumWell + " mt-4"}>
+              <label className="block">
+                <span className={premiumFieldLabel}>{bc("adm.rates.depositPct")}</span>
+                <span className="relative mt-2 block">
                   <input
                     type="number"
-                    min={0.01}
-                    max={100000}
+                    min={0}
+                    max={100}
                     step="0.01"
                     inputMode="decimal"
                     dir="ltr"
-                    className={inputCls + " text-left tabular-nums"}
-                    value={x.usd}
-                    onChange={(e) => {
-                      setConfirmHighRate(false);
-                      setSeasons(
-                        seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
-                      );
-                    }}
-                    onBlur={() => setSeasonPriceTouched(new Set(seasonPriceTouched).add(i))}
-                    aria-invalid={seasonPriceError ? true : undefined}
-                    aria-describedby={seasonPriceError ? `plan-season-${i}-price-error` : undefined}
+                    className={
+                      premiumInput +
+                      " pe-11 text-left text-base font-extrabold tabular-nums disabled:opacity-70"
+                    }
+                    value={data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0}
+                    disabled
+                    readOnly
+                    aria-invalid={errors["depositPercent"] ? true : undefined}
+                    aria-describedby={errors["depositPercent"] ? "plan-deposit-error" : undefined}
                   />
-                  <FieldError id={`plan-season-${i}-price-error`} message={seasonPriceError} />
-                </label>
-                <Button
-                  variant="ghost"
-                  className={premiumOutline}
-                  aria-label={o("remove")}
-                  onClick={() => {
-                    setConfirmHighRate(false);
-                    setSeasons(seasons.filter((_, j) => j !== i));
+                  <Percent
+                    size={16}
+                    aria-hidden
+                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  />
+                </span>
+              </label>
+              <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary">
+                <div
+                  className="h-full rounded-full bg-copper transition-[width] duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        data.categories.find((c) => c.id === p.categoryId)?.depositPercent ?? 0,
+                      ),
+                    )}%`,
                   }}
-                >
-                  {o("remove")}
-                </Button>
-                {seasonDatesError && (
-                  <div className="sm:col-span-2 xl:col-span-4">
-                    <FieldError id={`plan-season-${i}-dates-error`} message={seasonDatesError} />
-                  </div>
-                )}
+                />
               </div>
-            );
-          })}
+              <span className="mt-2.5 flex items-start gap-1.5 text-xs font-semibold leading-5 text-muted-foreground">
+                <Info size={14} className="mt-0.5 shrink-0 text-copper" />
+                {dc("depositSetInRoomDeposit")}
+              </span>
+              <FieldError id="plan-deposit-error" message={errors["depositPercent"]} />
+            </div>
+          )}
+          <div className="mt-4 grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-2">
+            <label className={premiumToggle}>
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={p.active}
+                onChange={(e) => setP({ ...p, active: e.target.checked })}
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={`size-2 shrink-0 rounded-full ${p.active ? "bg-emerald-500" : "bg-muted-foreground"}`}
+                  />
+                  {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
+                </span>
+              </span>
+            </label>
+            <label className={premiumToggle}>
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={p.isTest ?? false}
+                onChange={(e) => setP({ ...p, isTest: e.target.checked })}
+              />
+              <span className="min-w-0">
+                {dc("testDataToggle")}
+                <span className="mt-0.5 block text-xs font-medium leading-5 text-muted-foreground">
+                  {dc("testDataHint")}
+                </span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <fieldset className={premiumSection}>
+          <legend className="px-2 text-[15px] font-extrabold text-foreground">
+            <span className="inline-flex items-center gap-2">
+              <CalendarRange size={17} className="text-copper" />
+              {o("seasons")}
+              {seasons.length > 0 && (
+                <bdi className="text-xs font-extrabold tabular-nums text-muted-foreground">
+                  {formatNumber(lang, seasons.length)}
+                </bdi>
+              )}
+            </span>
+          </legend>
+          <p className="text-[13px] leading-6 text-muted-foreground">{o("seasonsHint")}</p>
+          <div className="mt-4 space-y-3">
+            {seasons.map((x, i) => {
+              const seasonPriceError = seasonPriceTouched.has(i)
+                ? priceErrorMessage(seasonPriceResults[i]!, true)
+                : undefined;
+              const seasonDatesError = seasonDatesTouched.has(i)
+                ? seasonDateErrors[i] === "overlap"
+                  ? dc("seasonalDatesOverlap")
+                  : seasonDateErrors[i] === "invalid"
+                    ? dc("seasonalDatesInvalid")
+                    : undefined
+                : undefined;
+              return (
+                <div
+                  key={i}
+                  className="rounded-xl border border-border/80 bg-secondary/30 p-3.5 sm:p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2.5 text-sm font-extrabold text-foreground">
+                      <span
+                        aria-hidden
+                        className="grid size-7 place-items-center rounded-full border border-copper/40 bg-copper/10 text-xs font-extrabold tabular-nums text-copper"
+                      >
+                        {formatNumber(lang, i + 1)}
+                      </span>
+                      {o("seasons")}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      className={premiumOutline + " min-h-10 px-3.5 py-1.5 text-[13px]"}
+                      aria-label={o("remove")}
+                      onClick={() => {
+                        setConfirmHighRate(false);
+                        setSeasons(seasons.filter((_, j) => j !== i));
+                      }}
+                    >
+                      <Trash2 size={15} />
+                      {o("remove")}
+                    </Button>
+                  </div>
+                  <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+                    <label className="block">
+                      <span className={premiumFieldLabel}>{o("from")}</span>
+                      <input
+                        type="date"
+                        dir="ltr"
+                        className={premiumInput + " mt-2 text-left tabular-nums"}
+                        value={x.start}
+                        onChange={(e) =>
+                          setSeasons(
+                            seasons.map((y, j) => (j === i ? { ...y, start: e.target.value } : y)),
+                          )
+                        }
+                        onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
+                        aria-invalid={seasonDatesError ? true : undefined}
+                        aria-describedby={
+                          seasonDatesError ? `plan-season-${i}-dates-error` : undefined
+                        }
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={premiumFieldLabel}>{o("until")}</span>
+                      <input
+                        type="date"
+                        dir="ltr"
+                        className={premiumInput + " mt-2 text-left tabular-nums"}
+                        value={x.end}
+                        min={x.start}
+                        onChange={(e) =>
+                          setSeasons(
+                            seasons.map((y, j) => (j === i ? { ...y, end: e.target.value } : y)),
+                          )
+                        }
+                        onBlur={() => setSeasonDatesTouched(new Set(seasonDatesTouched).add(i))}
+                        aria-invalid={seasonDatesError ? true : undefined}
+                        aria-describedby={
+                          seasonDatesError ? `plan-season-${i}-dates-error` : undefined
+                        }
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={premiumFieldLabel}>{o("pricePerNight")}</span>
+                      <span className="relative mt-2 block">
+                        <input
+                          type="number"
+                          min={0.01}
+                          max={100000}
+                          step="0.01"
+                          inputMode="decimal"
+                          dir="ltr"
+                          className={premiumInput + " pe-14 text-left font-extrabold tabular-nums"}
+                          value={x.usd}
+                          onChange={(e) => {
+                            setConfirmHighRate(false);
+                            setSeasons(
+                              seasons.map((y, j) => (j === i ? { ...y, usd: e.target.value } : y)),
+                            );
+                          }}
+                          onBlur={() => setSeasonPriceTouched(new Set(seasonPriceTouched).add(i))}
+                          aria-invalid={seasonPriceError ? true : undefined}
+                          aria-describedby={
+                            seasonPriceError ? `plan-season-${i}-price-error` : undefined
+                          }
+                        />
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                        >
+                          USD
+                        </span>
+                      </span>
+                      <FieldError id={`plan-season-${i}-price-error`} message={seasonPriceError} />
+                    </label>
+                  </div>
+                  {seasonDatesError && (
+                    <div className="mt-2">
+                      <FieldError id={`plan-season-${i}-dates-error`} message={seasonDatesError} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
           <FieldError id="plan-seasons-error" message={errors["seasonalRates"]} />
           <Button
             variant="ghost"
-            className={premiumOutline + " mt-3"}
+            className={
+              premiumOutline +
+              " mt-4 w-full justify-center border-dashed hover:border-copper hover:bg-copper/5"
+            }
             disabled={seasons.length >= 50}
             onClick={() => {
               setConfirmHighRate(false);
               setSeasons([...seasons, { start: "", end: "", usd: "" }]);
             }}
           >
+            <Plus size={16} />
             {o("addSeason")}
           </Button>
         </fieldset>
         {confirmHighRate && isUnusuallyHigh && (
-          <p role="alert" className="rounded-lg bg-copper/15 px-3 py-2 text-sm text-foreground">
-            {dc("rateTooHighConfirm")
-              .replace("{price}", price(Math.round(highestCandidateMinor)))
-              .replace("{average}", price(Math.round(averageRateMinor)))}
+          <p
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-copper/50 bg-copper/10 px-4 py-3.5 text-sm font-semibold leading-6 text-foreground"
+          >
+            <Info size={17} className="mt-0.5 shrink-0 text-copper" />
+            <span>
+              {dc("rateTooHighConfirm")
+                .replace("{price}", price(Math.round(highestCandidateMinor)))
+                .replace("{average}", price(Math.round(averageRateMinor)))}
+            </span>
           </p>
         )}
-        <Button
-          variant="ghost"
-          className={premiumPrimary}
-          disabled={saving || !dirty}
-          onClick={() => void submit()}
-        >
-          {ui("Save")}
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <span className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground">
+            {dirty && <span aria-hidden className="size-2 rounded-full bg-copper" />}
+            <bdi className="tabular-nums text-foreground">
+              {Number.isFinite(base) && base > 0 ? price(Math.round(base * 100)) : "—"}
+            </bdi>
+            / {bc("bk.results.perNight")}
+          </span>
+          <Button
+            variant="ghost"
+            className={premiumPrimary + " min-w-36"}
+            disabled={saving || !dirty}
+            onClick={() => void submit()}
+          >
+            <Check size={16} />
+            {ui("Save")}
+          </Button>
+        </div>
       </div>
     </Modal>
   );

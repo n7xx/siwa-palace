@@ -74,14 +74,14 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain('dc("closureSelectedCount")');
     expect(calendar).toContain("modeChecked.size");
     expect(calendar).not.toContain("grid max-h-56 gap-2 overflow-y-auto");
+    expect(calendar).toContain("min-h-12 cursor-pointer items-center gap-3 rounded-2xl");
     expect(calendar).toContain("max-h-80 overflow-y-auto overscroll-contain");
-    expect(calendar).toContain("min-h-11 cursor-pointer items-center gap-2.5 rounded-xl");
   });
 
   it("calendar days are clean with plain available/total text and visible status colors", () => {
     expect(calendar).toContain('dc("calendarCountHint")');
     expect(calendar).not.toContain("rounded-full border border-current/30");
-    expect(calendar).toContain("fontSize: 14");
+    expect(calendar).toContain("fontSize: 15");
     expect(calendar).toContain("fontSize: 11");
     expect(calendar).toContain("#bbf7d0");
     expect(calendar).toContain('outline: selected || inRange ? "3px solid #d97706" : "none"');

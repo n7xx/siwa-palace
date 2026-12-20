@@ -31,13 +31,11 @@ describe("archive visibility and premium polish", () => {
     expect(dashboardUi).not.toContain("shadow-[0_22px_60px");
   });
 
-  it("gives overview charts gradient bars, readable axes and premium surfaces", () => {
-    expect(overview).toContain('id="forecastBooked"');
-    expect(overview).toContain('id="forecastFree"');
-    expect(overview).toContain('id="createdBookings"');
-    expect(overview).toContain("interval={0}");
-    expect(overview).toContain("maxBarSize={34}");
-    expect(overview).toContain("rounded-[1.25rem] border border-border/70");
+  it("gives overview charts flat bars, readable axes and premium surfaces", () => {
+    expect(overview).toContain('fill="var(--primary)"');
+    expect(overview).toContain('fill="var(--muted)"');
+    expect(overview).toContain('boxShadow: "none"');
+    expect(overview).not.toContain("bg-gradient");
   });
 
   it("reserves scroll space so the settings sticky bar cannot cover fields", () => {

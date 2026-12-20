@@ -24,11 +24,11 @@ describe("simplified booking card", () => {
     expect(card).not.toContain("price(balanceMinor)");
   });
 
-  it("presents details, nights and guests as elegant icon chips", () => {
+  it("presents details as a quiet disclosure and nights/guests as flat icon chips", () => {
     const summary = card.slice(card.indexOf("<summary"), card.indexOf("</summary>"));
     expect(summary).toContain('data-booking-chip="details"');
-    expect(summary).toContain("rounded-full border");
-    expect(summary).toContain("bg-secondary/70");
+    expect(summary).toContain("text-muted-foreground");
+    expect(summary).not.toContain("bg-secondary/70");
     expect(summary).toContain("<ListChecks");
     expect(summary).toContain("<ChevronDown");
     expect(summary).not.toContain("underline");
