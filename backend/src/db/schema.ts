@@ -462,16 +462,18 @@ export const payments = pgTable("payments", {
 // per-user read cursors so staff unread counts stay individual.
 export const supportConversations = pgTable("support_conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
-  customerUserId: text("customer_user_id")
-    .unique()
-    .references(() => user.id, { onDelete: "cascade" }),
-  guestTokenHash: text("guest_token_hash").unique(),
+  customerUserId: text("customer_user_id").references(() => user.id, {
+    onDelete: "cascade",
+  }),
+  guestTokenHash: text("guest_token_hash"),
   guestName: text("guest_name"),
   guestEmail: text("guest_email"),
   guestLastReadSeq: bigint("guest_last_read_seq", { mode: "number" }).notNull().default(0),
   status: text("status").notNull().default("open"),
   lastMessageAt: tsOpt("last_message_at"),
   lastMessageSeq: bigint("last_message_seq", { mode: "number" }).notNull().default(0),
+  deletedAt: tsOpt("deleted_at"),
+  deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });

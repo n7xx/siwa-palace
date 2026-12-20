@@ -142,10 +142,11 @@ before(async () => {
     "0035_offline_pending_hold.sql",
     "0036_guest_support_chat.sql",
     "0037_email_change_requests.sql",
+    "0038_support_conversation_soft_delete.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 37);
+  assert.equal(second.alreadyApplied.length, 38);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -224,6 +225,7 @@ interface TestJson {
   conversations: Array<Record<string, unknown>>;
   message: { id: string; seq: number; body: string; senderRole: string };
   conversationId: string;
+  deleted: boolean;
   unreadCount: number;
   hasMore: boolean;
   ok: boolean;
@@ -385,7 +387,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 37);
+  assert.equal(r.json.migrationsApplied, 38);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1596,6 +1598,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     ["DELETE", "/api/admin/contact-messages/nonexistent", undefined],
     ["POST", "/api/admin/support-chat/conversations/nonexistent/messages", { body: "hi" }],
     ["POST", "/api/admin/support-chat/conversations/nonexistent/read", {}],
+    ["DELETE", "/api/admin/support-chat/conversations/nonexistent", undefined],
     ["POST", "/api/admin/translate", { text: "hi", source: "en", targets: ["ar"] }],
     ["PATCH", `/api/admin/users/${viewerId}/profile`, { phone: "+201333333333" }],
   ] as const) {
@@ -2227,6 +2230,97 @@ test("support chat: verified customer, staff inbox, unread, permissions, rate li
     origin: null,
   });
   assert.equal(r.status, 404);
+
+  // Soft delete: customers cannot delete, staff can, and the retained row
+  // disappears from customer/inbox reads while audit keeps only metadata.
+  r = await req("DELETE", `/api/admin/support-chat/conversations/${conversationId}`, {
+    cookie: customerCookie,
+  });
+  assert.equal(r.status, 403);
+  r = await req("DELETE", `/api/admin/support-chat/conversations/${conversationId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.deleted, true);
+  r = await req("DELETE", `/api/admin/support-chat/conversations/${conversationId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 404);
+  r = await req("GET", "/api/me/support-chat", { cookie: customerCookie, origin: null });
+  assert.equal(r.json.conversation, null);
+  assert.equal(r.json.messages.length, 0);
+  r = await req("GET", "/api/admin/support-chat/conversations", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(
+    r.json.conversations.some((c) => c.id === conversationId),
+    false,
+  );
+  const deletedRow = await built.pool.query(
+    `SELECT deleted_at, deleted_by, guest_token_hash, guest_name, guest_email
+       FROM support_conversations WHERE id = $1`,
+    [conversationId],
+  );
+  assert.ok(deletedRow.rows[0].deleted_at);
+  assert.ok(deletedRow.rows[0].deleted_by);
+  assert.equal(deletedRow.rows[0].guest_token_hash, null);
+  const deleteAudit = await built.pool.query(
+    `SELECT detail AS metadata FROM audit_events
+      WHERE action = 'support_chat.conversation_deleted' AND subject_id = $1`,
+    [conversationId],
+  );
+  assert.equal(deleteAudit.rows.length, 1);
+  assert.equal(deleteAudit.rows[0].metadata.softDelete, true);
+  assert.equal(JSON.stringify(deleteAudit.rows[0].metadata).includes("late check-in"), false);
+  // The same account can start a fresh active conversation after deletion.
+  r = await req("POST", "/api/me/support-chat/messages", {
+    cookie: customerCookie,
+    body: { body: "Starting again", clientRequestId: randomUUID() },
+  });
+  assert.equal(r.status, 201);
+  assert.notEqual(r.json.conversationId, conversationId);
+
+  // Guest deletion scrubs the bearer token and optional contact details;
+  // the old token can no longer read the retained soft-deleted thread.
+  const { createHash, randomBytes } = await import("node:crypto");
+  const guestToken = randomBytes(32).toString("base64url");
+  const guestConversation = await built.pool.query<{ id: string }>(
+    `INSERT INTO support_conversations
+       (guest_token_hash, guest_name, guest_email, status, last_message_seq)
+     VALUES ($1, 'Guest Delete', 'guest-delete@example.com', 'open', 0)
+     RETURNING id`,
+    [createHash("sha256").update(guestToken).digest("hex")],
+  );
+  const guestConversationId = guestConversation.rows[0]?.id as string;
+  r = await req("GET", "/api/support-chat/guest", {
+    origin: null,
+    headers: { "x-support-guest-token": guestToken },
+  });
+  assert.equal(r.status, 200);
+  r = await req("DELETE", `/api/admin/support-chat/conversations/${guestConversationId}`, {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 200);
+  r = await req("GET", "/api/support-chat/guest", {
+    origin: null,
+    headers: { "x-support-guest-token": guestToken },
+  });
+  assert.equal(r.status, 404);
+  const guestDeletedRow = await built.pool.query(
+    `SELECT guest_token_hash, guest_name, guest_email, deleted_at
+       FROM support_conversations WHERE id = $1`,
+    [guestConversationId],
+  );
+  assert.deepEqual(
+    [
+      guestDeletedRow.rows[0].guest_token_hash,
+      guestDeletedRow.rows[0].guest_name,
+      guestDeletedRow.rows[0].guest_email,
+    ],
+    [null, null, null],
+  );
+  assert.ok(guestDeletedRow.rows[0].deleted_at);
 
   // Rate limit: 30 customer sends per 5 minutes, then 429.
   await signup("chat-flood@siwa.test");
