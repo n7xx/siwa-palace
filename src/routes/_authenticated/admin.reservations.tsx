@@ -67,6 +67,10 @@ import {
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
+import {
+  ReservationCalendarGrid,
+  type CalendarBookingPick,
+} from "@/components/admin/ReservationCalendarGrid";
 import { Badge, Segmented, statusTone } from "@/components/admin/DashboardUI";
 import {
   BedDouble,
@@ -234,6 +238,7 @@ function ReservationsPage() {
   const [paymentChoice, setPaymentChoice] = useState<string | null>(null);
   const [detailPaymentMode, setDetailPaymentMode] = useState<"full" | "tab" | "manual">("full");
   const [creating, setCreating] = useState(false);
+  const [calendarPick, setCalendarPick] = useState<CalendarBookingPick | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const statusBusyRef = useRef(false);
   const [pendingListStatus, setPendingListStatus] = useState<{
@@ -555,6 +560,20 @@ function ReservationsPage() {
           </Button>
         </div>
       </header>
+
+      <ReservationCalendarGrid
+        data={data}
+        lang={lang}
+        canWrite={canWrite}
+        onBook={(pick) => {
+          setCalendarPick(pick);
+          setCreating(true);
+        }}
+        onOpenReservation={(id) => {
+          setDetailPaymentMode("full");
+          setDetail(id);
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -1082,9 +1101,14 @@ function ReservationsPage() {
       )}
       {creating && (
         <ManualBookingModal
-          onClose={() => setCreating(false)}
+          initial={calendarPick ?? undefined}
+          onClose={() => {
+            setCreating(false);
+            setCalendarPick(null);
+          }}
           onCreated={(id) => {
             setCreating(false);
+            setCalendarPick(null);
             setDetailPaymentMode("full");
             setDetail(id);
             show(o("created"));
