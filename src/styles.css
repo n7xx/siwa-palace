@@ -388,30 +388,41 @@ html
 }
 
 /* Editorial hospitality layouts: photo-led, quiet borders, readable details. */
+/* Fixed geometry: the four circles and connectors sit on one line at
+   every stage, whatever the label length or active weight. The linked
+   step and the plain steps share this exact box. */
 .journey-step {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
+  width: 100%;
   min-width: 0;
+  padding-inline: 4px;
+  border-radius: 12px;
 }
 .journey-number {
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
+  aspect-ratio: 1;
   border-radius: 50%;
-  flex-shrink: 0;
+  flex: none;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
 }
 .journey-label {
+  width: 100%;
+  min-height: 2.8em;
   font-size: 13px;
   line-height: 1.4;
   text-align: center;
+  overflow-wrap: break-word;
 }
 .journey-connector {
   position: absolute;
@@ -462,7 +473,10 @@ html
   .journey-label {
     text-align: center;
     font-size: 11px;
-    min-height: 30px;
+    /* Reserve three lines: the longest translated labels wrap to three
+       in a quarter-width column, and the active bold weight must not
+       change the indicator height between stages. */
+    min-height: 4.2em;
   }
   .journey-number {
     width: 32px;
@@ -608,8 +622,8 @@ html
 }
 .photo-disclosure-strip {
   border-bottom: 1px solid var(--border);
-  background: var(--secondary);
-  color: var(--secondary-foreground);
+  background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background));
+  color: var(--brand-earth);
   padding: 0.75rem 1.25rem;
   text-align: center;
   font-size: 0.75rem;
@@ -886,12 +900,7 @@ h3 {
   }
 }
 
-/* Illustrative-photo strip: warm earthy site colors, not the blue secondary. */
-.illustrative-strip {
-  background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background));
-  color: var(--brand-earth);
-}
-.dark .illustrative-strip {
+.dark .photo-disclosure-strip {
   background: color-mix(in oklab, var(--brand-terracotta) 24%, var(--card));
   color: var(--foreground);
 }
@@ -1306,4 +1315,33 @@ html[dir="rtl"] * {
     color-mix(in oklab, var(--ink) 28%, transparent) 58%,
     color-mix(in oklab, var(--ink) 8%, transparent)
   );
+}
+
+/* Premium room cards: calm editorial hierarchy, text-led facts. */
+.public-page-shell .room-card {
+  border: 1px solid var(--premium-border);
+  box-shadow: 0 30px 70px -58px color-mix(in oklab, var(--ink) 62%, transparent);
+}
+.public-page-shell .room-card:hover {
+  transform: translateY(-3px);
+}
+.public-page-shell .room-card h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.public-page-shell .room-card .room-price-row {
+  align-items: baseline;
+  border-top: 0;
+  padding-top: 0;
+}
+.public-page-shell .room-card .room-price-value {
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+}
+@media (max-width: 767px) {
+  .public-page-shell .room-card > div {
+    padding: 1.5rem;
+  }
+  .public-page-shell .room-card img {
+    aspect-ratio: 4/3;
+  }
 }

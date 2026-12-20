@@ -341,13 +341,13 @@ const GUEST_COPY: Record<
     eyebrow: "Payment received",
     title: "Thank you, payment received",
     intro:
-      "We received your payment for this Siwa Palace reservation. The amount paid and any balance due are shown clearly below.",
+      "We received your payment for this Siwa Palace reservation. The amount paid and any remaining amount are shown clearly below.",
     arabic: "استلمنا دفعتك الخاصة بحجز قصر سيوة. يظهر المبلغ المدفوع وأي مبلغ متبق بوضوح أدناه.",
     arabicTitle: "شكرًا لك، تم استلام الدفع",
     status: "Payment received",
     next: [
       "Keep this email as your payment receipt.",
-      "Any balance due is shown in the summary.",
+      "Any remaining amount at the hotel is shown in the summary.",
       "Contact us if the amount does not match your records.",
     ],
   },
@@ -462,15 +462,6 @@ export function renderOutboxEmail(
   }
   add("Status", copy?.status || status);
   add("Payment deadline", textField(payload, "payment_due_at"));
-  add(
-    "Due now",
-    formatMoney(
-      numberField(payload, "due_now_minor") ??
-        numberField(payload, "deposit_minor") ??
-        numberField(price, "depositMinor"),
-      currency,
-    ),
-  );
   const nightlyMinor =
     numberField(payload, "nightly_rate_minor") ??
     (Array.isArray(price["nightly"]) && price["nightly"].length
@@ -492,18 +483,64 @@ export function renderOutboxEmail(
     money("fees_minor") || formatMoney(numberField(price, "feesMinor"), currency),
   );
   add("Total", total || formatMoney(numberField(price, "totalMinor"), currency));
-  add(
-    "Deposit",
-    money("deposit_minor") || formatMoney(numberField(price, "depositMinor"), currency),
-  );
-  add("Amount paid", formatMoney(numberField(payload, "paid_minor"), currency));
-  add(
-    "Balance due",
-    formatMoney(
-      numberField(payload, "balance_minor") ?? numberField(price, "balanceMinor"),
-      currency,
-    ),
-  );
+  // One amount breakdown, mirroring reservationPaymentState on the
+  // confirmation page: paid + due now + remaining at the hotel = total.
+  // The deposit is the due-now target, never a second row repeating it,
+  // and the hotel remainder excludes the deposit still due now (so a
+  // USD 34.20 booking with a USD 8.55 deposit and nothing paid reads
+  // paid 0.00, deposit due now 8.55, remaining at the hotel 25.65).
+  const totalMinor = numberField(payload, "total_minor") ?? numberField(price, "totalMinor");
+  const depositMinor = numberField(payload, "deposit_minor") ?? numberField(price, "depositMinor");
+  const inactive = kind === "cancelled" || kind === "rejected";
+  const paidMinor =
+    numberField(payload, "paid_minor") ?? (inactive || totalMinor === null ? null : 0);
+  const paymentPolicy =
+    typeof snapshot["payment"] === "string"
+      ? snapshot["payment"]
+      : snapshot["paymentChoice"] === "deposit"
+        ? "deposit"
+        : snapshot["paymentChoice"] === "full"
+          ? "full_prepay"
+          : depositMinor !== null &&
+              totalMinor !== null &&
+              depositMinor > 0 &&
+              depositMinor < totalMinor
+            ? "deposit"
+            : depositMinor !== null &&
+                totalMinor !== null &&
+                totalMinor > 0 &&
+                depositMinor >= totalMinor
+              ? "full_prepay"
+              : "pay_at_property";
+  const targetMinor =
+    paymentPolicy === "full_prepay" ? totalMinor : paymentPolicy === "deposit" ? depositMinor : 0;
+  const outstandingMinor =
+    totalMinor === null ? null : Math.max(0, totalMinor - Math.max(0, paidMinor ?? 0));
+  const rawDueNowMinor =
+    numberField(payload, "due_now_minor") ??
+    (targetMinor === null ? null : Math.max(0, targetMinor - Math.max(0, paidMinor ?? 0)));
+  const dueNowMinor = inactive
+    ? 0
+    : rawDueNowMinor === null
+      ? null
+      : outstandingMinor === null
+        ? Math.max(0, rawDueNowMinor)
+        : Math.min(Math.max(0, rawDueNowMinor), outstandingMinor);
+  const remainingAtHotelMinor = inactive
+    ? 0
+    : outstandingMinor !== null && dueNowMinor !== null
+      ? Math.max(0, outstandingMinor - dueNowMinor)
+      : (numberField(payload, "balance_minor") ?? numberField(price, "balanceMinor"));
+  add("Amount paid", formatMoney(paidMinor, currency));
+  if (dueNowMinor !== null && dueNowMinor > 0) {
+    add(
+      paymentPolicy === "deposit" ? "Deposit due now" : "Due now",
+      formatMoney(dueNowMinor, currency),
+    );
+  }
+  if (remainingAtHotelMinor !== null && remainingAtHotelMinor > 0) {
+    add("Remaining at the hotel", formatMoney(remainingAtHotelMinor, currency));
+  }
   add("Payment method", textField(payload, "payment_method"));
   add("Payment status", textField(payload, "payment_status"));
   add(

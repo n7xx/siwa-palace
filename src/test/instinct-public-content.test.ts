@@ -3,8 +3,6 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadAllTupleCopy } from "@/lib/tuple-copy";
 import { copyFor } from "@/lib/site-copy";
-import { DEST_LIST } from "@/lib/editorial-media";
-import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 
 function source(path: string) {
   return readFileSync(join(process.cwd(), path), "utf8");
@@ -41,7 +39,7 @@ describe("Instinct batch 3 public content", () => {
     expect(card).not.toContain('l("roomNote")');
     expect(card).not.toContain('l("areaUnknown")');
     expect(source("src/components/RoomCard.tsx")).not.toContain('c("search.note")');
-    expect(copyFor("en", "room.photoNote")).toBe("Illustrative photo, not Siwa Palace.");
+    expect(copyFor("en", "room.photoNote")).toBe("Room photographs are shown on each room page.");
     expect(copyFor("en", "gal.awaiting")).not.toMatch(/awaiting|upload/i);
     expect(copyFor("ar", "gal.awaiting")).not.toContain("بانتظار");
   });
@@ -56,7 +54,7 @@ describe("Instinct batch 3 public content", () => {
     expect(source("src/routes/book.index.tsx")).toContain('bc("common.money.devNote")');
   });
 
-  it("#33/#57 footer names 4 Creative visibly and compacts image credits to a sources page", () => {
+  it("#33/#57 footer names 4 Creative visibly and links the owner-media sources page", () => {
     const chrome = source("src/components/SiteChrome.tsx");
     expect(chrome).toContain(">4 Creative</span>");
     expect(chrome).toContain('href="https://www.facebook.com/4crevtive"');
@@ -64,10 +62,9 @@ describe("Instinct batch 3 public content", () => {
     expect(chrome).not.toContain("EDITORIAL_CREDITS");
     expect(chrome).not.toContain("ROOM_REFERENCE_CREDITS");
     const page = source("src/routes/image-sources.tsx");
-    expect(page).toContain("DEST_LIST");
-    expect(page).toContain("ROOM_REFERENCES");
-    expect(DEST_LIST.every((image) => image.credit.length > 0)).toBe(true);
-    expect(ROOM_REFERENCES.every((photo) => photo.credit && photo.source)).toBe(true);
+    expect(page).not.toContain("DEST_LIST");
+    expect(page).not.toContain("ROOM_REFERENCES");
+    expect(page).toContain("owner-curated media");
     expect(copyFor("en", "footer.imageSources")).toBe("Image sources");
     expect(copyFor("ar", "footer.imageSources")).toBe("مصادر الصور");
   });
@@ -90,12 +87,12 @@ describe("Instinct batch 3 public content", () => {
     expect(chrome).not.toContain("border-footer-accent bg-transparent px-6");
   });
 
-  it("#63 gallery notice uses the illustrative strip pairing", () => {
+  it("#63 gallery notice uses the photo strip pairing", () => {
     const gallery = source("src/routes/gallery.tsx");
     expect(gallery).toContain("photo-disclosure-strip");
-    expect(gallery).toContain("illustrative-strip px-5 py-3 text-center text-xs");
+    expect(gallery).toContain("photo-disclosure-strip px-5 py-3 text-center text-xs");
     expect(gallery).not.toContain("bg-secondary px-5 py-3");
-    expect(source("src/styles.css")).toContain(".illustrative-strip {");
+    expect(source("src/styles.css")).toContain(".photo-disclosure-strip {");
     expect(gallery).not.toContain('c("room.photoNote")');
   });
 });

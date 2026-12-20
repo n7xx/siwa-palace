@@ -84,7 +84,8 @@ test("email design: guest confirmation is bilingual with stay details and CTA", 
     "Subtotal",
     "Taxes",
     "Service fees",
-    "Deposit",
+    "Total",
+    "Amount paid",
     "Payment status",
     "Cancellation policy",
     "Hotel contact",
@@ -151,7 +152,7 @@ test("email design v2: logo hero arabic title next steps and payment receipt", (
   assert.ok(payment);
   assert.match(payment.html, /Payment received/);
   assert.match(payment.html, /Amount paid/);
-  assert.match(payment.html, /Balance due/);
+  assert.doesNotMatch(payment.html, /Balance due|Deposit due now|Remaining at the hotel/);
   assert.match(payment.html, /تم استلام الدفع/);
 });
 
@@ -194,4 +195,62 @@ test("email design: confirmation carries a signed direct manage link, staff mail
   });
   assert.ok(staff);
   assert.doesNotMatch(staff.html, /\/manage\?ref=/);
+});
+
+test("email amounts: deposit booking shows paid 0, deposit due now and hotel remainder once", () => {
+  const rendered = renderOutboxEmail("request_received", {
+    reference: "SP-AMOUNTS",
+    guest_name: "Synthetic Guest",
+    guest_email: "guest@example.invalid",
+    check_in: "2027-01-10",
+    check_out: "2027-01-11",
+    nights: 1,
+    rooms: 1,
+    adults: 1,
+    children: 0,
+    status: "awaiting_payment",
+    total_minor: 3420,
+    price: { totalMinor: 3420, depositMinor: 855, balanceMinor: 2565 },
+    rate_plan_snapshot: { payment: "deposit", cancellation: "flexible" },
+  });
+  assert.ok(rendered);
+  for (const line of [
+    "Total: US$34.20",
+    "Amount paid: US$0.00",
+    "Deposit due now: US$8.55",
+    "Remaining at the hotel: US$25.65",
+  ])
+    assert.ok(rendered.text.includes(line), line);
+  assert.equal(rendered.text.match(/\$8\.55/g)?.length, 1);
+  assert.doesNotMatch(rendered.text, /Balance due|^Deposit:/m);
+  assert.match(rendered.html, /العربون المستحق الآن/);
+  assert.match(rendered.html, /المتبقي في الفندق/);
+});
+
+test("email amounts: paid deposit is not requested again and full payment leaves no remainder", () => {
+  const depositPaid = renderOutboxEmail("payment_received", {
+    reference: "SP-AMOUNTS-2",
+    status: "confirmed",
+    total_minor: 3420,
+    paid_minor: 855,
+    balance_minor: 2565,
+    price: { totalMinor: 3420, depositMinor: 855, balanceMinor: 2565 },
+    rate_plan_snapshot: { payment: "deposit" },
+  });
+  assert.ok(depositPaid);
+  assert.ok(depositPaid.text.includes("Amount paid: US$8.55"));
+  assert.ok(depositPaid.text.includes("Remaining at the hotel: US$25.65"));
+  assert.doesNotMatch(depositPaid.text, /Deposit due now/);
+
+  const full = renderOutboxEmail("request_received", {
+    reference: "SP-AMOUNTS-3",
+    status: "awaiting_payment",
+    total_minor: 3420,
+    price: { totalMinor: 3420, depositMinor: 3420, balanceMinor: 0 },
+    rate_plan_snapshot: { payment: "full_prepay" },
+  });
+  assert.ok(full);
+  assert.ok(full.text.includes("Amount paid: US$0.00"));
+  assert.ok(full.text.includes("Due now: US$34.20"));
+  assert.doesNotMatch(full.text, /Remaining at the hotel|Deposit due now/);
 });

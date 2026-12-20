@@ -185,7 +185,7 @@ const TERMS_EN: LegalCopy = {
     {
       heading: "Photographs and content",
       body: [
-        "Some photographs on this website are labeled illustrative views of Siwa Oasis and do not depict the lodge rooms. Owner photographs are shown when available. Website content belongs to Siwa Palace or its licensors and may not be reused commercially without permission.",
+        "Photographs and videos on this website are owner-curated media of Siwa Palace, its rooms and Siwa Oasis. Website content belongs to Siwa Palace or its licensors and may not be reused commercially without permission.",
       ],
     },
     {
@@ -240,7 +240,7 @@ const TERMS_AR: LegalCopy = {
     {
       heading: "الصور والمحتوى",
       body: [
-        "بعض الصور في هذا الموقع موسومة كمناظر توضيحية لواحة سيوة ولا تصور غرف الفندق. وتعرض صور المالك عند توفرها. محتوى الموقع ملك لـ Siwa Palace أو مرخصيه ولا يجوز إعادة استخدامه تجاريا دون إذن.",
+        "الصور والفيديوهات على هذا الموقع وسائط مختارة من المالك لسيوة بالاس وغرفه وواحة سيوة. محتوى الموقع ملك لـ Siwa Palace أو مرخصيه ولا يجوز إعادة استخدامه تجاريا دون إذن.",
       ],
     },
     {

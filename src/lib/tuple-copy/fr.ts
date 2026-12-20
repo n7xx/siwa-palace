@@ -165,9 +165,8 @@ export const siteData = {
   "footer.guest": "Votre séjour",
   "footer.backTop": "Retour en haut",
   "footer.preferences": "Vos préférences",
-  "room.photoNote":
-    "Les photos des chambres sont en attente de téléversement par le propriétaire. Des images provisoires sont affichées en attendant et ne montrent pas les chambres.",
-  "room.photoBadge": "Photo illustrative",
+  "room.photoNote": "Les photographies des chambres figurent sur la page de chaque chambre.",
+  "room.photoBadge": "Photo bientôt disponible",
   "room.refAlt1":
     "Photo illustrative temporaire : un lit double avec éclairage de chevet chaud, ce n'est pas Siwa Palace",
   "room.refAlt2":
@@ -209,8 +208,7 @@ export const siteData = {
   "room.size": "Surface",
   "room.floor": "Étage",
   "room.view": "Vue",
-  "gal.awaiting":
-    "Photos de l’établissement en attente. La collection illustre l’oasis, pas l’hôtel.",
+  "gal.awaiting": "Photographies du Siwa Palace et de l'oasis de Siwa.",
   "contact.formTitle": "Commençons une conversation",
   "contact.formNote":
     "Envoyez votre message à l’équipe de l’hôtel. Il est enregistré pour l’équipe et toute réponse ira à l’adresse e-mail indiquée.",
@@ -362,10 +360,9 @@ export const siteData = {
   "req.nights": "nuits",
   "gal.title": "Galerie",
   "gal.lead": "Images de Siwa Palace et de l'oasis.",
-  "gal.leadIllustrative":
-    "Vues illustratives de l'oasis de Siwa. Les photos de Siwa Palace fournies par le propriétaire sont affichées lorsqu'elles sont disponibles.",
+  "gal.leadIllustrative": "Photographies du Siwa Palace et de l'oasis qui l'entoure.",
   "gal.metaDescription":
-    "Vues illustratives des paysages de l'oasis de Siwa pour Siwa Palace : palmeraies, lacs salés, sources, dunes et architecture en kershef. Les photos de l'hôtel fournies par le propriétaire sont affichées lorsqu'elles sont disponibles.",
+    "Photographies du Siwa Palace et de l'oasis de Siwa : l'hôtel, la piscine, les chambres, les palmeraies, les lacs salés, les sources et les dunes.",
   "gal.all": "Tout",
   "gal.uncategorized": "Sans catégorie",
   "gal.property": "L'écolodge",
@@ -376,7 +373,7 @@ export const siteData = {
   "gal.autoplay": "Lecture automatique",
   "gal.pause": "Pause",
   "gal.open": "Ouvrir l'image",
-  "gal.illustrative": "Oasis de Siwa · image illustrative, pas l'établissement",
+  "gal.illustrative": "Siwa Palace",
   "img.hero": "Palmeraies sous la vieille ville de Shali au couchant",
   "img.salt": "Lac salé et palmiers derrière des ruines de terre",
   "img.kershef": "Mur en kershef et linteau en palmier",
@@ -419,13 +416,13 @@ export const siteData = {
   "faq.q4": "Où voir les chambres, prix et conditions actuels ?",
   "faq.a4":
     "Les pages de réservation montrent les chambres, prix et conditions actuellement publiés par l’hôtel. Si aucune chambre n’est ouverte ou ne correspond à vos dates, contactez l’hôtel. Un équipement ou une condition non affichés ne sont pas promis ici : demandez avant de réserver si c’est important.",
-  "faq.q5": "Les photos de l'oasis montrent-elles l'écolodge ?",
+  "faq.q5": "Les photographies de ce site montrent-elles l'hôtel ?",
   "faq.a5":
-    "Les images « Oasis de Siwa » illustrent la destination et ne montrent pas Siwa Palace. Les photos du propriétaire sont affichées lorsqu’elles sont ajoutées et indiquées comme photos de l’établissement.",
+    "Oui. Les photographies et vidéos montrent le Siwa Palace, ses chambres et les sites de l'oasis de Siwa, sélectionnés par le propriétaire.",
   "faq.more": "Plus d'informations",
   "footer.tagline": "Écolodges dans l'oasis de Siwa, Égypte.",
   "footer.imagery":
-    "Les images « Oasis de Siwa » illustrent la destination et ne représentent pas l'établissement.",
+    "Les photographies de ce site sont des médias du Siwa Palace et de l'oasis de Siwa, sélectionnés par le propriétaire.",
   "footer.imageSources": "Sources des images",
   "footer.explore": "Explorer",
   "footer.follow": "Suivre",
@@ -1745,6 +1742,8 @@ export const reservationData = {
   paymentNote:
     "Si cette réservation est En attente de paiement, elle n’est pas encore confirmée. Utilisez seulement les instructions ou le lien envoyés par l’hôtel pour cette référence, payez avant toute date limite indiquée et gardez le reçu. L’hôtel met à jour le statut après vérification. Sans instructions, contactez l’hôtel. Nous vous répondrons dans moins de 30 minutes.",
   dueNow: "Demandé avant l’arrivée",
+  depositDueNow: "Acompte à payer maintenant",
+  remainingAtHotel: "Reste à payer à l’hôtel",
   lookupPrompt: "Saisissez l’e-mail de la réservation pour l’afficher.",
   cancelled: "Votre réservation a été annulée.",
   confirmCancel: "Annuler cette réservation ? Action irréversible.",

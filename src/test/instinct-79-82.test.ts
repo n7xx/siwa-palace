@@ -41,10 +41,10 @@ describe("Instinct 79-82", () => {
     expect(formatMinor(228, "ar")).toBe("2.28 دولار أمريكي");
     expect(formatMoney(2.28, "ar")).not.toContain("US$");
     expect(formatMoney(120, "en")).toContain("120.00");
-    const card = read("src/components/RoomCard.tsx");
+    const card = read("src/components/RoomPriceSummary.tsx");
     expect(card).toContain("<bdi");
     const room = read("src/routes/rooms.$roomId.tsx");
-    expect(room).toContain("<bdi");
+    expect(room).toContain("RoomPriceSummary");
   });
 
   it("81: save buttons stay disabled until a change, saved message after", () => {

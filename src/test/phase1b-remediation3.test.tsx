@@ -97,10 +97,10 @@ describe("Remediation 3: honest home and gallery metadata (H3)", () => {
       }
     }
     const gallery = routeMeta(GalleryRoute);
-    expect(metaContent(gallery, "description")).toContain("Illustrative");
-    expect(metaContent(gallery, "description")).toContain("shown when available");
-    expect(metaContent(gallery, "og:description")).toContain("Illustrative");
-    expect(metaContent(gallery, "og:description")).toContain("shown when available");
+    expect(metaContent(gallery, "description")).toContain("Photographs of Siwa Palace");
+    expect(metaContent(gallery, "description")).not.toContain("Illustrative");
+    expect(metaContent(gallery, "og:description")).toContain("Photographs of Siwa Palace");
+    expect(metaContent(gallery, "og:description")).not.toContain("Illustrative");
   });
 });
 

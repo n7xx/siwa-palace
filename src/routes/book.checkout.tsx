@@ -31,7 +31,7 @@ import {
   clearGuestDrafts,
 } from "@/lib/booking/guest-draft";
 import { PhoneInput } from "@/components/PhoneInput";
-import { isValidPhone } from "@/lib/phone";
+import { isValidPhone, normalizePhone } from "@/lib/phone";
 import {
   checkoutRequestId,
   clearCheckoutRequestId,
@@ -263,7 +263,9 @@ function CheckoutPage() {
     const guest = {
       name: g.name.trim(),
       email: g.email.trim().toLowerCase(),
-      phone: g.phone.trim(),
+      // E.164 on the wire; the picker defaults to Egypt, so a local draft
+      // or profile number is read the same way the field displayed it.
+      phone: normalizePhone(g.phone, g.country || "EG") ?? g.phone.trim(),
       country: g.country,
       arrivalTime: g.arrivalTime,
       requests: g.requests.trim(),

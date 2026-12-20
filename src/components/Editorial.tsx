@@ -12,41 +12,54 @@ import { ArrowUpRight, CalendarDays, Users, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { useCopy } from "@/lib/site-copy";
-import type { EditorialImage } from "@/lib/editorial-media";
+import { useI18n } from "@/lib/i18n";
+import type { GalleryItem } from "@/lib/types";
+import { galleryDisplayUrl, gallerySrcSet } from "@/lib/media";
+import { importedText } from "@/lib/booking-listing-copy";
+import { PlaceholderImage } from "./PlaceholderImage";
 
-/** Destination image with caption + mandatory "illustrative" disclosure. */
-export function DestFigure({
-  img,
+/**
+ * Owner-curated photograph with a neutral caption. Replaces the former
+ * illustrative destination figures: when no owner photograph is available
+ * for the slot, a neutral placeholder renders instead of stock imagery,
+ * and no illustrative caption is ever shown.
+ */
+export function OwnerFigure({
+  item,
+  caption,
   className = "",
   ratio = "aspect-[4/3]",
   priority = false,
 }: {
-  img: EditorialImage;
+  item: GalleryItem | undefined;
+  /** Neutral caption/alt fallback, e.g. the place or section name. */
+  caption?: string;
   className?: string;
   ratio?: string;
   priority?: boolean;
 }) {
-  const c = useCopy();
+  const { lang } = useI18n();
+  const url = galleryDisplayUrl(item);
+  const text = (item ? importedText(item.caption, lang) : "") || caption || "Siwa Palace";
   return (
     <figure className={className}>
       <div className={`editorial-photo overflow-hidden bg-sand ${ratio}`}>
-        <img
-          src={img.src}
-          srcSet={img.srcSet}
-          sizes="(max-width: 768px) calc(100vw - 2.5rem), 50vw"
-          alt={c(img.caption)}
-          width={img.w}
-          height={img.h}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          fetchPriority={priority ? "high" : "low"}
-          className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-        />
+        {url ? (
+          <img
+            src={url}
+            srcSet={gallerySrcSet(item)}
+            sizes="(max-width: 768px) calc(100vw - 2.5rem), 50vw"
+            alt={text}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : "low"}
+            className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+          />
+        ) : (
+          <PlaceholderImage className="h-full w-full" label={text} />
+        )}
       </div>
-      <figcaption className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
-        <span>{c(img.caption)}</span>
-        <span className="text-[10px] leading-relaxed">{c("gal.illustrative")}</span>
-      </figcaption>
+      {url && <figcaption className="mt-2 text-xs text-muted-foreground">{text}</figcaption>}
     </figure>
   );
 }

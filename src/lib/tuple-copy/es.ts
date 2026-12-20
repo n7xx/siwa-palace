@@ -165,9 +165,8 @@ export const siteData = {
   "footer.guest": "Tu estancia",
   "footer.backTop": "Volver arriba",
   "footer.preferences": "Tus preferencias",
-  "room.photoNote":
-    "Las fotografías de las habitaciones están pendientes de subida por el propietario. Mientras tanto se muestran imágenes provisionales que no representan las habitaciones.",
-  "room.photoBadge": "Foto ilustrativa",
+  "room.photoNote": "Las fotografías de las habitaciones están en la página de cada habitación.",
+  "room.photoBadge": "Foto próximamente",
   "room.refAlt1":
     "Foto ilustrativa temporal: una cama doble con cálida luz junto a la cama, no es Siwa Palace",
   "room.refAlt2":
@@ -209,7 +208,7 @@ export const siteData = {
   "room.size": "Tamaño",
   "room.floor": "Planta",
   "room.view": "Vista",
-  "gal.awaiting": "Fotos del alojamiento pendientes. La colección ilustra el oasis, no el hotel.",
+  "gal.awaiting": "Fotografías del Siwa Palace y del oasis de Siwa.",
   "contact.formTitle": "Empecemos una conversación",
   "contact.formNote":
     "Envía tu mensaje al equipo del hotel. Queda guardado para el equipo y cualquier respuesta irá al correo indicado.",
@@ -360,10 +359,9 @@ export const siteData = {
   "req.nights": "noches",
   "gal.title": "Galería",
   "gal.lead": "Imágenes de Siwa Palace y el oasis.",
-  "gal.leadIllustrative":
-    "Vistas ilustrativas del oasis de Siwa. Las fotografías de Siwa Palace del propietario se muestran cuando están disponibles.",
+  "gal.leadIllustrative": "Fotografías del Siwa Palace y del oasis que lo rodea.",
   "gal.metaDescription":
-    "Vistas ilustrativas de los paisajes del oasis de Siwa para Siwa Palace: palmerales, lagos salados, manantiales, dunas y arquitectura de kershef. Las fotografías del hotel del propietario se muestran cuando están disponibles.",
+    "Fotografías del Siwa Palace y del oasis de Siwa: el hotel, la piscina, las habitaciones, los palmerales, los lagos salados, los manantiales y las dunas.",
   "gal.all": "Todas",
   "gal.uncategorized": "Sin categoría",
   "gal.property": "El alojamiento",
@@ -374,7 +372,7 @@ export const siteData = {
   "gal.autoplay": "Reproducción automática",
   "gal.pause": "Pausa",
   "gal.open": "Abrir imagen",
-  "gal.illustrative": "Oasis de Siwa · imagen ilustrativa, no el alojamiento",
+  "gal.illustrative": "Siwa Palace",
   "img.hero": "Palmerales bajo la antigua Shali al atardecer",
   "img.salt": "Lago salado y palmeras tras ruinas de tierra",
   "img.kershef": "Muro de kershef y dintel de palmera",
@@ -417,12 +415,13 @@ export const siteData = {
   "faq.q4": "¿Dónde veo habitaciones, precios y condiciones actuales?",
   "faq.a4":
     "Las páginas de reserva muestran habitaciones, precios y condiciones publicados actualmente por el hotel. Si no hay habitación abierta o adecuada, contacta con el hotel. Un servicio o condición no mostrados no se prometen aquí; pregunta antes de reservar si es importante.",
-  "faq.q5": "¿Las imágenes del oasis son del alojamiento?",
+  "faq.q5": "¿Las fotografías de este sitio muestran el hotel?",
   "faq.a5":
-    "Las imágenes Oasis de Siwa ilustran el destino y no muestran Siwa Palace. Las fotos del propietario se muestran cuando se suben y se indican como fotos del alojamiento.",
+    "Sí. Las fotografías y los vídeos muestran el Siwa Palace, sus habitaciones y los lugares del oasis de Siwa, seleccionados por el propietario.",
   "faq.more": "Más del alojamiento",
   "footer.tagline": "Ecolodges en el oasis de Siwa, Egipto.",
-  "footer.imagery": "Las imágenes «Oasis de Siwa» ilustran el destino, no el alojamiento.",
+  "footer.imagery":
+    "Las fotografías de este sitio son medios del Siwa Palace y del oasis de Siwa, seleccionados por el propietario.",
   "footer.imageSources": "Fuentes de imágenes",
   "footer.explore": "Explorar",
   "footer.follow": "Síguenos",
@@ -1726,6 +1725,8 @@ export const reservationData = {
   paymentNote:
     "Si la reserva está Esperando pago, aún no está confirmada. Usa solo las instrucciones o enlace enviados por el hotel para esta referencia, paga antes de cualquier fecha límite y guarda el recibo. El hotel actualiza el estado tras verificar el pago. Sin instrucciones, contacta con el hotel. Responderemos en menos de 30 minutos.",
   dueNow: "Solicitado antes de llegar",
+  depositDueNow: "Depósito a pagar ahora",
+  remainingAtHotel: "Restante en el hotel",
   lookupPrompt: "Introduce el correo de la reserva para verla.",
   cancelled: "Tu reserva ha sido cancelada.",
   confirmCancel: "¿Cancelar esta reserva? No se puede deshacer.",

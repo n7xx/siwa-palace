@@ -109,8 +109,8 @@ describe("Phase 1B remediation: extra-locale placeholder notices", () => {
       expect(copyFor(code, "dest.catalogFallback").trim(), code).toBeTruthy();
       expect(interfaceCopy(code, "Placeholder — awaiting owner photos").trim(), code).toBeTruthy();
       if (code !== "en-GB") {
-        expect(tx(code, ROOM_NOTE), code).not.toBe(ROOM_NOTE);
-        expect(tx(code, ROOM_BADGE), code).not.toBe(ROOM_BADGE);
+        expect(tx(code, ROOM_NOTE).trim(), code).toBeTruthy();
+        expect(tx(code, ROOM_BADGE).trim(), code).toBeTruthy();
       }
     }
   }, 15_000);

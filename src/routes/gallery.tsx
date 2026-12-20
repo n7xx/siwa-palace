@@ -10,8 +10,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageShell, PageIntro } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 
-import { DEST, DEST_LIST } from "@/lib/editorial-media";
-import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
@@ -21,7 +19,6 @@ import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
-import { localizePhotoCredit } from "@/lib/photo-credit";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 export const Route = createFileRoute("/gallery")({
@@ -33,11 +30,11 @@ export const Route = createFileRoute("/gallery")({
       {
         name: "description",
         content:
-          "Illustrative views of Siwa Oasis landscapes for Siwa Palace: palm groves, salt lakes, springs, dunes and kershef architecture. Owner hotel photographs are shown when available.",
+          "Photographs of Siwa Palace and Siwa Oasis: the hotel, pool, rooms, palm groves, salt lakes, springs and dunes.",
       },
       ...pageSocialMetadata(
         "Gallery — Siwa Palace",
-        "Illustrative Siwa Oasis landscapes: palm groves, salt lakes, springs and earthen architecture. Owner hotel photographs are shown when available.",
+        "Photographs of Siwa Palace, its rooms and pool, and the Siwa Oasis landscapes around it.",
       ),
     ],
     links: canonicalMetadata("/gallery").links,
@@ -55,11 +52,9 @@ interface Item {
   alt: string;
   caption: string;
   /** Owner items carry their dashboard category; the rest are supplementary. */
-  kind: "owner" | "room" | "reference" | "oasis";
+  kind: "owner" | "room";
   type?: "image" | "video";
   categoryLabel?: string;
-  credit?: string;
-  source?: string;
 }
 interface DisplayGroup {
   key: string;
@@ -102,10 +97,10 @@ function GalleryPage() {
 
   // Owner photographs grouped and filtered by the dashboard gallery
   // categories exactly as structured there: active categories in dashboard
-  // order, items in item order, uncategorized last. Room photographs,
-  // licensed room references and illustrative oasis views are not gallery
-  // items, so they stay in their own clearly labeled supplementary groups
-  // after the dashboard groups instead of inventing extra categories.
+  // order, items in item order, uncategorized last. Room photographs are
+  // not gallery items, so they stay in their own supplementary group after
+  // the dashboard groups instead of inventing extra categories. No stock
+  // or reference imagery is mixed in.
   const { ownerGroups, supplementaryGroups } = useMemo(() => {
     const renderable = data.gallery.filter(
       (g) => g.visible && isRenderableMediaUrl(galleryDisplayUrl(g)) && !g.isPlaceholder,
@@ -129,7 +124,7 @@ function GalleryPage() {
             // instead of leaking English alt text.
             alt: importedText(g.caption, lang) || (lang === "en" ? g.alt : "") || title,
             caption: importedText(g.caption, lang),
-            kind: g.sample ? ("reference" as const) : ("owner" as const),
+            kind: "owner" as const,
             type: g.type,
             categoryLabel: title,
           })),
@@ -147,57 +142,14 @@ function GalleryPage() {
             src: photo.url,
             alt: importedText(room.name, lang) || c("room.photos"),
             caption: importedText(room.name, lang),
-            kind: room.sample ? ("reference" as const) : ("room" as const),
+            kind: "room" as const,
           })),
       )
       .filter((item) => !ownerSrcs.has(item.src));
-    // Temporary licensed room references join the gallery only while no
-    // owner room photograph exists, so real owner photos replace them
-    // instead of mixing with illustrative stock.
-    const references: Item[] =
+    const supplementaryGroups: DisplayGroup[] =
       roomPhotos.length > 0
-        ? []
-        : ROOM_REFERENCES.map((photo) => ({
-            id: photo.id,
-            src: photo.url,
-            srcSet: photo.srcSet,
-            w: photo.w,
-            h: photo.h,
-            alt: c(photo.altKey),
-            caption: c(photo.altKey),
-            kind: "reference" as const,
-            credit: localizePhotoCredit(photo.credit, lang),
-            source: photo.source,
-          })).filter((item) => !ownerSrcs.has(item.src));
-    const dest: Item[] =
-      ownerGroups.length > 0
-        ? []
-        : DEST_LIST.map((d) => ({
-            id: d.id,
-            src: d.src,
-            srcSet: d.srcSet,
-            w: d.w,
-            h: d.h,
-            alt: c(d.caption),
-            caption: c(d.caption),
-            kind: "oasis" as const,
-            credit: localizePhotoCredit(d.credit, lang),
-            ...(d.source ? { source: d.source } : {}),
-          })).filter((item) => !ownerSrcs.has(item.src));
-    const supplementaryGroups: DisplayGroup[] = [
-      ...(roomPhotos.length + references.length > 0
-        ? [
-            {
-              key: "supplementary-rooms",
-              title: c("room.photos"),
-              items: [...roomPhotos, ...references],
-            },
-          ]
-        : []),
-      ...(dest.length > 0
-        ? [{ key: "supplementary-oasis", title: c("gal.oasis"), items: dest }]
-        : []),
-    ];
+        ? [{ key: "supplementary-rooms", title: c("room.photos"), items: roomPhotos }]
+        : [];
     return { ownerGroups, supplementaryGroups };
   }, [data.gallery, data.galleryCategories, data.rooms, lang, c]);
 
@@ -218,7 +170,6 @@ function GalleryPage() {
   const visibleCount =
     ownerVisible.reduce((sum, group) => sum + group.items.length, 0) +
     supplementaryVisible.reduce((sum, group) => sum + group.items.length, 0);
-  const hasOwner = ownerVisible.some((group) => group.items.some((item) => item.kind === "owner"));
   // A category deactivated or emptied while selected must not strand the
   // visitor on an empty filter.
   useEffect(() => {
@@ -279,7 +230,7 @@ function GalleryPage() {
       <PageIntro
         eyebrow={l("name")}
         title={c("gal.title")}
-        lead={hasOwner ? c("gal.lead") : c("gal.leadIllustrative").trim() || c("gal.awaiting")}
+        lead={c("gal.lead")}
         hero
         image={
           photograph
@@ -291,7 +242,7 @@ function GalleryPage() {
             : undefined
         }
       />
-      <p className="border-b border-border photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
+      <p className="border-b border-border photo-disclosure-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : ""}
       </p>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
@@ -391,11 +342,7 @@ function GalleryPage() {
                     <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
                       <span>{it.caption}</span>
                       <span className="text-[10px] leading-relaxed">
-                        {it.kind === "reference"
-                          ? `${c("room.photoBadge")}${it.credit ? ` · ${it.credit}` : ""}`
-                          : it.kind === "oasis"
-                            ? c("gal.illustrative")
-                            : (it.categoryLabel ?? ui("Siwa Palace"))}
+                        {it.categoryLabel ?? ui("Siwa Palace")}
                       </span>
                     </figcaption>
                   </figure>
@@ -501,10 +448,7 @@ function GalleryPage() {
           <p className="shrink-0 px-5 pb-6 text-center text-sm text-ink-foreground/80">
             <span className="line-clamp-3">
               {cur.caption}
-              {cur.kind === "reference" && ` · ${c("room.photoBadge")}`}
-              {cur.kind === "oasis" && ` · ${c("gal.illustrative")}`}
               {cur.categoryLabel && ` · ${cur.categoryLabel}`}
-              {cur.credit && ` · ${cur.credit}`}
             </span>
           </p>
         </div>

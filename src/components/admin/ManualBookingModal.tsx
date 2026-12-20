@@ -18,6 +18,7 @@ import { canConfirmWithBalance } from "@/lib/booking/payment-state";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { canonicalRoomCategories } from "@/lib/room-categories";
+import { normalizePhone } from "@/lib/phone";
 import { localizedSaveError, saveErrorInfo } from "@/lib/save-errors";
 
 const SOURCES = [
@@ -241,7 +242,10 @@ export function ManualBookingModal({
       const guest = {
         name: f.name,
         email: f.email,
-        phone: f.phone,
+        // Staff paste numbers as guests send them: international, 00...,
+        // or local. Send E.164 when it can be read; the server repeats
+        // this normalization and remains the authority.
+        phone: normalizePhone(f.phone, f.country || "EG") ?? f.phone.trim(),
         country: f.country,
         arrivalTime: f.arrivalTime,
         requests: f.requests,

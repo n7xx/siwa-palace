@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, MapPin, Ruler, BedDouble, Expand } from "lucide-react";
+import { ArrowUpRight, MapPin, Expand } from "lucide-react";
 import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
 import { useI18n } from "@/lib/i18n";
@@ -10,10 +10,9 @@ import { listedRoom, listingPhoto } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
 import { RoomPhotoLink } from "./RoomPhotoLink";
-import { DEST } from "@/lib/editorial-media";
-import { galleryDisplayUrl, MEDIA_SLOTS, resolveMediaItems } from "@/lib/media";
-import { DiscountBadge } from "./DiscountBadge";
-import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
+import { galleryDisplayUrl, MEDIA_SLOTS, ownerMediaPool } from "@/lib/media";
+import { RoomPriceSummary } from "./RoomPriceSummary";
+import { ownerAddressOrNull } from "@/lib/photo-credit";
 
 const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
   { key: "overview", hash: "property-overview" },
@@ -77,7 +76,11 @@ export function PropertyOverview() {
   const c = useCopy();
   const { data } = useStore();
   const { lang } = useI18n();
-  const photos = resolveMediaItems(data, MEDIA_SLOTS.aboutStory)
+  const photos = ownerMediaPool(data, [
+    MEDIA_SLOTS.aboutStory,
+    MEDIA_SLOTS.homeImpressions,
+    MEDIA_SLOTS.experience,
+  ])
     .filter((photo) => !photo.sample && galleryDisplayUrl(photo))
     .slice(0, 5);
   return (
@@ -98,46 +101,13 @@ export function PropertyOverview() {
           <div className="mt-9 grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="property-photo-grid relative grid grid-cols-2 gap-2 lg:col-span-8 sm:grid-cols-4">
               {photos.length === 0 &&
-                [DEST.zeitoun, DEST.reflection, DEST.dakrourDusk, DEST.palms, DEST.dunes].map(
-                  (photo, i) => (
-                    <Link
-                      key={photo.id}
-                      to="/gallery"
-                      aria-label={`${c(photo.caption)} — ${c("gal.illustrative")}`}
-                      className={`group relative overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${i === 0 ? "col-span-2 row-span-2" : ""}`}
-                    >
-                      <img
-                        src={photo.src}
-                        srcSet={photo.srcSet}
-                        sizes={
-                          i === 0
-                            ? "(max-width: 640px) calc(100vw - 2.5rem), (max-width: 1024px) 50vw, 42vw"
-                            : "(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 21vw"
-                        }
-                        alt={c(photo.caption)}
-                        width={photo.w}
-                        height={photo.h}
-                        loading="lazy"
-                        decoding="async"
-                        fetchPriority="low"
-                        className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
-                      />
-                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-3 pb-3 pt-10 text-ink-foreground">
-                        <span className="block text-xs font-medium leading-snug">
-                          {c(photo.caption)}
-                        </span>
-                        <span className="mt-1 block text-[10px] leading-snug opacity-80">
-                          {localizePhotoCredit(photo.credit, lang)}
-                        </span>
-                      </span>
-                      {i === 0 && (
-                        <span className="absolute start-3 top-3 rounded-full bg-ink/75 px-3 py-1.5 text-[11px] font-medium text-ink-foreground backdrop-blur">
-                          {c("gal.illustrative")}
-                        </span>
-                      )}
-                    </Link>
-                  ),
-                )}
+                [0, 1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    aria-hidden
+                    className={`overflow-hidden rounded-2xl bg-secondary ${i === 0 ? "col-span-2 row-span-2" : ""}`}
+                  />
+                ))}
               {photos.map((photo, i) => (
                 <Link
                   key={photo.id}
@@ -216,10 +186,10 @@ export function ListedRoomCard({ room }: { room: Room }) {
             src={url}
             alt={importedText(room.name, lang)}
             loading="lazy"
-            className="aspect-[16/10] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+            className="aspect-[4/3] w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
           />
         ) : (
-          <PlaceholderImage className="aspect-[16/10] w-full" />
+          <PlaceholderImage className="aspect-[4/3] w-full" />
         )}
         {realPhotos.length > 0 && (
           <span className="absolute bottom-4 end-4 flex items-center gap-2 rounded-md bg-ink/80 px-3 py-2 text-xs text-ink-foreground">
@@ -227,7 +197,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
           </span>
         )}
       </RoomPhotoLink>
-      <div className="flex min-w-0 flex-col p-5 sm:p-6">
+      <div className="flex min-w-0 flex-1 flex-col p-6 sm:p-8">
         <h3 className="font-display text-3xl leading-tight">
           <Link
             to="/rooms/$roomId"
@@ -237,27 +207,20 @@ export function ListedRoomCard({ room }: { room: Room }) {
             {importedText(room.name, lang)}
           </Link>
         </h3>
-        <div
-          className={`mt-4 grid gap-3 rounded-md bg-[var(--section-warm)] p-3 ${spec.areaM2 ? "grid-cols-2" : "grid-cols-1"}`}
-        >
-          <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-            <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
-            {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
-          </p>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
+          <span aria-hidden className="mx-2 text-copper">·</span>
+          {l(spec.beds === 1 ? "oneBed" : spec.beds === 2 ? "twoBeds" : "threeBeds")}
           {spec.areaM2 ? (
-            <p className="flex min-w-0 items-center gap-2 border-s border-border ps-3 text-sm font-medium">
-              <Ruler size={16} className="shrink-0 text-copper" aria-hidden />
+            <>
+              <span aria-hidden className="mx-2 text-copper">·</span>
               <bdi>{spec.areaM2} m²</bdi>
-            </p>
+            </>
           ) : null}
+        </p>
+        <div className="mt-4">
+          <RoomPriceSummary room={room} />
         </div>
-        <DiscountBadge
-          category={room}
-          originalNightlyMinor={
-            room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
-          }
-          className="mt-4 self-start"
-        />
         {importedText(room.description, lang) && (
           <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
             {importedText(room.description, lang)}

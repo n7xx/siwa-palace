@@ -3,7 +3,6 @@ import type { BookingData, Reservation, ReservationStatus } from "@/lib/booking/
 import type { StoreData } from "@/lib/types";
 import { addCalendarDays, categoryAvailability, quote, todayISO } from "@/lib/booking/engine";
 import { demoL } from "@/lib/dashboard-copy";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
 
 export function enrichBookingDemo(base: BookingData): BookingData {
   const data = structuredClone(base);

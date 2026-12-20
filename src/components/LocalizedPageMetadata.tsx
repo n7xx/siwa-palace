@@ -108,8 +108,8 @@ export function LocalizedPageMetadata() {
               : copyFor(lang, path.startsWith("/admin") ? "footer.owner" : "hero.lead");
       // Some editorial keys have no extra-locale translation and resolve to
       // an empty string; never publish an empty description. The gallery
-      // text is state-neutral: it claims illustrative oasis views and owner
-      // photographs only when available, in SSR and after hydration alike.
+      // text is state-neutral owner-media wording, in SSR and after
+      // hydration alike.
       const description = localized.trim()
         ? localized
         : copyFor(lang, "footer.planNote").trim() || copyFor("en", "footer.planNote");

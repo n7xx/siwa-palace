@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import {
   CATEGORIES,
-  HERO,
   PLACES,
   SOURCES,
   placesIn,
@@ -39,6 +38,9 @@ import { useDestinationCopy } from "@/lib/destination/copy";
 import { useTripCopy } from "@/lib/destination/trip";
 import { useStore } from "@/lib/store-context";
 import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { PlaceholderImage } from "@/components/PlaceholderImage";
+import { importedText } from "@/lib/booking-listing-copy";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/destination")({
   head: () => ({
@@ -95,6 +97,7 @@ function PlaceArticle({
   const { data } = useStore();
   const ownerPhoto = resolveMedia(data, `destination-${place.id}`);
   const ownerUrl = galleryDisplayUrl(ownerPhoto);
+  const { lang } = useI18n();
   return (
     <article
       id={place.id}
@@ -102,21 +105,27 @@ function PlaceArticle({
     >
       <figure className="min-w-0 md:col-span-6">
         <div className="overflow-hidden rounded-2xl">
-          <img
-            src={ownerUrl || place.image}
-            srcSet={ownerUrl ? gallerySrcSet(ownerPhoto) : place.srcSet}
-            sizes="(min-width: 768px) 50vw, 100vw"
-            alt={text(`${place.id}.name`)}
-            width={1200}
-            height={900}
-            loading="lazy"
-            decoding="async"
-            className="aspect-[4/3] w-full object-cover"
-          />
+          {ownerUrl ? (
+            <img
+              src={ownerUrl}
+              srcSet={gallerySrcSet(ownerPhoto)}
+              sizes="(min-width: 768px) 50vw, 100vw"
+              alt={text(`${place.id}.name`)}
+              width={1200}
+              height={900}
+              loading="lazy"
+              decoding="async"
+              className="aspect-[4/3] w-full object-cover"
+            />
+          ) : (
+            <PlaceholderImage className="aspect-[4/3] w-full" label={text(`${place.id}.name`)} />
+          )}
         </div>
-        <figcaption className="mt-2 text-xs text-muted-foreground">
-          {ownerUrl ? "Siwa Palace" : (place.credit ?? text("photoNote"))}
-        </figcaption>
+        {ownerUrl && (
+          <figcaption className="mt-2 text-xs text-muted-foreground">
+            {(ownerPhoto && importedText(ownerPhoto.caption, lang)) || text(`${place.id}.name`)}
+          </figcaption>
+        )}
       </figure>
       <div className="min-w-0 md:col-span-6">
         <div className="flex items-start gap-4">
@@ -294,6 +303,7 @@ function DestinationPage() {
   const { copy: trip } = useTripCopy();
   const { data } = useStore();
   const ownerHero = resolveMedia(data, "destination-shali");
+  const { lang } = useI18n();
   const ownerHeroUrl = galleryDisplayUrl(ownerHero);
   const { ready, failed, fallback, text } = useDestinationCopy();
   if (failed)
@@ -311,10 +321,9 @@ function DestinationPage() {
             : undefined
         }
       />
-      <div className="photo-disclosure-strip illustrative-strip">
+      <div className="photo-disclosure-strip">
         <p className="mx-auto max-w-7xl">
-          {c("img.shali")}
-          {ownerHeroUrl ? "" : ""}
+          {(ownerHero && importedText(ownerHero.caption, lang)) || c("img.shali")}
         </p>
       </div>
       {fallback && (

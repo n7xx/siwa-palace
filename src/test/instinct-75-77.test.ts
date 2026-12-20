@@ -28,8 +28,8 @@ describe("Instinct 75-77 strict gaps", () => {
     }
     const styles = source("src/styles.css");
     expect(styles).toContain(".photo-disclosure-strip");
-    expect(styles).toContain("background: var(--secondary)");
-    expect(styles).toContain("color: var(--secondary-foreground)");
+    expect(styles).toContain("background: color-mix(in oklab, var(--brand-terracotta) 14%, var(--background))");
+    expect(styles).toContain("color: var(--brand-earth)");
   });
 
   it("#77 server night-range errors are human and field-specific", () => {

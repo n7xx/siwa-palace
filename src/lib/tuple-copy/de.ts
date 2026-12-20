@@ -166,9 +166,8 @@ export const siteData = {
   "footer.guest": "Ihr Aufenthalt",
   "footer.backTop": "Nach oben",
   "footer.preferences": "Ihre Einstellungen",
-  "room.photoNote":
-    "Zimmerfotos werden noch vom Eigentümer hochgeladen. Bis dahin werden Platzhalterbilder gezeigt, die die Zimmer nicht darstellen.",
-  "room.photoBadge": "Beispielfoto",
+  "room.photoNote": "Zimmerfotos stehen auf jeder Zimmerseite.",
+  "room.photoBadge": "Foto folgt in Kürze",
   "room.refAlt1":
     "Vorübergehendes Illustrationsfoto: ein Doppelbett mit warmem Licht am Bett, nicht Siwa Palace",
   "room.refAlt2":
@@ -210,7 +209,7 @@ export const siteData = {
   "room.size": "Größe",
   "room.floor": "Etage",
   "room.view": "Aussicht",
-  "gal.awaiting": "Unterkunftsfotos stehen noch aus. Die Sammlung zeigt die Oase, nicht das Hotel.",
+  "gal.awaiting": "Fotografien des Siwa Palace und der Oase Siwa.",
   "contact.formTitle": "Beginnen wir ein Gespräch",
   "contact.formNote":
     "Senden Sie Ihre Nachricht an das Hotelteam. Sie wird für das Team gespeichert, und eine Antwort geht an die angegebene E-Mail-Adresse.",
@@ -360,10 +359,9 @@ export const siteData = {
   "req.nights": "Nächte",
   "gal.title": "Galerie",
   "gal.lead": "Bilder von Siwa Palace und der Oase.",
-  "gal.leadIllustrative":
-    "Illustrative Ansichten der Oase Siwa. Fotos von Siwa Palace vom Eigentümer werden gezeigt, sobald sie verfügbar sind.",
+  "gal.leadIllustrative": "Fotografien des Siwa Palace und der umliegenden Oase.",
   "gal.metaDescription":
-    "Illustrative Ansichten der Landschaften der Oase Siwa für Siwa Palace: Palmenhaine, Salzseen, Quellen, Dünen und Kershef-Architektur. Hotelfotos des Eigentümers werden gezeigt, sobald sie verfügbar sind.",
+    "Fotografien des Siwa Palace und der Oase Siwa: Hotel, Pool, Zimmer, Palmenhaine, Salzseen, Quellen und Dünen.",
   "gal.all": "Alle",
   "gal.uncategorized": "Ohne Kategorie",
   "gal.property": "Die Lodge",
@@ -374,7 +372,7 @@ export const siteData = {
   "gal.autoplay": "Automatische Wiedergabe",
   "gal.pause": "Pause",
   "gal.open": "Bild öffnen",
-  "gal.illustrative": "Oase Siwa · Illustration, nicht die Unterkunft",
+  "gal.illustrative": "Siwa Palace",
   "img.hero": "Palmenhaine unterhalb der Altstadt Shali bei Sonnenuntergang",
   "img.salt": "Salzsee und Palmen hinter Lehmbauten",
   "img.kershef": "Kershef-Mauer mit Palmholzsturz",
@@ -417,12 +415,13 @@ export const siteData = {
   "faq.q4": "Wo sehe ich aktuelle Zimmer, Preise und Bedingungen?",
   "faq.a4":
     "Die Buchungsseiten zeigen die aktuell vom Hotel veröffentlichten Zimmer, Preise und Bedingungen. Ist kein Zimmer offen oder passend, kontaktieren Sie das Hotel. Nicht gezeigte Ausstattung oder Bedingungen werden hier nicht versprochen; fragen Sie vor der Buchung, wenn es wichtig ist.",
-  "faq.q5": "Zeigen die Oasenbilder die Lodge?",
+  "faq.q5": "Zeigen die Fotografien auf dieser Website die Unterkunft?",
   "faq.a5":
-    "Mit Siwa-Oase markierte Bilder illustrieren das Reiseziel und zeigen nicht Siwa Palace. Eigentümerfotos werden gezeigt, wenn sie hochgeladen und als Objektfotos gekennzeichnet sind.",
+    "Ja. Fotografien und Videos zeigen das Siwa Palace, seine Zimmer und die Sehenswürdigkeiten der Oase Siwa, ausgewählt vom Eigentümer.",
   "faq.more": "Mehr von der Lodge",
   "footer.tagline": "Ecolodges in der Oase Siwa, Ägypten.",
-  "footer.imagery": "Mit „Oase Siwa“ markierte Bilder illustrieren das Ziel, nicht die Unterkunft.",
+  "footer.imagery":
+    "Die Fotografien auf dieser Website sind vom Eigentümer ausgewählte Medien des Siwa Palace und der Oase Siwa.",
   "footer.imageSources": "Bildquellen",
   "footer.explore": "Entdecken",
   "footer.follow": "Folgen",
@@ -1743,6 +1742,8 @@ export const reservationData = {
   paymentNote:
     "Lautet der Status Zahlung ausstehend, ist die Reservierung noch nicht bestätigt. Nutzen Sie nur Anweisungen oder Link, die das Hotel für diese Referenz sendet, zahlen Sie vor einer angegebenen Frist und bewahren Sie den Beleg auf. Das Hotel aktualisiert den Status nach Prüfung. Ohne Anweisungen kontaktieren Sie das Hotel. Wir antworten in weniger als 30 Minuten.",
   dueNow: "Vor Anreise fällig",
+  depositDueNow: "Jetzt fällige Anzahlung",
+  remainingAtHotel: "Restbetrag im Hotel",
   lookupPrompt: "Geben Sie die E-Mail der Buchung ein, um sie anzuzeigen.",
   cancelled: "Ihre Buchung wurde storniert.",
   confirmCancel: "Diese Buchung stornieren? Nicht umkehrbar.",

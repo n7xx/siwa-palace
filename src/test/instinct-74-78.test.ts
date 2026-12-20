@@ -20,21 +20,21 @@ describe("Instinct #74-#78 residual fixes", () => {
     expect(book).not.toContain('placeholder={bc("bk.results.maxPrice")');
   });
 
-  it("#76 illustrative strip uses warm site colors on every page that shows it", () => {
+  it("#76 photo strip uses warm site colors on every page that shows it", () => {
     for (const page of [
       "src/routes/gallery.tsx",
       "src/routes/rooms.index.tsx",
       "src/routes/about.tsx",
       "src/routes/destination.tsx",
     ]) {
-      expect(read(page)).toContain("illustrative-strip");
+      expect(read(page)).toContain("photo-disclosure-strip");
       expect(read(page)).not.toContain("bg-secondary px-5 py-3");
     }
     const css = read("src/styles.css");
-    expect(css).toContain(".illustrative-strip");
+    expect(css).toContain(".photo-disclosure-strip");
     expect(css).toContain("var(--brand-terracotta) 14%");
     expect(css).toContain("color: var(--brand-earth)");
-    expect(css).toContain(".dark .illustrative-strip");
+    expect(css).toContain(".dark .photo-disclosure-strip");
   });
 
   it("#77 nights validation is human and attached to the max-nights field", () => {

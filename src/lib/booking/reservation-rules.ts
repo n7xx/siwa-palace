@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidPhone } from "@/lib/phone";
+import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -13,17 +13,26 @@ export const reservationRequestSchema = z.object({
   adults: z.number().int().min(1).max(60),
   children: z.number().int().min(0).max(60),
   rooms: z.number().int().min(1).max(10),
-  guest: z.object({
-    name: z.string().trim().min(1).max(120),
-    email: z.string().trim().toLowerCase().email().max(254),
-    phone: z.string().trim().max(30).refine(isValidPhone, "Enter a valid phone number."),
-    country: z.string().trim().max(80),
-    arrivalTime: z
-      .string()
-      .trim()
-      .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/),
-    requests: z.string().trim().max(1000),
-  }),
+  guest: z
+    .object({
+      name: z.string().trim().min(1).max(120),
+      email: z.string().trim().toLowerCase().email().max(254),
+      phone: z
+        .string()
+        .trim()
+        .max(30)
+        .refine((value) => isValidPhone(value), "Enter a valid phone number."),
+      country: z.string().trim().max(80),
+      arrivalTime: z
+        .string()
+        .trim()
+        .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/),
+      requests: z.string().trim().max(1000),
+    })
+    .transform((guest) => ({
+      ...guest,
+      phone: normalizePhone(guest.phone, guest.country || "EG") ?? guest.phone,
+    })),
   /** Honeypot: humans never see or fill this field. */
   website: z.string().max(0).optional().default(""),
   captchaToken: z.string().max(4096).optional(),
