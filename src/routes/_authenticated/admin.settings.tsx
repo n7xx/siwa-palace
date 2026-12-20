@@ -17,7 +17,16 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
-import { TriangleAlert } from "lucide-react";
+import {
+  Clock3,
+  Download,
+  FileText,
+  Percent,
+  Phone,
+  Save,
+  Settings2,
+  TriangleAlert,
+} from "lucide-react";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { canonicalRoomCategories } from "@/lib/room-categories";
@@ -149,42 +158,84 @@ function AdminSettings() {
 
   return (
     <form
-      className="mx-auto w-full max-w-5xl space-y-4"
+      className="mx-auto w-full max-w-5xl space-y-5"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{t("admin.settings")}</h1>
-        <AdminExportButtons
-          section="settings"
-          title={t("admin.settings")}
-          filename="siwa-palace-settings"
-          dateRange={false}
-          sheets={() => [
-            {
-              name: t("admin.settings"),
-              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
-              rows: Object.entries(data.settings).map(([key, value]) => [
-                key,
-                typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
-              ]),
-            },
-            {
-              name: lang === "ar" ? "سياسات الحجز" : "Booking policies",
-              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
-              rows: Object.entries(bookingData.settings).map(([key, value]) => [
-                key,
-                String(value ?? ""),
-              ]),
-            },
-          ]}
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
         />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
+              <Settings2 size={26} aria-hidden />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-copper">
+                Siwa Palace
+              </p>
+              <h1 className="mt-1 font-display text-3xl font-semibold">{t("admin.settings")}</h1>
+              {dirty && (
+                <span
+                  style={{
+                    backgroundColor: "#fef3c7",
+                    borderColor: "#f59e0b",
+                    color: "#92400e",
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                >
+                  <span aria-hidden className="size-1.5 rounded-full bg-current" />
+                  {t("admin.unsavedChanges")}
+                </span>
+              )}
+            </div>
+          </div>
+          <AdminExportButtons
+            section="settings"
+            title={t("admin.settings")}
+            filename="siwa-palace-settings"
+            dateRange={false}
+            sheets={() => [
+              {
+                name: t("admin.settings"),
+                columns: [
+                  lang === "ar" ? "الإعداد" : "Setting",
+                  lang === "ar" ? "القيمة" : "Value",
+                ],
+                rows: Object.entries(data.settings).map(([key, value]) => [
+                  key,
+                  typeof value === "object" ? JSON.stringify(value) : String(value ?? ""),
+                ]),
+              },
+              {
+                name: lang === "ar" ? "سياسات الحجز" : "Booking policies",
+                columns: [
+                  lang === "ar" ? "الإعداد" : "Setting",
+                  lang === "ar" ? "القيمة" : "Value",
+                ],
+                rows: Object.entries(bookingData.settings).map(([key, value]) => [
+                  key,
+                  String(value ?? ""),
+                ]),
+              },
+            ]}
+          />
+        </div>
       </div>
 
-      <section className="admin-card p-4 sm:p-5">
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow">
+            <Percent size={20} aria-hidden />
+          </span>
+          <h2 className="font-display text-xl font-semibold">{t("admin.taxAndTimes")}</h2>
+          <Clock3 aria-hidden size={18} className="text-copper" />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium">
             {t("admin.taxPercent")}
@@ -242,13 +293,21 @@ function AdminSettings() {
             <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
           </label>
         </div>
-        <div className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-sm text-muted-foreground">
+        <div className="mt-5 rounded-2xl border border-border/70 bg-secondary/50 p-4 text-sm text-muted-foreground">
           <p>{dc("depositSingleSourceHint")}</p>
           {bookingData.categories.length > 0 && (
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium text-foreground">
+            <ul className="mt-3 flex flex-wrap gap-2 font-medium text-foreground">
               {canonicalRoomCategories(bookingData.categories).map((category) => (
-                <li key={category.id}>
-                  {pickAdminName(category.name, lang) || dc("unnamedRoom")}:{" "}
+                <li
+                  key={category.id}
+                  style={{
+                    backgroundColor: "#dcfce7",
+                    borderColor: "#16a34a",
+                    color: "#14532d",
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold"
+                >
+                  {pickAdminName(category.name, lang) || dc("unnamedRoom")}
                   <bdi className="tabular-nums">
                     {formatNumber(lang, category.depositPercent ?? 0)}%
                   </bdi>
@@ -257,7 +316,7 @@ function AdminSettings() {
             </ul>
           )}
         </div>
-        <label className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm font-medium">
+        <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border/70 bg-secondary/50 px-4 py-3 text-sm font-bold transition hover:bg-secondary">
           <span>{t("common.children")}</span>
           <input
             type="checkbox"
@@ -268,12 +327,17 @@ function AdminSettings() {
         </label>
       </section>
 
-      <section className="admin-card p-4 sm:p-5">
-        <h2 className="font-semibold">{t("admin.contactDetails")}</h2>
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow">
+            <Phone size={20} aria-hidden />
+          </span>
+          <h2 className="font-display text-xl font-semibold">{t("admin.contactDetails")}</h2>
+        </div>
         {missingContact.length > 0 && (
           <div
             role="alert"
-            className="mt-4 flex gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900 dark:text-amber-100"
+            className="mt-5 flex gap-3 rounded-2xl border border-amber-500/60 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900 shadow-sm dark:text-amber-100"
           >
             <TriangleAlert aria-hidden size={18} className="mt-0.5 shrink-0" />
             <div>
@@ -350,7 +414,13 @@ function AdminSettings() {
         </div>
       </section>
 
-      <section className="admin-card p-4 sm:p-5">
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow">
+            <FileText size={20} aria-hidden />
+          </span>
+          <h2 className="font-display text-xl font-semibold">{t("admin.cancellationPolicy")}</h2>
+        </div>
         <LocalizedField
           maxLength={1000}
           label={t("admin.cancellationPolicy")}
@@ -375,16 +445,21 @@ function AdminSettings() {
         />
       </section>
 
-      <div className="flex flex-wrap gap-3 pt-1">
-        <Button type="submit" variant="ghost" className={btnPrimary} disabled={saving || !dirty}>
-          {t("common.save")}
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-card/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.75)] backdrop-blur">
+        <Button
+          type="submit"
+          variant="ghost"
+          className={`${btnPrimary} min-h-11 rounded-full px-6 font-bold shadow`}
+          disabled={saving || !dirty}
+        >
+          <Save aria-hidden size={17} /> {t("common.save")}
         </Button>
         <Button
           variant="ghost"
-          className="rounded-sm border border-input px-4 py-2 text-sm"
+          className="min-h-11 rounded-full border border-input bg-card px-5 text-sm font-bold shadow-sm transition hover:-translate-y-px hover:bg-secondary"
           onClick={exportJson}
         >
-          {t("admin.export")}
+          <Download aria-hidden size={17} className="text-copper" /> {t("admin.export")}
         </Button>
       </div>
       <Toast message={toast.msg} />
