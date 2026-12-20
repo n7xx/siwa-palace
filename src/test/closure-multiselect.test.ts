@@ -74,7 +74,7 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain('dc("closureSelectedCount")');
     expect(calendar).toContain("modeChecked.size");
     expect(calendar).not.toContain("grid max-h-56 gap-2 overflow-y-auto");
-    expect(calendar).toContain("max-h-64 overflow-y-auto");
+    expect(calendar).toContain("max-h-80 overflow-y-auto overscroll-contain");
     expect(calendar).toContain("min-h-11 cursor-pointer items-center gap-2.5 rounded-xl");
   });
 

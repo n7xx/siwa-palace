@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, addMonths, format, parseISO, startOfMonth, type Locale } from "date-fns";
-import { CalendarDays, CalendarOff, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarOff,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/admin/DashboardUI";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -31,7 +38,7 @@ import { clientSaveError, type SaveResult } from "@/lib/save-errors";
 
 import { formatDate } from "@/lib/currency";
 import { formatNumber } from "@/lib/locales";
-import { canonicalRoomCategories } from "@/lib/room-categories";
+import { canonicalRoomCategories, groupAllRoomsForClosure } from "@/lib/room-categories";
 
 export type CalendarClosureTarget = {
   scope: "all" | "category" | "room";
@@ -486,12 +493,16 @@ export function AvailabilityCalendar({
   const locale = useCalendarLocale();
   const { data } = useBooking();
   const categories = canonicalRoomCategories(data.categories);
-  const rooms = data.rooms.filter((room) => categories.some((c) => c.id === room.categoryId));
+  // Closure selection must offer every physical room that exists, including
+  // rooms still attached to legacy or archived categories. Filtering this
+  // list to canonical categories hid most rooms from the droplist.
+  const rooms = data.rooms;
   const [mode, setMode] = useState<"category" | "room">("category");
   const [categoryId, setCategoryId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [checkedCategoryIds, setCheckedCategoryIds] = useState<Set<string>>(new Set());
   const [checkedRoomIds, setCheckedRoomIds] = useState<Set<string>>(new Set());
+  const [roomSearch, setRoomSearch] = useState("");
   const [allRooms, setAllRooms] = useState(false);
   const [closureStart, setClosureStart] = useState("");
   const [closureEnd, setClosureEnd] = useState("");
@@ -601,17 +612,29 @@ export function AvailabilityCalendar({
   const conflictRows = closureTargets
     .map((target) => ({ target, reservations: conflictsFor(target) }))
     .filter((row) => row.reservations.length);
-  const modeItems = mode === "category" ? categories : rooms;
+  const roomGroups = groupAllRoomsForClosure(data.categories, rooms, roomSearch, (category) =>
+    [importedText(category.name, lang), ...Object.values(category.name)].join(" "),
+  );
+  const visibleRooms = roomGroups.flatMap((group) => group.rooms);
+  const modeItems = mode === "category" ? categories : visibleRooms;
   const modeChecked = mode === "category" ? checkedCategoryIds : checkedRoomIds;
-  const modeAllSelected = modeItems.length > 0 && modeChecked.size === modeItems.length;
-  const modePartiallySelected = !modeAllSelected && modeChecked.size > 0;
+  const visibleCheckedCount = modeItems.filter((item) => modeChecked.has(item.id)).length;
+  const modeAllSelected = modeItems.length > 0 && visibleCheckedCount === modeItems.length;
+  const modePartiallySelected = !modeAllSelected && visibleCheckedCount > 0;
   const toggleModeSelectAll = () => {
     if (mode === "category") {
       setCheckedCategoryIds(modeAllSelected ? new Set() : new Set(categories.map((c) => c.id)));
       if (!modeAllSelected && categories[0]) setCategoryId(categories[0].id);
     } else {
-      setCheckedRoomIds(modeAllSelected ? new Set() : new Set(rooms.map((r) => r.id)));
-      if (!modeAllSelected && rooms[0]) setRoomId(rooms[0].id);
+      setCheckedRoomIds((previous) => {
+        const next = new Set(previous);
+        for (const room of visibleRooms) {
+          if (modeAllSelected) next.delete(room.id);
+          else next.add(room.id);
+        }
+        return next;
+      });
+      if (!modeAllSelected && visibleRooms[0]) setRoomId(visibleRooms[0].id);
     }
   };
   const openClosureForRange = (first: string, last: string) => {
@@ -751,7 +774,7 @@ export function AvailabilityCalendar({
           size="sm"
           variant="ghost"
           aria-pressed={mode === value}
-          disabled={value === "room" && data.rooms.length === 0}
+          disabled={value === "room" ? data.rooms.length === 0 : categories.length === 0}
           onClick={() => setMode(value)}
           className={
             mode === value
@@ -798,30 +821,77 @@ export function AvailabilityCalendar({
             onToggle={toggleModeSelectAll}
           />
         </div>
-        <div className="max-h-64 overflow-y-auto pt-1">
-          {mode === "category"
-            ? categories.map((c) =>
-                checkboxRow(
-                  c.id,
-                  importedText(c.name, lang) || dc("unnamedRoom"),
-                  checkedCategoryIds.has(c.id),
-                  (checked) => {
-                    setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
-                    if (checked) setCategoryId(c.id);
-                  },
-                ),
-              )
-            : rooms.map((r) =>
-                checkboxRow(
-                  r.id,
-                  r.label || dc("unnamedRoom"),
-                  checkedRoomIds.has(r.id),
-                  (checked) => {
-                    setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
-                    if (checked) setRoomId(r.id);
-                  },
-                ),
-              )}
+        {mode === "room" && (
+          <label className="relative mt-2 block">
+            <span className="sr-only">{dc("roomSearchPlaceholder")}</span>
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              value={roomSearch}
+              onChange={(event) => setRoomSearch(event.target.value)}
+              placeholder={dc("roomSearchPlaceholder")}
+              className="min-h-11 w-full rounded-full border border-border bg-background/70 py-2 pe-4 ps-10 text-sm font-semibold outline-none transition placeholder:text-muted-foreground focus:border-copper/60 focus:ring-2 focus:ring-copper/25"
+            />
+          </label>
+        )}
+        <div
+          className="max-h-80 overflow-y-auto overscroll-contain pt-1"
+          data-testid={mode === "room" ? "closure-all-rooms-droplist" : undefined}
+        >
+          {mode === "category" ? (
+            categories.map((c) =>
+              checkboxRow(
+                c.id,
+                importedText(c.name, lang) || dc("unnamedRoom"),
+                checkedCategoryIds.has(c.id),
+                (checked) => {
+                  setCheckedCategoryIds((prev) => toggleChecked(prev, c.id, checked));
+                  if (checked) setCategoryId(c.id);
+                },
+              ),
+            )
+          ) : roomGroups.length ? (
+            roomGroups.map((group) => {
+              const groupName = group.category
+                ? importedText(group.category.name, lang) || dc("unnamedRoom")
+                : dc("unnamedRoom");
+              return (
+                <section
+                  key={group.category?.id ?? "missing-category"}
+                  aria-label={groupName}
+                  className="py-1"
+                >
+                  <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover/95 px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                    <span className="min-w-0 flex-1 truncate">{groupName}</span>
+                    {group.legacy && (
+                      <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 normal-case tracking-normal text-amber-700 dark:text-amber-300">
+                        {dc("legacyRoom")}
+                      </span>
+                    )}
+                    <span className="tabular-nums">{formatNumber(lang, group.rooms.length)}</span>
+                  </div>
+                  {group.rooms.map((r) =>
+                    checkboxRow(
+                      r.id,
+                      r.label || dc("unnamedRoom"),
+                      checkedRoomIds.has(r.id),
+                      (checked) => {
+                        setCheckedRoomIds((prev) => toggleChecked(prev, r.id, checked));
+                        if (checked) setRoomId(r.id);
+                      },
+                    ),
+                  )}
+                </section>
+              );
+            })
+          ) : (
+            <p className="px-3 py-6 text-center text-sm font-semibold text-muted-foreground">
+              {dc("noRoomsMatch")}
+            </p>
+          )}
         </div>
       </PopoverContent>
     </Popover>
