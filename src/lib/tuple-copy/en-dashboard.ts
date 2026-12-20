@@ -33,7 +33,7 @@ export const dashboardData = {
   auditNext: "Next",
   auditClear: "Clear filters",
   auditNoResults: "No audit events match these filters.",
-  auditWhen: "When",
+  auditWhen: "Date and time (Cairo)",
   auditChange: "Change",
   activityReservationCreated: "Reservation created",
   activityReservationUpdated: "Reservation updated",

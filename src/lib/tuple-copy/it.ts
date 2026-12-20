@@ -469,7 +469,7 @@ export const dashboardData = {
   auditNext: "Successivo",
   auditClear: "Cancella filtri",
   auditNoResults: "Nessun evento corrispondente.",
-  auditWhen: "Quando",
+  auditWhen: "Data e ora (Il Cairo)",
   auditChange: "Modifica",
   activityReservationCreated: "Prenotazione creata",
   activityReservationUpdated: "Prenotazione aggiornata",

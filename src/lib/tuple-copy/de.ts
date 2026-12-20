@@ -470,7 +470,7 @@ export const dashboardData = {
   auditNext: "Weiter",
   auditClear: "Filter löschen",
   auditNoResults: "Keine passenden Ereignisse.",
-  auditWhen: "Zeit",
+  auditWhen: "Datum und Uhrzeit (Kairo)",
   auditChange: "Änderung",
   activityReservationCreated: "Buchung erstellt",
   activityReservationUpdated: "Buchung aktualisiert",

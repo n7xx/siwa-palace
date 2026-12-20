@@ -450,7 +450,7 @@ export const dashboardData = {
   auditNext: "التالي",
   auditClear: "مسح الفلاتر",
   auditNoResults: "لا توجد أحداث مطابقة للفلاتر.",
-  auditWhen: "الوقت",
+  auditWhen: "التاريخ والوقت (بتوقيت القاهرة)",
   auditChange: "التغيير",
   activityReservationCreated: "تم إنشاء الحجز",
   activityReservationUpdated: "تم تحديث الحجز",
