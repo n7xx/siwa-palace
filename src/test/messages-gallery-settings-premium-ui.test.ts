@@ -8,7 +8,7 @@ const settings = readFileSync("src/routes/_authenticated/admin.settings.tsx", "u
 describe("messages, gallery and settings premium UI", () => {
   it("gives messages a master detail inbox with status chips and filters", () => {
     expect(messages).toContain('data-deep-premium="messages"');
-    expect(messages).toContain("lg:grid-cols-[390px_minmax(0,1fr)]");
+    expect(messages).toContain("lg:grid-cols-[340px_minmax(0,1fr)]");
     expect(messages).toContain("statusChipStyle");
     expect(messages).toContain("#fef3c7");
     expect(messages).toContain("sticky top-3");
