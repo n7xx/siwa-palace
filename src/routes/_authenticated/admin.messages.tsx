@@ -140,22 +140,27 @@ function MessagesPage() {
   };
 
   return (
-    <div data-deep-premium="messages" className="mx-auto w-full max-w-[1500px] space-y-5">
-      <header className="relative flex flex-wrap items-end justify-between gap-5 border-b border-copper/30 pb-5">
+    <div
+      data-deep-premium="messages"
+      className="messages-compact-page mx-auto w-full max-w-[1320px] space-y-3"
+    >
+      <header className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[1.5rem] border border-copper/30 bg-gradient-to-br from-card via-card to-secondary/55 px-4 py-4 sm:px-5">
         <span
           aria-hidden
-          className="absolute -top-3 inset-x-0 h-1 rounded-full bg-gradient-to-br from-copper/20 via-copper to-primary"
+          className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-br from-copper/20 via-copper to-primary"
         />
-        <div className="flex min-w-0 items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-foreground text-background shadow-lg">
-            <Inbox size={22} aria-hidden />
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-foreground text-background">
+            <Inbox size={19} aria-hidden />
           </span>
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.24em] text-copper">
               Siwa Palace
             </p>
-            <h1 className="mt-1 text-4xl font-extrabold tracking-tight">{o("messages")}</h1>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+            <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {o("messages")}
+            </h1>
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground">
               {(["new", "read", "archived"] as const).map((status) => (
                 <span key={status} className="inline-flex items-center gap-2">
                   <span
@@ -199,7 +204,7 @@ function MessagesPage() {
         />
       </header>
 
-      <div className="sticky top-3 z-20 flex flex-col gap-3 rounded-[1.4rem] border border-border bg-card/95 p-2.5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.8)] backdrop-blur lg:flex-row lg:items-center">
+      <div className="sticky top-3 z-20 flex flex-col gap-2 rounded-2xl border border-border bg-card/95 p-2 backdrop-blur lg:flex-row lg:items-center">
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">{dc("search")}</span>
           <Search
@@ -212,7 +217,7 @@ function MessagesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={dc("search")}
-            className="h-11 w-full rounded-full border border-border bg-background ps-11 pe-4 text-sm font-semibold outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/30"
+            className="h-10 w-full rounded-full border border-border bg-background ps-11 pe-4 text-sm font-semibold outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/30"
           />
         </label>
         <div className="flex gap-1 overflow-x-auto" role="group" aria-label={o("messages")}>
@@ -228,7 +233,7 @@ function MessagesPage() {
                   setOpen(null);
                 }}
                 style={active ? { backgroundColor: "#111827", color: "#f8fafc" } : undefined}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-extrabold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
               >
                 {status ? o(`msg_${status}`) : o("all")}
                 {status && (
@@ -252,13 +257,13 @@ function MessagesPage() {
       {q.isLoading && <AdminDataGate state="loading" />}
       {q.isError && <AdminDataGate state="error" onRetry={() => q.refetch()} error={q.error} />}
       {q.isSuccess && (
-        <div className="grid overflow-hidden rounded-[2rem] border border-border bg-card shadow-[0_34px_90px_-58px_rgba(0,0,0,0.9)] lg:min-h-[640px] lg:grid-cols-[390px_minmax(0,1fr)]">
+        <div className="messages-workspace grid overflow-hidden rounded-[1.5rem] border border-border bg-card lg:grid-cols-[340px_minmax(0,1fr)]">
           <section
             aria-label={o("messages")}
             className="min-w-0 border-b border-border lg:border-b-0 lg:border-e"
           >
             {list.length === 0 ? (
-              <div className="grid min-h-72 place-items-center p-8 text-center">
+              <div className="grid min-h-44 place-items-center p-6 text-center">
                 <div>
                   <Inbox aria-hidden className="mx-auto text-copper" size={30} />
                   <p className="mt-3 text-sm font-semibold text-muted-foreground">
@@ -267,7 +272,7 @@ function MessagesPage() {
                 </div>
               </div>
             ) : (
-              <ul className="max-h-[520px] divide-y divide-border/70 overflow-y-auto lg:max-h-[760px]">
+              <ul className="max-h-[420px] divide-y divide-border/70 overflow-y-auto lg:max-h-[560px]">
                 {list.map((m) => {
                   const active = selected?.id === m.id;
                   return (
@@ -276,7 +281,7 @@ function MessagesPage() {
                         type="button"
                         aria-current={active}
                         onClick={() => expand(m.id, m.status)}
-                        className={`relative flex w-full items-start gap-3 px-4 py-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-copper ${active ? "bg-copper/12" : "hover:bg-secondary/60"}`}
+                        className={`relative flex w-full items-start gap-2.5 px-3.5 py-3 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-copper ${active ? "bg-copper/12" : "hover:bg-secondary/60"}`}
                       >
                         {active && (
                           <span
@@ -286,7 +291,7 @@ function MessagesPage() {
                         )}
                         <span
                           aria-hidden
-                          className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-base font-extrabold text-background"
+                          className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-foreground to-copper text-sm font-extrabold text-background"
                         >
                           {(m.name || m.email || "?").trim().charAt(0)}
                         </span>
@@ -310,7 +315,7 @@ function MessagesPage() {
                           </span>
                           <span
                             dir="auto"
-                            className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-muted-foreground"
+                            className="mt-0.5 line-clamp-1 text-[13px] leading-5 text-muted-foreground"
                           >
                             {m.message}
                           </span>
@@ -331,18 +336,18 @@ function MessagesPage() {
 
           <article
             aria-label={selected?.subject}
-            className="min-w-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--secondary)/0.65),transparent_45%)] p-5 sm:p-8 lg:p-10"
+            className="messages-detail min-w-0 bg-[radial-gradient(circle_at_top_right,hsl(var(--secondary)/0.5),transparent_42%)] p-4 sm:p-5"
           >
             {!selected ? (
-              <div className="grid min-h-72 place-items-center text-center text-sm font-semibold text-muted-foreground">
+              <div className="grid min-h-44 place-items-center text-center text-sm font-semibold text-muted-foreground">
                 {o("noMessages")}
               </div>
             ) : (
-              <div className="mx-auto max-w-3xl">
+              <div className="mx-auto max-w-none">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     style={statusChipStyle[selected.status as Status]}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold"
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-extrabold"
                   >
                     {selected.status === "new" && (
                       <span aria-hidden className="size-1.5 rounded-full bg-current" />
@@ -352,100 +357,105 @@ function MessagesPage() {
                   <time className="text-xs font-semibold tabular-nums text-muted-foreground">
                     {formatDateTime(lang, selected.created_at)}
                   </time>
-                </div>
-                <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-copper">
-                  {o("messageSubject")}
-                </p>
-                <h2
-                  dir="auto"
-                  className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl"
-                >
-                  {selected.subject}
-                </h2>
-                <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-border py-4">
-                  <span
-                    aria-hidden
-                    className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-primary to-copper text-lg font-extrabold text-primary-foreground"
-                  >
-                    {(selected.name || selected.email || "?").trim().charAt(0)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p dir="auto" className="truncate font-extrabold">
-                      {selected.name}
-                    </p>
-                    <p dir="ltr" className="truncate text-start text-sm text-muted-foreground">
-                      {selected.email}
-                      {selected.phone ? ` · ${selected.phone}` : ""}
-                    </p>
-                  </div>
-                  <Button asChild className="min-h-11 rounded-full px-5 font-extrabold">
-                    <a
-                      href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent((lang === "ar" ? "رد: " : "Re: ") + selected.subject)}`}
-                    >
-                      <Mail />
-                      {o("reply")}
-                    </a>
-                  </Button>
-                  {selected.phone && (
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="min-h-11 rounded-full px-5 font-extrabold"
-                    >
-                      <a href={`tel:${selected.phone.replace(/[^+\d]/g, "")}`}>
-                        <Phone />
-                        {selected.phone}
-                      </a>
-                    </Button>
+                  {canWrite && (
+                    <div className="ms-auto flex flex-wrap gap-1.5">
+                      {selected.status !== "archived" ? (
+                        <Button
+                          variant="ghost"
+                          className={`${btnOutline} min-h-10 rounded-full px-3.5 text-xs font-extrabold`}
+                          onClick={() => void setStatus(selected.id, "archived")}
+                        >
+                          <Archive aria-hidden size={15} />
+                          {o("archive")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          className={`${btnOutline} min-h-10 rounded-full px-3.5 text-xs font-extrabold`}
+                          onClick={() => void setStatus(selected.id, "read")}
+                        >
+                          <ArchiveRestore aria-hidden size={15} />
+                          {o("restore")}
+                        </Button>
+                      )}
+                      {selected.status === "read" && (
+                        <Button
+                          variant="ghost"
+                          className={`${btnOutline} min-h-10 rounded-full px-3.5 text-xs font-extrabold`}
+                          onClick={() => void setStatus(selected.id, "new")}
+                        >
+                          <RotateCcw aria-hidden size={15} />
+                          {o("msg_new")}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        className={`${btnDanger} min-h-10 rounded-full px-3.5 text-xs font-extrabold`}
+                        onClick={() => setConfirmDelete(selected.id)}
+                      >
+                        <Trash2 aria-hidden size={15} />
+                        {o("remove")}
+                      </Button>
+                    </div>
                   )}
                 </div>
-                <p
-                  dir="auto"
-                  className="whitespace-pre-wrap py-7 text-[17px] leading-8 text-foreground/90"
-                >
-                  {selected.message}
-                </p>
-                {canWrite && (
-                  <div className="flex flex-wrap gap-2 border-t border-border pt-5">
-                    {selected.status !== "archived" ? (
-                      <Button
-                        variant="ghost"
-                        className={`${btnOutline} min-h-11 rounded-full px-4 font-bold`}
-                        onClick={() => void setStatus(selected.id, "archived")}
-                      >
-                        <Archive aria-hidden size={16} />
-                        {o("archive")}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        className={`${btnOutline} min-h-11 rounded-full px-4 font-bold`}
-                        onClick={() => void setStatus(selected.id, "read")}
-                      >
-                        <ArchiveRestore aria-hidden size={16} />
-                        {o("restore")}
-                      </Button>
-                    )}
-                    {selected.status === "read" && (
-                      <Button
-                        variant="ghost"
-                        className={`${btnOutline} min-h-11 rounded-full px-4 font-bold`}
-                        onClick={() => void setStatus(selected.id, "new")}
-                      >
-                        <RotateCcw aria-hidden size={16} />
-                        {o("msg_new")}
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      className={`${btnDanger} min-h-11 rounded-full px-4 font-bold`}
-                      onClick={() => setConfirmDelete(selected.id)}
+
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-background/45">
+                  <div className="border-b border-border bg-gradient-to-br from-secondary/55 to-transparent px-4 py-3.5 sm:px-5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-copper">
+                      {o("messageSubject")}
+                    </p>
+                    <h2
+                      dir="auto"
+                      className="mt-1 text-xl font-extrabold leading-snug tracking-tight sm:text-2xl"
                     >
-                      <Trash2 aria-hidden size={16} />
-                      {o("remove")}
-                    </Button>
+                      {selected.subject}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                      <span
+                        aria-hidden
+                        className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-copper text-base font-extrabold text-primary-foreground ring-2 ring-copper/20"
+                      >
+                        {(selected.name || selected.email || "?").trim().charAt(0)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p dir="auto" className="truncate text-sm font-extrabold">
+                          {selected.name}
+                        </p>
+                        <p dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+                          {selected.email}
+                          {selected.phone ? ` · ${selected.phone}` : ""}
+                        </p>
+                      </div>
+                      <Button asChild className="min-h-10 rounded-full px-4 text-xs font-extrabold">
+                        <a
+                          href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent((lang === "ar" ? "رد: " : "Re: ") + selected.subject)}`}
+                        >
+                          <Mail />
+                          {o("reply")}
+                        </a>
+                      </Button>
+                      {selected.phone && (
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="min-h-10 rounded-full px-4 text-xs font-extrabold"
+                        >
+                          <a href={`tel:${selected.phone.replace(/[^+\d]/g, "")}`}>
+                            <Phone />
+                            {selected.phone}
+                          </a>
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                )}
+                  <p
+                    dir="auto"
+                    className="min-h-24 whitespace-pre-wrap px-4 py-4 text-[15px] leading-7 text-foreground/90 sm:px-5"
+                  >
+                    {selected.message}
+                  </p>
+                </div>
               </div>
             )}
           </article>

@@ -6,7 +6,7 @@ const messages = readFileSync("src/routes/_authenticated/admin.messages.tsx", "u
 describe("messages inbox workspace", () => {
   it("uses a master detail inbox instead of stacked accordions", () => {
     expect(messages).toContain('data-deep-premium="messages"');
-    expect(messages).toContain("lg:grid-cols-[390px_minmax(0,1fr)]");
+    expect(messages).toContain("lg:grid-cols-[340px_minmax(0,1fr)]");
     expect(messages).toContain("sticky top-3");
     expect(messages).toContain("aria-current={active}");
   });
