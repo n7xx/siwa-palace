@@ -324,6 +324,17 @@ interface Resource {
   ) => Promise<string | { code: string; path: string } | null>;
   /** Pre-delete guard inside the delete transaction; return an error code. */
   deleteGuard?: (client: import("pg").PoolClient, id: string) => Promise<string | null>;
+  /** Rows matching this SQL fragment are hidden from list/detail/update. */
+  visibleWhere?: string;
+  /**
+   * Custom delete inside the audit transaction (room categories soft-delete
+   * when historical references must be preserved). Return false for 404.
+   */
+  customDelete?: (
+    client: import("pg").PoolClient,
+    id: string,
+    identity: Identity,
+  ) => Promise<{ deleted: boolean; auditDetail?: Record<string, unknown> }>;
 }
 
 const RESOURCES: Resource[] = [
@@ -350,22 +361,86 @@ const RESOURCES: Resource[] = [
       sortOrder: "sort_order",
     },
     filters: { active: "active", archived: "archived", isTest: "is_test" },
-    deleteGuard: async (client, id) => {
-      const rooms = await client.query(
-        `SELECT 1 FROM physical_rooms WHERE category_id = $1 LIMIT 1`,
+    visibleWhere: "deleted_at IS NULL",
+    customDelete: async (client, id, identity) => {
+      // Lock the category first so a room/plan/closure cannot attach to it
+      // between the reference counts and the delete. Physical rooms are an
+      // absolute stop: an archived category is only deletable when empty.
+      const found = await client.query(
+        `SELECT name, archived, active,
+                (SELECT count(*)::int FROM physical_rooms WHERE category_id = $1) AS rooms,
+                (SELECT count(*)::int FROM reservations WHERE category_id = $1) AS reservations,
+                (SELECT count(*)::int FROM inventory_holds WHERE category_id = $1) AS holds,
+                (SELECT count(*)::int FROM rate_plans WHERE category_id = $1) AS rate_plans,
+                (SELECT count(*)::int FROM inventory_blocks WHERE category_id = $1) AS closures
+           FROM room_categories
+          WHERE id = $1 AND deleted_at IS NULL
+          FOR UPDATE`,
         [id],
       );
-      if (rooms.rowCount) return "category_has_rooms";
-      const bookings = await client.query(
-        `SELECT 1 FROM reservations WHERE category_id = $1
-         UNION ALL SELECT 1 FROM inventory_holds WHERE category_id = $1 LIMIT 1`,
-        [id],
-      );
-      if (bookings.rowCount) return "category_has_bookings";
-      const plans = await client.query(`SELECT 1 FROM rate_plans WHERE category_id = $1 LIMIT 1`, [
-        id,
-      ]);
-      return plans.rowCount ? "category_has_rate_plans" : null;
+      const category = found.rows[0] as
+        | {
+            name: Record<string, string>;
+            archived: boolean;
+            active: boolean;
+            rooms: number;
+            reservations: number;
+            holds: number;
+            rate_plans: number;
+            closures: number;
+          }
+        | undefined;
+      if (!category) return { deleted: false };
+      if (category.rooms > 0) {
+        throw Object.assign(new Error("category_has_rooms"), { status: 409 });
+      }
+      const references = {
+        reservations: category.reservations,
+        holds: category.holds,
+        ratePlans: category.rate_plans,
+        closures: category.closures,
+      };
+      const referenceCount =
+        references.reservations + references.holds + references.ratePlans + references.closures;
+      if (!category.archived) {
+        // Working categories keep the old hard-delete contract: history
+        // must be cleared first, never silently tombstoned.
+        if (references.reservations > 0 || references.holds > 0) {
+          throw Object.assign(new Error("category_has_bookings"), { status: 409 });
+        }
+        if (references.ratePlans > 0) {
+          throw Object.assign(new Error("category_has_rate_plans"), { status: 409 });
+        }
+        if (references.closures > 0) {
+          throw Object.assign(new Error("category_has_closures"), { status: 409 });
+        }
+      }
+      // An empty archived category with history (for example "magy", whose
+      // rooms now live in Double) is soft-deleted: it leaves the archive
+      // and every dashboard/public surface, while reservations, holds,
+      // rate plans and closures keep their historical reference. With no
+      // references at all the row is hard-deleted.
+      const mode = category.archived && referenceCount > 0 ? "soft" : "hard";
+      if (mode === "soft") {
+        await client.query(
+          `UPDATE room_categories
+              SET deleted_at = now(), deleted_by = $2, archived = true,
+                  active = false, updated_at = now()
+            WHERE id = $1`,
+          [id, identity.userId],
+        );
+      } else {
+        await client.query(`DELETE FROM room_categories WHERE id = $1`, [id]);
+      }
+      return {
+        deleted: true,
+        auditDetail: {
+          name: category.name,
+          archived: category.archived,
+          mode,
+          references,
+        },
+      };
     },
     orderBy: "sort_order, id",
     conflictCheck: async (ctx, data, existingId) => {
@@ -378,7 +453,7 @@ const RESOURCES: Resource[] = [
       for (const [locale, normalized] of names) {
         const duplicate = await ctx.pool.query(
           `SELECT 1 FROM room_categories
-            WHERE archived = false
+            WHERE archived = false AND deleted_at IS NULL
               AND lower(btrim(name ->> $1)) = $2
               AND ($3::text IS NULL OR id <> $3)
             LIMIT 1`,
@@ -415,7 +490,7 @@ const RESOURCES: Resource[] = [
     conflictCheck: async (ctx, data, existingId) => {
       const category = await ctx.pool.query(
         `SELECT 1 FROM room_categories
-          WHERE id = $1 AND archived = false
+          WHERE id = $1 AND archived = false AND deleted_at IS NULL
             AND lower(btrim(coalesce(name ->> 'en', ''))) IN ('single', 'double', 'triple')
           LIMIT 1`,
         [data.categoryId],
@@ -485,7 +560,7 @@ const RESOURCES: Resource[] = [
     conflictCheck: async (ctx, data) => {
       const category = await ctx.pool.query(
         `SELECT deposit_percent FROM room_categories
-          WHERE id = $1 AND archived = false
+          WHERE id = $1 AND archived = false AND deleted_at IS NULL
             AND lower(btrim(coalesce(name ->> 'en', ''))) IN ('single', 'double', 'triple')
           LIMIT 1`,
         [data.categoryId],
@@ -523,9 +598,10 @@ const RESOURCES: Resource[] = [
         if (!room.rowCount) return { code: "closure_room_not_found", path: "roomId" };
       }
       if (scope === "category") {
-        const category = await ctx.pool.query(`SELECT 1 FROM room_categories WHERE id = $1`, [
-          categoryId,
-        ]);
+        const category = await ctx.pool.query(
+          `SELECT 1 FROM room_categories WHERE id = $1 AND deleted_at IS NULL`,
+          [categoryId],
+        );
         if (!category.rowCount) return { code: "closure_category_not_found", path: "categoryId" };
       }
       // Refuse a closure over an active booking. Exact room assignments
@@ -922,7 +998,7 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       if (!identity) return;
       const { limit, offset } = pagination(req);
       const query = req.query as Record<string, unknown>;
-      const where: string[] = [];
+      const where: string[] = resource.visibleWhere ? [resource.visibleWhere] : [];
       const params: unknown[] = [];
       for (const [param, column] of Object.entries(resource.filters ?? {})) {
         if (query[param] === undefined) continue;
@@ -953,7 +1029,10 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const identity = await readGuard(ctx, resource, req, reply);
       if (!identity) return;
       const { id } = req.params as { id: string };
-      const rows = await ctx.pool.query(`SELECT * FROM ${resource.table} WHERE id = $1`, [id]);
+      const rows = await ctx.pool.query(
+        `SELECT * FROM ${resource.table} WHERE id = $1${resource.visibleWhere ? ` AND ${resource.visibleWhere}` : ""}`,
+        [id],
+      );
       if (!rows.rows[0]) return deny(reply, 404, "not_found");
       return { item: rows.rows[0] };
     });
@@ -998,7 +1077,10 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const identity = await guard(ctx, resource, req, reply);
       if (!identity) return;
       const { id } = req.params as { id: string };
-      const existing = await ctx.pool.query(`SELECT * FROM ${resource.table} WHERE id = $1`, [id]);
+      const existing = await ctx.pool.query(
+        `SELECT * FROM ${resource.table} WHERE id = $1${resource.visibleWhere ? ` AND ${resource.visibleWhere}` : ""}`,
+        [id],
+      );
       if (!existing.rows[0]) return deny(reply, 404, "not_found");
       // Partial update: validate the merged shape so cross-field rules
       // (nights, seasons, dates) still hold, then write only sent fields.
@@ -1092,9 +1174,12 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
             `UPDATE ${resource.table}
                 SET ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")}
                     ${hasUpdatedAt ? ", updated_at = now()" : ""}
-              WHERE id = $1 RETURNING *`,
+              WHERE id = $1${resource.visibleWhere ? ` AND ${resource.visibleWhere}` : ""} RETURNING *`,
             [id, ...columns.map((column) => row[column])],
           );
+          if (!updated.rows[0]) {
+            throw Object.assign(new Error("not_found"), { status: 404 });
+          }
           await audit(client, identity.userId, `${resource.auditName}.updated`, id, {
             fields: Object.keys(sent),
             ...(resource.path === "inventory-blocks"
@@ -1123,6 +1208,19 @@ export function registerAdminCrudRoutes(app: FastifyInstance, ctx: RouteContext)
       const { id } = req.params as { id: string };
       try {
         const deleted = await writeWithAudit(ctx, async (client) => {
+          if (resource.customDelete) {
+            const result = await resource.customDelete(client, id, identity);
+            if (result.deleted) {
+              await audit(
+                client,
+                identity.userId,
+                `${resource.auditName}.deleted`,
+                id,
+                result.auditDetail ?? {},
+              );
+            }
+            return { rowCount: result.deleted ? 1 : 0 };
+          }
           const guardCode = await resource.deleteGuard?.(client, id);
           if (guardCode) {
             throw Object.assign(new Error(guardCode), { status: 409 });
@@ -1873,7 +1971,7 @@ function registerDashboardRoutes(app: FastifyInstance, ctx: RouteContext): void 
     if (isAdmin) {
       const adminCounts = await ctx.pool.query<Record<string, string>>(
         `SELECT
-           (SELECT count(*)::text FROM room_categories WHERE active) AS active_categories,
+           (SELECT count(*)::text FROM room_categories WHERE active AND deleted_at IS NULL) AS active_categories,
            (SELECT count(*)::text FROM physical_rooms WHERE active) AS active_rooms,
            (SELECT count(*)::text FROM gallery_items WHERE visible) AS visible_gallery,
            (SELECT count(*)::text FROM storage_objects) AS storage_objects,

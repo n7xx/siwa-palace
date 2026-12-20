@@ -1181,7 +1181,7 @@ export const dashboardData = {
   showLegacyRooms: "Alte / archivierte Zimmer anzeigen",
   archiveRoomsCategories: "Archiv der Zimmer und Kategorien",
   archiveRoomsCategoriesHint:
-    "Archivierte Kategorien sowie alte oder inaktive Zimmer sind hier. Nichts wurde gelöscht.",
+    "Archivierte Kategorien und alte oder inaktive Zimmer stehen hier. Leere archivierte Kategorien können gelöscht werden; historische Einträge bleiben erhalten.",
   showArchive: "Archiv öffnen",
   hideArchive: "Archiv ausblenden",
   archivedCategories: "Archivierte Kategorien",
@@ -1197,11 +1197,11 @@ export const dashboardData = {
   restoreCategoryAs: "Wiederherstellen als",
   archiveEmptyCategoryStatus: "Leer · nichts wiederherzustellen",
   archiveEmptyCategoryHint:
-    "Dieser Kategorie sind derzeit keine Zimmer zugeordnet, also gibt es nichts wiederherzustellen. Wurden ihre Zimmer früher verschoben, arbeiten sie bereits in ihrer aktuellen Kategorie; dieser alte Eintrag bleibt nur für die Historie und kehrt nicht als vierte Kategorie zurück.",
+    "Dieser Kategorie sind keine Zimmer zugeordnet, also gibt es nichts wiederherzustellen. Wurden ihre Zimmer verschoben, arbeiten sie bereits in ihrer aktuellen Kategorie. Sie können diesen leeren archivierten Eintrag löschen; historische Buchungen bleiben erhalten.",
   archiveNoArchivedRooms:
     "Derzeit keine archivierten oder alten Zimmer. Jedes Zimmer ist aktiv und Single, Double oder Triple zugeordnet.",
   archiveNothingToRestore:
-    "Derzeit wartet nichts auf Wiederherstellung. Unten stehen nur leere alte Einträge für die Historie.",
+    "Derzeit wartet nichts auf Wiederherstellung. Unten stehen leere archivierte Einträge, die Sie löschen können; historische Buchungen bleiben erhalten.",
   categoryRestored: "Kategorie und Zimmer wiederhergestellt",
   roomRestored: "Zimmer wiederhergestellt",
   restoreUnavailable: "Wiederherstellung nicht verfügbar",
@@ -1240,6 +1240,10 @@ export const dashboardData = {
     "Dieses Zimmer endgültig löschen? Seine geschlossenen Daten werden mit entfernt.",
   deleteCategoryConfirm:
     "Diesen Zimmertyp endgültig löschen? Nur möglich, wenn er keine Zimmer hat.",
+  deleteArchivedCategory: "Kategorie löschen",
+  deleteArchivedCategoryConfirm:
+    "Diese leere archivierte Kategorie aus dem Archiv löschen? Sie hat keine Zimmer. Historische Buchungen, Tarifpläne und Schließungen bleiben erhalten:",
+  categoryDeleted: "Kategorie gelöscht",
   saveFieldDiscountPercent: "Rabatt %",
   saveFieldDiscountStart: "Rabatt-Startdatum",
   saveFieldDiscountEnd: "Rabatt-Enddatum",
@@ -1251,6 +1255,8 @@ export const dashboardData = {
   saveErrorCategoryHasBookings:
     "dieser Zimmertyp hat Buchungen und kann nicht gelöscht werden. Deaktivieren Sie ihn stattdessen.",
   saveErrorCategoryHasRatePlans: "dieser Zimmertyp hat noch Tarifpläne. Löschen Sie diese zuerst.",
+  saveErrorCategoryHasClosures:
+    "dieser Zimmertyp hat noch Schließungen. Öffnen oder löschen Sie diese zuerst.",
   saveErrorRoomHasActiveBookings:
     "dieses Zimmer hat eine aktive Buchung und kann noch nicht gelöscht werden.",
   saveErrorRoomHasHistory:

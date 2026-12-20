@@ -1169,7 +1169,7 @@ export const dashboardData = {
   showLegacyRooms: "Mostra camere vecchie / archiviate",
   archiveRoomsCategories: "Archivio camere e categorie",
   archiveRoomsCategoriesHint:
-    "Categorie archiviate e camere vecchie o inattive sono qui. Nulla è stato eliminato.",
+    "Qui ci sono categorie archiviate e camere vecchie o inattive. Le categorie archiviate vuote possono essere eliminate; lo storico resta conservato.",
   showArchive: "Apri archivio",
   hideArchive: "Nascondi archivio",
   archivedCategories: "Categorie archiviate",
@@ -1185,11 +1185,11 @@ export const dashboardData = {
   restoreCategoryAs: "Ripristina come",
   archiveEmptyCategoryStatus: "Vuota · niente da ripristinare",
   archiveEmptyCategoryHint:
-    "Nessuna camera è collegata a questa categoria ora, quindi non c’è niente da ripristinare. Se le sue camere sono state spostate prima, funzionano già nella loro categoria attuale; questo vecchio record resta solo per lo storico e non tornerà come quarta categoria.",
+    "Nessuna camera è collegata a questa categoria, quindi non c’è niente da ripristinare. Se le sue camere sono state spostate, funzionano già nella loro categoria attuale. Puoi eliminare questo record archiviato vuoto; le prenotazioni storiche restano conservate.",
   archiveNoArchivedRooms:
     "Nessuna camera archiviata o vecchia al momento. Ogni camera è attiva e collegata a Single, Double o Triple.",
   archiveNothingToRestore:
-    "Niente in attesa di ripristino al momento. Sotto ci sono solo vecchi record vuoti conservati per lo storico.",
+    "Niente in attesa di ripristino. Sotto ci sono record archiviati vuoti che puoi eliminare; le prenotazioni storiche restano conservate.",
   categoryRestored: "Categoria e camere ripristinate",
   roomRestored: "Camera ripristinata",
   restoreUnavailable: "Ripristino non disponibile",
@@ -1228,6 +1228,10 @@ export const dashboardData = {
     "Eliminare definitivamente questa camera? Anche le sue date chiuse saranno rimosse.",
   deleteCategoryConfirm:
     "Eliminare definitivamente questo tipo di camera? Solo se non ha camere fisiche.",
+  deleteArchivedCategory: "Elimina categoria",
+  deleteArchivedCategoryConfirm:
+    "Eliminare questa categoria archiviata vuota dall’archivio? Non ha camere fisiche. Prenotazioni, tariffe e chiusure storiche restano conservate:",
+  categoryDeleted: "Categoria eliminata",
   saveFieldDiscountPercent: "Sconto %",
   saveFieldDiscountStart: "Data inizio sconto",
   saveFieldDiscountEnd: "Data fine sconto",
@@ -1240,6 +1244,8 @@ export const dashboardData = {
     "questo tipo di camera ha prenotazioni e non può essere eliminato. Disattivalo invece.",
   saveErrorCategoryHasRatePlans:
     "questo tipo di camera ha ancora piani tariffari. Eliminali prima.",
+  saveErrorCategoryHasClosures:
+    "questo tipo di camera ha ancora chiusure. Riaprile o eliminale prima.",
   saveErrorRoomHasActiveBookings:
     "questa camera ha una prenotazione attiva e non può ancora essere eliminata.",
   saveErrorRoomHasHistory:

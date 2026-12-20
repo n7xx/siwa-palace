@@ -360,16 +360,20 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
     setPendingDeleteCategory(c);
   };
   const deleteCategory = async (c: RoomCategory) => {
+    // Only the category leaves the local model. Rate plans, closures and
+    // reservations are never stripped here: the server hard-deletes an
+    // unreferenced category and soft-deletes an empty archived one with
+    // history, preserving every historical reference.
     const r = finish(
       await guarded(() =>
         update((d) => ({
           ...d,
           categories: d.categories.filter((x) => x.id !== c.id),
-          ratePlans: d.ratePlans.filter((x) => x.categoryId !== c.id),
-          blocks: d.blocks.filter((x) => !(x.scope === "category" && x.categoryId === c.id)),
         })),
       ),
       "inventory-category-delete",
+      false,
+      dc("categoryDeleted"),
     );
     if (r?.ok) setPendingDeleteCategory(null);
   };
@@ -1487,6 +1491,21 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                   )}
                                 </div>
                                 <Badge tone="neutral">{dc("archivedCategories")}</Badge>
+                                {canWrite && category.archived && roomCount === 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="min-h-11 rounded-full border border-destructive/40 bg-card px-4 font-extrabold text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-destructive"
+                                    title={`${dc("deleteArchivedCategory")}: ${name}`}
+                                    aria-label={`${dc("deleteArchivedCategory")}: ${name}`}
+                                    disabled={busy}
+                                    onClick={() => setPendingDeleteCategory(category)}
+                                  >
+                                    <Trash2 size={16} aria-hidden />
+                                    {dc("deleteArchivedCategory")}
+                                  </Button>
+                                )}
                                 {canWrite &&
                                   (restorePlan ? (
                                     <Button
@@ -1696,9 +1715,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
       )}
       {pendingDeleteCategory && (
         <ConfirmDialog
-          message={`${dc("deleteCategoryConfirm")} ${
-            importedText(pendingDeleteCategory.name, lang) || dc("unnamedRoom")
-          }`}
+          message={`${dc(
+            pendingDeleteCategory.archived
+              ? "deleteArchivedCategoryConfirm"
+              : "deleteCategoryConfirm",
+          )} ${importedText(pendingDeleteCategory.name, lang) || dc("unnamedRoom")}`}
           busy={busy}
           onCancel={() => setPendingDeleteCategory(null)}
           onConfirm={() => void deleteCategory(pendingDeleteCategory)}

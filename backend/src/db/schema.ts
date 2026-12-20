@@ -219,6 +219,10 @@ export const roomCategories = pgTable("room_categories", {
   // Only Single/Double/Triple stay unarchived (0039); historical rows keep
   // their references but leave every working/public surface.
   archived: boolean("archived").notNull().default(false),
+  // Soft delete (0041): an empty archived category can leave the archive
+  // while historical reservations/plans/closures keep their reference.
+  deletedAt: tsOpt("deleted_at"),
+  deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
   // Test/sample inventory (0032): dashboard-visible, never public.
   isTest: boolean("is_test").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),

@@ -1167,7 +1167,7 @@ export const dashboardData = {
   showLegacyRooms: "Mostrar habitaciones antiguas / archivadas",
   archiveRoomsCategories: "Archivo de habitaciones y categorías",
   archiveRoomsCategoriesHint:
-    "Las categorías archivadas y las habitaciones antiguas o inactivas están aquí. No se eliminó nada.",
+    "Aquí están las categorías archivadas y las habitaciones antiguas o inactivas. Las categorías archivadas vacías se pueden eliminar; el historial se conserva.",
   showArchive: "Abrir archivo",
   hideArchive: "Ocultar archivo",
   archivedCategories: "Categorías archivadas",
@@ -1183,11 +1183,11 @@ export const dashboardData = {
   restoreCategoryAs: "Restaurar como",
   archiveEmptyCategoryStatus: "Vacía · nada que restaurar",
   archiveEmptyCategoryHint:
-    "Ninguna habitación está vinculada a esta categoría ahora, así que no hay nada que restaurar. Si sus habitaciones se movieron antes, ya funcionan en su categoría actual; este registro antiguo queda solo para el historial y no volverá como cuarta categoría.",
+    "Ninguna habitación está vinculada a esta categoría, así que no hay nada que restaurar. Si sus habitaciones se movieron, ya funcionan en su categoría actual. Puedes eliminar este registro archivado vacío; las reservas históricas se conservan.",
   archiveNoArchivedRooms:
     "No hay habitaciones archivadas o antiguas ahora. Cada habitación está activa y vinculada a Single, Double o Triple.",
   archiveNothingToRestore:
-    "Nada espera restauración ahora. Abajo solo hay registros antiguos vacíos guardados para el historial.",
+    "Nada espera restauración ahora. Abajo hay registros archivados vacíos que puedes eliminar; las reservas históricas se conservan.",
   categoryRestored: "Categoría y habitaciones restauradas",
   roomRestored: "Habitación restaurada",
   restoreUnavailable: "Restauración no disponible",
@@ -1226,6 +1226,10 @@ export const dashboardData = {
     "¿Eliminar esta habitación para siempre? Sus fechas cerradas también se eliminan.",
   deleteCategoryConfirm:
     "¿Eliminar este tipo de habitación para siempre? Solo funciona si no tiene habitaciones físicas.",
+  deleteArchivedCategory: "Eliminar categoría",
+  deleteArchivedCategoryConfirm:
+    "¿Eliminar esta categoría archivada vacía del archivo? No tiene habitaciones físicas. Las reservas, tarifas y cierres históricos se conservan:",
+  categoryDeleted: "Categoría eliminada",
   saveFieldDiscountPercent: "Descuento %",
   saveFieldDiscountStart: "Fecha de inicio del descuento",
   saveFieldDiscountEnd: "Fecha de fin del descuento",
@@ -1238,6 +1242,8 @@ export const dashboardData = {
     "este tipo de habitación tiene reservas y no se puede eliminar. Desactívalo en su lugar.",
   saveErrorCategoryHasRatePlans:
     "este tipo de habitación aún tiene planes de tarifas. Elimínalos primero.",
+  saveErrorCategoryHasClosures:
+    "este tipo de habitación aún tiene cierres. Reábralos o elimínelos primero.",
   saveErrorRoomHasActiveBookings:
     "esta habitación tiene una reserva activa y aún no se puede eliminar.",
   saveErrorRoomHasHistory:
