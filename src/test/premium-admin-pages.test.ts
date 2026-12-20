@@ -24,6 +24,7 @@ describe("premium users, emails, integrations and audit pages", () => {
     expect(css).toContain(".premium-hero");
     expect(css).toContain(".premium-kpi");
     expect(css).toContain(".premium-toolbar");
+    expect(css).toContain("border-radius: 16px");
   });
 
   it("integrations render as health cards with a clear connected state", () => {

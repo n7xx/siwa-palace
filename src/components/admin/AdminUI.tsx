@@ -18,9 +18,9 @@ import type { Lang } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export const inputCls =
-  "min-h-12 w-full rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15";
+  "min-h-12 w-full rounded-2xl border border-input bg-card hover:border-copper/45 px-4 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15";
 export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
 export const btnOutline =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background/70 px-4 py-2 text-sm font-bold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/20 disabled:translate-y-0 disabled:opacity-50";
 export const btnDanger =
@@ -360,7 +360,7 @@ export function LocalizedField({
   );
   const visibleLangs = showAllLangs ? LANGUAGES : primaryLangs;
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+    <section className="min-w-0 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-card to-copper/5 p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
         <label htmlFor={fieldId} className="text-sm font-semibold">
           {label}

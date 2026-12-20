@@ -20,7 +20,7 @@ describe("premium operations dashboard pages", () => {
     expect(adminUi).toContain("min-h-11 items-center justify-center gap-2 rounded-full");
     expect(adminUi).not.toContain("min-h-10 rounded-md");
     const css = read("src/admin.css");
-    expect(css).toContain("border-radius: 1.75rem");
+    expect(css).toContain("border-radius: 28px");
   });
 
   it("keeps deposits and reservations cards premium with 44px controls", () => {
