@@ -24,6 +24,24 @@ describe("simplified booking card", () => {
     expect(card).not.toContain("price(balanceMinor)");
   });
 
+  it("makes the booking details label clearly readable", () => {
+    const summary = card.slice(card.indexOf("<summary"), card.indexOf("</summary>"));
+    expect(summary).toContain("text-sm font-extrabold text-foreground");
+    expect(summary).toContain("underline");
+    expect(summary).toContain("<ChevronDown");
+    expect(summary).not.toContain("text-foreground/75");
+  });
+
+  it("makes status, nights and guests labels and values clearly readable", () => {
+    expect(card).toContain(
+      'text-sm font-extrabold text-foreground">\n                        {bookingCount(lang, r.nights',
+    );
+    expect(card).toContain(
+      'text-sm font-extrabold text-foreground">\n                        {bookingCount(lang, r.adults + r.children',
+    );
+    expect(card).toContain("text-[13px] font-extrabold");
+  });
+
   it("stays responsive and high contrast in RTL and on mobile", () => {
     expect(card).toContain("sm:grid-cols-2");
     expect(card).toContain("xl:grid-cols-");
