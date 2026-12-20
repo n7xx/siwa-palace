@@ -22,7 +22,7 @@ export function PageHeader({
   return (
     <div
       data-premium-page-header="true"
-      className="relative rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7"
+      className="relative rounded-[1.75rem] border border-border/80 bg-card p-5 sm:p-7"
     >
       <div
         aria-hidden
@@ -46,7 +46,7 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div className="flex shrink-0 flex-wrap gap-2 [&>a]:min-h-11 [&>a]:rounded-full [&>a]:px-5 [&>a]:font-bold [&>a]:shadow-sm [&>a]:transition [&>a:hover]:-translate-y-0.5 [&>a:hover]:shadow-md [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:shadow-sm [&>button]:transition [&>button:hover]:-translate-y-0.5 [&>button:hover]:shadow-md [&>div>a]:min-h-11 [&>div>a]:rounded-full [&>div>a]:px-5 [&>div>a]:font-bold [&>div>a]:shadow-sm [&>div>a]:transition [&>div>a:hover]:-translate-y-0.5 [&>div>a:hover]:shadow-md [&>div>button]:min-h-11 [&>div>button]:rounded-full [&>div>button]:px-5 [&>div>button]:font-bold [&>div>button]:shadow-sm [&>div>button]:transition [&>div>button:hover]:-translate-y-0.5 [&>div>button:hover]:shadow-md">
+          <div className="flex shrink-0 flex-wrap gap-2 [&>a]:min-h-11 [&>a]:rounded-full [&>a]:px-5 [&>a]:font-bold [&>a]:transition [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:transition [&>div>a]:min-h-11 [&>div>a]:rounded-full [&>div>a]:px-5 [&>div>a]:font-bold [&>div>a]:transition [&>div>button]:min-h-11 [&>div>button]:rounded-full [&>div>button]:px-5 [&>div>button]:font-bold [&>div>button]:transition">
             {actions}
           </div>
         )}
@@ -81,7 +81,10 @@ export function StatCard({
   progress?: number;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_55px_-30px_rgba(0,0,0,0.8)]">
+    <div
+      data-stat-card="solid"
+      className="group relative min-h-36 overflow-hidden rounded-[1.5rem] border border-border bg-card p-5 text-card-foreground"
+    >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-copper to-primary/40"
@@ -91,23 +94,30 @@ export function StatCard({
           {label}
         </p>
         <span
-          className={`grid size-11 shrink-0 place-items-center rounded-2xl shadow-sm ring-1 ring-border/60 ${tones[tone]}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl border border-border/70 ${tones[tone]}`}
         >
           <I size={20} />
         </span>
       </div>
       <p className="mt-3 min-w-0 text-[1.9rem] font-extrabold leading-tight tracking-tight tabular-nums">
-        <bdi className="block truncate">{value}</bdi>
+        <bdi className="block break-words">{value}</bdi>
       </p>
       {progress !== undefined && (
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted shadow-inner" aria-hidden>
+        <div
+          className="mt-4 h-2.5 overflow-hidden rounded-full border border-border/70 bg-secondary"
+          aria-hidden
+        >
           <div
             className="h-full rounded-full bg-gradient-to-r from-primary to-copper transition-[width] duration-500"
             style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
           />
         </div>
       )}
-      {hint && <p className="mt-3 truncate text-xs font-medium text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p className="mt-3 break-words text-xs font-semibold leading-5 text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -129,21 +139,19 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <div
-      className={`admin-card min-w-0 max-w-full overflow-hidden rounded-[1.75rem] shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)] ${className}`}
-    >
+    <div className={`admin-card min-w-0 max-w-full overflow-hidden rounded-[1.75rem] ${className}`}>
       {(title || action) && (
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-gradient-to-br from-copper/10 via-transparent to-secondary/50 px-5 py-3">
           <h2 className="flex min-w-0 items-center gap-3 truncate text-[15px] font-extrabold tracking-tight">
             {I && (
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
                 <I size={18} aria-hidden />
               </span>
             )}
             {title}
           </h2>
           {action && (
-            <div className="[&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-4 [&>button]:font-bold [&>button]:shadow-sm [&>button]:transition [&>button:hover]:-translate-y-0.5 [&>button:hover]:shadow-md">
+            <div className="[&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-4 [&>button]:font-bold [&>button]:transition">
               {action}
             </div>
           )}
@@ -167,13 +175,13 @@ export function EmptyState({
 }) {
   return (
     <div className="grid place-items-center px-6 py-14 text-center">
-      <span className="grid size-16 place-items-center rounded-[1.25rem] bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg ring-4 ring-copper/15">
+      <span className="grid size-16 place-items-center rounded-[1.25rem] bg-gradient-to-br from-primary to-copper text-primary-foreground ring-4 ring-copper/15">
         <I size={28} aria-hidden />
       </span>
       <p className="mt-5 text-base font-extrabold tracking-tight">{title}</p>
       {hint && <p className="mt-1.5 max-w-sm text-sm font-medium text-muted-foreground">{hint}</p>}
       {action && (
-        <div className="mt-6 [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:shadow-md [&>button]:transition [&>button:hover]:-translate-y-0.5">
+        <div className="mt-6 [&>button]:min-h-11 [&>button]:rounded-full [&>button]:px-5 [&>button]:font-bold [&>button]:transition">
           {action}
         </div>
       )}
@@ -194,7 +202,7 @@ export function Badge({
     tone === "success" ? { backgroundColor: "#dcfce7", color: "#14532d" } : undefined;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3 py-1.5 text-xs font-bold shadow-sm ${tones[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3 py-1.5 text-xs font-bold ${tones[tone]}`}
       style={style}
     >
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
@@ -221,7 +229,7 @@ export function Initials({ name }: { name: string }) {
       .join("") || "?";
   return (
     <span
-      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-xs font-extrabold text-primary-foreground shadow-md ring-2 ring-copper/20"
+      className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-xs font-extrabold text-primary-foreground ring-2 ring-copper/20"
       aria-hidden
     >
       {letters}
@@ -243,7 +251,7 @@ export function LiveIndicator() {
       disabled={live === "live"}
       title={hint}
       aria-label={`${label}. ${hint}`}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 ${live === "offline" ? "border-copper/50 bg-copper/10 text-foreground hover:bg-copper/20" : "border-border bg-card text-foreground"}`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition disabled:cursor-default disabled:hover:translate-y-0 ${live === "offline" ? "border-copper/50 bg-copper/10 text-foreground hover:bg-copper/20" : "border-border bg-card text-foreground"}`}
     >
       <span className="relative flex size-2">
         {live === "live" && (
@@ -277,7 +285,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain rounded-full border border-foreground/15 bg-muted/70 p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap"
+      className="admin-segmented-scroll flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain rounded-[1.35rem] border border-foreground/15 bg-muted/70 p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:justify-center"
     >
       {options.map((o) => {
         const active = value === o.value;
@@ -299,8 +307,7 @@ export function Segmented<T extends string>({
                     backgroundColor: "#f8fafc",
                     borderColor: "#ffffff",
                     color: "#111827",
-                    boxShadow: "0 0 0 3px #111827, 0 0 0 7px #f59e0b, 0 14px 28px rgba(0,0,0,.45)",
-                    transform: "translateY(-2px) scale(1.04)",
+                    boxShadow: "inset 0 0 0 2px #111827, 0 0 0 2px #f59e0b",
                     zIndex: 10,
                   }
                 : highlighted
@@ -308,8 +315,7 @@ export function Segmented<T extends string>({
                       backgroundColor: "#f59e0b",
                       borderColor: "#fbbf24",
                       color: "#111827",
-                      boxShadow: "0 0 0 3px #111827, 0 12px 26px rgba(0,0,0,.45)",
-                      transform: "translateY(-2px) scale(1.04)",
+                      boxShadow: "inset 0 0 0 2px #111827",
                       zIndex: 10,
                     }
                   : undefined
@@ -318,10 +324,10 @@ export function Segmented<T extends string>({
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
             }
             onClick={() => onChange(o.value)}
-            className={`group relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none ${
+            className={`group relative flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] leading-none transition-colors duration-150 focus-visible:outline-none ${
               active
-                ? "z-10 -translate-y-0.5 scale-[1.03] border-foreground bg-foreground font-extrabold text-background shadow-xl ring-4 ring-foreground/25 hover:scale-[1.05] hover:bg-foreground focus-visible:ring-4 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-                : "border-foreground/20 bg-card font-bold text-foreground shadow-sm hover:z-10 hover:-translate-y-0.5 hover:scale-[1.04] hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-lg hover:ring-4 hover:ring-primary/30 focus-visible:z-10 focus-visible:-translate-y-0.5 focus-visible:scale-[1.04] focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:ring-4 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                ? "z-10 border-foreground bg-foreground font-extrabold text-background ring-2 ring-foreground/25 hover:bg-foreground focus-visible:ring-2 focus-visible:ring-foreground/40"
+                : "border-foreground/20 bg-card font-bold text-foreground hover:z-10 hover:border-primary hover:bg-primary hover:text-primary-foreground hover:ring-2 hover:ring-primary/30 focus-visible:z-10 focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
             }`}
           >
             {active && (
