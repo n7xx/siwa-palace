@@ -591,7 +591,10 @@ function BookPage() {
                 </p>
                 <ul className="mt-5 grid gap-5 md:grid-cols-3">
                   {unpricedCategories.map((cat) => {
-                    const photo = cat.photos
+                    const photo = [
+                      ...cat.photos,
+                      ...(cat.publicRooms ?? []).flatMap((room) => room.photos ?? []),
+                    ]
                       .map((url) => classifyPersistedMedia(url, false))
                       .find((media) => media.url && !media.isPlaceholder)?.url;
                     return (
@@ -629,7 +632,13 @@ function BookPage() {
             ) : (
               <ul className="mt-6 space-y-5">
                 {results.map(({ cat, cheapest, available }) => {
-                  const realPhoto = cat.photos
+                  const realPhoto = [
+                    ...cat.photos,
+                    ...(cat.publicRooms ?? []).flatMap((room) => room.photos ?? []),
+                    ...data.rooms
+                      .filter((room) => room.categoryId === cat.id)
+                      .flatMap((room) => room.photos ?? []),
+                  ]
                     .map((url) => classifyPersistedMedia(url, false))
                     .find((media) => media.url && !media.isPlaceholder)?.url;
                   const photo = realPhoto;
