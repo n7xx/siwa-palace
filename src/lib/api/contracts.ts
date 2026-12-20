@@ -463,6 +463,7 @@ export interface ApiGuestInput {
   email: string;
   phone: string;
   country: string;
+  nationality?: string;
   arrivalTime: string;
   requests: string;
 }

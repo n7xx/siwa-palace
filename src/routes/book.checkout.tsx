@@ -102,6 +102,7 @@ function CheckoutPage() {
     email: "",
     phone: "",
     country: "",
+    nationality: "",
     arrivalTime: "",
     requests: "",
   });
@@ -267,6 +268,7 @@ function CheckoutPage() {
       // or profile number is read the same way the field displayed it.
       phone: normalizePhone(g.phone, g.country || "EG") ?? g.phone.trim(),
       country: g.country,
+      nationality: g.nationality ?? "",
       arrivalTime: g.arrivalTime,
       requests: g.requests.trim(),
     };
@@ -527,6 +529,16 @@ function CheckoutPage() {
                     id="g-country"
                     value={g.country}
                     onChange={(country) => set("country", country)}
+                  />
+                </div>
+                <div>
+                  <label className={label} htmlFor="g-nationality">
+                    {lang === "ar" ? "الجنسية" : "Nationality"}
+                  </label>
+                  <CountryPicker
+                    id="g-nationality"
+                    value={g.nationality ?? ""}
+                    onChange={(nationality) => set("nationality", nationality)}
                   />
                 </div>
                 <div>
