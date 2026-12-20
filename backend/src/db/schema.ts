@@ -175,6 +175,44 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   usedAt: tsOpt("used_at"),
 });
 
+// Better Auth passkey plugin credential table (0041). Field names match
+// the plugin model exactly (credentialID, publicKey, ...); the plugin
+// server API writes it during registration behind our admin-only
+// routes, and step-up verification reads it. publicKey is a public key,
+// never a secret, but it is still never returned by our list route.
+export const passkey = pgTable("passkey", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  publicKey: text("public_key").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  credentialID: text("credential_id").notNull().unique(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0),
+  deviceType: text("device_type").notNull(),
+  backedUp: boolean("backed_up").notNull().default(false),
+  transports: text("transports"),
+  createdAt: tsOpt("created_at"),
+  aaguid: text("aaguid"),
+});
+
+// Purpose-bound passkey step-up challenges (0041): one assertion, one
+// admin, one session, one action/subject, two minutes, single attempt.
+export const passkeyStepupChallenges = pgTable("passkey_stepup_challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  purpose: text("purpose").notNull(),
+  action: text("action").notNull(),
+  subjectId: text("subject_id"),
+  challenge: text("challenge").notNull(),
+  createdAt: ts("created_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: tsOpt("used_at"),
+});
+
 // Pending verified email changes (0036, Instinct #68): only the token
 // hash is stored; the account email changes solely on confirmation
 // from the new mailbox.
@@ -551,6 +589,8 @@ export const schema = {
   invitations,
   reauthGrants,
   googleReauthChallenges,
+  passkey,
+  passkeyStepupChallenges,
   emailChangeRequests,
   auditEvents,
   roomCategories,

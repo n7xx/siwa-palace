@@ -554,6 +554,21 @@ const ACTION_LABELS: Record<string, [string, string]> = {
     "تأكيد الهوية بـ Google اكتمل",
     "Google identity confirmation completed",
   ],
+  "passkey.registered": ["مفتاح مرور مسؤول اتسجل", "Admin passkey registered"],
+  "passkey.register_failed": ["تسجيل مفتاح مرور فشل", "Passkey registration failed"],
+  "passkey.deleted": ["مفتاح مرور مسؤول اتحذف", "Admin passkey deleted"],
+  "passkey.stepup_started": [
+    "بدأ تأكيد الهوية بمفتاح المرور",
+    "Passkey identity confirmation started",
+  ],
+  "passkey.stepup_completed": [
+    "تأكيد الهوية بمفتاح المرور اكتمل",
+    "Passkey identity confirmation completed",
+  ],
+  "passkey.stepup_failed": [
+    "تأكيد الهوية بمفتاح المرور فشل",
+    "Passkey identity confirmation failed",
+  ],
   "auth.staging_dashboard_login_failed": [
     "محاولة دخول داشبورد Staging فشلت",
     "Staging dashboard sign-in failed",

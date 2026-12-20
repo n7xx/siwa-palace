@@ -95,6 +95,14 @@ const EXACT_ROUTES = new Set([
   "POST /api/reauth",
   "POST /api/reauth/google/start",
   "POST /api/reauth/google/complete",
+  // Admin passkey step-up (backend 0041). The Better Auth passkey
+  // plugin's own /api/auth/passkey/* endpoints stay unlisted, so its
+  // sign-in flow is unreachable through the proxy too.
+  "GET /api/me/passkeys",
+  "POST /api/me/passkeys/register/options",
+  "POST /api/me/passkeys/register/verify",
+  "POST /api/reauth/passkey/start",
+  "POST /api/reauth/passkey/complete",
   "POST /api/me/revoke-all-sessions",
   "POST /api/me/change-password",
   "POST /api/auth/team/sign-in",
@@ -151,6 +159,7 @@ for (const settings of ["booking-settings", "site-settings", "notification-setti
 
 /** Parameterized backend routes; ids are restricted to a safe charset. */
 const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
+  { method: "DELETE", pattern: /^\/api\/me\/passkeys\/[A-Za-z0-9_-]+$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },

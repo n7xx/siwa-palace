@@ -295,6 +295,10 @@ export const dashboardData = {
   googleConfirmHint:
     "No local password is needed. Confirm the same Google account, then finish the action here.",
   googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
+  passkeyConfirm: "Confirm with passkey",
+  passkeyConfirmed: "Passkey confirmed. Finish the action within 2 minutes.",
+  passkeyConfirmHint:
+    "Use a passkey registered in account security, or confirm with Google instead.",
   googleReauthExpired:
     "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
   usernameErrorSpaces: "Spaces are not allowed in the username.",
