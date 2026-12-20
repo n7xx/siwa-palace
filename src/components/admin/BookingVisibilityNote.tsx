@@ -1,3 +1,4 @@
+import { BadgeCheck, CalendarOff, TriangleAlert } from "lucide-react";
 import { bookingVisibilityIssues, closedUntil } from "@/lib/booking/engine";
 import { useBooking } from "@/lib/booking/db";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -18,14 +19,16 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
   } as const;
   if (issues.length > 0) {
     return (
-      <ul className="mt-2 max-w-72 space-y-1 text-xs leading-5 text-destructive">
-        {issues.map((i) => (
-          <li key={i} className="flex gap-1.5">
-            <span aria-hidden>•</span>
-            <span className="min-w-0 break-words">{label[i]}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="w-full rounded-2xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-destructive shadow-sm">
+        <ul className="space-y-2 text-xs font-semibold leading-5">
+          {issues.map((i) => (
+            <li key={i} className="flex items-start gap-2">
+              <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{label[i]}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   }
   const reopens = closedUntil(data, categoryId);
@@ -37,14 +40,19 @@ export function BookingVisibilityNote({ categoryId }: { categoryId: string }) {
       year: "numeric",
     });
     return (
-      <p className="mt-2 max-w-72 break-words text-xs leading-5 text-copper">
-        • {dc("closedUntil").replace("{date}", date)}
+      <p className="flex w-full items-start gap-2 break-words rounded-2xl border border-copper/30 bg-copper/10 px-3.5 py-3 text-xs font-semibold leading-5 text-copper shadow-sm">
+        <CalendarOff size={15} className="mt-0.5 shrink-0" aria-hidden />
+        <span className="min-w-0">{dc("closedUntil").replace("{date}", date)}</span>
       </p>
     );
   }
   return (
-    <p className="mt-2 max-w-72 break-words text-xs leading-5 text-primary">
-      ✓ {dc("shownOnBooking")}
+    <p
+      className="flex w-full items-start gap-2 break-words rounded-2xl border px-3.5 py-3 text-xs font-extrabold leading-5 shadow-sm"
+      style={{ backgroundColor: "#dcfce7", borderColor: "#16a34a55", color: "#14532d" }}
+    >
+      <BadgeCheck size={15} className="mt-0.5 shrink-0" aria-hidden />
+      <span className="min-w-0">{dc("shownOnBooking")}</span>
     </p>
   );
 }
