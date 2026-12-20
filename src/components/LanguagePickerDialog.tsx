@@ -108,9 +108,14 @@ export function LanguagePickerDialog({
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-5xl gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
-        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pe-16 text-start sm:px-6 sm:pe-16">
+        <DialogHeader className="shrink-0 border-b border-copper/25 bg-gradient-to-br from-copper/20 via-card to-secondary/70 px-4 py-5 pe-16 text-start sm:px-6 sm:pe-16">
           <DialogTitle className="flex items-center gap-2 font-display text-2xl">
-            <Globe className="size-5 text-copper" aria-hidden />
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg"
+            >
+              <Globe className="size-5" />
+            </span>
             {c("common.language")}
           </DialogTitle>
         </DialogHeader>

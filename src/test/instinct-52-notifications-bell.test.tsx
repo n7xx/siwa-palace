@@ -79,7 +79,7 @@ describe("instinct #52 dashboard notifications bell name", () => {
     expect(bell.className).toContain("focus-visible:ring-4");
     const badge = bell.querySelector("span[aria-hidden='true']");
     expect(badge?.textContent).toBe("13");
-    expect(badge?.className).toContain("bg-destructive");
+    expect(badge?.className).toContain("from-destructive");
   });
 
   it("names the bell in English with the unread count", () => {
