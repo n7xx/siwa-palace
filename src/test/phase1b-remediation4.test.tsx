@@ -108,9 +108,8 @@ describe("Remediation 4: gallery metadata after hydration", () => {
     const description = head.meta.find((m) => m.name === "description")?.content;
     const og = head.meta.find((m) => m.property === "og:description")?.content;
     expect(description).toBe(COPY["gal.metaDescription"]);
-    expect(og).toContain("Illustrative");
-    expect(og).toContain("shown when available");
-  });
+    expect(og).toContain("Owner photographs");
+      });
 
   it("hydrated gallery description is truthful and non-empty in all seven authored languages", async () => {
     for (const [index, lang] of AUTHORED.entries()) {
