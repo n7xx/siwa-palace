@@ -1106,7 +1106,7 @@ export const dashboardData = {
   showLegacyRooms: "اظهر الغرف القديمة / المؤرشفة",
   archiveRoomsCategories: "أرشيف الغرف والفئات",
   archiveRoomsCategoriesHint:
-    "الفئات المؤرشفة والغرف القديمة أو غير النشطة موجودة هنا. مفيش حاجة اتحذفت.",
+    "الفئات المؤرشفة والغرف القديمة أو غير النشطة موجودة هنا. الفئات المؤرشفة الفاضية تقدر تحذفها، والسجلات التاريخية هتفضل محفوظة.",
   showArchive: "افتح الأرشيف",
   hideArchive: "اخفي الأرشيف",
   archivedCategories: "الفئات المؤرشفة",
@@ -1122,11 +1122,11 @@ export const dashboardData = {
   restoreCategoryAs: "استرجع كـ",
   archiveEmptyCategoryStatus: "فارغة · مفيش حاجة ترجع",
   archiveEmptyCategoryHint:
-    "مفيش غرف مربوطة بالفئة دي دلوقتي، فمفيش حاجة ترجع منها. لو غرفها اتنقلت قبل كده فهي شغالة في فئتها الحالية، والسجل القديم ده باقي للتاريخ بس ومش هيرجع كفئة رابعة.",
+    "مفيش غرف مربوطة بالفئة دي دلوقتي، فمفيش حاجة ترجع منها. لو غرفها اتنقلت قبل كده فهي شغالة في فئتها الحالية. تقدر تحذف السجل المؤرشف الفاضي ده، وأي حجوزات تاريخية هتفضل محفوظة.",
   archiveNoArchivedRooms:
     "مفيش غرف مؤرشفة أو قديمة دلوقتي. كل الغرف مفعلة ومربوطة بـ Single أو Double أو Triple.",
   archiveNothingToRestore:
-    "مفيش حاجة مستنية استرجاع دلوقتي. اللي تحت سجلات قديمة فارغة باقية للتاريخ بس.",
+    "مفيش حاجة مستنية استرجاع دلوقتي. اللي تحت سجلات مؤرشفة فاضية تقدر تحذفها، والحجوزات التاريخية هتفضل محفوظة.",
   categoryRestored: "تم استرجاع الفئة وغرفها",
   roomRestored: "تم استرجاع الغرفة",
   restoreUnavailable: "الاسترجاع غير متاح",
@@ -1162,6 +1162,10 @@ export const dashboardData = {
   deleteCategory: "حذف نوع الغرفة",
   deleteRoomConfirm: "تحذف الغرفة دي نهائيا؟ تواريخ إغلاقها هتتمسح معاها.",
   deleteCategoryConfirm: "تحذف نوع الغرفة ده نهائيا؟ ده بيشتغل بس لو مفيش غرف فعلية تابعة له.",
+  deleteArchivedCategory: "احذف الفئة",
+  deleteArchivedCategoryConfirm:
+    "تحذف الفئة المؤرشفة الفاضية دي من الأرشيف؟ مفيش غرف فعلية تابعة لها، وأي حجوزات أو خطط أسعار أو إغلاقات تاريخية هتفضل محفوظة:",
+  categoryDeleted: "تم حذف الفئة",
   saveFieldDiscountPercent: "نسبة الخصم",
   saveFieldDiscountStart: "تاريخ بداية الخصم",
   saveFieldDiscountEnd: "تاريخ نهاية الخصم",
@@ -1172,6 +1176,8 @@ export const dashboardData = {
     "نوع الغرفة ده لسه عنده غرف فعلية. احذف الغرف دي أو انقلها الأول وبعدين احذف النوع.",
   saveErrorCategoryHasBookings: "نوع الغرفة ده عنده حجوزات، فمش ممكن يتحذف. عطّله بدل الحذف.",
   saveErrorCategoryHasRatePlans: "نوع الغرفة ده لسه عنده خطط أسعار. احذف خطط الأسعار الأول.",
+  saveErrorCategoryHasClosures:
+    "نوع الغرفة ده لسه عنده إغلاقات. افتح الإغلاقات دي أو احذفها الأول.",
   saveErrorRoomHasActiveBookings: "الغرفة دي عليها حجز نشط، فمش ممكن تتحذف دلوقتي.",
   saveErrorRoomHasHistory: "الغرفة دي عندها سجل حجوزات، فمش ممكن تتحذف. عطّلها بدل الحذف.",
   saveErrorClosureTarget: "الغرفة أو نوع الغرفة المختار للإغلاق مبقاش موجود. اختار واحد تاني.",

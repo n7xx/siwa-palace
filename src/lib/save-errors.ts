@@ -322,6 +322,7 @@ const CODE_CAUSES: Record<string, DashboardKey> = {
   category_has_rooms: "saveErrorCategoryHasRooms",
   category_has_bookings: "saveErrorCategoryHasBookings",
   category_has_rate_plans: "saveErrorCategoryHasRatePlans",
+  category_has_closures: "saveErrorCategoryHasClosures",
   room_has_active_bookings: "saveErrorRoomHasActiveBookings",
   room_has_booking_history: "saveErrorRoomHasHistory",
   closure_room_not_found: "saveErrorClosureTarget",

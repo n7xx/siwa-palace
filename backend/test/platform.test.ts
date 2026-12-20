@@ -544,6 +544,105 @@ test("admin CRUD: authorization, validation, conflicts, audit", async () => {
   });
   assert.equal(r.status, 204, r.body);
 
+  // Empty archived categories can be deleted from the archive. With
+  // historical references the row is soft-deleted (hidden everywhere,
+  // history preserved); with no references it is hard-deleted. A category
+  // that still has physical rooms is always refused.
+  await built.pool.query(
+    `INSERT INTO room_categories (id, name, max_occupancy, active, archived)
+     VALUES ('cat-archive-history', '{"en":"magy"}', 2, false, true),
+            ('cat-archive-empty', '{"en":"empty-legacy"}', 2, false, true),
+            ('cat-archive-rooms', '{"en":"rooms-legacy"}', 2, false, true)`,
+  );
+  await built.pool.query(
+    `INSERT INTO rate_plans (id, category_id, name, nightly_rate_minor, active, archived)
+     VALUES ('plan-archive-history', 'cat-archive-history', '{"en":"Old"}', 10000, false, true)`,
+  );
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id,
+       check_in, check_out, nights, rooms, adults, guest_name, guest_email,
+       price, rate_plan_snapshot)
+     VALUES ('res-archive-history', 'SP-ARCH01', 'cat-archive-history',
+       'plan-archive-history', '2026-01-01', '2026-01-02', 1, 1, 2,
+       'Guest', 'archive@platform.test', '{"totalMinor":10000}', '{}')`,
+  );
+  await built.pool.query(
+    `INSERT INTO inventory_blocks (id, scope, category_id, start_date, end_date, reason)
+     VALUES ('block-archive-history', 'category', 'cat-archive-history',
+       '2026-02-01', '2026-02-02', 'old closure')`,
+  );
+  await built.pool.query(
+    `INSERT INTO physical_rooms (id, category_id, label, active)
+     VALUES ('room-archive-rooms', 'cat-archive-rooms', 'legacy-1', false)`,
+  );
+  r = await req("DELETE", "/api/admin/room-categories/cat-archive-rooms", {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 409, r.body);
+  assert.equal(r.json.error, "category_has_rooms");
+  r = await req("DELETE", "/api/admin/room-categories/cat-archive-history", {
+    cookie: staffCookie,
+  });
+  assert.equal(r.status, 403, r.body);
+  r = await req("DELETE", "/api/admin/room-categories/cat-archive-history", {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 204, r.body);
+  const softDeleted = await built.pool.query(
+    `SELECT deleted_at, deleted_by FROM room_categories WHERE id = 'cat-archive-history'`,
+  );
+  assert.ok(softDeleted.rows[0].deleted_at);
+  assert.equal(softDeleted.rows[0].deleted_by, adminId);
+  const preserved = await built.pool.query(
+    `SELECT
+       (SELECT count(*)::int FROM reservations WHERE category_id = 'cat-archive-history') AS reservations,
+       (SELECT count(*)::int FROM rate_plans WHERE category_id = 'cat-archive-history') AS plans,
+       (SELECT count(*)::int FROM inventory_blocks WHERE category_id = 'cat-archive-history') AS closures`,
+  );
+  assert.deepEqual(preserved.rows[0], { reservations: 1, plans: 1, closures: 1 });
+  r = await req("GET", "/api/admin/room-categories/cat-archive-history", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 404, r.body);
+  r = await req("PATCH", "/api/admin/room-categories/cat-archive-history", {
+    cookie: adminCookie,
+    body: { archived: false, active: true },
+  });
+  assert.equal(r.status, 404, r.body);
+  r = await req("GET", "/api/admin/room-categories?limit=100", {
+    cookie: adminCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200, r.body);
+  assert.ok(!r.json.items.some((item: { id: string }) => item.id === "cat-archive-history"));
+  const softAudit = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE action = 'room_category.deleted' AND subject_id = 'cat-archive-history'
+      ORDER BY id DESC LIMIT 1`,
+  );
+  assert.equal(softAudit.rows[0].detail.mode, "soft");
+  assert.deepEqual(softAudit.rows[0].detail.references, {
+    reservations: 1,
+    holds: 0,
+    ratePlans: 1,
+    closures: 1,
+  });
+  r = await req("DELETE", "/api/admin/room-categories/cat-archive-empty", {
+    cookie: adminCookie,
+  });
+  assert.equal(r.status, 204, r.body);
+  const hardDeleted = await built.pool.query(
+    `SELECT 1 FROM room_categories WHERE id = 'cat-archive-empty'`,
+  );
+  assert.equal(hardDeleted.rowCount, 0);
+  const hardAudit = await built.pool.query(
+    `SELECT detail FROM audit_events
+      WHERE action = 'room_category.deleted' AND subject_id = 'cat-archive-empty'
+      ORDER BY id DESC LIMIT 1`,
+  );
+  assert.equal(hardAudit.rows[0].detail.mode, "hard");
+
   // A room with an active booking cannot be deleted.
   await built.pool.query(
     `INSERT INTO reservations (id, reference, category_id, rate_plan_id, room_id,

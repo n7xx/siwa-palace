@@ -719,7 +719,7 @@ export const dashboardData = {
   showLegacyRooms: "Show legacy / archived rooms",
   archiveRoomsCategories: "Rooms & categories archive",
   archiveRoomsCategoriesHint:
-    "Archived categories and legacy or inactive rooms live here. Nothing here was deleted.",
+    "Archived categories and legacy or inactive rooms live here. Empty archived categories can be deleted; historical records stay preserved.",
   showArchive: "Open archive",
   hideArchive: "Hide archive",
   archivedCategories: "Archived categories",
@@ -735,11 +735,11 @@ export const dashboardData = {
   restoreCategoryAs: "Restore as",
   archiveEmptyCategoryStatus: "Empty · nothing to restore",
   archiveEmptyCategoryHint:
-    "No rooms are attached to this category now, so there is nothing to restore from it. If its rooms were moved earlier they are already working in their current category; this old record stays for history only and will not return as a fourth category.",
+    "No rooms are attached to this category now, so there is nothing to restore from it. If its rooms were moved earlier they are already working in their current category. You can delete this empty archived record; any historical bookings stay preserved.",
   archiveNoArchivedRooms:
     "No archived or legacy rooms right now. Every room is active and attached to Single, Double or Triple.",
   archiveNothingToRestore:
-    "Nothing is waiting to be restored right now. What is below is empty legacy records kept for history only.",
+    "Nothing is waiting to be restored right now. What is below is empty archived records you can delete; historical bookings stay preserved.",
   categoryRestored: "Category and its rooms restored",
   roomRestored: "Room restored",
   restoreUnavailable: "Restore unavailable",
@@ -777,6 +777,10 @@ export const dashboardData = {
   deleteRoomConfirm: "Delete this physical room permanently? Its closed dates are removed too.",
   deleteCategoryConfirm:
     "Delete this room type permanently? This only works when it has no physical rooms.",
+  deleteArchivedCategory: "Delete category",
+  deleteArchivedCategoryConfirm:
+    "Delete this empty archived category from the archive? It has no physical rooms. Any historical bookings, rate plans and closures stay preserved:",
+  categoryDeleted: "Category deleted",
   saveFieldDiscountPercent: "Discount %",
   saveFieldDiscountStart: "Discount start date",
   saveFieldDiscountEnd: "Discount end date",
@@ -789,6 +793,8 @@ export const dashboardData = {
     "this room type has bookings or holds, so it cannot be deleted. Deactivate it instead.",
   saveErrorCategoryHasRatePlans:
     "this room type still has rate plans. Delete its rate plans first.",
+  saveErrorCategoryHasClosures:
+    "this room type still has closures. Reopen or delete its closures first.",
   saveErrorRoomHasActiveBookings:
     "this room has an active booking or hold, so it cannot be deleted yet.",
   saveErrorRoomHasHistory:
