@@ -62,6 +62,11 @@ import {
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import {
+  SudoModeBanner,
+  TrashUsersSection,
+  UserManagementSudoProvider,
+} from "@/components/admin/UserManagementSudoTrash";
 import { inExportRange } from "@/lib/admin-export";
 import { apiJson } from "@/lib/api/client";
 import {
@@ -1296,7 +1301,7 @@ function UsersPage() {
       setDeleteConfirm("");
       setReauthPassword("");
       setGoogleGrant(null);
-      toast.success(dc("userDeleted"));
+      toast.success(dc("userMovedToTrash"));
       await refresh();
     } catch (error) {
       const info = showSaveErrorToast(error, lang, { context: "delete-user" });
@@ -1580,6 +1585,15 @@ function UsersPage() {
           </article>
         ))}
       </section>
+      {role.isAdmin && (
+        <UserManagementSudoProvider
+          enabled={role.isAdmin}
+          showReauthPassword={showReauthPassword}
+          googleKind="sudo"
+        >
+          <SudoModeBanner />
+        </UserManagementSudoProvider>
+      )}
       {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
@@ -1944,9 +1958,12 @@ function UsersPage() {
           className="users-action-panel is-danger grid gap-3.5"
         >
           <p className="users-section-title">
-            {dc("deleteUser")}: <span dir="ltr">{pendingDelete.label}</span>
+            {dc("moveUserToTrash")}: <span dir="ltr">{pendingDelete.label}</span>
           </p>
           <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
+          <p className="text-xs font-semibold leading-5 text-muted-foreground">
+            {dc("sudoDeleteSeparate")}
+          </p>
           <label className="users-field">
             {dc("deleteUserTypeEmail")}
             <input
@@ -2020,7 +2037,7 @@ function UsersPage() {
                 (!boundGoogleGrant("delete_user", pendingDelete.userId) && !showReauthPassword)
               }
             >
-              {dc("deleteUser")}
+              {dc("moveUserToTrash")}
             </Button>
             <Button
               type="button"
@@ -2582,7 +2599,7 @@ function UsersPage() {
                               setGoogleGrant(null);
                             }}
                           >
-                            {dc("deleteUser")}
+                            {dc("moveUserToTrash")}
                           </Button>
                         )}
                       </div>
@@ -2951,7 +2968,7 @@ function UsersPage() {
                             setReauthPassword("");
                           }}
                         >
-                          {dc("deleteUser")}
+                          {dc("moveUserToTrash")}
                         </Button>
                       </td>
                     </tr>
@@ -2961,6 +2978,15 @@ function UsersPage() {
             </div>
           )}
         </section>
+      )}
+      {role.isAdmin && (
+        <UserManagementSudoProvider
+          enabled={role.isAdmin}
+          showReauthPassword={showReauthPassword}
+          googleKind="permanent"
+        >
+          <TrashUsersSection />
+        </UserManagementSudoProvider>
       )}
       {confirmResendAll && (
         <ConfirmDialog

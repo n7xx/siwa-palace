@@ -1595,3 +1595,19 @@
     font-weight: 650;
   }
 }
+
+/* Sudo Mode + Trash (users page): flat premium, no obvious shadows. */
+.users-premium-page .sudo-mode-panel {
+  box-shadow: none;
+}
+.users-premium-page .sudo-mode-panel.is-active {
+  border-color: rgb(22 163 74 / 0.55);
+  background: linear-gradient(155deg, rgb(22 163 74 / 0.1), var(--card) 55%);
+}
+.sudo-countdown {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.users-premium-page .trash-user-row {
+  box-shadow: none;
+}

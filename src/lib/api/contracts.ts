@@ -296,6 +296,8 @@ export type ReauthPurpose = "sensitive" | "admin" | "link";
 
 /** Admin operation a reauth grant is bound to (backend 0034). */
 export type ReauthAction =
+  | "sudo_user_management"
+  | "permanent_delete_user"
   | "delete_user"
   | "revoke_role"
   | "create_user"
@@ -306,8 +308,10 @@ export type ReauthAction =
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; omitted only for create_user. */
+  /** Target user id; omitted only for create_user and sudo opening. */
   subjectId?: string;
+  /** Sudo window scope; only "user-management" exists today. */
+  scope?: "user-management";
 }
 
 export interface BoundReauthGrant {
@@ -317,6 +321,8 @@ export interface BoundReauthGrant {
 }
 
 const REAUTH_ACTIONS: readonly string[] = [
+  "sudo_user_management",
+  "permanent_delete_user",
   "delete_user",
   "revoke_role",
   "create_user",
@@ -358,7 +364,11 @@ export async function apiReauth(
       purpose,
       ...(providerId ? { providerId } : {}),
       ...(binding
-        ? { action: binding.action, ...(binding.subjectId ? { subjectId: binding.subjectId } : {}) }
+        ? {
+            action: binding.action,
+            ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
+            ...(binding.scope ? { scope: binding.scope } : {}),
+          }
         : {}),
     },
   });
@@ -379,6 +389,7 @@ export async function apiStartGoogleReauth(
       purpose,
       action: binding.action,
       ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
+      ...(binding.scope ? { scope: binding.scope } : {}),
     },
   });
   if (!isRecord(value) || typeof value["challenge"] !== "string" || !value["challenge"]) {
@@ -1556,15 +1567,38 @@ export async function apiResetTeamPassword(
   });
 }
 
-/** Permanently delete a user account (admin + reauth grant). */
+/**
+ * Move a user account to Trash (admin + reauth grant). The account is
+ * kept restorable for 30 days, then purged; permanent erasure from
+ * Trash is apiPermanentDeleteUser in user-management.ts.
+ */
+export interface ApiMoveUserToTrashResult {
+  ok: true;
+  /** Id of the trashed account, when the backend echoes it. */
+  trashed: string | null;
+  /** When the account will be purged, when the backend reports it. */
+  purgeAfter: string | null;
+}
+
 export async function apiDeleteUser(
   userId: string,
   grant: string,
-): Promise<{ ok: true; deleted: string }> {
-  return apiJson(`/admin/users/${encodeURIComponent(userId)}`, {
+): Promise<ApiMoveUserToTrashResult> {
+  const value = await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",
     headers: { "x-reauth-grant": grant },
   });
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+  return {
+    ok: true,
+    trashed:
+      typeof value["trashed"] === "string"
+        ? value["trashed"]
+        : typeof value["deleted"] === "string"
+          ? value["deleted"]
+          : null,
+    purgeAfter: typeof value["purgeAfter"] === "string" ? value["purgeAfter"] : null,
+  };
 }
 
 export interface ApiAccountStatusChange {
