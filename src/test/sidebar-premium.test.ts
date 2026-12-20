@@ -68,3 +68,12 @@ describe("sidebar short-viewport layout", () => {
     expect(css).toContain("@media (max-height: 620px)");
   });
 });
+
+describe("sidebar navigation search copy", () => {
+  it("uses generic section copy instead of user or reservation search copy", () => {
+    expect(admin).toContain('placeholder={dc("navSearchPlaceholder")}');
+    expect(admin).toContain('aria-label={dc("navSearch")}');
+    expect(admin).toContain('dc("navSearchNoResults")');
+    expect(admin).not.toContain('dc("usersSearch');
+  });
+});
