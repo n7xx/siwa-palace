@@ -50,7 +50,7 @@ describe("rates settings reservations RTL UI", () => {
     expect(rates).toContain("<MoreHorizontal");
     expect(rates).toContain("<details className={`${premiumPanel} group p-5 sm:p-6`}>");
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
-    expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-4"');
+    expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-5"');
     expect(settings).toContain('className="size-5 shrink-0 accent-primary"');
     expect(settings).not.toContain("rounded-md border border-border bg-card p-5");
   });

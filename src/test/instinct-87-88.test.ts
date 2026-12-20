@@ -32,7 +32,7 @@ describe("Instinct 87-88", () => {
   it("keeps gallery category slugs out of the visible category list", () => {
     const gallery = read("src/routes/_authenticated/admin.gallery.tsx");
     const categoryList = gallery.slice(
-      gallery.indexOf('<ol className="mt-4 divide-y divide-border border-y border-border">'),
+      gallery.indexOf('<ol className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">'),
       gallery.indexOf("</ol>"),
     );
 
