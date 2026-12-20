@@ -38,7 +38,7 @@ describe("rates settings reservations RTL UI", () => {
 
   it("keeps rates and settings fields compact and direction-safe", () => {
     const rates = read("src/routes/_authenticated/admin.rates.tsx");
-    expect(rates).toContain('className="admin-card p-4 sm:p-5"');
+    expect(rates).toContain("premiumPanel");
     expect(rates).toContain('dir="ltr"');
     expect(rates).toContain('{ui("Save")}');
     expect(rates).not.toContain('bc("adm.rates.saved").replace');
@@ -48,7 +48,7 @@ describe("rates settings reservations RTL UI", () => {
     expect(rates).toContain("visibleCategories.map");
     expect(rates).toContain("visiblePlans.map");
     expect(rates).toContain("<MoreHorizontal");
-    expect(rates).toContain('<details className="admin-card p-4 sm:p-5">');
+    expect(rates).toContain("<details className={`${premiumPanel} group p-5 sm:p-6`}>");
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
     expect(settings).toContain('className="mx-auto w-full max-w-5xl space-y-4"');
     expect(settings).toContain('className="size-5 shrink-0 accent-primary"');

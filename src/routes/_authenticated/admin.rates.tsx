@@ -13,6 +13,16 @@ import {
   Circle,
   MoreHorizontal,
   Search,
+  BadgePercent,
+  CalendarRange,
+  ChevronDown,
+  CircleDollarSign,
+  Plus,
+  SearchX,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  WalletCards,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
@@ -30,8 +40,6 @@ import {
   LocalizedField,
   emptyL,
   inputCls,
-  btnPrimary,
-  btnOutline,
   useToast,
   Toast,
 } from "@/components/admin/AdminUI";
@@ -65,6 +73,17 @@ export const Route = createFileRoute("/_authenticated/admin/rates")({
 
   component: RatesPage,
 });
+
+const premiumPanel =
+  "overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)]";
+const premiumPrimary =
+  "min-h-11 rounded-full bg-primary px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-4 focus-visible:ring-copper/25 disabled:translate-y-0 disabled:opacity-50";
+const premiumOutline =
+  "min-h-11 justify-start rounded-full border border-border bg-background/70 px-4 py-2 text-sm font-bold text-foreground shadow-sm transition hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/20";
+const premiumInput =
+  "min-h-12 w-full rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-copper/60 focus:ring-4 focus:ring-copper/15";
+const premiumChip =
+  "inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/70 px-3 py-1.5 text-xs font-bold text-foreground/90 shadow-sm";
 
 function RatesPage() {
   const ui = useInterfaceCopy();
@@ -277,81 +296,126 @@ function RatesPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{bc("adm.rates.title")}</h1>
-        <div className="flex flex-wrap gap-2">
-          <AdminExportButtons
-            section="rates"
-            title={bc("adm.rates.title")}
-            filename="siwa-palace-rates-policies"
-            dateRange={false}
-            sheets={() => ratesSheets(data, lang)}
-          />
-          <Button
-            variant="ghost"
-            className={btnPrimary}
-            disabled={data.categories.length === 0}
-            onClick={() =>
-              setEdit({
-                id: makeId("rate"),
-                categoryId: data.categories[0]?.id ?? "",
-                name: emptyL(),
-                nightlyRateMinor: 0,
-                cancellation: "flexible",
-                payment: "pay_at_property",
-                depositPercent: 0,
-                active: true,
-                isTest: false,
-                minNights: 1,
-                maxNights: 60,
-                seasonalRates: [],
-              })
-            }
-          >
-            {bc("adm.rates.add")}
-          </Button>
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
+      <header className={`${premiumPanel} relative p-5 sm:p-7`}>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
+        />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-copper">
+              <Sparkles size={15} />
+              Siwa Palace
+            </p>
+            <h1 className="mt-2 font-display text-3xl font-semibold leading-tight sm:text-4xl">
+              {bc("adm.rates.title")}
+            </h1>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className={premiumChip}>
+                <CircleDollarSign size={14} className="text-copper" />
+                <bdi className="tabular-nums">{formatNumber(lang, visiblePlans.length)}</bdi>
+              </span>
+              <span className={premiumChip}>
+                <WalletCards size={14} className="text-copper" />
+                <bdi className="tabular-nums">{formatNumber(lang, visibleCategories.length)}</bdi>
+              </span>
+              <span className={premiumChip}>
+                <ShieldCheck size={14} className="text-emerald-600" />
+                USD
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AdminExportButtons
+              section="rates"
+              title={bc("adm.rates.title")}
+              filename="siwa-palace-rates-policies"
+              dateRange={false}
+              sheets={() => ratesSheets(data, lang)}
+            />
+            <Button
+              variant="ghost"
+              className={premiumPrimary}
+              disabled={data.categories.length === 0}
+              onClick={() =>
+                setEdit({
+                  id: makeId("rate"),
+                  categoryId: data.categories[0]?.id ?? "",
+                  name: emptyL(),
+                  nightlyRateMinor: 0,
+                  cancellation: "flexible",
+                  payment: "pay_at_property",
+                  depositPercent: 0,
+                  active: true,
+                  isTest: false,
+                  minNights: 1,
+                  maxNights: 60,
+                  seasonalRates: [],
+                })
+              }
+            >
+              <Plus size={17} />
+              {bc("adm.rates.add")}
+            </Button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div className="admin-card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+      <div className={`${premiumPanel} flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center`}>
         <label className="relative min-w-0 flex-1">
           <Search
-            size={16}
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            size={18}
+            className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-copper"
           />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={dc("searchRatePlans")}
             aria-label={dc("searchRatePlans")}
-            className={inputCls + " ps-9"}
+            className={premiumInput + " ps-11"}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={showTest}
-            onChange={(e) => setShowTest(e.target.checked)}
-          />
-          {dc("showTestData")}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
-          {dc("archivedRatePlans")}
-        </label>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold shadow-sm transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/15">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={showTest}
+              onChange={(e) => setShowTest(e.target.checked)}
+            />
+            {dc("showTestData")}
+          </label>
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-4 text-sm font-bold shadow-sm transition hover:border-copper/60 has-[:checked]:border-copper/70 has-[:checked]:bg-copper/15">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+            />
+            {dc("archivedRatePlans")}
+          </label>
+        </div>
       </div>
 
-      <section className="admin-card p-4 sm:p-5" aria-labelledby="room-deposit-title">
-        <h2 id="room-deposit-title" className="font-display text-xl">
-          {bc("bk.rate.roomDeposit")}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{bc("adm.rates.roomDepositHint")}</p>
-        <div className="mt-3 divide-y divide-border">
+      <section className={`${premiumPanel} p-5 sm:p-6`} aria-labelledby="room-deposit-title">
+        <div className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper/15 text-copper shadow-inner">
+            <BadgePercent size={21} />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="room-deposit-title"
+              className="font-display text-xl font-semibold leading-tight"
+            >
+              {bc("bk.rate.roomDeposit")}
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+              {bc("adm.rates.roomDepositHint")}
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-3">
           {visibleCategories.map((c) => {
             const examplePlan = data.ratePlans
               .filter((p) => p.categoryId === c.id && p.active && !p.archived)
@@ -360,17 +424,20 @@ function RatesPage() {
             return (
               <label
                 key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+                className="grid items-center gap-3 rounded-3xl border border-border/80 bg-background/55 p-3.5 shadow-sm transition hover:border-copper/50 hover:shadow-[0_18px_42px_-30px_rgba(0,0,0,0.65)] sm:grid-cols-[minmax(12rem,1fr)_9.5rem_minmax(15rem,1.2fr)] sm:p-4"
               >
-                <span className="font-medium">
-                  {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
+                <span className="min-w-0">
+                  {/* prettier-ignore */}
+                  <span className="block truncate text-[0.95rem] font-extrabold text-foreground">
+                    {pickAdminName(c.name, lang) || dc("unnamedRoom")} · {bc("bk.rate.roomDeposit")} %
+                  </span>
                   {c.isTest && (
-                    <span className="ms-2 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
+                    <span className="mt-1.5 inline-flex rounded-full bg-copper/15 px-2.5 py-1 text-xs font-extrabold text-copper">
                       {dc("testDataBadge")}
                     </span>
                   )}
                 </span>
-                <span className="flex w-32 items-center gap-2">
+                <span className="relative block">
                   <input
                     type="number"
                     min={0}
@@ -379,7 +446,9 @@ function RatesPage() {
                     inputMode="decimal"
                     dir="ltr"
                     disabled={busy}
-                    className={inputCls + " text-left tabular-nums"}
+                    className={
+                      premiumInput + " pe-10 text-left text-base font-extrabold tabular-nums"
+                    }
                     defaultValue={c.depositPercent ?? 0}
                     key={`${c.id}-${c.depositPercent ?? 0}`}
                     aria-label={`${bc("bk.rate.roomDeposit")}: ${pickAdminName(c.name, lang)}`}
@@ -388,9 +457,14 @@ function RatesPage() {
                       if (value !== (c.depositPercent ?? 0)) void saveRoomDeposit(c.id, value);
                     }}
                   />
-                  <span aria-hidden>%</span>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 font-extrabold text-copper"
+                  >
+                    %
+                  </span>
                 </span>
-                <span className="basis-full text-xs text-muted-foreground sm:basis-auto">
+                <span className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-xs font-semibold leading-5 text-muted-foreground">
                   {dc("depositExample")
                     .replace("{percent}", formatNumber(lang, pct))
                     .replace("{price}", price(examplePlan?.nightlyRateMinor ?? 10000))
@@ -402,18 +476,31 @@ function RatesPage() {
               </label>
             );
           })}
+          {visibleCategories.length === 0 && (
+            <div className="grid place-items-center rounded-3xl border border-dashed border-border bg-background/45 px-5 py-9 text-center">
+              <SearchX size={28} className="text-copper" />
+              <p className="mt-3 text-sm font-bold text-muted-foreground">
+                {dc("noRatePlansMatch")}
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="admin-card p-4 sm:p-5">
-        <ul className="divide-y divide-border">
+      <section className={`${premiumPanel} p-4 sm:p-5`}>
+        <ul className="grid gap-3">
           {visiblePlans.map((p) => {
             const c = data.categories.find((x) => x.id === p.categoryId);
             return (
-              <li key={p.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
+              <li
+                key={p.id}
+                className="min-w-0 rounded-3xl border border-border/80 bg-background/55 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_22px_48px_-34px_rgba(0,0,0,0.7)] sm:p-5"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 font-medium leading-6">
-                    <bdi className="block truncate">{pickAdminName(p.name, lang)}</bdi>
+                  <p className="min-w-0 leading-6">
+                    <bdi className="block truncate text-lg font-extrabold text-foreground">
+                      {pickAdminName(p.name, lang)}
+                    </bdi>
                     {p.isTest && (
                       <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
                         {dc("testDataBadge")}
@@ -423,16 +510,16 @@ function RatesPage() {
                   <details className="relative shrink-0">
                     <summary
                       aria-label={`${dc("actions")}: ${planName(p)}`}
-                      className="flex cursor-pointer list-none items-center rounded-lg border border-border p-2 [&::-webkit-details-marker]:hidden"
+                      className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition hover:border-copper/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/20 [&::-webkit-details-marker]:hidden"
                     >
                       <MoreHorizontal size={18} />
                     </summary>
-                    <div className="absolute end-0 z-20 mt-1 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+                    <div className="absolute end-0 z-20 mt-2 flex min-w-52 flex-col gap-1.5 rounded-3xl border border-border bg-popover p-2 shadow-[0_24px_55px_-28px_rgba(0,0,0,0.75)]">
                       <Button
                         variant="ghost"
                         aria-label={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
                         title={`${dc("editRatePlan")}: ${pickAdminName(p.name, lang)}`}
-                        className={btnOutline}
+                        className={premiumOutline}
                         onClick={() => setEdit(p)}
                       >
                         <Pencil size={16} /> {dc("editRatePlan")}
@@ -442,7 +529,7 @@ function RatesPage() {
                         title={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
                         aria-label={`${dc(p.active ? "deactivate" : "activate")}: ${pickAdminName(p.name, lang)}`}
                         aria-pressed={p.active}
-                        className={btnOutline}
+                        className={premiumOutline}
                         disabled={busy}
                         onClick={() =>
                           p.active ? setPendingDeactivate(p) : void togglePlanActive(p)
@@ -455,7 +542,7 @@ function RatesPage() {
                         variant="ghost"
                         title={`${dc(p.archived ? "restoreRatePlan" : "archiveRatePlan")}: ${planName(p)}`}
                         aria-label={`${dc(p.archived ? "restoreRatePlan" : "archiveRatePlan")}: ${planName(p)}`}
-                        className={btnOutline}
+                        className={premiumOutline}
                         disabled={busy}
                         onClick={() =>
                           p.archived ? void archivePlan(p, false) : setPendingArchive(p)
@@ -467,27 +554,38 @@ function RatesPage() {
                     </div>
                   </details>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-5 text-muted-foreground">
-                  <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 text-muted-foreground">
+                  <span className={premiumChip}>
                     <bdi>{c ? pickAdminName(c.name, lang) : "—"}</bdi>
                   </span>
-                  <span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
+                  <span
+                    className={
+                      premiumChip +
+                      (p.active
+                        ? " border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "")
+                    }
+                  >
+                    <span
+                      aria-hidden
+                      className={`size-2 rounded-full ${p.active ? "bg-emerald-500" : "bg-muted-foreground"}`}
+                    />
                     {dc(p.active ? "activeNow" : "galleryCategoryInactive")}
                   </span>
-                  <span className="font-medium text-foreground">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-copper/15 px-3 py-1.5 font-extrabold text-foreground">
                     <bdi className="tabular-nums">{price(p.nightlyRateMinor)}</bdi>{" "}
                     <span className="font-normal text-muted-foreground">
                       / {bc("bk.results.perNight")}
                     </span>
                   </span>
-                  <span aria-hidden>·</span>
-                  <span>
+                  <span className={premiumChip}>
+                    <ShieldCheck size={13} className="text-copper" />
                     {bc(
                       p.cancellation === "flexible" ? "bk.rate.flexible" : "bk.rate.nonRefundable",
                     )}
                   </span>
-                  <span aria-hidden>·</span>
-                  <span>
+                  <span className={premiumChip}>
+                    <WalletCards size={13} className="text-copper" />
                     {bc(
                       p.payment === "pay_at_property"
                         ? "bk.rate.payAtProperty"
@@ -505,21 +603,23 @@ function RatesPage() {
                       </>
                     ) : null}
                   </span>
-                  <span aria-hidden>·</span>
-                  <span>
+                  <span className={premiumChip}>
+                    <CalendarRange size={13} className="text-copper" />
                     {o("minNights")}{" "}
                     <bdi className="tabular-nums">{formatNumber(lang, p.minNights ?? 1)}</bdi>
                   </span>
-                  <span aria-hidden>·</span>
-                  <span>
+                  <span className={premiumChip}>
                     {o("maxNights")}{" "}
                     <bdi className="tabular-nums">{formatNumber(lang, p.maxNights ?? 60)}</bdi>
                   </span>
                 </div>
                 {(p.seasonalRates ?? []).length > 0 && (
-                  <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
+                  <ul className="mt-3 grid gap-2 text-xs font-semibold text-muted-foreground sm:grid-cols-2">
                     {(p.seasonalRates ?? []).map((x) => (
-                      <li key={x.start} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <li
+                        key={x.start}
+                        className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-border/70 bg-card/70 px-3 py-2"
+                      >
                         <span>{o("seasons")}:</span>
                         <bdi className="tabular-nums">{formatDate(x.start, lang)}</bdi>
                         <span aria-hidden className="inline-block rtl:rotate-180">
@@ -537,19 +637,63 @@ function RatesPage() {
           })}
         </ul>
         {visiblePlans.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">{dc("noRatePlansMatch")}</p>
+          <div className="grid place-items-center rounded-[1.75rem] border border-dashed border-border bg-background/45 px-5 py-12 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-copper/15 text-copper shadow-inner">
+              <SearchX size={27} />
+            </span>
+            <p className="mt-4 max-w-md text-base font-extrabold text-foreground">
+              {dc("noRatePlansMatch")}
+            </p>
+            <Button
+              variant="ghost"
+              className={premiumPrimary + " mt-5"}
+              disabled={data.categories.length === 0}
+              onClick={() =>
+                setEdit({
+                  id: makeId("rate"),
+                  categoryId: categories[0]?.id ?? data.categories[0]?.id ?? "",
+                  name: emptyL(),
+                  nightlyRateMinor: 0,
+                  cancellation: "flexible",
+                  payment: "pay_at_property",
+                  depositPercent: 0,
+                  active: true,
+                  isTest: false,
+                  minNights: 1,
+                  maxNights: 60,
+                  seasonalRates: [],
+                })
+              }
+            >
+              <Plus size={17} />
+              {bc("adm.rates.add")}
+            </Button>
+          </div>
         )}
       </section>
-      <p className="text-xs leading-5 text-muted-foreground">
-        {bc("bk.review.devNote")} {ui("Existing reservations keep their original price snapshot.")}
+      <p className="flex items-start gap-2 px-2 text-xs font-medium leading-5 text-muted-foreground">
+        <ShieldCheck size={15} className="mt-0.5 shrink-0 text-copper" />
+        <span>
+          {bc("bk.review.devNote")}{" "}
+          {ui("Existing reservations keep their original price snapshot.")}
+        </span>
       </p>
 
-      <details className="admin-card p-4 sm:p-5">
-        <summary className="cursor-pointer font-display text-xl">
-          {bc("adm.rates.settings")}
+      <details className={`${premiumPanel} group p-5 sm:p-6`}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-full px-1 font-display text-xl font-semibold outline-none transition hover:text-copper focus-visible:ring-4 focus-visible:ring-copper/20 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-2xl bg-copper/15 text-copper shadow-inner">
+              <Settings2 size={21} />
+            </span>
+            {bc("adm.rates.settings")}
+          </span>
+          <ChevronDown
+            size={20}
+            className="shrink-0 text-copper transition duration-300 group-open:rotate-180"
+          />
         </summary>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="block space-y-1.5 text-sm">
+        <div className="mt-5 grid gap-4 rounded-3xl border border-border/70 bg-background/45 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {bc("adm.rates.tax")}
             <input
               type="number"
@@ -558,7 +702,7 @@ function RatesPage() {
               step="0.01"
               inputMode="decimal"
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.taxPercent}
               onChange={(e) => setS({ ...s, taxPercent: Number(e.target.value) })}
               aria-invalid={settingsErrors["taxPercent"] ? true : undefined}
@@ -566,7 +710,7 @@ function RatesPage() {
             />
             <FieldError id="rates-tax-error" message={settingsErrors["taxPercent"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {bc("adm.rates.fee")}
             <input
               type="number"
@@ -574,7 +718,7 @@ function RatesPage() {
               step="0.01"
               inputMode="decimal"
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.serviceFeeMinor / 100}
               onChange={(e) =>
                 setS({ ...s, serviceFeeMinor: Math.round(Number(e.target.value) * 100) })
@@ -584,12 +728,12 @@ function RatesPage() {
             />
             <FieldError id="rates-fee-error" message={settingsErrors["serviceFeeMinor"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {ui("Check-in")}
             <input
               type="time"
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.checkInTime}
               onChange={(e) => setS({ ...s, checkInTime: e.target.value })}
               aria-invalid={settingsErrors["checkInTime"] ? true : undefined}
@@ -597,12 +741,12 @@ function RatesPage() {
             />
             <FieldError id="rates-checkin-error" message={settingsErrors["checkInTime"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {ui("Check-out")}
             <input
               type="time"
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.checkOutTime}
               onChange={(e) => setS({ ...s, checkOutTime: e.target.value })}
               aria-invalid={settingsErrors["checkOutTime"] ? true : undefined}
@@ -610,14 +754,14 @@ function RatesPage() {
             />
             <FieldError id="rates-checkout-error" message={settingsErrors["checkOutTime"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {bc("adm.rates.hold")}
             <input
               type="number"
               min={1}
               max={1440}
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.holdMinutes}
               onChange={(e) => setS({ ...s, holdMinutes: Number(e.target.value) })}
               aria-invalid={settingsErrors["holdMinutes"] ? true : undefined}
@@ -625,14 +769,14 @@ function RatesPage() {
             />
             <FieldError id="rates-hold-error" message={settingsErrors["holdMinutes"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {bc("adm.rates.offlineHold")}
             <input
               type="number"
               min={1}
               max={168}
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.offlinePendingHoldHours}
               onChange={(e) => setS({ ...s, offlinePendingHoldHours: Number(e.target.value) })}
               aria-invalid={settingsErrors["offlinePendingHoldHours"] ? true : undefined}
@@ -645,7 +789,7 @@ function RatesPage() {
               message={settingsErrors["offlinePendingHoldHours"]}
             />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {ui("Phone")}
             <input
               type="tel"
@@ -653,7 +797,7 @@ function RatesPage() {
               autoComplete="off"
               maxLength={40}
               dir="ltr"
-              className={inputCls + " text-left tabular-nums"}
+              className={premiumInput + " text-left tabular-nums"}
               value={s.contactPhone}
               onChange={(e) => setS({ ...s, contactPhone: e.target.value })}
               aria-invalid={settingsErrors["contactPhone"] ? true : undefined}
@@ -661,14 +805,14 @@ function RatesPage() {
             />
             <FieldError id="rates-phone-error" message={settingsErrors["contactPhone"]} />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-2 text-sm font-bold text-foreground">
             {ui("Email")}
             <input
               type="email"
               autoComplete="off"
               maxLength={254}
               dir="ltr"
-              className={inputCls + " text-left"}
+              className={premiumInput + " text-left"}
               value={s.contactEmail}
               onChange={(e) => setS({ ...s, contactEmail: e.target.value })}
               aria-invalid={settingsErrors["contactEmail"] ? true : undefined}
@@ -679,7 +823,7 @@ function RatesPage() {
         </div>
         <Button
           variant="ghost"
-          className={btnPrimary + " mt-4"}
+          className={premiumPrimary + " mt-5"}
           disabled={busy || !settingsDirty}
           onClick={() => void saveSettings()}
         >
@@ -1141,7 +1285,7 @@ function PlanModal({
                 </label>
                 <Button
                   variant="ghost"
-                  className={btnOutline}
+                  className={premiumOutline}
                   aria-label={o("remove")}
                   onClick={() => {
                     setConfirmHighRate(false);
@@ -1161,7 +1305,7 @@ function PlanModal({
           <FieldError id="plan-seasons-error" message={errors["seasonalRates"]} />
           <Button
             variant="ghost"
-            className={btnOutline + " mt-3"}
+            className={premiumOutline + " mt-3"}
             disabled={seasons.length >= 50}
             onClick={() => {
               setConfirmHighRate(false);
@@ -1180,7 +1324,7 @@ function PlanModal({
         )}
         <Button
           variant="ghost"
-          className={btnPrimary}
+          className={premiumPrimary}
           disabled={saving || !dirty}
           onClick={() => void submit()}
         >
