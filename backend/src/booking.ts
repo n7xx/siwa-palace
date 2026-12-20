@@ -3169,6 +3169,7 @@ const GUEST_DETAIL_COLUMNS: Record<keyof GuestInput, string> = {
   email: "guest_email",
   phone: "guest_phone",
   country: "guest_country",
+  nationality: "guest_nationality",
   arrivalTime: "guest_arrival_time",
   requests: "guest_requests",
 };
