@@ -71,6 +71,7 @@ import {
   BellRing,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   Plus,
@@ -673,7 +674,7 @@ function ReservationsPage() {
                     </section>
 
                     <section aria-label={bc("adm.res.dates")} className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-bold leading-6">
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-extrabold leading-6 text-foreground">
                         <bdi className="whitespace-nowrap tabular-nums">
                           {formatDate(r.checkIn, lang)}
                         </bdi>
@@ -684,24 +685,26 @@ function ReservationsPage() {
                           {formatDate(r.checkOut, lang)}
                         </bdi>
                       </p>
-                      <p className="mt-0.5 text-xs font-semibold text-foreground/70">
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground">
                         {bookingCount(lang, r.nights, "bk.results.nights")}
                       </p>
                     </section>
 
                     <section aria-label={bc("bk.review.room")} className="min-w-0">
-                      <p className="truncate text-sm font-bold leading-6">
+                      <p className="truncate text-sm font-extrabold leading-6 text-foreground">
                         <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
                         <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
                       </p>
-                      <p className="mt-0.5 text-xs font-semibold text-foreground/70">
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground">
                         {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
                       </p>
                     </section>
 
                     <section aria-label={bc("adm.res.filterStatus")} className="min-w-0">
                       <Badge tone={statusTone(r.status)} dot>
-                        {bc(`bk.status.${r.status}`)}
+                        <span className="text-[13px] font-extrabold">
+                          {bc(`bk.status.${r.status}`)}
+                        </span>
                       </Badge>
                       <label className="mt-2 block" onClick={(e) => e.stopPropagation()}>
                         <span className="sr-only">{bc("adm.res.transition")}</span>
@@ -720,7 +723,7 @@ function ReservationsPage() {
                           }}
                           className={
                             inputCls +
-                            " min-h-10 w-full bg-background px-3 py-2 text-sm font-semibold shadow-sm"
+                            " min-h-10 w-full bg-background px-3 py-2 text-sm font-bold text-foreground shadow-sm"
                           }
                         >
                           <option value="">
@@ -769,13 +772,17 @@ function ReservationsPage() {
                   </div>
 
                   <details
-                    className="mt-3 border-t border-border pt-2"
+                    className="group mt-3 border-t border-border pt-2"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <summary className="cursor-pointer rounded-lg px-1 py-1 text-xs font-bold text-foreground/75 outline-none transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-extrabold text-foreground underline decoration-primary/70 decoration-2 underline-offset-4 outline-none transition hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                      />
                       {bc("adm.res.detail")}
                       {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
-                        <span className="ms-2 text-amber-800 dark:text-amber-200">•</span>
+                        <span className="ms-1 text-amber-800 dark:text-amber-200">•</span>
                       )}
                     </summary>
                     <div className="grid gap-x-5 gap-y-3 px-1 pb-1 pt-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
