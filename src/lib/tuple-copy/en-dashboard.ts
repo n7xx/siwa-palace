@@ -732,6 +732,14 @@ export const dashboardData = {
   archiveEmpty: "The archive is empty.",
   restoreCategoryRoomsTo: "Restore its rooms to",
   restoreCategoryEmpty: "No rooms in this category to restore",
+  restoreCategoryAs: "Restore as",
+  archiveEmptyCategoryStatus: "Empty · nothing to restore",
+  archiveEmptyCategoryHint:
+    "No rooms are attached to this category now, so there is nothing to restore from it. If its rooms were moved earlier they are already working in their current category; this old record stays for history only and will not return as a fourth category.",
+  archiveNoArchivedRooms:
+    "No archived or legacy rooms right now. Every room is active and attached to Single, Double or Triple.",
+  archiveNothingToRestore:
+    "Nothing is waiting to be restored right now. What is below is empty legacy records kept for history only.",
   categoryRestored: "Category and its rooms restored",
   roomRestored: "Room restored",
   restoreUnavailable: "Restore unavailable",

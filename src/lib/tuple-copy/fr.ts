@@ -1192,6 +1192,14 @@ export const dashboardData = {
   archiveEmpty: "L’archive est vide.",
   restoreCategoryRoomsTo: "Restaurer ses chambres vers",
   restoreCategoryEmpty: "Aucune chambre à restaurer dans cette catégorie",
+  restoreCategoryAs: "Restaurer comme",
+  archiveEmptyCategoryStatus: "Vide · rien à restaurer",
+  archiveEmptyCategoryHint:
+    "Aucune chambre n'est rattachée à cette catégorie pour le moment, il n'y a donc rien à restaurer. Si ses chambres ont été déplacées plus tôt, elles fonctionnent déjà dans leur catégorie actuelle ; cet ancien enregistrement reste pour l'historique et ne reviendra pas comme quatrième catégorie.",
+  archiveNoArchivedRooms:
+    "Aucune chambre archivée ou ancienne pour le moment. Chaque chambre est active et rattachée à Single, Double ou Triple.",
+  archiveNothingToRestore:
+    "Rien n'attend d'être restauré pour le moment. Ci-dessous, seuls des anciens enregistrements vides conservés pour l'historique.",
   categoryRestored: "Catégorie et chambres restaurées",
   roomRestored: "Chambre restaurée",
   restoreUnavailable: "Restauration indisponible",

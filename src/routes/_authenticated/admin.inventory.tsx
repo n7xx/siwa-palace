@@ -405,6 +405,15 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
   const archivedCategories = data.categories.filter((c) => !canonicalCategoryIds.has(c.id));
   const archivedRooms = data.rooms.filter((room) => isLegacyRoom(room) || !room.active);
   const archiveCount = archivedCategories.length + archivedRooms.length;
+  // Empty legacy categories (rooms already moved into a working category,
+  // or never attached) are history records, not pending restores. Saying
+  // so up front stops the archive count looking like stuck work.
+  const archiveNothingToRestore =
+    archivedCategories.length > 0 &&
+    archivedRooms.length === 0 &&
+    archivedCategories.every(
+      (category) => !archivedCategoryRestorePlan(category, data.categories, data.rooms),
+    );
   const restoreCategory = async (category: RoomCategory) => {
     await finish(
       await guarded(() =>
@@ -1431,6 +1440,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     <EmptyState icon={Archive} title={dc("archiveEmpty")} />
                   ) : (
                     <>
+                      {archiveNothingToRestore && (
+                        <p className="rounded-3xl border border-border bg-secondary/40 px-4 py-3.5 text-sm font-bold leading-6 text-foreground">
+                          {dc("archiveNothingToRestore")}
+                        </p>
+                      )}
                       <div>
                         <h3 className="text-base font-extrabold text-foreground">
                           {dc("archivedCategories")} (
@@ -1466,6 +1480,11 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                     ≤ {formatNumber(lang, category.maxOccupancy)} ·{" "}
                                     {dashboardCount(lang, roomCount, "units")}
                                   </p>
+                                  {!restorePlan && roomCount === 0 && (
+                                    <p className="mt-1 max-w-xl text-sm font-semibold leading-6 text-foreground/85">
+                                      {dc("archiveEmptyCategoryHint")}
+                                    </p>
+                                  )}
                                 </div>
                                 <Badge tone="neutral">{dc("archivedCategories")}</Badge>
                                 {canWrite &&
@@ -1479,7 +1498,20 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                     >
                                       <ArchiveRestore size={16} aria-hidden />
                                       {restorePlan.mode === "category" ? (
-                                        dc("restoreCategory")
+                                        restorePlan.asKind ? (
+                                          <>
+                                            {dc("restoreCategoryAs")}{" "}
+                                            <bdi>
+                                              {
+                                                CANONICAL_ROOM_CATEGORIES.find(
+                                                  (entry) => entry.kind === restorePlan.asKind,
+                                                )?.label
+                                              }
+                                            </bdi>
+                                          </>
+                                        ) : (
+                                          dc("restoreCategory")
+                                        )
                                       ) : (
                                         <>
                                           {dc("restoreCategoryRoomsTo")}{" "}
@@ -1491,10 +1523,10 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                       )}
                                     </Button>
                                   ) : (
-                                    <span className="text-xs font-bold text-muted-foreground">
+                                    <span className="inline-flex min-h-10 items-center rounded-full border border-border bg-secondary/50 px-3.5 text-xs font-extrabold text-foreground">
                                       {dc(
                                         roomCount === 0
-                                          ? "restoreCategoryEmpty"
+                                          ? "archiveEmptyCategoryStatus"
                                           : "restoreUnavailable",
                                       )}
                                     </span>
@@ -1509,56 +1541,66 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                         <h3 className="text-base font-extrabold text-foreground">
                           {dc("archivedRooms")} ({formatNumber(lang, archivedRooms.length)})
                         </h3>
-                        <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
-                          {archivedRooms.map((room) => {
-                            const restorePlan = archivedRoomRestorePlan(room, data.categories);
-                            const target = restorePlan?.target ?? null;
-                            const targetName = target
-                              ? importedText(target.name, lang) || dc("unnamedRoom")
-                              : null;
-                            return (
-                              <li
-                                key={room.id}
-                                className="flex flex-wrap items-center gap-3 px-4 py-3.5"
-                              >
-                                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
-                                  <DoorOpen size={18} aria-hidden />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words font-extrabold text-foreground">
-                                    <bdi>{room.label || dc("unnamedRoom")}</bdi>
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    <bdi>{roomCategoryName(room)}</bdi> ·{" "}
-                                    {room.active
-                                      ? o(`rs_${room.status ?? "in_service"}`)
-                                      : dc("galleryCategoryInactive")}
-                                  </p>
-                                </div>
-                                <Badge tone="neutral">
-                                  {isLegacyRoom(room) ? dc("legacyRoom") : dc("archivedRooms")}
-                                </Badge>
-                                {canWrite &&
-                                  (target && targetName ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      className="min-h-11 rounded-full px-4 font-extrabold"
-                                      disabled={busy}
-                                      onClick={() => void restoreRoom(room)}
-                                    >
-                                      <ArchiveRestore size={16} aria-hidden />
-                                      {dc("restoreRoomTo")} <bdi>{targetName}</bdi>
-                                    </Button>
-                                  ) : (
-                                    <span className="text-xs font-bold text-muted-foreground">
-                                      {dc("restoreUnavailable")}
-                                    </span>
-                                  ))}
-                              </li>
-                            );
-                          })}
-                        </ul>
+                        {archivedRooms.length === 0 ? (
+                          <p className="mt-3 rounded-3xl border border-border bg-background/50 px-4 py-4 text-sm font-semibold leading-6 text-foreground">
+                            {dc("archiveNoArchivedRooms")}
+                          </p>
+                        ) : (
+                          <ul className="mt-3 divide-y divide-border rounded-3xl border border-border bg-background/50">
+                            {archivedRooms.map((room) => {
+                              const restorePlan = archivedRoomRestorePlan(room, data.categories);
+                              const target = restorePlan?.target ?? null;
+                              const targetName = restorePlan?.asKind
+                                ? (CANONICAL_ROOM_CATEGORIES.find(
+                                    (entry) => entry.kind === restorePlan.asKind,
+                                  )?.label ?? null)
+                                : target
+                                  ? importedText(target.name, lang) || target.name.en
+                                  : null;
+                              return (
+                                <li
+                                  key={room.id}
+                                  className="flex flex-wrap items-center gap-3 px-4 py-3.5"
+                                >
+                                  <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-copper">
+                                    <DoorOpen size={18} aria-hidden />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="break-words font-extrabold text-foreground">
+                                      <bdi>{room.label || dc("unnamedRoom")}</bdi>
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                      <bdi>{roomCategoryName(room)}</bdi> ·{" "}
+                                      {room.active
+                                        ? o(`rs_${room.status ?? "in_service"}`)
+                                        : dc("galleryCategoryInactive")}
+                                    </p>
+                                  </div>
+                                  <Badge tone="neutral">
+                                    {isLegacyRoom(room) ? dc("legacyRoom") : dc("archivedRooms")}
+                                  </Badge>
+                                  {canWrite &&
+                                    (target && targetName ? (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        className="min-h-11 rounded-full px-4 font-extrabold"
+                                        disabled={busy}
+                                        onClick={() => void restoreRoom(room)}
+                                      >
+                                        <ArchiveRestore size={16} aria-hidden />
+                                        {dc("restoreRoomTo")} <bdi>{targetName}</bdi>
+                                      </Button>
+                                    ) : (
+                                      <span className="text-xs font-bold text-muted-foreground">
+                                        {dc("restoreUnavailable")}
+                                      </span>
+                                    ))}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </div>
                     </>
                   )}

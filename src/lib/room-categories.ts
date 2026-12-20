@@ -102,6 +102,14 @@ export interface ArchiveRestorePlan {
   mode: "category" | "rooms";
   target: RoomCategory;
   roomIds: string[];
+  /**
+   * Set when a legacy row returns as the fixed category matching its
+   * occupancy because that fixed category is missing (for example an
+   * archived "magy" with occupancy 2 returning as Double). Without this,
+   * such a row was permanently "restore unavailable" even though no
+   * working Double existed to receive its rooms.
+   */
+  asKind?: CanonicalRoomKind;
 }
 
 export interface ArchiveRestoreResult {
@@ -119,6 +127,19 @@ function canonicalKindIgnoringArchived(
       (entry) => entry.kind === en && entry.maxOccupancy === category.maxOccupancy,
     )?.kind ?? null
   );
+}
+
+function missingKindForOccupancy(
+  categories: RoomCategory[],
+  occupancy: number,
+): CanonicalRoomKind | null {
+  const wanted = Math.min(3, Math.max(1, Math.round(occupancy) || 2));
+  const entry = CANONICAL_ROOM_CATEGORIES.find((candidate) => candidate.maxOccupancy === wanted);
+  if (!entry) return null;
+  const canonical = canonicalRoomCategories(categories);
+  return canonical.some((candidate) => canonicalRoomKind(candidate) === entry.kind)
+    ? null
+    : entry.kind;
 }
 
 function targetCanonicalForOccupancy(
@@ -158,7 +179,19 @@ export function archivedCategoryRestorePlan(
   const roomIds = rooms.filter((room) => room.categoryId === category.id).map((room) => room.id);
   const kind = canonicalKindIgnoringArchived(category);
   if (kind && !canonical.some((candidate) => canonicalRoomKind(candidate) === kind)) {
-    return { mode: "category", target: category, roomIds };
+    return { mode: "category", target: category, roomIds, asKind: kind };
+  }
+  // The fixed category matching this row's occupancy is missing, so the
+  // row itself can return as that category (even when it currently has
+  // no rooms: that recreates the missing Single/Double/Triple). When all
+  // three fixed categories already exist and the row has no rooms, there
+  // is genuinely nothing to restore: its rooms were already moved into
+  // a working category, or it never had any, and it cannot return as a
+  // fourth category. The UI says exactly that instead of a bare
+  // "restore unavailable".
+  const missingKind = missingKindForOccupancy(categories, category.maxOccupancy);
+  if (missingKind) {
+    return { mode: "category", target: category, roomIds, asKind: missingKind };
   }
   if (!roomIds.length) return null;
   const target = targetCanonicalForOccupancy(categories, category.maxOccupancy);
@@ -180,10 +213,20 @@ export function archivedRoomRestorePlan(
     sourceKind &&
     !canonical.some((candidate) => canonicalRoomKind(candidate) === sourceKind)
   ) {
-    return { mode: "category", target: source, roomIds: [room.id] };
+    return { mode: "category", target: source, roomIds: [room.id], asKind: sourceKind };
   }
   const target = targetCanonicalForOccupancy(categories, source?.maxOccupancy ?? 2);
-  return target ? { mode: "rooms", target, roomIds: [room.id] } : null;
+  if (target) return { mode: "rooms", target, roomIds: [room.id] };
+  // No working fixed category exists at all: return the room's own
+  // legacy category as the fixed kind matching its occupancy instead of
+  // leaving the room unrestorable.
+  if (source) {
+    const missingKind = missingKindForOccupancy(categories, source.maxOccupancy);
+    if (missingKind) {
+      return { mode: "category", target: source, roomIds: [room.id], asKind: missingKind };
+    }
+  }
+  return null;
 }
 
 const clampPercent = (value: number | undefined) =>
@@ -195,8 +238,12 @@ function localizedWithinLimit<T extends Record<string, string>>(value: T, max: n
   ) as T;
 }
 
-function restoredCategory(category: RoomCategory, categories: RoomCategory[]): RoomCategory {
-  const kind = canonicalKindIgnoringArchived(category);
+function restoredCategory(
+  category: RoomCategory,
+  categories: RoomCategory[],
+  asKind?: CanonicalRoomKind,
+): RoomCategory {
+  const kind = asKind ?? canonicalKindIgnoringArchived(category);
   const entry = CANONICAL_ROOM_CATEGORIES.find((candidate) => candidate.kind === kind);
   const discountPercent = clampPercent(category.discountPercent);
   const discountValid =
@@ -209,25 +256,37 @@ function restoredCategory(category: RoomCategory, categories: RoomCategory[]): R
     ...rest,
     name: localizedWithinLimit(
       Object.fromEntries(
-        Object.entries(entry ? { ...category.name, en: entry.label } : category.name).map(
-          ([locale, text]) => {
-            const normalized = String(text ?? "")
-              .trim()
-              .toLowerCase();
-            const clashes =
-              locale !== "en" &&
-              normalized.length > 0 &&
-              categories.some(
-                (candidate) =>
-                  candidate.id !== category.id &&
-                  candidate.archived !== true &&
-                  String((candidate.name as Record<string, string>)[locale] ?? "")
-                    .trim()
-                    .toLowerCase() === normalized,
-              );
-            return [locale, clashes ? "" : text];
-          },
-        ),
+        Object.entries(
+          entry && canonicalKindIgnoringArchived(category) !== entry.kind
+            ? // Converting a legacy row (for example "magy") into the
+              // missing fixed category: its old localized names describe
+              // the legacy row, not Double, so they do not carry over.
+              Object.fromEntries(
+                Object.keys(category.name).map((locale) => [
+                  locale,
+                  locale === "en" ? entry.label : "",
+                ]),
+              )
+            : entry
+              ? { ...category.name, en: entry.label }
+              : category.name,
+        ).map(([locale, text]) => {
+          const normalized = String(text ?? "")
+            .trim()
+            .toLowerCase();
+          const clashes =
+            locale !== "en" &&
+            normalized.length > 0 &&
+            categories.some(
+              (candidate) =>
+                candidate.id !== category.id &&
+                candidate.archived !== true &&
+                String((candidate.name as Record<string, string>)[locale] ?? "")
+                  .trim()
+                  .toLowerCase() === normalized,
+            );
+          return [locale, clashes ? "" : text];
+        }),
       ) as RoomCategory["name"],
       60,
     ),
@@ -290,7 +349,9 @@ function applyArchiveRestore(
   return {
     plan,
     categories: categories.map((category) =>
-      category.id === plan.target.id ? restoredCategory(category, categories) : category,
+      category.id === plan.target.id
+        ? restoredCategory(category, categories, plan.asKind)
+        : category,
     ),
     rooms: rooms.map((room) => (roomIds.has(room.id) ? restoredRoom(room, plan.target.id) : room)),
   };

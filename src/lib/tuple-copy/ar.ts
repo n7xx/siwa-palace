@@ -1119,6 +1119,14 @@ export const dashboardData = {
   archiveEmpty: "الأرشيف فاضي.",
   restoreCategoryRoomsTo: "استرجع غرفها إلى",
   restoreCategoryEmpty: "مفيش غرف في الفئة دي عشان ترجع",
+  restoreCategoryAs: "استرجع كـ",
+  archiveEmptyCategoryStatus: "فارغة · مفيش حاجة ترجع",
+  archiveEmptyCategoryHint:
+    "مفيش غرف مربوطة بالفئة دي دلوقتي، فمفيش حاجة ترجع منها. لو غرفها اتنقلت قبل كده فهي شغالة في فئتها الحالية، والسجل القديم ده باقي للتاريخ بس ومش هيرجع كفئة رابعة.",
+  archiveNoArchivedRooms:
+    "مفيش غرف مؤرشفة أو قديمة دلوقتي. كل الغرف مفعلة ومربوطة بـ Single أو Double أو Triple.",
+  archiveNothingToRestore:
+    "مفيش حاجة مستنية استرجاع دلوقتي. اللي تحت سجلات قديمة فارغة باقية للتاريخ بس.",
   categoryRestored: "تم استرجاع الفئة وغرفها",
   roomRestored: "تم استرجاع الغرفة",
   restoreUnavailable: "الاسترجاع غير متاح",

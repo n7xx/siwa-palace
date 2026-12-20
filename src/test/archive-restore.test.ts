@@ -155,6 +155,65 @@ describe("archived category and room restore", () => {
     expect(restoreArchivedCategory(categories, [], "empty")).toBeNull();
   });
 
+  it("returns a legacy category as the missing fixed category instead of unavailable", () => {
+    // Double is missing entirely: "magy" (occupancy 2) used to show
+    // "restore unavailable" or dump its rooms into Triple. It now
+    // returns as Double itself, with its rooms.
+    const categories = [
+      category("single", "Single", 1),
+      category("triple", "Triple", 3),
+      category("magy", "magy", 2, {
+        name: name("magy", "ماجي"),
+        active: false,
+        archived: true,
+      }),
+    ];
+    const rooms = [room("magy-1", "magy"), room("magy-2", "magy")];
+    expect(archivedCategoryRestorePlan(categories[2]!, categories, rooms)).toMatchObject({
+      mode: "category",
+      asKind: "double",
+      target: { id: "magy" },
+      roomIds: ["magy-1", "magy-2"],
+    });
+    const restored = restoreArchivedCategory(categories, rooms, "magy")!;
+    expect(restored.categories.find((c) => c.id === "magy")).toMatchObject({
+      name: { en: "Double", ar: "" },
+      maxOccupancy: 2,
+      active: true,
+      archived: false,
+    });
+    expect(canonicalRoomCategories(restored.categories).map((c) => c.id)).toEqual([
+      "single",
+      "magy",
+      "triple",
+    ]);
+    expect(restored.rooms.every((r) => r.categoryId === "magy" && r.active)).toBe(true);
+
+    // Even empty, it recreates the missing Double rather than staying
+    // permanently unrestorable.
+    expect(archivedCategoryRestorePlan(categories[2]!, categories, [])).toMatchObject({
+      mode: "category",
+      asKind: "double",
+      roomIds: [],
+    });
+  });
+
+  it("restores a legacy room when no working fixed category exists", () => {
+    const categories = [category("magy", "magy", 2, { active: false, archived: true })];
+    const rooms = [room("magy-1", "magy")];
+    expect(archivedRoomRestorePlan(rooms[0]!, categories)).toMatchObject({
+      mode: "category",
+      asKind: "double",
+    });
+    const restored = restoreArchivedRoom(categories, rooms, "magy-1")!;
+    expect(restored.categories[0]).toMatchObject({
+      name: { en: "Double" },
+      active: true,
+      archived: false,
+    });
+    expect(restored.rooms[0]).toMatchObject({ categoryId: "magy", active: true });
+  });
+
   it("restores one legacy room into the smallest fixed category that fits", () => {
     const categories = [
       ...fixed(),
@@ -220,6 +279,12 @@ describe("archived category and room restore", () => {
     expect(inventory).toContain("restoreArchivedCategory(d.categories, d.rooms, category.id)");
     expect(inventory).toContain("restoreArchivedRoom(d.categories, d.rooms, room.id)");
     expect(inventory).toContain('dc("restoreCategoryRoomsTo")');
+    expect(inventory).toContain('dc("restoreCategoryAs")');
+    expect(inventory).toContain('"archiveEmptyCategoryStatus"');
+    expect(inventory).toContain('dc("archiveEmptyCategoryHint")');
+    expect(inventory).toContain('dc("archiveNoArchivedRooms")');
+    expect(inventory).toContain('dc("archiveNothingToRestore")');
+    expect(inventory).not.toContain('"restoreCategoryEmpty"');
     expect(inventory).toContain('dc("categoryRestored")');
     expect(inventory).toContain('dc("roomRestored")');
     expect(inventory).not.toContain("restorableCategoryKind");

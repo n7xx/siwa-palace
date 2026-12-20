@@ -1194,6 +1194,14 @@ export const dashboardData = {
   archiveEmpty: "Das Archiv ist leer.",
   restoreCategoryRoomsTo: "Ihre Zimmer wiederherstellen in",
   restoreCategoryEmpty: "Keine Zimmer in dieser Kategorie zum Wiederherstellen",
+  restoreCategoryAs: "Wiederherstellen als",
+  archiveEmptyCategoryStatus: "Leer · nichts wiederherzustellen",
+  archiveEmptyCategoryHint:
+    "Dieser Kategorie sind derzeit keine Zimmer zugeordnet, also gibt es nichts wiederherzustellen. Wurden ihre Zimmer früher verschoben, arbeiten sie bereits in ihrer aktuellen Kategorie; dieser alte Eintrag bleibt nur für die Historie und kehrt nicht als vierte Kategorie zurück.",
+  archiveNoArchivedRooms:
+    "Derzeit keine archivierten oder alten Zimmer. Jedes Zimmer ist aktiv und Single, Double oder Triple zugeordnet.",
+  archiveNothingToRestore:
+    "Derzeit wartet nichts auf Wiederherstellung. Unten stehen nur leere alte Einträge für die Historie.",
   categoryRestored: "Kategorie und Zimmer wiederhergestellt",
   roomRestored: "Zimmer wiederhergestellt",
   restoreUnavailable: "Wiederherstellung nicht verfügbar",

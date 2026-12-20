@@ -1180,6 +1180,14 @@ export const dashboardData = {
   archiveEmpty: "El archivo está vacío.",
   restoreCategoryRoomsTo: "Restaurar sus habitaciones en",
   restoreCategoryEmpty: "No hay habitaciones en esta categoría para restaurar",
+  restoreCategoryAs: "Restaurar como",
+  archiveEmptyCategoryStatus: "Vacía · nada que restaurar",
+  archiveEmptyCategoryHint:
+    "Ninguna habitación está vinculada a esta categoría ahora, así que no hay nada que restaurar. Si sus habitaciones se movieron antes, ya funcionan en su categoría actual; este registro antiguo queda solo para el historial y no volverá como cuarta categoría.",
+  archiveNoArchivedRooms:
+    "No hay habitaciones archivadas o antiguas ahora. Cada habitación está activa y vinculada a Single, Double o Triple.",
+  archiveNothingToRestore:
+    "Nada espera restauración ahora. Abajo solo hay registros antiguos vacíos guardados para el historial.",
   categoryRestored: "Categoría y habitaciones restauradas",
   roomRestored: "Habitación restaurada",
   restoreUnavailable: "Restauración no disponible",
