@@ -40,7 +40,12 @@ export type TabLedgerCopyKey =
   | "invalid"
   | "selectPayments"
   | "matchAmount"
-  | "selected";
+  | "selected"
+  | "needGross"
+  | "needReference"
+  | "needValidAmounts"
+  | "allocationsExceedGross"
+  | "grossAutoFilled";
 const en: Record<TabLedgerCopyKey, string> = {
   paymentsTab: "Guest payments",
   tabTab: "Money received from Tab",
@@ -83,6 +88,12 @@ const en: Record<TabLedgerCopyKey, string> = {
   selectPayments: "Select payments to match, or save the receipt unmatched.",
   matchAmount: "Match amount",
   selected: "selected",
+  needGross: "Enter the gross amount received to save.",
+  needReference: "Enter the Tab payout reference to save.",
+  needValidAmounts: "Check the date, fee and matched amounts to save.",
+  allocationsExceedGross: "Matched total is higher than the gross amount received.",
+  grossAutoFilled:
+    "Gross amount filled from the matched total. Edit it if Tab paid a different amount.",
 };
 const ar: Record<TabLedgerCopyKey, string> = {
   paymentsTab: "دفعات الضيوف",
@@ -126,6 +137,11 @@ const ar: Record<TabLedgerCopyKey, string> = {
   selectPayments: "اختر دفعات للمطابقة، أو احفظ الاستلام من غير مطابقة.",
   matchAmount: "مبلغ المطابقة",
   selected: "محدد",
+  needGross: "اكتب المبلغ الإجمالي المستلم عشان تقدر تحفظ.",
+  needReference: "اكتب مرجع صرف Tab عشان تقدر تحفظ.",
+  needValidAmounts: "راجع التاريخ والرسوم ومبالغ المطابقة عشان تقدر تحفظ.",
+  allocationsExceedGross: "إجمالي المطابقة أكبر من المبلغ الإجمالي المستلم.",
+  grossAutoFilled: "المبلغ الإجمالي اتملى من إجمالي المطابقة. عدله لو Tab صرف مبلغ مختلف.",
 };
 const fr = {
   ...en,
@@ -170,6 +186,12 @@ const fr = {
   selectPayments: "Choisissez des paiements ou enregistrez sans rapprochement.",
   matchAmount: "Montant rapproché",
   selected: "sélectionné",
+  needGross: "Saisissez le montant brut reçu pour enregistrer.",
+  needReference: "Saisissez la référence du versement Tab pour enregistrer.",
+  needValidAmounts: "Vérifiez la date, les frais et les montants rapprochés.",
+  allocationsExceedGross: "Le total rapproché dépasse le montant brut reçu.",
+  grossAutoFilled:
+    "Montant brut rempli depuis le total rapproché. Modifiez-le si Tab a versé un autre montant.",
 };
 const de = {
   ...en,
@@ -214,6 +236,12 @@ const de = {
   selectPayments: "Zahlungen auswählen oder ohne Zuordnung speichern.",
   matchAmount: "Zuordnungsbetrag",
   selected: "ausgewählt",
+  needGross: "Bruttobetrag eingeben, um zu speichern.",
+  needReference: "Tab-Auszahlungsreferenz eingeben, um zu speichern.",
+  needValidAmounts: "Datum, Gebühr und Zuordnungsbeträge prüfen.",
+  allocationsExceedGross: "Zugeordneter Gesamtbetrag ist höher als der Bruttoeingang.",
+  grossAutoFilled:
+    "Bruttobetrag aus der Zuordnungssumme übernommen. Anpassen, falls Tab anders ausgezahlt hat.",
 };
 const it = {
   ...en,
@@ -258,6 +286,12 @@ const it = {
   selectPayments: "Seleziona pagamenti o salva senza abbinamento.",
   matchAmount: "Importo abbinato",
   selected: "selezionato",
+  needGross: "Inserisci l’importo lordo ricevuto per salvare.",
+  needReference: "Inserisci il riferimento del versamento Tab per salvare.",
+  needValidAmounts: "Controlla data, commissione e importi abbinati.",
+  allocationsExceedGross: "Il totale abbinato supera l’importo lordo ricevuto.",
+  grossAutoFilled:
+    "Importo lordo compilato dal totale abbinato. Modificalo se Tab ha versato un importo diverso.",
 };
 const es = {
   ...en,
@@ -302,6 +336,12 @@ const es = {
   selectPayments: "Selecciona pagos o guarda sin conciliar.",
   matchAmount: "Importe conciliado",
   selected: "seleccionado",
+  needGross: "Introduce el importe bruto recibido para guardar.",
+  needReference: "Introduce la referencia de pago Tab para guardar.",
+  needValidAmounts: "Revisa la fecha, la comisión y los importes conciliados.",
+  allocationsExceedGross: "El total conciliado supera el importe bruto recibido.",
+  grossAutoFilled:
+    "Importe bruto completado desde el total conciliado. Edítalo si Tab pagó otra cantidad.",
 };
 const ru = {
   ...en,
@@ -346,6 +386,12 @@ const ru = {
   selectPayments: "Выберите платежи или сохраните без сопоставления.",
   matchAmount: "Сумма сопоставления",
   selected: "выбрано",
+  needGross: "Введите сумму брутто, чтобы сохранить.",
+  needReference: "Введите ссылку выплаты Tab, чтобы сохранить.",
+  needValidAmounts: "Проверьте дату, комиссию и суммы сопоставления.",
+  allocationsExceedGross: "Сумма сопоставления больше полученной суммы брутто.",
+  grossAutoFilled:
+    "Сумма брутто заполнена из суммы сопоставления. Измените её, если Tab выплатил другую сумму.",
 };
 const COPY: Record<Lang, Record<TabLedgerCopyKey, string>> = { en, ar, fr, de, it, es, ru };
 export function tabLedgerCopy(lang: string, key: TabLedgerCopyKey): string {

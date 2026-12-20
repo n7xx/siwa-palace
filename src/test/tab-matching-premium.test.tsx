@@ -82,4 +82,43 @@ describe("premium Tab matching cards", () => {
     expect(amount).toHaveProperty("value", "273.60");
     expect(container.querySelector("[data-selected-count]")?.textContent).toContain("1");
   });
+
+  it("enables save when gross uses a thousands separator and reference is present", () => {
+    const { container } = render(
+      <I18nProvider>
+        <TabLedgerPanel />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("checkbox"));
+    const gross = container.querySelector<HTMLInputElement>("[data-tab-gross]");
+    expect(gross).not.toBeNull();
+    fireEvent.change(gross!, { target: { value: "1,273.60" } });
+    fireEvent.change(screen.getByLabelText(/Tab payout reference|مرجع صرف Tab/), {
+      target: { value: "PAYOUT-1" },
+    });
+    const save = screen.getByRole("button", { name: /Save receipt|حفظ الاستلام/ });
+    expect(save).toHaveProperty("disabled", false);
+    expect(container.querySelector("[data-save-blockers]")).toBeNull();
+  });
+
+  it("auto-match without a gross fills it and explains the missing reference", () => {
+    const { container } = render(
+      <I18nProvider>
+        <TabLedgerPanel />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Auto-match oldest first|مطابقة تلقائية/ }));
+    const gross = container.querySelector<HTMLInputElement>("[data-tab-gross]");
+    expect(gross).toHaveProperty("value", "273.60");
+    expect(container.querySelector("[data-save-blockers]")?.textContent).toMatch(
+      /payout reference|مرجع صرف/,
+    );
+    fireEvent.change(screen.getByLabelText(/Tab payout reference|مرجع صرف Tab/), {
+      target: { value: "PAYOUT-2" },
+    });
+    expect(screen.getByRole("button", { name: /Save receipt|حفظ الاستلام/ })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
 });

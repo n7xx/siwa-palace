@@ -5,7 +5,7 @@
 @reference "./styles.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "./routes/_authenticated/admin*.tsx";
-@source "./components/admin";
+@source "./components/admin/**/*.tsx";
 
 /* Owner workspace: clear neutral surfaces and higher-contrast controls. */
 @theme inline {

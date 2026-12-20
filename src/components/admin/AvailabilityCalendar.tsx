@@ -52,7 +52,7 @@ export function SelectAllToggle({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-secondary/60">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition hover:bg-secondary/70 has-[:checked]:bg-copper/10">
       <input
         type="checkbox"
         className="size-4 shrink-0 accent-current"
@@ -111,16 +111,26 @@ export function AvailabilityStatusLegend({
       style={{
         display: "flex",
         flexWrap: "wrap",
-        columnGap: 16,
-        rowGap: 6,
+        columnGap: 8,
+        rowGap: 8,
         fontSize: 12,
+        fontWeight: 700,
         lineHeight: 1.4,
       }}
     >
       {STATUS_ORDER.map((status) => (
         <span
           key={status}
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            whiteSpace: "nowrap",
+            padding: "6px 10px",
+            borderRadius: 999,
+            border: "1px solid rgba(161,161,170,0.35)",
+            backgroundColor: "rgba(161,161,170,0.08)",
+          }}
         >
           <span
             aria-hidden
@@ -143,7 +153,16 @@ export function AvailabilityStatusLegend({
       ))}
       {pastLabel ? (
         <span
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            whiteSpace: "nowrap",
+            padding: "6px 10px",
+            borderRadius: 999,
+            border: "1px solid rgba(161,161,170,0.35)",
+            backgroundColor: "rgba(161,161,170,0.08)",
+          }}
         >
           <span
             aria-hidden
@@ -240,15 +259,15 @@ export function AvailabilityMonthGrid({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    width: 36,
-    height: 36,
-    minWidth: 36,
-    borderRadius: 8,
-    border: "1px solid currentColor",
-    backgroundColor: "transparent",
-    color: "#a1a1aa",
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    borderRadius: 999,
+    border: "1px solid rgba(161,161,170,0.45)",
+    backgroundColor: "rgba(161,161,170,0.10)",
+    color: "inherit",
     cursor: "pointer",
-    opacity: 0.85,
+    boxShadow: "0 10px 24px -16px rgba(0,0,0,0.8)",
   } as const;
 
   return (
@@ -275,7 +294,9 @@ export function AvailabilityMonthGrid({
         >
           <PreviousIcon aria-hidden size={18} />
         </button>
-        <div style={{ fontSize: 16, fontWeight: 600, textAlign: "center" }}>
+        <div
+          style={{ fontSize: 18, fontWeight: 800, textAlign: "center", letterSpacing: "-0.01em" }}
+        >
           {format(month, "MMMM yyyy", { locale })}
         </div>
         <button
@@ -701,7 +722,7 @@ export function AvailabilityCalendar({
   ) => (
     <label
       key={id}
-      className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary/60"
+      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition hover:bg-secondary/70 has-[:checked]:bg-copper/10"
     >
       <input
         type="checkbox"
@@ -714,7 +735,10 @@ export function AvailabilityCalendar({
   );
 
   const modeToggle = (
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1" role="group">
+    <div
+      className="grid grid-cols-2 gap-1.5 rounded-full border border-border/80 bg-muted/60 p-1.5 shadow-inner"
+      role="group"
+    >
       {(
         [
           ["category", dc("roomTypes")],
@@ -731,8 +755,8 @@ export function AvailabilityCalendar({
           onClick={() => setMode(value)}
           className={
             mode === value
-              ? "border border-border bg-card text-copper shadow-sm"
-              : "border border-transparent text-muted-foreground"
+              ? "min-h-11 rounded-full border border-copper/50 bg-gradient-to-br from-primary to-copper font-extrabold text-primary-foreground shadow-md"
+              : "min-h-11 rounded-full border border-transparent font-bold text-muted-foreground transition hover:bg-card hover:text-foreground"
           }
         >
           {text}
@@ -746,14 +770,14 @@ export function AvailabilityCalendar({
         <Button
           type="button"
           variant="outline"
-          className="h-11 w-full justify-between gap-3 sm:w-80"
+          className="min-h-12 w-full justify-between gap-3 rounded-full border-copper/35 px-5 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/70 hover:shadow-md sm:w-80"
           aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
         >
           <span className="min-w-0 truncate text-start">
             {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold tabular-nums">
+            <span className="rounded-full border border-copper/30 bg-copper/10 px-2.5 py-1 text-xs font-extrabold tabular-nums text-copper">
               {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
             </span>
             <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
@@ -762,7 +786,7 @@ export function AvailabilityCalendar({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="z-[60] w-[min(92vw,22rem)] p-2"
+        className="z-[60] w-[min(92vw,22rem)] rounded-[1.5rem] border-border/80 p-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.8)]"
         aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
       >
         <div className="border-b border-border pb-1">
@@ -807,10 +831,15 @@ export function AvailabilityCalendar({
 
   return (
     <Panel title={dc("availabilityCalendar")} icon={CalendarDays}>
-      <p className="text-sm text-muted-foreground">{dc("availabilityCalendarHint")}</p>
+      <p className="rounded-2xl border border-copper/25 bg-gradient-to-br from-copper/10 to-secondary/50 px-4 py-3 text-sm font-semibold text-muted-foreground">
+        {dc("availabilityCalendarHint")}
+      </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {modeToggle}
-        <p role="status" className="ms-auto text-sm font-medium">
+        <p
+          role="status"
+          className="ms-auto rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-extrabold shadow-sm"
+        >
           {freeDays} {dc("calendarFreeDays")}
         </p>
       </div>
@@ -818,13 +847,14 @@ export function AvailabilityCalendar({
       <div className="mt-4">{targetDroplist}</div>
 
       {canWrite && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/50 p-4">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 to-background/60 p-4 shadow-sm">
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
             {dc("calendarSelectRangeHint")}
           </p>
           <Button
             type="button"
             size="sm"
+            className="min-h-11 rounded-full bg-gradient-to-br from-primary to-copper px-5 font-extrabold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
             onClick={() => {
               const first = selectedDate >= todayISO() ? selectedDate : todayISO();
               openClosureForRange(first, first);
@@ -878,7 +908,7 @@ export function AvailabilityCalendar({
       {selectedDay && selectedDate >= todayISO() && (
         <section
           aria-label={dc("calendarSelectedDay")}
-          className="mx-auto mt-4 grid max-w-xl gap-3 border-t border-border pt-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center"
+          className="mx-auto mt-5 grid max-w-xl gap-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-4 text-sm shadow-sm sm:grid-cols-[1fr_auto] sm:items-center sm:p-5"
         >
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -891,7 +921,7 @@ export function AvailabilityCalendar({
               </span>
             </p>
             {selectedCategoryDay && (
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+              <p className="mt-3 flex flex-wrap gap-2 font-semibold text-muted-foreground [&>span]:rounded-full [&>span]:border [&>span]:border-border/70 [&>span]:bg-background/60 [&>span]:px-3 [&>span]:py-1.5">
                 <span>
                   {dc("calendarBookedRooms").replace(
                     "{count}",
@@ -917,7 +947,7 @@ export function AvailabilityCalendar({
           </div>
           {selectedCategoryDay && (
             <p className="text-start sm:text-end">
-              <bdi dir="ltr" className="block text-lg font-semibold tabular-nums">
+              <bdi dir="ltr" className="block text-2xl font-extrabold tabular-nums">
                 {formatNumber(lang, selectedCategoryDay.freeRooms)} /{" "}
                 {formatNumber(lang, selectedCategoryDay.totalRooms)}
               </bdi>
@@ -930,10 +960,12 @@ export function AvailabilityCalendar({
       )}
 
       <Dialog open={closureModalOpen} onOpenChange={setClosureModalOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[1.75rem] border-border/80 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CalendarOff aria-hidden className="size-5" />
+              <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                <CalendarOff aria-hidden className="size-5" />
+              </span>
               {dc("closeRooms")}
             </DialogTitle>
             <DialogDescription>
@@ -1001,7 +1033,7 @@ export function AvailabilityCalendar({
             {conflictRows.length > 0 && (
               <div
                 role="alert"
-                className="space-y-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+                className="space-y-2 rounded-2xl border border-destructive/50 bg-destructive/10 p-4 text-sm shadow-sm"
               >
                 <p className="font-medium">{dc("closureBookingConflict")}</p>
                 <p className="text-muted-foreground">{dc("closureConflictHint")}</p>
@@ -1030,10 +1062,20 @@ export function AvailabilityCalendar({
             )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setClosureModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full px-5 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              onClick={() => setClosureModalOpen(false)}
+            >
               {dc("cancel")}
             </Button>
-            <Button type="button" disabled={closing} onClick={() => void submitClosure()}>
+            <Button
+              type="button"
+              disabled={closing}
+              className="min-h-11 rounded-full bg-gradient-to-br from-primary to-copper px-5 font-extrabold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+              onClick={() => void submitClosure()}
+            >
               <CalendarOff aria-hidden />
               {dc("closeRooms")}
             </Button>
