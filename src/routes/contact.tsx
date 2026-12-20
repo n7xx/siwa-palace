@@ -7,7 +7,6 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
-import { DEST } from "@/lib/editorial-media";
 import { ContactForm } from "@/components/ContactForm";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,15 @@ import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "l
 import { useStore } from "@/lib/store-context";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { ownerAddressOrNull } from "@/lib/photo-credit";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  resolveMedia,
+  resolveMediaItems,
+  MEDIA_SLOTS,
+} from "@/lib/media";
+import { importedText } from "@/lib/booking-listing-copy";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -41,18 +49,28 @@ export const Route = createFileRoute("/contact")({
 function ContactPage() {
   const ui = useInterfaceCopy();
   const c = useCopy();
-  const ct = useStore().data.settings.contact;
+  const { data } = useStore();
+  const { lang } = useI18n();
+  const ct = data.settings.contact;
+  const curated = resolveMediaItems(data, MEDIA_SLOTS.homeImpressions);
+  const photograph = curated[3] ?? curated[2] ?? curated[0] ?? resolveMedia(data, MEDIA_SLOTS.hero);
   const hasDirect = !!(ct.phone || ct.email);
   return (
     <PageShell overlay>
       <PageIntro
         title={c("contact.title")}
         lead={c("contact.lead")}
-        image={{ src: DEST.palms.src, srcSet: DEST.palms.srcSet, alt: c("img.palms") }}
+        hero
+        image={
+          photograph
+            ? {
+                src: galleryDisplayUrl(photograph),
+                srcSet: gallerySrcSet(photograph),
+                alt: importedText(photograph.caption, lang) || c("contact.title"),
+              }
+            : undefined
+        }
       />
-      <p className="photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
-        {c("gal.illustrative")}
-      </p>
       <SupportChatEntry variant="contact" />
       <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
         <aside className="min-w-0 space-y-8 lg:col-span-4">

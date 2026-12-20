@@ -35,7 +35,6 @@ import {
 } from "@/lib/booking/public-search";
 import { PriceSummary } from "@/components/booking/PriceSummary";
 import { DiscountBadge } from "@/components/DiscountBadge";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { classifyPersistedMedia } from "@/lib/legacy-media";
 import { useCopy } from "@/lib/site-copy";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -630,13 +629,10 @@ function BookPage() {
             ) : (
               <ul className="mt-6 space-y-5">
                 {results.map(({ cat, cheapest, available }) => {
-                  const reference = roomReferencePhotos(
-                    cat.maxOccupancy <= 1 ? "single" : cat.maxOccupancy === 2 ? "double" : "triple",
-                  )[0];
                   const realPhoto = cat.photos
                     .map((url) => classifyPersistedMedia(url, false))
                     .find((media) => media.url && !media.isPlaceholder)?.url;
-                  const photo = realPhoto || reference?.url;
+                  const photo = realPhoto;
                   return (
                     <li
                       key={cat.id}
@@ -647,15 +643,10 @@ function BookPage() {
                           {photo && (
                             <img
                               src={photo}
-                              alt={realPhoto ? pick(cat.name, lang) : ""}
+                              alt={pick(cat.name, lang)}
                               loading="lazy"
                               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                             />
-                          )}
-                          {!realPhoto && (
-                            <span className="absolute bottom-3 left-3 right-3 rounded-md bg-background/95 px-3 py-2 text-xs">
-                              {siteCopy("room.photoBadge")}
-                            </span>
                           )}
                         </div>
                         <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">

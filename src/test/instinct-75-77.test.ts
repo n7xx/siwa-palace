@@ -20,7 +20,6 @@ describe("Instinct 75-77 strict gaps", () => {
   it("#76 every photo disclosure strip uses one site-palette style", () => {
     for (const path of [
       "src/routes/about.tsx",
-      "src/routes/contact.tsx",
       "src/routes/destination.tsx",
       "src/routes/gallery.tsx",
       "src/routes/rooms.index.tsx",

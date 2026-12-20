@@ -662,26 +662,35 @@ export function PageIntro({
   title,
   lead,
   image,
+  hero = false,
 }: {
   eyebrow?: string;
   title: string;
   lead?: string;
-  image?: { src: string; srcSet?: string | undefined; alt: string };
+  image?: { src: string; srcSet?: string | undefined; alt: string } | undefined;
+  hero?: boolean;
 }) {
-  if (image) {
+  if (image || hero) {
     return (
       <section className="interior-hero relative -mt-[var(--site-header-height)] flex min-h-[62vh] items-end overflow-hidden bg-ink text-ink-foreground">
-        <img
-          src={image.src}
-          srcSet={image.srcSet}
-          sizes="100vw"
-          alt={image.alt}
-          width={1600}
-          height={900}
-          className="absolute inset-0 h-full w-full object-cover"
-          decoding="async"
-          fetchPriority="high"
-        />
+        {image ? (
+          <img
+            src={image.src}
+            srcSet={image.srcSet}
+            sizes="100vw"
+            alt={image.alt}
+            width={1600}
+            height={900}
+            className="absolute inset-0 h-full w-full object-cover object-[center_38%] md:object-center"
+            decoding="async"
+            fetchPriority="high"
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
+          />
+        )}
         <div className="hero-overlay absolute inset-0" />
         <div className="relative mx-auto w-full max-w-7xl px-5 pb-14 pt-40 lg:px-8">
           {eyebrow && (

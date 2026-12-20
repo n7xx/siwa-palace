@@ -64,14 +64,19 @@ function AboutPage() {
         eyebrow={l("name")}
         title={c("about.title")}
         lead={c("about.lead")}
-        image={{
-          src: galleryDisplayUrl(story) || DEST.shali.src,
-          srcSet: story ? undefined : DEST.shali.srcSet,
-          alt: story ? importedText(story.caption, lang) : c("img.shali"),
-        }}
+        hero
+        image={
+          story
+            ? {
+                src: galleryDisplayUrl(story),
+                srcSet: gallerySrcSet(story),
+                alt: importedText(story.caption, lang) || c("about.title"),
+              }
+            : undefined
+        }
       />
       <p className="photo-disclosure-strip illustrative-strip px-5 py-3 text-center text-xs">
-        {story ? l("photos") : c("gal.illustrative")}
+        {story ? l("photos") : ""}
       </p>
       <section className="about-story mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8 lg:py-28">
         <div className="md:col-span-5">

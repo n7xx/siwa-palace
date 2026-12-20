@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useCopy } from "@/lib/site-copy";
 import { useI18n } from "@/lib/i18n";
 import { localizePhotoCredit } from "@/lib/photo-credit";
+import { PlaceholderImage } from "./PlaceholderImage";
 
 export interface RoomPhoto {
   url: string;
@@ -187,6 +188,7 @@ export function RoomPhotoGallery({
   const c = useCopy();
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
+  if (photos.length === 0) return <PlaceholderImage className="aspect-[4/3] w-full rounded-lg" />;
   return (
     <>
       <PhotoSlider

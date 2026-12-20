@@ -1,17 +1,42 @@
 import type { StoreData, Room } from "./types";
 import type { BookingData } from "./booking/types";
 import { classifyPersistedMedia } from "./legacy-media";
-import {
-  CANONICAL_ROOM_CATEGORIES,
-  canonicalRoomCategories,
-  canonicalRoomKind,
-} from "./room-categories";
+import { CANONICAL_ROOM_CATEGORIES, canonicalRoomKind } from "./room-categories";
 
 /** Booking categories are the source of truth for saleable website rooms. */
 export function connectedSiteData(editorial: StoreData, booking: BookingData): StoreData {
-  const rooms: Room[] = canonicalRoomCategories(booking.categories).map((c) => {
+  // Duplicate canonical rows can exist after imports/restores. Booking can
+  // sell the priced row while a first-match card projection showed an empty
+  // duplicate, so cards deliberately choose the most complete row per kind:
+  // an active priced plan first, then physical rooms, then deposit.
+  const cardCategories = CANONICAL_ROOM_CATEGORIES.flatMap((entry) => {
+    const candidates = booking.categories.filter(
+      (candidate) => canonicalRoomKind(candidate) === entry.kind,
+    );
+    const score = (candidate: (typeof candidates)[number]) =>
+      (booking.ratePlans.some(
+        (plan) =>
+          plan.categoryId === candidate.id &&
+          plan.active &&
+          !plan.archived &&
+          !plan.isTest &&
+          (plan.nightlyRateMinor > 0 || (plan.perPersonRateMinor ?? 0) > 0),
+      )
+        ? 4
+        : 0) +
+      ((candidate.publicRooms?.length ?? 0) > 0 ||
+      booking.rooms.some((room) => room.categoryId === candidate.id && room.active)
+        ? 2
+        : 0) +
+      ((candidate.depositPercent ?? 0) > 0 ? 1 : 0);
+    const best = [...candidates].sort((a, b) => score(b) - score(a))[0];
+    return best ? [best] : [];
+  });
+  const rooms: Room[] = cardCategories.map((c) => {
     const previous = editorial.rooms.find((r) => r.id === c.id);
-    const rates = booking.ratePlans.filter((p) => p.categoryId === c.id && p.active && !p.isTest);
+    const rates = booking.ratePlans.filter(
+      (p) => p.categoryId === c.id && p.active && !p.archived && !p.isTest,
+    );
     const physical = (
       c.publicRooms?.length
         ? c.publicRooms

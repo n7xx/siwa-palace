@@ -17,7 +17,7 @@ import { DiscountBadge } from "@/components/DiscountBadge";
 import { headlineNightlyRateMinor } from "@/lib/booking/engine";
 import type { RoomCategory } from "@/lib/booking/types";
 import type { PhysicalRoomDetails } from "@/lib/types";
-import { roomPreferenceCategory, roomReferencePhotos } from "@/lib/room-reference-media";
+import { roomPreferenceCategory } from "@/lib/room-reference-media";
 import { formatMoney } from "@/lib/currency";
 import {
   RoomTypeAvailability,
@@ -146,7 +146,7 @@ function RoomDetail() {
     const gallery = room.images.filter((photo) => photo.url && !photo.isPlaceholder);
     const cover = gallery.find((photo) => photo.url === listingPhoto(specification.coverId));
     const ordered = cover ? [cover, ...gallery.filter((photo) => photo !== cover)] : gallery;
-    const photos = ordered.length > 0 ? ordered : roomReferencePhotos(room.category);
+    const photos = ordered;
     return (
       <PageShell>
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
@@ -155,7 +155,7 @@ function RoomDetail() {
           </Button>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
-              <RoomPhotoGallery photos={photos} illustrative={ordered.length === 0} />
+              <RoomPhotoGallery photos={photos} />
             </div>
             <div className="lg:sticky lg:top-28 lg:col-span-4">
               <p className="section-eyebrow">{l("name")}</p>
@@ -232,7 +232,7 @@ function RoomDetail() {
           </Link>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
-              <RoomPhotoGallery photos={roomReferencePhotos(preference)} illustrative />
+              <RoomPhotoGallery photos={[]} />
             </div>
             <div className="lg:sticky lg:top-28 lg:col-span-4">
               <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
@@ -265,7 +265,7 @@ function RoomDetail() {
     );
   }
   const imgs = room.images.filter((i) => i.url && !i.isPlaceholder);
-  const photos = imgs.length > 0 ? imgs : roomReferencePhotos(room.category);
+  const photos = imgs;
 
   return (
     <PageShell>
@@ -278,7 +278,7 @@ function RoomDetail() {
         </Link>
         <div className="mt-8 grid gap-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
-            <RoomPhotoGallery key={room.id} photos={photos} illustrative={imgs.length === 0} />
+            <RoomPhotoGallery key={room.id} photos={photos} />
           </div>
           <div className="lg:col-span-5">
             <p className="text-sm text-copper">
