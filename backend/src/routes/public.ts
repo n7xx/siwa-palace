@@ -119,7 +119,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
 
   app.get("/api/public/rooms", async () => {
     const categories = await ctx.pool.query(
-      `SELECT c.id, c.name, c.description, c.max_occupancy, c.beds,
+      `SELECT c.id, c.name, c.description, c.max_occupancy, c.min_occupancy, c.beds,
               c.amenities, c.photos, c.deposit_percent::text AS deposit_percent,
               c.discount_percent::text AS discount_percent,
               c.discount_start_date, c.discount_end_date, c.sort_order,
@@ -135,7 +135,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
       [PUBLIC_CATEGORY_LIMIT],
     );
     const plans = await ctx.pool.query(
-      `SELECT p.id, p.category_id, p.name, p.nightly_rate_minor, p.cancellation,
+      `SELECT p.id, p.category_id, p.name, p.nightly_rate_minor, p.pricing_mode,
+              p.per_person_rate_minor, p.occupancy_rates, p.cancellation,
               p.payment, p.deposit_percent, p.min_nights, p.max_nights, p.seasonal_rates
          FROM rate_plans p
          JOIN room_categories c ON c.id = p.category_id

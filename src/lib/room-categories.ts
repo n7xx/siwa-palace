@@ -1,9 +1,9 @@
 import type { PhysicalRoom, RoomCategory } from "./booking/types";
 
 export const CANONICAL_ROOM_CATEGORIES = [
-  { kind: "single", label: "Single", maxOccupancy: 1 },
-  { kind: "double", label: "Double", maxOccupancy: 2 },
-  { kind: "triple", label: "Triple", maxOccupancy: 3 },
+  { kind: "single", label: "Single", minOccupancy: 1, maxOccupancy: 1 },
+  { kind: "double", label: "Double", minOccupancy: 1, maxOccupancy: 2 },
+  { kind: "triple", label: "Triple", minOccupancy: 2, maxOccupancy: 3 },
 ] as const;
 
 export type CanonicalRoomKind = (typeof CANONICAL_ROOM_CATEGORIES)[number]["kind"];
@@ -292,6 +292,7 @@ function restoredCategory(
     ),
     description: localizedWithinLimit(category.description, 300),
     maxOccupancy: entry?.maxOccupancy ?? category.maxOccupancy,
+    minOccupancy: entry?.minOccupancy ?? category.minOccupancy ?? 1,
     beds: (category.beds ?? "").slice(0, 200),
     amenities: (category.amenities ?? []).slice(0, 100).map((item) => item.slice(0, 120)),
     // Categories have no photos; photos belong to physical rooms.

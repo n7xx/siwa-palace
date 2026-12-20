@@ -11,7 +11,7 @@ describe("instinct 35-39", () => {
     const rates = src("src/routes/_authenticated/admin.rates.tsx");
     expect(rates).toContain('pickAdminName(c.name, lang) || dc("unnamedRoom")');
     expect(rates).toContain('bc("bk.rate.roomDeposit")} %');
-    expect(rates).toContain("examplePlan?.nightlyRateMinor ?? 10000");
+    expect(rates).toContain("examplePlan ? planHeadlineMinor(examplePlan) : 10000");
     expect(rates).not.toContain("examplePlan && pct > 0");
   });
   it("#36 stepper: active prominent, inactive dark-mode contrast classes", () => {

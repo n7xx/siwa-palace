@@ -167,6 +167,7 @@ function toCategory(row: Record<string, unknown>): RoomCategory {
     name: l7(row["name"]),
     description: l7(row["description"]),
     maxOccupancy: num(row, "max_occupancy"),
+    minOccupancy: num(row, "min_occupancy") || (num(row, "max_occupancy") === 3 ? 2 : 1),
     beds: str(row, "beds"),
     amenities: strArray(row, "amenities"),
     photos: [],
@@ -195,6 +196,13 @@ function toRate(row: Record<string, unknown>): RatePlan {
     categoryId: requiredStr(row, "category_id"),
     name: l7(row["name"]),
     nightlyRateMinor: num(row, "nightly_rate_minor"),
+    pricingMode: row["pricing_mode"] === "per_person" ? "per_person" : "room",
+    perPersonRateMinor: num(row, "per_person_rate_minor"),
+    occupancyRates: (row["occupancy_rates"] &&
+    typeof row["occupancy_rates"] === "object" &&
+    !Array.isArray(row["occupancy_rates"])
+      ? row["occupancy_rates"]
+      : {}) as NonNullable<RatePlan["occupancyRates"]>,
     cancellation: row["cancellation"] === "non_refundable" ? "non_refundable" : "flexible",
     payment:
       row["payment"] === "deposit" || row["payment"] === "full_prepay"

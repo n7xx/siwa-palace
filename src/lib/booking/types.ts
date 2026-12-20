@@ -8,6 +8,8 @@ export interface RoomCategory {
   name: L7;
   description: L7;
   maxOccupancy: number;
+  /** Minimum guests per room: Single/Double 1, Triple 2. */
+  minOccupancy?: number;
   beds: string;
   amenities: string[];
   photos: string[];
@@ -51,6 +53,9 @@ export interface PhysicalRoom {
 export type CancellationKind = "flexible" | "non_refundable";
 export type PaymentKind = "pay_at_property" | "deposit" | "full_prepay";
 export type PaymentChoice = "deposit" | "full";
+export type PricingMode = "room" | "per_person";
+/** Explicit nightly room total by guests in that room, e.g. { "2": 12000 }. */
+export type OccupancyRates = Partial<Record<"1" | "2" | "3", number>>;
 
 export interface RatePlan {
   id: string;
@@ -58,6 +63,11 @@ export interface RatePlan {
   name: L7;
   /** Nightly rate in integer minor units of the base currency (USD cents). */
   nightlyRateMinor: number;
+  pricingMode?: PricingMode;
+  /** Editable nightly price for each guest when pricingMode is per_person. */
+  perPersonRateMinor?: number;
+  /** Optional explicit nightly room totals for 1, 2 or 3 guests; wins over per-person/base. */
+  occupancyRates?: OccupancyRates;
   cancellation: CancellationKind;
   payment: PaymentKind;
   /** For payment === "deposit": percent of total due now (1-100). */
@@ -81,6 +91,8 @@ export interface SeasonalRate {
   start: ISODate;
   end: ISODate;
   nightlyRateMinor: number;
+  perPersonRateMinor?: number;
+  occupancyRates?: OccupancyRates;
   label?: string;
 }
 
@@ -120,12 +132,22 @@ export interface NightlyRate {
   date: ISODate;
   /** Payable rate after any category discount. */
   rateMinor: number;
+  /** Total for all selected rooms/guests this night when rooms price differently. */
+  totalRateMinor?: number;
+  originalTotalRateMinor?: number;
+  guestsPerRoom?: number[];
   originalRateMinor?: number;
   discountPercent?: number;
 }
 
 export interface PriceBreakdown {
   currency: "USD";
+  pricingMode?: PricingMode;
+  perPersonRateMinor?: number;
+  occupancyRates?: OccupancyRates;
+  guests?: number;
+  rooms?: number;
+  guestsPerRoom?: number[];
   nightly: NightlyRate[];
   originalSubtotalMinor?: number;
   discountMinor?: number;

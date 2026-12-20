@@ -74,6 +74,7 @@ export function buildListingSeedRows(booking: BookingData, editorial: StoreData)
       name: c.name,
       description: c.description,
       max_occupancy: c.maxOccupancy,
+      min_occupancy: c.minOccupancy ?? (c.maxOccupancy === 3 ? 2 : 1),
       beds: c.beds,
       amenities: c.amenities,
       photos: c.photos,

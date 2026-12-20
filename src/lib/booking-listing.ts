@@ -101,6 +101,7 @@ export function importListingBooking(data: BookingData): BookingData {
     description: listingRecord(room.description),
     beds: room.beds === 1 ? "1 single bed" : room.beds === 2 ? "2 single beds" : "3 single beds",
     maxOccupancy: room.beds,
+    minOccupancy: room.beds === 3 ? 2 : 1,
     amenities: room.amenities.map((key) => listingRecord(key).en),
     photos: listedRoomPhotos(room.id).map((photo) => photo.url),
     active: true,

@@ -888,6 +888,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                         name: { ...emptyL(), en: missingCategory.label },
                         description: emptyL(),
                         maxOccupancy: missingCategory.maxOccupancy,
+                        minOccupancy: missingCategory.minOccupancy,
                         beds: "",
                         amenities: [],
                         photos: [],

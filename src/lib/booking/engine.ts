@@ -100,6 +100,63 @@ export function isSellableRoom(room: { active: boolean; status?: string }): bool
   return room.active && (room.status ?? "in_service") === "in_service";
 }
 
+export function minOccupancyFor(
+  category: Pick<RoomCategory, "name" | "minOccupancy" | "maxOccupancy">,
+): number {
+  if (Number.isInteger(category.minOccupancy) && (category.minOccupancy ?? 0) >= 1) {
+    return category.minOccupancy as number;
+  }
+  return category.name.en.trim().toLowerCase() === "triple" || category.maxOccupancy === 3 ? 2 : 1;
+}
+
+export function guestsPerRoomDistribution(
+  guests: number,
+  rooms: number,
+  minOccupancy: number,
+  maxOccupancy: number,
+): number[] | null {
+  if (
+    !Number.isInteger(guests) ||
+    !Number.isInteger(rooms) ||
+    rooms < 1 ||
+    guests < minOccupancy * rooms ||
+    guests > maxOccupancy * rooms
+  ) {
+    return null;
+  }
+  const base = Math.floor(guests / rooms);
+  const remainder = guests % rooms;
+  const distribution = Array.from({ length: rooms }, (_, i) => base + (i < remainder ? 1 : 0));
+  return distribution.every((n) => n >= minOccupancy && n <= maxOccupancy) ? distribution : null;
+}
+
+export function hasSellableRate(plan: RatePlan): boolean {
+  return (
+    plan.nightlyRateMinor > 0 ||
+    (plan.perPersonRateMinor ?? 0) > 0 ||
+    Object.values(plan.occupancyRates ?? {}).some((rate) => (rate ?? 0) > 0)
+  );
+}
+
+export function roomNightlyRateFor(ratePlan: RatePlan, date: ISODate, occupancy: number): number {
+  const season = (ratePlan.seasonalRates ?? []).find((s) => s.start <= date && date < s.end);
+  const key = String(occupancy) as "1" | "2" | "3";
+  const seasonalOccupancy = season?.occupancyRates?.[key];
+  if (seasonalOccupancy && seasonalOccupancy > 0) return seasonalOccupancy;
+  const explicit = ratePlan.occupancyRates?.[key];
+  if (explicit && explicit > 0) return explicit;
+  if (ratePlan.pricingMode === "per_person") {
+    const perPerson =
+      season?.perPersonRateMinor && season.perPersonRateMinor > 0
+        ? season.perPersonRateMinor
+        : season && season.nightlyRateMinor > 0 && (ratePlan.perPersonRateMinor ?? 0) <= 0
+          ? season.nightlyRateMinor
+          : (ratePlan.perPersonRateMinor ?? 0);
+    return perPerson * occupancy;
+  }
+  return season ? season.nightlyRateMinor : ratePlan.nightlyRateMinor;
+}
+
 /** Nightly rate for a date: a seasonal price when one covers the date, else the base rate. */
 export function nightlyRateFor(ratePlan: RatePlan, date: ISODate): number {
   const season = (ratePlan.seasonalRates ?? []).find((s) => s.start <= date && date < s.end);
@@ -447,7 +504,14 @@ export function nearestAvailableStay(
     return null;
   const first = start < todayISO() ? todayISO() : start;
   const categories = data.categories.filter(
-    (category) => category.active !== false && category.maxOccupancy * rooms >= adults + children,
+    (category) =>
+      category.active !== false &&
+      guestsPerRoomDistribution(
+        adults + children,
+        rooms,
+        minOccupancyFor(category),
+        category.maxOccupancy,
+      ) !== null,
   );
   for (let offset = 0; offset <= horizonDays; offset++) {
     const checkIn = addCalendarDays(first, offset);
@@ -516,11 +580,26 @@ export function quote(input: QuoteInput): QuoteResult {
   if (nights < (ratePlan.minNights ?? 1) || nights > (ratePlan.maxNights ?? 60))
     return { ok: false, error: "stay_length" };
   if (rooms < 1 || rooms > 10) return { ok: false, error: "invalid_rooms" };
-  if (adults < 1 || adults + children > category.maxOccupancy * rooms)
-    return { ok: false, error: "occupancy" };
+  const guests = adults + children;
+  const guestsPerRoom = guestsPerRoomDistribution(
+    guests,
+    rooms,
+    minOccupancyFor(category),
+    category.maxOccupancy,
+  );
+  if (adults < 1 || children < 0 || !guestsPerRoom) return { ok: false, error: "occupancy" };
   if (ratePlan.categoryId !== category.id || ratePlan.active === false)
     return { ok: false, error: "invalid_rate" };
-  if (!Number.isSafeInteger(ratePlan.nightlyRateMinor) || ratePlan.nightlyRateMinor <= 0)
+  if (
+    !Number.isSafeInteger(ratePlan.nightlyRateMinor) ||
+    ratePlan.nightlyRateMinor < 0 ||
+    !Number.isSafeInteger(ratePlan.perPersonRateMinor ?? 0) ||
+    (ratePlan.perPersonRateMinor ?? 0) < 0 ||
+    !hasSellableRate(ratePlan) ||
+    (ratePlan.pricingMode === "per_person" &&
+      (ratePlan.perPersonRateMinor ?? 0) <= 0 &&
+      !Object.values(ratePlan.occupancyRates ?? {}).some((rate) => (rate ?? 0) > 0))
+  )
     return { ok: false, error: "invalid_rate" };
   if (
     !Number.isFinite(taxPercent) ||
@@ -551,29 +630,45 @@ export function quote(input: QuoteInput): QuoteResult {
     return { ok: false, error: "invalid_rate" };
 
   const nightly = eachNight(checkIn, checkOut).map((date) => {
-    const originalRateMinor = nightlyRateFor(ratePlan, date);
+    const originalRoomRates = guestsPerRoom.map((occupancy) =>
+      roomNightlyRateFor(ratePlan, date, occupancy),
+    );
+    const originalTotalRateMinor = originalRoomRates.reduce((sum, rate) => sum + rate, 0);
     const percent = discountPercentForNight(category, date);
+    const totalRateMinor =
+      percent > 0 ? discountedRateMinor(originalTotalRateMinor, percent) : originalTotalRateMinor;
     return percent > 0
       ? {
           date,
-          rateMinor: discountedRateMinor(originalRateMinor, percent),
-          originalRateMinor,
+          rateMinor: Math.round(totalRateMinor / rooms),
+          totalRateMinor,
+          originalRateMinor: Math.round(originalTotalRateMinor / rooms),
+          originalTotalRateMinor,
+          guestsPerRoom,
           discountPercent: percent,
         }
-      : { date, rateMinor: originalRateMinor };
+      : {
+          date,
+          rateMinor: Math.round(totalRateMinor / rooms),
+          totalRateMinor,
+          guestsPerRoom,
+        };
   });
   if (
     !nightly.every(
       (n) =>
         Number.isSafeInteger(n.rateMinor) &&
         n.rateMinor >= 0 &&
-        (n.originalRateMinor ?? n.rateMinor) > 0,
+        Number.isSafeInteger(n.totalRateMinor) &&
+        (n.originalTotalRateMinor ?? n.totalRateMinor ?? 0) > 0,
     )
   )
     return { ok: false, error: "invalid_rate" };
-  const originalSubtotalMinor =
-    nightly.reduce((s, n) => s + (n.originalRateMinor ?? n.rateMinor), 0) * rooms;
-  const subtotalMinor = nightly.reduce((s, n) => s + n.rateMinor, 0) * rooms;
+  const originalSubtotalMinor = nightly.reduce(
+    (s, n) => s + (n.originalTotalRateMinor ?? n.totalRateMinor ?? n.rateMinor * rooms),
+    0,
+  );
+  const subtotalMinor = nightly.reduce((s, n) => s + (n.totalRateMinor ?? n.rateMinor * rooms), 0);
   const discountMinor = originalSubtotalMinor - subtotalMinor;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * rooms;
@@ -598,6 +693,12 @@ export function quote(input: QuoteInput): QuoteResult {
     ok: true,
     price: {
       currency: "USD",
+      pricingMode: ratePlan.pricingMode ?? "room",
+      perPersonRateMinor: ratePlan.perPersonRateMinor ?? 0,
+      occupancyRates: ratePlan.occupancyRates ?? {},
+      guests,
+      rooms,
+      guestsPerRoom,
       nightly,
       ...(discountMinor > 0
         ? {
@@ -680,8 +781,7 @@ export function bookingVisibilityIssues(
   if (category.isTest) issues.push("test_data");
   if (
     !data.ratePlans.some(
-      (p) =>
-        p.categoryId === categoryId && p.active !== false && !p.isTest && p.nightlyRateMinor > 0,
+      (p) => p.categoryId === categoryId && p.active !== false && !p.isTest && hasSellableRate(p),
     )
   )
     issues.push("no_rate");
