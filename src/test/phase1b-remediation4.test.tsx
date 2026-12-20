@@ -108,7 +108,8 @@ describe("Remediation 4: gallery metadata after hydration", () => {
     const description = head.meta.find((m) => m.name === "description")?.content;
     const og = head.meta.find((m) => m.property === "og:description")?.content;
     expect(description).toBe(COPY["gal.metaDescription"]);
-    expect(og).toContain("Owner photographs");
+    expect(og).toContain("Photographs of Siwa Palace");
+    expect(og).not.toContain("Illustrative");
   });
 
   it("hydrated gallery description is truthful and non-empty in all seven authored languages", async () => {
@@ -231,22 +232,21 @@ function ownerPhoto() {
 }
 
 describe("Remediation 4: gallery visible lead", () => {
-  it("zero owner photographs: lead is illustrative and does not claim hotel images", async () => {
+  it("zero owner photographs: lead stays the neutral owner-media lead", async () => {
     store.data = seedData();
     await renderGallery("en");
-    expect(await screen.findByText(COPY["gal.leadIllustrative"])).toBeTruthy();
-    expect(screen.queryByText(COPY["gal.lead"])).toBeNull();
+    expect(await screen.findByText(COPY["gal.lead"])).toBeTruthy();
+    expect(screen.queryByText(COPY["gal.leadIllustrative"])).toBeNull();
   });
 
-  it("zero owner photographs: lead is localized in Arabic and an extra locale", async () => {
+  it("zero owner photographs: neutral lead is localized in Arabic and an extra locale", async () => {
     store.data = seedData();
     await renderGallery("ar");
-    expect(await screen.findByText(copyAt("gal.leadIllustrative", 1))).toBeTruthy();
+    expect(await screen.findByText(copyAt("gal.lead", 1))).toBeTruthy();
     cleanup();
     await loadExtraLang("nl");
     await renderGallery("nl");
-    expect(await screen.findByText(copyFor("nl", "gal.leadIllustrative"))).toBeTruthy();
-    expect(screen.queryByText(copyFor("nl", "gal.lead"))).toBeNull();
+    expect(await screen.findByText(copyFor("nl", "gal.lead"))).toBeTruthy();
   });
 
   it("owner photographs available: lead accurately mentions Siwa Palace images", async () => {

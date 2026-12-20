@@ -15,7 +15,12 @@ import { useI18n } from "@/lib/i18n";
 import { intlLocale } from "@/lib/locales";
 import { useGuestCopy } from "@/lib/guest-copy";
 
-/** Phone field with a country dial-code picker. Follows `country` when it changes; guests may override. */
+/**
+ * Phone field with a country dial-code picker. Follows `country` when it
+ * changes; guests may override. A pasted or autofilled full international
+ * number (+201207861308, 0020..., or bare calling-code digits) is accepted
+ * as-is and normalized to E.164 instead of gaining the picker's code twice.
+ */
 export function PhoneInput({
   id,
   value,
@@ -53,6 +58,28 @@ export function PhoneInput({
       if (local) onChange(joinPhone(country, local));
     }
   }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An international value loaded from a draft/profile, or pasted below,
+  // carries its own calling code: point the picker at that country. Shared
+  // codes (+1) keep the guest's explicit picker choice.
+  useEffect(() => {
+    const text = value.trim();
+    if (
+      (text.startsWith("+") || text.startsWith("00")) &&
+      dialCode(parsed.country) &&
+      dialCode(parsed.country) !== dialCode(dial)
+    )
+      setDial(parsed.country);
+  }, [value, parsed.country, dial]);
+
+  const handleChange = (raw: string) => {
+    const next = joinPhone(dial, raw.replace(/[^\d+\s\-().]/g, ""));
+    if (next.startsWith("+")) {
+      const international = splitPhone(next, dial, codes);
+      if (dialCode(international.country) !== dialCode(dial)) setDial(international.country);
+    }
+    onChange(next);
+  };
 
   const matches = searchCountries(search.replace(/^\+/, ""), options)
     .concat(
@@ -135,12 +162,12 @@ export function PhoneInput({
           id={id}
           type="tel"
           inputMode="tel"
-          autoComplete="tel-national"
+          autoComplete="tel"
           value={local}
-          maxLength={20}
+          maxLength={24}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          onChange={(e) => onChange(joinPhone(dial, e.target.value.replace(/[^\d\s\-()]/g, "")))}
+          onChange={(e) => handleChange(e.target.value)}
           className="guest-input public-form-field !h-12 !rounded-s-none ps-11"
         />
       </div>

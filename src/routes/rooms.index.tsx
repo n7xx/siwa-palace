@@ -22,6 +22,7 @@ import { useI18n } from "@/lib/i18n";
 import {
   galleryDisplayUrl,
   gallerySrcSet,
+  ownerMediaPool,
   resolveMedia,
   resolveMediaItems,
   MEDIA_SLOTS,
@@ -61,6 +62,12 @@ function StayPage() {
     resolveMediaItems(data, MEDIA_SLOTS.homeImpressions)[0] ??
     resolveMedia(data, MEDIA_SLOTS.hero);
   const hasRates = rooms.some((r) => r.baseRateUSD > 0);
+  const curated = ownerMediaPool(data, [
+    MEDIA_SLOTS.rooms,
+    MEDIA_SLOTS.homeImpressions,
+    MEDIA_SLOTS.aboutStory,
+    MEDIA_SLOTS.experience,
+  ]);
 
   return (
     // The closing section carries the page's booking link, so the
@@ -182,8 +189,13 @@ function StayPage() {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-4 md:col-span-6">
-          <OwnerFigure index={1} ratio="aspect-[3/4]" />
-          <OwnerFigure index={2} ratio="aspect-[3/4]" className="mt-12" />
+          <OwnerFigure item={curated[0]} caption={l("rooms")} ratio="aspect-[3/4]" />
+          <OwnerFigure
+            item={curated[1] ?? curated[0]}
+            caption={l("rooms")}
+            ratio="aspect-[3/4]"
+            className="mt-12"
+          />
         </div>
       </section>
     </PageShell>

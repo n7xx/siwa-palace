@@ -40,6 +40,14 @@ describe("four-step booking journey", () => {
   it("fourth is confirmation", () => {
     expect(journeyStep("/book/confirmation/SP-TEST")).toBe(4);
   });
+  it("bare and trailing-slash stage paths keep their step", () => {
+    expect(journeyStep("/book/")).toBe(1);
+    expect(journeyStep("/book/checkout/")).toBe(2);
+    expect(journeyStep("/book/payment")).toBe(3);
+    expect(journeyStep("/book/payment/")).toBe(3);
+    expect(journeyStep("/book/confirmation")).toBe(4);
+    expect(journeyStep("/book/confirmation/")).toBe(4);
+  });
 });
 describe("private profile updates", () => {
   it("never accepts a different owner or a role in editable profile data", () => {

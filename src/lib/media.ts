@@ -57,3 +57,25 @@ export function resolveMediaItems(data: StoreData, slot: MediaSlot | string): Ga
 export function gallerySrcSet(item: GalleryItem | undefined): string | undefined {
   return item?.srcSet;
 }
+
+/**
+ * Owner-curated media pool across slots, in slot order, de-duplicated by
+ * item id and display URL. Public sections that used to fall back to
+ * illustrative destination stock now draw distinct owner photographs from
+ * this pool (curated home impressions first, then the wider gallery), and
+ * render a neutral placeholder when the pool is empty.
+ */
+export function ownerMediaPool(data: StoreData, slots: readonly string[]): GalleryItem[] {
+  const seen = new Set<string>();
+  const pool: GalleryItem[] = [];
+  for (const slot of slots) {
+    for (const item of resolveMediaItems(data, slot)) {
+      const url = galleryDisplayUrl(item);
+      if (!url || item.sample || seen.has(item.id) || seen.has(url)) continue;
+      seen.add(item.id);
+      seen.add(url);
+      pool.push(item);
+    }
+  }
+  return pool;
+}

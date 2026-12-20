@@ -428,6 +428,9 @@ const CORE: Record<string, Record<string, string>> = {
     Total: "Total",
     "Amount paid": "Montant payé",
     "Balance due": "Solde restant",
+    "Due now": "À payer maintenant",
+    "Deposit due now": "Acompte à payer maintenant",
+    "Remaining at the hotel": "Reste à payer à l’hôtel",
     "Payment method": "Mode de paiement",
   },
   de: {
@@ -447,6 +450,9 @@ const CORE: Record<string, Record<string, string>> = {
     Total: "Gesamt",
     "Amount paid": "Bezahlt",
     "Balance due": "Offener Betrag",
+    "Due now": "Jetzt fällig",
+    "Deposit due now": "Jetzt fällige Anzahlung",
+    "Remaining at the hotel": "Restbetrag im Hotel",
     "Payment method": "Zahlungsart",
   },
   it: {
@@ -466,6 +472,9 @@ const CORE: Record<string, Record<string, string>> = {
     Total: "Totale",
     "Amount paid": "Importo pagato",
     "Balance due": "Saldo dovuto",
+    "Due now": "Da pagare ora",
+    "Deposit due now": "Acconto da pagare ora",
+    "Remaining at the hotel": "Saldo restante in hotel",
     "Payment method": "Metodo di pagamento",
   },
   es: {
@@ -485,6 +494,9 @@ const CORE: Record<string, Record<string, string>> = {
     Total: "Total",
     "Amount paid": "Importe pagado",
     "Balance due": "Saldo pendiente",
+    "Due now": "A pagar ahora",
+    "Deposit due now": "Depósito a pagar ahora",
+    "Remaining at the hotel": "Restante en el hotel",
     "Payment method": "Método de pago",
   },
   ru: {
@@ -504,6 +516,9 @@ const CORE: Record<string, Record<string, string>> = {
     Total: "Итого",
     "Amount paid": "Оплачено",
     "Balance due": "Остаток",
+    "Due now": "К оплате сейчас",
+    "Deposit due now": "Депозит к оплате сейчас",
+    "Remaining at the hotel": "Остаток в отеле",
     "Payment method": "Способ оплаты",
   },
 };

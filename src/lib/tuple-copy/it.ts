@@ -165,9 +165,8 @@ export const siteData = {
   "footer.guest": "Il tuo soggiorno",
   "footer.backTop": "Torna su",
   "footer.preferences": "Le tue preferenze",
-  "room.photoNote":
-    "Le foto delle camere sono in attesa di caricamento da parte del proprietario. Nel frattempo sono mostrate immagini segnaposto che non raffigurano le camere.",
-  "room.photoBadge": "Foto illustrativa",
+  "room.photoNote": "Le fotografie delle camere sono nella pagina di ogni camera.",
+  "room.photoBadge": "Foto in arrivo",
   "room.refAlt1":
     "Foto illustrativa temporanea: un letto matrimoniale con calda luce sul comodino, non è Siwa Palace",
   "room.refAlt2":
@@ -209,7 +208,7 @@ export const siteData = {
   "room.size": "Dimensioni",
   "room.floor": "Piano",
   "room.view": "Vista",
-  "gal.awaiting": "Foto della struttura in attesa. La raccolta illustra l’oasi, non l’hotel.",
+  "gal.awaiting": "Fotografie del Siwa Palace e dell'oasi di Siwa.",
   "contact.formTitle": "Iniziamo una conversazione",
   "contact.formNote":
     "Invia il messaggio allo staff dell’hotel. Viene salvato per lo staff e l’eventuale risposta va all’indirizzo email indicato.",
@@ -359,10 +358,9 @@ export const siteData = {
   "req.nights": "notti",
   "gal.title": "Galleria",
   "gal.lead": "Immagini di Siwa Palace e dell'oasi.",
-  "gal.leadIllustrative":
-    "Vedute illustrative dell'oasi di Siwa. Le fotografie di Siwa Palace fornite dal proprietario sono mostrate quando disponibili.",
+  "gal.leadIllustrative": "Fotografie del Siwa Palace e dell'oasi circostante.",
   "gal.metaDescription":
-    "Vedute illustrative dei paesaggi dell'oasi di Siwa per Siwa Palace: palmeti, laghi salati, sorgenti, dune e architettura in kershef. Le fotografie dell'hotel fornite dal proprietario sono mostrate quando disponibili.",
+    "Fotografie del Siwa Palace e dell'oasi di Siwa: hotel, piscina, camere, palmeti, laghi salati, sorgenti e dune.",
   "gal.all": "Tutte",
   "gal.uncategorized": "Senza categoria",
   "gal.property": "Il lodge",
@@ -373,7 +371,7 @@ export const siteData = {
   "gal.autoplay": "Riproduzione automatica",
   "gal.pause": "Pausa",
   "gal.open": "Apri immagine",
-  "gal.illustrative": "Oasi di Siwa · immagine illustrativa, non la struttura",
+  "gal.illustrative": "Siwa Palace",
   "img.hero": "Palmeti sotto la vecchia Shali al tramonto",
   "img.salt": "Lago salato e palme oltre rovine di terra",
   "img.kershef": "Muro in kershef e architrave di palma",
@@ -416,12 +414,13 @@ export const siteData = {
   "faq.q4": "Dove vedo camere, prezzi e condizioni attuali?",
   "faq.a4":
     "Le pagine di prenotazione mostrano camere, prezzi e condizioni attualmente pubblicati dall’hotel. Se nessuna camera è aperta o adatta alle date, contatta l’hotel. Servizi o condizioni non mostrati non sono promessi qui: chiedi prima di prenotare se sono importanti.",
-  "faq.q5": "Le immagini dell'oasi ritraggono il lodge?",
+  "faq.q5": "Le fotografie di questo sito mostrano la struttura?",
   "faq.a5":
-    "Le immagini Oasi di Siwa illustrano la destinazione e non ritraggono Siwa Palace. Le foto del proprietario compaiono quando vengono caricate e indicate come foto della struttura.",
+    "Sì. Fotografie e video mostrano il Siwa Palace, le sue camere e i luoghi dell'oasi di Siwa, selezionati dal proprietario.",
   "faq.more": "Altro dal lodge",
   "footer.tagline": "Ecolodge nell'oasi di Siwa, Egitto.",
-  "footer.imagery": "Le immagini «Oasi di Siwa» illustrano la destinazione, non la struttura.",
+  "footer.imagery":
+    "Le fotografie di questo sito sono media del Siwa Palace e dell'oasi di Siwa, selezionati dal proprietario.",
   "footer.imageSources": "Fonti delle immagini",
   "footer.explore": "Esplora",
   "footer.follow": "Seguici",
@@ -1731,6 +1730,8 @@ export const reservationData = {
   paymentNote:
     "Se la prenotazione è In attesa di pagamento, non è ancora confermata. Usa solo istruzioni o link inviati dall’hotel per questo riferimento, paga entro l’eventuale scadenza e conserva la ricevuta. L’hotel aggiorna lo stato dopo la verifica. Senza istruzioni, contatta l’hotel. Risponderemo entro meno di 30 minuti.",
   dueNow: "Richiesto prima dell’arrivo",
+  depositDueNow: "Acconto da pagare ora",
+  remainingAtHotel: "Saldo restante in hotel",
   lookupPrompt: "Inserisci l’email della prenotazione per vederla.",
   cancelled: "La prenotazione è stata annullata.",
   confirmCancel: "Annullare la prenotazione? Non è reversibile.",

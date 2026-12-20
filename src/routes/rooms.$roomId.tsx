@@ -8,17 +8,13 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
-import { useBc } from "@/lib/booking/copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
-import { DiscountBadge } from "@/components/DiscountBadge";
-import { headlineNightlyRateMinor } from "@/lib/booking/engine";
-import type { RoomCategory } from "@/lib/booking/types";
+import { RoomPriceSummary } from "@/components/RoomPriceSummary";
 import type { PhysicalRoomDetails } from "@/lib/types";
 import { roomPreferenceCategory } from "@/lib/room-reference-media";
-import { formatMoney } from "@/lib/currency";
 import {
   RoomTypeAvailability,
   RoomAvailabilityCalendar,
@@ -135,7 +131,6 @@ function RoomDetail() {
   const l = useListingCopy();
   const { roomId } = Route.useParams();
   const c = useCopy();
-  const bc = useBc();
   const { lang } = useI18n();
   const { data } = useStore();
   const room = data.rooms.find((r) => r.id === roomId && r.active && !r.isTest);
@@ -200,6 +195,9 @@ function RoomDetail() {
                   {l("capacityNote")}
                 </p>
               )}
+              <div className="mt-6">
+                <RoomPriceSummary room={room} variant="detail" />
+              </div>
               <Button
                 asChild
                 variant="hospitality"
@@ -287,14 +285,6 @@ function RoomDetail() {
             <h1 className="mt-3 font-display text-5xl">
               {pick(room.name, lang) || c(`room.${room.category}`)}
             </h1>
-            <DiscountBadge
-              category={room}
-              originalNightlyMinor={
-                room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined
-              }
-              showPrices={false}
-              className="mt-4"
-            />
             {pick(room.description, lang) && (
               <p className="mt-6 text-lg leading-relaxed text-foreground/80">
                 {pick(room.description, lang)}
@@ -314,29 +304,9 @@ function RoomDetail() {
                 </ul>
               </>
             )}
-            {room.baseRateUSD > 0 && (
-              <div className="mt-10">
-                <p>
-                  <span className="text-muted-foreground">{c("stay.from")} </span>
-                  <bdi className="font-display text-3xl">
-                    {formatMoney(
-                      headlineNightlyRateMinor(
-                        room as unknown as RoomCategory,
-                        Math.round(room.baseRateUSD * 100),
-                      ) / 100,
-                      lang,
-                    )}
-                  </bdi>
-                  <span className="text-muted-foreground"> {c("stay.perNight")}</span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{c("stay.rateNote")}</p>
-                {(room.depositPercent ?? 0) > 0 && (
-                  <p className="mt-3 inline-flex rounded-full bg-copper/10 px-3 py-1.5 text-sm font-medium text-copper">
-                    {bc("bk.rate.roomDeposit")}: {room.depositPercent}%
-                  </p>
-                )}
-              </div>
-            )}
+            <div className="mt-10">
+              <RoomPriceSummary room={room} variant="detail" />
+            </div>
             <RoomAvailabilityCalendar categoryId={room.id} />
             <Button asChild variant="hospitality" className="mt-6 h-14 w-full text-base">
               <Link to="/book" search={{ roomId: room.id }}>

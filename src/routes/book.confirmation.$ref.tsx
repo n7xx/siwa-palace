@@ -191,18 +191,22 @@ function ConfirmationPage() {
             </div>
             {payment.dueNowMinor > 0 && (
               <div>
-                <dt className="text-muted-foreground">{rc("dueNow")}</dt>
+                <dt className="text-muted-foreground">
+                  {res.ratePlanSnapshot.payment === "deposit" ? rc("depositDueNow") : rc("dueNow")}
+                </dt>
                 <dd>
                   <bdi className="tabular-nums">{price(payment.dueNowMinor)}</bdi>
                 </dd>
               </div>
             )}
-            <div>
-              <dt className="text-muted-foreground">{bc("adm.res.balance")}</dt>
-              <dd>
-                <bdi className="tabular-nums">{price(payment.outstandingMinor)}</bdi>
-              </dd>
-            </div>
+            {payment.propertyBalanceMinor > 0 && (
+              <div>
+                <dt className="text-muted-foreground">{rc("remainingAtHotel")}</dt>
+                <dd>
+                  <bdi className="tabular-nums">{price(payment.propertyBalanceMinor)}</bdi>
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-muted-foreground">{bc("bk.review.terms")}</dt>
               <dd>

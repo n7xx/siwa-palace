@@ -165,8 +165,8 @@ export const siteData = {
   "footer.guest": "Your stay",
   "footer.backTop": "Back to top",
   "footer.preferences": "Your preferences",
-  "room.photoNote": "Illustrative photo, not Siwa Palace.",
-  "room.photoBadge": "Illustrative photo",
+  "room.photoNote": "Room photographs are shown on each room page.",
+  "room.photoBadge": "Photo coming soon",
   "room.refAlt1":
     "Temporary illustrative photo of a double bed with warm bedside lighting, not Siwa Palace",
   "room.refAlt2": "Temporary illustrative photo of a bed and warm bedside lamp, not Siwa Palace",
@@ -201,7 +201,7 @@ export const siteData = {
   "room.size": "Size",
   "room.floor": "Floor",
   "room.view": "View",
-  "gal.awaiting": "Illustrative views of Siwa Oasis, not the hotel.",
+  "gal.awaiting": "Photographs of Siwa Palace and Siwa Oasis.",
   "contact.formTitle": "Let’s start a conversation",
   "contact.formNote":
     "Send your message to the hotel team. It is saved for the team, and any reply goes to the email address you provide.",
@@ -352,10 +352,9 @@ export const siteData = {
   "req.nights": "nights",
   "gal.title": "Gallery",
   "gal.lead": "Images of Siwa Palace and the oasis around it.",
-  "gal.leadIllustrative":
-    "Illustrative views of Siwa Oasis. Owner photographs of Siwa Palace are shown when available.",
+  "gal.leadIllustrative": "Photographs of Siwa Palace and the oasis around it.",
   "gal.metaDescription":
-    "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
+    "Photographs of Siwa Palace and Siwa Oasis: the hotel, pool, rooms, palm groves, salt lakes, springs and dunes.",
   "gal.all": "All",
   "gal.uncategorized": "Uncategorized",
   "gal.property": "The lodge",
@@ -366,7 +365,7 @@ export const siteData = {
   "gal.autoplay": "Autoplay",
   "gal.pause": "Pause",
   "gal.open": "Open image",
-  "gal.illustrative": "Siwa Oasis · illustrative image, not the property",
+  "gal.illustrative": "Siwa Palace",
   "img.hero": "Palm groves below the old town of Shali at sunset",
   "img.salt": "Salt lake and palms beyond earthen ruins",
   "img.kershef": "Kershef wall and palm-wood lintel",
@@ -408,13 +407,13 @@ export const siteData = {
   "faq.q4": "Where can I see current rooms, prices and policies?",
   "faq.a4":
     "The booking pages show the rooms, prices and terms currently published by the hotel. If no room is open or matches your dates, contact the hotel. A facility or policy that is not shown is not promised here, so ask before booking if it matters to you.",
-  "faq.q5": "Are the oasis photographs on this site of the lodge?",
+  "faq.q5": "Are the photographs on this site of the lodge?",
   "faq.a5":
-    "Images labelled Siwa Oasis are illustrative views of the destination and do not depict Siwa Palace. Owner photographs of the property are shown when they are uploaded and labelled as property photographs.",
+    "Yes. Photographs and videos show Siwa Palace, its rooms and the Siwa Oasis landmarks around it, curated by the owner.",
   "faq.more": "More from the lodge",
   "footer.tagline": "Ecolodges Houses in Siwa Oasis, Egypt.",
   "footer.imagery":
-    "Images labelled 'Siwa Oasis' are illustrative of the destination and do not depict the property.",
+    "Photography on this website is owner-curated media of Siwa Palace and Siwa Oasis.",
   "footer.imageSources": "Image sources",
   "footer.explore": "Explore",
   "footer.follow": "Follow",

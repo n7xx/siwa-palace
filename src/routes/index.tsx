@@ -14,8 +14,8 @@ import { useI18n, pick } from "@/lib/i18n";
 import {
   galleryDisplayUrl,
   gallerySrcSet,
+  ownerMediaPool,
   resolveMedia,
-  resolveMediaItems,
   MEDIA_SLOTS,
 } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
@@ -48,9 +48,9 @@ export const Route = createFileRoute("/")({
 });
 
 const PLACES: { key: CopyKey; body: CopyKey; slot: string }[] = [
-  { key: "place.salt", body: "place.saltBody", slot: "destination-salt-lakes" },
-  { key: "place.spring", body: "place.springBody", slot: "destination-cleopatra-spring" },
-  { key: "place.dunes", body: "place.dunesBody", slot: "destination-great-sand-sea" },
+  { key: "place.salt", body: "place.saltBody", slot: "destination-salt" },
+  { key: "place.spring", body: "place.springBody", slot: "destination-cleopatra" },
+  { key: "place.dunes", body: "place.dunesBody", slot: "destination-dunes" },
 ];
 
 function HomePage() {
@@ -65,15 +65,27 @@ function HomePage() {
   const ownerHero = resolveMedia(data, MEDIA_SLOTS.hero);
   const ownerWelcome = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const rooms = data.rooms.filter((r) => r.active && !r.sample && !r.isTest).slice(0, 4);
-  const curatedImpressions = resolveMediaItems(data, MEDIA_SLOTS.homeImpressions).filter(
-    (photo) => !photo.sample && galleryDisplayUrl(photo),
-  );
-  const ownerImpressions = (
-    curatedImpressions.length > 0
-      ? curatedImpressions
-      : resolveMediaItems(data, MEDIA_SLOTS.aboutStory)
-  ).slice(0, 5);
-  const dunesPhoto = resolveMedia(data, "destination-great-sand-sea") ?? ownerImpressions[0];
+  // Owner-curated media only: curated home impressions first, then the
+  // wider owner gallery. No destination stock anywhere on
+  // the home page; empty slots render neutral placeholders.
+  const curated = ownerMediaPool(data, [
+    MEDIA_SLOTS.homeImpressions,
+    MEDIA_SLOTS.aboutStory,
+    MEDIA_SLOTS.experience,
+    MEDIA_SLOTS.rooms,
+    MEDIA_SLOTS.hero,
+  ]);
+  const ownerImpressions = curated.slice(0, 5);
+  const storyPhotos = ownerMediaPool(data, [
+    MEDIA_SLOTS.aboutStory,
+    MEDIA_SLOTS.homeImpressions,
+    MEDIA_SLOTS.experience,
+  ]);
+  const dunesPhoto = resolveMedia(data, "destination-dunes") ?? curated[0];
+  const journeyPhoto =
+    resolveMedia(data, MEDIA_SLOTS.trip) ??
+    ownerMediaPool(data, [MEDIA_SLOTS.experience, MEDIA_SLOTS.homeImpressions])[3] ??
+    curated[3];
 
   return (
     <PageShell overlay footerBookingCta={false}>
@@ -214,7 +226,11 @@ function HomePage() {
                   </figcaption>
                 </figure>
               ) : (
-                <OwnerFigure index={1} ratio="aspect-[4/3]" />
+                <OwnerFigure
+                  item={storyPhotos[0]}
+                  caption={c("home.introTitle")}
+                  ratio="aspect-[4/3]"
+                />
               )}
             </div>
           </div>
@@ -259,7 +275,12 @@ function HomePage() {
       {/* Asymmetric visual: story */}
       <section id="land-story" className="land-story bg-secondary">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 md:grid-cols-12 lg:px-8">
-          <OwnerFigure index={2} ratio="aspect-[3/4]" className="story-portrait md:col-span-5" />
+          <OwnerFigure
+            item={storyPhotos[1] ?? storyPhotos[0]}
+            caption={c("home.storyTitle")}
+            ratio="aspect-[3/4]"
+            className="story-portrait md:col-span-5"
+          />
           <div className="md:col-span-6 md:col-start-7">
             <p className="section-eyebrow">{c("home.storyEyebrow")}</p>
             <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
@@ -267,7 +288,8 @@ function HomePage() {
             </h2>
             <p className="mt-6 text-lg leading-relaxed text-foreground/80">{c("home.storyBody")}</p>
             <OwnerFigure
-              index={3}
+              item={storyPhotos[2] ?? storyPhotos[0]}
+              caption={c("home.storyTitle")}
               className="story-detail mt-9 md:ms-auto md:w-4/5"
               ratio="aspect-[16/9]"
             />
@@ -307,9 +329,18 @@ function HomePage() {
           </div>
         ) : (
           <div className="mt-10 grid items-start gap-8 md:grid-cols-12">
-            <OwnerFigure index={4} ratio="aspect-[4/5]" className="stay-portrait md:col-span-4" />
+            <OwnerFigure
+              item={curated[1] ?? curated[0]}
+              caption={c("home.stayTitle")}
+              ratio="aspect-[4/5]"
+              className="stay-portrait md:col-span-4"
+            />
             <div className="flex flex-col md:col-span-8 md:pt-12">
-              <OwnerFigure index={5} ratio="aspect-[16/9]" />
+              <OwnerFigure
+                item={curated[2] ?? curated[0]}
+                caption={c("home.stayTitle")}
+                ratio="aspect-[16/9]"
+              />
               <ol className="mt-8 grid gap-6 sm:grid-cols-3">
                 {(["stay.how1", "stay.how2", "stay.how3"] as const).map((k, i) => (
                   <li key={k} className="border-t border-border pt-5">
@@ -327,18 +358,25 @@ function HomePage() {
 
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
-        <img
-          src={galleryDisplayUrl(dunesPhoto)}
-          srcSet={gallerySrcSet(dunesPhoto)}
-          sizes="100vw"
-          alt={c("img.dunes")}
-          loading="lazy"
-          decoding="async"
-          fetchPriority="low"
-          width={1400}
-          height={933}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        {dunesPhoto && galleryDisplayUrl(dunesPhoto) ? (
+          <img
+            src={galleryDisplayUrl(dunesPhoto)}
+            srcSet={gallerySrcSet(dunesPhoto)}
+            sizes="100vw"
+            alt={importedText(dunesPhoto.caption, lang) || c("place.dunes")}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            width={1400}
+            height={933}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
+          />
+        )}
         <div className="hero-overlay absolute inset-0" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-5 pb-12 text-ink-foreground lg:px-8">
           <p className="text-xs uppercase tracking-[0.3em] text-sand">{c("place.dunes")}</p>
@@ -354,6 +392,11 @@ function HomePage() {
               {c("home.destCta")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
+          {dunesPhoto && importedText(dunesPhoto.caption, lang) && (
+            <p className="mt-4 text-[10px] uppercase tracking-[0.18em] opacity-70">
+              {importedText(dunesPhoto.caption, lang)}
+            </p>
+          )}
         </div>
       </section>
 
@@ -377,7 +420,11 @@ function HomePage() {
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
               <Link to="/destination" className="block" aria-label={c(p.key)}>
-                <OwnerFigure slot={p.slot} index={i} ratio="aspect-[4/5]" />
+                <OwnerFigure
+                  item={resolveMedia(data, p.slot) ?? curated[2 + i]}
+                  caption={c(p.key)}
+                  ratio="aspect-[4/5]"
+                />
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
                 <Link to="/destination" className="hover:text-copper">
@@ -441,9 +488,17 @@ function HomePage() {
                     </span>
                   </Link>
                 ))
-              : null}
+              : [0, 1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    aria-hidden
+                    className="impression-image overflow-hidden rounded-2xl bg-secondary"
+                  />
+                ))}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">{l("photos")}</p>
+          <p className="mt-4 text-xs text-muted-foreground">
+            {ownerImpressions.length > 0 ? l("photos") : ""}
+          </p>
         </div>
       </section>
 
@@ -455,7 +510,12 @@ function HomePage() {
             <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">
               {c("home.practicalTitle")}
             </h2>
-            <OwnerFigure index={7} ratio="aspect-[4/3]" className="mt-8" />
+            <OwnerFigure
+              item={journeyPhoto}
+              caption={c("home.practicalTitle")}
+              ratio="aspect-[4/3]"
+              className="mt-8"
+            />
             <Button
               asChild
               variant="link"

@@ -29,7 +29,7 @@ describe("Instinct #69-#73 (current numbering)", () => {
     expect(chrome).not.toContain("EDITORIAL_CREDITS");
     expect(chrome).not.toContain("ROOM_REFERENCE_CREDITS");
     expect(copyFor("en", "footer.imagery").length).toBeLessThan(120);
-    expect(source("src/routes/image-sources.tsx")).toContain("DEST_LIST");
+    expect(source("src/routes/image-sources.tsx")).not.toContain("DEST_LIST");
   });
 
   it("#71 nights, rooms and guests pluralize by count in English and Arabic, including checkout and confirmation", () => {
@@ -54,7 +54,8 @@ describe("Instinct #69-#73 (current numbering)", () => {
   it("#72 gallery and destination images always carry descriptive alt text", () => {
     const gallery = source("src/routes/gallery.tsx");
     expect(gallery).toContain('alt: importedText(room.name, lang) || c("room.photos")');
-    expect(gallery).toContain("alt: importedText(g.caption, lang)");
+    expect(gallery).not.toContain("alt: c(photo.altKey)");
+    expect(gallery).not.toContain("alt: c(d.caption)");
     expect(gallery).toContain("alt={it.alt}");
     expect(gallery).toContain("alt={cur.alt}");
     const destination = source("src/routes/destination.tsx");

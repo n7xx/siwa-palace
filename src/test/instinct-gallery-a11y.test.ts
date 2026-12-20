@@ -8,7 +8,6 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 import { uploadValidationCode } from "@/lib/api/contracts";
 import { ownerLabel } from "@/lib/interface-copy";
 import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
-import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 import { saveErrorInfo } from "@/lib/save-errors";
 import { copyFor } from "@/lib/site-copy";
 
@@ -92,16 +91,12 @@ describe("visible English translated in Arabic", () => {
     expect(ownerAddressOrNull("شارع السوق، سيوة")).toBe("شارع السوق، سيوة");
   });
 
-  it("gives every reference photo a localized alt/caption", () => {
-    for (const photo of ROOM_REFERENCES) {
-      const ar = copyFor("ar", photo.altKey);
-      expect(ar).toContain("صورة توضيحية مؤقتة");
-      expect(ar).not.toContain("Temporary");
-      expect(copyFor("en", photo.altKey)).toBe(photo.alt);
-    }
+  it("gallery shows owner media only, with no reference or stock groups", () => {
     const gallery = read("src/routes/gallery.tsx");
-    expect(gallery).toContain("caption: importedText(g.caption, lang)");
-    expect(gallery).not.toContain("caption: photo.alt");
+    expect(gallery).not.toContain("ROOM_REFERENCES");
+    expect(gallery).not.toContain("editorial-media");
+    expect(gallery).not.toContain("gal.illustrative");
+    expect(gallery).not.toContain("room.photoBadge");
     // Owner alt is English-only; other languages use the category label.
     expect(gallery).toContain('(lang === "en" ? g.alt : "")');
   });

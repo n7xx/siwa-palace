@@ -37,6 +37,20 @@ describe("Public booking request validation", () => {
   it("normalizes the guest email", () => {
     expect(reservationRequestSchema.parse(valid).guest.email).toBe("ann@example.com");
   });
+  it("normalizes international and local guest phones to E.164", () => {
+    expect(
+      reservationRequestSchema.parse({
+        ...valid,
+        guest: { ...valid.guest, phone: "+201207861308" },
+      }).guest.phone,
+    ).toBe("+201207861308");
+    expect(
+      reservationRequestSchema.parse({
+        ...valid,
+        guest: { ...valid.guest, phone: "01207861308" },
+      }).guest.phone,
+    ).toBe("+201207861308");
+  });
   it("rejects an empty name", () => {
     expect(
       reservationRequestSchema.safeParse({ ...valid, guest: { ...valid.guest, name: " " } })

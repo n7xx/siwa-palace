@@ -35,7 +35,7 @@ import type { GuestProof } from "../booking.js";
 import type { RouteContext } from "./context.js";
 import { PUBLIC_CATEGORY_LIMIT } from "./public.js";
 import { denyValidation, fieldDetail } from "../validation.js";
-import { isValidPhone } from "../phone.js";
+import { isValidPhone, normalizePhone } from "../phone.js";
 
 /**
  * Booking API boundary. Public creation mirrors the previous server rules:
@@ -98,25 +98,30 @@ const staffStaySchema = z
   })
   .strict();
 
-const guestSchema = z
-  .object({
-    name: z.string().trim().min(1).max(120),
-    email: z.string().trim().toLowerCase().email().max(254),
-    phone: z
-      .string()
-      .trim()
-      .max(30)
-      .refine(isValidPhone, "Enter a valid phone number.")
-      .default(""),
-    country: z.string().trim().max(80).default(""),
-    arrivalTime: z
-      .string()
-      .trim()
-      .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/)
-      .default(""),
-    requests: z.string().trim().max(1000).default(""),
-  })
-  .strict();
+const guestFields = {
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().email().max(254),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((value) => isValidPhone(value), "Enter a valid phone number.")
+    .default(""),
+  country: z.string().trim().max(80).default(""),
+  arrivalTime: z
+    .string()
+    .trim()
+    .regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/)
+    .default(""),
+  requests: z.string().trim().max(1000).default(""),
+};
+
+/** Stored guest phones are E.164 whenever the supplied form allows it. */
+function withNormalizedPhone<T extends { phone: string; country: string }>(guest: T): T {
+  return { ...guest, phone: normalizePhone(guest.phone, guest.country) ?? guest.phone };
+}
+
+const guestSchema = z.object(guestFields).strict().transform(withNormalizedPhone);
 
 const holdSchema = z
   .object({
@@ -143,11 +148,13 @@ const publicReservationSchema = z
   .strict()
   .superRefine(refinePublicGuestTotal);
 
-const staffGuestSchema = guestSchema
-  .extend({
+const staffGuestSchema = z
+  .object({
+    ...guestFields,
     email: z.union([z.literal(""), z.string().trim().toLowerCase().email().max(254)]).default(""),
   })
-  .strict();
+  .strict()
+  .transform(withNormalizedPhone);
 
 const staffReservationSchema = staffStaySchema
   .extend({
@@ -217,7 +224,12 @@ const guestDetailsSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z.string().trim().max(30).refine(isValidPhone, "Enter a valid phone number.").optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((value) => isValidPhone(value), "Enter a valid phone number.")
+      .optional(),
     country: z.string().trim().max(80).optional(),
     arrivalTime: z
       .string()
@@ -227,7 +239,12 @@ const guestDetailsSchema = z
     requests: z.string().trim().max(1000).optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, "at least one guest field is required");
+  .refine((value) => Object.keys(value).length > 0, "at least one guest field is required")
+  .transform((value) =>
+    value.phone === undefined
+      ? value
+      : { ...value, phone: normalizePhone(value.phone, value.country) ?? value.phone },
+  );
 
 const referenceSchema = z
   .string()

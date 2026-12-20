@@ -1,12 +1,9 @@
 // Test-only fixture: fictional rooms and rates used by unit tests. Never shipped to visitors.
 import type { BookingData, L7 } from "@/lib/booking/types";
-import { roomReferencePhotos } from "@/lib/room-reference-media";
 
-/** Labeled illustrative reference photos so sample rooms are testable end-to-end. */
+/** Neutral placeholder photos so sample rooms are testable end-to-end. */
 const samplePhotos = (kind: "single" | "double" | "triple") =>
-  roomReferencePhotos(kind)
-    .slice(0, 4)
-    .map((p) => p.url);
+  [1, 2, 3, 4].map((i) => `/placeholder.svg#sample-${kind}-${i}`);
 
 const translations: Record<string, [string, string, string, string, string]> = {
   Single: [

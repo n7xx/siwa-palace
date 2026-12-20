@@ -15,7 +15,6 @@ import {
   pageSocialMetadata,
   siteOrigin,
 } from "@/lib/social-metadata";
-import { DEST_LIST, EDITORIAL_CREDITS } from "@/lib/editorial-media";
 
 const publicFile = (name: string) => readFileSync(`public/${name}`, "utf8");
 const sourceFile = (path: string) => readFileSync(`src/${path}`, "utf8");
@@ -259,17 +258,25 @@ describe("SEO and AEO metadata", () => {
   });
 });
 
-describe("Licensed editorial imagery", () => {
-  it("serves responsive WebP variants with credits", () => {
-    expect(DEST_LIST.length).toBeGreaterThan(0);
-    for (const image of DEST_LIST) {
-      expect(image.src).toContain(".webp");
-      expect(image.srcSet).toContain("w,");
-      expect(image.credit).toMatch(/Wikimedia Commons|Pexels License/);
-      expect(image.w).toBeGreaterThan(0);
-      expect(image.h).toBeGreaterThan(0);
+describe("Owner-curated public imagery", () => {
+  it("ships no illustrative editorial or room-reference stock in public code", () => {
+    for (const file of [
+      "routes/index.tsx",
+      "routes/about.tsx",
+      "routes/gallery.tsx",
+      "routes/rooms.index.tsx",
+      "routes/destination.tsx",
+      "routes/image-sources.tsx",
+      "components/BookingProperty.tsx",
+      "components/Editorial.tsx",
+      "lib/destination/guide.ts",
+      "lib/room-reference-media.ts",
+    ]) {
+      const text = sourceFile(file);
+      expect(text, file).not.toContain("editorial-media");
+      expect(text, file).not.toContain("ROOM_REFERENCES");
+      expect(text, file).not.toContain("DestFigure");
     }
-    expect(EDITORIAL_CREDITS.join(" ")).toContain("CC BY");
   });
 });
 
@@ -278,8 +285,7 @@ describe("LCP image loading", () => {
     // Without srcSet, phones downloaded the full 1400w hero as the LCP
     // image instead of the existing 768w variant.
     const guide = sourceFile("lib/destination/guide.ts");
-    expect(guide).toContain("siwa-shali-768.webp");
-    expect(guide).toContain("srcSet:");
+    expect(guide).not.toContain(".webp");
     expect(sourceFile("routes/destination.tsx")).toContain("gallerySrcSet(ownerHero)");
     for (const route of ["about.tsx", "rooms.index.tsx", "contact.tsx", "gallery.tsx"]) {
       expect(sourceFile(`routes/${route}`), route).toContain("srcSet:");

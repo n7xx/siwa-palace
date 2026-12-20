@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { brandImageMetadata, socialImageUrl } from "@/lib/social-metadata";
-import { HERO, PLACES } from "@/lib/destination/guide";
+import { PLACES } from "@/lib/destination/guide";
 import { bookingPhotoAssets } from "@/lib/booking-photo-assets";
 
 describe("Social image metadata", () => {
@@ -19,35 +20,16 @@ describe("Social image metadata", () => {
     expect(socialImageUrl("not-a-url")).toMatch(/^https:\/\/siwapalace\.com\//);
     expect(socialImageUrl("http://hotel.example")).toMatch(/^https:\/\/siwapalace\.com\//);
   });
-  it("serves destination guide hero locally, licensed place photos with credits, rest placeholder", () => {
-    expect(HERO.src).not.toContain("placeholder");
-    expect(HERO.src).not.toContain("lovable");
+  it("destination guide carries no bundled landmark stock; owner slots supply photos", () => {
     expect(PLACES).toHaveLength(12);
-    const photographed = PLACES.filter((place) => place.credit);
-    expect(photographed.map((place) => place.id).sort()).toEqual([
-      "bir",
-      "cleopatra",
-      "dakrour",
-      "dunes",
-      "fatnas",
-      "mawta",
-      "museum",
-      "oracle",
-      "reserve",
-      "salt",
-      "shali",
-      "umm",
-    ]);
     for (const place of PLACES) {
-      expect(place.image).not.toContain("lovable");
-      if (place.credit) {
-        expect(place.image).not.toContain("placeholder");
-        expect(place.srcSet).toMatch(/\d+w/);
-        expect(place.credit).toContain("Wikimedia Commons");
-      } else {
-        expect(place.image).toContain("/placeholder.svg");
-      }
+      expect(place).not.toHaveProperty("image");
+      expect(place).not.toHaveProperty("credit");
     }
+    const route = readFileSync("src/routes/destination.tsx", "utf8");
+    expect(route).toContain("destination-${place.id}");
+    expect(route).toContain("PlaceholderImage");
+    expect(route).not.toContain("place.credit");
   });
   it("resolves every retired listing photo identifier to the local placeholder", () => {
     const urls = Object.values(bookingPhotoAssets);

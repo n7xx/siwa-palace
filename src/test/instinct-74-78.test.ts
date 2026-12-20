@@ -20,7 +20,7 @@ describe("Instinct #74-#78 residual fixes", () => {
     expect(book).not.toContain('placeholder={bc("bk.results.maxPrice")');
   });
 
-  it("#76 illustrative strip uses warm site colors on every page that shows it", () => {
+  it("#76 photo strip uses warm site colors on every page that shows it", () => {
     for (const page of [
       "src/routes/gallery.tsx",
       "src/routes/rooms.index.tsx",

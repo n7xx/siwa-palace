@@ -39,9 +39,13 @@ export function safeReturnPath(value: unknown): string {
 }
 
 export function journeyStep(path: string): 1 | 2 | 3 | 4 {
-  if (path.startsWith("/book/confirmation/")) return 4;
-  if (path.startsWith("/book/payment/")) return 3;
-  if (path === "/book/checkout") return 2;
+  // Trailing slashes and bare stage paths map to the same step as their
+  // parameterized routes, so the indicator never falls back to step 1
+  // mid-journey.
+  const stage = path.replace(/\/+$/, "");
+  if (stage === "/book/confirmation" || stage.startsWith("/book/confirmation/")) return 4;
+  if (stage === "/book/payment" || stage.startsWith("/book/payment/")) return 3;
+  if (stage === "/book/checkout") return 2;
   return 1;
 }
 /**

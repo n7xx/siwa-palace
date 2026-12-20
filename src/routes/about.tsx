@@ -13,6 +13,7 @@ import { useI18n, pick } from "@/lib/i18n";
 import {
   galleryDisplayUrl,
   gallerySrcSet,
+  ownerMediaPool,
   resolveMedia,
   resolveMediaItems,
   MEDIA_SLOTS,
@@ -56,6 +57,12 @@ function AboutPage() {
   );
   const story = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const aboutPhotos = resolveMediaItems(data, MEDIA_SLOTS.aboutStory).slice(0, 5);
+  const storyPhoto =
+    ownerMediaPool(data, [
+      MEDIA_SLOTS.homeImpressions,
+      MEDIA_SLOTS.experience,
+      MEDIA_SLOTS.aboutStory,
+    ])[1] ?? aboutPhotos[0];
 
   return (
     <PageShell overlay>
@@ -139,7 +146,12 @@ function AboutPage() {
       </section>
       <section className="land-story bg-secondary">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-12 lg:px-8">
-          <OwnerFigure index={1} ratio="aspect-[3/4]" className="md:col-span-4" />
+          <OwnerFigure
+            item={storyPhoto}
+            caption={c("home.storyTitle")}
+            ratio="aspect-[3/4]"
+            className="md:col-span-4"
+          />
           <div className="md:col-span-7 md:col-start-6 flex flex-col justify-center">
             <p className="section-eyebrow">{c("home.storyEyebrow")}</p>
             <h2 className="mt-4 font-display text-4xl md:text-5xl">{c("home.storyTitle")}</h2>

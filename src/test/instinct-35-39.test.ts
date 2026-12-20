@@ -19,7 +19,7 @@ describe("instinct 35-39", () => {
     expect(j).toContain("bg-copper text-copper-foreground");
     expect(j).toContain("dark:border-foreground/75");
     expect(j).toContain("dark:bg-foreground/75");
-    expect(j).toContain('aria-current={n === active ? "step" : undefined}');
+    expect(j).toContain('aria-current={state === "current" ? "step" : undefined}');
   });
   it("#37 footer names 4 Creative with its link, no dangling credit", () => {
     const chrome = src("src/components/SiteChrome.tsx");

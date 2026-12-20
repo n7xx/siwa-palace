@@ -15,7 +15,7 @@ describe("discount card and Egyptian audit details", () => {
     expect(headlineNightlyRateMinor(category, 200, "2026-12-18")).toBe(200);
     expect(headlineNightlyRateMinor(category, 200, "2026-12-19")).toBe(150);
     expect(headlineNightlyRateMinor(category, 200, "2027-01-01")).toBe(200);
-    const card = readFileSync("src/components/RoomCard.tsx", "utf8");
+    const card = readFileSync("src/components/RoomPriceSummary.tsx", "utf8");
     expect(card).toContain("showPrices={false}");
     expect(card).toContain("headlineNightlyRateMinor");
     expect(card).not.toContain("formatMoney(room.baseRateUSD, lang)");

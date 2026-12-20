@@ -11,6 +11,8 @@ export const reservationData = {
   paymentNote:
     "If this reservation is Awaiting payment, it is not confirmed yet. Use only the payment instructions or Tab link sent by the hotel for this reference, pay before any deadline shown, and keep the receipt. The hotel updates the status after verifying the payment. If you have not received payment instructions, contact the hotel. We will reply to you within less than 30 minutes.",
   dueNow: "Requested before arrival",
+  depositDueNow: "Deposit due now",
+  remainingAtHotel: "Remaining at the hotel",
   lookupPrompt: "Enter the email used for this booking to view it.",
   cancelled: "Your booking has been cancelled.",
   confirmCancel: "Cancel this booking? This cannot be undone.",

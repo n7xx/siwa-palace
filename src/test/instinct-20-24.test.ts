@@ -27,9 +27,9 @@ describe("Instinct 20-24", () => {
     expect(card).toContain("pick(room.description, lang) &&");
     expect(source("src/routes/rooms.index.tsx")).not.toContain('<div className="my-5" />');
   });
-  it("#22 illustrative label without owner apology", () => {
-    expect(copyFor("en", "room.photoBadge")).toBe("Illustrative photo");
-    expect(copyFor("ar", "room.photoBadge")).toBe("صورة توضيحية");
+  it("#22 neutral photo-coming-soon label without illustrative wording", () => {
+    expect(copyFor("en", "room.photoBadge")).toBe("Photo coming soon");
+    expect(copyFor("ar", "room.photoBadge")).toBe("الصورة قريبا");
   });
   it("#23 legal/payment note once per page, never on cards", () => {
     expect(source("src/components/RoomCard.tsx")).not.toContain("stay.rateNote");
