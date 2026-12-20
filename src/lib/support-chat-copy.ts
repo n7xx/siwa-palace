@@ -46,7 +46,13 @@ export type SupportChatCopyKey =
   | "deleteConversation"
   | "confirmDeleteConversation"
   | "conversationDeleted"
-  | "deleteError";
+  | "deleteError"
+  | "searchConversations"
+  | "noSearchResults"
+  | "today"
+  | "yesterday"
+  | "conversations"
+  | "lastMessageFromYou";
 
 const en: Record<SupportChatCopyKey, string> = {
   title: "Support chat",
@@ -90,6 +96,12 @@ const en: Record<SupportChatCopyKey, string> = {
     "Delete this conversation? It will disappear from the inbox and the customer or guest will no longer be able to open it. This cannot be undone from the dashboard.",
   conversationDeleted: "Conversation deleted.",
   deleteError: "Could not delete the conversation. Please try again.",
+  searchConversations: "Search conversations",
+  noSearchResults: "No conversations match your search.",
+  today: "Today",
+  yesterday: "Yesterday",
+  conversations: "Conversations",
+  lastMessageFromYou: "You",
 };
 
 const ar: Record<SupportChatCopyKey, string> = {
@@ -134,6 +146,12 @@ const ar: Record<SupportChatCopyKey, string> = {
     "تحذف المحادثة دي؟ هتختفي من صندوق الدعم والعميل أو الضيف مش هيقدر يفتحها تاني. ومش هتقدر ترجعها من الداشبورد.",
   conversationDeleted: "المحادثة اتحذفت.",
   deleteError: "المحادثة ما اتحذفتش. حاول تاني.",
+  searchConversations: "دور في المحادثات",
+  noSearchResults: "مفيش محادثات مطابقة لبحثك.",
+  today: "النهاردة",
+  yesterday: "امبارح",
+  conversations: "المحادثات",
+  lastMessageFromYou: "إنت",
 };
 
 export function supportChatCopy(lang: SiteLang, key: SupportChatCopyKey): string {

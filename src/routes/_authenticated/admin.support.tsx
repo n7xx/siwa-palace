@@ -2,7 +2,14 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  LockKeyhole,
+  LockKeyholeOpen,
+  MessagesSquare,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AdminDataGate,
@@ -52,6 +59,22 @@ export const Route = createFileRoute("/_authenticated/admin/support")({
 
 const LIST_KEY = ["support-chat", "admin", "conversations"] as const;
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return parts
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join("");
+}
+
+function avatarColor(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const hues = [16, 36, 82, 145, 174, 205, 238, 278, 322];
+  return `hsl(${hues[hash % hues.length]} 52% 38%)`;
+}
+
 /**
  * Staff inbox for the text-only support chat. Live updates arrive via
  * the staff SSE stream (support_inbox, wired in the admin layout) with
@@ -71,6 +94,7 @@ function SupportInboxPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sendError, setSendError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [search, setSearch] = useState("");
   const [deleting, setDeleting] = useState(false);
   const pendingRequest = useRef<{ body: string; id: string } | null>(null);
 
@@ -225,10 +249,38 @@ function SupportInboxPage() {
     }
   };
 
+  const visibleConversations = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase(lang);
+    if (!query) return conversations;
+    return conversations.filter((conversation) =>
+      [conversation.customerName, conversation.customerEmail, conversation.lastMessageBody]
+        .join(" ")
+        .toLocaleLowerCase(lang)
+        .includes(query),
+    );
+  }, [conversations, lang, search]);
+  const totalUnread = conversations.reduce(
+    (sum, conversation) => sum + conversation.unreadCount,
+    0,
+  );
+  const selectedName =
+    thread?.conversation?.customerName ||
+    selectedSummary?.customerName ||
+    thread?.conversation?.customerEmail ||
+    selectedSummary?.customerEmail ||
+    copy("customer");
+  const selectedEmail = thread?.conversation?.customerEmail ?? selectedSummary?.customerEmail ?? "";
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold">{copy("inbox")}</h1>
+    <div className="mx-auto w-full max-w-[1500px]">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">{copy("inbox")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {copy("conversations")}
+            {totalUnread > 0 ? ` · ${totalUnread} ${copy("unread")}` : ""}
+          </p>
+        </div>
         <AdminExportButtons
           section="support"
           title={copy("inbox")}
@@ -266,24 +318,6 @@ function SupportInboxPage() {
           ]}
         />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={copy("inbox")}>
-        {(["open", "closed", ""] as const).map((status) => (
-          <Button
-            key={status || "all"}
-            type="button"
-            aria-pressed={filter === status}
-            variant={filter === status ? "default" : "outline"}
-            size="sm"
-            onClick={() => setFilter(status)}
-          >
-            {status === "open"
-              ? copy("openStatus")
-              : status === "closed"
-                ? copy("closedStatus")
-                : copy("all")}
-          </Button>
-        ))}
-      </div>
 
       {listQuery.isLoading && <AdminDataGate state="loading" />}
       {listQuery.isError && (
@@ -293,94 +327,194 @@ function SupportInboxPage() {
           error={listQuery.error}
         />
       )}
-      {listQuery.isSuccess && conversations.length === 0 && (
-        <p className="mt-8 rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          {copy("noConversations")}
-        </p>
-      )}
 
-      {conversations.length > 0 && (
-        <div className="mt-4 grid overflow-hidden rounded-md border border-border bg-card lg:grid-cols-[340px_minmax(0,1fr)]">
-          <ul
-            className={`max-h-[70dvh] divide-y divide-border overflow-y-auto overscroll-contain lg:border-e lg:border-border ${
-              selectedId ? "hidden lg:block" : ""
+      {listQuery.isSuccess && (
+        <div className="mt-4 grid h-[calc(100dvh-13rem)] min-h-[560px] overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:grid-cols-[380px_minmax(0,1fr)]">
+          <aside
+            className={`min-h-0 flex-col border-border bg-card lg:flex lg:border-e ${
+              selectedId ? "hidden lg:flex" : "flex"
             }`}
-            aria-label={copy("inbox")}
+            aria-label={copy("conversations")}
           >
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <button
-                  type="button"
-                  aria-current={selectedId === conversation.id}
-                  className={`block w-full px-4 py-3 text-start transition-colors hover:bg-secondary/60 ${
-                    selectedId === conversation.id ? "bg-secondary" : ""
-                  }`}
-                  onClick={() => setSelectedId(conversation.id)}
-                >
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span
-                      className={`min-w-0 truncate text-sm ${
-                        conversation.unreadCount > 0 ? "font-semibold" : "font-medium"
-                      }`}
-                    >
-                      {conversation.customerName || conversation.customerEmail}
+            <div className="shrink-0 space-y-3 border-b border-border bg-card px-4 py-4">
+              <label className="relative block">
+                <span className="sr-only">{copy("searchConversations")}</span>
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={copy("searchConversations")}
+                  className="h-11 w-full rounded-full border border-border bg-background ps-10 pe-4 text-sm text-foreground shadow-inner outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/40"
+                />
+              </label>
+              <div
+                className="grid grid-cols-3 rounded-full border border-border bg-background p-1"
+                role="group"
+                aria-label={copy("inbox")}
+              >
+                {(["open", "closed", ""] as const).map((status) => (
+                  <button
+                    key={status || "all"}
+                    type="button"
+                    aria-pressed={filter === status}
+                    className={`min-h-9 rounded-full px-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      filter === status
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"
+                    }`}
+                    onClick={() => setFilter(status)}
+                  >
+                    {status === "open"
+                      ? copy("openStatus")
+                      : status === "closed"
+                        ? copy("closedStatus")
+                        : copy("all")}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ul
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+              aria-label={copy("inbox")}
+            >
+              {visibleConversations.length === 0 && (
+                <li className="grid h-full min-h-56 place-items-center px-6 text-center">
+                  <div>
+                    <span className="mx-auto grid size-12 place-items-center rounded-full bg-secondary text-secondary-foreground">
+                      <MessagesSquare aria-hidden className="size-5" />
                     </span>
-                    {conversation.unreadCount > 0 && (
-                      <span
-                        aria-label={`${conversation.unreadCount} ${copy("unread")}`}
-                        className="grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
-                      >
-                        {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
-                      </span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {conversation.customerEmail} ·{" "}
-                    {conversation.status === "open" ? copy("openStatus") : copy("closedStatus")}
-                  </span>
-                  <span className="mt-1 block truncate text-sm text-muted-foreground">
-                    {conversation.lastMessageBody}
-                  </span>
-                  {conversation.lastMessageAt && (
-                    <time
-                      dateTime={conversation.lastMessageAt}
-                      className="mt-0.5 block text-[11px] text-muted-foreground"
+                    <p className="mt-3 text-sm font-medium text-foreground">
+                      {search.trim() ? copy("noSearchResults") : copy("noConversations")}
+                    </p>
+                  </div>
+                </li>
+              )}
+              {visibleConversations.map((conversation) => {
+                const name = conversation.customerName || conversation.customerEmail;
+                const selected = selectedId === conversation.id;
+                const unread = conversation.unreadCount > 0;
+                return (
+                  <li key={conversation.id}>
+                    <button
+                      type="button"
+                      aria-current={selected}
+                      className={`relative flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        selected
+                          ? "bg-secondary text-secondary-foreground shadow-sm ring-1 ring-border"
+                          : "hover:bg-secondary/60"
+                      }`}
+                      onClick={() => setSelectedId(conversation.id)}
                     >
-                      {formatDateTime(lang, conversation.lastMessageAt, {
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        timeZone: "Africa/Cairo",
-                      })}
-                    </time>
-                  )}
-                </button>
-              </li>
-            ))}
-            {(listQuery.data?.total ?? 0) > conversations.length && (
-              <li className="p-3 text-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loadingMore}
-                  onClick={() => void loadMoreConversations()}
-                >
-                  {copy("loadOlder")}
-                </Button>
-              </li>
-            )}
-          </ul>
+                      <span className="relative shrink-0">
+                        <span
+                          aria-hidden
+                          className="grid size-12 place-items-center rounded-full text-sm font-bold text-white shadow-sm ring-2 ring-card"
+                          style={{ backgroundColor: avatarColor(name) }}
+                        >
+                          {initials(name)}
+                        </span>
+                        <span
+                          aria-hidden
+                          className={`absolute bottom-0 end-0 size-3.5 rounded-full border-2 border-card ${
+                            conversation.status === "open" ? "bg-emerald-500" : "bg-zinc-400"
+                          }`}
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          <span
+                            className={`min-w-0 flex-1 truncate text-[15px] text-foreground ${
+                              unread ? "font-bold" : "font-semibold"
+                            }`}
+                          >
+                            {name}
+                          </span>
+                          {conversation.lastMessageAt && (
+                            <time
+                              dateTime={conversation.lastMessageAt}
+                              className={`shrink-0 text-[11px] font-medium ${
+                                unread ? "text-primary" : "text-muted-foreground"
+                              }`}
+                            >
+                              {formatDateTime(lang, conversation.lastMessageAt, {
+                                day: "numeric",
+                                month: "short",
+                                hour: "numeric",
+                                minute: "2-digit",
+                                timeZone: "Africa/Cairo",
+                              })}
+                            </time>
+                          )}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-2">
+                          <span
+                            dir="auto"
+                            className={`min-w-0 flex-1 truncate text-sm ${
+                              unread ? "font-semibold text-foreground" : "text-muted-foreground"
+                            }`}
+                          >
+                            {conversation.lastMessageSenderRole === "staff"
+                              ? `${copy("lastMessageFromYou")}: `
+                              : ""}
+                            {conversation.lastMessageBody}
+                          </span>
+                          {unread && (
+                            <span
+                              aria-label={`${conversation.unreadCount} ${copy("unread")}`}
+                              className="grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground shadow-sm"
+                            >
+                              {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1 block truncate text-xs text-muted-foreground">
+                          {conversation.customerEmail} ·{" "}
+                          {conversation.status === "open"
+                            ? copy("openStatus")
+                            : copy("closedStatus")}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {(listQuery.data?.total ?? 0) > conversations.length && !search.trim() && (
+                <li className="p-3 text-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={loadingMore}
+                    onClick={() => void loadMoreConversations()}
+                  >
+                    {copy("loadOlder")}
+                  </Button>
+                </li>
+              )}
+            </ul>
+          </aside>
 
           <section
-            className={`min-h-[480px] flex-col lg:flex ${selectedId ? "flex" : "hidden lg:flex"}`}
+            className={`min-h-0 min-w-0 flex-col lg:flex ${selectedId ? "flex" : "hidden lg:flex"}`}
             aria-label={copy("title")}
           >
             {!selectedId ? (
-              <p className="grid flex-1 place-items-center p-8 text-center text-sm text-muted-foreground">
-                {copy("selectConversation")}
-              </p>
+              <div className="grid flex-1 place-items-center bg-background/45 p-8 text-center">
+                <div className="max-w-sm">
+                  <span className="mx-auto grid size-16 place-items-center rounded-full border border-border bg-card text-primary shadow-sm">
+                    <MessagesSquare aria-hidden className="size-7" />
+                  </span>
+                  <p className="mt-4 text-base font-semibold text-foreground">
+                    {copy("selectConversation")}
+                  </p>
+                </div>
+              </div>
             ) : threadQuery.isLoading ? (
               <AdminDataGate state="loading" />
             ) : threadQuery.isError || !thread?.conversation ? (
@@ -391,60 +525,91 @@ function SupportInboxPage() {
               />
             ) : (
               <>
-                <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                <header className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-3 py-3 shadow-[0_1px_0_hsl(var(--border)/0.35)] sm:px-4">
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="lg:hidden"
+                    size="icon"
+                    className="shrink-0 rounded-full lg:hidden"
                     aria-label={copy("back")}
+                    title={copy("back")}
                     onClick={() => setSelectedId(null)}
                   >
                     <ArrowLeft aria-hidden className="rtl:rotate-180" />
-                    {copy("back")}
                   </Button>
+                  <span className="relative shrink-0">
+                    <span
+                      aria-hidden
+                      className="grid size-11 place-items-center rounded-full text-sm font-bold text-white shadow-sm"
+                      style={{ backgroundColor: avatarColor(selectedName) }}
+                    >
+                      {initials(selectedName)}
+                    </span>
+                    <span
+                      aria-hidden
+                      className={`absolute bottom-0 end-0 size-3 rounded-full border-2 border-card ${
+                        thread.conversation.status === "open" ? "bg-emerald-500" : "bg-zinc-400"
+                      }`}
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">
-                      {thread.conversation.customerName ||
-                        selectedSummary?.customerName ||
-                        thread.conversation.customerEmail ||
-                        selectedSummary?.customerEmail}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {thread.conversation.customerEmail ?? selectedSummary?.customerEmail} ·{" "}
-                      {thread.conversation.status === "open"
-                        ? copy("openStatus")
-                        : copy("closedStatus")}
+                    <p className="truncate text-[15px] font-bold text-foreground">{selectedName}</p>
+                    <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                          thread.conversation.status === "open"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-secondary text-secondary-foreground"
+                        }`}
+                      >
+                        <span
+                          aria-hidden
+                          className={`size-1.5 rounded-full ${
+                            thread.conversation.status === "open" ? "bg-emerald-500" : "bg-zinc-400"
+                          }`}
+                        />
+                        {thread.conversation.status === "open"
+                          ? copy("openStatus")
+                          : copy("closedStatus")}
+                      </span>
+                      {selectedEmail && <span className="truncate">{selectedEmail}</span>}
                     </p>
                   </div>
                   {canWrite && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="rounded-full"
                         onClick={() => void toggleStatus()}
                       >
-                        {thread.conversation.status === "open"
-                          ? copy("closeConversation")
-                          : copy("reopenConversation")}
+                        {thread.conversation.status === "open" ? (
+                          <LockKeyhole aria-hidden />
+                        ) : (
+                          <LockKeyholeOpen aria-hidden />
+                        )}
+                        <span className="hidden xl:inline">
+                          {thread.conversation.status === "open"
+                            ? copy("closeConversation")
+                            : copy("reopenConversation")}
+                        </span>
+                        <span className="sr-only xl:hidden">
+                          {thread.conversation.status === "open"
+                            ? copy("closeConversation")
+                            : copy("reopenConversation")}
+                        </span>
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className={btnDanger}
-                        aria-label={`${copy("deleteConversation")}: ${
-                          thread.conversation.customerName ||
-                          selectedSummary?.customerName ||
-                          thread.conversation.customerEmail ||
-                          selectedSummary?.customerEmail ||
-                          copy("customer")
-                        }`}
+                        size="icon"
+                        className={`${btnDanger} rounded-full`}
+                        aria-label={`${copy("deleteConversation")}: ${selectedName}`}
+                        title={copy("deleteConversation")}
                         onClick={() => setConfirmDelete(true)}
                       >
                         <Trash2 aria-hidden />
-                        {copy("deleteConversation")}
                       </Button>
                     </div>
                   )}
