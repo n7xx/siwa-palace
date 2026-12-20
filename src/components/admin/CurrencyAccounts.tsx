@@ -14,7 +14,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
   const rates = useExchangeRates();
   const row = financeByCurrency(data)[0]!;
   return (
-    <section className="admin-card p-5">
+    <section className="admin-card relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 p-5 shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)] sm:p-7">
       <h2>{cc("accounts")}</h2>
       <ExchangeRateConverter
         snapshot={rates.data}
@@ -24,7 +24,7 @@ export function CurrencyAccounts({ data }: { data: BookingData }) {
           void rates.refetch();
         }}
       />
-      <div className="mt-4 max-w-md rounded-xl bg-secondary/50 p-5">
+      <div className="mt-4 max-w-md rounded-[1.5rem] border border-border/70 bg-card/80 p-5 shadow-inner">
         <h3 className="font-semibold text-primary">{cc("choose")}</h3>
         <p className="mt-4 text-xs text-muted-foreground">{dc("net")}</p>
         <p className="mt-1 break-words text-xl font-semibold tabular-nums">

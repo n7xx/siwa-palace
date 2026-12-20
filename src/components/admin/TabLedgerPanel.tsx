@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
@@ -80,11 +80,16 @@ export function TabLedgerPanel() {
     onError: (error) => showSaveErrorToast(error, lang, { context: "tab-receipt-void" }),
   });
 
-  if (!role.isAdmin) return <p className="rounded-lg border p-6 text-sm">{copy("adminOnly")}</p>;
+  if (!role.isAdmin)
+    return (
+      <p className="rounded-[1.5rem] border border-border bg-card p-6 text-sm shadow-sm">
+        {copy("adminOnly")}
+      </p>
+    );
   if (query.isLoading) return <p className="p-6 text-sm text-muted-foreground">…</p>;
   if (query.isError || !query.data) {
     return (
-      <div className="rounded-lg border border-destructive/40 p-6">
+      <div className="rounded-[1.5rem] border border-destructive/40 bg-card p-6 shadow-sm">
         <p>{copy("loadError")}</p>
         <Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>
           {copy("retry")}
@@ -161,21 +166,43 @@ export function TabLedgerPanel() {
   };
 
   return (
-    <section>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2>{copy("title")}</h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{copy("hint")}</p>
+    <section className="space-y-6">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
+        />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
+              <Landmark size={26} aria-hidden />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-copper">Tab</p>
+              <h2 className="mt-1">{copy("title")}</h2>
+              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{copy("hint")}</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="min-h-11 rounded-full px-5 font-bold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2"
+            onClick={download}
+            disabled={!query.data.items.length}
+          >
+            <Download /> {copy("export")}
+          </Button>
         </div>
-        <Button variant="outline" onClick={download} disabled={!query.data.items.length}>
-          <Download /> {copy("export")}
-        </Button>
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([key, amount]) => (
-          <div key={key} className="rounded-lg border border-border bg-card p-5">
-            <p className="text-xs text-muted-foreground">{copy(key)}</p>
-            <p className="mt-3 text-xl font-semibold tabular-nums">
+          <div
+            key={key}
+            className="relative overflow-hidden rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] transition hover:-translate-y-0.5"
+          >
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              {copy(key)}
+            </p>
+            <p className="mt-3 break-words text-2xl font-extrabold tabular-nums">
               <bdi className="tabular-nums">{formatMinor(amount, lang, "USD")}</bdi>
             </p>
           </div>
@@ -183,14 +210,14 @@ export function TabLedgerPanel() {
       </div>
 
       <form
-        className="mt-8 rounded-lg border border-border bg-card p-5"
+        className="rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)] sm:p-7"
         onSubmit={(event) => {
           event.preventDefault();
           if (valid) create.mutate();
           else toast.error(copy("invalid"));
         }}
       >
-        <h3 className="font-semibold">{copy("add")}</h3>
+        <h3 className="text-lg font-extrabold">{copy("add")}</h3>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm">
             {copy("receivedOn")}
@@ -249,6 +276,7 @@ export function TabLedgerPanel() {
           <Button
             type="button"
             variant="outline"
+            className="min-h-11 rounded-full px-5 font-bold shadow-sm transition hover:-translate-y-0.5 focus-visible:ring-2"
             onClick={autoAllocate}
             disabled={!eligible.length}
           >
@@ -259,7 +287,7 @@ export function TabLedgerPanel() {
           {eligible.map((row) => (
             <label
               key={row.payment_id}
-              className="grid items-center gap-3 rounded-lg border border-border p-3 text-sm md:grid-cols-[auto_1fr_10rem]"
+              className="grid items-center gap-3 rounded-[1.25rem] border border-border/80 bg-secondary/30 p-4 text-sm shadow-sm transition hover:border-copper/60 hover:bg-secondary/50 md:grid-cols-[auto_1fr_10rem]"
             >
               <input
                 type="checkbox"
@@ -306,13 +334,17 @@ export function TabLedgerPanel() {
             {copy("allocated")}:{" "}
             <bdi className="tabular-nums">{formatMinor(allocatedMinor, lang, "USD")}</bdi>
           </p>
-          <Button type="submit" disabled={!valid || create.isPending}>
+          <Button
+            type="submit"
+            className="min-h-11 rounded-full px-6 font-extrabold shadow-md transition hover:-translate-y-0.5 focus-visible:ring-2"
+            disabled={!valid || create.isPending}
+          >
             {create.isPending ? copy("saving") : copy("save")}
           </Button>
         </div>
       </form>
 
-      <div className="mt-8 overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)]">
         <table className="w-full min-w-[820px] text-sm">
           <thead>
             <tr>
@@ -368,8 +400,9 @@ export function TabLedgerPanel() {
                   <td className="text-end">
                     {!row.voided_at && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
+                        className="min-h-10 rounded-full px-4 font-bold shadow-sm transition hover:-translate-y-0.5 focus-visible:ring-2"
                         disabled={voidReceipt.isPending}
                         onClick={() => {
                           const reason = window.prompt(copy("voidReason"))?.trim();
@@ -386,7 +419,9 @@ export function TabLedgerPanel() {
           </tbody>
         </table>
         {!query.data.items.length && (
-          <p className="p-8 text-center text-sm text-muted-foreground">{copy("empty")}</p>
+          <p className="p-10 text-center text-sm font-medium text-muted-foreground">
+            {copy("empty")}
+          </p>
         )}
       </div>
     </section>

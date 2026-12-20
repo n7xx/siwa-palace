@@ -2,7 +2,7 @@ import { brandImageMetadata } from "@/lib/social-metadata";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Download, Search } from "lucide-react";
+import { CreditCard, Download, Search, Wallet } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
@@ -96,27 +96,62 @@ function PaymentsPage() {
     URL.revokeObjectURL(url);
   };
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1>{bc("adm.pay.title")}</h1>
-        <div className="flex flex-wrap gap-2">
-          <AdminExportButtons
-            section="payments"
-            title={bc("adm.pay.title")}
-            filename="siwa-palace-payments"
-            sheets={(range) => [paymentSheet(data, rows, lang, range)]}
-          />
-          <Button variant="outline" onClick={download} disabled={!rows.length}>
-            <Download />
-            CSV
-          </Button>
+    <div className="space-y-6">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-border/80 bg-card p-5 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-copper/20 via-transparent to-secondary/60"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-lg">
+              <Wallet size={26} aria-hidden />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-copper">
+                Siwa Palace
+              </p>
+              <h1 className="mt-1">{bc("adm.pay.title")}</h1>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <AdminExportButtons
+              section="payments"
+              title={bc("adm.pay.title")}
+              filename="siwa-palace-payments"
+              sheets={(range) => [paymentSheet(data, rows, lang, range)]}
+            />
+            <Button
+              variant="outline"
+              className="min-h-11 rounded-full px-5 font-bold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2"
+              onClick={download}
+              disabled={!rows.length}
+            >
+              <Download />
+              CSV
+            </Button>
+          </div>
         </div>
       </div>
-      <div className="mt-6 flex gap-2" role="tablist" aria-label={bc("adm.pay.title")}>
+      <div
+        className="flex w-fit max-w-full gap-1.5 overflow-x-auto rounded-full border border-border bg-secondary/70 p-1.5 shadow-inner"
+        role="tablist"
+        aria-label={bc("adm.pay.title")}
+      >
         <Button
           role="tab"
           aria-selected={tab === "payments"}
-          variant={tab === "payments" ? "default" : "outline"}
+          variant="ghost"
+          style={
+            tab === "payments"
+              ? {
+                  background: "var(--foreground)",
+                  color: "var(--background)",
+                  boxShadow: "0 10px 24px -12px rgba(0,0,0,.7)",
+                }
+              : undefined
+          }
+          className="min-h-11 shrink-0 rounded-full px-5 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2"
           onClick={() => setTab("payments")}
         >
           {tabLedgerCopy(lang, "paymentsTab")}
@@ -124,20 +159,31 @@ function PaymentsPage() {
         <Button
           role="tab"
           aria-selected={tab === "tab"}
-          variant={tab === "tab" ? "default" : "outline"}
+          variant="ghost"
+          style={
+            tab === "tab"
+              ? {
+                  background: "var(--foreground)",
+                  color: "var(--background)",
+                  boxShadow: "0 10px 24px -12px rgba(0,0,0,.7)",
+                }
+              : undefined
+          }
+          className="min-h-11 shrink-0 rounded-full px-5 font-extrabold transition hover:-translate-y-0.5 focus-visible:ring-2"
           onClick={() => setTab("tab")}
         >
           {tabLedgerCopy(lang, "tabTab")}
         </Button>
       </div>
       {tab === "tab" ? (
-        <div className="mt-8">
+        <div>
           <TabLedgerPanel />
         </div>
       ) : (
         <>
           <CurrencyAccounts data={data} />
-          <h2 className="mt-8 text-base">
+          <h2 className="mt-2 flex items-center gap-2 text-base">
+            <CreditCard size={18} aria-hidden className="text-copper" />
             {cc("base")} · {currency}
           </h2>
           <div className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -147,15 +193,20 @@ function PaymentsPage() {
               { label: dc("net"), amount: finance.net },
               { label: dc("balance"), amount: finance.outstanding },
             ].map((s) => (
-              <div key={s.label} className="rounded-lg border border-border bg-card p-5">
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="mt-3 text-xl font-semibold tabular-nums">
+              <div
+                key={s.label}
+                className="relative overflow-hidden rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/50 p-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.7)] transition hover:-translate-y-0.5"
+              >
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  {s.label}
+                </p>
+                <p className="mt-3 break-words text-2xl font-extrabold tabular-nums">
                   <bdi className="tabular-nums">{price(s.amount)}</bdi>
                 </p>
               </div>
             ))}
           </div>
-          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted-foreground">
+          <div className="flex flex-wrap gap-3 text-sm text-muted-foreground [&>p]:rounded-full [&>p]:border [&>p]:border-border [&>p]:bg-card [&>p]:px-4 [&>p]:py-2 [&>p]:shadow-sm">
             <p>
               {dc("pendingRefund")}:{" "}
               <span className="font-medium text-foreground">
@@ -169,7 +220,7 @@ function PaymentsPage() {
               {dc("fees")}: <bdi className="tabular-nums">{price(finance.fees)}</bdi>
             </p>
           </div>
-          <section className="mt-10">
+          <section className="rounded-[1.75rem] border border-border/80 bg-card/70 p-4 shadow-[0_22px_60px_-38px_rgba(0,0,0,0.7)] sm:p-6">
             <h2>{dc("ledger")}</h2>
             <div className="mt-4 flex flex-wrap gap-3">
               <div className="relative max-w-sm flex-1">
@@ -215,7 +266,7 @@ function PaymentsPage() {
                 ))}
               </select>
             </div>
-            <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
+            <div className="mt-4 overflow-x-auto rounded-[1.5rem] border border-border/80 bg-card shadow-inner">
               <table className="w-full min-w-[680px] text-sm">
                 <thead>
                   <tr>
@@ -240,7 +291,26 @@ function PaymentsPage() {
                         <td>{dc(p.kind)}</td>
                         <td>
                           <span
-                            className={`admin-status ${p.status === "failed" ? "bg-destructive/10 text-destructive" : p.status.includes("pending") ? "bg-secondary text-secondary-foreground" : "bg-primary/10 text-primary"}`}
+                            className="admin-status font-extrabold"
+                            style={
+                              p.status === "failed"
+                                ? {
+                                    background: "#ffe4e6",
+                                    color: "#881337",
+                                    border: "1px solid #f43f5e",
+                                  }
+                                : p.status.includes("pending")
+                                  ? {
+                                      background: "#fef3c7",
+                                      color: "#78350f",
+                                      border: "1px solid #f59e0b",
+                                    }
+                                  : {
+                                      background: "#dcfce7",
+                                      color: "#14532d",
+                                      border: "1px solid #16a34a",
+                                    }
+                            }
                           >
                             {dc(paymentStatusKey(p.status))}
                           </span>
@@ -258,7 +328,7 @@ function PaymentsPage() {
                 </tbody>
               </table>
               {!rows.length && (
-                <p className="p-8 text-center text-sm text-muted-foreground">
+                <p className="p-10 text-center text-sm font-medium text-muted-foreground">
                   {bc("adm.pay.empty")}
                 </p>
               )}
