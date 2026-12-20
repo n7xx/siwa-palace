@@ -108,7 +108,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: RouteContext): v
       // short-lived signed URL per response, never a permanent link.
       gallery: gallery.rows.map((item: Record<string, unknown>) => ({
         ...item,
-        srcSet: Array.isArray((item.caption as any)?.srcSetRefs)
+        srcSet: Array.isArray((item.caption as { srcSetRefs?: unknown })?.srcSetRefs)
           ? (item.caption as any).srcSetRefs
               .map((v: any) => `${ctx.storage.resolvePublicUrl(v.ref)} ${v.width}w`)
               .join(", ")

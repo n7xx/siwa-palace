@@ -13,7 +13,8 @@ export interface PhotoItem {
   contentType: string;
   type: "image" | "video";
   alt: string;
-  variants?: { file: string; width: number }[];
+  _size?: number;
+  variants?: { file: string; width: number; _size?: number }[];
 }
 export interface PhotoManifest {
   version: number;
@@ -82,11 +83,11 @@ export async function importPhotos(
       await mkdir(destDir, { recursive: true, mode: 0o750 });
       await copyFile(src, join(destDir, `import-${item.sha256.slice(0, 16)}.${ext(item)}`));
     }
-    (item as any)._size = info.size;
+    item._size = info.size;
     for (const v of item.variants ?? []) {
       const vsrc = resolve(join(manifestDir, v.file));
       const vinfo = await stat(vsrc);
-      (v as any)._size = vinfo.size;
+      v._size = vinfo.size;
       if (!dryRun)
         await copyFile(
           vsrc,
@@ -114,7 +115,7 @@ export async function importPhotos(
           storageId(item.sha256),
           `import-${item.sha256.slice(0, 16)}.${ext(item)}`,
           item.contentType,
-          (item as any)._size,
+          item._size,
           item.sha256,
           basename(item.source).slice(0, 255),
         ],
@@ -127,7 +128,7 @@ export async function importPhotos(
           [
             storageId(`${item.sha256}-${v.width}`),
             `import-${item.sha256.slice(0, 16)}-${v.width}.webp`,
-            (v as any)._size,
+            v._size,
             item.sha256,
             basename(v.file),
           ],
