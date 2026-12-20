@@ -125,7 +125,7 @@ function FaqPage() {
             </nav>
             <div className="hidden lg:block">
               {photo && (
-                <div className="mb-7 overflow-hidden rounded-lg">
+                <div className="mb-7 overflow-hidden rounded-2xl">
                   <img
                     src={galleryDisplayUrl(photo)}
                     alt={importedText(photo.caption, lang)}

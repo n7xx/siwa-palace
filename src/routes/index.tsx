@@ -20,18 +20,7 @@ import {
   MEDIA_SLOTS,
 } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
-import {
-  ArrowDown,
-  ArrowUpRight,
-  Leaf,
-  Waves,
-  Mountain,
-  MapPin,
-  Sun,
-  HeartHandshake,
-  Backpack,
-  Camera,
-} from "lucide-react";
+import { ArrowDown, ArrowUpRight, MapPin, Sun, HeartHandshake, Backpack } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
@@ -159,7 +148,6 @@ function HomePage() {
               className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"
             >
               <Link to="/gallery">
-                <Camera size={16} aria-hidden />
                 {ownerHero ? l("allPhotos") : c("gal.illustrative")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -222,7 +210,7 @@ function HomePage() {
             <div className="min-w-0">
               {ownerWelcome ? (
                 <figure>
-                  <div className="aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
+                  <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-secondary">
                     <img
                       src={galleryDisplayUrl(ownerWelcome)}
                       alt={importedText(ownerWelcome.caption, lang)}
@@ -233,7 +221,6 @@ function HomePage() {
                     />
                   </div>
                   <figcaption className="mt-3 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground">
-                    <Camera size={14} className="shrink-0 text-copper" aria-hidden />
                     {importedText(ownerWelcome.caption, lang)}
                   </figcaption>
                 </figure>
@@ -265,15 +252,7 @@ function HomePage() {
           <div className="mt-12 grid gap-8 border-t border-copper/40 pt-8 md:grid-cols-3 lg:mt-16 lg:gap-12">
             {(["1", "2", "3"] as const).map((n) => (
               <div key={n} className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-                  {n === "1" ? (
-                    <Leaf size={23} strokeWidth={1.3} aria-hidden />
-                  ) : n === "2" ? (
-                    <Waves size={23} strokeWidth={1.3} aria-hidden />
-                  ) : (
-                    <Mountain size={23} strokeWidth={1.3} aria-hidden />
-                  )}
-                </span>
+                <span className="font-display text-3xl text-copper">0{n}</span>
                 <div className="min-w-0">
                   <h3 className="font-display text-2xl leading-tight">
                     {c(`home.pillar${n}` as CopyKey)}
@@ -454,7 +433,6 @@ function HomePage() {
               className="h-auto min-h-12 whitespace-normal px-5 py-3"
             >
               <Link to="/gallery">
-                <Camera aria-hidden />
                 {c("home.galleryCta")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -466,7 +444,7 @@ function HomePage() {
                   <Link
                     key={img.id}
                     to="/gallery"
-                    className="impression-image group relative overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                    className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
                     aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
                   >
                     <img
@@ -481,9 +459,7 @@ function HomePage() {
                       <span className="text-sm font-medium leading-snug">
                         {importedText(img.caption, lang)}
                       </span>
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/60">
-                        <Camera size={17} aria-hidden />
-                      </span>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/60"></span>
                     </span>
                   </Link>
                 ))
@@ -491,7 +467,7 @@ function HomePage() {
                   <Link
                     key={img.id}
                     to="/gallery"
-                    className="impression-image group relative overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                    className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
                     aria-label={`${c(img.caption)} — ${c("gal.illustrative")}`}
                   >
                     <img
@@ -533,7 +509,7 @@ function HomePage() {
       </section>
 
       {/* Practical */}
-      <section className="journey-section bg-secondary/25">
+      <section className="journey-section bg-[var(--section-warm)]">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-24">
           <div className="lg:col-span-4">
             <p className="section-eyebrow">{c("hero.eyebrow")}</p>
@@ -555,7 +531,7 @@ function HomePage() {
           <div className="grid content-start gap-x-8 gap-y-10 sm:grid-cols-2 lg:col-span-8">
             {(["arrive", "season", "culture", "pack"] as const).map((k) => (
               <div key={k} className="journey-item border-t border-border pt-6">
-                <div className="mb-5 grid size-11 place-items-center rounded-lg bg-background text-primary">
+                <div className="mb-5 grid size-11 place-items-center rounded-2xl bg-background text-primary">
                   {k === "arrive" ? (
                     <MapPin size={21} aria-hidden />
                   ) : k === "season" ? (

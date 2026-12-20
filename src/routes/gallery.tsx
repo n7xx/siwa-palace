@@ -14,7 +14,7 @@ import { DEST, DEST_LIST } from "@/lib/editorial-media";
 import { ROOM_REFERENCES } from "@/lib/room-reference-media";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
-import { Camera, Maximize2, ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { useI18n, pick } from "@/lib/i18n";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
@@ -298,7 +298,6 @@ function GalleryPage() {
             <h2 className="mt-3 font-display text-4xl">{c("home.galleryTitle")}</h2>
           </div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Camera size={20} aria-hidden />
             {visibleCount} · {c("nav.gallery")}
           </p>
         </div>
@@ -384,9 +383,7 @@ function GalleryPage() {
                           className="w-full transition-transform duration-700 group-hover:scale-[1.03]"
                         />
                       )}
-                      <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground">
-                        <Maximize2 size={18} aria-hidden />
-                      </span>
+                      <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground"></span>
                     </Button>
                     <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
                       <span>{it.caption}</span>

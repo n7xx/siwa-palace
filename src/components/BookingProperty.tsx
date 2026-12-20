@@ -1,16 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  ArrowUpRight,
-  Camera,
-  MapPin,
-  Leaf,
-  Bath,
-  CigaretteOff,
-  Ruler,
-  BedDouble,
-  Expand,
-} from "lucide-react";
+import { ArrowUpRight, MapPin, Ruler, BedDouble, Expand } from "lucide-react";
 import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
 import { useI18n } from "@/lib/i18n";
@@ -115,7 +105,7 @@ export function PropertyOverview() {
                       key={photo.id}
                       to="/gallery"
                       aria-label={`${c(photo.caption)} — ${c("gal.illustrative")}`}
-                      className={`group relative overflow-hidden rounded-lg bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${i === 0 ? "col-span-2 row-span-2" : ""}`}
+                      className={`group relative overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${i === 0 ? "col-span-2 row-span-2" : ""}`}
                     >
                       <img
                         src={photo.src}
@@ -154,7 +144,7 @@ export function PropertyOverview() {
                   key={photo.id}
                   to="/gallery"
                   aria-label={l("allPhotos")}
-                  className={`group relative overflow-hidden rounded-lg bg-secondary ${i === 0 ? "col-span-2 row-span-2" : ""}`}
+                  className={`group relative overflow-hidden rounded-2xl bg-secondary ${i === 0 ? "col-span-2 row-span-2" : ""}`}
                 >
                   <img
                     src={galleryDisplayUrl(photo)}
@@ -167,7 +157,6 @@ export function PropertyOverview() {
                   </span>
                   {i === 4 && (
                     <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-ink/80 px-3 py-3 text-sm text-ink-foreground">
-                      <Camera size={16} aria-hidden />
                       {l("allPhotos")}
                     </span>
                   )}
@@ -253,7 +242,6 @@ export function ListedRoomCard({ room }: { room: Room }) {
         )}
         {realPhotos.length > 0 && (
           <span className="absolute bottom-4 end-4 flex items-center gap-2 rounded-md bg-ink/80 px-3 py-2 text-xs text-ink-foreground">
-            <Camera size={15} aria-hidden />
             {realPhotos.length}
           </span>
         )}
@@ -269,7 +257,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
           </Link>
         </h3>
         <div
-          className={`mt-4 grid gap-3 rounded-md bg-secondary/20 p-3 ${spec.areaM2 ? "grid-cols-2" : "grid-cols-1"}`}
+          className={`mt-4 grid gap-3 rounded-md bg-[var(--section-warm)] p-3 ${spec.areaM2 ? "grid-cols-2" : "grid-cols-1"}`}
         >
           <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
             <BedDouble size={16} className="shrink-0 text-copper" aria-hidden />
@@ -298,11 +286,9 @@ export function ListedRoomCard({ room }: { room: Room }) {
           {spec.amenities
             .filter((key) => ["privateBathroom", "gardenView", "nonSmoking"].includes(key))
             .map((key) => {
-              const Icon =
-                key === "privateBathroom" ? Bath : key === "gardenView" ? Leaf : CigaretteOff;
               return (
                 <li key={key} className="flex items-center gap-2">
-                  <Icon size={16} strokeWidth={1.6} className="shrink-0 text-copper" aria-hidden />
+                  <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-copper" />
                   {l(key)}
                 </li>
               );

@@ -18,7 +18,7 @@ import {
   resolveMediaItems,
   MEDIA_SLOTS,
 } from "@/lib/media";
-import { ArrowUpRight, Leaf, Waves, Mountain } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { useInterfaceCopy } from "@/lib/interface-copy";
@@ -107,7 +107,7 @@ function AboutPage() {
           )}
         </div>
         <div className="md:col-span-6 md:col-start-7">
-          <Leaf size={30} strokeWidth={1.2} className="mb-6 text-primary" aria-hidden />
+          <span className="mb-6 block h-px w-12 bg-copper" aria-hidden />
           <h2 className="font-display text-4xl md:text-5xl">{c("about.placeTitle")}</h2>
           <p className="mt-6 text-lg leading-relaxed text-foreground/80">{c("about.placeBody")}</p>
           {blocks.map((b) => (
@@ -124,13 +124,7 @@ function AboutPage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-3 lg:px-8">
           {(["1", "2", "3"] as const).map((n, i) => (
             <article key={n}>
-              {i === 0 ? (
-                <Leaf className="text-copper" aria-hidden />
-              ) : i === 1 ? (
-                <Waves className="text-copper" aria-hidden />
-              ) : (
-                <Mountain className="text-copper" aria-hidden />
-              )}
+              <span className="font-display text-3xl text-copper">0{i + 1}</span>
               <h2 className="mt-4 font-display text-2xl">{c(`home.pillar${n}`)}</h2>
               <p className="mt-3 leading-relaxed text-muted-foreground">
                 {c(`home.pillar${n}Body`)}

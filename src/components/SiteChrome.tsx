@@ -263,7 +263,6 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
                 activeOptions={{ exact: n.to === "/" }}
                 activeProps={{ "aria-current": "page" }}
               >
-                {n.to === "/" && <House aria-hidden />}
                 {c(n.key)}
               </Link>
             </Button>

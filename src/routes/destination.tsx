@@ -101,7 +101,7 @@ function PlaceArticle({
       className={`${anchorClass} grid items-start gap-7 border-t border-border py-10 first:border-t-0 md:grid-cols-12 md:gap-10 md:py-14`}
     >
       <figure className="min-w-0 md:col-span-6">
-        <div className="overflow-hidden rounded-sm">
+        <div className="overflow-hidden rounded-2xl">
           <img
             src={ownerUrl || place.image}
             srcSet={ownerUrl ? gallerySrcSet(ownerPhoto) : place.srcSet}
@@ -188,7 +188,7 @@ function CategorySection({
   return (
     <section
       id={category}
-      className={`${anchorClass} ${index % 2 ? "bg-secondary/25" : "bg-background"}`}
+      className={`${anchorClass} ${index % 2 ? "bg-[var(--section-warm)]" : "bg-background"}`}
     >
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
         <div className="grid gap-5 border-b border-border pb-8 md:grid-cols-12">
@@ -225,7 +225,10 @@ function TripSection() {
   const { data } = useStore();
   const tripPhoto = galleryDisplayUrl(resolveMedia(data, MEDIA_SLOTS.trip));
   return (
-    <section id="itinerary" className={`${anchorClass} border-y border-border bg-secondary/25`}>
+    <section
+      id="itinerary"
+      className={`${anchorClass} border-y border-border bg-[var(--section-warm)]`}
+    >
       <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-copper">
           {copy.brand}
@@ -241,7 +244,7 @@ function TripSection() {
           <img
             src={tripPhoto}
             alt={copy.title}
-            className="mt-10 aspect-[21/9] w-full rounded-sm object-cover"
+            className="mt-10 aspect-[21/9] w-full rounded-2xl object-cover"
             loading="lazy"
           />
         )}
@@ -249,7 +252,7 @@ function TripSection() {
           {copy.days.map((day, index) => (
             <article
               key={day.title}
-              className="rounded-sm border border-border bg-background p-6 lg:p-7"
+              className="rounded-2xl border border-border bg-background p-6 lg:p-7"
             >
               <div className="flex items-baseline gap-3 border-b border-copper/40 pb-4">
                 <span className="font-display text-3xl text-copper" aria-hidden>
@@ -274,7 +277,7 @@ function TripSection() {
           {copy.features.map((feature, index) => {
             const Icon = FEATURE_ICONS[index] ?? Sparkles;
             return (
-              <li key={feature} className="rounded-sm border border-border bg-background p-5">
+              <li key={feature} className="rounded-2xl border border-border bg-background p-5">
                 <Icon aria-hidden className="size-6 text-copper" />
                 <span className="mt-3 block font-medium leading-snug">{feature}</span>
               </li>
@@ -314,7 +317,7 @@ function DestinationPage() {
         </p>
       </div>
       {fallback && (
-        <div className="border-b border-border bg-secondary/40">
+        <div className="border-b border-border bg-[var(--section-warm)]">
           <p
             className="mx-auto max-w-7xl px-5 py-3 text-sm text-muted-foreground lg:px-8"
             role="note"
@@ -429,7 +432,10 @@ function DestinationPage() {
               </div>
             </div>
           </section>
-          <section id="sources" className={`${anchorClass} border-t border-border bg-secondary/25`}>
+          <section
+            id="sources"
+            className={`${anchorClass} border-t border-border bg-[var(--section-warm)]`}
+          >
             <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
               <div className="flex items-center gap-3">
                 <BookOpen aria-hidden className="size-6 text-copper" />
