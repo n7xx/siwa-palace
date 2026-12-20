@@ -98,8 +98,8 @@ describe("Remediation 3: honest home and gallery metadata (H3)", () => {
     }
     const gallery = routeMeta(GalleryRoute);
     expect(metaContent(gallery, "description")).toContain("Owner photographs");
-        expect(metaContent(gallery, "og:description")).toContain("Owner photographs");
-      });
+    expect(metaContent(gallery, "og:description")).toContain("Owner photographs");
+  });
 });
 
 const BADGE_EN = COPY["room.photoBadge"];
