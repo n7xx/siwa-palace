@@ -41,6 +41,7 @@ export function LocalizedPageMetadata() {
       "/book/checkout": "bk.review.title",
       "/manage": "bk.manage.title",
       "/admin/inventory": "adm.inv.title",
+      "/admin/closures": "dash.roomClosures",
       "/admin/rates": "adm.rates.title",
       "/admin/reservations": "adm.res.title",
       "/admin/deposits": "adm.dep.title",

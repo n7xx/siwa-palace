@@ -26,6 +26,8 @@ import {
   apiSendEmailPreview,
 } from "@/lib/api/contracts";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { inExportRange } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/_authenticated/admin/emails")({
   head: () => ({
@@ -186,7 +188,39 @@ function EmailsPage() {
 
   return (
     <div className="max-w-5xl">
-      <h1 className="font-display text-3xl font-semibold">{o("emails")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{o("emails")}</h1>
+        <AdminExportButtons
+          section="emails"
+          title={o("emails")}
+          filename="siwa-palace-emails"
+          sheets={(range) => [
+            {
+              name: o("emails"),
+              columns:
+                lang === "ar"
+                  ? ["التاريخ", "النوع", "إلى", "الحالة", "المحاولات", "أرسل في", "آخر خطأ"]
+                  : ["Created", "Kind", "To", "Status", "Attempts", "Sent", "Last error"],
+              rows: (log.data ?? [])
+                .filter((row) => inExportRange(row.created_at, range))
+                .map((row) => [
+                  row.created_at,
+                  kindLabel(row.kind),
+                  row.to_email,
+                  row.status,
+                  row.attempts,
+                  row.sent_at ?? "",
+                  row.last_error ?? "",
+                ]),
+            },
+            {
+              name: o("emailSettings"),
+              columns: [lang === "ar" ? "الإعداد" : "Setting", lang === "ar" ? "القيمة" : "Value"],
+              rows: form ? Object.entries(form).map(([key, value]) => [key, String(value)]) : [],
+            },
+          ]}
+        />
+      </div>
       {status.data && !status.data.email && (
         <p role="status" className="mt-4 rounded-md border border-border bg-muted/40 p-4 text-sm">
           {o("providerMissing")}

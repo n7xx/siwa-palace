@@ -58,6 +58,8 @@ import { useOpsCopy } from "@/lib/ops-copy";
 import { apiDashboard } from "@/lib/api/contracts";
 import { Button } from "@/components/ui/button";
 import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { overviewSheets } from "@/lib/admin-export-sheets";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import {
   Badge,
@@ -194,12 +196,20 @@ function AdminOverview() {
         title={t("admin.overview")}
         description={dc("liveHint")}
         actions={
-          <Button asChild>
-            <Link to="/admin/reservations">
-              {bc("adm.res.title")}
-              <ArrowUpRight />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <AdminExportButtons
+              section="overview"
+              title={t("admin.overview")}
+              filename="siwa-palace-overview"
+              sheets={(range) => overviewSheets(bk, lang, range)}
+            />
+            <Button asChild>
+              <Link to="/admin/reservations">
+                {bc("adm.res.title")}
+                <ArrowUpRight />
+              </Link>
+            </Button>
+          </div>
         }
       />
 

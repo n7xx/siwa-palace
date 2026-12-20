@@ -28,6 +28,8 @@ import {
   type SupportConversationStatus,
 } from "@/lib/api/support-chat";
 import { useStaffRole } from "@/lib/backend/roles";
+import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import { inExportRange } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
   head: () => ({
@@ -225,7 +227,45 @@ function SupportInboxPage() {
 
   return (
     <div>
-      <h1 className="font-display text-3xl font-semibold">{copy("inbox")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold">{copy("inbox")}</h1>
+        <AdminExportButtons
+          section="support"
+          title={copy("inbox")}
+          filename="siwa-palace-support"
+          sheets={(range) => [
+            {
+              name: copy("inbox"),
+              columns:
+                lang === "ar"
+                  ? ["آخر رسالة", "الحالة", "العميل", "الإيميل", "غير المقروء", "آخر نص"]
+                  : ["Last message", "Status", "Customer", "Email", "Unread", "Last message text"],
+              rows: conversations
+                .filter((c) => inExportRange(c.lastMessageAt ?? c.createdAt, range))
+                .map((c) => [
+                  c.lastMessageAt ?? "",
+                  c.status,
+                  c.customerName,
+                  c.customerEmail,
+                  c.unreadCount,
+                  c.lastMessageBody,
+                ]),
+            },
+            ...(selectedSummary
+              ? [
+                  {
+                    name: lang === "ar" ? "المحادثة المفتوحة" : "Open conversation",
+                    columns:
+                      lang === "ar" ? ["التاريخ", "المرسل", "النص"] : ["Date", "Sender", "Message"],
+                    rows: messages
+                      .filter((m) => inExportRange(m.createdAt, range))
+                      .map((m) => [m.createdAt, m.senderRole, m.body]),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={copy("inbox")}>
         {(["open", "closed", ""] as const).map((status) => (
           <Button

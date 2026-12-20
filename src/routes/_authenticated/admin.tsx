@@ -90,8 +90,7 @@ const NAV = [
     staff: true,
   },
   {
-    to: "/admin/inventory",
-    hash: "room-closures",
+    to: "/admin/closures",
     key: "dash.roomClosures",
     icon: CalendarOff,
     group: "operations",
@@ -284,7 +283,6 @@ function AdminShell({
     }
   };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const hash = useRouterState({ select: (s) => s.location.hash });
   const rawNotificationCounts = useSidebarNotificationCounts();
   // Support-chat unread is server state per staff member, not just bell
   // events: seed the sidebar badge from the API so it is right on load.
@@ -316,10 +314,7 @@ function AdminShell({
   const navLabel = (n: (typeof NAV)[number]) =>
     n.to === "/admin/users" && !isAdmin ? dc("teamProfiles") : label(n.key);
   const nav = NAV.filter((n) => canSeeAdminNavItem(n.to, roles));
-  const active =
-    NAV.find(
-      (n) => n.to === pathname && ("hash" in n ? n.hash === hash : hash !== "room-closures"),
-    ) ?? NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
+  const active = NAV.find((n) => n.to === pathname || n.to + "/" === pathname);
   // Sections backed by the booking/site stores must not paint zeroed
   // stats or empty lists before their first read lands, nor a silently
   // empty page when it fails. Query-backed sections (messages, users,
@@ -397,9 +392,8 @@ function AdminShell({
                   .filter((n) => n.group === group)
                   .map((n) => (
                     <Link
-                      key={`${n.to}#${"hash" in n ? n.hash : ""}`}
+                      key={n.to}
                       to={n.to}
-                      {...("hash" in n ? { hash: n.hash } : {})}
                       activeOptions={{ exact: true, includeHash: true }}
                       title={navLabel(n)}
                       aria-label={
@@ -516,9 +510,8 @@ function AdminShell({
         >
           {nav.map((n) => (
             <Link
-              key={`${n.to}#${"hash" in n ? n.hash : ""}`}
+              key={n.to}
               to={n.to}
-              {...("hash" in n ? { hash: n.hash } : {})}
               activeOptions={{ exact: true, includeHash: true }}
               aria-label={
                 notificationCounts[n.to]

@@ -35,6 +35,7 @@ import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
 import { Route as RoomsRoomIdRouteImport } from './routes/rooms.$roomId'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
+import { Route as AuthenticatedAdminClosuresRouteImport } from './routes/_authenticated/admin.closures'
 import { Route as AuthenticatedAdminDepositsRouteImport } from './routes/_authenticated/admin.deposits'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin.emails'
 import { Route as AuthenticatedAdminGalleryRouteImport } from './routes/_authenticated/admin.gallery'
@@ -180,6 +181,12 @@ const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminClosuresRoute =
+  AuthenticatedAdminClosuresRouteImport.update({
+    id: '/closures',
+    path: '/closures',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminDepositsRoute =
   AuthenticatedAdminDepositsRouteImport.update({
     id: '/deposits',
@@ -291,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/book/': typeof BookIndexRoute
   '/rooms/': typeof RoomsIndexRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/closures': typeof AuthenticatedAdminClosuresRoute
   '/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/gallery': typeof AuthenticatedAdminGalleryRoute
@@ -331,6 +339,7 @@ export interface FileRoutesByTo {
   '/book': typeof BookIndexRoute
   '/rooms': typeof RoomsIndexRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/closures': typeof AuthenticatedAdminClosuresRoute
   '/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/gallery': typeof AuthenticatedAdminGalleryRoute
@@ -375,6 +384,7 @@ export interface FileRoutesById {
   '/book/': typeof BookIndexRoute
   '/rooms/': typeof RoomsIndexRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/_authenticated/admin/closures': typeof AuthenticatedAdminClosuresRoute
   '/_authenticated/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/_authenticated/admin/gallery': typeof AuthenticatedAdminGalleryRoute
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/book/'
     | '/rooms/'
     | '/admin/audit'
+    | '/admin/closures'
     | '/admin/deposits'
     | '/admin/emails'
     | '/admin/gallery'
@@ -459,6 +470,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/rooms'
     | '/admin/audit'
+    | '/admin/closures'
     | '/admin/deposits'
     | '/admin/emails'
     | '/admin/gallery'
@@ -502,6 +514,7 @@ export interface FileRouteTypes {
     | '/book/'
     | '/rooms/'
     | '/_authenticated/admin/audit'
+    | '/_authenticated/admin/closures'
     | '/_authenticated/admin/deposits'
     | '/_authenticated/admin/emails'
     | '/_authenticated/admin/gallery'
@@ -727,6 +740,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/closures': {
+      id: '/_authenticated/admin/closures'
+      path: '/closures'
+      fullPath: '/admin/closures'
+      preLoaderRoute: typeof AuthenticatedAdminClosuresRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/deposits': {
       id: '/_authenticated/admin/deposits'
       path: '/deposits'
@@ -837,6 +857,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
+  AuthenticatedAdminClosuresRoute: typeof AuthenticatedAdminClosuresRoute
   AuthenticatedAdminDepositsRoute: typeof AuthenticatedAdminDepositsRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
   AuthenticatedAdminGalleryRoute: typeof AuthenticatedAdminGalleryRoute
@@ -855,6 +876,7 @@ interface AuthenticatedAdminRouteChildren {
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
+  AuthenticatedAdminClosuresRoute: AuthenticatedAdminClosuresRoute,
   AuthenticatedAdminDepositsRoute: AuthenticatedAdminDepositsRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
   AuthenticatedAdminGalleryRoute: AuthenticatedAdminGalleryRoute,
