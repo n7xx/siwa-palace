@@ -476,7 +476,13 @@ export function renderOutboxEmail(
     (Array.isArray(price["nightly"]) && price["nightly"].length
       ? Math.round(
           (price["nightly"] as Array<Record<string, unknown>>).reduce(
-            (sum, n) => sum + (typeof n["rateMinor"] === "number" ? n["rateMinor"] : 0),
+            (sum, n) =>
+              sum +
+              (typeof n["totalRateMinor"] === "number"
+                ? n["totalRateMinor"]
+                : typeof n["rateMinor"] === "number"
+                  ? n["rateMinor"]
+                  : 0),
             0,
           ) / price["nightly"].length,
         )

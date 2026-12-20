@@ -172,6 +172,38 @@ export const ratePlanSchema = z
     minNights: z.number().int().min(1).max(60).default(1),
     maxNights: z.number().int().min(1).max(60).default(60),
     seasonalRates: z.array(seasonalRate).max(50).default([]),
+    // Occupancy pricing (0045): whole-room nightly price per guest count,
+    // null = unset. Per-person mode multiplies its price by the guests in
+    // the room. Precedence is resolved server-side at quote time.
+    occupancy1RateMinor: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_NIGHTLY_RATE_MINOR)
+      .nullable()
+      .default(null),
+    occupancy2RateMinor: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_NIGHTLY_RATE_MINOR)
+      .nullable()
+      .default(null),
+    occupancy3RateMinor: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_NIGHTLY_RATE_MINOR)
+      .nullable()
+      .default(null),
+    perPersonPricingEnabled: z.boolean().default(false),
+    perPersonRateMinor: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_NIGHTLY_RATE_MINOR)
+      .nullable()
+      .default(null),
     active: z.boolean().default(true),
     // Soft archive: hidden from booking and the working list, restorable,
     // never a hard delete (reservations reference the plan).
@@ -191,6 +223,10 @@ export const ratePlanSchema = z
   .refine((value) => !value.archived || !value.active, {
     message: "An archived rate plan cannot be active.",
     path: ["archived"],
+  })
+  .refine((value) => !value.perPersonPricingEnabled || value.perPersonRateMinor !== null, {
+    message: "Per-person pricing needs a price per person.",
+    path: ["perPersonRateMinor"],
   });
 // Deposit percent has one source: the room category (Room deposit in
 // Rates). A deposit plan may carry 0 here when its category sets the
@@ -546,6 +582,11 @@ const RESOURCES: Resource[] = [
       minNights: "min_nights",
       maxNights: "max_nights",
       seasonalRates: "seasonal_rates",
+      occupancy1RateMinor: "occupancy_1_rate_minor",
+      occupancy2RateMinor: "occupancy_2_rate_minor",
+      occupancy3RateMinor: "occupancy_3_rate_minor",
+      perPersonPricingEnabled: "per_person_pricing_enabled",
+      perPersonRateMinor: "per_person_rate_minor",
       active: "active",
       archived: "archived",
       isTest: "is_test",
@@ -972,7 +1013,15 @@ async function writeWithAudit<T>(
  * client resent those fields. Normalize only values taken from the stored
  * row; values the client sent are still validated strictly.
  */
-const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent", "discountPercent"]);
+const NUMERIC_EXISTING_FIELDS = new Set([
+  "nightlyRateMinor",
+  "depositPercent",
+  "discountPercent",
+  "occupancy1RateMinor",
+  "occupancy2RateMinor",
+  "occupancy3RateMinor",
+  "perPersonRateMinor",
+]);
 function normalizeExisting(field: string, value: unknown): unknown {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (NUMERIC_EXISTING_FIELDS.has(field) && typeof value === "string") return Number(value);

@@ -704,7 +704,7 @@ function CheckoutPage() {
                       {n.originalRateMinor !== undefined && (
                         <s className="text-muted-foreground/70">
                           <bdi className="tabular-nums">
-                            {displayPrice(n.originalRateMinor * rooms)}
+                            {displayPrice(n.originalTotalRateMinor ?? n.originalRateMinor * rooms)}
                           </bdi>
                         </s>
                       )}
@@ -715,7 +715,9 @@ function CheckoutPage() {
                             : undefined
                         }
                       >
-                        <bdi className="tabular-nums">{displayPrice(n.rateMinor * rooms)}</bdi>
+                        <bdi className="tabular-nums">
+                          {displayPrice(n.totalRateMinor ?? n.rateMinor * rooms)}
+                        </bdi>
                       </span>
                     </span>
                   </li>

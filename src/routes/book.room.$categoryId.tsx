@@ -186,7 +186,11 @@ function RatePage() {
                     <div className="text-end">
                       <DiscountBadge
                         category={cat}
-                        originalNightlyMinor={plan.nightlyRateMinor}
+                        originalNightlyMinor={
+                          p.originalSubtotalMinor && nights > 0 && rooms > 0
+                            ? Math.round(p.originalSubtotalMinor / (nights * rooms))
+                            : plan.nightlyRateMinor
+                        }
                         className="mb-2"
                       />
                       <PriceSummary

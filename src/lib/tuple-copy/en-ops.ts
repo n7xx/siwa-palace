@@ -146,6 +146,15 @@ export const opsData = {
   seasonsHint:
     "A seasonal price replaces the base nightly price for nights from the start date up to (not including) the end date.",
   addSeason: "Add season",
+  occupancyPricing: "Occupancy pricing",
+  occupancyPricingHint:
+    "Optional whole-room price per night by guest count. An occupancy price wins first; otherwise per-person pricing applies when switched on; otherwise the nightly or seasonal price above applies. Leave a field empty to skip it. The whole room is always blocked: Single takes 1 guest, Double 1 to 2, Triple 2 to 3.",
+  occupancyGuestsPerNight: "{count} guest(s) in the room, per night (USD)",
+  occupancyPriceOptional: "Optional",
+  perPersonPricing: "Per-person pricing",
+  perPersonPricingHint:
+    "When on, the room price per night is this price multiplied by the guests in the room, unless an occupancy price above is set for that guest count.",
+  perPersonRate: "Price per person, per night (USD)",
   from: "From",
   until: "Until",
   pricePerNight: "Price per night (USD)",

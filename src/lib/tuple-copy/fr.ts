@@ -1606,6 +1606,15 @@ export const opsData = {
   maxNights: "Nuits maximum",
   seasons: "Prix saisonniers",
   seasonsHint: "Le prix saisonnier remplace le prix de base du début jusqu’à la fin (exclue).",
+  occupancyPricing: "Tarifs par occupation",
+  occupancyPricingHint:
+    "Prix facultatif de la chambre entière par nuit selon le nombre de voyageurs. Le tarif par occupation prime, puis le tarif par personne s'il est activé, sinon le tarif de nuit ou de saison ci-dessus. Laissez le champ vide pour l'ignorer. La chambre entière est toujours bloquée : Simple 1 voyageur, Double 1 à 2, Triple 2 à 3.",
+  occupancyGuestsPerNight: "{count} voyageur(s) dans la chambre, par nuit (USD)",
+  occupancyPriceOptional: "Facultatif",
+  perPersonPricing: "Tarif par personne",
+  perPersonPricingHint:
+    "Si activé, le prix de la chambre par nuit est ce prix multiplié par les voyageurs dans la chambre, sauf si un tarif par occupation est défini ci-dessus pour ce nombre de voyageurs.",
+  perPersonRate: "Prix par personne et par nuit (USD)",
   addSeason: "Ajouter une saison",
   from: "Du",
   until: "Au",

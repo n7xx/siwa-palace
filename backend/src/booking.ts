@@ -139,11 +139,28 @@ export interface GuestInput {
 
 export interface NightlyRate {
   date: string;
-  /** Payable rate for the night, after any category discount. */
+  /**
+   * Payable rate for the night, after any category discount. Per room when
+   * every room prices the same; with uneven guest distribution across
+   * rooms it is the first room's rate and totalRateMinor is authoritative.
+   */
   rateMinor: number;
   /** Undiscounted rate; present only on nights a discount reduced. */
   originalRateMinor?: number;
   discountPercent?: number;
+  /** Payable total for all rooms that night (occupancy pricing, 0045). */
+  totalRateMinor?: number;
+  /** Undiscounted all-rooms total; present only when a discount reduced it. */
+  originalTotalRateMinor?: number;
+}
+
+export type OccupancyPricingSource = "occupancy" | "per_person" | "nightly" | "mixed";
+
+/** How the frozen price was resolved per room (0045), for audit/display. */
+export interface OccupancyPricing {
+  /** Guests in each booked room, fullest rooms first. */
+  guestsPerRoom: number[];
+  source: OccupancyPricingSource;
 }
 
 export interface PriceBreakdown {
@@ -156,6 +173,7 @@ export interface PriceBreakdown {
   discountStartDate?: string;
   discountEndDate?: string;
   subtotalMinor: number;
+  occupancyPricing?: OccupancyPricing;
   taxPercent: number;
   taxMinor: number;
   feesMinor: number;
@@ -235,6 +253,12 @@ export interface RatePlanRow {
   seasonal_rates: unknown;
   active: boolean;
   is_test?: boolean;
+  /** Whole-room nightly price by guest count (0045); null = not set. */
+  occupancy_1_rate_minor?: string | number | null;
+  occupancy_2_rate_minor?: string | number | null;
+  occupancy_3_rate_minor?: string | number | null;
+  per_person_pricing_enabled?: boolean;
+  per_person_rate_minor?: string | number | null;
 }
 
 export interface BookingSettingsRow {
@@ -283,6 +307,83 @@ function dateOnly(value: string | Date | null | undefined): string | null {
   return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
 }
 
+/** Hard ceiling for one room-night: 100,000 USD in minor units. */
+export const MAX_NIGHTLY_RATE_MINOR = 100_000 * 100;
+
+/**
+ * Whole-room guest range for the three fixed categories (owner rule):
+ * Single exactly 1, Double 1-2, Triple 2-3 (never 1). Derived from
+ * max_occupancy so the fixed catalog needs no extra column; a legacy row
+ * above 3 keeps a minimum of 1.
+ */
+export function occupancyRange(maxOccupancy: number): { min: number; max: number } {
+  return { min: maxOccupancy === 3 ? 2 : 1, max: maxOccupancy };
+}
+
+/**
+ * Guests per booked room, fullest first, spread as evenly as possible.
+ * Null when the party cannot fill every room inside the category range
+ * (for example 1 guest in a Triple, or 3 guests across 2 Triples).
+ */
+export function guestsPerRoom(
+  maxOccupancy: number,
+  rooms: number,
+  guests: number,
+): number[] | null {
+  if (!Number.isInteger(rooms) || rooms < 1 || !Number.isInteger(guests) || guests < 1) {
+    return null;
+  }
+  const { min, max } = occupancyRange(maxOccupancy);
+  if (guests < min * rooms || guests > max * rooms) return null;
+  const base = Math.floor(guests / rooms);
+  const fuller = guests - base * rooms;
+  return Array.from({ length: rooms }, (_, i) => base + (i < fuller ? 1 : 0));
+}
+
+function optionalRateMinor(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= MAX_NIGHTLY_RATE_MINOR
+    ? parsed
+    : Number.NaN;
+}
+
+/**
+ * Nightly whole-room price for one room holding `guests` guests, before
+ * any category discount. Precedence (0045): the occupancy price for that
+ * guest count when set, else per-person pricing when enabled and set,
+ * else the existing nightly rate (seasonal when one covers the night).
+ * Returns NaN for a stored occupancy/per-person price outside the cap so
+ * the caller refuses the quote instead of silently repricing.
+ */
+export function occupancyNightlyRateMinor(
+  plan: RatePlanRow,
+  guests: number,
+  fallbackNightlyRateMinor: number,
+): { rateMinor: number; source: Exclude<OccupancyPricingSource, "mixed"> } {
+  const occupancyRate = optionalRateMinor(
+    guests === 1
+      ? plan.occupancy_1_rate_minor
+      : guests === 2
+        ? plan.occupancy_2_rate_minor
+        : guests === 3
+          ? plan.occupancy_3_rate_minor
+          : null,
+  );
+  if (occupancyRate !== null) return { rateMinor: occupancyRate, source: "occupancy" };
+  if (plan.per_person_pricing_enabled) {
+    const perPerson = optionalRateMinor(plan.per_person_rate_minor);
+    if (perPerson !== null) {
+      const total = perPerson * guests;
+      return {
+        rateMinor: total <= MAX_NIGHTLY_RATE_MINOR ? total : Number.NaN,
+        source: "per_person",
+      };
+    }
+  }
+  return { rateMinor: fallbackNightlyRateMinor, source: "nightly" };
+}
+
 /**
  * Pure quote: same rules and rounding as the previous pricing engine.
  * Throws BookingError with the old error codes (invalid_dates, stay_length,
@@ -309,11 +410,12 @@ export function quotePrice(
     !Number.isInteger(stay.adults) ||
     !Number.isInteger(stay.children) ||
     stay.adults < 1 ||
-    stay.children < 0 ||
-    stay.adults + stay.children > category.max_occupancy * stay.rooms
+    stay.children < 0
   ) {
     fail(409, "occupancy");
   }
+  const roomGuests = guestsPerRoom(category.max_occupancy, stay.rooms, stay.adults + stay.children);
+  if (!roomGuests) fail(409, "occupancy");
   const nightlyRateMinor = Number(plan.nightly_rate_minor);
   const taxPercent = Number(settings.tax_percent);
   const serviceFeeMinor = Number(settings.service_fee_minor);
@@ -353,26 +455,58 @@ export function quotePrice(
   // Category discount window is inclusive on both exact dates: a night is
   // discounted only when its own date lies inside the window, so a stay
   // straddling the boundary pays full price outside it.
+  const pricingSources = new Set<string>();
   const nightly: NightlyRate[] = eachNight(stay.checkIn, stay.checkOut).map((date) => {
     const season = seasons.find((s) => s.start <= date && date < s.end);
-    const originalRateMinor = season ? season.nightlyRateMinor : nightlyRateMinor;
+    const fallbackRateMinor = season ? season.nightlyRateMinor : nightlyRateMinor;
+    // Each room prices by its own guest count; the night total is the sum
+    // over rooms, so uneven parties (2+1 across two Doubles) price exact.
+    const roomRates = (roomGuests as number[]).map((guests) => {
+      const resolved = occupancyNightlyRateMinor(plan, guests, fallbackRateMinor);
+      pricingSources.add(resolved.source);
+      return resolved.rateMinor;
+    });
+    const originalTotalRateMinor = roomRates.reduce((sum, rate) => sum + rate, 0);
+    const originalRateMinor = roomRates[0] as number;
     const discounted =
       discountPercent > 0 &&
       discountStart !== null &&
       discountEnd !== null &&
       discountStart <= date &&
       date <= discountEnd;
-    if (!discounted) return { date, rateMinor: originalRateMinor };
+    if (!discounted) {
+      return { date, rateMinor: originalRateMinor, totalRateMinor: originalTotalRateMinor };
+    }
+    const totalRateMinor = Math.round((originalTotalRateMinor * (100 - discountPercent)) / 100);
     return {
       date,
       rateMinor: Math.round((originalRateMinor * (100 - discountPercent)) / 100),
       originalRateMinor,
       discountPercent,
+      totalRateMinor,
+      originalTotalRateMinor,
     };
   });
-  const originalSubtotalMinor =
-    nightly.reduce((sum, n) => sum + (n.originalRateMinor ?? n.rateMinor), 0) * stay.rooms;
-  const subtotalMinor = nightly.reduce((sum, n) => sum + n.rateMinor, 0) * stay.rooms;
+  if (
+    !nightly.every(
+      (n) =>
+        Number.isSafeInteger(n.rateMinor) &&
+        n.rateMinor >= 0 &&
+        Number.isSafeInteger(n.totalRateMinor) &&
+        (n.totalRateMinor as number) >= 0 &&
+        (n.originalTotalRateMinor ?? n.totalRateMinor ?? 0) > 0,
+    )
+  ) {
+    fail(409, "rate_unavailable");
+  }
+  const originalSubtotalMinor = nightly.reduce(
+    (sum, n) => sum + (n.originalTotalRateMinor ?? n.totalRateMinor ?? n.rateMinor * stay.rooms),
+    0,
+  );
+  const subtotalMinor = nightly.reduce(
+    (sum, n) => sum + (n.totalRateMinor ?? n.rateMinor * stay.rooms),
+    0,
+  );
   const discountMinor = originalSubtotalMinor - subtotalMinor;
   const taxMinor = Math.round((subtotalMinor * taxPercent) / 100);
   const feesMinor = serviceFeeMinor * stay.rooms;
@@ -407,6 +541,11 @@ export function quotePrice(
         }
       : {}),
     subtotalMinor,
+    occupancyPricing: {
+      guestsPerRoom: roomGuests as number[],
+      source:
+        pricingSources.size === 1 ? ([...pricingSources][0] as OccupancyPricingSource) : "mixed",
+    },
     taxPercent,
     taxMinor,
     feesMinor,
@@ -492,7 +631,10 @@ export async function quoteStay(
   }
   const plan = await db.query<RatePlanRow>(
     `SELECT id, category_id, name, nightly_rate_minor::text, cancellation, payment,
-            deposit_percent::text, min_nights, max_nights, seasonal_rates, active, is_test
+            deposit_percent::text, min_nights, max_nights, seasonal_rates, active, is_test,
+            occupancy_1_rate_minor::text, occupancy_2_rate_minor::text,
+            occupancy_3_rate_minor::text, per_person_pricing_enabled,
+            per_person_rate_minor::text
        FROM rate_plans
       WHERE id = $1 AND category_id = $2 ${options.includeInactiveRate ? "" : "AND active = true"}${testFilter}${lock}`,
     [stay.ratePlanId, stay.categoryId],
@@ -1736,7 +1878,13 @@ export async function createReservation(
         if (!plan.rows[0] || plan.rows[0].is_test) fail(409, "rate_unavailable");
       }
       roomName = category.rows[0]?.name;
-      if (input.adults + input.children > (category.rows[0]?.max_occupancy ?? 0) * input.rooms) {
+      if (
+        !guestsPerRoom(
+          category.rows[0]?.max_occupancy ?? 0,
+          input.rooms,
+          input.adults + input.children,
+        )
+      ) {
         fail(409, "occupancy");
       }
     } else {

@@ -1593,6 +1593,15 @@ export const opsData = {
   maxNights: "Notti massime",
   seasons: "Prezzi stagionali",
   seasonsHint: "Il prezzo stagionale sostituisce quello base dall’inizio fino alla fine (esclusa).",
+  occupancyPricing: "Prezzi per occupazione",
+  occupancyPricingHint:
+    "Prezzo facoltativo dell'intera camera a notte in base al numero di ospiti. Il prezzo per occupazione ha la precedenza, poi il prezzo a persona se attivo, altrimenti il prezzo notturno o stagionale sopra. Lascia vuoto per saltare. L'intera camera è sempre bloccata: Singola 1 ospite, Doppia da 1 a 2, Tripla da 2 a 3.",
+  occupancyGuestsPerNight: "{count} ospite/i in camera, a notte (USD)",
+  occupancyPriceOptional: "Facoltativo",
+  perPersonPricing: "Prezzo a persona",
+  perPersonPricingHint:
+    "Se attivo, il prezzo della camera a notte è questo prezzo moltiplicato per gli ospiti in camera, salvo che sopra sia impostato un prezzo per occupazione per quel numero di ospiti.",
+  perPersonRate: "Prezzo a persona a notte (USD)",
   addSeason: "Aggiungi stagione",
   from: "Dal",
   until: "Al",

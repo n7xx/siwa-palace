@@ -264,6 +264,12 @@ export const ratePlans = pgTable("rate_plans", {
   minNights: integer("min_nights").notNull().default(1),
   maxNights: integer("max_nights").notNull().default(60),
   seasonalRates: jsonb("seasonal_rates").notNull().default([]),
+  // Occupancy pricing (0045): null = unset, base/seasonal rate applies.
+  occupancy1RateMinor: bigint("occupancy_1_rate_minor", { mode: "number" }),
+  occupancy2RateMinor: bigint("occupancy_2_rate_minor", { mode: "number" }),
+  occupancy3RateMinor: bigint("occupancy_3_rate_minor", { mode: "number" }),
+  perPersonPricingEnabled: boolean("per_person_pricing_enabled").notNull().default(false),
+  perPersonRateMinor: bigint("per_person_rate_minor", { mode: "number" }),
   active: boolean("active").notNull().default(true),
   archived: boolean("archived").notNull().default(false),
   // Test/sample inventory (0032): dashboard-visible, never public.

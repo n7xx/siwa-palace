@@ -217,6 +217,11 @@ export function ratesSheets(data: BookingData, lang: SiteLang): ExportSheet[] {
             "مؤرشفة",
             "بيانات تجريبية",
             "أسعار موسمية",
+            "سعر إشغال فرد USD",
+            "سعر إشغال فردين USD",
+            "سعر إشغال 3 أفراد USD",
+            "تسعير بالفرد",
+            "سعر الفرد USD",
           ]
         : [
             "Plan",
@@ -231,6 +236,11 @@ export function ratesSheets(data: BookingData, lang: SiteLang): ExportSheet[] {
             "Archived",
             "Test data",
             "Seasonal rates",
+            "1 guest USD",
+            "2 guests USD",
+            "3 guests USD",
+            "Per-person pricing",
+            "Per person USD",
           ],
       rows: data.ratePlans.map((p) => [
         importedText(p.name, lang),
@@ -247,6 +257,11 @@ export function ratesSheets(data: BookingData, lang: SiteLang): ExportSheet[] {
         (p.seasonalRates ?? [])
           .map((s) => `${s.start}–${s.end}: ${money(s.nightlyRateMinor)}`)
           .join("; "),
+        p.occupancy1RateMinor ? money(p.occupancy1RateMinor) : "",
+        p.occupancy2RateMinor ? money(p.occupancy2RateMinor) : "",
+        p.occupancy3RateMinor ? money(p.occupancy3RateMinor) : "",
+        !!p.perPersonPricingEnabled,
+        p.perPersonRateMinor ? money(p.perPersonRateMinor) : "",
       ]),
     },
     {
