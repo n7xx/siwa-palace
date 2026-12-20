@@ -15,7 +15,6 @@ import {
   ExternalLink,
   Moon,
   Sun,
-  Hotel,
   Users,
   LogOut,
   ShieldAlert,
@@ -114,7 +113,6 @@ const NAV = [
     group: "operations",
     staff: true,
   },
-  { to: "/admin/rooms", key: "admin.rooms", icon: Hotel, group: "website" },
   { to: "/admin/gallery", key: "admin.gallery", icon: Images, group: "website" },
   { to: "/admin/settings", key: "admin.settings", icon: Settings, group: "tools" },
   { to: "/admin/users", key: "dash.users", icon: Users, group: "tools" },
@@ -334,9 +332,7 @@ function AdminShell({
     "/admin/integrations",
     "/admin/audit",
   ].includes(pathname);
-  const needsStore = ["/admin", "/admin/rooms", "/admin/gallery", "/admin/settings"].includes(
-    pathname,
-  );
+  const needsStore = ["/admin", "/admin/gallery", "/admin/settings"].includes(pathname);
   const gateLoading = (needsBooking && !booking.ready) || (needsStore && !store.ready);
   const gateError = Boolean(
     (needsBooking && booking.error && !booking.loaded) ||

@@ -14,8 +14,6 @@ const decimalSurfaces: Record<string, number> = {
   "src/routes/_authenticated/admin.rates.tsx": 6,
   // tax percent (deposit percent lives only in Rates, Instinct #41)
   "src/routes/_authenticated/admin.settings.tsx": 1,
-  // room base rate, deposit percent and discount percent
-  "src/routes/_authenticated/admin.rooms.tsx": 3,
   // category discount percent
   "src/routes/_authenticated/admin.inventory.tsx": 1,
   // converter amount

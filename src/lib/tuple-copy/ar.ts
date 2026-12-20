@@ -1055,6 +1055,13 @@ export const dashboardData = {
   closureAll: "كل الغرف",
   reopenDate: "بيفتح تاني في",
   closedFrom: "مقفول من",
+  roomCategoriesHint:
+    "ده المكان الوحيد لإدارة فئات الغرف. الأسعار ونسبة العربون بتتعدل من الأسعار والسياسات.",
+  physicalRoomsHint:
+    "كل سطر هنا غرفة فعلية واحدة. احذف الغرف دي أو انقلها قبل ما تحذف الفئة بتاعتها.",
+  categoryDeleteBlocked: "مش هينفع تحذف الفئة دي دلوقتي لأن الغرف الفعلية دي لسه تابعة لها:",
+  goToPhysicalRooms: "روح للغرف الفعلية",
+  categoryPhotos: "روابط صور الفئة (رابط في كل سطر)",
   deleteRoom: "حذف الغرفة",
   deleteCategory: "حذف نوع الغرفة",
   deleteRoomConfirm: "تحذف الغرفة دي نهائيا؟ تواريخ إغلاقها هتتمسح معاها.",

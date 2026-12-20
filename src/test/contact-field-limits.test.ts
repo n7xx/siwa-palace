@@ -30,7 +30,6 @@ describe("admin contact and reauth field limits match the server caps", () => {
   it("map and media URL editors stop typing at 2048", () => {
     for (const path of [
       "src/routes/_authenticated/admin.gallery.tsx",
-      "src/routes/_authenticated/admin.rooms.tsx",
       "src/routes/_authenticated/admin.settings.tsx",
     ]) {
       const text = source(path);

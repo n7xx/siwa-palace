@@ -26,7 +26,6 @@ export const DASHBOARD_READ_PATHS = [
 
 export const ADMIN_ONLY_PATHS = [
   "/admin/rates",
-  "/admin/rooms",
   "/admin/gallery",
   "/admin/settings",
   "/admin/emails",

@@ -1116,6 +1116,14 @@ export const dashboardData = {
   closureAll: "Tutte le camere",
   reopenDate: "Riapre il",
   closedFrom: "Chiuso dal",
+  roomCategoriesHint:
+    "Questo è l’unico posto per gestire le categorie di camere. Prezzi e percentuale di acconto si gestiscono in Tariffe e politiche.",
+  physicalRoomsHint:
+    "Ogni riga è una camera reale. Elimina o sposta queste camere prima di eliminare la loro categoria.",
+  categoryDeleteBlocked:
+    "Questa categoria non può ancora essere eliminata perché queste camere fisiche le appartengono ancora:",
+  goToPhysicalRooms: "Vai alle camere fisiche",
+  categoryPhotos: "URL delle foto della categoria (uno per riga)",
   deleteRoom: "Elimina camera",
   deleteCategory: "Elimina tipo di camera",
   deleteRoomConfirm:

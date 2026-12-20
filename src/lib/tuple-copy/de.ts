@@ -1129,6 +1129,14 @@ export const dashboardData = {
   closureAll: "Alle Zimmer",
   reopenDate: "Öffnet wieder am",
   closedFrom: "Geschlossen ab",
+  roomCategoriesHint:
+    "Dies ist der einzige Ort zur Verwaltung der Zimmerkategorien. Preise und Anzahlungsprozentsatz werden unter Preise und Richtlinien verwaltet.",
+  physicalRoomsHint:
+    "Jede Zeile ist ein echtes Zimmer. Löschen oder verschieben Sie diese Zimmer, bevor Sie ihre Kategorie löschen.",
+  categoryDeleteBlocked:
+    "Diese Kategorie kann noch nicht gelöscht werden, weil diese physischen Zimmer noch zu ihr gehören:",
+  goToPhysicalRooms: "Zu den physischen Zimmern",
+  categoryPhotos: "Foto-URLs der Kategorie (eine pro Zeile)",
   deleteRoom: "Zimmer löschen",
   deleteCategory: "Zimmertyp löschen",
   deleteRoomConfirm:

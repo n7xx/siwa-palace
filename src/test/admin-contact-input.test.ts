@@ -16,11 +16,9 @@ const surfaces: Record<string, { off: number; tel?: number; url?: number; spell?
   // gallery media URL, alt text, and category slug (also not prose)
   "src/routes/_authenticated/admin.gallery.tsx": { off: 3, url: 1, spell: 2 },
   // category beds, physical room label, and inventory block reason
-  "src/routes/_authenticated/admin.inventory.tsx": { off: 3 },
+  "src/routes/_authenticated/admin.inventory.tsx": { off: 4 },
   // published contact email and phone
   "src/routes/_authenticated/admin.rates.tsx": { off: 2, tel: 1 },
-  // room image URL, plus the room search field
-  "src/routes/_authenticated/admin.rooms.tsx": { off: 2, url: 1 },
   // published contact phone, email, address, and map URL
   "src/routes/_authenticated/admin.settings.tsx": { off: 4, tel: 1, url: 1 },
 };

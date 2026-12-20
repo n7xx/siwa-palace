@@ -31,17 +31,17 @@ describe("instinct batch 5 admin rooms/rates", () => {
     expect(rates()).toContain("validateRatePriceInput");
     expect(rates()).toContain("averageRateMinor * 10");
     expect(rates()).toContain('dc("rateTooHighConfirm")');
-    expect(rooms()).toContain("editing.baseRateUSD > 100_000");
+    expect(rooms()).toContain('hash: "room-categories"');
     // Seasonal nightly rates get the same 10x-average confirmation.
     expect(rates()).toContain("highestCandidateMinor");
     expect(rates()).toContain("...parsedSeasons.map((x) => x.nightlyRateMinor)");
   });
 
   it("#29 hides hex identifiers and labels delete/remove actions with words", () => {
-    expect(rooms()).not.toContain("shortId");
-    expect(rooms()).toContain('dc("unnamedRoom")');
-    expect(rooms()).toContain('✕ {ui("Remove")}');
-    expect(rooms()).toContain("roomName(toDelete)");
+    expect(inventory()).not.toContain("shortId");
+    expect(inventory()).toContain('dc("unnamedRoom")');
+    expect(inventory()).toContain('dc("deleteCategory")');
+    expect(inventory()).toContain("pendingDeleteRoom.label");
   });
 
   it("#30 inventory cards show one status and disambiguate duplicate names", () => {
@@ -121,7 +121,7 @@ describe("instinct batch 5 admin rooms/rates", () => {
     expect(rates()).toContain("disabled={busy || !settingsDirty}");
     expect(rates()).toContain("disabled={saving || !dirty}");
     expect(inventory()).toContain("disabled={saving || !dirty}");
-    expect(rooms()).toContain("formValuesEqual(editing, editingInitial)");
+    expect(inventory()).toContain("formValuesEqual(c, cat)");
     expect(source("src/routes/_authenticated/admin.gallery.tsx")).toContain(
       "formValuesEqual(editing, editingInitial)",
     );

@@ -34,10 +34,10 @@ describe("Instinct 30-34 strict gaps", () => {
   });
 
   it("#33 rooms show a human name and a labelled delete button", () => {
-    const rooms = read("src/routes/_authenticated/admin.rooms.tsx");
+    const rooms = read("src/routes/_authenticated/admin.inventory.tsx");
     expect(rooms).toContain('dc("unnamedRoom")');
-    expect(rooms).toContain("[0-9a-f]{24,}");
-    expect(rooms.match(/common\.delete.*roomName\(r\)/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(rooms).toContain('dc("deleteCategory")');
+    expect(rooms.match(/dc\("deleteRoom"\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(rooms).not.toContain(">x<");
   });
 
