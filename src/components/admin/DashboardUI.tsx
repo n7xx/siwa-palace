@@ -244,10 +244,10 @@ export function Segmented<T extends string>({
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
             }
             onClick={() => onChange(o.value)}
-            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+            className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
               active
                 ? "bg-foreground font-bold text-background shadow-md"
-                : "font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                : "font-semibold text-foreground/80 hover:bg-muted hover:text-foreground"
             }`}
           >
             {o.tone && (
@@ -262,14 +262,14 @@ export function Segmented<T extends string>({
             {o.count !== undefined && (
               <span
                 aria-hidden="true"
-                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-none tabular-nums ${
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums ${
                   active
                     ? "bg-background/20 text-background"
                     : o.tone === "attention"
-                      ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                      ? "bg-amber-400/25 text-amber-800 dark:text-amber-200"
                       : o.tone === "success"
-                        ? "bg-emerald-400/20 text-emerald-700 dark:text-emerald-300"
-                        : "bg-muted text-foreground"
+                        ? "bg-emerald-400/25 text-emerald-800 dark:text-emerald-200"
+                        : "bg-foreground/10 text-foreground"
                 }`}
               >
                 <bdi>{formatNumber(lang, o.count)}</bdi>

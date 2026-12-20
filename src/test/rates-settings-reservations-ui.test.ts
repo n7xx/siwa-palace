@@ -23,7 +23,7 @@ describe("rates settings reservations RTL UI", () => {
     expect(ui).not.toContain("flex flex-wrap gap-1.5");
     expect(ui).toContain("formatNumber(lang, o.count)");
     expect(ui).toContain("inline-flex h-5 min-w-5 items-center justify-center rounded-full");
-    expect(ui).toContain("text-[11px] font-bold leading-none tabular-nums");
+    expect(ui).toContain("text-[11.5px] font-extrabold leading-none tabular-nums");
     expect(ui).toContain("aria-label={");
     expect(ui).toContain("`${o.label}: ${formatNumber(lang, o.count)}`");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");

@@ -629,18 +629,29 @@ function ReservationsPage() {
                 price(balanceMinor),
               );
               const statusReasonId = `reservation-status-reason-${r.id}`;
+              const compactUsd = (minor: number) =>
+                `USD ${new Intl.NumberFormat("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }).format(minor / 100)}`;
+              const roomLabels =
+                r.roomLabels?.join(", ") ||
+                (r.roomId ? (data.rooms.find((x) => x.id === r.roomId)?.label ?? "") : "");
               return (
                 <article
                   key={r.id}
                   role="listitem"
-                  className={`reservation-row group cursor-pointer rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md sm:p-5 ${r.status === "cancelled" ? "opacity-75" : ""}`}
+                  className={`reservation-row group cursor-pointer rounded-2xl border border-border bg-card p-4 text-foreground shadow-sm transition hover:border-primary/60 hover:shadow-md ${r.status === "cancelled" ? "opacity-80" : ""}`}
                   onClick={() => openReservation(r)}
                 >
-                  <div className="grid gap-5 xl:grid-cols-[minmax(220px,1.25fr)_minmax(170px,0.9fr)_minmax(170px,0.9fr)_minmax(210px,1fr)_minmax(230px,1.1fr)] xl:items-start">
-                    <section aria-label={bc("adm.res.guest")}>
+                  <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
+                    <section
+                      aria-label={bc("adm.res.guest")}
+                      className="min-w-0 sm:col-span-2 xl:col-span-1"
+                    >
                       <button
                         type="button"
-                        className="flex w-full min-w-0 items-start gap-3 rounded-xl p-1 text-start outline-none transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex w-full min-w-0 items-center gap-3 rounded-xl p-1 text-start outline-none transition hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={(e) => {
                           e.stopPropagation();
                           openReservation(r);
@@ -648,41 +659,21 @@ function ReservationsPage() {
                       >
                         <Initials name={r.guest.name} />
                         <span className="min-w-0">
-                          <bdi className="block truncate text-[15px] font-semibold leading-6">
+                          <bdi className="block truncate text-base font-bold leading-6">
                             {r.guest.name}
                           </bdi>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                            <bdi dir="ltr" className="font-mono tabular-nums">
-                              {r.reference}
-                            </bdi>
-                            <span aria-hidden>·</span>
-                            <span>
-                              {o(
-                                `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
-                              )}
-                            </span>
-                            {r.externalReference && (
-                              <>
-                                <span aria-hidden>·</span>
-                                <bdi dir="ltr" className="font-mono tabular-nums">
-                                  {r.externalReference}
-                                </bdi>
-                              </>
-                            )}
-                          </span>
-                          {(r.guest.email || r.guest.phone) && (
-                            <span className="mt-1 block truncate text-xs text-muted-foreground">
-                              <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
-                            </span>
-                          )}
+                          <bdi
+                            dir="ltr"
+                            className="block font-mono text-xs font-semibold text-foreground/70"
+                          >
+                            {r.reference}
+                          </bdi>
                         </span>
                       </button>
                     </section>
-                    <section aria-label={bc("adm.res.dates")}>
-                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:sr-only">
-                        {bc("adm.res.dates")}
-                      </h3>
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium leading-6">
+
+                    <section aria-label={bc("adm.res.dates")} className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-bold leading-6">
                         <bdi className="whitespace-nowrap tabular-nums">
                           {formatDate(r.checkIn, lang)}
                         </bdi>
@@ -693,166 +684,172 @@ function ReservationsPage() {
                           {formatDate(r.checkOut, lang)}
                         </bdi>
                       </p>
-                      <p className="mt-2 text-xs font-medium text-muted-foreground">
+                      <p className="mt-0.5 text-xs font-semibold text-foreground/70">
                         {bookingCount(lang, r.nights, "bk.results.nights")}
                       </p>
                     </section>
-                    <section aria-label={bc("bk.review.room")}>
-                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:sr-only">
-                        {bc("bk.review.room")}
-                      </h3>
-                      <p className="font-medium leading-6">
+
+                    <section aria-label={bc("bk.review.room")} className="min-w-0">
+                      <p className="truncate text-sm font-bold leading-6">
                         <bdi>{catName(r.categoryId)}</bdi> <span aria-hidden>×</span>{" "}
                         <bdi className="tabular-nums">{formatNumber(lang, r.rooms)}</bdi>
                       </p>
-                      <p className="mt-2 text-xs font-medium text-muted-foreground">
+                      <p className="mt-0.5 text-xs font-semibold text-foreground/70">
                         {bookingCount(lang, r.adults + r.children, "bk.search.guests")}
-                        {r.roomLabels?.length
-                          ? ` · ${r.roomLabels.join(", ")}`
-                          : r.roomId
-                            ? ` · ${data.rooms.find((x) => x.id === r.roomId)?.label ?? ""}`
-                            : ""}
                       </p>
                     </section>
-                    <section aria-label={bc("adm.res.filterStatus")}>
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-muted-foreground">
-                            {bc("adm.res.filterStatus")}
-                          </span>
-                          <Badge tone={statusTone(r.status)} dot>
-                            {bc(`bk.status.${r.status}`)}
-                          </Badge>
-                        </div>
-                        <label className="mt-3 block" onClick={(e) => e.stopPropagation()}>
-                          <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                            {bc("adm.res.transition")}
-                          </span>
-                          <select
-                            aria-label={`${bc("adm.res.transition")} ${r.reference}`}
-                            aria-describedby={
-                              confirmBlocked || existingConfirmedBalance
-                                ? statusReasonId
-                                : undefined
-                            }
-                            value=""
-                            disabled={
-                              !canWrite || statusBusyId === r.id || transitions.length === 0
-                            }
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => {
-                              e.stopPropagation();
-                              const to = e.target.value as ReservationStatus;
-                              if (to) changeListStatus(r, to);
-                            }}
-                            className={
-                              inputCls +
-                              " min-h-11 w-full bg-background px-3 py-2 text-sm font-medium shadow-sm"
-                            }
-                          >
-                            <option value="">
-                              {transitions.length ? bc("adm.res.transition") : o("noStatusChange")}
-                            </option>
-                            {transitions.map((to) => {
-                              const blocked = to === "confirmed" && confirmBlocked;
-                              return (
-                                <option key={to} value={to} disabled={blocked}>
-                                  {bc(`bk.status.${to}`)}
-                                  {blocked ? (
-                                    <>
-                                      {" "}
-                                      · <bdi className="tabular-nums">{price(balanceMinor)}</bdi>
-                                    </>
-                                  ) : (
-                                    ""
-                                  )}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </label>
-                        {(confirmBlocked || existingConfirmedBalance) && (
-                          <p
-                            id={statusReasonId}
-                            role={existingConfirmedBalance ? "alert" : "note"}
-                            className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
-                          >
-                            {existingConfirmedBalance
-                              ? existingConfirmedMessage
-                              : confirmBlockedMessage}
-                          </p>
-                        )}
-                        {offlineHold && (
-                          <p
-                            role={offlineHoldEnded ? "alert" : "note"}
-                            className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs font-medium leading-5 text-amber-800 dark:text-amber-200"
-                          >
-                            {offlineHoldMessage}
-                          </p>
-                        )}
-                      </div>
+
+                    <section aria-label={bc("adm.res.filterStatus")} className="min-w-0">
+                      <Badge tone={statusTone(r.status)} dot>
+                        {bc(`bk.status.${r.status}`)}
+                      </Badge>
+                      <label className="mt-2 block" onClick={(e) => e.stopPropagation()}>
+                        <span className="sr-only">{bc("adm.res.transition")}</span>
+                        <select
+                          aria-label={`${bc("adm.res.transition")} ${r.reference}`}
+                          aria-describedby={
+                            confirmBlocked || existingConfirmedBalance ? statusReasonId : undefined
+                          }
+                          value=""
+                          disabled={!canWrite || statusBusyId === r.id || transitions.length === 0}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            const to = e.target.value as ReservationStatus;
+                            if (to) changeListStatus(r, to);
+                          }}
+                          className={
+                            inputCls +
+                            " min-h-10 w-full bg-background px-3 py-2 text-sm font-semibold shadow-sm"
+                          }
+                        >
+                          <option value="">
+                            {transitions.length ? bc("adm.res.transition") : o("noStatusChange")}
+                          </option>
+                          {transitions.map((to) => {
+                            const blocked = to === "confirmed" && confirmBlocked;
+                            return (
+                              <option key={to} value={to} disabled={blocked}>
+                                {bc(`bk.status.${to}`)}
+                                {blocked ? ` · ${compactUsd(balanceMinor)}` : ""}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
                     </section>
-                    <section aria-label={bc("adm.res.total")}>
-                      <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-4 border-t border-border/70 pt-4 text-start xl:border-t-0 xl:border-s xl:ps-5 xl:pt-0">
-                        <div>
-                          <dt className="text-[11px] font-semibold text-muted-foreground">
+
+                    <section
+                      aria-label={bc("adm.res.total")}
+                      className="min-w-0 sm:col-span-2 xl:col-span-1"
+                    >
+                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-bold text-foreground/70">
                             {bc("adm.res.total")}
                           </dt>
-                          <dd className="mt-1 min-w-0 break-words text-base font-bold leading-6 tabular-nums">
-                            <bdi>{price(r.price.totalMinor)}</bdi>
+                          <dd className="mt-0.5 truncate text-base font-black tabular-nums">
+                            <bdi dir="ltr">{compactUsd(r.price.totalMinor)}</bdi>
                           </dd>
                         </div>
                         <div
-                          className={
-                            r.status === "cancelled"
-                              ? "text-muted-foreground"
-                              : balanceMinor > 0
-                                ? "text-amber-700 dark:text-amber-300"
-                                : "text-emerald-700 dark:text-emerald-300"
-                          }
+                          className={`min-w-0 ${r.status === "cancelled" ? "text-foreground/70" : balanceMinor > 0 ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}
                         >
-                          <dt className="text-[11px] font-semibold opacity-80">
+                          <dt className="text-[11px] font-bold opacity-80">
                             {bc("bk.review.balance")}
                           </dt>
-                          <dd className="mt-1 min-w-0 break-words text-base font-bold leading-6 tabular-nums">
-                            <bdi>{r.status === "cancelled" ? "—" : price(balanceMinor)}</bdi>
+                          <dd className="mt-0.5 truncate text-base font-black tabular-nums">
+                            <bdi dir="ltr">
+                              {r.status === "cancelled" ? "—" : compactUsd(balanceMinor)}
+                            </bdi>
                           </dd>
                         </div>
-                        <div>
-                          <dt className="text-[11px] font-medium text-muted-foreground">
-                            {bc("adm.res.paid")}
-                          </dt>
-                          <dd className="mt-0.5 min-w-0 break-words text-sm font-semibold leading-5 tabular-nums">
-                            <bdi>{price(finance.settledNet)}</bdi>
-                          </dd>
-                        </div>
-                        {isDepositReservation(r) && (
-                          <div>
-                            <dt className="text-[11px] font-medium text-copper">
-                              {bc("bk.review.deposit")}
-                              {r.ratePlanSnapshot.depositPercent
-                                ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
-                                : ""}
-                            </dt>
-                            <dd className="mt-0.5 min-w-0 break-words text-sm font-semibold leading-5 tabular-nums">
-                              <bdi>{price(r.price.depositMinor)}</bdi>
-                              <span className="block text-[11px] font-medium text-muted-foreground">
-                                {bc(
-                                  r.status === "cancelled"
-                                    ? finance.settledNet >= r.price.depositMinor
-                                      ? "adm.res.depositPaid"
-                                      : "bk.status.cancelled"
-                                    : finance.settledNet >= r.price.depositMinor
-                                      ? "adm.res.depositPaid"
-                                      : "adm.res.depositPending",
-                                )}
-                              </span>
-                            </dd>
-                          </div>
-                        )}
                       </dl>
                     </section>
                   </div>
+
+                  <details
+                    className="mt-3 border-t border-border pt-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <summary className="cursor-pointer rounded-lg px-1 py-1 text-xs font-bold text-foreground/75 outline-none transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                      {bc("adm.res.detail")}
+                      {(confirmBlocked || existingConfirmedBalance || offlineHold) && (
+                        <span className="ms-2 text-amber-800 dark:text-amber-200">•</span>
+                      )}
+                    </summary>
+                    <div className="grid gap-x-5 gap-y-3 px-1 pb-1 pt-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                      {(r.guest.email || r.guest.phone) && (
+                        <p className="min-w-0 break-words font-medium">
+                          <bdi dir="ltr">{r.guest.email || r.guest.phone}</bdi>
+                        </p>
+                      )}
+                      <p className="min-w-0 font-medium">
+                        {o(
+                          `src_${r.sourceChannel ?? (r.source === "staff" ? "other" : "website")}`,
+                        )}
+                        {r.externalReference && (
+                          <>
+                            {" · "}
+                            <bdi dir="ltr" className="font-mono tabular-nums">
+                              {r.externalReference}
+                            </bdi>
+                          </>
+                        )}
+                      </p>
+                      <p className="font-medium">
+                        {bc("adm.res.paid")}:{" "}
+                        <bdi dir="ltr" className="font-bold tabular-nums">
+                          {compactUsd(finance.settledNet)}
+                        </bdi>
+                      </p>
+                      {isDepositReservation(r) && (
+                        <p className="font-medium">
+                          {bc("bk.review.deposit")}
+                          {r.ratePlanSnapshot.depositPercent
+                            ? ` ${formatNumber(lang, r.ratePlanSnapshot.depositPercent)}%`
+                            : ""}
+                          {": "}
+                          <bdi dir="ltr" className="font-bold tabular-nums">
+                            {compactUsd(r.price.depositMinor)}
+                          </bdi>
+                          <span className="block text-xs font-semibold text-foreground/70">
+                            {bc(
+                              r.status === "cancelled"
+                                ? finance.settledNet >= r.price.depositMinor
+                                  ? "adm.res.depositPaid"
+                                  : "bk.status.cancelled"
+                                : finance.settledNet >= r.price.depositMinor
+                                  ? "adm.res.depositPaid"
+                                  : "adm.res.depositPending",
+                            )}
+                          </span>
+                        </p>
+                      )}
+                      {roomLabels && (
+                        <p className="min-w-0 break-words font-medium">{roomLabels}</p>
+                      )}
+                      {(confirmBlocked || existingConfirmedBalance) && (
+                        <p
+                          id={statusReasonId}
+                          role={existingConfirmedBalance ? "alert" : "note"}
+                          className="rounded-lg border border-amber-600/50 bg-amber-500/15 px-2.5 py-2 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                        >
+                          {existingConfirmedBalance
+                            ? existingConfirmedMessage
+                            : confirmBlockedMessage}
+                        </p>
+                      )}
+                      {offlineHold && (
+                        <p
+                          role={offlineHoldEnded ? "alert" : "note"}
+                          className="rounded-lg border border-amber-600/50 bg-amber-500/15 px-2.5 py-2 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
+                        >
+                          {offlineHoldMessage}
+                        </p>
+                      )}
+                    </div>
+                  </details>
                 </article>
               );
             })}
@@ -1857,120 +1854,206 @@ function ReservationDetail({
           className="mt-4 scroll-mt-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
           aria-label={o("tabTitle")}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                {o("tabHint")}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-semibold">{o("tabTitle")}</h3>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="rounded-full bg-primary px-3 py-1.5 font-bold text-primary-foreground tabular-nums">
+                {o("tabAmountDue")}: <bdi>{price(tabRemainingMinor)}</bdi>
+              </span>
             </div>
           </div>
-
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {tabStepTitles.map((title, index) => {
-              const step = index + 1;
-              const state =
-                step < currentTabStep
-                  ? o("tabCompletedStep")
-                  : step === currentTabStep
-                    ? o("tabCurrentStep")
-                    : o("tabUpcomingStep");
-              return (
-                <li
-                  key={title}
-                  aria-current={step === currentTabStep ? "step" : undefined}
-                  className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
-                    step === currentTabStep
-                      ? "border-primary bg-primary/10 font-semibold"
-                      : step < currentTabStep
-                        ? "bg-background text-muted-foreground"
-                        : "bg-background/60 text-muted-foreground"
-                  }`}
+          <div className="mt-3">
+            <label className="block text-base font-semibold" htmlFor="tab-payment-link">
+              {o("tabLinkLabel")}
+            </label>
+            <input
+              id="tab-payment-link"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              dir="ltr"
+              maxLength={2048}
+              value={tabPaymentLink}
+              aria-describedby={
+                [
+                  showStagingTabLinkNote ? "staging-tab-link-note" : null,
+                  tabLinkFeedback ? "tab-payment-link-feedback" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              onChange={(e) => {
+                setTabPaymentLink(e.target.value);
+                setTabLinkFeedback(null);
+              }}
+              placeholder="https://book.tab.travel/..."
+              className={inputCls + " mt-3 min-h-12 text-left text-base"}
+            />
+            {tabLinkFeedback && (
+              <div
+                id="tab-payment-link-feedback"
+                role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
+                aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
+                className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
+                  tabLinkFeedback.kind === "success"
+                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                    : "border-destructive/50 bg-destructive/10 text-destructive"
+                }`}
+              >
+                <span className="flex min-w-0 items-start gap-2">
+                  {tabLinkFeedback.kind === "success" && (
+                    <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
+                  )}
+                  <span>
+                    {tabLinkFeedback.message}
+                    {tabLinkFeedback.kind === "success" && (
+                      <>
+                        {" "}
+                        <bdi className="tabular-nums">{res.reference}</bdi>
+                      </>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTabLinkFeedback(null)}
+                  aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
+                  className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    aria-hidden
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
-                  >
-                    {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block leading-5">{title}</span>
-                    <span className="block text-xs font-normal">{state}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="mt-3 grid gap-3">
-            <section className="rounded-md border bg-background p-3">
-              <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {res.status === "awaiting_payment" && res.paymentDueAt
-                  ? o("tabStep1Done")
-                  : o("tabStep1Body")}
-              </p>
-              {res.status !== "awaiting_payment" && (
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy || !tabPaymentLink.trim()}
+                className={btnPrimary + " min-h-12"}
+                onClick={() => void sendTabPaymentLink(false)}
+              >
+                <BellRing size={16} /> {o("tabLinkSend")}
+              </Button>
+              {res.tabPaymentLinkUrl && (
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={busy || !canTransition(res.status, "awaiting_payment")}
-                  onClick={() => setStatus("awaiting_payment")}
-                  className={btnPrimary + " mt-2 min-h-11"}
+                  disabled={busy || !tabPaymentLink.trim()}
+                  className={btnOutline + " min-h-12"}
+                  onClick={() => void sendTabPaymentLink(true)}
                 >
-                  {o("tabStartDeadline")}
+                  {o("tabLinkResend")}
                 </Button>
               )}
-            </section>
-
-            <section className="rounded-md border bg-background p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
-                  <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-                    {o("tabStep2Body")}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={btnOutline + " min-h-11 shrink-0"}
-                  onClick={() => void copyAllTabFields()}
-                >
-                  <Copy size={15} /> {o("tabCopyAll")}
-                </Button>
+            </div>
+          </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium">{o("tabStep2Title")}</summary>
+            <div className="mt-3 grid gap-3">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <span className="rounded-full border bg-background px-3 py-1.5 font-medium tabular-nums">
+                  {o("tabPaymentDeadline")}:{" "}
+                  <bdi>
+                    {res.paymentDueAt
+                      ? formatDateTime(lang, res.paymentDueAt)
+                      : o("tabDeadlineUnset")}
+                  </bdi>
+                </span>
+                <span className="rounded-full border bg-background px-3 py-1.5 font-medium">
+                  {bc(`bk.status.${res.status}`)}
+                </span>
               </div>
-              <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm font-medium leading-6 text-destructive">
-                {o("tabCurrencyWarning")}
-              </p>
-              <div className="mt-4 rounded-lg border-2 border-primary/50 bg-primary/5 p-4">
-                <label className="block text-base font-semibold" htmlFor="tab-payment-link">
-                  {o("tabLinkLabel")}
-                </label>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabLinkHint")}</p>
-                <input
-                  id="tab-payment-link"
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  dir="ltr"
-                  maxLength={2048}
-                  value={tabPaymentLink}
-                  aria-describedby={
-                    [
-                      showStagingTabLinkNote ? "staging-tab-link-note" : null,
-                      tabLinkFeedback ? "tab-payment-link-feedback" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                  onChange={(e) => {
-                    setTabPaymentLink(e.target.value);
-                    setTabLinkFeedback(null);
-                  }}
-                  placeholder="https://book.tab.travel/..."
-                  className={inputCls + " mt-3 min-h-12 text-left text-base"}
-                />
+              <details className="mt-2 text-sm text-muted-foreground">
+                <summary className="cursor-pointer font-medium">{o("tabStep2Title")}</summary>
+                <p className="mt-1 max-w-2xl leading-6">{o("tabHint")}</p>
+              </details>
+
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-medium">
+                  {tabStepTitles[currentTabStep - 1]}
+                </summary>
+                <ol className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                  {tabStepTitles.map((title, index) => {
+                    const step = index + 1;
+                    const state =
+                      step < currentTabStep
+                        ? o("tabCompletedStep")
+                        : step === currentTabStep
+                          ? o("tabCurrentStep")
+                          : o("tabUpcomingStep");
+                    return (
+                      <li
+                        key={title}
+                        aria-current={step === currentTabStep ? "step" : undefined}
+                        className={`flex items-center gap-2 rounded-md border p-2 text-sm ${
+                          step === currentTabStep
+                            ? "border-primary bg-primary/10 font-semibold"
+                            : step < currentTabStep
+                              ? "bg-background text-muted-foreground"
+                              : "bg-background/60 text-muted-foreground"
+                        }`}
+                      >
+                        <span
+                          aria-hidden
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-bold tabular-nums"
+                        >
+                          {step < currentTabStep ? <CheckCircle2 size={16} /> : step}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block leading-5">{title}</span>
+                          <span className="block text-xs font-normal">{state}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </details>
+
+              <section className="rounded-md border bg-background p-3">
+                <h4 className="text-sm font-semibold">1. {o("tabStep1Title")}</h4>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer">{o("tabPaymentDeadline")}</summary>
+                  <p className="mt-1 leading-6">
+                    {res.status === "awaiting_payment" && res.paymentDueAt
+                      ? o("tabStep1Done")
+                      : o("tabStep1Body")}
+                  </p>
+                </details>
+                {res.status !== "awaiting_payment" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy || !canTransition(res.status, "awaiting_payment")}
+                    onClick={() => setStatus("awaiting_payment")}
+                    className={btnPrimary + " mt-2 min-h-11"}
+                  >
+                    {o("tabStartDeadline")}
+                  </Button>
+                )}
+              </section>
+              <section className="rounded-md border bg-background p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-semibold">2. {o("tabStep2Title")}</h4>
+                    <details className="mt-1 text-sm text-muted-foreground">
+                      <summary className="cursor-pointer">{o("tabCopyAll")}</summary>
+                      <p className="mt-1 max-w-3xl leading-6">{o("tabStep2Body")}</p>
+                      <p className="mt-1 font-medium text-destructive">{o("tabCurrencyWarning")}</p>
+                    </details>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={btnOutline + " min-h-11 shrink-0"}
+                    onClick={() => void copyAllTabFields()}
+                  >
+                    <Copy size={15} /> {o("tabCopyAll")}
+                  </Button>
+                </div>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer">{o("tabLinkLabel")}</summary>
+                  <p className="mt-1 leading-6">{o("tabLinkHint")}</p>
+                </details>
                 {showStagingTabLinkNote && (
                   <div
                     id="staging-tab-link-note"
@@ -2005,63 +2088,6 @@ function ReservationDetail({
                     </ul>
                   </div>
                 )}
-                {tabLinkFeedback && (
-                  <div
-                    id="tab-payment-link-feedback"
-                    role={tabLinkFeedback.kind === "success" ? "status" : "alert"}
-                    aria-live={tabLinkFeedback.kind === "success" ? "polite" : "assertive"}
-                    className={`mt-2 flex items-start justify-between gap-3 rounded-md border p-3 text-sm font-semibold leading-6 ${
-                      tabLinkFeedback.kind === "success"
-                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-                        : "border-destructive/50 bg-destructive/10 text-destructive"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-start gap-2">
-                      {tabLinkFeedback.kind === "success" && (
-                        <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
-                      )}
-                      <span>
-                        {tabLinkFeedback.message}
-                        {tabLinkFeedback.kind === "success" && (
-                          <>
-                            {" "}
-                            <bdi className="tabular-nums">{res.reference}</bdi>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabLinkFeedback(null)}
-                      aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss message"}
-                      className="shrink-0 rounded-md p-1 outline-none transition hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <X size={16} aria-hidden />
-                    </button>
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={busy || !tabPaymentLink.trim()}
-                    className={btnPrimary + " min-h-12"}
-                    onClick={() => void sendTabPaymentLink(false)}
-                  >
-                    <BellRing size={16} /> {o("tabLinkSend")}
-                  </Button>
-                  {res.tabPaymentLinkUrl && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={busy || !tabPaymentLink.trim()}
-                      className={btnOutline + " min-h-12"}
-                      onClick={() => void sendTabPaymentLink(true)}
-                    >
-                      {o("tabLinkResend")}
-                    </Button>
-                  )}
-                </div>
                 {res.tabPaymentLinkSentAt && (
                   <div className="mt-3 space-y-1 text-sm" role="status">
                     <p className="text-xs text-muted-foreground">
@@ -2104,178 +2130,180 @@ function ReservationDetail({
                     </p>
                   </div>
                 )}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {tabFields.map((field) => (
-                  <div
-                    key={field.label}
-                    className="flex items-start justify-between gap-2 rounded-md border p-2.5"
-                  >
-                    <span className="min-w-0 text-sm">
-                      <span className="block text-xs text-muted-foreground">{field.label}</span>
-                      <span className="mt-0.5 block break-words font-medium leading-5">
-                        <bdi>{field.display}</bdi>
-                      </span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={btnOutline + " min-h-10 shrink-0"}
-                      onClick={() => void copyTabField(field.label, field.value)}
-                      aria-label={`${o("tabCopy")} ${field.label}`}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {tabFields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="flex items-start justify-between gap-2 rounded-md border p-2.5"
                     >
-                      <Copy size={14} /> {o("tabCopy")}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </section>
+                      <span className="min-w-0 text-sm">
+                        <span className="block text-xs text-muted-foreground">{field.label}</span>
+                        <span className="mt-0.5 block break-words font-medium leading-5">
+                          <bdi>{field.display}</bdi>
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={btnOutline + " min-h-10 shrink-0"}
+                        onClick={() => void copyTabField(field.label, field.value)}
+                        aria-label={`${o("tabCopy")} ${field.label}`}
+                      >
+                        <Copy size={14} /> {o("tabCopy")}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </section>
 
-            <section className="rounded-md border bg-background p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-semibold">3. {o("tabStep3Title")}</h4>
+              <details className="rounded-md border bg-background p-3">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  3. {o("tabStep3Title")}
+                </summary>
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
                     {o("tabStep3Body")}
                   </p>
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
+                    {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
+                    {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
+                  </span>
                 </div>
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums">
-                  {formatNumber(lang, tabChecks.filter(Boolean).length)} /{" "}
-                  {formatNumber(lang, tabChecks.length)} {o("tabChecksDone")}
-                </span>
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {[
-                  o("tabCheckPaid"),
-                  o("tabCheckGuestDates"),
-                  o("tabCheckAmount"),
-                  o("tabCheckDescription"),
-                ].map((label, index) => (
-                  <label
-                    key={label}
-                    className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
-                      tabChecks[index] ? "border-primary bg-primary/10" : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-5 shrink-0"
-                      checked={tabChecks[index]}
-                      onChange={(e) =>
-                        setTabChecks((checks) =>
-                          checks.map((checked, i) => (i === index ? e.target.checked : checked)),
-                        )
-                      }
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-md border bg-background p-3">
-              <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{o("tabStep4Body")}</p>
-              <div className="mt-2 rounded-md bg-muted/50 p-3">
-                <h5 className="text-sm font-semibold">{o("tabWhatHappensTitle")}</h5>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {o("tabWhatHappensBody")}
-                </p>
-              </div>
-              {role.isAdmin ? (
-                <form
-                  noValidate
-                  onSubmit={(e) => void verifyTabPayment(e)}
-                  className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-                >
-                  <label className="text-sm">
-                    {o("tabReference")}
-                    <input
-                      required
-                      maxLength={128}
-                      dir="ltr"
-                      autoComplete="off"
-                      value={tabReference}
-                      onChange={(e) => setTabReference(e.target.value)}
-                      className={inputCls + " mt-1 text-left"}
-                      aria-invalid={fieldErrors["tabReference"] ? true : undefined}
-                      aria-describedby={
-                        fieldErrors["tabReference"] ? "tab-reference-error" : undefined
-                      }
-                    />
-                    <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabReferenceHint")}
-                    </span>
-                  </label>
-                  <label className="text-sm">
-                    {o("tabAmount")}
-                    <input
-                      required
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      inputMode="decimal"
-                      dir="ltr"
-                      placeholder="0.00"
-                      value={tabAmount}
-                      onChange={(e) => setTabAmount(e.target.value)}
-                      className={inputCls + " mt-1 text-left tabular-nums"}
-                      aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
-                      aria-describedby={fieldErrors["amountMinor"] ? "tab-amount-error" : undefined}
-                    />
-                    <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {o("tabAmountHint")}
-                    </span>
-                  </label>
-                  <div
-                    id="tab-verify-reasons"
-                    className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
-                      tabBlockers.length
-                        ? "border-destructive/40 bg-destructive/10"
-                        : "border-primary/40 bg-primary/10"
-                    }`}
-                    aria-live="polite"
-                  >
-                    {tabBlockers.length ? (
-                      <>
-                        <p className="font-semibold">{o("tabVerifyBlockedTitle")}</p>
-                        <ul className="mt-1 list-disc space-y-0.5 ps-5">
-                          {tabBlockers.map((blocker) => (
-                            <li key={blocker}>{tabBlockerCopy[blocker]}</li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : (
-                      <p className="font-semibold">{o("tabVerifyReady")}</p>
-                    )}
-                  </div>
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    disabled={tabBlockers.length > 0}
-                    aria-describedby="tab-verify-reasons"
-                    className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
-                  >
-                    {o("tabVerify")}
-                  </Button>
-                  {tabError && (
-                    <p
-                      role="alert"
-                      className="text-sm text-destructive sm:col-span-2 xl:col-span-4"
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {[
+                    o("tabCheckPaid"),
+                    o("tabCheckGuestDates"),
+                    o("tabCheckAmount"),
+                    o("tabCheckDescription"),
+                  ].map((label, index) => (
+                    <label
+                      key={label}
+                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm leading-5 ${
+                        tabChecks[index] ? "border-primary bg-primary/10" : ""
+                      }`}
                     >
-                      {tabError}
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
-                  {o("tabStaffNote")}
-                </p>
-              )}
-            </section>
-          </div>
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0"
+                        checked={tabChecks[index]}
+                        onChange={(e) =>
+                          setTabChecks((checks) =>
+                            checks.map((checked, i) => (i === index ? e.target.checked : checked)),
+                          )
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </details>
+
+              <section className="rounded-md border bg-background p-3">
+                <h4 className="text-sm font-semibold">4. {o("tabStep4Title")}</h4>
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer font-medium">
+                    {o("tabWhatHappensTitle")}
+                  </summary>
+                  <p className="mt-1 leading-6">{o("tabStep4Body")}</p>
+                  <p className="mt-1 leading-6">{o("tabWhatHappensBody")}</p>
+                </details>
+                {role.isAdmin ? (
+                  <form
+                    noValidate
+                    onSubmit={(e) => void verifyTabPayment(e)}
+                    className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                  >
+                    <label className="text-sm">
+                      {o("tabReference")}
+                      <input
+                        required
+                        maxLength={128}
+                        dir="ltr"
+                        autoComplete="off"
+                        value={tabReference}
+                        onChange={(e) => setTabReference(e.target.value)}
+                        className={inputCls + " mt-1 text-left"}
+                        aria-invalid={fieldErrors["tabReference"] ? true : undefined}
+                        aria-describedby={
+                          fieldErrors["tabReference"] ? "tab-reference-error" : undefined
+                        }
+                      />
+                      <FieldError id="tab-reference-error" message={fieldErrors["tabReference"]} />
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        {o("tabReferenceHint")}
+                      </span>
+                    </label>
+                    <label className="text-sm">
+                      {o("tabAmount")}
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        dir="ltr"
+                        placeholder="0.00"
+                        value={tabAmount}
+                        onChange={(e) => setTabAmount(e.target.value)}
+                        className={inputCls + " mt-1 text-left tabular-nums"}
+                        aria-invalid={fieldErrors["amountMinor"] ? true : undefined}
+                        aria-describedby={
+                          fieldErrors["amountMinor"] ? "tab-amount-error" : undefined
+                        }
+                      />
+                      <FieldError id="tab-amount-error" message={fieldErrors["amountMinor"]} />
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        {o("tabAmountHint")}
+                      </span>
+                    </label>
+                    <div
+                      id="tab-verify-reasons"
+                      className={`rounded-md border p-3 text-sm leading-6 sm:col-span-2 xl:col-span-4 ${
+                        tabBlockers.length
+                          ? "border-destructive/40 bg-destructive/10"
+                          : "border-primary/40 bg-primary/10"
+                      }`}
+                      aria-live="polite"
+                    >
+                      {tabBlockers.length ? (
+                        <>
+                          <p className="font-semibold">{o("tabVerifyBlockedTitle")}</p>
+                          <ul className="mt-1 list-disc space-y-0.5 ps-5">
+                            {tabBlockers.map((blocker) => (
+                              <li key={blocker}>{tabBlockerCopy[blocker]}</li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <p className="font-semibold">{o("tabVerifyReady")}</p>
+                      )}
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      disabled={tabBlockers.length > 0}
+                      aria-describedby="tab-verify-reasons"
+                      className={btnPrimary + " min-h-12 sm:col-span-2 xl:col-span-4"}
+                    >
+                      {o("tabVerify")}
+                    </Button>
+                    {tabError && (
+                      <p
+                        role="alert"
+                        className="text-sm text-destructive sm:col-span-2 xl:col-span-4"
+                      >
+                        {tabError}
+                      </p>
+                    )}
+                  </form>
+                ) : (
+                  <p className="mt-3 rounded-md border p-3 text-sm leading-6 text-muted-foreground">
+                    {o("tabStaffNote")}
+                  </p>
+                )}
+              </section>
+            </div>
+          </details>
         </section>
       )}
 

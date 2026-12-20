@@ -76,7 +76,7 @@ describe("multi-select room closures", () => {
     expect(calendar).not.toContain("rounded-full border border-current/30");
     expect(calendar).toContain("text-sm font-semibold leading-none tabular-nums");
     expect(calendar).toContain("text-[11px] font-medium leading-none tabular-nums opacity-75");
-    expect(calendar).toContain("bg-emerald-500/20");
+    expect(calendar).toContain("#bbf7d0");
     expect(calendar).toContain("[&_button]:!bg-primary");
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
   });
