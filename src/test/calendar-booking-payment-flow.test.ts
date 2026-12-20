@@ -11,7 +11,8 @@ describe("availability calendar clarity", () => {
     expect(calendar).toContain('aria-label={dc("calendarSelectedDay")}');
     expect(calendar).toContain("selectedCategoryDay.bookedRooms");
     expect(calendar).toContain("selectedCategoryDay.closedRooms");
-    expect(calendar).toContain("[--cell-size:3.8rem]");
+    expect(calendar).toContain("gridTemplateColumns: GRID_COLUMNS");
+    expect(calendar).toContain("minHeight: 54");
   });
 });
 

@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { format, parseISO } from "date-fns";
-import { CalendarDays, CalendarOff, ChevronDown } from "lucide-react";
+import { addDays, addMonths, format, parseISO, startOfMonth, type Locale } from "date-fns";
+import { CalendarDays, CalendarOff, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { Panel } from "@/components/admin/DashboardUI";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBooking } from "@/lib/booking/db";
@@ -85,16 +84,288 @@ const STATUS_DOT_STYLE: Record<
   partial: { backgroundColor: "#f97316", borderColor: "#c2410c" },
   booked: { backgroundColor: "#ef4444", borderColor: "#b91c1c" },
   closed: { backgroundColor: "#a1a1aa", borderColor: "#52525b" },
-  out_of_service: { backgroundColor: "#18181b", borderColor: "#a1a1aa" },
+  out_of_service: { backgroundColor: "#52525b", borderColor: "#e4e4e7" },
 };
 
+const GRID_COLUMNS = "repeat(7, minmax(0, 1fr))";
+const STATUS_ORDER = ["available", "partial", "booked", "closed", "out_of_service"] as const;
+
+export function AvailabilityStatusLegend({
+  statusLabel,
+}: {
+  statusLabel: (status: CalendarDayStatus) => string;
+}) {
+  return (
+    <div
+      data-testid="availability-status-legend"
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        columnGap: 16,
+        rowGap: 6,
+        fontSize: 12,
+        lineHeight: 1.4,
+      }}
+    >
+      {STATUS_ORDER.map((status) => (
+        <span
+          key={status}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+        >
+          <span
+            aria-hidden
+            data-status-dot={status}
+            style={{
+              ...STATUS_DOT_STYLE[status],
+              display: "inline-block",
+              width: 16,
+              height: 16,
+              minWidth: 16,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderStyle: "solid",
+              boxSizing: "border-box",
+              flexShrink: 0,
+            }}
+          />
+          {statusLabel(status)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+type AvailabilityGridDay = CategoryCalendarDay | RoomCalendarDay;
+
 /**
- * Monthly availability calendar for Rooms & inventory. It deliberately
- * uses the same single-month DayPicker calendar, cell size, caption and
- * weekday row as the public website /book date picker, while keeping
- * the dashboard room type / room selector and availability counts.
- * A two-month grid overlapped inside the dashboard panel, so this stays
- * one compact month at every viewport width.
+ * Hand-built month grid. DayPicker renders a table whose weekday and
+ * week rows depended on dashboard utility CSS; when that CSS did not
+ * reach the page the weekday headers stacked full-width and the day
+ * cells became oversized uncolored rows. Every structural property
+ * here is inline (explicit seven-column grid, cell min-height and
+ * status background) so the calendar cannot collapse that way again.
+ */
+export function AvailabilityMonthGrid({
+  month,
+  selectedDate,
+  today,
+  dir,
+  locale,
+  dayByDate,
+  categoryDayByDate,
+  statusLabel,
+  freeOfTotal,
+  dayLabel,
+  previousMonthLabel,
+  nextMonthLabel,
+  onSelectDate,
+  onMonthChange,
+}: {
+  month: Date;
+  selectedDate: string;
+  today: string;
+  dir: "rtl" | "ltr";
+  locale: Locale;
+  dayByDate: Map<string, AvailabilityGridDay>;
+  categoryDayByDate: Map<string, CategoryCalendarDay>;
+  statusLabel: (status: CalendarDayStatus) => string;
+  freeOfTotal: (day: CategoryCalendarDay) => string;
+  dayLabel: (date: string) => string;
+  previousMonthLabel: string;
+  nextMonthLabel: string;
+  onSelectDate: (date: string) => void;
+  onMonthChange: (month: Date) => void;
+}) {
+  const weekStartsOn = locale.options?.weekStartsOn ?? 0;
+  const firstOfMonth = startOfMonth(month);
+  const leadingDays = (firstOfMonth.getDay() - weekStartsOn + 7) % 7;
+  const gridStart = addDays(firstOfMonth, -leadingDays);
+  const daysInMonth = addMonths(firstOfMonth, 1).getTime() - firstOfMonth.getTime();
+  const cellCount = Math.ceil((leadingDays + Math.round(daysInMonth / 86400000)) / 7) * 7;
+  const cells = Array.from({ length: cellCount }, (_, index) => addDays(gridStart, index));
+  const weekdays = cells.slice(0, 7);
+  const monthKey = format(month, "yyyy-MM");
+  const PreviousIcon = dir === "rtl" ? ChevronRight : ChevronLeft;
+  const NextIcon = dir === "rtl" ? ChevronLeft : ChevronRight;
+  const navButtonStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 36,
+    height: 36,
+    minWidth: 36,
+    borderRadius: 8,
+    border: "1px solid currentColor",
+    backgroundColor: "transparent",
+    color: "#a1a1aa",
+    cursor: "pointer",
+    opacity: 0.85,
+  } as const;
+
+  return (
+    <div
+      data-testid="availability-month-grid"
+      dir={dir}
+      style={{ width: "100%", maxWidth: 640, marginInline: "auto", boxSizing: "border-box" }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          marginBottom: 8,
+        }}
+      >
+        <button
+          type="button"
+          aria-label={previousMonthLabel}
+          title={previousMonthLabel}
+          style={navButtonStyle}
+          onClick={() => onMonthChange(addMonths(month, -1))}
+        >
+          <PreviousIcon aria-hidden size={18} />
+        </button>
+        <div style={{ fontSize: 16, fontWeight: 600, textAlign: "center" }}>
+          {format(month, "MMMM yyyy", { locale })}
+        </div>
+        <button
+          type="button"
+          aria-label={nextMonthLabel}
+          title={nextMonthLabel}
+          style={navButtonStyle}
+          onClick={() => onMonthChange(addMonths(month, 1))}
+        >
+          <NextIcon aria-hidden size={18} />
+        </button>
+      </div>
+      <div
+        data-testid="availability-weekday-row"
+        style={{
+          display: "grid",
+          gridTemplateColumns: GRID_COLUMNS,
+          gap: 4,
+          width: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        {weekdays.map((date) => (
+          <div
+            key={date.toISOString()}
+            style={{
+              minWidth: 0,
+              paddingBottom: 6,
+              textAlign: "center",
+              fontSize: 12,
+              fontWeight: 600,
+              opacity: 0.75,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {format(date, "EEE", { locale })}
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="availability-day-grid"
+        style={{
+          display: "grid",
+          gridTemplateColumns: GRID_COLUMNS,
+          gap: 4,
+          width: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        {cells.map((date) => {
+          const iso = format(date, "yyyy-MM-dd");
+          const inMonth = iso.startsWith(monthKey);
+          const day = inMonth ? dayByDate.get(iso) : undefined;
+          const categoryDay = inMonth ? categoryDayByDate.get(iso) : undefined;
+          const selected = iso === selectedDate;
+          const detail = day
+            ? categoryDay
+              ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
+              : statusLabel(day.status)
+            : "";
+          const label = `${dayLabel(iso)}${detail ? ` · ${detail}` : ""}`;
+          return (
+            <button
+              key={iso}
+              type="button"
+              data-date={iso}
+              data-status={day?.status}
+              aria-label={label}
+              aria-pressed={selected}
+              aria-current={iso === today ? "date" : undefined}
+              title={label}
+              onClick={() => onSelectDate(iso)}
+              style={{
+                ...(day
+                  ? STATUS_STYLE[day.status]
+                  : {
+                      backgroundColor: "transparent",
+                      borderColor: "transparent",
+                      color: "inherit",
+                    }),
+                color: day ? STATUS_STYLE[day.status].color : "#a1a1aa",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 2,
+                width: "100%",
+                minWidth: 0,
+                minHeight: 54,
+                padding: "6px 2px",
+                borderRadius: 8,
+                borderWidth: 1,
+                borderStyle: "solid",
+                boxSizing: "border-box",
+                cursor: "pointer",
+                opacity: inMonth ? 1 : 0.55,
+                fontWeight: selected || iso === today ? 800 : 600,
+                textDecoration:
+                  day?.status === "out_of_service"
+                    ? "line-through"
+                    : iso === today
+                      ? "underline"
+                      : "none",
+                outline: selected ? "3px solid #d97706" : "none",
+                outlineOffset: selected ? -3 : 0,
+                boxShadow: selected ? "inset 0 0 0 2px #ffffff" : "none",
+              }}
+            >
+              <span style={{ fontSize: 14, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
+                {date.getDate()}
+              </span>
+              {categoryDay ? (
+                <span
+                  dir="ltr"
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 1,
+                    fontWeight: 600,
+                    fontVariantNumeric: "tabular-nums",
+                    opacity: 0.85,
+                  }}
+                >
+                  {categoryDay.freeRooms}/{categoryDay.totalRooms}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Monthly availability calendar for Rooms & inventory: one compact
+ * month with the dashboard room type / room selector, availability
+ * counts and closure controls.
  */
 export function AvailabilityCalendar({
   canWrite,
@@ -160,8 +431,6 @@ export function AvailabilityCalendar({
           : status === "closed"
             ? dc("calClosed")
             : dc("outOfService");
-  const hasStatus = (status: CalendarDayStatus) => (date: Date) =>
-    dayByDate.get(format(date, "yyyy-MM-dd"))?.status === status;
   const selectedDay = dayByDate.get(selectedDate);
   const selectedCategoryDay = mode === "category" ? categoryDayByDate.get(selectedDate) : undefined;
   const freeOfTotal = (day: CategoryCalendarDay) =>
@@ -489,100 +758,32 @@ export function AvailabilityCalendar({
       {mode === "category" && (
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{dc("calendarCountHint")}</p>
       )}
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        {(["available", "partial", "booked", "closed", "out_of_service"] as const).map((status) => (
-          <span key={status} className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              data-status-dot={status}
-              style={STATUS_DOT_STYLE[status]}
-              className="size-3 shrink-0 rounded-full border-2"
-            />
-            {statusLabel(status)}
-          </span>
-        ))}
+      <div className="mt-3 text-muted-foreground">
+        <AvailabilityStatusLegend statusLabel={statusLabel} />
       </div>
 
-      <div className="availability-calendar mt-4 overflow-x-auto">
-        <Calendar
-          mode="single"
-          numberOfMonths={1}
+      <div className="availability-calendar mt-4">
+        <AvailabilityMonthGrid
           month={month}
-          selected={parseISO(selectedDate)}
-          onSelect={(date) => date && setSelectedDate(format(date, "yyyy-MM-dd"))}
+          selectedDate={selectedDate}
+          today={todayISO()}
+          dir={lang === "ar" ? "rtl" : "ltr"}
+          locale={locale}
+          dayByDate={dayByDate}
+          categoryDayByDate={mode === "category" ? categoryDayByDate : new Map()}
+          statusLabel={statusLabel}
+          freeOfTotal={freeOfTotal}
+          dayLabel={(date) => formatDate(date, lang)}
+          previousMonthLabel={dc("previousMonth")}
+          nextMonthLabel={dc("nextMonth")}
+          onSelectDate={(date) => {
+            setSelectedDate(date);
+            if (!date.startsWith(monthKey)) setMonth(parseISO(`${date.slice(0, 7)}-01`));
+          }}
           onMonthChange={(nextMonth) => {
             setMonth(nextMonth);
             const nextKey = format(nextMonth, "yyyy-MM");
             if (!selectedDate.startsWith(nextKey)) setSelectedDate(`${nextKey}-01`);
-          }}
-          locale={locale}
-          dir={lang === "ar" ? "rtl" : "ltr"}
-          className="mx-auto w-full max-w-xl bg-transparent p-1 [--cell-size:2.9rem] min-[420px]:[--cell-size:3.4rem] sm:p-2 sm:[--cell-size:3.8rem]"
-          classNames={{
-            caption_label: "text-base font-semibold tracking-tight",
-            weekdays: "grid w-full grid-cols-7 gap-1",
-            weekday: "min-w-0 pb-2 text-center text-xs font-medium text-muted-foreground",
-            week: "mt-1 grid w-full grid-cols-7 gap-1",
-            day: "min-w-0 w-full p-0 text-center",
-            today: "[&_button]:font-bold [&_button]:text-copper",
-            outside: "text-muted-foreground opacity-40",
-            selected:
-              "[&_button]:!bg-primary [&_button]:!text-primary-foreground [&_button]:shadow-sm",
-          }}
-          modifiers={{
-            available: hasStatus("available"),
-            partial: hasStatus("partial"),
-            booked: hasStatus("booked"),
-            closed: hasStatus("closed"),
-            outOfService: hasStatus("out_of_service"),
-          }}
-          components={{
-            DayButton: (props) => {
-              const date = format(props.day.date, "yyyy-MM-dd");
-              const day = dayByDate.get(date);
-              const categoryDay = mode === "category" ? categoryDayByDate.get(date) : undefined;
-              const detail = day
-                ? categoryDay
-                  ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
-                  : statusLabel(day.status)
-                : "";
-              const label = `${formatDate(date, lang)}${detail ? ` · ${detail}` : ""}`;
-              return (
-                <CalendarDayButton
-                  {...props}
-                  className="min-w-0 rounded-lg border"
-                  style={
-                    day && !props.modifiers["selected"]
-                      ? {
-                          ...STATUS_STYLE[day.status],
-                          borderWidth: 1,
-                          borderStyle: "solid",
-                          ...(day.status === "out_of_service"
-                            ? { textDecoration: "line-through" as const }
-                            : {}),
-                        }
-                      : undefined
-                  }
-                  aria-label={label}
-                  title={label}
-                  data-status={day?.status}
-                  data-date={date}
-                >
-                  <span className="text-sm font-semibold leading-none tabular-nums">
-                    {props.day.date.getDate()}
-                  </span>
-                  {categoryDay && (
-                    <span
-                      dir="ltr"
-                      className="text-[11px] font-medium leading-none tabular-nums opacity-75"
-                    >
-                      {formatNumber(lang, categoryDay.freeRooms)}/
-                      {formatNumber(lang, categoryDay.totalRooms)}
-                    </span>
-                  )}
-                </CalendarDayButton>
-              );
-            },
           }}
         />
       </div>
