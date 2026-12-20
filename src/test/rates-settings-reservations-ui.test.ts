@@ -18,7 +18,7 @@ describe("rates settings reservations RTL UI", () => {
 
   it("keeps reservation filters in one clean scrollable row", () => {
     const ui = read("src/components/admin/DashboardUI.tsx");
-    expect(ui).toContain("flex w-fit max-w-full flex-nowrap items-center gap-1 overflow-x-auto");
+    expect(ui).toContain("flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto");
     expect(ui).toContain("[scrollbar-width:none]");
     expect(ui).not.toContain("flex flex-wrap gap-1.5");
     expect(ui).toContain("formatNumber(lang, o.count)");
