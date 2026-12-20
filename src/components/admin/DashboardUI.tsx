@@ -231,15 +231,18 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1"
+      className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card p-1.5"
     >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
+          aria-label={
+            o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
+          }
           onClick={() => onChange(o.value)}
-          className={`flex min-h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors ${
+          className={`flex min-h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
             o.tone === "attention"
               ? value === o.value
                 ? "bg-amber-500 font-semibold text-white shadow-sm dark:bg-amber-400 dark:text-amber-950"
@@ -249,14 +252,15 @@ export function Segmented<T extends string>({
                   ? "bg-emerald-600 font-semibold text-white shadow-sm dark:bg-emerald-500 dark:text-emerald-950"
                   : "bg-emerald-500/15 font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/50 hover:bg-emerald-500/25 dark:text-emerald-300"
                 : value === o.value
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
+                  : "font-medium text-muted-foreground ring-1 ring-inset ring-border/70 hover:bg-secondary hover:text-foreground"
           }`}
         >
-          {o.label}
+          <span>{o.label}</span>
           {o.count !== undefined && (
             <span
-              className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+              aria-hidden="true"
+              className={`inline-flex h-6 min-w-7 items-center justify-center rounded-full px-2 text-[13px] font-extrabold leading-none tabular-nums ring-1 ring-inset ring-black/10 dark:ring-white/15 ${
                 o.tone === "attention"
                   ? value === o.value
                     ? "bg-white/25 dark:bg-amber-950/20"
@@ -266,8 +270,8 @@ export function Segmented<T extends string>({
                       ? "bg-white/25 dark:bg-emerald-950/20"
                       : "bg-emerald-600 text-white dark:text-emerald-950"
                     : value === o.value
-                      ? "bg-primary-foreground/20"
-                      : "bg-secondary"
+                      ? "bg-primary-foreground/25 text-primary-foreground"
+                      : "bg-foreground/10 text-foreground"
               }`}
             >
               <bdi>{formatNumber(lang, o.count)}</bdi>
