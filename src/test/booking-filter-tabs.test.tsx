@@ -6,7 +6,7 @@ import { I18nProvider } from "@/lib/i18n";
 afterEach(cleanup);
 
 describe("booking filter tabs", () => {
-  it("is the quiet modern segmented control with subtly clearer labels and counts", () => {
+  it("keeps a visible high-contrast surface on every tab, not only on hover", () => {
     render(
       <I18nProvider>
         <Segmented
@@ -25,8 +25,9 @@ describe("booking filter tabs", () => {
 
     const group = screen.getByRole("group", { name: "Booking status" });
     expect(group.className).toContain("rounded-full");
-    expect(group.className).toContain("border-border");
-    expect(group.className).toContain("bg-card");
+    expect(group.className).toContain("border-foreground/15");
+    expect(group.className).toContain("bg-muted/70");
+    expect(group.className).toContain("gap-1.5");
     expect(group.className).not.toContain("border-foreground/25");
     expect(group.className).not.toContain("shadow-inner");
     expect(group.className).toContain("overflow-x-auto");
@@ -45,38 +46,40 @@ describe("booking filter tabs", () => {
     expect(active.className).toContain("h-10");
     expect(active.className).not.toContain("ring-1");
     expect(active.className).toContain("rounded-full");
-    expect(active.querySelector("span:last-child")?.className).toContain("bg-background/20");
+    expect(active.className).toContain("border-foreground");
+    expect(active.querySelector("span:last-child")?.className).toContain("bg-background/25");
     expect(active.querySelector("span:last-child")?.textContent).toContain("25");
 
     const attention = screen.getByRole("button", { name: "Awaiting deposit: 4" });
-    expect(attention.className).toContain("text-foreground/80");
+    expect(attention.className).toContain("bg-card");
+    expect(attention.className).toContain("border-foreground/20");
+    expect(attention.className).toContain("text-foreground");
+    expect(attention.className).not.toContain("text-foreground/80");
     expect(attention.className).not.toContain("text-muted-foreground");
-    expect(attention.className).toContain("font-semibold");
-    expect(attention.className).not.toContain(" ring-1 ");
-    expect(attention.className).not.toContain("shadow-sm");
-    expect(attention.querySelector("span:first-child")?.className).toContain("bg-amber-400");
-    expect(attention.querySelector("span:last-child")?.className).toContain("bg-amber-400/25");
-    expect(attention.querySelector("span:last-child")?.className).toContain("text-amber-800");
-    expect(attention.querySelector("span:last-child")?.className).toContain("dark:text-amber-200");
+    expect(attention.className).toContain("font-bold");
+    expect(attention.className).toContain("shadow-sm");
+    expect(attention.querySelector("span:first-child")?.className).toContain("bg-amber-500");
+    expect(attention.querySelector("span:last-child")?.className).toContain("bg-amber-400/40");
+    expect(attention.querySelector("span:last-child")?.className).toContain("text-amber-900");
+    expect(attention.querySelector("span:last-child")?.className).toContain("dark:text-amber-100");
     expect(attention.querySelector("span:last-child")?.className).toContain("text-[11.5px]");
     expect(attention.querySelector("span:last-child")?.className).toContain("font-extrabold");
 
     const success = screen.getByRole("button", { name: "Deposit paid: 1" });
-    expect(success.querySelector("span:first-child")?.className).toContain("bg-emerald-400");
-    expect(success.querySelector("span:last-child")?.className).toContain("bg-emerald-400/25");
-    expect(success.querySelector("span:last-child")?.className).toContain("text-emerald-800");
-    expect(success.querySelector("span:last-child")?.className).toContain("dark:text-emerald-200");
+    expect(success.querySelector("span:first-child")?.className).toContain("bg-emerald-500");
+    expect(success.querySelector("span:last-child")?.className).toContain("bg-emerald-400/40");
+    expect(success.querySelector("span:last-child")?.className).toContain("text-emerald-900");
+    expect(success.querySelector("span:last-child")?.className).toContain("dark:text-emerald-100");
 
     const inactive = screen.getByRole("button", { name: "Confirmed: 11" });
-    expect(inactive.className).toContain("text-foreground/80");
-    expect(inactive.className).toContain("hover:bg-foreground/10");
-    expect(inactive.className).toContain("hover:ring-1");
-    expect(inactive.className).toContain("hover:ring-inset");
-    expect(inactive.className).toContain("hover:ring-foreground/10");
-    expect(inactive.className).toContain("focus-visible:bg-foreground/10");
-    expect(inactive.className).toContain("focus-visible:text-foreground");
-    expect(inactive.className).toContain("hover:text-foreground");
-    expect(inactive.querySelector("span:last-child")?.className).toContain("bg-foreground/10");
+    expect(inactive.className).toContain("bg-card");
+    expect(inactive.className).toContain("border-foreground/20");
+    expect(inactive.className).toContain("shadow-sm");
+    expect(inactive.className).toContain("text-foreground");
+    expect(inactive.className).toContain("hover:bg-secondary");
+    expect(inactive.className).toContain("hover:border-foreground/35");
+    expect(inactive.className).toContain("focus-visible:bg-secondary");
+    expect(inactive.querySelector("span:last-child")?.className).toContain("bg-foreground/15");
     expect(inactive.querySelector("span:last-child")?.className).toContain("text-foreground");
   });
 });
