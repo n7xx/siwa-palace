@@ -21,6 +21,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/server.ts",
+    "content-reset": "tsx src/content-reset.ts",
     "migrate": "tsx src/migrate.ts",
     "start": "tsx src/server.ts",
     "test": "tsx --test --test-concurrency=1 test/*.test.ts",

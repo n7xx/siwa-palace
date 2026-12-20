@@ -25,11 +25,12 @@ import {
   ADMIN_NOTIFICATION_COUNTS_EVENT,
   ADMIN_NOTIFICATION_ITEMS_KEY,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  createNotificationToastGate,
   groupNotifications,
-  isDuplicateNotification,
   markNotificationsReadForRoute,
   mergeNotifications,
   notificationRoute,
+  notificationToastId,
   notificationTone,
   parseNotificationPreferences,
   shouldNotify,
@@ -101,6 +102,9 @@ export function AdminNotifications() {
   const [panelPosition, setPanelPosition] = useState<NotificationPanelPosition | null>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const lastSoundAt = useRef(0);
+  // One toast per action: the gate records synchronously, unlike items
+  // state, so an SSE burst from one multi-table write collapses to one.
+  const toastGateRef = useRef(createNotificationToastGate());
   const unread = unreadNotificationCount(items);
 
   useEffect(() => {
@@ -302,25 +306,29 @@ export function AdminNotifications() {
                 );
                 seen.add(id);
                 if (!notification) continue;
-                const duplicate = isDuplicateNotification(itemsRef.current, notification);
                 setItems((current) => mergeNotifications(current, [notification]));
                 const isTabDelivery = notification.resource === "tab_payment_link_delivery";
-                if (duplicate && !isTabDelivery) continue;
+                if (!toastGateRef.current.tryAcquire(notification)) continue;
                 const title = titleFor(notification);
                 if (isTabDelivery && notification.action === "failed") {
                   toast.error(title, {
+                    id: notificationToastId(notification),
                     description: copy("tabPaymentLink"),
                     duration: 10_000,
                     closeButton: true,
                   });
                 } else if (isTabDelivery) {
                   toast.success(title, {
+                    id: notificationToastId(notification),
                     description: copy("tabPaymentLink"),
                     duration: 10_000,
                     closeButton: true,
                   });
                 } else {
-                  toast(title, { description: copy(notification.category) });
+                  toast(title, {
+                    id: notificationToastId(notification),
+                    description: copy(notification.category),
+                  });
                 }
                 void playSound(notification.category);
                 if (

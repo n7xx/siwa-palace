@@ -174,6 +174,67 @@ export function isDuplicateNotification(
   );
 }
 
+/**
+ * Synchronous toast gate: exactly one toast per user action.
+ *
+ * One dashboard action writes several tables (reservation + payment +
+ * email outbox + audit ...), and every table trigger appends its own
+ * domain event, so a single action arrives as a burst of SSE frames with
+ * different resources/subjects. Checking duplicates against React state
+ * cannot collapse that burst: the whole chunk is processed before any
+ * re-render, so every frame still sees the pre-burst items. This gate
+ * records synchronously instead:
+ * - frames landing within `burstMs` of the last shown toast are the same
+ *   action fanning out, whatever their resource;
+ * - the same subject re-notified within `subjectMs` (e.g. a payment row
+ *   and its reservation row arriving seconds apart) stays one toast;
+ * - the same resource/action/subject within `duplicateMs` is a repeat.
+ * Suppressed events are still stored in the bell list by the caller;
+ * only the toast (and its sound/browser popup) is collapsed to one.
+ */
+export interface NotificationToastGate {
+  /** True exactly once per action burst; records the toast when true. */
+  tryAcquire(notification: AdminNotification, now?: number): boolean;
+}
+
+export function createNotificationToastGate(
+  options: { burstMs?: number; subjectMs?: number; duplicateMs?: number } = {},
+): NotificationToastGate {
+  const burstMs = options.burstMs ?? 1_500;
+  const subjectMs = options.subjectMs ?? 10_000;
+  const duplicateMs = options.duplicateMs ?? 2 * 60_000;
+  let lastToastAt = Number.NEGATIVE_INFINITY;
+  const subjectToastAt = new Map<string, number>();
+  const keyToastAt = new Map<string, number>();
+  return {
+    tryAcquire(notification, now = Date.now()) {
+      if (now - lastToastAt < burstMs) return false;
+      const key = notificationGroupKey(notification);
+      const keyAt = keyToastAt.get(key);
+      if (keyAt !== undefined && now - keyAt < duplicateMs) return false;
+      if (notification.subjectId) {
+        const subjectAt = subjectToastAt.get(notification.subjectId);
+        if (subjectAt !== undefined && now - subjectAt < subjectMs) return false;
+      }
+      lastToastAt = now;
+      keyToastAt.set(key, now);
+      if (notification.subjectId) subjectToastAt.set(notification.subjectId, now);
+      // Bound the maps: entries older than the longest window are dead.
+      for (const [entry, at] of keyToastAt) if (now - at >= duplicateMs) keyToastAt.delete(entry);
+      for (const [entry, at] of subjectToastAt)
+        if (now - at >= subjectMs) subjectToastAt.delete(entry);
+      return true;
+    },
+  };
+}
+
+/** Stable Sonner id so any residual repeat replaces instead of stacking. */
+export function notificationToastId(
+  notification: Pick<AdminNotification, "resource" | "action" | "subjectId">,
+): string {
+  return `siwa-notification-${notification.subjectId ?? notificationGroupKey(notification)}`;
+}
+
 export function mergeNotifications(
   current: AdminNotification[],
   incoming: AdminNotification[],
