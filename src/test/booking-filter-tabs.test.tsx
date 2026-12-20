@@ -54,6 +54,19 @@ describe("booking filter tabs", () => {
     expect(active.className).toContain("border-foreground");
     expect(active.querySelector("span:last-child")?.className).toContain("bg-background/25");
     expect(active.querySelector("span:last-child")?.textContent).toContain("25");
+    expect(active.dataset["active"]).toBe("true");
+    expect(active.style.backgroundColor).toBe("rgb(248, 250, 252)");
+    expect(active.style.color).toBe("rgb(17, 24, 39)");
+    expect(active.style.borderColor).toBe("#ffffff");
+    expect(active.style.boxShadow).toContain("#f59e0b");
+    expect(active.style.transform).toContain("scale(1.04)");
+    expect(active.querySelector('[data-active-check="true"]')?.textContent).toBe("✓");
+    expect((active.querySelector("span:last-child") as HTMLElement).style.backgroundColor).toBe(
+      "rgb(17, 24, 39)",
+    );
+    expect((active.querySelector("span:last-child") as HTMLElement).style.color).toBe(
+      "rgb(255, 255, 255)",
+    );
 
     const attention = screen.getByRole("button", { name: "Awaiting deposit: 4" });
     expect(attention.className).toContain("bg-card");
@@ -102,5 +115,8 @@ describe("booking filter tabs", () => {
     expect(inactive.querySelector("span:last-child")?.className).toContain(
       "group-hover:text-primary-foreground",
     );
+    expect(inactive.dataset["active"]).toBeUndefined();
+    expect(inactive.style.backgroundColor).toBe("");
+    expect(inactive.querySelector('[data-active-check="true"]')).toBeNull();
   });
 });
