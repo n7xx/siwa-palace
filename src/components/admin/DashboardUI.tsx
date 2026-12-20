@@ -244,6 +244,19 @@ export function Segmented<T extends string>({
             key={o.value}
             type="button"
             aria-pressed={active}
+            data-active={active ? "true" : undefined}
+            style={
+              active
+                ? {
+                    backgroundColor: "#f8fafc",
+                    borderColor: "#ffffff",
+                    color: "#111827",
+                    boxShadow: "0 0 0 3px #111827, 0 0 0 7px #f59e0b, 0 14px 28px rgba(0,0,0,.45)",
+                    transform: "translateY(-2px) scale(1.04)",
+                    zIndex: 10,
+                  }
+                : undefined
+            }
             aria-label={
               o.count === undefined ? o.label : `${o.label}: ${formatNumber(lang, o.count)}`
             }
@@ -254,6 +267,27 @@ export function Segmented<T extends string>({
                 : "border-foreground/20 bg-card font-bold text-foreground shadow-sm hover:z-10 hover:-translate-y-0.5 hover:scale-[1.04] hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-lg hover:ring-4 hover:ring-primary/30 focus-visible:z-10 focus-visible:-translate-y-0.5 focus-visible:scale-[1.04] focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:ring-4 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             }`}
           >
+            {active && (
+              <span
+                aria-hidden="true"
+                data-active-check="true"
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 20,
+                  height: 20,
+                  borderRadius: 999,
+                  backgroundColor: "#111827",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  fontWeight: 900,
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                ✓
+              </span>
+            )}
             {o.tone && (
               <span
                 aria-hidden="true"
@@ -268,6 +302,7 @@ export function Segmented<T extends string>({
             {o.count !== undefined && (
               <span
                 aria-hidden="true"
+                style={active ? { backgroundColor: "#111827", color: "#ffffff" } : undefined}
                 className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-extrabold leading-none tabular-nums transition-colors ${
                   active
                     ? "bg-background/25 text-background"
