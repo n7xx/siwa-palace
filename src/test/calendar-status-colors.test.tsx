@@ -31,7 +31,7 @@ function decemberDays() {
       totalRooms: 5,
       freeRooms: status === "available" ? 5 : status === "partial" ? 2 : 0,
       bookedRooms: status === "booked" ? 5 : 0,
-      closedRooms: status === "closed" ? 5 : 0,
+      closedRooms: status === "closed" ? 5 : status === "partial" ? 1 : 0,
       outOfServiceRooms: status === "out_of_service" ? 5 : 0,
     };
   });
@@ -107,6 +107,13 @@ describe("availability calendar rebuilt grid", () => {
     expect(past?.style.cursor).toBe("not-allowed");
     expect(past?.textContent).not.toContain("5/5");
     expect(container.querySelector('button[data-date="2026-12-21"]')?.textContent).toContain("5/5");
+    const partiallyClosed = container.querySelector<HTMLButtonElement>(
+      'button[data-date="2026-12-22"]',
+    );
+    expect(partiallyClosed?.dataset["status"]).toBe("partial");
+    expect(partiallyClosed?.dataset["closedRooms"]).toBe("1");
+    expect(partiallyClosed?.textContent).toContain("مقفول 1");
+    expect(partiallyClosed?.getAttribute("aria-label")).toContain("مقفول 1");
 
     const expectedDots: Record<CalendarDayStatus, string> = {
       available: "rgb(34, 197, 94)",
