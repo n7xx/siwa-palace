@@ -740,6 +740,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Kein lokales Passwort nötig. Bestätigen Sie dasselbe Google-Konto und schließen Sie die Aktion hier ab.",
   googleConfirmed: "Google bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  passkeyConfirm: "Mit Passkey bestätigen",
+  passkeyConfirmed: "Passkey bestätigt. Schließen Sie die Aktion innerhalb von 2 Minuten ab.",
+  passkeyConfirmHint:
+    "Nutzen Sie einen in der Kontosicherheit registrierten Passkey oder bestätigen Sie mit Google.",
   googleReauthExpired:
     "Die Identitätsbestätigung ist abgelaufen, der Benutzer wurde daher nicht erstellt. Bestätigen Sie erneut mit Google und fahren Sie fort. Ihre Eingaben bleiben erhalten; das temporäre Passwort geben Sie nach der Bestätigung erneut ein.",
   usernameErrorSpaces: "Leerzeichen sind im Benutzernamen nicht erlaubt.",
@@ -772,9 +776,55 @@ export const dashboardData = {
   profileSaved: "Profil gespeichert.",
   cancel: "Abbrechen",
   deleteUserWarning:
-    "Dieses Konto endgültig löschen? Sitzungen, Rollen und Profil werden entfernt. Reservierungen bleiben ohne Kontoverknüpfung erhalten. Das kann nicht rückgängig gemacht werden.",
+    "Dieses Konto in den Papierkorb verschieben? Die Person wird überall abgemeldet und kann sich nicht mehr anmelden. Das Konto bleibt 30 Tage im Papierkorb und kann wiederhergestellt werden; danach wird es endgültig gelöscht. Reservierungen bleiben erhalten.",
   deleteUserTypeEmail: "Geben Sie zur Bestätigung den Benutzernamen oder die E-Mail-Adresse ein",
   userDeleted: "Benutzer gelöscht.",
+  sudoTitle: "Benutzerverwaltung (Sudo-Modus)",
+  sudoScopeHint:
+    "Öffnen Sie die Benutzerverwaltung, um Konten zu erstellen, zu bearbeiten, zu deaktivieren, wiederherzustellen und zu löschen. Sie bleibt nur kurz geöffnet und schließt sich dann von selbst. Sie gilt nur für die Benutzerverwaltung, für nichts anderes im Dashboard.",
+  sudoOpen: "Benutzerverwaltung öffnen",
+  sudoActive: "Die Benutzerverwaltung ist geöffnet",
+  sudoClosedState: "Die Benutzerverwaltung ist geschlossen",
+  sudoExpiresIn: "Schließt in",
+  sudoCloseNow: "Jetzt schließen",
+  sudoOpened: "Die Benutzerverwaltung ist geöffnet.",
+  sudoClosedDone: "Benutzerverwaltung geschlossen.",
+  sudoExpired:
+    "Die Benutzerverwaltung wurde geschlossen, weil ihre Zeit abgelaufen ist. Öffnen Sie sie erneut, um fortzufahren.",
+  sudoStatusLoadError: "Der Status der Benutzerverwaltung konnte nicht geladen werden.",
+  sudoRetry: "Erneut versuchen",
+  saveErrorSudoRequired:
+    "Die Benutzerverwaltung ist geschlossen. Öffnen Sie sie oben und versuchen Sie es erneut.",
+  sudoPasskeyHint:
+    "Sie können die Benutzerverwaltung mit Ihrem Passkey öffnen oder Google oder Ihr Passwort verwenden, falls angezeigt.",
+  sudoNoMethod:
+    "Für dieses Konto ist keine Bestätigungsmethode verfügbar, daher kann die Benutzerverwaltung hier nicht geöffnet werden.",
+  sudoDeleteSeparate:
+    "Das Löschen eines anderen Admins braucht immer eine eigene frische Bestätigung, auch bei geöffneter Benutzerverwaltung. Andere Konten brauchen den eingetippten Benutzernamen oder die E-Mail und eine frische Bestätigung nur bei geschlossener Benutzerverwaltung.",
+  moveUserToTrash: "In den Papierkorb",
+  userMovedToTrash: "Benutzer für 30 Tage in den Papierkorb verschoben.",
+  trashTitle: "Papierkorb",
+  trashHint:
+    "Gelöschte Konten bleiben hier 30 Tage. Stellen Sie eines wieder her, um es zurückzubringen, oder löschen Sie es endgültig, bevor seine Zeit abläuft.",
+  trashEmpty: "Der Papierkorb ist leer. Gelöschte Konten erscheinen hier für 30 Tage.",
+  trashLoadError: "Der Papierkorb konnte nicht geladen werden.",
+  trashLockedHint:
+    "Die Benutzerverwaltung ist geschlossen, daher fragt das Wiederherstellen oder endgültige Löschen eines Kontos nach einer frischen Bestätigung. Das Wiederherstellen eines Admins tut dies immer.",
+  trashDeletedAt: "In den Papierkorb verschoben",
+  trashPurgeAfter: "Endgültig gelöscht nach",
+  trashDeletedBy: "Gelöscht von",
+  trashRestore: "Wiederherstellen",
+  trashRestored: "Konto wiederhergestellt.",
+  trashPermanentDelete: "Endgültig löschen",
+  trashPermanentWarning:
+    "Dieses Konto jetzt endgültig löschen? Das Konto wird für immer gelöscht und kann nicht rückgängig gemacht oder wiederhergestellt werden. Reservierungen bleiben ohne Kontoverknüpfung erhalten. Geben Sie den Benutzernamen oder die E-Mail ein und bestätigen Sie Ihre Identität erneut, um fortzufahren.",
+  trashPermanentDone: "Konto endgültig gelöscht.",
+  trashPurgeDue: "Endgültige Löschung fällig",
+  trashDaysLeftOne: "Noch 1 Tag",
+  trashDaysLeftTwo: "Noch 2 Tage",
+  trashDaysLeftFew: "Noch {days} Tage",
+  trashDaysLeftMany: "Noch {days} Tage",
+  trashDaysLeftOther: "Noch {days} Tage",
   pendingInvites: "Offene Einladungen",
   resendInvite: "Einladung erneut senden",
   resendAllInvites: "Alle offenen Einladungen erneut senden",

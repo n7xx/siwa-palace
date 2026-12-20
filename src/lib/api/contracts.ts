@@ -297,6 +297,10 @@ export type ReauthPurpose = "sensitive" | "admin" | "link";
 /** Admin operation a reauth grant is bound to (backend 0034). */
 export type ReauthAction =
   | "delete_user"
+  | "delete_admin_user"
+  | "permanent_delete_user"
+  | "restore_user"
+  | "open_sudo"
   | "revoke_role"
   | "create_user"
   | "reset_password"
@@ -306,7 +310,7 @@ export type ReauthAction =
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; omitted only for create_user. */
+  /** Target user id; omitted only for create_user and open_sudo. */
   subjectId?: string;
 }
 
@@ -318,6 +322,10 @@ export interface BoundReauthGrant {
 
 const REAUTH_ACTIONS: readonly string[] = [
   "delete_user",
+  "delete_admin_user",
+  "permanent_delete_user",
+  "restore_user",
+  "open_sudo",
   "revoke_role",
   "create_user",
   "reset_password",
@@ -358,7 +366,10 @@ export async function apiReauth(
       purpose,
       ...(providerId ? { providerId } : {}),
       ...(binding
-        ? { action: binding.action, ...(binding.subjectId ? { subjectId: binding.subjectId } : {}) }
+        ? {
+            action: binding.action,
+            ...(binding.subjectId ? { subjectId: binding.subjectId } : {}),
+          }
         : {}),
     },
   });
@@ -392,6 +403,108 @@ export async function apiCompleteGoogleReauth(challenge: string): Promise<BoundR
     json: { challenge },
   });
   return parseBoundGrant(value);
+}
+
+// ---------- Admin passkey step-up (backend 0043) ----------
+
+/** Own passkey as listed by the backend; never carries key material. */
+export interface ApiPasskey {
+  id: string;
+  name: string | null;
+  deviceType: string;
+  backedUp: boolean;
+  transports: string[];
+  createdAt: string | null;
+}
+
+function parsePasskey(value: unknown): ApiPasskey {
+  if (!isRecord(value) || typeof value["id"] !== "string" || !value["id"]) {
+    throw invalidResponse();
+  }
+  return {
+    id: value["id"],
+    name: typeof value["name"] === "string" ? value["name"] : null,
+    deviceType: typeof value["deviceType"] === "string" ? value["deviceType"] : "",
+    backedUp: value["backedUp"] === true,
+    transports: Array.isArray(value["transports"])
+      ? value["transports"].filter((t): t is string => typeof t === "string")
+      : [],
+    createdAt: typeof value["createdAt"] === "string" ? value["createdAt"] : null,
+  };
+}
+
+export async function apiListPasskeys(): Promise<ApiPasskey[]> {
+  const value = await apiJson<unknown>("/me/passkeys", { method: "GET" });
+  if (!isRecord(value) || !Array.isArray(value["passkeys"])) throw invalidResponse();
+  return value["passkeys"].map(parsePasskey);
+}
+
+/**
+ * Register a passkey for the signed-in admin. The backend requires a
+ * fresh session for enrollment; the browser ceremony runs through
+ * @simplewebauthn/browser, loaded on demand so public pages never
+ * carry it. Throws ApiError session_not_fresh when the session is too
+ * old, and a DOMException when the user cancels the ceremony.
+ */
+export async function apiRegisterPasskey(name?: string): Promise<ApiPasskey> {
+  const started = await apiJson<unknown>("/me/passkeys/register/options", { json: {} });
+  if (!isRecord(started) || !isRecord(started["options"])) throw invalidResponse();
+  const { startRegistration } = await import("@simplewebauthn/browser");
+  const response = await startRegistration({
+    optionsJSON: started["options"] as never,
+  });
+  const value = await apiJson<unknown>("/me/passkeys/register/verify", {
+    json: { response, ...(name?.trim() ? { name: name.trim() } : {}) },
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  return parsePasskey(value["passkey"]);
+}
+
+export async function apiDeletePasskey(id: string): Promise<void> {
+  await apiJson<unknown>(`/me/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * What a passkey step-up proves: one bound admin operation under the
+ * single purpose "admin", identical to a password/Google confirmation
+ * (opening Sudo Mode is action "open_sudo", deleting another admin is
+ * "delete_admin_user" bound to that admin). The grant it returns is
+ * the same single-use bound reauth grant, spent unchanged.
+ */
+export interface PasskeyStepUpRequest {
+  binding: ReauthBinding;
+}
+
+export async function apiPasskeyStepUp(request: PasskeyStepUpRequest): Promise<BoundReauthGrant> {
+  const started = await apiJson<unknown>("/reauth/passkey/start", {
+    json: {
+      purpose: "admin",
+      action: request.binding.action,
+      ...(request.binding.subjectId ? { subjectId: request.binding.subjectId } : {}),
+    },
+  });
+  if (
+    !isRecord(started) ||
+    typeof started["challengeId"] !== "string" ||
+    !started["challengeId"] ||
+    !isRecord(started["options"])
+  ) {
+    throw invalidResponse();
+  }
+  const { startAuthentication } = await import("@simplewebauthn/browser");
+  const response = await startAuthentication({
+    optionsJSON: started["options"] as never,
+  });
+  const value = await apiJson<unknown>("/reauth/passkey/complete", {
+    json: { challengeId: started["challengeId"], response },
+  });
+  const grant = parseBoundGrant(value);
+  const expectedAction = request.binding.action;
+  const expectedSubject = request.binding.subjectId ?? null;
+  if (grant.action !== expectedAction || grant.subjectId !== expectedSubject) {
+    throw invalidResponse();
+  }
+  return grant;
 }
 
 export async function apiRevokeAllSessions(grant: string): Promise<void> {
@@ -1556,15 +1669,38 @@ export async function apiResetTeamPassword(
   });
 }
 
-/** Permanently delete a user account (admin + reauth grant). */
+/**
+ * Move a user account to Trash (admin + reauth grant). The account is
+ * kept restorable for 30 days, then purged; permanent erasure from
+ * Trash is apiPermanentDeleteUser in user-management.ts.
+ */
+export interface ApiMoveUserToTrashResult {
+  ok: true;
+  /** Id of the trashed account, when the backend echoes it. */
+  trashed: string | null;
+  /** When the account will be purged, when the backend reports it. */
+  purgeAfter: string | null;
+}
+
 export async function apiDeleteUser(
   userId: string,
   grant: string,
-): Promise<{ ok: true; deleted: string }> {
-  return apiJson(`/admin/users/${encodeURIComponent(userId)}`, {
+): Promise<ApiMoveUserToTrashResult> {
+  const value = await apiJson<unknown>(`/admin/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",
     headers: { "x-reauth-grant": grant },
   });
+  if (!isRecord(value) || value["ok"] !== true) throw invalidResponse();
+  return {
+    ok: true,
+    trashed:
+      typeof value["trashed"] === "string"
+        ? value["trashed"]
+        : typeof value["deleted"] === "string"
+          ? value["deleted"]
+          : null,
+    purgeAfter: typeof value["purgeAfter"] === "string" ? value["purgeAfter"] : null,
+  };
 }
 
 export interface ApiAccountStatusChange {

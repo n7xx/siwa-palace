@@ -2,17 +2,16 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { z } from "zod";
-import { PRIVILEGED_REAUTH_TTL_SECONDS } from "../auth.js";
 import {
   audit,
   clientIp,
   consumeRateLimit,
-  consumeReauthGrant,
   deny,
   hashToken,
   requireAdmin,
   requireAuth,
 } from "../identity.js";
+import { authorizeUserManagement, closeSudoSessions, confirmSudoUse } from "../sudo.js";
 import type { RouteContext } from "./context.js";
 import { fieldDetail, validationFieldDetails } from "../validation.js";
 
@@ -146,8 +145,9 @@ const resetPasswordSchema = z
 
 export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteContext): void {
   /**
-   * Create a viewer/staff/admin account directly. Admin-only, reauth-gated
-   * (creating an admin is a persistence primitive, like deleting one),
+   * Create a viewer/staff/admin account directly. Admin-only; creating
+   * viewer/staff may ride Sudo Mode, creating an admin (a persistence
+   * primitive, like deleting one) always needs a fresh bound grant,
    * rate-limited, and atomic: user, Better Auth credential account
    * (scrypt hash via hashPassword), team credential, profile, role and
    * audit commit together or not at all. An existing email is never
@@ -196,20 +196,17 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       600,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
-    const grant = String(req.headers["x-reauth-grant"] ?? "");
-    if (
-      !(await consumeReauthGrant(
-        ctx.pool,
-        identity.userId,
-        grant,
-        "admin",
-        PRIVILEGED_REAUTH_TTL_SECONDS,
-        undefined,
-        { action: "create_user" },
-      ))
-    ) {
-      return deny(reply, 403, "admin_reauth_required");
-    }
+    const authorization = await authorizeUserManagement(
+      ctx.pool,
+      identity,
+      String(req.headers["x-reauth-grant"] ?? ""),
+      {
+        sudoEligible: data.role !== "admin",
+        reauthAction: "create_user",
+        subjectId: null,
+      },
+    );
+    if (!authorization) return deny(reply, 403, "admin_reauth_required");
 
     const credentialKind = username ? "username" : "email";
     const storedEmail = username ? teamSyntheticEmail(username) : (data.email as string);
@@ -228,6 +225,7 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
            JOIN user_roles r ON r.user_id = u.id AND r.role = 'admin'
            LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1
+            AND u.disabled_at IS NULL AND u.deleted_at IS NULL
             AND (u.email_verified OR tc.user_id IS NOT NULL)
             AND COALESCE(tc.must_change_password, false) = false
           FOR SHARE OF u, r`,
@@ -237,18 +235,38 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         await client.query("ROLLBACK");
         return deny(reply, 403, "admin_required");
       }
-      const existing = await client.query<{ id: string }>(
-        `SELECT id FROM "user" WHERE lower(trim(email)) = lower(trim($1)) LIMIT 1`,
+      if (
+        !(await confirmSudoUse(client, identity, authorization, {
+          operation: "create_user",
+          subjectId: userId,
+        }))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      const existing = await client.query<{ id: string; deleted_at: Date | null }>(
+        `SELECT id, deleted_at FROM "user" WHERE lower(trim(email)) = lower(trim($1)) LIMIT 1`,
         [storedEmail],
       );
       if (existing.rowCount) {
+        const inTrash = Boolean(existing.rows[0]!.deleted_at);
         await client.query("ROLLBACK");
         await audit(ctx.pool, identity.userId, "team_user.create_rejected", null, {
-          reason: username ? "username_taken" : "user_exists",
+          reason: inTrash ? "identifier_in_trash" : username ? "username_taken" : "user_exists",
           credentialKind,
           role: data.role,
           ...(username ? { username } : { email: storedEmail }),
         });
+        // Email/username reuse stays blocked for the whole 30-day
+        // trash window; the identifier frees only after purge.
+        if (inTrash) {
+          return deny(
+            reply,
+            409,
+            "identifier_in_trash",
+            fieldDetail(username ? "username" : "email", "identifier_in_trash"),
+          );
+        }
         return username
           ? deny(reply, 409, "username_taken", fieldDetail("username", "duplicate"))
           : deny(reply, 409, "user_exists", fieldDetail("email", "duplicate"));
@@ -305,6 +323,7 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         mustChangePassword: data.mustChangePassword,
         emailVerified: false,
         environment: ctx.config.appEnv,
+        authorization: authorization.via,
       });
       await client.query("COMMIT");
     } catch (error) {
@@ -554,6 +573,12 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
           WHERE user_id = $1`,
         [identity.userId],
       );
+      // A password change closes Sudo Mode everywhere, including the
+      // retained current session.
+      await closeSudoSessions(client, {
+        userId: identity.userId,
+        reason: "password_change",
+      });
       const revoked = await client.query(`DELETE FROM session WHERE user_id = $1 AND id <> $2`, [
         identity.userId,
         identity.sessionId,
@@ -589,13 +614,20 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       email: string;
       username: string | null;
       credential_kind: string;
+      deleted_at: Date | null;
+      roles: string[];
     }>(
-      `SELECT u.email, tc.username, tc.credential_kind
-         FROM "user" u JOIN team_credentials tc ON tc.user_id = u.id
-        WHERE u.id = $1`,
+      `SELECT u.email, u.deleted_at, tc.username, tc.credential_kind,
+              COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+         FROM "user" u
+         JOIN team_credentials tc ON tc.user_id = u.id
+         LEFT JOIN user_roles r ON r.user_id = u.id
+        WHERE u.id = $1 GROUP BY u.id, tc.user_id`,
       [id],
     );
     if (!target.rowCount) return deny(reply, 404, "team_user_not_found");
+    if (target.rows[0]!.deleted_at) return deny(reply, 409, "user_in_trash");
     const issue = teamPasswordIssue(parsed.data.password, [
       target.rows[0]?.username,
       target.rows[0]?.credential_kind === "username" ? null : target.rows[0]?.email,
@@ -608,20 +640,17 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       600,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
-    const grant = String(req.headers["x-reauth-grant"] ?? "");
-    if (
-      !(await consumeReauthGrant(
-        ctx.pool,
-        identity.userId,
-        grant,
-        "admin",
-        PRIVILEGED_REAUTH_TTL_SECONDS,
-        undefined,
-        { action: "reset_password", subjectId: id },
-      ))
-    ) {
-      return deny(reply, 403, "admin_reauth_required");
-    }
+    const authorization = await authorizeUserManagement(
+      ctx.pool,
+      identity,
+      String(req.headers["x-reauth-grant"] ?? ""),
+      {
+        sudoEligible: !target.rows[0]!.roles.includes("admin"),
+        reauthAction: "reset_password",
+        subjectId: id,
+      },
+    );
+    if (!authorization) return deny(reply, 403, "admin_reauth_required");
     const passwordHash = await hashPassword(parsed.data.password);
     const client = await ctx.pool.connect();
     try {
@@ -631,6 +660,7 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
            JOIN user_roles r ON r.user_id = u.id AND r.role = 'admin'
            LEFT JOIN team_credentials tc ON tc.user_id = u.id
           WHERE u.id = $1
+            AND u.disabled_at IS NULL AND u.deleted_at IS NULL
             AND (u.email_verified OR tc.user_id IS NOT NULL)
             AND COALESCE(tc.must_change_password, false) = false
           FOR SHARE OF u, r`,
@@ -640,13 +670,37 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         await client.query("ROLLBACK");
         return deny(reply, 403, "admin_required");
       }
-      const lockedTarget = await client.query(
-        `SELECT 1 FROM team_credentials WHERE user_id = $1 FOR UPDATE`,
+      await client.query(`SELECT id FROM "user" WHERE id = $1 FOR UPDATE`, [id]);
+      const lockedTarget = await client.query<{ deleted_at: Date | null; roles: string[] }>(
+        `SELECT u.deleted_at,
+                COALESCE(array_agg(DISTINCT r.role ORDER BY r.role)
+                  FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+           FROM "user" u
+           JOIN team_credentials tc ON tc.user_id = u.id
+           LEFT JOIN user_roles r ON r.user_id = u.id
+          WHERE u.id = $1 GROUP BY u.id, tc.user_id`,
         [id],
       );
       if (!lockedTarget.rowCount) {
         await client.query("ROLLBACK");
         return deny(reply, 404, "team_user_not_found");
+      }
+      if (lockedTarget.rows[0]!.deleted_at) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "user_in_trash");
+      }
+      if (authorization.via === "sudo" && lockedTarget.rows[0]!.roles.includes("admin")) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
+      }
+      if (
+        !(await confirmSudoUse(client, identity, authorization, {
+          operation: "reset_password",
+          subjectId: id,
+        }))
+      ) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "admin_reauth_required");
       }
       const updated = await client.query(
         `UPDATE account SET password = $2, updated_at = now()
@@ -662,12 +716,18 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
           WHERE user_id = $1`,
         [id, parsed.data.mustChangePassword],
       );
+      await closeSudoSessions(client, {
+        userId: id,
+        reason: "password_reset",
+        actorId: identity.userId,
+      });
       const revoked = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
       await audit(client, identity.userId, "team_user.password_reset", id, {
         credentialKind: target.rows[0]?.credential_kind,
         ...(target.rows[0]?.username ? { username: target.rows[0].username } : {}),
         mustChangePassword: parsed.data.mustChangePassword,
         revokedSessions: revoked.rowCount ?? 0,
+        authorization: authorization.via,
       });
       await client.query("COMMIT");
       return { ok: true, revokedSessions: revoked.rowCount ?? 0 };

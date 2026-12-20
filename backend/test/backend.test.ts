@@ -146,10 +146,12 @@ before(async () => {
     "0039_room_details_three_categories.sql",
     "0040_room_photo_alts.sql",
     "0041_room_category_soft_delete.sql",
+    "0042_sudo_mode_user_trash.sql",
+    "0043_passkey_stepup.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 41);
+  assert.equal(second.alreadyApplied.length, 43);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -301,8 +303,16 @@ async function signin(email: string) {
 
 test("migration 0025 backfills legacy gallery category strings safely", async () => {
   const dbName = `siwa_gallery_migration_${process.pid}`;
-  const migrationUrl = new URL(testDatabaseUrl);
-  migrationUrl.pathname = `/${dbName}`;
+  // CI passes a TCP URL; the local socket URL (empty host) is not
+  // URL-parseable, so swap the database name textually there.
+  let migrationConnectionString: string;
+  try {
+    const migrationUrl = new URL(testDatabaseUrl);
+    migrationUrl.pathname = `/${dbName}`;
+    migrationConnectionString = migrationUrl.toString();
+  } catch {
+    migrationConnectionString = testDatabaseUrl.replace(/\/[^/?]+(\?|$)/, `/${dbName}$1`);
+  }
   const dir = mkdtempSync(join(process.env.TEST_TMP_ROOT ?? "/tmp", "siwa-migrations-"));
   const sourceDir = join(process.cwd(), "migrations");
   const files = readdirSync(sourceDir)
@@ -310,7 +320,7 @@ test("migration 0025 backfills legacy gallery category strings safely", async ()
     .sort();
   await built.pool.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await built.pool.query(`CREATE DATABASE ${dbName}`);
-  const pool = new Pool({ connectionString: migrationUrl.toString() });
+  const pool = new Pool({ connectionString: migrationConnectionString });
   try {
     // Apply everything before 0025, seed legacy free-text categories, then
     // upgrade: no photograph may change group or disappear.
@@ -390,7 +400,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 41);
+  assert.equal(r.json.migrationsApplied, 43);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -1104,7 +1114,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   r = await req("GET", "/api/admin/reservations", { cookie: staffCookie, origin: null });
   assert.equal(r.status, 403);
 
-  // Admin delete user: reauth-gated, no self-delete, cascades + audit.
+  // Admin delete user: reauth-gated soft delete into trash, no self-delete.
   await built.pool.query(
     'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
     ["delete-me", "Delete Me", "delete-me@siwa.test"],
@@ -1138,12 +1148,18 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     headers: { "x-reauth-grant": delGrant },
   });
   assert.equal(del.status, 200);
-  const gone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-me"]);
-  assert.equal(gone.rowCount, 0);
-  const goneRoles = await built.pool.query("SELECT user_id FROM user_roles WHERE user_id = $1", [
+  assert.equal((del.json as unknown as { trashed: boolean }).trashed, true);
+  const trashed = await built.pool.query(
+    'SELECT deleted_at, disabled_at, purge_after FROM "user" WHERE id = $1',
+    ["delete-me"],
+  );
+  assert.equal(trashed.rowCount, 1, "soft delete keeps the row in trash");
+  assert.ok(trashed.rows[0].deleted_at && trashed.rows[0].disabled_at);
+  assert.ok(new Date(trashed.rows[0].purge_after) > new Date(trashed.rows[0].deleted_at));
+  const keptRoles = await built.pool.query("SELECT user_id FROM user_roles WHERE user_id = $1", [
     "delete-me",
   ]);
-  assert.equal(goneRoles.rowCount, 0);
+  assert.equal(keptRoles.rowCount, 1, "roles survive trash for restore");
 
   // Google reauth: an admin with a linked Google account needs no local
   // password. The old session and a fresh session without a Google account
@@ -1156,7 +1172,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   );
   r = await req("POST", "/api/reauth/google/start", {
     cookie: adminCookie,
-    body: { purpose: "admin", action: "delete_user", subjectId: "delete-google" },
+    body: { purpose: "admin", action: "delete_admin_user", subjectId: "delete-google" },
   });
   assert.equal(r.status, 200);
   const googleChallenge = r.json.challenge;
@@ -1183,7 +1199,11 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 200);
   const googleGrant = r.json.grant;
   assert.ok(googleGrant);
-  assert.equal(r.json.action, "delete_user", "Google grant is bound to the delete operation");
+  assert.equal(
+    r.json.action,
+    "delete_admin_user",
+    "Google grant is bound to the admin delete operation",
+  );
   assert.equal(r.json.subjectId, "delete-google");
   r = await req("POST", "/api/reauth/google/complete", {
     cookie: freshAdminCookie,
@@ -1212,7 +1232,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     cookie: freshAdminCookie,
     headers: { "x-reauth-grant": googleGrant },
   });
-  assert.equal(del.status, 200, "Google grant deletes another admin without a password");
+  assert.equal(del.status, 200, "Google grant trashes another admin without a password");
   const otherGone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-other"]);
   assert.equal(otherGone.rowCount, 1, "the mismatched target was never deleted");
   await built.pool.query('DELETE FROM "user" WHERE id = $1', ["delete-other"]);

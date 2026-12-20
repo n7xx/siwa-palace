@@ -18,6 +18,7 @@ import {
   Search,
   SlidersHorizontal,
   BadgeCheck,
+  Fingerprint,
   CalendarDays,
 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
@@ -55,6 +56,7 @@ import {
   apiUploadStorageObject,
   apiStartGoogleReauth,
   apiCompleteGoogleReauth,
+  apiPasskeyStepUp,
   apiSocialSignInUrl,
   type ApiAccountStatus,
   type ApiTeamProfile,
@@ -63,6 +65,12 @@ import {
 } from "@/lib/api/contracts";
 import { useGuestCopy } from "@/lib/guest-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
+import {
+  SudoModeBanner,
+  TrashUsersSection,
+  UserManagementSudoProvider,
+} from "@/components/admin/UserManagementSudoTrash";
+import { apiGetSudoMode, sudoRemainingMs } from "@/lib/api/user-management";
 import { inExportRange } from "@/lib/admin-export";
 import { apiJson } from "@/lib/api/client";
 import {
@@ -338,12 +346,31 @@ export async function apiRequestEmailChange(
 
 const GOOGLE_REAUTH_KEY = "siwa-google-reauth-action";
 type GoogleReauthAction =
-  | { challenge: string; kind: "delete"; userId: string; label: string; identifiers: string[] }
-  | { challenge: string; kind: "disable"; userId: string; email: string }
-  | { challenge: string; kind: "enable"; userId: string; email: string }
-  | { challenge: string; kind: "revoke"; userId: string; role: Role }
+  | {
+      challenge: string;
+      kind: "delete";
+      userId: string;
+      label: string;
+      identifiers: string[];
+      targetIsAdmin?: boolean;
+    }
+  | { challenge: string; kind: "disable"; userId: string; email: string; targetIsAdmin?: boolean }
+  | { challenge: string; kind: "enable"; userId: string; email: string; targetIsAdmin?: boolean }
+  | {
+      challenge: string;
+      kind: "revoke";
+      userId: string;
+      role: Role;
+      targetIsAdmin?: boolean;
+    }
   | { challenge: string; kind: "create" }
-  | { challenge: string; kind: "reset"; userId: string; identifier: string }
+  | {
+      challenge: string;
+      kind: "reset";
+      userId: string;
+      identifier: string;
+      targetIsAdmin?: boolean;
+    }
   | {
       challenge: string;
       kind: "email_change";
@@ -450,16 +477,22 @@ function UsersPage() {
     status: "sent" | "manual";
     email: string;
   } | null>(null);
-  const [pendingRevoke, setPendingRevoke] = useState<{ userId: string; role: Role } | null>(null);
+  const [pendingRevoke, setPendingRevoke] = useState<{
+    userId: string;
+    role: Role;
+    targetIsAdmin: boolean;
+  } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
     userId: string;
     label: string;
     identifiers: string[];
+    targetIsAdmin: boolean;
   } | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     userId: string;
     email: string;
     disabled: boolean;
+    targetIsAdmin: boolean;
   } | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | ApiAccountStatus>("all");
   const [userSearch, setUserSearch] = useState("");
@@ -469,6 +502,9 @@ function UsersPage() {
   const [reauthPassword, setReauthPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [googleGrant, setGoogleGrant] = useState<LocalBoundReauthGrant | null>(null);
+  // Which step-up minted the held bound grant, for honest copy. A
+  // passkey grant spends exactly like a Google one (backend 0043).
+  const [stepUpSource, setStepUpSource] = useState<"google" | "passkey">("google");
   const [googleGrantExpiresAt, setGoogleGrantExpiresAt] = useState(0);
   const [googleReauthExpired, setGoogleReauthExpired] = useState(false);
   // A Google grant only counts for the exact operation it was confirmed
@@ -521,9 +557,11 @@ function UsersPage() {
   const [createJobTitle, setCreateJobTitle] = useState("");
   const [createDepartment, setCreateDepartment] = useState("");
   const [createReauthPassword, setCreateReauthPassword] = useState("");
-  const [pendingReset, setPendingReset] = useState<{ userId: string; identifier: string } | null>(
-    null,
-  );
+  const [pendingReset, setPendingReset] = useState<{
+    userId: string;
+    identifier: string;
+    targetIsAdmin: boolean;
+  } | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [resetMustChange, setResetMustChange] = useState(true);
   const [createdUser, setCreatedUser] = useState<{
@@ -571,6 +609,25 @@ function UsersPage() {
       };
     },
   });
+
+  // Same cache entry the Sudo banner provider uses, so opening or
+  // closing the window there immediately changes what this page asks
+  // for: non-admin targets inside sudo need no per-operation reauth,
+  // admin targets always do (backend enforces the same rule).
+  const sudoQuery = useQuery({
+    queryKey: ["admin-users", "sudo-mode"],
+    enabled: role.isAdmin,
+    queryFn: apiGetSudoMode,
+  });
+  const [sudoNow, setSudoNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!sudoQuery.data?.active) return;
+    setSudoNow(Date.now());
+    const timer = window.setInterval(() => setSudoNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [sudoQuery.data?.active, sudoQuery.data?.expiresAt]);
+  const sudoActive = sudoRemainingMs(sudoQuery.data, sudoNow) > 0;
+  const sudoCovers = (targetIsAdmin: boolean) => sudoActive && !targetIsAdmin;
 
   const selfProviders = q.data?.teamProfiles.find(
     (profile) => profile.id === role.userId,
@@ -678,7 +735,9 @@ function UsersPage() {
           action.kind === "email_change"
             ? "change_email"
             : action.kind === "delete"
-              ? "delete_user"
+              ? action.targetIsAdmin
+                ? "delete_admin_user"
+                : "delete_user"
               : action.kind === "revoke"
                 ? "revoke_role"
                 : action.kind === "reset"
@@ -693,6 +752,7 @@ function UsersPage() {
           throw new Error("google_reauth_required");
         }
         setGoogleGrant(grant);
+        setStepUpSource("google");
         setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
         setGoogleReauthExpired(false);
         setReauthPassword("");
@@ -701,6 +761,7 @@ function UsersPage() {
             userId: action.userId,
             label: action.label,
             identifiers: action.identifiers,
+            targetIsAdmin: action.targetIsAdmin ?? false,
           });
           setDeleteConfirm(action.identifiers[0] ?? action.label);
         } else if (action.kind === "disable" || action.kind === "enable") {
@@ -708,11 +769,20 @@ function UsersPage() {
             userId: action.userId,
             email: action.email,
             disabled: action.kind === "disable",
+            targetIsAdmin: action.targetIsAdmin ?? false,
           });
         } else if (action.kind === "revoke") {
-          setPendingRevoke({ userId: action.userId, role: action.role });
+          setPendingRevoke({
+            userId: action.userId,
+            role: action.role,
+            targetIsAdmin: action.targetIsAdmin ?? false,
+          });
         } else if (action.kind === "reset") {
-          setPendingReset({ userId: action.userId, identifier: action.identifier });
+          setPendingReset({
+            userId: action.userId,
+            identifier: action.identifier,
+            targetIsAdmin: action.targetIsAdmin ?? false,
+          });
         } else if (action.kind === "email_change") {
           setPendingEmailChangeRestore(emailChangeRestore);
         } else {
@@ -909,12 +979,18 @@ function UsersPage() {
 
   const startGoogleReauth = async (
     action:
-      | { kind: "delete"; userId: string; label: string; identifiers: string[] }
-      | { kind: "disable"; userId: string; email: string }
-      | { kind: "enable"; userId: string; email: string }
-      | { kind: "revoke"; userId: string; role: Role }
+      | {
+          kind: "delete";
+          userId: string;
+          label: string;
+          identifiers: string[];
+          targetIsAdmin: boolean;
+        }
+      | { kind: "disable"; userId: string; email: string; targetIsAdmin: boolean }
+      | { kind: "enable"; userId: string; email: string; targetIsAdmin: boolean }
+      | { kind: "revoke"; userId: string; role: Role; targetIsAdmin: boolean }
       | { kind: "create" }
-      | { kind: "reset"; userId: string; identifier: string }
+      | { kind: "reset"; userId: string; identifier: string; targetIsAdmin: boolean }
       | {
           kind: "email_change";
           userId: string;
@@ -948,7 +1024,10 @@ function UsersPage() {
             )
           : await apiStartGoogleReauth(
               action.kind === "delete"
-                ? { action: "delete_user", subjectId: action.userId }
+                ? {
+                    action: action.targetIsAdmin ? "delete_admin_user" : "delete_user",
+                    subjectId: action.userId,
+                  }
                 : action.kind === "revoke"
                   ? { action: "revoke_role", subjectId: action.userId }
                   : action.kind === "reset"
@@ -975,6 +1054,32 @@ function UsersPage() {
       } else {
         showSaveErrorToast(error, lang, { context: "delete-user" });
       }
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Passkey step-up for one bound admin operation (backend 0043). The
+   * ceremony stays on this page; the minted grant is held and spent
+   * exactly like a Google grant. Google remains the fallback when no
+   * passkey is registered or the ceremony is cancelled.
+   */
+  const confirmWithPasskey = async (binding: { action: ReauthAction; subjectId: string }) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const grant = await apiPasskeyStepUp({ binding });
+      setGoogleGrant(grant);
+      setStepUpSource("passkey");
+      setGoogleGrantExpiresAt(Date.now() + GOOGLE_REAUTH_GRANT_MS);
+      setGoogleReauthExpired(false);
+      setReauthPassword("");
+      toast.success(dc("passkeyConfirmed"));
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "delete-user" });
+    } finally {
       busyRef.current = false;
       setBusy(false);
     }
@@ -1010,7 +1115,10 @@ function UsersPage() {
       setGoogleReauthExpired(true);
       return;
     }
-    if (!boundGoogleGrant("create_user") && !createReauthPassword) {
+    // Creating a viewer/staff inside sudo needs no fresh grant;
+    // creating an admin always does.
+    const createCoveredBySudo = sudoCovers(createRole === "admin");
+    if (!createCoveredBySudo && !boundGoogleGrant("create_user") && !createReauthPassword) {
       setErrors((prev) => ({ ...prev, create: dc("passwordConfirm") }));
       return;
     }
@@ -1019,7 +1127,11 @@ function UsersPage() {
     try {
       const grant =
         boundGoogleGrant("create_user") ||
-        (await apiReauth(createReauthPassword, "admin", undefined, { action: "create_user" }));
+        (createCoveredBySudo
+          ? ""
+          : await apiReauth(createReauthPassword, "admin", undefined, {
+              action: "create_user",
+            }));
       const created = await apiCreateTeamUser(
         {
           name: createName.trim(),
@@ -1106,16 +1218,24 @@ function UsersPage() {
       document.getElementById("reset-team-password")?.focus();
       return;
     }
-    if (!boundGoogleGrant("reset_password", pendingReset.userId) && !reauthPassword) return;
+    const resetCoveredBySudo = sudoCovers(pendingReset.targetIsAdmin);
+    if (
+      !resetCoveredBySudo &&
+      !boundGoogleGrant("reset_password", pendingReset.userId) &&
+      !reauthPassword
+    )
+      return;
     busyRef.current = true;
     setBusy(true);
     try {
       const grant =
         boundGoogleGrant("reset_password", pendingReset.userId) ||
-        (await apiReauth(reauthPassword, "admin", undefined, {
-          action: "reset_password",
-          subjectId: pendingReset.userId,
-        }));
+        (resetCoveredBySudo
+          ? ""
+          : await apiReauth(reauthPassword, "admin", undefined, {
+              action: "reset_password",
+              subjectId: pendingReset.userId,
+            }));
       await apiResetTeamPassword(pendingReset.userId, resetPassword, resetMustChange, grant);
       setPendingReset(null);
       setResetPassword("");
@@ -1273,7 +1393,16 @@ function UsersPage() {
       document.getElementById("delete-confirm-email")?.focus();
       return;
     }
-    if (!boundGoogleGrant("delete_user", pendingDelete.userId) && !reauthPassword) {
+    // Another admin always needs a fresh delete_admin_user grant,
+    // even inside sudo. A non-admin inside sudo needs only the typed
+    // confirmation; outside sudo the delete_user grant applies.
+    const deleteAction = pendingDelete.targetIsAdmin ? "delete_admin_user" : "delete_user";
+    const deleteCoveredBySudo = sudoCovers(pendingDelete.targetIsAdmin);
+    if (
+      !deleteCoveredBySudo &&
+      !boundGoogleGrant(deleteAction, pendingDelete.userId) &&
+      !reauthPassword
+    ) {
       if (showReauthPassword) {
         setErrors((prev) => ({
           ...prev,
@@ -1287,17 +1416,19 @@ function UsersPage() {
     setBusy(true);
     try {
       const grant =
-        boundGoogleGrant("delete_user", pendingDelete.userId) ||
-        (await apiReauth(reauthPassword, "admin", undefined, {
-          action: "delete_user",
-          subjectId: pendingDelete.userId,
-        }));
+        boundGoogleGrant(deleteAction, pendingDelete.userId) ||
+        (deleteCoveredBySudo
+          ? ""
+          : await apiReauth(reauthPassword, "admin", undefined, {
+              action: deleteAction,
+              subjectId: pendingDelete.userId,
+            }));
       await apiDeleteUser(pendingDelete.userId, grant);
       setPendingDelete(null);
       setDeleteConfirm("");
       setReauthPassword("");
       setGoogleGrant(null);
-      toast.success(dc("userDeleted"));
+      toast.success(dc("userMovedToTrash"));
       await refresh();
     } catch (error) {
       const info = showSaveErrorToast(error, lang, { context: "delete-user" });
@@ -1319,7 +1450,12 @@ function UsersPage() {
     e.preventDefault();
     if (!pendingStatusChange || busyRef.current) return;
     const statusAction = pendingStatusChange.disabled ? "disable_user" : "enable_user";
-    if (!boundGoogleGrant(statusAction, pendingStatusChange.userId) && !reauthPassword) {
+    const statusCoveredBySudo = sudoCovers(pendingStatusChange.targetIsAdmin);
+    if (
+      !statusCoveredBySudo &&
+      !boundGoogleGrant(statusAction, pendingStatusChange.userId) &&
+      !reauthPassword
+    ) {
       if (showReauthPassword) {
         setErrors((prev) => ({
           ...prev,
@@ -1333,10 +1469,12 @@ function UsersPage() {
     try {
       const grant =
         boundGoogleGrant(statusAction, pendingStatusChange.userId) ||
-        (await apiReauth(reauthPassword, "admin", undefined, {
-          action: statusAction,
-          subjectId: pendingStatusChange.userId,
-        }));
+        (statusCoveredBySudo
+          ? ""
+          : await apiReauth(reauthPassword, "admin", undefined, {
+              action: statusAction,
+              subjectId: pendingStatusChange.userId,
+            }));
       if (pendingStatusChange.disabled) {
         await apiDisableUser(pendingStatusChange.userId, grant);
       } else {
@@ -1396,6 +1534,16 @@ function UsersPage() {
   );
 
   const data = q.data;
+  // Sudo coverage per pending operation: a non-admin target inside an
+  // active window needs no fresh grant; an admin target always does.
+  const createCoveredBySudo = sudoCovers(createRole === "admin");
+  const revokeCoveredBySudo = pendingRevoke ? sudoCovers(pendingRevoke.targetIsAdmin) : false;
+  const deleteAction = pendingDelete?.targetIsAdmin ? "delete_admin_user" : "delete_user";
+  const deleteCoveredBySudo = pendingDelete ? sudoCovers(pendingDelete.targetIsAdmin) : false;
+  const resetCoveredBySudo = pendingReset ? sudoCovers(pendingReset.targetIsAdmin) : false;
+  const statusCoveredBySudo = pendingStatusChange
+    ? sudoCovers(pendingStatusChange.targetIsAdmin)
+    : false;
   const teamAll = data?.teamProfiles ?? [];
   const guestsAll = data
     ? data.profiles.filter((p) => !data.roles.some((r) => r.user_id === p.id))
@@ -1582,6 +1730,15 @@ function UsersPage() {
         ))}
       </section>
       {role.isAdmin && (
+        <UserManagementSudoProvider
+          enabled={role.isAdmin}
+          showReauthPassword={showReauthPassword}
+          googleKind="sudo"
+        >
+          <SudoModeBanner />
+        </UserManagementSudoProvider>
+      )}
+      {role.isAdmin && (
         <form
           onSubmit={createTeamUser}
           className="premium-panel grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5"
@@ -1712,7 +1869,7 @@ function UsersPage() {
             />
             {dc("mustChangePassword")}
           </label>
-          {showReauthPassword && (
+          {showReauthPassword && !createCoveredBySudo && (
             <label className="users-field">
               {dc("passwordConfirm")}
               <input
@@ -1727,14 +1884,16 @@ function UsersPage() {
             </label>
           )}
           <div className="flex flex-wrap items-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void startGoogleReauth({ kind: "create" })}
-            >
-              <ShieldCheck /> {dc("googleConfirm")}
-            </Button>
+            {!createCoveredBySudo && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void startGoogleReauth({ kind: "create" })}
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+            )}
             <Button
               type="submit"
               disabled={
@@ -1742,14 +1901,18 @@ function UsersPage() {
                 !createName.trim() ||
                 !createIdentifierValid ||
                 !teamPasswordAcceptable(createPassword, [createIdentifier]) ||
-                (!boundGoogleGrant("create_user") && !showReauthPassword)
+                (!createCoveredBySudo && !boundGoogleGrant("create_user") && !showReauthPassword)
               }
             >
               <UserPlus /> {dc("createUser")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            {boundGoogleGrant("create_user") ? dc("googleConfirmed") : dc("googleConfirmHint")}
+            {createCoveredBySudo
+              ? dc("sudoActive")
+              : boundGoogleGrant("create_user")
+                ? dc("googleConfirmed")
+                : dc("googleConfirmHint")}
           </p>
           {googleReauthExpired && (
             <div
@@ -1874,10 +2037,12 @@ function UsersPage() {
             void run(async () => {
               const grant =
                 boundGoogleGrant("revoke_role", pendingRevoke.userId) ||
-                (await apiReauth(reauthPassword, "admin", undefined, {
-                  action: "revoke_role",
-                  subjectId: pendingRevoke.userId,
-                }));
+                (sudoCovers(pendingRevoke.targetIsAdmin)
+                  ? ""
+                  : await apiReauth(reauthPassword, "admin", undefined, {
+                      action: "revoke_role",
+                      subjectId: pendingRevoke.userId,
+                    }));
               await apiRevokeRole(pendingRevoke.userId, pendingRevoke.role, grant);
               return { error: null };
             }, "revoke-role").then((ok) => {
@@ -1889,7 +2054,7 @@ function UsersPage() {
             });
           }}
         >
-          {showReauthPassword && (
+          {showReauthPassword && !revokeCoveredBySudo && (
             <label className="users-field">
               {gc("password")}
               <input
@@ -1906,34 +2071,41 @@ function UsersPage() {
               <FieldError id="reauth-password-error" message={errors["password"]} />
             </label>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void startGoogleReauth({
-                kind: "revoke",
-                userId: pendingRevoke.userId,
-                role: pendingRevoke.role,
-              })
-            }
-          >
-            <ShieldCheck /> {dc("googleConfirm")}
-          </Button>
+          {!revokeCoveredBySudo && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void startGoogleReauth({
+                  kind: "revoke",
+                  userId: pendingRevoke.userId,
+                  role: pendingRevoke.role,
+                  targetIsAdmin: pendingRevoke.targetIsAdmin,
+                })
+              }
+            >
+              <ShieldCheck /> {dc("googleConfirm")}
+            </Button>
+          )}
           <Button
             type="submit"
             variant="destructive"
             disabled={
               busy ||
-              (!boundGoogleGrant("revoke_role", pendingRevoke.userId) && !showReauthPassword)
+              (!revokeCoveredBySudo &&
+                !boundGoogleGrant("revoke_role", pendingRevoke.userId) &&
+                !showReauthPassword)
             }
           >
             {dc("revoke")} {dc(pendingRevoke.role)}
           </Button>
           <p className="w-full text-xs text-muted-foreground">
-            {boundGoogleGrant("revoke_role", pendingRevoke.userId)
-              ? dc("googleConfirmed")
-              : dc("googleConfirmHint")}
+            {revokeCoveredBySudo
+              ? dc("sudoActive")
+              : boundGoogleGrant("revoke_role", pendingRevoke.userId)
+                ? dc("googleConfirmed")
+                : dc("googleConfirmHint")}
           </p>
         </form>
       )}
@@ -1945,9 +2117,12 @@ function UsersPage() {
           className="users-action-panel is-danger grid gap-3.5"
         >
           <p className="users-section-title">
-            {dc("deleteUser")}: <span dir="ltr">{pendingDelete.label}</span>
+            {dc("moveUserToTrash")}: <span dir="ltr">{pendingDelete.label}</span>
           </p>
           <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
+          <p className="text-xs font-semibold leading-5 text-muted-foreground">
+            {dc("sudoDeleteSeparate")}
+          </p>
           <label className="users-field">
             {dc("deleteUserTypeEmail")}
             <input
@@ -1972,7 +2147,7 @@ function UsersPage() {
             />
             <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
           </label>
-          {showReauthPassword && (
+          {showReauthPassword && !deleteCoveredBySudo && (
             <label className="users-field">
               {dc("passwordConfirm")}
               <input
@@ -1984,44 +2159,68 @@ function UsersPage() {
                 aria-invalid={errors["password"] ? true : undefined}
                 aria-describedby={errors["password"] ? "delete-password-error" : undefined}
                 onChange={(e) => setReauthPassword(e.target.value)}
-                required={!boundGoogleGrant("delete_user", pendingDelete.userId)}
+                required={!boundGoogleGrant(deleteAction, pendingDelete.userId)}
               />
               <FieldError id="delete-password-error" message={errors["password"]} />
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            {boundGoogleGrant("delete_user", pendingDelete.userId)
-              ? dc("googleConfirmed")
-              : dc("googleConfirmHint")}
+            {deleteCoveredBySudo
+              ? dc("sudoActive")
+              : boundGoogleGrant(deleteAction, pendingDelete.userId)
+                ? dc(stepUpSource === "passkey" ? "passkeyConfirmed" : "googleConfirmed")
+                : dc("passkeyConfirmHint")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={
-                busy || !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)
-              }
-              onClick={() =>
-                void startGoogleReauth({
-                  kind: "delete",
-                  userId: pendingDelete.userId,
-                  label: pendingDelete.label,
-                  identifiers: pendingDelete.identifiers,
-                })
-              }
-            >
-              <ShieldCheck /> {dc("googleConfirm")}
-            </Button>
+            {!deleteCoveredBySudo && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    busy || !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)
+                  }
+                  onClick={() =>
+                    void confirmWithPasskey({
+                      action: deleteAction,
+                      subjectId: pendingDelete.userId,
+                    })
+                  }
+                >
+                  <Fingerprint /> {dc("passkeyConfirm")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    busy || !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers)
+                  }
+                  onClick={() =>
+                    void startGoogleReauth({
+                      kind: "delete",
+                      userId: pendingDelete.userId,
+                      label: pendingDelete.label,
+                      identifiers: pendingDelete.identifiers,
+                      targetIsAdmin: pendingDelete.targetIsAdmin,
+                    })
+                  }
+                >
+                  <ShieldCheck /> {dc("googleConfirm")}
+                </Button>
+              </>
+            )}
             <Button
               type="submit"
               variant="destructive"
               disabled={
                 busy ||
                 !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers) ||
-                (!boundGoogleGrant("delete_user", pendingDelete.userId) && !showReauthPassword)
+                (!deleteCoveredBySudo &&
+                  !boundGoogleGrant(deleteAction, pendingDelete.userId) &&
+                  !showReauthPassword)
               }
             >
-              {dc("deleteUser")}
+              {dc("moveUserToTrash")}
             </Button>
             <Button
               type="button"
@@ -2055,7 +2254,7 @@ function UsersPage() {
               setErrors((prev) => clearFieldErrors(prev, ["resetPassword"]));
             }}
           />
-          {showReauthPassword && (
+          {showReauthPassword && !resetCoveredBySudo && (
             <label className="users-field">
               {dc("passwordConfirm")}
               <input
@@ -2078,25 +2277,30 @@ function UsersPage() {
             {dc("mustChangePassword")}
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void startGoogleReauth({
-                  kind: "reset",
-                  userId: pendingReset.userId,
-                  identifier: pendingReset.identifier,
-                })
-              }
-            >
-              <ShieldCheck /> {dc("googleConfirm")}
-            </Button>
+            {!resetCoveredBySudo && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void startGoogleReauth({
+                    kind: "reset",
+                    userId: pendingReset.userId,
+                    identifier: pendingReset.identifier,
+                    targetIsAdmin: pendingReset.targetIsAdmin,
+                  })
+                }
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+            )}
             <Button
               type="submit"
               disabled={
                 busy ||
-                (!boundGoogleGrant("reset_password", pendingReset.userId) && !showReauthPassword) ||
+                (!resetCoveredBySudo &&
+                  !boundGoogleGrant("reset_password", pendingReset.userId) &&
+                  !showReauthPassword) ||
                 !teamPasswordAcceptable(resetPassword, [pendingReset.identifier])
               }
             >
@@ -2116,9 +2320,11 @@ function UsersPage() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            {boundGoogleGrant("reset_password", pendingReset.userId)
-              ? dc("googleConfirmed")
-              : dc("googleConfirmHint")}
+            {resetCoveredBySudo
+              ? dc("sudoActive")
+              : boundGoogleGrant("reset_password", pendingReset.userId)
+                ? dc("googleConfirmed")
+                : dc("googleConfirmHint")}
           </p>
         </form>
       )}
@@ -2138,7 +2344,7 @@ function UsersPage() {
           <p className="text-sm text-muted-foreground">
             {dc(pendingStatusChange.disabled ? "disableAccountWarning" : "enableAccountWarning")}
           </p>
-          {showReauthPassword && (
+          {showReauthPassword && !statusCoveredBySudo && (
             <label className="users-field">
               {dc("passwordConfirm")}
               <input
@@ -2161,37 +2367,43 @@ function UsersPage() {
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            {boundGoogleGrant(
-              pendingStatusChange.disabled ? "disable_user" : "enable_user",
-              pendingStatusChange.userId,
-            )
-              ? dc("googleConfirmed")
-              : dc("googleConfirmHint")}
+            {statusCoveredBySudo
+              ? dc("sudoActive")
+              : boundGoogleGrant(
+                    pendingStatusChange.disabled ? "disable_user" : "enable_user",
+                    pendingStatusChange.userId,
+                  )
+                ? dc("googleConfirmed")
+                : dc("googleConfirmHint")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void startGoogleReauth({
-                  kind: pendingStatusChange.disabled ? "disable" : "enable",
-                  userId: pendingStatusChange.userId,
-                  email: pendingStatusChange.email,
-                })
-              }
-            >
-              <ShieldCheck /> {dc("googleConfirm")}
-            </Button>
+            {!statusCoveredBySudo && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void startGoogleReauth({
+                    kind: pendingStatusChange.disabled ? "disable" : "enable",
+                    userId: pendingStatusChange.userId,
+                    email: pendingStatusChange.email,
+                    targetIsAdmin: pendingStatusChange.targetIsAdmin,
+                  })
+                }
+              >
+                <ShieldCheck /> {dc("googleConfirm")}
+              </Button>
+            )}
             <Button
               type="submit"
               variant={pendingStatusChange.disabled ? "destructive" : "default"}
               disabled={
                 busy ||
-                (!boundGoogleGrant(
-                  pendingStatusChange.disabled ? "disable_user" : "enable_user",
-                  pendingStatusChange.userId,
-                ) &&
+                (!statusCoveredBySudo &&
+                  !boundGoogleGrant(
+                    pendingStatusChange.disabled ? "disable_user" : "enable_user",
+                    pendingStatusChange.userId,
+                  ) &&
                   !showReauthPassword)
               }
             >
@@ -2483,7 +2695,11 @@ function UsersPage() {
                                 disabled={busy}
                                 className="text-destructive"
                                 onClick={() =>
-                                  setPendingRevoke({ userId: profile.id, role: profileRole })
+                                  setPendingRevoke({
+                                    userId: profile.id,
+                                    role: profileRole,
+                                    targetIsAdmin: profile.roles.includes("admin"),
+                                  })
                                 }
                               >
                                 <Trash2 size={12} />
@@ -2530,6 +2746,7 @@ function UsersPage() {
                               setPendingReset({
                                 userId: profile.id,
                                 identifier,
+                                targetIsAdmin: profile.roles.includes("admin"),
                               });
                               setResetPassword("");
                               setGoogleGrant(null);
@@ -2550,6 +2767,7 @@ function UsersPage() {
                                 userId: profile.id,
                                 email: identifier,
                                 disabled: profile.accountStatus !== "disabled",
+                                targetIsAdmin: profile.roles.includes("admin"),
                               });
                               setReauthPassword("");
                               setGoogleGrant(null);
@@ -2578,12 +2796,13 @@ function UsersPage() {
                                   profile.username,
                                   profile.email,
                                 ),
+                                targetIsAdmin: profile.roles.includes("admin"),
                               });
                               setDeleteConfirm("");
                               setGoogleGrant(null);
                             }}
                           >
-                            {dc("deleteUser")}
+                            {dc("moveUserToTrash")}
                           </Button>
                         )}
                       </div>
@@ -2934,6 +3153,7 @@ function UsersPage() {
                                   userId: p.id,
                                   email: p.email,
                                   disabled: p.accountStatus !== "disabled",
+                                  targetIsAdmin: false,
                                 });
                                 setReauthPassword("");
                                 setGoogleGrant(null);
@@ -2955,13 +3175,14 @@ function UsersPage() {
                                   userId: p.id,
                                   label: p.email,
                                   identifiers: deleteConfirmationIdentifiers(null, p.email),
+                                  targetIsAdmin: false,
                                 });
                                 setDeleteConfirm("");
                                 setGoogleGrant(null);
                                 setReauthPassword("");
                               }}
                             >
-                              {dc("deleteUser")}
+                              {dc("moveUserToTrash")}
                             </Button>
                           </div>
                         </td>
@@ -2973,6 +3194,15 @@ function UsersPage() {
             </div>
           )}
         </section>
+      )}
+      {role.isAdmin && (
+        <UserManagementSudoProvider
+          enabled={role.isAdmin}
+          showReauthPassword={showReauthPassword}
+          googleKind="trash"
+        >
+          <TrashUsersSection />
+        </UserManagementSudoProvider>
       )}
       {confirmResendAll && (
         <ConfirmDialog

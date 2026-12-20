@@ -743,6 +743,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Aucun mot de passe local n’est nécessaire. Confirmez le même compte Google, puis terminez l’action ici.",
   googleConfirmed: "Google confirmé. Terminez l’action dans les 2 minutes.",
+  passkeyConfirm: "Confirmer avec la clé d’accès",
+  passkeyConfirmed: "Clé d’accès confirmée. Terminez l’action dans les 2 minutes.",
+  passkeyConfirmHint:
+    "Utilisez une clé d’accès enregistrée dans la sécurité du compte, ou confirmez avec Google.",
   googleReauthExpired:
     "La confirmation d’identité a expiré, l’utilisateur n’a donc pas été créé. Confirmez à nouveau avec Google et continuez. Vos saisies sont conservées ; vous retaperez le mot de passe temporaire après la confirmation.",
   usernameErrorSpaces: "Les espaces sont interdits dans le nom d’utilisateur.",
@@ -775,9 +779,55 @@ export const dashboardData = {
   profileSaved: "Profil enregistré.",
   cancel: "Annuler",
   deleteUserWarning:
-    "Supprimer définitivement ce compte ? Les sessions, les rôles et le profil seront supprimés. Les réservations sont conservées sans lien avec le compte. Cette action est irréversible.",
+    "Déplacer ce compte vers la corbeille ? La personne sera déconnectée partout et ne pourra plus se connecter. Le compte reste dans la corbeille 30 jours et peut être restauré ; ensuite il est supprimé définitivement. Les réservations sont conservées.",
   deleteUserTypeEmail: "Saisissez le nom d’utilisateur ou l’adresse e-mail pour confirmer",
   userDeleted: "Utilisateur supprimé.",
+  sudoTitle: "Gestion des utilisateurs (mode Sudo)",
+  sudoScopeHint:
+    "Ouvrez la gestion des utilisateurs pour créer, modifier, désactiver, restaurer et supprimer des comptes. Elle reste ouverte peu de temps, puis se ferme toute seule. Elle concerne uniquement la gestion des utilisateurs, rien d’autre dans le tableau de bord.",
+  sudoOpen: "Ouvrir la gestion des utilisateurs",
+  sudoActive: "La gestion des utilisateurs est ouverte",
+  sudoClosedState: "La gestion des utilisateurs est fermée",
+  sudoExpiresIn: "Fermeture dans",
+  sudoCloseNow: "Fermer maintenant",
+  sudoOpened: "La gestion des utilisateurs est ouverte.",
+  sudoClosedDone: "Gestion des utilisateurs fermée.",
+  sudoExpired:
+    "La gestion des utilisateurs s’est fermée car son délai est écoulé. Ouvrez-la à nouveau pour continuer.",
+  sudoStatusLoadError: "L’état de la gestion des utilisateurs n’a pas pu être chargé.",
+  sudoRetry: "Réessayer",
+  saveErrorSudoRequired:
+    "La gestion des utilisateurs est fermée. Ouvrez-la ci-dessus, puis réessayez.",
+  sudoPasskeyHint:
+    "Vous pouvez ouvrir la gestion des utilisateurs avec votre clé d’accès, ou utiliser Google ou votre mot de passe s’ils sont affichés.",
+  sudoNoMethod:
+    "Aucune méthode de confirmation n’est disponible pour ce compte, la gestion des utilisateurs ne peut donc pas être ouverte ici.",
+  sudoDeleteSeparate:
+    "Supprimer un autre administrateur demande toujours sa propre confirmation récente, même lorsque la gestion des utilisateurs est ouverte. Les autres comptes demandent le nom d’utilisateur ou l’e-mail saisi, et une confirmation récente uniquement lorsque la gestion des utilisateurs est fermée.",
+  moveUserToTrash: "Déplacer vers la corbeille",
+  userMovedToTrash: "Utilisateur déplacé vers la corbeille pour 30 jours.",
+  trashTitle: "Corbeille",
+  trashHint:
+    "Les comptes supprimés restent ici 30 jours. Restaurez-en un pour le rétablir, ou supprimez-le définitivement avant la fin du délai.",
+  trashEmpty: "La corbeille est vide. Les comptes supprimés apparaîtront ici pendant 30 jours.",
+  trashLoadError: "La corbeille n’a pas pu être chargée.",
+  trashLockedHint:
+    "La gestion des utilisateurs est fermée : restaurer ou supprimer définitivement un compte demandera une confirmation récente. Restaurer un administrateur la demande toujours.",
+  trashDeletedAt: "Déplacé vers la corbeille",
+  trashPurgeAfter: "Suppression définitive après le",
+  trashDeletedBy: "Supprimé par",
+  trashRestore: "Restaurer",
+  trashRestored: "Compte restauré.",
+  trashPermanentDelete: "Supprimer définitivement",
+  trashPermanentWarning:
+    "Supprimer ce compte définitivement, dès maintenant ? Le compte sera effacé pour toujours, sans retour ni restauration possible. Les réservations sont conservées sans lien avec le compte. Saisissez le nom d’utilisateur ou l’e-mail et confirmez à nouveau votre identité pour continuer.",
+  trashPermanentDone: "Compte supprimé définitivement.",
+  trashPurgeDue: "Suppression définitive arrivée à échéance",
+  trashDaysLeftOne: "Plus que 1 jour",
+  trashDaysLeftTwo: "Plus que 2 jours",
+  trashDaysLeftFew: "Plus que {days} jours",
+  trashDaysLeftMany: "Plus que {days} jours",
+  trashDaysLeftOther: "Plus que {days} jours",
   pendingInvites: "Invitations en attente",
   resendInvite: "Renvoyer l’invitation",
   resendAllInvites: "Renvoyer toutes les invitations en attente",

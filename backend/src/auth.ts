@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { passkey } from "@better-auth/passkey";
+import { passkeyRpConfig } from "./passkey.js";
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import type { BackendConfig } from "./config.js";
@@ -230,6 +232,14 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
           input: false,
           returned: false,
         },
+        // Trash flag (0042), same treatment: server-only, never input
+        // or returned, read by the session-create hook below.
+        deletedAt: {
+          type: "date",
+          required: false,
+          input: false,
+          returned: false,
+        },
       },
       changeEmail: {
         enabled: true,
@@ -312,6 +322,29 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
       },
     },
     ...(Object.keys(socialProviders).length ? { socialProviders } : {}),
+    plugins: [
+      // Official passkey plugin (0043), used for enrollment only: its
+      // HTTP endpoints are absent from the backend and proxy
+      // allowlists, and registration is reached through the admin-only
+      // audited routes in routes/passkey.ts calling the server API.
+      // The plugin's sign-in verification stays unreachable, so a
+      // passkey can never mint a session; step-up assertions are
+      // purpose-bound in routes/passkey.ts. RP ID/origin come from
+      // APP_ORIGIN per environment, attestation is "none" (plugin
+      // default), credentials are discoverable-preferred and user
+      // verification is required at registration and step-up.
+      // Registration additionally requires a fresh session (the
+      // plugin's sensitive + fresh session middleware, freshAge
+      // above), so a hijacked old session cannot enroll a passkey.
+      passkey({
+        ...passkeyRpConfig(config.appOrigin),
+        authenticatorSelection: {
+          residentKey: "preferred",
+          userVerification: "required",
+        },
+        registration: { requireSession: true },
+      }),
+    ],
     databaseHooks: {
       session: {
         create: {
@@ -331,17 +364,20 @@ export function createAuth(config: BackendConfig, pool: Pool, db: Db, mailer: Ma
             // (the same pattern Better Auth's admin ban hook uses).
             const internalAdapter = context?.context.internalAdapter;
             let disabledAt: unknown;
+            let deletedAt: unknown;
             if (internalAdapter) {
               const target = await internalAdapter.findUserById(session.userId);
               disabledAt = (target as { disabledAt?: unknown } | null)?.disabledAt;
+              deletedAt = (target as { deletedAt?: unknown } | null)?.deletedAt;
             } else {
-              const target = await pool.query<{ disabled_at: Date | null }>(
-                `SELECT disabled_at FROM "user" WHERE id = $1`,
-                [session.userId],
-              );
+              const target = await pool.query<{
+                disabled_at: Date | null;
+                deleted_at: Date | null;
+              }>(`SELECT disabled_at, deleted_at FROM "user" WHERE id = $1`, [session.userId]);
               disabledAt = target.rows[0]?.disabled_at;
+              deletedAt = target.rows[0]?.deleted_at;
             }
-            if (disabledAt) {
+            if (disabledAt || deletedAt) {
               throw APIError.from("FORBIDDEN", {
                 message: "This account has been disabled. Please contact the hotel.",
                 code: "ACCOUNT_DISABLED",

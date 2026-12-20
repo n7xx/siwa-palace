@@ -295,6 +295,10 @@ export const dashboardData = {
   googleConfirmHint:
     "No local password is needed. Confirm the same Google account, then finish the action here.",
   googleConfirmed: "Google confirmed. Finish the action within 2 minutes.",
+  passkeyConfirm: "Confirm with passkey",
+  passkeyConfirmed: "Passkey confirmed. Finish the action within 2 minutes.",
+  passkeyConfirmHint:
+    "Use a passkey registered in account security, or confirm with Google instead.",
   googleReauthExpired:
     "Identity confirmation expired, so the user was not created. Confirm with Google again and continue. Your form entries are kept; you will type the temporary password again after confirming.",
   usernameErrorSpaces: "Spaces are not allowed in the username.",
@@ -327,9 +331,53 @@ export const dashboardData = {
   profileSaved: "Profile saved.",
   cancel: "Cancel",
   deleteUserWarning:
-    "Permanently delete this account? Sessions, roles and profile are removed. Reservations are kept without the account link. This cannot be undone.",
+    "Move this account to Trash? The person is signed out everywhere and cannot sign in. The account stays in Trash for 30 days and can be restored; after that it is deleted permanently. Reservations are kept.",
   deleteUserTypeEmail: "Type the username or email address to confirm",
   userDeleted: "User deleted.",
+  sudoTitle: "User management (Sudo Mode)",
+  sudoScopeHint:
+    "Open user management to create, edit, disable, restore and delete accounts. It stays open for a short time, then closes on its own. It covers user management only, nothing else in the dashboard.",
+  sudoOpen: "Open user management",
+  sudoActive: "User management is open",
+  sudoClosedState: "User management is closed",
+  sudoExpiresIn: "Closes in",
+  sudoCloseNow: "Close now",
+  sudoOpened: "User management is open.",
+  sudoClosedDone: "User management closed.",
+  sudoExpired: "User management closed because its time ran out. Open it again to continue.",
+  sudoStatusLoadError: "The user management status could not be loaded.",
+  sudoRetry: "Try again",
+  saveErrorSudoRequired: "User management is closed. Open it above, then try again.",
+  sudoPasskeyHint:
+    "You can open user management with your passkey, or use Google or your password if shown.",
+  sudoNoMethod:
+    "No confirmation method is available for this account, so user management cannot be opened here.",
+  sudoDeleteSeparate:
+    "Deleting another admin always needs its own fresh confirmation, even while user management is open. Other accounts need the typed username or email, and a fresh confirmation only while user management is closed.",
+  moveUserToTrash: "Move to Trash",
+  userMovedToTrash: "User moved to Trash for 30 days.",
+  trashTitle: "Trash",
+  trashHint:
+    "Deleted accounts stay here for 30 days. Restore one to bring it back, or delete it permanently before its time runs out.",
+  trashEmpty: "Trash is empty. Deleted accounts will appear here for 30 days.",
+  trashLoadError: "Trash could not be loaded.",
+  trashLockedHint:
+    "User management is closed, so restoring or permanently deleting an account will ask for a fresh confirmation. Restoring an admin always does.",
+  trashDeletedAt: "Moved to Trash",
+  trashPurgeAfter: "Deleted permanently after",
+  trashDeletedBy: "Deleted by",
+  trashRestore: "Restore",
+  trashRestored: "Account restored.",
+  trashPermanentDelete: "Delete permanently",
+  trashPermanentWarning:
+    "Delete this account permanently, right now? This erases the account for good and cannot be undone or restored. Reservations are kept without the account link. Type the username or email and confirm your identity again to continue.",
+  trashPermanentDone: "Account deleted permanently.",
+  trashPurgeDue: "Due for permanent deletion",
+  trashDaysLeftOne: "1 day left",
+  trashDaysLeftTwo: "2 days left",
+  trashDaysLeftFew: "{days} days left",
+  trashDaysLeftMany: "{days} days left",
+  trashDaysLeftOther: "{days} days left",
   pendingInvites: "Pending invitations",
   resendInvite: "Resend invitation",
   resendAllInvites: "Resend all pending invitations",

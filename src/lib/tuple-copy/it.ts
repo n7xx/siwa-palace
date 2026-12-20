@@ -737,6 +737,10 @@ export const dashboardData = {
   googleConfirmHint:
     "Non serve una password locale. Conferma lo stesso account Google, poi completa l’azione qui.",
   googleConfirmed: "Google confermato. Completa l’azione entro 2 minuti.",
+  passkeyConfirm: "Conferma con passkey",
+  passkeyConfirmed: "Passkey confermata. Completa l’azione entro 2 minuti.",
+  passkeyConfirmHint:
+    "Usa una passkey registrata nella sicurezza dell’account oppure conferma con Google.",
   googleReauthExpired:
     "La conferma di identità è scaduta, quindi l’utente non è stato creato. Conferma di nuovo con Google e continua. I dati del modulo sono conservati; dopo la conferma digiterai di nuovo la password temporanea.",
   usernameErrorSpaces: "Gli spazi non sono consentiti nel nome utente.",
@@ -769,9 +773,54 @@ export const dashboardData = {
   profileSaved: "Profilo salvato.",
   cancel: "Annulla",
   deleteUserWarning:
-    "Eliminare definitivamente questo account? Sessioni, ruoli e profilo vengono rimossi. Le prenotazioni restano senza il collegamento all’account. Questa azione non può essere annullata.",
+    "Spostare questo account nel cestino? La persona verrà disconnessa ovunque e non potrà più accedere. L’account resta nel cestino per 30 giorni e può essere ripristinato; dopo viene eliminato definitivamente. Le prenotazioni vengono conservate.",
   deleteUserTypeEmail: "Digita il nome utente o l’indirizzo e-mail per confermare",
   userDeleted: "Utente eliminato.",
+  sudoTitle: "Gestione utenti (modalità Sudo)",
+  sudoScopeHint:
+    "Apri la gestione utenti per creare, modificare, disattivare, ripristinare ed eliminare account. Resta aperta per poco tempo, poi si chiude da sola. Riguarda solo la gestione utenti, nient’altro nella dashboard.",
+  sudoOpen: "Apri gestione utenti",
+  sudoActive: "La gestione utenti è aperta",
+  sudoClosedState: "La gestione utenti è chiusa",
+  sudoExpiresIn: "Si chiude tra",
+  sudoCloseNow: "Chiudi ora",
+  sudoOpened: "La gestione utenti è aperta.",
+  sudoClosedDone: "Gestione utenti chiusa.",
+  sudoExpired:
+    "La gestione utenti si è chiusa perché il suo tempo è scaduto. Aprila di nuovo per continuare.",
+  sudoStatusLoadError: "Lo stato della gestione utenti non è stato caricato.",
+  sudoRetry: "Riprova",
+  saveErrorSudoRequired: "La gestione utenti è chiusa. Aprila qui sopra e riprova.",
+  sudoPasskeyHint:
+    "Puoi aprire la gestione utenti con la tua passkey, oppure usare Google o la password, se mostrati.",
+  sudoNoMethod:
+    "Nessun metodo di conferma è disponibile per questo account, quindi la gestione utenti non può essere aperta qui.",
+  sudoDeleteSeparate:
+    "Eliminare un altro admin richiede sempre una sua conferma recente, anche con la gestione utenti aperta. Gli altri account richiedono nome utente o e-mail digitati, e una conferma recente solo con la gestione utenti chiusa.",
+  moveUserToTrash: "Sposta nel cestino",
+  userMovedToTrash: "Utente spostato nel cestino per 30 giorni.",
+  trashTitle: "Cestino",
+  trashHint:
+    "Gli account eliminati restano qui per 30 giorni. Ripristinane uno per riportarlo attivo, oppure eliminalo definitivamente prima che scada il tempo.",
+  trashEmpty: "Il cestino è vuoto. Gli account eliminati appariranno qui per 30 giorni.",
+  trashLoadError: "Il cestino non è stato caricato.",
+  trashLockedHint:
+    "La gestione utenti è chiusa, quindi ripristinare o eliminare definitivamente un account chiederà una conferma recente. Ripristinare un admin la chiede sempre.",
+  trashDeletedAt: "Spostato nel cestino",
+  trashPurgeAfter: "Eliminato definitivamente dopo",
+  trashDeletedBy: "Eliminato da",
+  trashRestore: "Ripristina",
+  trashRestored: "Account ripristinato.",
+  trashPermanentDelete: "Elimina definitivamente",
+  trashPermanentWarning:
+    "Eliminare questo account definitivamente, adesso? L’account verrà cancellato per sempre e non potrà essere annullato né ripristinato. Le prenotazioni restano senza il collegamento all’account. Digita il nome utente o l’e-mail e conferma di nuovo la tua identità per continuare.",
+  trashPermanentDone: "Account eliminato definitivamente.",
+  trashPurgeDue: "Eliminazione definitiva in scadenza",
+  trashDaysLeftOne: "Resta 1 giorno",
+  trashDaysLeftTwo: "Restano 2 giorni",
+  trashDaysLeftFew: "Restano {days} giorni",
+  trashDaysLeftMany: "Restano {days} giorni",
+  trashDaysLeftOther: "Restano {days} giorni",
   pendingInvites: "Inviti in attesa",
   resendInvite: "Invia di nuovo l’invito",
   resendAllInvites: "Invia di nuovo tutti gli inviti in attesa",

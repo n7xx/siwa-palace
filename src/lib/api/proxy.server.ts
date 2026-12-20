@@ -95,6 +95,14 @@ const EXACT_ROUTES = new Set([
   "POST /api/reauth",
   "POST /api/reauth/google/start",
   "POST /api/reauth/google/complete",
+  // Admin passkey step-up (backend 0043). The Better Auth passkey
+  // plugin's own /api/auth/passkey/* endpoints stay unlisted, so its
+  // sign-in flow is unreachable through the proxy too.
+  "GET /api/me/passkeys",
+  "POST /api/me/passkeys/register/options",
+  "POST /api/me/passkeys/register/verify",
+  "POST /api/reauth/passkey/start",
+  "POST /api/reauth/passkey/complete",
   "POST /api/me/revoke-all-sessions",
   "POST /api/me/change-password",
   "POST /api/auth/team/sign-in",
@@ -112,6 +120,10 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/dashboard",
   "GET /api/admin/users",
   "POST /api/admin/users",
+  "GET /api/admin/sudo/status",
+  "POST /api/admin/sudo/open",
+  "POST /api/admin/sudo/close",
+  "GET /api/admin/users/trash",
   "GET /api/admin/team-profiles",
   "POST /api/admin/exports/audit",
   "GET /api/admin/audit-events",
@@ -151,6 +163,7 @@ for (const settings of ["booking-settings", "site-settings", "notification-setti
 
 /** Parameterized backend routes; ids are restricted to a safe charset. */
 const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
+  { method: "DELETE", pattern: /^\/api\/me\/passkeys\/[A-Za-z0-9_-]+$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },
@@ -158,6 +171,8 @@ const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/enable$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/reset-password$/ },
   { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+$/ },
+  { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/restore$/ },
+  { method: "DELETE", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/permanent$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/profile$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/email-change$/ },
   { method: "PATCH", pattern: /^\/api\/admin\/reservations\/[A-Za-z0-9_-]+\/status$/ },
@@ -393,6 +408,10 @@ export function isAllowedApiRoute(method: string, pathname: string): boolean {
     return true;
   }
   if (EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
+  // "trash" is a reserved segment under /admin/users, never a user
+  // id: DELETE /admin/users/trash must not fall through to the
+  // move-to-trash route as if "trash" were an account id.
+  if (/^\/api\/admin\/users\/trash(?:\/|$)/.test(pathname)) return false;
   if (PARAM_ROUTES.some((route) => route.method === method && route.pattern.test(pathname))) {
     return true;
   }

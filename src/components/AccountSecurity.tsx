@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, KeyRound, Link2, ShieldCheck, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PasskeySettings } from "@/components/PasskeySettings";
 import { SocialProviderLogo } from "@/components/SocialProviderLogo";
 import { securityCopy, useSecurityCopy } from "@/components/account-security-copy";
 import { useGuestAuth } from "@/lib/auth-context";
@@ -423,6 +424,8 @@ export function AccountSecurity() {
           </ul>
         )}
       </section>
+
+      {isAdmin && <PasskeySettings />}
 
       <section aria-labelledby="security-sessions" className="mt-10 border-t border-border pt-8">
         <h3 id="security-sessions" className="font-display text-2xl">

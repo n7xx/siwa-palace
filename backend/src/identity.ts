@@ -135,9 +135,10 @@ export async function currentIdentity(
     ]);
   }
   const [accountState, roles, credential] = await Promise.all([
-    pool.query<{ disabled_at: Date | null }>(`SELECT disabled_at FROM "user" WHERE id = $1`, [
-      result.user.id,
-    ]),
+    pool.query<{ disabled_at: Date | null; deleted_at: Date | null }>(
+      `SELECT disabled_at, deleted_at FROM "user" WHERE id = $1`,
+      [result.user.id],
+    ),
     pool.query<{ role: Role }>(`SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role`, [
       result.user.id,
     ]),
@@ -151,13 +152,17 @@ export async function currentIdentity(
       [result.user.id],
     ),
   ]);
-  // Disabled accounts (#61) hold no identity even if a session row
-  // survived: disabling deletes sessions in its transaction, and this
-  // per-request re-check closes the race where a sign-in minted a
-  // session just before the disable committed. All of the account's
-  // sessions are deleted so the cookie is dead everywhere, not only
-  // on this request.
-  if (!accountState.rows[0] || accountState.rows[0].disabled_at) {
+  // Disabled (#61) and trashed (0042) accounts hold no identity even
+  // if a session row survived: disabling/trashing deletes sessions in
+  // its transaction, and this per-request re-check closes the race
+  // where a sign-in minted a session just before that committed. All
+  // of the account's sessions are deleted so the cookie is dead
+  // everywhere, not only on this request.
+  if (
+    !accountState.rows[0] ||
+    accountState.rows[0].disabled_at ||
+    accountState.rows[0].deleted_at
+  ) {
     await pool.query(`DELETE FROM session WHERE user_id = $1`, [result.user.id]);
     return null;
   }
@@ -341,6 +346,10 @@ export async function requireAdmin(
  */
 export type ReauthAction =
   | "delete_user"
+  | "delete_admin_user"
+  | "permanent_delete_user"
+  | "restore_user"
+  | "open_sudo"
   | "revoke_role"
   | "create_user"
   | "reset_password"
@@ -350,7 +359,7 @@ export type ReauthAction =
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; null only for create_user, which has no target yet. */
+  /** Target user id; null only for create_user/open_sudo, which have no target. */
   subjectId?: string | null;
 }
 
@@ -373,8 +382,35 @@ export async function consumeReauthGrant(
   providerId?: string,
   binding?: ReauthBinding,
 ): Promise<boolean> {
-  if (!rawToken) return false;
-  const result = await pool.query(
+  return (
+    (await consumeReauthGrantDetailed(
+      pool,
+      userId,
+      rawToken,
+      purpose,
+      maxAgeSeconds,
+      providerId,
+      binding,
+    )) !== null
+  );
+}
+
+/**
+ * Same atomic consume, returning how the grant was proven (provider_id
+ * 'google' for Google reauth, null for a local password) so sudo open
+ * can record its auth method without trusting a client claim.
+ */
+export async function consumeReauthGrantDetailed(
+  pool: Pool | PoolClient,
+  userId: string,
+  rawToken: string,
+  purpose: string,
+  maxAgeSeconds: number,
+  providerId?: string,
+  binding?: ReauthBinding,
+): Promise<{ providerId: string | null } | null> {
+  if (!rawToken) return null;
+  const result = await pool.query<{ provider_id: string | null }>(
     `UPDATE reauth_grants SET used_at = now()
       WHERE token_hash = $1 AND user_id = $2 AND purpose = $3
         AND used_at IS NULL AND expires_at > now()
@@ -382,7 +418,7 @@ export async function consumeReauthGrant(
         AND ($5::text IS NULL OR provider_id = $5)
         AND action IS NOT DISTINCT FROM $6::text
         AND subject_id IS NOT DISTINCT FROM $7::text
-      RETURNING id`,
+      RETURNING id, provider_id`,
     [
       hashToken(rawToken),
       userId,
@@ -393,5 +429,5 @@ export async function consumeReauthGrant(
       binding?.subjectId ?? null,
     ],
   );
-  return result.rowCount === 1;
+  return result.rowCount === 1 ? { providerId: result.rows[0]?.provider_id ?? null } : null;
 }

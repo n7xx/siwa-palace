@@ -99,8 +99,9 @@ describe("Google reauth and team profiles", () => {
     expect(reauthPasswordFieldVisible(undefined)).toBe(true);
     expect(usersPage).toContain("reauthPasswordFieldVisible(selfProviders)");
     // Delete, revoke, create-user, reset-password, disable/enable and
-    // edit-profile email-change dialogs.
-    expect(usersPage.match(/\{showReauthPassword && \(/g)).toHaveLength(6);
+    // edit-profile email-change dialogs. The first five also hide the
+    // field while Sudo Mode covers a non-admin target.
+    expect(usersPage.match(/\{showReauthPassword &&/g)).toHaveLength(6);
     expect(usersPage).toContain('boundGoogleGrant("create_user")');
     expect(usersPage).toContain("boundGoogleGrant(statusAction, pendingStatusChange.userId)");
     // The delete form must not look like a login form to password

@@ -32,6 +32,13 @@ export const user = pgTable("user", {
   // adapter on the sign-in transaction's own connection.
   disabledAt: tsOpt("disabled_at"),
   disabledBy: text("disabled_by"),
+  // 30-day trash (0042). Mapped for the same session-hook reason as
+  // disabledAt: a trashed account must never mint a session.
+  deletedAt: tsOpt("deleted_at"),
+  deletedBy: text("deleted_by"),
+  purgeAfter: tsOpt("purge_after"),
+  preTrashDisabledAt: tsOpt("pre_trash_disabled_at"),
+  preTrashDisabledBy: text("pre_trash_disabled_by"),
 });
 
 export const session = pgTable("session", {
@@ -175,6 +182,44 @@ export const googleReauthChallenges = pgTable("google_reauth_challenges", {
   usedAt: tsOpt("used_at"),
 });
 
+// Better Auth passkey plugin credential table (0043). Field names match
+// the plugin model exactly (credentialID, publicKey, ...); the plugin
+// server API writes it during registration behind our admin-only
+// routes, and step-up verification reads it. publicKey is a public key,
+// never a secret, but it is still never returned by our list route.
+export const passkey = pgTable("passkey", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  publicKey: text("public_key").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  credentialID: text("credential_id").notNull().unique(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0),
+  deviceType: text("device_type").notNull(),
+  backedUp: boolean("backed_up").notNull().default(false),
+  transports: text("transports"),
+  createdAt: tsOpt("created_at"),
+  aaguid: text("aaguid"),
+});
+
+// Purpose-bound passkey step-up challenges (0043): one assertion, one
+// admin, one session, one action/subject, two minutes, single attempt.
+export const passkeyStepupChallenges = pgTable("passkey_stepup_challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull(),
+  purpose: text("purpose").notNull(),
+  action: text("action").notNull(),
+  subjectId: text("subject_id"),
+  challenge: text("challenge").notNull(),
+  createdAt: ts("created_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: tsOpt("used_at"),
+});
+
 // Pending verified email changes (0036, Instinct #68): only the token
 // hash is stored; the account email changes solely on confirmation
 // from the new mailbox.
@@ -191,6 +236,25 @@ export const emailChangeRequests = pgTable("email_change_requests", {
   createdAt: ts("created_at"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   confirmedAt: tsOpt("confirmed_at"),
+});
+
+// Session-bound Sudo Mode elevation (0042): one scope, ten minutes,
+// cascades away with its Better Auth session.
+export const sudoSessions = pgTable("sudo_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => session.id, { onDelete: "cascade" }),
+  scope: text("scope").notNull(),
+  authMethod: text("auth_method").notNull(),
+  openedAt: ts("opened_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  lastUsedAt: tsOpt("last_used_at"),
+  closedAt: tsOpt("closed_at"),
+  closedReason: text("closed_reason"),
 });
 
 export const auditEvents = pgTable("audit_events", {
@@ -555,7 +619,10 @@ export const schema = {
   invitations,
   reauthGrants,
   googleReauthChallenges,
+  passkey,
+  passkeyStepupChallenges,
   emailChangeRequests,
+  sudoSessions,
   auditEvents,
   roomCategories,
   physicalRooms,
