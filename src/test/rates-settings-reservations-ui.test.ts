@@ -18,15 +18,19 @@ describe("rates settings reservations RTL UI", () => {
 
   it("keeps reservation filters in one clean scrollable row", () => {
     const ui = read("src/components/admin/DashboardUI.tsx");
-    expect(ui).toContain("flex max-w-full flex-nowrap gap-2 overflow-x-auto");
+    expect(ui).toContain("flex w-fit max-w-full flex-nowrap items-center gap-1 overflow-x-auto");
+    expect(ui).toContain("[scrollbar-width:none]");
     expect(ui).not.toContain("flex flex-wrap gap-1.5");
     expect(ui).toContain("formatNumber(lang, o.count)");
-    expect(ui).toContain("inline-flex h-7 min-w-8 items-center justify-center rounded-md");
-    expect(ui).toContain("text-sm font-black leading-none tabular-nums");
+    expect(ui).toContain("inline-flex h-5 min-w-5 items-center justify-center rounded-full");
+    expect(ui).toContain("text-[11px] font-bold leading-none tabular-nums");
     expect(ui).toContain("aria-label={");
     expect(ui).toContain("`${o.label}: ${formatNumber(lang, o.count)}`");
     const reservations = read("src/routes/_authenticated/admin.reservations.tsx");
     expect(reservations).not.toContain("min-w-[980px]");
+    expect(reservations).toContain("flex flex-col items-center gap-4 border-b border-border");
+    expect(reservations).toContain("relative block w-full max-w-xl");
+    expect(reservations).toContain("flex w-full justify-center");
     expect(reservations).toContain("reservation-row group");
     expect(reservations).toContain('dir="ltr" className="font-mono tabular-nums"');
     expect(reservations).toContain("rtl:rotate-180");
