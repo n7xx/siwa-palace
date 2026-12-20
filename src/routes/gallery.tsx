@@ -30,8 +30,7 @@ export const Route = createFileRoute("/gallery")({
       { title: "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis" },
       {
         name: "description",
-        content:
-          "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
+        content: "Owner photographs of Siwa Palace, its rooms, pool, garden and Siwa Oasis.",
       },
       ...pageSocialMetadata(
         "Gallery — Siwa Palace",
