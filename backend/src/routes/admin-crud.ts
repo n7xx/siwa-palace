@@ -140,8 +140,7 @@ export const roomCategorySchema = z
   })
   .transform((value) => ({
     ...value,
-    minOccupancy:
-      value.minOccupancy ?? (canonicalRoomCategory(value.name) === "triple" ? 2 : 1),
+    minOccupancy: value.minOccupancy ?? (canonicalRoomCategory(value.name) === "triple" ? 2 : 1),
   }));
 
 export const physicalRoomSchema = z
@@ -1018,7 +1017,14 @@ async function writeWithAudit<T>(
  * client resent those fields. Normalize only values taken from the stored
  * row; values the client sent are still validated strictly.
  */
-const NUMERIC_EXISTING_FIELDS = new Set(["nightlyRateMinor", "depositPercent", "discountPercent"]);
+const NUMERIC_EXISTING_FIELDS = new Set([
+  "nightlyRateMinor",
+  "perPersonRateMinor",
+  "minOccupancy",
+  "maxOccupancy",
+  "depositPercent",
+  "discountPercent",
+]);
 function normalizeExisting(field: string, value: unknown): unknown {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (NUMERIC_EXISTING_FIELDS.has(field) && typeof value === "string") return Number(value);
