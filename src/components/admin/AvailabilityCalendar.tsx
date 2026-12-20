@@ -222,6 +222,7 @@ export function AvailabilityMonthGrid({
   categoryDayByDate,
   statusLabel,
   freeOfTotal,
+  closedLabel,
   dayLabel,
   previousMonthLabel,
   nextMonthLabel,
@@ -244,6 +245,7 @@ export function AvailabilityMonthGrid({
   categoryDayByDate: Map<string, CategoryCalendarDay>;
   statusLabel: (status: CalendarDayStatus) => string;
   freeOfTotal: (day: CategoryCalendarDay) => string;
+  closedLabel?: (day: CategoryCalendarDay) => string;
   dayLabel: (date: string) => string;
   previousMonthLabel: string;
   nextMonthLabel: string;
@@ -378,7 +380,7 @@ export function AvailabilityMonthGrid({
             ? (pastLabel ?? "")
             : day
               ? categoryDay
-                ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}`
+                ? `${statusLabel(day.status)} · ${freeOfTotal(categoryDay)}${categoryDay.closedRooms > 0 ? ` · ${closedLabel?.(categoryDay) ?? `${statusLabel("closed")} ${categoryDay.closedRooms}`}` : ""}`
                 : statusLabel(day.status)
               : "";
           const label = `${dayLabel(iso)}${detail ? ` · ${detail}` : ""}`;
@@ -388,6 +390,9 @@ export function AvailabilityMonthGrid({
               type="button"
               data-date={iso}
               data-status={isPast ? "past" : day?.status}
+              data-closed-rooms={
+                !isPast && categoryDay?.closedRooms ? categoryDay.closedRooms : undefined
+              }
               data-past={isPast || undefined}
               data-in-range={inRange || undefined}
               disabled={isPast}
@@ -468,6 +473,32 @@ export function AvailabilityMonthGrid({
                   }}
                 >
                   {categoryDay.freeRooms}/{categoryDay.totalRooms}
+                </span>
+              ) : null}
+              {categoryDay && !isPast && categoryDay.closedRooms > 0 ? (
+                <span
+                  data-testid="calendar-closed-badge"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    maxWidth: "100%",
+                    padding: "2px 6px",
+                    borderRadius: 999,
+                    border: "1px solid #52525b",
+                    backgroundColor: "#3f3f46",
+                    color: "#ffffff",
+                    fontSize: 10,
+                    lineHeight: 1.1,
+                    fontWeight: 800,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  <CalendarOff aria-hidden size={11} />
+                  {closedLabel?.(categoryDay) ??
+                    `${statusLabel("closed")} ${categoryDay.closedRooms}`}
                 </span>
               ) : null}
             </button>
@@ -564,6 +595,14 @@ export function AvailabilityCalendar({
       .replace("{free}", formatNumber(lang, day.freeRooms))
       .replace("{total}", formatNumber(lang, day.totalRooms));
 
+  const selectedTargetLabel =
+    mode === "category"
+      ? selectedCategory
+        ? importedText(selectedCategory.name, lang) || dc("unnamedRoom")
+        : dc("closureSelectTypes")
+      : selectedRoom
+        ? selectedRoom.label || dc("unnamedRoom")
+        : dc("closureSelectRooms");
   const toggleChecked = (set: Set<string>, id: string, checked: boolean) => {
     const next = new Set(set);
     if (checked) next.add(id);
@@ -803,9 +842,7 @@ export function AvailabilityCalendar({
           className="min-h-12 w-full justify-between gap-3 rounded-full border-copper/35 bg-card px-4 font-extrabold hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper sm:w-80"
           aria-label={mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
         >
-          <span className="min-w-0 truncate text-start">
-            {mode === "category" ? dc("closureSelectTypes") : dc("closureSelectRooms")}
-          </span>
+          <span className="min-w-0 truncate text-start">{selectedTargetLabel}</span>
           <span className="flex shrink-0 items-center gap-2">
             <span className="inline-flex min-h-7 items-center rounded-full border border-copper/40 bg-copper/10 px-2.5 text-xs font-extrabold tabular-nums text-copper">
               {formatNumber(lang, modeChecked.size)} {dc("closureSelectedCount")}
@@ -971,8 +1008,13 @@ export function AvailabilityCalendar({
               <bdi className="font-extrabold tabular-nums">
                 {formatNumber(
                   lang,
-                  currentMonthDays.filter((day) => day.date >= todayISO() && day.status === status)
-                    .length,
+                  currentMonthDays.filter(
+                    (day) =>
+                      day.date >= todayISO() &&
+                      (status === "closed" && mode === "category"
+                        ? categoryDayByDate.get(day.date)?.closedRooms
+                        : day.status === status),
+                  ).length,
                 )}
               </bdi>
             </span>
@@ -995,6 +1037,9 @@ export function AvailabilityCalendar({
           categoryDayByDate={mode === "category" ? categoryDayByDate : new Map()}
           statusLabel={statusLabel}
           freeOfTotal={freeOfTotal}
+          closedLabel={(day) =>
+            dc("calendarClosedRooms").replace("{count}", formatNumber(lang, day.closedRooms))
+          }
           dayLabel={(date) => formatDate(date, lang)}
           previousMonthLabel={dc("previousMonth")}
           nextMonthLabel={dc("nextMonth")}
