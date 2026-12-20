@@ -162,7 +162,7 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     expect(calendar).toContain(
       "[--cell-size:2.65rem] min-[420px]:[--cell-size:3.1rem] sm:p-5 sm:[--cell-size:3.35rem]",
     );
-    expect(calendar).toContain('caption_label: "text-base font-medium"');
+    expect(calendar).toContain('caption_label: "text-lg font-bold tracking-tight"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
     expect(calendar).not.toContain("md:grid-cols-2");
     expect(calendar).not.toContain("max-w-[760px]");

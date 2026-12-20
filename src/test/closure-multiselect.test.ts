@@ -6,6 +6,7 @@ import { loadAllTupleCopy } from "@/lib/tuple-copy";
 
 const inventory = readFileSync("src/routes/_authenticated/admin.inventory.tsx", "utf8");
 const backend = readFileSync("backend/src/routes/admin-crud.ts", "utf8");
+const calendar = readFileSync("src/components/admin/AvailabilityCalendar.tsx", "utf8");
 
 describe("multi-select room closures", () => {
   beforeAll(async () => {
@@ -32,6 +33,42 @@ describe("multi-select room closures", () => {
     expect(inventory).toContain("r.reference");
     expect(inventory).toContain('dc("closureCloseNonConflicting")');
     expect(inventory).toContain('"pending", "awaiting_payment", "confirmed"');
+  });
+
+  it("closes rooms with checkboxes directly in the availability calendar", () => {
+    expect(calendar).not.toContain("<select");
+    expect(calendar).toContain("checkedCategoryIds");
+    expect(calendar).toContain("checkedRoomIds");
+    expect(calendar).toContain('dc("closureSelectTypes")');
+    expect(calendar).toContain('dc("closureSelectRooms")');
+    expect(calendar).toContain('type="date"');
+    expect(calendar).toContain('bc("adm.inv.reason")');
+    expect(calendar).toContain("submitClosure");
+    expect(calendar).toContain("conflictRows");
+    expect(calendar).toContain('dc("closureBookingConflict")');
+    expect(inventory).toContain("closeFromCalendar");
+    expect(inventory).toContain("saveBlocks(");
+  });
+
+  it("select all toggles, updates its label and shows partial state", () => {
+    expect(calendar).toContain("SelectAllToggle");
+    expect(calendar).toContain("el.indeterminate = indeterminate");
+    expect(calendar).toContain('aria-checked={indeterminate ? "mixed" : checked}');
+    expect(calendar).toContain("checked ? clearLabel : selectLabel");
+    expect(calendar).toContain("partiallySelected");
+    expect(calendar).toContain("toggleSelectAll");
+    expect(inventory).toContain("<SelectAllToggle");
+    expect(inventory).not.toContain("onClick={() => setSelectedBlocks(new Set())}");
+  });
+
+  it("calendar days, count badge, legend and selected day are clear", () => {
+    expect(calendar).toContain('dc("calendarCountHint")');
+    expect(calendar).toContain("5/5");
+    expect(calendar).toContain("text-base font-extrabold");
+    expect(calendar).toContain("rounded-full border border-current/30");
+    expect(calendar).toContain("rounded-full border border-border bg-card px-2.5 py-1");
+    expect(calendar).toContain("ring-copper");
+    expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
   });
 
   it("server refuses closures overlapping active bookings", () => {
