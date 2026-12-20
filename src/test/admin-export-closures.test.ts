@@ -80,6 +80,15 @@ describe("admin Excel and PDF exports", () => {
         "AdminExportButtons",
       );
     }
+    const exportUi = readFileSync("src/components/admin/AdminExportButtons.tsx", "utf8");
+    expect(exportUi).toContain('data-export-premium="true"');
+    expect(exportUi).toContain("from-copper to-primary");
+    expect(exportUi).toContain("excelDesc");
+    expect(exportUi).toContain("pdfDesc");
+    const support = readFileSync("src/routes/_authenticated/admin.support.tsx", "utf8");
+    const thread = readFileSync("src/components/SupportChatThread.tsx", "utf8");
+    expect(support).toContain('data-support-premium="true"');
+    expect(thread).toContain('data-support-thread-premium="true"');
     const backend = readFileSync("backend/src/routes/admin-crud.ts", "utf8");
     expect(backend).toContain('app.post("/api/admin/exports/audit"');
     expect(backend).toContain("requireStaff(ctx.auth, ctx.pool, req, reply)");

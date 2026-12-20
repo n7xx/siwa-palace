@@ -273,13 +273,32 @@ function SupportInboxPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1500px]">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">{copy("inbox")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {copy("conversations")}
-            {totalUnread > 0 ? ` · ${totalUnread} ${copy("unread")}` : ""}
-          </p>
+      <div
+        data-support-premium="true"
+        className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[1.75rem] border border-copper/25 bg-gradient-to-br from-copper/15 via-card to-background/80 px-5 py-5 shadow-[0_24px_70px_-42px_rgba(0,0,0,0.85)] sm:px-6"
+      >
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-copper via-amber-400 to-primary"
+        />
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper shadow-inner">
+            <MessagesSquare aria-hidden className="size-7" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl font-extrabold tracking-tight">{copy("inbox")}</h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 py-1 text-xs font-extrabold text-foreground shadow-sm">
+                <span aria-hidden className="size-2 rounded-full bg-emerald-500" />
+                {conversations.length} {copy("conversations")}
+              </span>
+              {totalUnread > 0 && (
+                <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-xs font-extrabold text-primary-foreground shadow-sm">
+                  {totalUnread} {copy("unread")}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
         <AdminExportButtons
           section="support"
@@ -329,14 +348,14 @@ function SupportInboxPage() {
       )}
 
       {listQuery.isSuccess && (
-        <div className="mt-4 grid h-[calc(100dvh-13rem)] min-h-[560px] overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="mt-4 grid h-[calc(100dvh-15rem)] min-h-[560px] overflow-hidden rounded-[1.75rem] border border-copper/25 bg-card shadow-[0_30px_90px_-48px_rgba(0,0,0,0.9)] ring-1 ring-foreground/5 lg:grid-cols-[390px_minmax(0,1fr)]">
           <aside
             className={`min-h-0 flex-col border-border bg-card lg:flex lg:border-e ${
               selectedId ? "hidden lg:flex" : "flex"
             }`}
             aria-label={copy("conversations")}
           >
-            <div className="shrink-0 space-y-3 border-b border-border bg-card px-4 py-4">
+            <div className="shrink-0 space-y-3 border-b border-copper/20 bg-gradient-to-b from-copper/10 via-card to-card px-4 py-4">
               <label className="relative block">
                 <span className="sr-only">{copy("searchConversations")}</span>
                 <Search
@@ -348,11 +367,11 @@ function SupportInboxPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={copy("searchConversations")}
-                  className="h-11 w-full rounded-full border border-border bg-background ps-10 pe-4 text-sm text-foreground shadow-inner outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/40"
+                  className="h-12 w-full rounded-2xl border border-border bg-background/90 ps-11 pe-4 text-sm font-semibold text-foreground shadow-inner outline-none transition placeholder:font-medium placeholder:text-muted-foreground hover:border-copper/45 focus:border-copper focus:ring-2 focus:ring-copper/35"
                 />
               </label>
               <div
-                className="grid grid-cols-3 rounded-full border border-border bg-background p-1"
+                className="grid grid-cols-3 rounded-2xl border border-border bg-background/80 p-1 shadow-inner"
                 role="group"
                 aria-label={copy("inbox")}
               >
@@ -361,10 +380,10 @@ function SupportInboxPage() {
                     key={status || "all"}
                     type="button"
                     aria-pressed={filter === status}
-                    className={`min-h-9 rounded-full px-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`min-h-10 rounded-xl px-2 text-sm font-extrabold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${
                       filter === status
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"
+                        ? "bg-gradient-to-br from-primary to-primary/85 text-primary-foreground shadow-[0_12px_28px_-16px_rgba(0,0,0,0.85)]"
+                        : "text-muted-foreground hover:bg-card hover:text-foreground hover:shadow-sm"
                     }`}
                     onClick={() => setFilter(status)}
                   >
@@ -403,17 +422,17 @@ function SupportInboxPage() {
                     <button
                       type="button"
                       aria-current={selected}
-                      className={`relative flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      className={`relative flex w-full items-start gap-3 rounded-[1.35rem] border px-3.5 py-3.5 text-start transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper ${
                         selected
-                          ? "bg-secondary text-secondary-foreground shadow-sm ring-1 ring-border"
-                          : "hover:bg-secondary/60"
+                          ? "border-copper/45 bg-gradient-to-br from-copper/15 via-secondary to-card text-secondary-foreground shadow-[0_18px_42px_-28px_rgba(0,0,0,0.85)]"
+                          : "border-transparent hover:-translate-y-0.5 hover:border-border hover:bg-secondary/60 hover:shadow-sm"
                       }`}
                       onClick={() => setSelectedId(conversation.id)}
                     >
                       <span className="relative shrink-0">
                         <span
                           aria-hidden
-                          className="grid size-12 place-items-center rounded-full text-sm font-bold text-white shadow-sm ring-2 ring-card"
+                          className="grid size-12 place-items-center rounded-2xl text-sm font-extrabold text-white shadow-[0_14px_30px_-16px_rgba(0,0,0,0.85)] ring-2 ring-card"
                           style={{ backgroundColor: avatarColor(name) }}
                         >
                           {initials(name)}
@@ -506,12 +525,12 @@ function SupportInboxPage() {
             aria-label={copy("title")}
           >
             {!selectedId ? (
-              <div className="grid flex-1 place-items-center bg-background/45 p-8 text-center">
+              <div className="grid flex-1 place-items-center bg-[radial-gradient(circle_at_top,hsl(var(--secondary)/0.7),transparent_58%)] bg-background/55 p-8 text-center">
                 <div className="max-w-sm">
-                  <span className="mx-auto grid size-16 place-items-center rounded-full border border-border bg-card text-primary shadow-sm">
-                    <MessagesSquare aria-hidden className="size-7" />
+                  <span className="mx-auto grid size-20 place-items-center rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/20 via-card to-background text-copper shadow-[0_24px_55px_-30px_rgba(0,0,0,0.85)]">
+                    <MessagesSquare aria-hidden className="size-9" />
                   </span>
-                  <p className="mt-4 text-base font-semibold text-foreground">
+                  <p className="mt-5 text-lg font-extrabold text-foreground">
                     {copy("selectConversation")}
                   </p>
                 </div>
@@ -526,7 +545,7 @@ function SupportInboxPage() {
               />
             ) : (
               <>
-                <header className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-3 py-3 shadow-[0_1px_0_hsl(var(--border)/0.35)] sm:px-4">
+                <header className="flex shrink-0 items-center gap-3 border-b border-copper/20 bg-gradient-to-r from-copper/10 via-card to-card px-3 py-3.5 shadow-[0_12px_34px_-28px_rgba(0,0,0,0.85)] sm:px-4">
                   <Button
                     type="button"
                     variant="ghost"
@@ -541,7 +560,7 @@ function SupportInboxPage() {
                   <span className="relative shrink-0">
                     <span
                       aria-hidden
-                      className="grid size-11 place-items-center rounded-full text-sm font-bold text-white shadow-sm"
+                      className="grid size-12 place-items-center rounded-2xl text-sm font-extrabold text-white shadow-[0_14px_30px_-16px_rgba(0,0,0,0.85)] ring-2 ring-card"
                       style={{ backgroundColor: avatarColor(selectedName) }}
                     >
                       {initials(selectedName)}
@@ -584,7 +603,7 @@ function SupportInboxPage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="rounded-full"
+                        className="min-h-11 rounded-full border-copper/35 bg-card px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 focus-visible:ring-2 focus-visible:ring-copper"
                         onClick={() => void toggleStatus()}
                       >
                         {thread.conversation.status === "open" ? (

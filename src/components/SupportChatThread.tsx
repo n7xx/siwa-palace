@@ -143,7 +143,10 @@ export function SupportChatThread({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[radial-gradient(circle_at_top,hsl(var(--secondary)/0.55),transparent_55%)] bg-background/60">
+    <div
+      data-support-thread-premium="true"
+      className="flex min-h-0 flex-1 flex-col bg-[radial-gradient(circle_at_top_right,hsl(var(--secondary)/0.75),transparent_52%),radial-gradient(circle_at_bottom_left,hsl(var(--accent)/0.35),transparent_48%)] bg-background/65"
+    >
       <div
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth px-3 py-4 sm:px-5"
@@ -156,7 +159,7 @@ export function SupportChatThread({
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-full bg-card shadow-sm"
+              className="min-h-10 rounded-full border-copper/35 bg-card px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 focus-visible:ring-2 focus-visible:ring-copper"
               disabled={loadingOlder}
               onClick={onLoadOlder}
             >
@@ -167,7 +170,7 @@ export function SupportChatThread({
         {messages.length === 0 && (
           <div className="grid h-full min-h-64 place-items-center text-center">
             <div className="max-w-xs">
-              <span className="mx-auto grid size-14 place-items-center rounded-full border border-border bg-card text-primary shadow-sm">
+              <span className="mx-auto grid size-16 place-items-center rounded-[1.35rem] border border-copper/25 bg-gradient-to-br from-copper/20 via-card to-background text-copper shadow-[0_22px_50px_-30px_rgba(0,0,0,0.85)]">
                 <MessageCircle aria-hidden className="size-6" />
               </span>
               <p className="mt-4 text-base font-semibold text-foreground">{copy("empty")}</p>
@@ -193,7 +196,7 @@ export function SupportChatThread({
                   <div className="sticky top-0 z-10 my-4 flex justify-center first:mt-0">
                     <time
                       dateTime={message.createdAt}
-                      className="rounded-full border border-border bg-card/95 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-sm backdrop-blur"
+                      className="rounded-full border border-copper/25 bg-card/95 px-3.5 py-1.5 text-[11px] font-extrabold text-foreground shadow-[0_12px_30px_-20px_rgba(0,0,0,0.85)] backdrop-blur"
                     >
                       {dayLabel(message, dayKey)}
                     </time>
@@ -207,7 +210,7 @@ export function SupportChatThread({
                   {!own && (
                     <span
                       aria-hidden
-                      className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white shadow-sm ring-2 ring-background ${
+                      className={`grid size-10 shrink-0 place-items-center rounded-2xl text-xs font-extrabold text-white shadow-[0_14px_30px_-16px_rgba(0,0,0,0.85)] ring-2 ring-background ${
                         endsGroup ? "bg-primary" : "invisible"
                       }`}
                     >
@@ -216,10 +219,10 @@ export function SupportChatThread({
                   )}
                   <article
                     aria-label={senderLabel}
-                    className={`min-w-24 max-w-[min(82%,34rem)] px-4 py-2.5 text-[15px] leading-relaxed shadow-[0_2px_10px_hsl(var(--foreground)/0.08)] ring-1 ring-foreground/5 sm:max-w-[68%] ${
+                    className={`min-w-24 max-w-[min(82%,34rem)] px-4 py-3 text-[15px] leading-relaxed shadow-[0_18px_42px_-28px_rgba(0,0,0,0.85)] ring-1 sm:max-w-[68%] ${
                       own
-                        ? "bg-gradient-to-br from-primary to-primary/85 text-primary-foreground"
-                        : "bg-card text-card-foreground"
+                        ? "bg-gradient-to-br from-primary via-primary to-copper/80 text-primary-foreground ring-primary/30"
+                        : "border border-border/70 bg-gradient-to-br from-card via-card to-background/80 text-card-foreground ring-foreground/5"
                     } ${
                       own
                         ? `rounded-[1.35rem] ${startsGroup ? "rounded-se-md" : ""} ${
@@ -267,7 +270,7 @@ export function SupportChatThread({
         </div>
       </div>
       {!readOnly && (
-        <div className="shrink-0 border-t border-border bg-card/95 px-3 py-3 backdrop-blur sm:px-4">
+        <div className="shrink-0 border-t border-copper/20 bg-gradient-to-b from-card/95 to-background/90 px-3 py-3.5 shadow-[0_-18px_45px_-38px_rgba(0,0,0,0.9)] backdrop-blur sm:px-4">
           {(sendError || tooLong) && (
             <p
               role="alert"
@@ -280,7 +283,7 @@ export function SupportChatThread({
             <label className="sr-only" htmlFor={`support-chat-input-${ownRole}`}>
               {placeholder}
             </label>
-            <div className="min-w-0 flex-1 rounded-3xl border border-border bg-background shadow-inner transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
+            <div className="min-w-0 flex-1 rounded-[1.65rem] border border-border bg-background/95 shadow-[inset_0_2px_10px_rgba(0,0,0,0.06),0_16px_38px_-30px_rgba(0,0,0,0.85)] transition focus-within:-translate-y-0.5 focus-within:border-copper focus-within:ring-2 focus-within:ring-copper/35">
               <textarea
                 ref={textareaRef}
                 id={`support-chat-input-${ownRole}`}
@@ -302,7 +305,7 @@ export function SupportChatThread({
             <Button
               type="button"
               size="icon"
-              className="size-11 shrink-0 rounded-full shadow-sm disabled:shadow-none"
+              className="size-12 shrink-0 rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-[0_16px_34px_-18px_rgba(0,0,0,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-20px_rgba(0,0,0,0.9)] focus-visible:ring-2 focus-visible:ring-copper disabled:translate-y-0 disabled:shadow-none"
               disabled={!trimmed || tooLong || sending}
               aria-label={sending ? copy("sending") : copy("send")}
               title={sending ? copy("sending") : copy("send")}
