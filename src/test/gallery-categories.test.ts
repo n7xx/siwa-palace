@@ -7,7 +7,7 @@ import {
   slugifyGalleryCategory,
   sortGalleryItemsForDisplay,
 } from "@/lib/gallery-categories";
-import { MEDIA_SLOTS, resolveMedia } from "@/lib/media";
+import { MEDIA_SLOTS, resolveMedia, resolveMediaItems } from "@/lib/media";
 import { seedData } from "@/lib/store";
 import type { GalleryCategory, GalleryItem } from "@/lib/types";
 

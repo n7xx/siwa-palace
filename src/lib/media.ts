@@ -43,6 +43,16 @@ export function resolveMedia(data: StoreData, slot: MediaSlot | string): Gallery
     .sort((a, b) => a.order - b.order)[0];
 }
 
+export function resolveMediaItems(data: StoreData, slot: MediaSlot | string): GalleryItem[] {
+  return data.gallery
+    .filter((g) => {
+      if (!g.visible || !g.url || g.isPlaceholder || g.type !== "image") return false;
+      const category = galleryItemCategory(data.galleryCategories, g);
+      if (category) return category.slug === slot && category.active;
+      return g.category === slot;
+    })
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+}
 export function gallerySrcSet(item: GalleryItem | undefined): string | undefined {
   return item?.srcSet;
 }

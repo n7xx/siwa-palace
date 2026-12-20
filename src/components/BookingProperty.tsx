@@ -22,8 +22,7 @@ import { PlaceholderImage } from "./PlaceholderImage";
 import { roomReferencePhotos } from "@/lib/room-reference-media";
 import { RoomPhotoLink } from "./RoomPhotoLink";
 import { DEST } from "@/lib/editorial-media";
-import { galleryDisplayUrl } from "@/lib/media";
-import { isGalleryItemPublic, sortGalleryItemsForDisplay } from "@/lib/gallery-categories";
+import { galleryDisplayUrl, MEDIA_SLOTS, resolveMediaItems } from "@/lib/media";
 import { DiscountBadge } from "./DiscountBadge";
 import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 
@@ -89,16 +88,9 @@ export function PropertyOverview() {
   const c = useCopy();
   const { data } = useStore();
   const { lang } = useI18n();
-  const photos = sortGalleryItemsForDisplay(
-    data.galleryCategories,
-    data.gallery.filter(
-      (photo) =>
-        isGalleryItemPublic(data.galleryCategories, photo) &&
-        !photo.sample &&
-        galleryDisplayUrl(photo) &&
-        !photo.isPlaceholder,
-    ),
-  ).slice(0, 5);
+  const photos = resolveMediaItems(data, MEDIA_SLOTS.aboutStory)
+    .filter((photo) => !photo.sample && galleryDisplayUrl(photo))
+    .slice(0, 5);
   return (
     <>
       <PropertySectionNav />

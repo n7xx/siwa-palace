@@ -11,7 +11,13 @@ import { useCopy } from "@/lib/site-copy";
 import { DEST } from "@/lib/editorial-media";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
-import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import {
+  galleryDisplayUrl,
+  gallerySrcSet,
+  resolveMedia,
+  resolveMediaItems,
+  MEDIA_SLOTS,
+} from "@/lib/media";
 import { ArrowUpRight, Leaf, Waves, Mountain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -50,6 +56,7 @@ function AboutPage() {
       b.status === "published",
   );
   const story = resolveMedia(data, MEDIA_SLOTS.aboutStory);
+  const aboutPhotos = resolveMediaItems(data, MEDIA_SLOTS.aboutStory).slice(0, 5);
 
   return (
     <PageShell overlay>
@@ -68,12 +75,28 @@ function AboutPage() {
       </p>
       <section className="about-story mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8 lg:py-28">
         <div className="md:col-span-5">
-          {story ? (
+          {aboutPhotos.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2" aria-label={c("about.title")}>
+              {aboutPhotos.map((photo, index) => (
+                <img
+                  key={photo.id}
+                  src={galleryDisplayUrl(photo)}
+                  srcSet={gallerySrcSet(photo)}
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  alt={
+                    importedText(photo.caption, lang) ||
+                    (lang === "en" ? photo.alt : c("about.title"))
+                  }
+                  className={`${index === 0 ? "col-span-2 aspect-[16/10]" : "aspect-[4/3]"} w-full object-cover`}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ))}
+            </div>
+          ) : story ? (
             <img
               src={galleryDisplayUrl(story)}
-              alt={
-                importedText(story.caption, lang) || (lang === "en" ? story.alt : c("about.title"))
-              }
+              alt={c("about.title")}
               className="aspect-[4/5] w-full object-cover"
               loading="lazy"
             />
