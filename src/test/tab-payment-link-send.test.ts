@@ -59,9 +59,11 @@ describe("Tab payment link staff popup", () => {
     expect(read("src/components/ui/sonner.tsx")).toContain("zIndex: 100");
   });
 
-  it("does not suppress delivered or account-seen popups as duplicates", () => {
+  it("shows delivered or account-seen popups through the one-toast gate", () => {
     const notifications = read("src/components/admin/AdminNotifications.tsx");
-    expect(notifications).toContain("if (duplicate && !isTabDelivery) continue");
+    // The synchronous gate collapses one action's event burst to a single
+    // toast; a Tab delivery event still pops when it is that one toast.
+    expect(notifications).toContain("toastGateRef.current.tryAcquire(notification)");
     expect(notifications).toContain("toast.success(title");
     expect(notifications).toContain("toast.error(title");
   });
