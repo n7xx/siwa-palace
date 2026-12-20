@@ -622,23 +622,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             />
           </div>
           <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
-            <Panel
-              title={dc("roomClosures")}
-              icon={CalendarOff}
-              bodyClassName="p-3 sm:p-4"
-              action={
-                canWrite ? (
-                  <Button
-                    size="sm"
-                    className="min-h-11 rounded-full px-5 font-extrabold shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-                    onClick={openNewBlock}
-                  >
-                    <CalendarOff />
-                    {dc("closeRooms")}
-                  </Button>
-                ) : undefined
-              }
-            >
+            <Panel title={dc("roomClosures")} icon={CalendarOff} bodyClassName="p-3 sm:p-4">
               {sortedBlocks.length === 0 ? (
                 <EmptyState
                   icon={CalendarOff}
@@ -648,7 +632,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
               ) : (
                 <>
                   {canWrite && (
-                    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-background/60 px-4 py-3 shadow-sm">
+                    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-background/60 px-4 py-3">
                       <SelectAllToggle
                         checked={
                           sortedBlocks.length > 0 && selectedBlocks.size === sortedBlocks.length
@@ -666,13 +650,13 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           )
                         }
                       />
-                      <span className="rounded-full border border-border/70 bg-card px-3 py-1.5 text-sm font-bold text-muted-foreground shadow-sm">
+                      <span className="rounded-full border border-border/70 bg-card px-3 py-1.5 text-sm font-bold text-muted-foreground">
                         {formatNumber(lang, selectedBlocks.size)} {dc("closureSelectedCount")}
                       </span>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="min-h-11 rounded-full px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                        className="min-h-11 rounded-full px-4 font-extrabold transition"
                         disabled={!selectedBlocks.size || busy}
                         onClick={() => setPendingReopenSelected(true)}
                       >
@@ -689,7 +673,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li
                           key={b.id}
-                          className="flex min-h-16 flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 px-4 py-3 text-sm shadow-sm transition hover:-translate-y-0.5 hover:border-copper/40 hover:shadow-md"
+                          className="flex min-h-16 flex-wrap items-center gap-3 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 px-4 py-3 text-sm transition hover:border-copper/40"
                         >
                           {canWrite && (
                             <input
@@ -707,7 +691,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               }
                             />
                           )}
-                          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
                             <CalendarOff size={18} />
                           </span>
                           <div className="min-w-0 flex-1">
@@ -727,7 +711,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="size-11 rounded-full border border-border/80 bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-copper/60 hover:shadow-md"
+                                className="size-11 rounded-full border border-border/80 bg-card transition hover:border-copper/60"
                                 aria-label={`${dc("editBlock")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
                                 disabled={busy}
                                 onClick={() => setEditBlock({ ...b })}
@@ -737,7 +721,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="min-h-11 rounded-full px-4 font-extrabold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                                className="min-h-11 rounded-full px-4 font-extrabold transition"
                                 aria-label={`${dc("openBlockDays")}: ${closureLabel(b)} ${fmt(b.start)} - ${fmt(b.end)}`}
                                 disabled={busy}
                                 onClick={() => setPendingDeleteBlock(b)}
@@ -775,7 +759,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 canWrite && missingCategory ? (
                   <Button
                     size="sm"
-                    className="min-h-11 rounded-full px-5 font-extrabold shadow-[0_14px_34px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                    className="min-h-11 rounded-full px-5 font-extrabold transition focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     onClick={() =>
                       setEditCat({
                         id: makeId("cat"),
@@ -797,17 +781,21 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 ) : undefined
               }
             >
-              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/25 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5 shadow-sm">
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.7)]">
+              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/35 bg-card px-4 py-3.5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground">
                   <Sparkles size={20} aria-hidden />
                 </span>
                 <p className="min-w-0 flex-1 text-sm font-semibold leading-6 text-foreground/90">
                   {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
                 </p>
                 {archivedCategoryCount > 0 && (
-                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-xs font-extrabold text-foreground">
+                  <span
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 text-xs font-extrabold text-foreground"
+                    aria-label={`${dc("legacyRoom")}: ${formatNumber(lang, archivedCategoryCount)}`}
+                  >
                     <Archive size={14} className="text-copper" aria-hidden />
-                    <bdi>{formatNumber(lang, archivedCategoryCount)}</bdi>
+                    {dc("legacyRoom")}
+                    <bdi className="tabular-nums">{formatNumber(lang, archivedCategoryCount)}</bdi>
                   </span>
                 )}
                 <Button
@@ -836,7 +824,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     <li key={c.id} className="min-w-0">
                       <article
                         data-room-category-card={kind ?? c.id}
-                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-gradient-to-b from-card via-card to-background/70 shadow-[0_18px_50px_-28px_rgba(0,0,0,0.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
+                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
                       >
                         <div
                           aria-hidden
@@ -844,7 +832,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                         />
                         <div className="flex flex-1 flex-col p-5">
                           <div className="flex items-start justify-between gap-3">
-                            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper shadow-inner">
+                            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper">
                               <CategoryIcon size={27} strokeWidth={1.7} aria-hidden />
                             </span>
                             <div className="flex min-w-0 flex-wrap justify-end gap-1.5">
@@ -863,7 +851,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           </h3>
 
                           <dl className="mt-5 grid grid-cols-2 gap-2.5">
-                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3">
                               <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
                                 <Users size={13} className="text-copper" aria-hidden />
                                 {bc("adm.inv.maxOcc")}
@@ -872,7 +860,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                                 ≤ <bdi>{formatNumber(lang, c.maxOccupancy)}</bdi>
                               </dd>
                             </div>
-                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3">
                               <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
                                 <DoorOpen size={13} className="text-copper" aria-hidden />
                                 {bc("adm.inv.rooms")}
@@ -889,7 +877,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                           {(c.discountPercent ?? 0) > 0 &&
                             c.discountStartDate &&
                             c.discountEndDate && (
-                              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-copper px-3 py-1.5 text-xs font-extrabold text-copper-foreground shadow-sm">
+                              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-copper px-3 py-1.5 text-xs font-extrabold text-copper-foreground">
                                 <BadgeCheck size={14} aria-hidden />
                                 {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
                                 {fmt(c.discountEndDate)}
@@ -905,7 +893,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold transition hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                                 aria-label={`${dc("editCategory")}: ${categoryName}`}
                                 title={`${dc("editCategory")}: ${categoryName}`}
                                 disabled={busy}
@@ -917,7 +905,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className={`min-h-11 rounded-full border px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
+                                className={`min-h-11 rounded-full border px-4 font-extrabold transition focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
                                 title={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
                                 aria-pressed={c.active}
@@ -1147,15 +1135,18 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                   <div>
                     <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                       <Sparkles size={16} className="text-copper" />
-                      {formatNumber(lang, visibleRooms.length)} /{" "}
-                      {formatNumber(lang, data.rooms.length)}
+                      {bc("adm.inv.rooms")}:{" "}
+                      <bdi className="tabular-nums">
+                        {formatNumber(lang, visibleRooms.length)} /{" "}
+                        {formatNumber(lang, data.rooms.length)}
+                      </bdi>
                     </p>
                     <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                       {dc("physicalRoomsHint")}
                     </p>
                   </div>
                   {legacyRoomCount > 0 && (
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-sm font-semibold shadow-sm transition hover:border-copper/50">
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-sm font-semibold transition hover:border-copper/50">
                       <Archive size={16} className="text-copper" />
                       <input
                         type="checkbox"
@@ -1167,7 +1158,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                     </label>
                   )}
                 </div>
-                <div className="grid gap-3 rounded-3xl border border-border/80 bg-background/50 p-3 shadow-sm backdrop-blur sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_12rem_12rem_12rem]">
+                <div className="grid gap-3 rounded-3xl border border-border/80 bg-background/50 p-3 backdrop-blur sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_12rem_12rem_12rem]">
                   <label className="relative block sm:col-span-2 xl:col-span-1">
                     <span className="sr-only">{dc("roomSearchPlaceholder")}</span>
                     <Search
@@ -1268,7 +1259,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                       return (
                         <li key={r.id}>
                           <article
-                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card shadow-[0_18px_50px_-28px_rgba(0,0,0,0.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
+                            className={`group flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-card transition duration-300 ${legacy ? "border-dashed border-border opacity-80" : "border-border/80 hover:border-copper/50"}`}
                           >
                             <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-copper/25 via-secondary to-background">
                               {(r.photos?.length ?? 0) > 0 ? (
@@ -1457,7 +1448,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             </ul>
             <a
               href="#physical-rooms"
-              className="inline-flex min-h-11 items-center rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+              className="inline-flex min-h-11 items-center rounded-full bg-gradient-to-br from-primary to-copper px-5 py-2.5 text-sm font-extrabold text-primary-foreground transition"
               onClick={() => setBlockedDeleteCategory(null)}
             >
               {dc("goToPhysicalRooms")}
@@ -1912,7 +1903,7 @@ function RoomModal({
                         url={photo}
                         type="image"
                         alt={r.photoAlts?.[index] || r.label}
-                        className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
+                        className="aspect-[4/3] w-full rounded-2xl object-cover"
                         placeholderClassName="aspect-[4/3] w-full"
                       />
                       <span className="absolute start-1 top-1 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-bold text-ink-foreground">
@@ -2012,7 +2003,7 @@ function RoomModal({
                     <img
                       src={photo.preview}
                       alt={photo.name}
-                      className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
+                      className="aspect-[4/3] w-full rounded-2xl object-cover"
                     />
                     <p className="truncate text-xs" title={photo.name}>
                       {photo.name}
@@ -2366,7 +2357,7 @@ function BlockModal({
   ) => (
     <label
       key={id}
-      className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 hover:border-copper/50 hover:bg-secondary/60 hover:shadow-md has-[:checked]:border-copper/60 has-[:checked]:bg-copper/10"
+      className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-background/60 px-4 py-2.5 text-sm font-semibold transition hover:border-copper/50 hover:bg-secondary/60 has-[:checked]:border-copper/60 has-[:checked]:bg-copper/10"
     >
       <input
         type="checkbox"
@@ -2555,7 +2546,7 @@ function BlockModal({
         {isNew && conflictRows.length > 0 && (
           <div
             role="alert"
-            className="space-y-2 rounded-2xl border border-destructive/50 bg-destructive/10 p-4 text-sm shadow-sm"
+            className="space-y-2 rounded-2xl border border-destructive/50 bg-destructive/10 p-4 text-sm"
           >
             <p className="font-medium">{dc("closureBookingConflict")}</p>
             <p className="text-muted-foreground">{dc("closureConflictHint")}</p>

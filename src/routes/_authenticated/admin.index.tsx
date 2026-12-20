@@ -375,9 +375,9 @@ function AdminOverview() {
                 <li key={a.to}>
                   <Link
                     to={a.to}
-                    className="group flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+                    className="group flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
                   >
-                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
                       <a.icon size={17} />
                     </span>
                     <span className="min-w-0 flex-1">{a.label}</span>
@@ -497,7 +497,7 @@ function AdminOverview() {
           ].map((s, i) => (
             <div
               key={s.label}
-              className={`relative overflow-hidden rounded-[1.25rem] border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${i === 1 ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
+              className={`relative overflow-hidden rounded-[1.25rem] border p-4 transition ${i === 1 ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
             >
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 {s.label}
@@ -536,18 +536,18 @@ function AdminOverview() {
           ].map((s) => {
             const row = (
               <>
-                <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+                <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
                   <s.icon size={17} />
                 </span>
                 <span>{s.label}</span>
-                <span className="ms-auto rounded-full border border-border/70 bg-card px-3 py-1 font-extrabold tabular-nums shadow-sm">
+                <span className="ms-auto rounded-full border border-border/70 bg-card px-3 py-1 font-extrabold tabular-nums">
                   {s.value}
                 </span>
                 {role.isAdmin && <ArrowUpRight size={15} className="text-muted-foreground" />}
               </>
             );
             const cls =
-              "flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper";
+              "flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper";
             // #56: rooms/gallery are admin-only pages; staff/viewer see
             // the counts without a link into the forbidden page.
             return role.isAdmin ? (
@@ -575,7 +575,7 @@ function AdminOverview() {
                     className="flex gap-3 border-b border-border/70 py-3.5 text-sm font-medium last:border-0"
                   >
                     <span
-                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-gradient-to-br from-primary to-copper shadow ring-4 ring-copper/15"
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-gradient-to-br from-primary to-copper ring-4 ring-copper/15"
                       aria-hidden
                     />
                     <div className="min-w-0">
@@ -675,7 +675,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
         {tiles.map((tile) => (
           <div
             key={tile.label}
-            className={`relative overflow-hidden rounded-[1.25rem] border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${tile.hero ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
+            className={`relative overflow-hidden rounded-[1.25rem] border p-4 transition ${tile.hero ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
           >
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               {tile.label}
@@ -822,7 +822,7 @@ function DayList({
           {list.map((r) => (
             <li
               key={r.id}
-              className="flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-copper/25 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/50 hover:shadow-sm"
+              className="flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-copper/25 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/50"
             >
               <Initials name={r.guest.name} />
               <div className="min-w-0 flex-1">

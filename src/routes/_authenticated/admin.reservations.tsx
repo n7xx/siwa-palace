@@ -132,7 +132,7 @@ const STATUSES: ReservationStatus[] = [
 ];
 
 const bookingMetaChipCls =
-  "mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/80 bg-secondary/70 px-2.5 py-1 text-[13px] font-extrabold leading-none text-foreground shadow-sm";
+  "mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/80 bg-secondary/70 px-2.5 py-1 text-[13px] font-extrabold leading-none text-foreground";
 const bookingMetaIconCls = "size-3.5 shrink-0 text-copper";
 
 function bookingStatusChip(status: ReservationStatus): {
@@ -541,7 +541,7 @@ function ReservationsPage() {
               placeholder={bc("adm.res.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className={inputCls + " min-h-12 rounded-full ps-11 text-start shadow-sm"}
+              className={inputCls + " min-h-12 rounded-full ps-11 text-start"}
             />
           </label>
           <div className="flex w-full justify-center">
@@ -554,7 +554,7 @@ function ReservationsPage() {
           </div>
         </div>
         {status === "awaiting-deposit" && (
-          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold shadow-sm sm:mx-4">
+          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold sm:mx-4">
             <span className="font-semibold text-amber-700 dark:text-amber-300">
               {bc("adm.res.awaitingDeposit")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, awaitingDepositCount)}</bdi>
@@ -570,7 +570,7 @@ function ReservationsPage() {
           </div>
         )}
         {status === "deposits" && (
-          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold shadow-sm sm:mx-4">
+          <div className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold sm:mx-4">
             <span className="font-semibold">
               {bc("adm.res.deposits")}:{" "}
               <bdi className="tabular-nums">{formatNumber(lang, depositCount)}</bdi>
@@ -588,7 +588,7 @@ function ReservationsPage() {
         {confirmedBalanceCount > 0 && (
           <div
             role="alert"
-            className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold shadow-sm sm:mx-4"
+            className="mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold sm:mx-4"
           >
             <span className="inline-flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
               <TriangleAlert aria-hidden size={16} />
@@ -603,7 +603,7 @@ function ReservationsPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 rounded-full px-4 py-2 text-xs font-extrabold shadow-sm transition hover:-translate-y-0.5"
+                className="min-h-11 rounded-full px-4 py-2 text-xs font-extrabold transition"
                 onClick={() => setStatus("confirmed-balance")}
               >
                 {o("confirmedBalanceReview")}
@@ -687,7 +687,7 @@ function ReservationsPage() {
                 <article
                   key={r.id}
                   role="listitem"
-                  className={`reservation-row group cursor-pointer rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 p-4 text-foreground shadow-[0_18px_45px_-32px_rgba(0,0,0,0.75)] transition duration-200 hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_24px_55px_-32px_rgba(0,0,0,0.85)] focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 sm:p-5 ${r.status === "cancelled" ? "opacity-80" : ""}`}
+                  className={`reservation-row group cursor-pointer rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/40 p-4 text-foreground transition duration-200 hover:border-copper/50 focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 sm:p-5 ${r.status === "cancelled" ? "opacity-80" : ""}`}
                   onClick={() => openReservation(r)}
                 >
                   <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.2fr)_minmax(190px,1fr)_minmax(150px,0.8fr)_minmax(180px,0.9fr)_minmax(220px,1fr)] xl:items-center">
@@ -757,7 +757,7 @@ function ReservationsPage() {
                       <span
                         data-booking-chip="status"
                         data-status={r.status}
-                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-extrabold leading-none shadow-sm ${statusChip.cls}`}
+                        className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-extrabold leading-none ${statusChip.cls}`}
                         style={statusChip.style}
                       >
                         <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -780,7 +780,7 @@ function ReservationsPage() {
                           }}
                           className={
                             inputCls +
-                            " min-h-11 w-full bg-background px-3 py-2 text-sm font-bold text-foreground shadow-sm"
+                            " min-h-11 w-full bg-background px-3 py-2 text-sm font-bold text-foreground"
                           }
                         >
                           <option value="">
@@ -803,7 +803,7 @@ function ReservationsPage() {
                       aria-label={bc("adm.res.total")}
                       className="min-w-0 sm:col-span-2 xl:col-span-1"
                     >
-                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-background/70 to-secondary/60 px-4 py-3 shadow-inner">
+                      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-background/70 to-secondary/60 px-4 py-3">
                         <div className="min-w-0">
                           <dt className="text-[11px] font-bold text-foreground/70">
                             {bc("adm.res.total")}
@@ -834,7 +834,7 @@ function ReservationsPage() {
                   >
                     <summary
                       data-booking-chip="details"
-                      className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-border/80 bg-secondary/70 px-4 py-2 text-sm font-extrabold leading-none text-foreground shadow-sm outline-none transition hover:-translate-y-0.5 hover:border-copper/60 hover:bg-secondary hover:shadow-md focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden"
+                      className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-border/80 bg-secondary/70 px-4 py-2 text-sm font-extrabold leading-none text-foreground outline-none transition hover:border-copper/60 hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25 [&::-webkit-details-marker]:hidden"
                     >
                       <ListChecks aria-hidden="true" className="size-4 shrink-0 text-copper" />
                       {bc("adm.res.detail")}
@@ -901,7 +901,7 @@ function ReservationsPage() {
                         <p
                           id={statusReasonId}
                           role={existingConfirmedBalance ? "alert" : "note"}
-                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 shadow-sm dark:text-amber-100 sm:col-span-2"
+                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
                         >
                           {existingConfirmedBalance
                             ? existingConfirmedMessage
@@ -911,7 +911,7 @@ function ReservationsPage() {
                       {offlineHold && (
                         <p
                           role={offlineHoldEnded ? "alert" : "note"}
-                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 shadow-sm dark:text-amber-100 sm:col-span-2"
+                          className="rounded-2xl border border-amber-600/50 bg-amber-500/15 px-4 py-3 text-xs font-bold leading-5 text-amber-900 dark:text-amber-100 sm:col-span-2"
                         >
                           {offlineHoldMessage}
                         </p>
@@ -943,7 +943,7 @@ function ReservationsPage() {
           onClose={() => setPaymentChoice(null)}
         >
           <p className="text-sm leading-6 text-muted-foreground">{o("paymentChoiceHint")}</p>
-          <div className="mt-4 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/60 p-4 text-sm shadow-sm">
+          <div className="mt-4 rounded-[1.5rem] border border-border/80 bg-gradient-to-br from-card to-secondary/60 p-4 text-sm">
             <p className="font-semibold">
               <bdi>{paymentChoiceReservation.guest.name}</bdi>
             </p>
@@ -957,14 +957,14 @@ function ReservationsPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              className="rounded-[1.5rem] border-2 border-primary/50 bg-gradient-to-br from-primary/10 to-copper/10 p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
+              className="rounded-[1.5rem] border-2 border-primary/50 bg-gradient-to-br from-primary/10 to-copper/10 p-5 text-start transition hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
               onClick={() => {
                 setDetailPaymentMode("tab");
                 setDetail(paymentChoiceReservation.id);
                 setPaymentChoice(null);
               }}
             >
-              <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
+              <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground">
                 <Link2 aria-hidden />
               </span>
               <span className="mt-3 block font-bold">{o("paymentChoiceTab")}</span>
@@ -974,14 +974,14 @@ function ReservationsPage() {
             </button>
             <button
               type="button"
-              className="rounded-[1.5rem] border-2 border-border bg-gradient-to-br from-card to-secondary/50 p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-copper hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
+              className="rounded-[1.5rem] border-2 border-border bg-gradient-to-br from-card to-secondary/50 p-5 text-start transition hover:border-copper focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-copper/25 active:translate-y-0"
               onClick={() => {
                 setDetailPaymentMode("manual");
                 setDetail(paymentChoiceReservation.id);
                 setPaymentChoice(null);
               }}
             >
-              <span className="grid size-11 place-items-center rounded-2xl bg-copper/15 text-copper shadow-sm ring-1 ring-copper/30">
+              <span className="grid size-11 place-items-center rounded-2xl bg-copper/15 text-copper ring-1 ring-copper/30">
                 <Wallet aria-hidden />
               </span>
               <span className="mt-3 block font-bold">{o("paymentChoiceManual")}</span>
@@ -1573,7 +1573,7 @@ function ReservationDetail({
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
       <section
         aria-label={bc("adm.res.detail")}
-        className="mb-4 grid grid-cols-2 gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-secondary/60 p-4 text-sm shadow-sm lg:grid-cols-4 sm:p-5"
+        className="mb-4 grid grid-cols-2 gap-3 rounded-[1.5rem] border border-copper/25 bg-gradient-to-br from-copper/10 via-card to-secondary/60 p-4 text-sm lg:grid-cols-4 sm:p-5"
       >
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -1613,7 +1613,7 @@ function ReservationDetail({
           </p>
         </div>
       </section>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2 [&>div]:rounded-2xl [&>div]:border [&>div]:border-border/80 [&>div]:bg-background/60 [&>div]:p-4 [&>div]:shadow-sm [&_dd]:mt-1.5 [&_dd]:font-bold [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wide">
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 [&>div]:rounded-2xl [&>div]:border [&>div]:border-border/80 [&>div]:bg-background/60 [&>div]:p-4 [&_dd]:mt-1.5 [&_dd]:font-bold [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wide">
         <div>
           <dt className="text-muted-foreground">{bc("adm.res.guest")}</dt>
           <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-5">
