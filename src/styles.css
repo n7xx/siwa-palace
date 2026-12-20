@@ -168,6 +168,7 @@
   );
   --font-display: "Cormorant Garamond", "Tajawal", serif;
   --font-body: "Jost", "Tajawal", sans-serif;
+  --font-site: var(--font-body);
   --scrollbar-track: var(--background);
   --scrollbar-thumb: var(--brand-terracotta);
   --scrollbar-thumb-hover: var(--primary);
@@ -218,6 +219,10 @@
   --destructive-foreground: var(--background);
 }
 
+html[dir="rtl"] {
+  --font-site: "Tajawal", var(--font-body);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -225,7 +230,15 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-body);
+    font-family: var(--font-site);
+  }
+  button,
+  input,
+  select,
+  textarea,
+  optgroup,
+  option {
+    font-family: inherit;
   }
   h1,
   h2,
@@ -233,15 +246,70 @@
   .font-display {
     font-family: var(--font-display);
   }
-  html[dir="rtl"] body {
-    font-family: "Tajawal", var(--font-body);
-  }
   html[dir="rtl"] h1,
   html[dir="rtl"] h2,
   html[dir="rtl"] h3,
   html[dir="rtl"] .font-display {
     font-family: "Tajawal", serif;
   }
+}
+
+/*
+ * Floating UI is often portalled to <body>, outside the page or admin
+ * shell that supplied its typography. Sonner also injects a system-font
+ * stack on its toaster. Keep every popup surface on the site font:
+ * Tajawal first in RTL, Jost first otherwise. Intentional display and
+ * monospace labels keep their explicit classes.
+ */
+html
+  body
+  :where(
+    [data-sonner-toaster],
+    [data-sonner-toast],
+    [data-radix-popper-content-wrapper],
+    [data-radix-menu-content],
+    [data-radix-select-viewport],
+    [cmdk-root],
+    [role="dialog"],
+    [role="alertdialog"],
+    [role="menu"],
+    [role="listbox"],
+    [role="tooltip"],
+    .premium-toast,
+    .premium-admin-toast,
+    .premium-dialog,
+    .premium-popover,
+    .admin-notification-panel,
+    .admin-export-panel
+  ) {
+  font-family: var(--font-site);
+}
+
+html
+  body
+  :where(
+    [data-sonner-toaster],
+    [data-sonner-toast],
+    [data-radix-popper-content-wrapper],
+    [data-radix-menu-content],
+    [data-radix-select-viewport],
+    [cmdk-root],
+    [role="dialog"],
+    [role="alertdialog"],
+    [role="menu"],
+    [role="listbox"],
+    [role="tooltip"],
+    .premium-toast,
+    .premium-admin-toast,
+    .premium-dialog,
+    .premium-popover,
+    .admin-notification-panel,
+    .admin-export-panel
+  )
+  :where(button, input, select, textarea, optgroup, option, h1, h2, h3, h4, h5, h6):not(
+    .font-display
+  ):not(.font-mono) {
+  font-family: inherit;
 }
 
 @utility texture-dots {

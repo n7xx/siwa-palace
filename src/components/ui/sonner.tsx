@@ -7,7 +7,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
-      style={{ zIndex: 100 }}
+      style={{ zIndex: 100, fontFamily: "var(--font-site)" }}
       closeButton
       expand
       gap={12}
