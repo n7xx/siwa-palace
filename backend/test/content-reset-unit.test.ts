@@ -175,6 +175,8 @@ test("plan preserves known admins, other Gmail, and exactly three categories", (
   assert.deepEqual(result.deleteIds["gallery_items"], ["gal-1"]);
   assert.equal(result.storageObjectsToQuarantine.length, 2);
   assert.equal(result.expectedCountsAfter["audit_events"], 11);
+  // One fresh domain event from the audit insert trigger.
+  assert.equal(result.expectedCountsAfter["domain_events"], 1);
 });
 
 test("allowlisted Gmail leaves review; explicit Gmail deletion needs the id", () => {

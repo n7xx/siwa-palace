@@ -63,7 +63,10 @@ the backend image). Tests: `backend/test/content-reset-unit.test.ts` and
 - **Audit retained.** `audit_events` history is kept; one
   `ops.content_reset` event is appended with the manifest hash, backup id,
   deleted counts, and preserved admins/categories. No message bodies or
-  secrets are written.
+  secrets are written. Domain events emitted by delete/update triggers for
+  the removed rows are deleted inside the same transaction (they describe
+  the fake data); pre-existing preserved domain events stay, and the audit
+  insert emits one fresh domain event.
 - **Storage binaries** are not unlinked inside the database transaction.
   Apply deletes the metadata rows and reports the exact object keys. With
   `--storage-root` and `--storage-quarantine` it moves those files into the

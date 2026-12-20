@@ -241,6 +241,7 @@ async function main(): Promise<number> {
         manifestSha256: result.plan.manifestSha256,
         deleteCounts: result.plan.deleteCounts,
         deletedCounts: result.deletedCounts,
+        triggerDomainEventsRemoved: result.triggerDomainEventsRemoved,
         countsAfter: result.countsAfter,
         reviewPreserved: result.plan.review,
         warnings: result.plan.warnings,
