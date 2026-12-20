@@ -11,6 +11,10 @@ import {
   CalendarOff,
   DoorOpen,
   Users,
+  UserRound,
+  UsersRound,
+  Power,
+  BadgeCheck,
   Trash2,
   ImagePlus,
   GripVertical,
@@ -718,10 +722,12 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             <Panel
               title={bc("adm.inv.categories")}
               icon={Layers}
+              bodyClassName="p-4 sm:p-5"
               action={
                 canWrite && missingCategory ? (
                   <Button
                     size="sm"
+                    className="min-h-11 rounded-full px-5 font-extrabold shadow-[0_14px_34px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     onClick={() =>
                       setEditCat({
                         id: makeId("cat"),
@@ -743,72 +749,129 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
                 ) : undefined
               }
             >
-              <p className="mb-4 text-sm text-muted-foreground">
-                {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
-                {archivedCategoryCount > 0 ? ` (${formatNumber(lang, archivedCategoryCount)})` : ""}
-              </p>
-              <ul className="grid gap-3 sm:grid-cols-3">
+              <div className="mb-5 flex flex-wrap items-center gap-3 rounded-3xl border border-copper/25 bg-gradient-to-br from-copper/15 via-background/70 to-card px-4 py-3.5 shadow-sm">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-copper text-copper-foreground shadow-[0_14px_30px_-16px_rgba(0,0,0,0.7)]">
+                  <Sparkles size={20} aria-hidden />
+                </span>
+                <p className="min-w-0 flex-1 text-sm font-semibold leading-6 text-foreground/90">
+                  {dc("fixedCategoriesHint")} {dc("archivedCategoriesHidden")}
+                </p>
+                {archivedCategoryCount > 0 && (
+                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-xs font-extrabold text-foreground shadow-sm">
+                    <Archive size={14} className="text-copper" aria-hidden />
+                    <bdi>{formatNumber(lang, archivedCategoryCount)}</bdi>
+                  </span>
+                )}
+              </div>
+              <ul className="grid gap-5 lg:grid-cols-3" aria-label={bc("adm.inv.categories")}>
                 {categories.map((c) => {
                   const units = data.rooms.filter((r) => r.categoryId === c.id);
+                  const sellableUnits = units.filter(isSellableRoom).length;
+                  const kind = canonicalRoomKind(c);
+                  const CategoryIcon =
+                    kind === "single" ? UserRound : kind === "triple" ? UsersRound : Users;
+                  const categoryName = importedText(c.name, lang) || dc("unnamedRoom");
                   return (
-                    <li
-                      key={c.id}
-                      className={`rounded-xl border border-border bg-background/40 p-3 ${c.active ? "" : "opacity-75"}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">
-                            {importedText(c.name, lang) || dc("unnamedRoom")}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            <Users size={12} className="me-1 inline" />≤ {c.maxOccupancy} ·{" "}
-                            {formatNumber(lang, units.filter(isSellableRoom).length)}/{" "}
-                            {dashboardCount(lang, units.length, "units")}
-                          </p>
-                          {c.isTest && (
-                            <span className="mt-1 inline-flex rounded-full bg-copper/15 px-2 py-0.5 text-xs font-semibold text-copper">
-                              {dc("testDataBadge")}
+                    <li key={c.id} className="min-w-0">
+                      <article
+                        data-room-category-card={kind ?? c.id}
+                        className={`group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border bg-gradient-to-b from-card via-card to-background/70 shadow-[0_18px_50px_-28px_rgba(0,0,0,0.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] ${c.active ? "border-border/80 hover:border-copper/50" : "border-dashed border-border opacity-90"}`}
+                      >
+                        <div
+                          aria-hidden
+                          className="h-1.5 bg-gradient-to-r from-copper via-amber-400 to-primary"
+                        />
+                        <div className="flex flex-1 flex-col p-5">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] border border-copper/25 bg-gradient-to-br from-copper/25 via-secondary to-background text-copper shadow-inner">
+                              <CategoryIcon size={27} strokeWidth={1.7} aria-hidden />
                             </span>
+                            <div className="flex min-w-0 flex-wrap justify-end gap-1.5">
+                              <Badge tone={c.active ? "success" : "neutral"} dot>
+                                {c.active ? bc("adm.inv.active") : dc("galleryCategoryInactive")}
+                              </Badge>
+                              {c.isTest && <Badge tone="copper">{dc("testDataBadge")}</Badge>}
+                            </div>
+                          </div>
+
+                          <p className="mt-5 text-[0.68rem] font-extrabold uppercase tracking-[0.18em] text-copper">
+                            <bdi>{kind ?? bc("adm.inv.category")}</bdi>
+                          </p>
+                          <h3 className="mt-1 break-words text-2xl font-extrabold leading-tight text-foreground">
+                            <bdi>{categoryName}</bdi>
+                          </h3>
+
+                          <dl className="mt-5 grid grid-cols-2 gap-2.5">
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                              <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                                <Users size={13} className="text-copper" aria-hidden />
+                                {bc("adm.inv.maxOcc")}
+                              </dt>
+                              <dd className="mt-1 text-lg font-extrabold tabular-nums text-foreground">
+                                ≤ <bdi>{formatNumber(lang, c.maxOccupancy)}</bdi>
+                              </dd>
+                            </div>
+                            <div className="rounded-2xl border border-border/80 bg-background/60 px-3.5 py-3 shadow-sm">
+                              <dt className="flex items-center gap-1.5 text-[0.68rem] font-extrabold uppercase tracking-wide text-muted-foreground">
+                                <DoorOpen size={13} className="text-copper" aria-hidden />
+                                {bc("adm.inv.rooms")}
+                              </dt>
+                              <dd className="mt-1 text-lg font-extrabold tabular-nums text-foreground">
+                                <bdi>
+                                  {formatNumber(lang, sellableUnits)} /{" "}
+                                  {dashboardCount(lang, units.length, "units")}
+                                </bdi>
+                              </dd>
+                            </div>
+                          </dl>
+
+                          {(c.discountPercent ?? 0) > 0 &&
+                            c.discountStartDate &&
+                            c.discountEndDate && (
+                              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-copper px-3 py-1.5 text-xs font-extrabold text-copper-foreground shadow-sm">
+                                <BadgeCheck size={14} aria-hidden />
+                                {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
+                                {fmt(c.discountEndDate)}
+                              </p>
+                            )}
+
+                          <div className="mt-4">
+                            <BookingVisibilityNote categoryId={c.id} />
+                          </div>
+
+                          {canWrite && (
+                            <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="min-h-11 flex-1 rounded-full border-copper/35 bg-card px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper hover:bg-copper/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                                aria-label={`${dc("editCategory")}: ${categoryName}`}
+                                title={`${dc("editCategory")}: ${categoryName}`}
+                                disabled={busy}
+                                onClick={() => setEditCat(c)}
+                              >
+                                <Pencil size={16} aria-hidden />
+                                {dc("editCategory")}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`min-h-11 rounded-full border px-4 font-extrabold shadow-[0_12px_28px_-18px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-card ${c.active ? "border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 hover:text-emerald-900 dark:text-emerald-200 dark:hover:text-emerald-100" : "border-copper/40 bg-copper/10 text-copper hover:bg-copper/20 hover:text-copper"}`}
+                                title={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
+                                aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${categoryName}`}
+                                aria-pressed={c.active}
+                                disabled={busy}
+                                onClick={() =>
+                                  void saveCat({ ...c, photos: [], active: !c.active })
+                                }
+                              >
+                                <Power size={16} aria-hidden />
+                                {dc(c.active ? "deactivate" : "activate")}
+                              </Button>
+                            </div>
                           )}
                         </div>
-                        {canWrite && (
-                          <div className="flex shrink-0 gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                              title={`${dc("editCategory")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                              onClick={() => setEditCat(c)}
-                            >
-                              <Pencil size={16} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                              aria-label={`${dc(c.active ? "deactivate" : "activate")}: ${importedText(c.name, lang) || dc("unnamedRoom")}`}
-                              aria-pressed={c.active}
-                              disabled={busy}
-                              onClick={() => void saveCat({ ...c, photos: [], active: !c.active })}
-                            >
-                              {c.active ? (
-                                <CircleCheck size={16} className="text-primary" />
-                              ) : (
-                                <Circle size={16} />
-                              )}
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                      {(c.discountPercent ?? 0) > 0 && c.discountStartDate && c.discountEndDate && (
-                        <p className="mt-2 inline-flex rounded-full bg-copper px-2.5 py-1 text-xs font-bold text-copper-foreground">
-                          {c.discountPercent}% · {fmt(c.discountStartDate)} →{" "}
-                          {fmt(c.discountEndDate)}
-                        </p>
-                      )}
-                      <div className="mt-2">
-                        <BookingVisibilityNote categoryId={c.id} />
-                      </div>
+                      </article>
                     </li>
                   );
                 })}

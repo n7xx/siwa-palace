@@ -41,8 +41,32 @@ describe("rooms and inventory UI", () => {
   });
 
   it("keeps Arabic visibility reasons readable instead of one word per line", () => {
-    expect(visibility).toContain("max-w-72");
+    expect(visibility).toContain("w-full");
+    expect(visibility).toContain("rounded-2xl");
+    expect(visibility).toContain("TriangleAlert");
+    expect(visibility).toContain("BadgeCheck");
     expect(visibility).toContain("leading-5");
     expect(visibility).toContain("break-words");
+  });
+
+  it("renders premium room category cards without photos and with labelled premium actions", () => {
+    const categories = inventory.slice(
+      inventory.indexOf('id="room-categories"'),
+      inventory.indexOf('id="physical-rooms"'),
+    );
+    expect(categories).toContain("data-room-category-card");
+    expect(categories).toContain("rounded-[1.75rem]");
+    expect(categories).toContain("lg:grid-cols-3");
+    expect(categories).toContain("UserRound");
+    expect(categories).toContain("UsersRound");
+    expect(categories).toContain('bc("adm.inv.maxOcc")');
+    expect(categories).toContain('bc("adm.inv.rooms")');
+    expect(categories).toContain('dc("editCategory")');
+    expect(categories).toContain('dc(c.active ? "deactivate" : "activate")');
+    expect(categories).toContain("min-h-11 flex-1 rounded-full");
+    expect(categories).toContain("focus-visible:ring-copper");
+    expect(categories).toContain("<Power");
+    expect(categories).not.toContain("GalleryMediaPreview");
+    expect(categories).not.toContain("<img");
   });
 });
