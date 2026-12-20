@@ -42,3 +42,7 @@ export function resolveMedia(data: StoreData, slot: MediaSlot | string): Gallery
     })
     .sort((a, b) => a.order - b.order)[0];
 }
+
+export function gallerySrcSet(item: GalleryItem | undefined): string | undefined {
+  return item?.srcSet;
+}

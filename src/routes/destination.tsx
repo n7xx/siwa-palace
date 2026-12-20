@@ -38,7 +38,7 @@ import {
 import { useDestinationCopy } from "@/lib/destination/copy";
 import { useTripCopy } from "@/lib/destination/trip";
 import { useStore } from "@/lib/store-context";
-import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 
 export const Route = createFileRoute("/destination")({
   head: () => ({
@@ -104,7 +104,7 @@ function PlaceArticle({
         <div className="overflow-hidden rounded-sm">
           <img
             src={ownerUrl || place.image}
-            srcSet={ownerUrl ? undefined : place.srcSet}
+            srcSet={ownerUrl ? gallerySrcSet(ownerPhoto) : place.srcSet}
             sizes="(min-width: 768px) 50vw, 100vw"
             alt={text(`${place.id}.name`)}
             width={1200}
@@ -237,7 +237,14 @@ function TripSection() {
           </h2>
           <p className="text-lg leading-relaxed text-foreground/85 md:col-span-5">{copy.slogan}</p>
         </div>
-        {tripPhoto && <img src={tripPhoto} alt={copy.title} className="mt-10 aspect-[21/9] w-full rounded-sm object-cover" loading="lazy" />}
+        {tripPhoto && (
+          <img
+            src={tripPhoto}
+            alt={copy.title}
+            className="mt-10 aspect-[21/9] w-full rounded-sm object-cover"
+            loading="lazy"
+          />
+        )}
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {copy.days.map((day, index) => (
             <article
