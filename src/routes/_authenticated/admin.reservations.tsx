@@ -4,7 +4,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useSyncedForm } from "@/lib/admin-form-sync";
 import { useQuery } from "@tanstack/react-query";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -135,11 +135,22 @@ const bookingMetaChipCls =
   "mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/80 bg-secondary/70 px-2.5 py-1 text-[13px] font-extrabold leading-none text-foreground shadow-sm";
 const bookingMetaIconCls = "size-3.5 shrink-0 text-copper";
 
-function bookingStatusChip(status: ReservationStatus) {
+function bookingStatusChip(status: ReservationStatus): {
+  Icon: typeof CheckCircle2;
+  cls: string;
+  style?: CSSProperties;
+} {
   if (status === "confirmed")
     return {
       Icon: CheckCircle2,
       cls: "border-emerald-600/35 bg-emerald-500/15 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-200",
+      // Explicit inline green: admin utilities are split into admin.css, so
+      // the confirmed meaning must never depend on generated emerald classes.
+      style: {
+        backgroundColor: "#dcfce7",
+        borderColor: "#16a34a",
+        color: "#14532d",
+      },
     };
   if (status === "pending" || status === "awaiting_payment" || status === "refund_pending")
     return {
@@ -747,6 +758,7 @@ function ReservationsPage() {
                         data-booking-chip="status"
                         data-status={r.status}
                         className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-extrabold leading-none shadow-sm ${statusChip.cls}`}
+                        style={statusChip.style}
                       >
                         <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
                         {bc(`bk.status.${r.status}`)}

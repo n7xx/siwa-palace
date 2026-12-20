@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 import type { ReservationStatus } from "@/lib/booking/types";
 import { retryLiveNow, useLiveState } from "@/lib/backend/realtime";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -39,6 +39,7 @@ export function PageHeader({
 
 const tones = {
   primary: "bg-primary/12 text-primary",
+  success: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
   copper: "bg-copper/15 text-copper",
   danger: "bg-destructive/12 text-destructive",
   neutral: "bg-secondary text-secondary-foreground",
@@ -149,9 +150,12 @@ export function Badge({
   children: ReactNode;
   dot?: boolean;
 }) {
+  const style: CSSProperties | undefined =
+    tone === "success" ? { backgroundColor: "#dcfce7", color: "#14532d" } : undefined;
   return (
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone]}`}
+      style={style}
     >
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
       {children}
@@ -160,7 +164,7 @@ export function Badge({
 }
 
 export function statusTone(status: ReservationStatus): Tone {
-  if (status === "confirmed") return "primary";
+  if (status === "confirmed") return "success";
   if (status === "pending" || status === "awaiting_payment" || status === "refund_pending")
     return "copper";
   if (status === "payment_failed") return "danger";

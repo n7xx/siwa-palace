@@ -45,6 +45,10 @@ describe("simplified booking card", () => {
     expect(page).toContain('status === "confirmed"');
     expect(page).toContain("bg-emerald-500/15 text-emerald-800");
     expect(page).toContain("dark:text-emerald-200");
+    expect(page).toContain('backgroundColor: "#dcfce7"');
+    expect(page).toContain('borderColor: "#16a34a"');
+    expect(page).toContain('color: "#14532d"');
+    expect(card).toContain("style={statusChip.style}");
     expect(page).toContain('status === "pending"');
     expect(page).toContain("bg-amber-500/15 text-amber-900");
     expect(page).toContain('status === "cancelled"');
