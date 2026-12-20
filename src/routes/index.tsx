@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
+import heroDesktop from "@/assets/hero-aerial-desktop.webp";
+import heroMobile from "@/assets/hero-aerial-mobile.webp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -93,24 +95,22 @@ function HomePage() {
     <PageShell overlay footerBookingCta={false}>
       {/* Hero */}
       <section className="home-hero relative flex items-end overflow-hidden bg-ink text-ink-foreground">
-        {ownerHero ? (
+        <picture>
+          <source media="(max-width: 767px)" srcSet={heroMobile} />
           <img
-            src={galleryDisplayUrl(ownerHero)}
-            srcSet={gallerySrcSet(ownerHero)}
-            sizes="100vw"
-            alt={importedText(ownerHero.caption, lang)}
+            src={heroDesktop}
+            alt={
+              lang === "ar"
+                ? "إطلالة جوية على سيوة بالاس وحمام العين وسط النخيل وقت الغروب"
+                : "Aerial view of Siwa Palace and its spring pool among palm groves at sunset"
+            }
             width={1600}
             height={900}
             decoding="async"
             fetchPriority="high"
-            className="absolute inset-0 h-full w-full object-cover object-[center_38%] md:object-center"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
-        ) : (
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
-          />
-        )}
+        </picture>
         <div className="home-hero-scrim absolute inset-0" />
         <div className="hero-content relative mx-auto w-full max-w-7xl px-5 lg:px-8">
           <p className="flex items-center gap-3 text-xs text-sand">
