@@ -197,7 +197,7 @@ export async function importPhotos(
         catIds[c.key] = ins.rows[0].id;
       }
       await client.query(
-        `UPDATE room_categories SET deposit_percent=25,updated_at=now() WHERE id=$1 AND coalesce(deposit_percent,0)=0`,
+        `UPDATE room_categories SET deposit_percent=25,updated_at=now() WHERE id=$1`,
         [catIds[c.key]],
       );
       await client.query(
