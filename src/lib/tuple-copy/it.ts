@@ -1182,6 +1182,14 @@ export const dashboardData = {
   archiveEmpty: "L’archivio è vuoto.",
   restoreCategoryRoomsTo: "Ripristina le sue camere in",
   restoreCategoryEmpty: "Nessuna camera da ripristinare in questa categoria",
+  restoreCategoryAs: "Ripristina come",
+  archiveEmptyCategoryStatus: "Vuota · niente da ripristinare",
+  archiveEmptyCategoryHint:
+    "Nessuna camera è collegata a questa categoria ora, quindi non c’è niente da ripristinare. Se le sue camere sono state spostate prima, funzionano già nella loro categoria attuale; questo vecchio record resta solo per lo storico e non tornerà come quarta categoria.",
+  archiveNoArchivedRooms:
+    "Nessuna camera archiviata o vecchia al momento. Ogni camera è attiva e collegata a Single, Double o Triple.",
+  archiveNothingToRestore:
+    "Niente in attesa di ripristino al momento. Sotto ci sono solo vecchi record vuoti conservati per lo storico.",
   categoryRestored: "Categoria e camere ripristinate",
   roomRestored: "Camera ripristinata",
   restoreUnavailable: "Ripristino non disponibile",
