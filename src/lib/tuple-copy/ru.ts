@@ -758,11 +758,9 @@ export const dashboardData = {
   signInMethods: "Способы входа",
   emailVerified: "Email подтверждён",
   emailNotVerified: "Email не подтверждён",
-  adminPermissions: "Полная панель, пользователи, роли, контент, тарифы, платежи и настройки",
-  staffPermissions:
-    "Бронирования, депозиты, инвентарь, платежи, сообщения и собственный профиль, без тарифов, настроек и пользователей",
-  viewerPermissions:
-    "Только чтение: бронирования, депозиты, инвентарь, платежи, сообщения и поддержка",
+  adminPermissions: "Вся панель и настройки",
+  staffPermissions: "Операции, сообщения и свой профиль",
+  viewerPermissions: "Только чтение",
   saveProfile: "Сохранить профиль",
   profileSaved: "Профиль сохранён.",
   cancel: "Отмена",

@@ -764,10 +764,9 @@ export const dashboardData = {
   signInMethods: "Métodos de inicio de sesión",
   emailVerified: "Correo verificado",
   emailNotVerified: "Correo no verificado",
-  adminPermissions: "Panel completo, usuarios, roles, contenido, tarifas, pagos y ajustes",
-  staffPermissions:
-    "Reservas, depósitos, inventario, pagos, mensajes y perfil propio, sin tarifas, ajustes ni usuarios",
-  viewerPermissions: "Solo lectura: reservas, depósitos, inventario, pagos, mensajes y soporte",
+  adminPermissions: "Panel y ajustes completos",
+  staffPermissions: "Operaciones, mensajes y perfil propio",
+  viewerPermissions: "Solo lectura",
   saveProfile: "Guardar perfil",
   profileSaved: "Perfil guardado.",
   cancel: "Cancelar",

@@ -25,6 +25,19 @@ describe("deep premium admin redesign", () => {
     expect(audit).toContain("audit-event");
   });
 
+  it("keeps team profiles compact with concise access and tidy actions", () => {
+    const users = read("routes/_authenticated/admin.users.tsx");
+    const css = read("admin.css");
+    const arabic = read("lib/tuple-copy/ar.ts");
+    expect(users).toContain("team-profiles-table");
+    expect(users).toContain("team-profile-actions");
+    expect(users).not.toContain("min-w-[980px]");
+    expect(css).toContain(".team-profile-actions {");
+    expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(arabic).toContain('adminPermissions: "كل الداشبورد والإعدادات"');
+    expect(arabic).toContain('viewerPermissions: "قراءة فقط"');
+  });
+
   it("keeps sidebar searchable and footer outside the scrolling nav", () => {
     const shell = read("routes/_authenticated/admin.tsx");
     expect(shell).toContain("visibleNav");

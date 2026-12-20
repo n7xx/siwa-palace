@@ -736,11 +736,9 @@ export const dashboardData = {
   signInMethods: "طرق تسجيل الدخول",
   emailVerified: "الإيميل مؤكد",
   emailNotVerified: "الإيميل غير مؤكد",
-  adminPermissions:
-    "الداشبورد بالكامل والمستخدمون والأدوار والمحتوى والأسعار والمدفوعات والإعدادات",
-  staffPermissions:
-    "الحجوزات والعربون والمخزون والمدفوعات والرسائل والبروفايل الشخصي، من غير أسعار أو إعدادات أو مستخدمين",
-  viewerPermissions: "للقراءة فقط: الحجوزات والعربون والمخزون والمدفوعات والرسائل والدعم",
+  adminPermissions: "كل الداشبورد والإعدادات",
+  staffPermissions: "التشغيل والرسائل وبروفايله",
+  viewerPermissions: "قراءة فقط",
   saveProfile: "حفظ البروفايل",
   profileSaved: "اتحفظ البروفايل.",
   cancel: "إلغاء",
