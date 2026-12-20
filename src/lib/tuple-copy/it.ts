@@ -1161,6 +1161,20 @@ export const dashboardData = {
   roomSortCategory: "Categoria",
   roomSortStatus: "Stato",
   showLegacyRooms: "Mostra camere vecchie / archiviate",
+  archiveRoomsCategories: "Archivio camere e categorie",
+  archiveRoomsCategoriesHint:
+    "Categorie archiviate e camere vecchie o inattive sono qui. Nulla è stato eliminato.",
+  showArchive: "Apri archivio",
+  hideArchive: "Nascondi archivio",
+  archivedCategories: "Categorie archiviate",
+  archivedRooms: "Camere archiviate / vecchie",
+  restoreCategory: "Ripristina categoria",
+  restoreRoom: "Ripristina camera",
+  restoreRoomTo: "Ripristina in",
+  archiveCategoryFixedHint:
+    "Solo Single, Double e Triple possono tornare categorie attive. Ripristina invece una vecchia camera in una di esse.",
+  archiveEmpty: "L’archivio è vuoto.",
+  restoreUnavailable: "Ripristino non disponibile",
   legacyRoom: "Vecchia",
   noRoomsMatch: "Nessuna camera corrisponde alla ricerca o ai filtri.",
   archivedCategoriesHidden:
