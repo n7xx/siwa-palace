@@ -67,6 +67,13 @@ describe("isApiProxyRequest / isAllowedApiRoute", () => {
     expect(isAllowedApiRoute("POST", "/api/auth/sign-in/email")).toBe(true);
     expect(isAllowedApiRoute("GET", "/api/auth/callback/google")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/admin/users/abc-123/revoke-sessions")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/me/set-password")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/reauth")).toBe(true);
+    // Retired in backend 0044: sudo, Google reauth, passkey step-up.
+    expect(isAllowedApiRoute("POST", "/api/admin/sudo/open")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/google/start")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/start")).toBe(false);
+    expect(isAllowedApiRoute("GET", "/api/me/passkeys")).toBe(false);
     expect(isAllowedApiRoute("PATCH", "/api/admin/reservations/abc-123/reschedule")).toBe(true);
     expect(isAllowedApiRoute("PATCH", "/api/admin/reservations/abc-123/guest-details")).toBe(true);
     expect(isAllowedApiRoute("GET", "/api/admin/ops/status")).toBe(true);

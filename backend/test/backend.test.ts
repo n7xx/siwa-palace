@@ -148,10 +148,11 @@ before(async () => {
     "0041_room_category_soft_delete.sql",
     "0042_sudo_mode_user_trash.sql",
     "0043_passkey_stepup.sql",
+    "0044_password_only_reauth.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 43);
+  assert.equal(second.alreadyApplied.length, 44);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -215,6 +216,7 @@ interface TestJson {
   sent: number;
   manual: number;
   remaining: number;
+  skippedAdmin: number;
   user: {
     emailVerified: boolean;
     id: string;
@@ -299,6 +301,17 @@ async function signin(email: string) {
   assert.equal(res.status, 200, `signin ${email}: ${res.status}`);
   assert.ok(res.cookies);
   return res.cookies;
+}
+
+/** Fresh create_user grant (admin invitation / team creation, 0044). */
+async function createUserGrant(cookie: string): Promise<string> {
+  await built.pool.query(`DELETE FROM rate_limits`);
+  const res = await req("POST", "/api/reauth", {
+    cookie,
+    body: { password: PW, purpose: "admin", action: "create_user" },
+  });
+  assert.equal(res.status, 200, `create_user grant: ${JSON.stringify(res.json)}`);
+  return res.json.grant;
 }
 
 test("migration 0025 backfills legacy gallery category strings safely", async () => {
@@ -400,7 +413,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 43);
+  assert.equal(r.json.migrationsApplied, 44);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -611,6 +624,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   await verifyEmail("existing-guest@siwa.test");
   r = await req("POST", "/api/admin/invitations", {
     cookie: adminCookie,
+    headers: { "x-reauth-grant": await createUserGrant(adminCookie) },
     body: { email: "existing-guest@siwa.test", role: "admin" },
   });
   assert.equal(r.status, 201);
@@ -676,6 +690,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   try {
     r = await req("POST", "/api/admin/invitations", {
       cookie: adminCookie,
+      headers: { "x-reauth-grant": await createUserGrant(adminCookie) },
       body: { email: "emailed@siwa.test", role: "admin" },
       app: inviteApp,
     });
@@ -758,6 +773,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     const firstId = r.json.id;
     r = await req("POST", "/api/admin/invitations", {
       cookie: adminCookie,
+      headers: { "x-reauth-grant": await createUserGrant(adminCookie) },
       body: { email: "emailed@siwa.test", role: "admin" },
       app: inviteApp,
     });
@@ -897,8 +913,9 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.equal(bouncedRow.rows[0].status, "failed");
     assert.equal(bouncedRow.rows[0].last_error, "provider_bounced");
 
-    // Resend every pending invitation in this environment: fresh tokens,
-    // fresh emails on this origin, old links stop matching the stored hash.
+    // Bulk resend: fresh tokens/emails for non-admin invitations;
+    // the pending ADMIN invitation is skipped (0044: re-issuing it
+    // needs its own create_user grant via the single resend).
     const pendingBeforeResend = await built.pool.query<{ id: string; email: string }>(
       `SELECT id, email FROM invitations WHERE status = 'pending' ORDER BY created_at, id`,
     );
@@ -916,11 +933,12 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     assert.equal(r.status, 200);
     assert.equal(r.json.origin, ORIGIN);
     assert.equal(r.json.totalPending, 2);
-    assert.equal(r.json.resent, 2);
-    assert.equal(r.json.sent, 2);
+    assert.equal(r.json.resent, 1);
+    assert.equal(r.json.sent, 1);
     assert.equal(r.json.manual, 0);
-    assert.equal(r.json.remaining, 0);
-    assert.equal(inviteMailer.sent.length, mailBeforeResendAll + 2);
+    assert.equal(r.json.skippedAdmin, 1);
+    assert.equal(r.json.remaining, 1);
+    assert.equal(inviteMailer.sent.length, mailBeforeResendAll + 1);
     for (const mail of inviteMailer.sent.slice(mailBeforeResendAll)) {
       const resentLink = new URL(mail.text.match(/https:\/\/[^\s]+/)?.[0] ?? "");
       assert.equal(resentLink.origin, ORIGIN);
@@ -1068,7 +1086,12 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   assert.equal(r.status, 403);
   r = await req("POST", "/api/reauth", {
     cookie: adminCookie,
-    body: { password: PW, purpose: "admin" },
+    body: {
+      password: PW,
+      purpose: "admin",
+      action: "revoke_sessions",
+      subjectId: staffRow.rows[0].id,
+    },
   });
   assert.equal(r.status, 200);
   const grant = r.json.grant;
@@ -1161,55 +1184,25 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   ]);
   assert.equal(keptRoles.rowCount, 1, "roles survive trash for restore");
 
-  // Google reauth: an admin with a linked Google account needs no local
-  // password. The old session and a fresh session without a Google account
-  // update both fail; fresh session + updated Google account mints one grant.
+  // Google reauth is retired (0044): the endpoints 404 even for an
+  // admin with a linked Google account, and trashing another admin
+  // needs a password-minted delete_admin_user grant bound to them.
   await built.pool.query(
     `INSERT INTO account (id, account_id, provider_id, user_id)
      VALUES ('google-admin-account', 'google-admin-subject', 'google', $1)
-     ON CONFLICT (user_id, provider_id) DO UPDATE SET updated_at = now() - interval '1 hour'`,
+     ON CONFLICT (user_id, provider_id) DO UPDATE SET updated_at = now()`,
     [adminId],
   );
   r = await req("POST", "/api/reauth/google/start", {
     cookie: adminCookie,
     body: { purpose: "admin", action: "delete_admin_user", subjectId: "delete-google" },
   });
-  assert.equal(r.status, 200);
-  const googleChallenge = r.json.challenge;
-  assert.ok(googleChallenge);
+  assert.equal(r.status, 404, "Google reauth start retired");
   r = await req("POST", "/api/reauth/google/complete", {
     cookie: adminCookie,
-    body: { challenge: googleChallenge },
+    body: { challenge: "x".repeat(40) },
   });
-  assert.equal(r.status, 403, "the pre-challenge session cannot complete Google reauth");
-  const freshAdminCookie = await signin("admin@siwa.test");
-  r = await req("POST", "/api/reauth/google/complete", {
-    cookie: freshAdminCookie,
-    body: { challenge: googleChallenge },
-  });
-  assert.equal(r.status, 403, "a fresh non-Google session cannot complete Google reauth");
-  await built.pool.query(
-    `UPDATE account SET updated_at = now() WHERE user_id = $1 AND provider_id = 'google'`,
-    [adminId],
-  );
-  r = await req("POST", "/api/reauth/google/complete", {
-    cookie: freshAdminCookie,
-    body: { challenge: googleChallenge },
-  });
-  assert.equal(r.status, 200);
-  const googleGrant = r.json.grant;
-  assert.ok(googleGrant);
-  assert.equal(
-    r.json.action,
-    "delete_admin_user",
-    "Google grant is bound to the admin delete operation",
-  );
-  assert.equal(r.json.subjectId, "delete-google");
-  r = await req("POST", "/api/reauth/google/complete", {
-    cookie: freshAdminCookie,
-    body: { challenge: googleChallenge },
-  });
-  assert.equal(r.status, 403, "Google challenge is single-use");
+  assert.equal(r.status, 404, "Google reauth complete retired");
   await built.pool.query(
     'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
     ["delete-google", "Delete Google", "delete-google@siwa.test"],
@@ -1218,21 +1211,33 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     "delete-google",
     "admin",
   ]);
-  // The bound Google grant cannot be spent on a different account.
   await built.pool.query(
     'INSERT INTO "user" (id, name, email, email_verified) VALUES ($1,$2,$3,true)',
     ["delete-other", "Delete Other", "delete-other@siwa.test"],
   );
+  await built.pool.query(`DELETE FROM rate_limits`);
+  const adminDeleteGrant = await req("POST", "/api/reauth", {
+    cookie: adminCookie,
+    body: {
+      password: PW,
+      purpose: "admin",
+      action: "delete_admin_user",
+      subjectId: "delete-google",
+    },
+  });
+  assert.equal(adminDeleteGrant.status, 200);
+  assert.equal(adminDeleteGrant.json.action, "delete_admin_user");
+  assert.equal(adminDeleteGrant.json.subjectId, "delete-google");
   del = await req("DELETE", "/api/admin/users/delete-other", {
-    cookie: freshAdminCookie,
-    headers: { "x-reauth-grant": googleGrant },
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": adminDeleteGrant.json.grant },
   });
   assert.equal(del.status, 403, "bound grant refuses a different delete target");
   del = await req("DELETE", "/api/admin/users/delete-google", {
-    cookie: freshAdminCookie,
-    headers: { "x-reauth-grant": googleGrant },
+    cookie: adminCookie,
+    headers: { "x-reauth-grant": adminDeleteGrant.json.grant },
   });
-  assert.equal(del.status, 200, "Google grant trashes another admin without a password");
+  assert.equal(del.status, 200, "password grant trashes another admin");
   const otherGone = await built.pool.query('SELECT id FROM "user" WHERE id = $1', ["delete-other"]);
   assert.equal(otherGone.rowCount, 1, "the mismatched target was never deleted");
   await built.pool.query('DELETE FROM "user" WHERE id = $1', ["delete-other"]);
@@ -1285,7 +1290,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
   });
   assert.equal(r.status, 403, "staff cannot edit another profile");
   r = await req("PATCH", `/api/admin/users/${staffRow.rows[0].id}/profile`, {
-    cookie: freshAdminCookie,
+    cookie: adminCookie,
     body: { department: "Guest relations" },
   });
   assert.equal(r.status, 200, "admin can edit a staff profile");
@@ -1295,7 +1300,7 @@ test("guest lifecycle, bootstrap admin, invitation staff, guards", async () => {
     ["guest-profile", "Guest Profile", "guest-profile@siwa.test"],
   );
   r = await req("PATCH", "/api/admin/users/guest-profile/profile", {
-    cookie: freshAdminCookie,
+    cookie: adminCookie,
     body: { jobTitle: "Guest" },
   });
   assert.equal(r.status, 404, "guest accounts are not team profiles");

@@ -14,8 +14,8 @@ import { hashToken } from "../src/identity.js";
  * Verified email change (Instinct #68) integration tests on a
  * disposable PostgreSQL cluster: reauth-bound request, token mailed
  * to the new address only, confirmation applies + revokes sessions,
- * username-only/disabled/viewer refusals, supersede/expiry, Google
- * staff self-reauth, pending redaction and rate limits.
+ * username-only/disabled/viewer refusals, supersede/expiry, retired
+ * Google reauth, pending redaction and rate limits.
  */
 const ORIGIN = "https://app.siwa.test";
 const PW = "Synthetic-Password-123!";
@@ -461,53 +461,29 @@ test("superseded and expired links never apply; unchanged/invalid refused", asyn
   assert.equal(r.json.error, "invalid_email");
 });
 
-test("staff Google reauth mints a sensitive change_email grant; pending email redacted", async () => {
-  await built.pool.query(
-    `INSERT INTO account (id, account_id, provider_id, user_id, updated_at)
-     VALUES ('google-staff-account', 'google-staff-subject', 'google', $1, now() - interval '1 hour')
-     ON CONFLICT (user_id, provider_id) DO UPDATE SET updated_at = now() - interval '1 hour'`,
-    [staffId],
-  );
-  // Staff cannot start an admin-purpose challenge, nor a sensitive
-  // one for somebody else.
+test("staff password grant mints sensitive change_email; Google reauth retired; pending redacted", async () => {
+  // Google reauth endpoints are gone (0044), even for staff.
   let r = await req("POST", "/api/reauth/google/start", {
-    cookie: staffCookie,
-    body: { purpose: "admin", action: "change_email", subjectId: staffId },
-  });
-  assert.equal(r.status, 403);
-  r = await req("POST", "/api/reauth/google/start", {
-    cookie: staffCookie,
-    body: { purpose: "sensitive", action: "change_email", subjectId: staff2Id },
-  });
-  assert.equal(r.status, 403);
-  r = await req("POST", "/api/reauth/google/start", {
     cookie: staffCookie,
     body: { purpose: "sensitive", action: "change_email", subjectId: staffId },
   });
-  assert.equal(r.status, 200, r.body);
-  const challenge = r.json.challenge as string;
+  assert.equal(r.status, 404);
   r = await req("POST", "/api/reauth/google/complete", {
     cookie: staffCookie,
-    body: { challenge },
+    body: { challenge: "x".repeat(40) },
   });
-  assert.equal(r.status, 403, "pre-challenge session cannot complete");
-  const fresh = await signin("staff-self@ec.test");
-  r = await req("POST", "/api/reauth/google/complete", { cookie: fresh, body: { challenge } });
-  assert.equal(r.status, 403, "fresh session without Google proof cannot complete");
-  await built.pool.query(
-    `UPDATE account SET updated_at = now() WHERE user_id = $1 AND provider_id = 'google'`,
-    [staffId],
-  );
-  r = await req("POST", "/api/reauth/google/complete", { cookie: fresh, body: { challenge } });
-  assert.equal(r.status, 200, r.body);
-  assert.equal(r.json.purpose, "sensitive");
-  assert.equal(r.json.action, "change_email");
-  assert.equal(r.json.subjectId, staffId);
-  staffCookie = fresh;
+  assert.equal(r.status, 404);
+  // A sensitive grant for somebody else is refused at mint time.
+  r = await req("POST", "/api/reauth", {
+    cookie: staffCookie,
+    body: { password: PW, purpose: "sensitive", action: "change_email", subjectId: staff2Id },
+  });
+  assert.equal(r.status, 403);
+  const grant = await passwordGrant(staffCookie, "sensitive", staffId);
   await clearRateBuckets([`email-change-request:${staffId}`, `email-change-target:${staffId}`]);
   r = await req("POST", `/api/admin/users/${staffId}/email-change`, {
     cookie: staffCookie,
-    headers: { "x-reauth-grant": r.json.grant },
+    headers: { "x-reauth-grant": grant },
     body: { email: "staff-google@ec.test" },
   });
   assert.equal(r.status, 202, r.body);

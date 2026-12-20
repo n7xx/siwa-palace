@@ -25,12 +25,12 @@ afterEach(() => {
 
 describe("admin passkey step-up contracts", () => {
   it("allows only the exact passkey routes through the proxy", () => {
-    expect(isAllowedApiRoute("GET", "/api/me/passkeys")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/me/passkeys/register/options")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/me/passkeys/register/verify")).toBe(true);
-    expect(isAllowedApiRoute("DELETE", "/api/me/passkeys/abc-123")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/start")).toBe(true);
-    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/complete")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/me/passkeys")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/me/passkeys/register/options")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/me/passkeys/register/verify")).toBe(false);
+    expect(isAllowedApiRoute("DELETE", "/api/me/passkeys/abc-123")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/start")).toBe(false);
+    expect(isAllowedApiRoute("POST", "/api/reauth/passkey/complete")).toBe(false);
     // The Better Auth plugin sign-in surface stays unreachable.
     expect(isAllowedApiRoute("GET", "/api/auth/passkey/list-user-passkeys")).toBe(false);
     expect(isAllowedApiRoute("GET", "/api/auth/passkey/generate-authenticate-options")).toBe(false);

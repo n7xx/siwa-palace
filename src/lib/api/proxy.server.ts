@@ -92,18 +92,13 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/support-chat/conversations",
   "GET /api/admin/support-chat/unread-count",
   "GET /api/me/events",
+  // Password-only reauth (backend 0044): Google/passkey reauth and
+  // Sudo Mode routes are retired and stay unlisted, so they 404 at
+  // the proxy even before the backend. Google sign-in/linking below
+  // in AUTH_ROUTES is unaffected.
   "POST /api/reauth",
-  "POST /api/reauth/google/start",
-  "POST /api/reauth/google/complete",
-  // Admin passkey step-up (backend 0043). The Better Auth passkey
-  // plugin's own /api/auth/passkey/* endpoints stay unlisted, so its
-  // sign-in flow is unreachable through the proxy too.
-  "GET /api/me/passkeys",
-  "POST /api/me/passkeys/register/options",
-  "POST /api/me/passkeys/register/verify",
-  "POST /api/reauth/passkey/start",
-  "POST /api/reauth/passkey/complete",
   "POST /api/me/revoke-all-sessions",
+  "POST /api/me/set-password",
   "POST /api/me/change-password",
   "POST /api/auth/team/sign-in",
   "POST /api/bootstrap/claim",
@@ -120,9 +115,6 @@ const EXACT_ROUTES = new Set([
   "GET /api/admin/dashboard",
   "GET /api/admin/users",
   "POST /api/admin/users",
-  "GET /api/admin/sudo/status",
-  "POST /api/admin/sudo/open",
-  "POST /api/admin/sudo/close",
   "GET /api/admin/users/trash",
   "GET /api/admin/team-profiles",
   "POST /api/admin/exports/audit",
@@ -163,7 +155,6 @@ for (const settings of ["booking-settings", "site-settings", "notification-setti
 
 /** Parameterized backend routes; ids are restricted to a safe charset. */
 const PARAM_ROUTES: ReadonlyArray<{ method: string; pattern: RegExp }> = [
-  { method: "DELETE", pattern: /^\/api\/me\/passkeys\/[A-Za-z0-9_-]+$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/revoke$/ },
   { method: "POST", pattern: /^\/api\/admin\/invitations\/[A-Za-z0-9_-]+\/resend$/ },
   { method: "POST", pattern: /^\/api\/admin\/users\/[A-Za-z0-9_-]+\/revoke-sessions$/ },

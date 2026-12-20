@@ -1,63 +1,90 @@
-# Sudo Mode and user trash (backend contract)
+# Password-only reauth and user trash (backend contract)
 
-Migrations, in order: `0041_room_category_soft_delete.sql`,
-`0042_sudo_mode_user_trash.sql`, `0043_passkey_stepup.sql`
-(docs/passkey-stepup.md). Passkey opening of Sudo Mode and the
-`passkey` sudo auth method arrive with 0043.
+Migrations, in order: `0042_sudo_mode_user_trash.sql` (trash),
+`0043_passkey_stepup.sql` (historical), `0044_password_only_reauth.sql`
+(retires Sudo Mode, Google reauth and passkey step-up by owner
+decision). Google sign-in and Google account linking are unaffected.
 
-## Sudo Mode
+## One internal password
 
-Server-side elevation for exactly one scope, `user-management`, for a
-fixed ten minutes, bound to the admin and the exact Better Auth
-session that opened it. Another session for the same admin has no
-sudo. Logout, session revocation, password change/reset, admin role
-revocation, disable and trash all close it (audited); the row also
-cascades away with its session as a backstop.
+Each admin (and staff member) has one internal password, used both
+for email sign-in and for every sensitive confirmation. There is no
+separate confirmation credential, no elevation window and no
+provider-minted proof.
 
-- `GET /api/admin/sudo/status` (admin)
-  `{ active, scope, openedAt, expiresAt, remainingSeconds, ttlSeconds: 600, authMethod, methods: { password, google, passkey } }`.
-  `methods.passkey` is true exactly when the admin has a registered
-  passkey.
-  `?scope=` with anything but `user-management` is `400 invalid_sudo_scope`.
-- `POST /api/admin/sudo/open` (admin) with `{ scope: "user-management" }`
-  plus one fresh proof. One contract for every proof: purpose
-  `admin`, action `open_sudo`, no subject, spent once as the
-  `x-reauth-grant` header. The grant is minted by `POST /api/reauth`
-  (local password), `POST /api/reauth/google/start` + `/complete`
-  (Google), or `POST /api/reauth/passkey/start` + `/complete`
-  (passkey), each with `{ purpose: "admin", action: "open_sudo" }`.
-  The local password directly as `{ scope, password }` is also
-  accepted when the admin has one. Returns the full status shape
-  (including `methods` and `authMethod`: `password`, `google` or
-  `passkey`). Re-opening with a fresh proof replaces the window;
-  there is no extension without proof, and a spent grant cannot
-  reopen it.
-- `POST /api/admin/sudo/close` (admin) explicit lock, idempotent:
-  the full status shape with `active: false`, plus `ok` and
-  `closed`.
+- `POST /api/me/set-password` sets that password for the first time.
+  Body: `{ password }` (`newPassword` is accepted as an alias, plus
+  an optional matching `confirmPassword`). Guards, all fail-closed:
+  signed-in admin or staff (never viewer/guest, `403 staff_required`),
+  verified email (`403 email_unverified`), a session created within
+  the last five minutes (`403 session_not_fresh`, so a Google-only
+  admin signs in fresh with Google, then sets the password), the
+  team password policy (12-128, common/identifier passwords refused),
+  and a rate limit. A temporary-password account is refused with
+  `403 password_change_required` (it already has a password to
+  change). An account that already has a password gets
+  `409 password_already_set`. Success stores a Better Auth scrypt
+  hash on the credential account row (`account_id = user_id`, no
+  `team_credentials` row is created), revokes other sessions, deletes
+  unused reauth proofs, closes any legacy sudo row, audits
+  `auth.password_set` (no secret material) and returns
+  `{ ok: true, revokedOtherSessions }`.
+- `POST /api/me/change-password` is unchanged except it also deletes
+  every unused reauth proof in the same transaction, so proofs minted
+  under the old password cannot authorize anything under the new one.
+- `POST /api/auth/unlink-account` with `providerId: "credential"` is
+  refused for admin/staff (`403 credential_unlink_forbidden`, audited
+  as `auth.credential_unlink_rejected`): the password must stay.
+  Unlinking Google/Apple stays allowed.
 
-While sudo is active, these NON-admin operations need no per-operation
-reauth: create viewer/staff (`POST /api/admin/users`), disable, enable,
-revoke role, reset password, soft-delete (trash) and restore. Every
-use is audited as `sudo.used` with the operation; open/close/expiry
-are `sudo.opened` / `sudo.closed` (with `reason`).
+## Reauth grants
 
-Sudo never covers: creating an admin, or disable/enable/revoke-role/
-reset-password/trash/restore of an account that holds the admin role,
-or permanent deletion of anyone. Those always need a fresh
-operation-bound grant (`create_user`, `disable_user`, `enable_user`,
-`revoke_role`, `reset_password`, `delete_admin_user`, `restore_user`,
-`permanent_delete_user`), even inside sudo. Trashing another admin in
-particular requires `delete_admin_user` bound to that admin; a
-non-admin `delete_user` grant cannot be spent on an admin. Outside
-sudo, the previous per-operation grants keep working unchanged.
-Self-trash and trashing/disabling/revoking the last usable (enabled,
-non-trashed) admin are refused (`cannot_delete_self`,
+`POST /api/reauth` verifies the internal password and mints a hashed,
+single-use grant bound to the user, the exact session that minted it
+(`reauth_grants.session_id`, migration 0044), the purpose, and for
+admin actions one action + subject. Admin/link grants live 2
+minutes, sensitive grants 5 minutes. A grant cannot be spent from
+another session, after expiry, twice, or on a different
+action/subject. Sensitive/admin grants are always provider-free
+(`providerId` is accepted only for purpose `link`, the
+account-linking grant consumed by the Better Auth account-create
+hook); a legacy provider-bound row can never authorize a sensitive
+operation, and the database constraint enforces the same rule.
+
+Bound actions: `create_user` (subjectless; direct team creation of
+any role, and creating or individually resending an admin
+invitation), `delete_user`, `delete_admin_user`,
+`permanent_delete_user`, `restore_user`, `revoke_role`,
+`reset_password`, `disable_user`, `enable_user`, `revoke_sessions`
+(all bound to the target), and `change_email` (admin purpose for an
+admin actor, sensitive purpose pinned to self for staff).
+
+Every sensitive user-management operation spends its own fresh bound
+grant; there is no sudo shortcut for any target. That covers create
+user (viewer/staff/admin), admin invitation create/resend, disable,
+enable, revoke role, reset password, revoke sessions, trash,
+restore, permanent delete and email change. Staff/viewer invitation
+create/resend remains admin-session-only; the bulk
+`resend-pending` skips admin invitations (reported as
+`skippedAdmin`) so they are only ever re-issued individually behind
+a grant. Self-trash and trashing/disabling/revoking the last usable
+(enabled, non-trashed) admin are refused (`cannot_delete_self`,
 `cannot_disable_self`, `last_admin` / `last_admin_protected`).
+
+Retired endpoints answer 404 at both the proxy and the backend:
+`/api/admin/sudo/status|open|close`, `/api/reauth/google/start|complete`,
+`/api/me/passkeys*`, `/api/reauth/passkey/start|complete`. The
+`sudo_sessions`, `google_reauth_challenges`, `passkey` and
+`passkey_stepup_challenges` tables stay dormant for rollback;
+migration 0044 closed every open sudo row (`closed_reason =
+'retired'`) and purged unused legacy grants/challenges. Unused
+proofs are also deleted on password set/change/reset, disable,
+trash, admin role revocation, session revocation and email-change
+confirmation.
 
 ## User trash (30 days)
 
-`DELETE /api/admin/users/:id` is now a soft delete. It disables the
+`DELETE /api/admin/users/:id` is a soft delete. It disables the
 account immediately, revokes every session and unused reauth proof,
 revokes pending invitations/verification/email-change proofs, hides
 the account from `GET /api/admin/users` and
@@ -81,17 +108,17 @@ offset, retentionDays: 30 }`; each item carries `deleted_at`,
   for username accounts, email otherwise). Listing first runs the
   bounded opportunistic purge of expired rows.
 - `POST /api/admin/users/:id/restore`: within the window only
-  (`410 trash_expired` after it, `409 not_in_trash` otherwise).
-  Restores the exact pre-trash disabled state; revoked sessions and
-  proofs are not resurrected. Non-admin restores may ride sudo or a
-  `restore_user` grant; admin restores always need the grant.
+  (`410 trash_expired` after it, `409 not_in_trash` otherwise), behind
+  a fresh `restore_user` grant bound to the target. Restores the
+  exact pre-trash disabled state; revoked sessions and proofs are
+  not resurrected.
 - `DELETE /api/admin/users/:id/permanent` with
   `{ confirmation: "<confirmation_identifier>" }`: hard delete, only
   from trash (`409 permanent_delete_requires_trash` otherwise), always
   behind a fresh `permanent_delete_user` grant bound to the target
   plus the typed identifier (trimmed, case-insensitive;
   `400 invalid_confirmation` on mismatch, checked before the grant is
-  spent). Sudo never substitutes.
+  spent).
 
 Purge: accounts past `purge_after` are hard-deleted in bounded
 batches by the maintenance tick (`trashUsersPurged` in its summary)
@@ -100,4 +127,5 @@ an `admin.user_purged` audit row (`trigger: maintenance |
 opportunistic`). An admin account is skipped while no other usable
 admin remains. Trash, restore, permanent delete and purge are all
 audited (`admin.delete_user`, `admin.restore_user`,
-`admin.permanent_delete_user`, `admin.user_purged`).
+`admin.permanent_delete_user`, `admin.user_purged`), with
+`authorization: "reauth"` on grant-spending operations.

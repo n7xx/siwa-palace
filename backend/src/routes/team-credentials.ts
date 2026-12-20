@@ -6,12 +6,13 @@ import {
   audit,
   clientIp,
   consumeRateLimit,
+  deleteUnusedReauthProofs,
   deny,
   hashToken,
   requireAdmin,
   requireAuth,
 } from "../identity.js";
-import { authorizeUserManagement, closeSudoSessions, confirmSudoUse } from "../sudo.js";
+import { authorizeUserManagement, closeLegacySudoSessions } from "../user-trash.js";
 import type { RouteContext } from "./context.js";
 import { fieldDetail, validationFieldDetails } from "../validation.js";
 
@@ -129,6 +130,17 @@ const teamSignInSchema = z
   })
   .strict();
 
+const setPasswordSchema = z
+  .object({
+    password: z.string().min(1).max(256).optional(),
+    newPassword: z.string().min(1).max(256).optional(),
+    confirmPassword: z.string().min(1).max(256).optional(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.password) !== Boolean(value.newPassword), {
+    message: "exactly_one_password_field",
+  });
+
 const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(256),
@@ -145,9 +157,8 @@ const resetPasswordSchema = z
 
 export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteContext): void {
   /**
-   * Create a viewer/staff/admin account directly. Admin-only; creating
-   * viewer/staff may ride Sudo Mode, creating an admin (a persistence
-   * primitive, like deleting one) always needs a fresh bound grant,
+   * Create a viewer/staff/admin account directly. Admin-only; every
+   * creation spends a fresh bound password grant (0044, no sudo),
    * rate-limited, and atomic: user, Better Auth credential account
    * (scrypt hash via hashPassword), team credential, profile, role and
    * audit commit together or not at all. An existing email is never
@@ -196,17 +207,13 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       600,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
-    const authorization = await authorizeUserManagement(
+    const authorized = await authorizeUserManagement(
       ctx.pool,
       identity,
       String(req.headers["x-reauth-grant"] ?? ""),
-      {
-        sudoEligible: data.role !== "admin",
-        reauthAction: "create_user",
-        subjectId: null,
-      },
+      { reauthAction: "create_user", subjectId: null },
     );
-    if (!authorization) return deny(reply, 403, "admin_reauth_required");
+    if (!authorized) return deny(reply, 403, "admin_reauth_required");
 
     const credentialKind = username ? "username" : "email";
     const storedEmail = username ? teamSyntheticEmail(username) : (data.email as string);
@@ -234,15 +241,6 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       if (!actor.rowCount) {
         await client.query("ROLLBACK");
         return deny(reply, 403, "admin_required");
-      }
-      if (
-        !(await confirmSudoUse(client, identity, authorization, {
-          operation: "create_user",
-          subjectId: userId,
-        }))
-      ) {
-        await client.query("ROLLBACK");
-        return deny(reply, 403, "admin_reauth_required");
       }
       const existing = await client.query<{ id: string; deleted_at: Date | null }>(
         `SELECT id, deleted_at FROM "user" WHERE lower(trim(email)) = lower(trim($1)) LIMIT 1`,
@@ -323,7 +321,7 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         mustChangePassword: data.mustChangePassword,
         emailVerified: false,
         environment: ctx.config.appEnv,
-        authorization: authorization.via,
+        authorization: "reauth",
       });
       await client.query("COMMIT");
     } catch (error) {
@@ -502,6 +500,159 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
   });
 
   /**
+   * Set the signed-in admin/staff account's own internal password for
+   * the first time (0044). This is how a Google-only admin obtains
+   * the password that email sign-in and every sensitive confirmation
+   * now share; there is no separate confirmation credential and no
+   * team_credentials row is created or touched.
+   *
+   * Guards, all fail-closed: admin or staff role (never viewer or
+   * guest), verified email, a session created within the last five
+   * minutes (a fresh Google/email sign-in, so a hijacked old session
+   * cannot plant a password), the team password policy
+   * (teamPasswordIssue, 12-128), and a rate limit. An account that
+   * already has a password gets 409 password_already_set and must use
+   * change-password with the current password instead. On success
+   * other sessions are revoked, unused reauth proofs are deleted,
+   * any legacy sudo row is closed, and auth.password_set is audited
+   * without any secret material. The hash is Better Auth scrypt via
+   * hashPassword, stored on the credential account row with
+   * account_id = user_id, exactly as email sign-in expects.
+   */
+  app.post("/api/me/set-password", async (req, reply) => {
+    const identity = await requireAuth(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    if (!identity.roles.includes("admin") && !identity.roles.includes("staff")) {
+      return deny(reply, 403, "staff_required");
+    }
+    if (identity.mustChangePassword) {
+      return deny(reply, 403, "password_change_required");
+    }
+    if (!identity.emailVerified) {
+      return deny(reply, 403, "email_unverified");
+    }
+    const sessionAgeMs = Date.now() - identity.sessionCreatedAt.getTime();
+    if (sessionAgeMs < -60_000 || sessionAgeMs > 5 * 60 * 1000) {
+      return deny(reply, 403, "session_not_fresh");
+    }
+    const parsed = setPasswordSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return deny(reply, 400, "invalid_password_set");
+    const password = (parsed.data.password ?? parsed.data.newPassword) as string;
+    if (parsed.data.confirmPassword !== undefined && parsed.data.confirmPassword !== password) {
+      return deny(
+        reply,
+        400,
+        "password_confirmation_mismatch",
+        fieldDetail("confirmPassword", "password_confirmation_mismatch"),
+      );
+    }
+    const issue = teamPasswordIssue(password, [
+      identity.username,
+      identity.credentialKind === "username" ? null : identity.email,
+    ]);
+    if (issue) return deny(reply, 400, issue, fieldDetail("password", issue));
+    const allowed = await consumeRateLimit(ctx.pool, `set-password:${identity.userId}`, 10, 600);
+    if (!allowed) return deny(reply, 429, "rate_limited");
+    const passwordHash = await hashPassword(password);
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `set-password:${identity.userId}`,
+      ]);
+      // Recheck everything inside the transaction: role, mailbox
+      // verification, disabled/trash state and session freshness may
+      // have changed between the guard and commit.
+      const me = await client.query<{
+        email_verified: boolean;
+        disabled_at: Date | null;
+        deleted_at: Date | null;
+      }>(
+        `SELECT email_verified, disabled_at, deleted_at
+           FROM "user" WHERE id = $1 FOR UPDATE`,
+        [identity.userId],
+      );
+      const roleRows = await client.query<{ role: string }>(
+        `SELECT role FROM user_roles WHERE user_id = $1 ORDER BY role FOR UPDATE`,
+        [identity.userId],
+      );
+      const row = me.rows[0]
+        ? { ...me.rows[0], roles: roleRows.rows.map((r) => r.role) }
+        : undefined;
+      if (!row || row.disabled_at || row.deleted_at) {
+        await client.query("ROLLBACK");
+        return deny(reply, 401, "unauthenticated");
+      }
+      if (!row.roles.includes("admin") && !row.roles.includes("staff")) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "staff_required");
+      }
+      if (!row.email_verified) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "email_unverified");
+      }
+      const session = await client.query(
+        `SELECT 1 FROM session
+          WHERE id = $1 AND user_id = $2
+            AND created_at > now() - interval '5 minutes'
+            AND created_at < now() + interval '1 minute'`,
+        [identity.sessionId, identity.userId],
+      );
+      if (!session.rowCount) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "session_not_fresh");
+      }
+      const credential = await client.query<{ id: string; password: string | null }>(
+        `SELECT id, password FROM account
+          WHERE user_id = $1 AND provider_id = 'credential'
+          FOR UPDATE`,
+        [identity.userId],
+      );
+      if (credential.rows[0]?.password) {
+        await client.query("ROLLBACK");
+        return deny(reply, 409, "password_already_set");
+      }
+      if (credential.rowCount) {
+        await client.query(
+          `UPDATE account
+              SET password = $2, account_id = $3, updated_at = now()
+            WHERE id = $1`,
+          [credential.rows[0]!.id, passwordHash, identity.userId],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO account (id, account_id, provider_id, user_id, password)
+           VALUES ($1, $2, 'credential', $2, $3)`,
+          [randomUUID(), identity.userId, passwordHash],
+        );
+      }
+      await closeLegacySudoSessions(client, {
+        userId: identity.userId,
+        reason: "password_change",
+      });
+      await deleteUnusedReauthProofs(client, identity.userId);
+      const revoked = await client.query(`DELETE FROM session WHERE user_id = $1 AND id <> $2`, [
+        identity.userId,
+        identity.sessionId,
+      ]);
+      await audit(client, identity.userId, "auth.password_set", identity.userId, {
+        roles: row.roles,
+        revokedOtherSessions: revoked.rowCount ?? 0,
+      });
+      await client.query("COMMIT");
+      return { ok: true, revokedOtherSessions: revoked.rowCount ?? 0 };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { code?: string }).code === "23505") {
+        return deny(reply, 409, "password_already_set");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  /**
    * Replace the signed-in account's own password. This is the one
    * sensitive action allowed while must_change_password is set, because
    * it is how the flag clears. Other sessions are revoked; the current
@@ -573,12 +724,15 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
           WHERE user_id = $1`,
         [identity.userId],
       );
-      // A password change closes Sudo Mode everywhere, including the
-      // retained current session.
-      await closeSudoSessions(client, {
+      // A password change closes any legacy sudo row and deletes
+      // every unused reauth proof, including grants bound to the
+      // retained current session: proofs minted under the old
+      // password must not authorize anything under the new one.
+      await closeLegacySudoSessions(client, {
         userId: identity.userId,
         reason: "password_change",
       });
+      await deleteUnusedReauthProofs(client, identity.userId);
       const revoked = await client.query(`DELETE FROM session WHERE user_id = $1 AND id <> $2`, [
         identity.userId,
         identity.sessionId,
@@ -640,17 +794,13 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
       600,
     );
     if (!allowed) return deny(reply, 429, "rate_limited");
-    const authorization = await authorizeUserManagement(
+    const authorized = await authorizeUserManagement(
       ctx.pool,
       identity,
       String(req.headers["x-reauth-grant"] ?? ""),
-      {
-        sudoEligible: !target.rows[0]!.roles.includes("admin"),
-        reauthAction: "reset_password",
-        subjectId: id,
-      },
+      { reauthAction: "reset_password", subjectId: id },
     );
-    if (!authorization) return deny(reply, 403, "admin_reauth_required");
+    if (!authorized) return deny(reply, 403, "admin_reauth_required");
     const passwordHash = await hashPassword(parsed.data.password);
     const client = await ctx.pool.connect();
     try {
@@ -689,19 +839,6 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
         await client.query("ROLLBACK");
         return deny(reply, 409, "user_in_trash");
       }
-      if (authorization.via === "sudo" && lockedTarget.rows[0]!.roles.includes("admin")) {
-        await client.query("ROLLBACK");
-        return deny(reply, 403, "admin_reauth_required");
-      }
-      if (
-        !(await confirmSudoUse(client, identity, authorization, {
-          operation: "reset_password",
-          subjectId: id,
-        }))
-      ) {
-        await client.query("ROLLBACK");
-        return deny(reply, 403, "admin_reauth_required");
-      }
       const updated = await client.query(
         `UPDATE account SET password = $2, updated_at = now()
           WHERE user_id = $1 AND provider_id = 'credential' RETURNING id`,
@@ -716,18 +853,19 @@ export function registerTeamCredentialRoutes(app: FastifyInstance, ctx: RouteCon
           WHERE user_id = $1`,
         [id, parsed.data.mustChangePassword],
       );
-      await closeSudoSessions(client, {
+      await closeLegacySudoSessions(client, {
         userId: id,
         reason: "password_reset",
         actorId: identity.userId,
       });
+      await deleteUnusedReauthProofs(client, id);
       const revoked = await client.query(`DELETE FROM session WHERE user_id = $1`, [id]);
       await audit(client, identity.userId, "team_user.password_reset", id, {
         credentialKind: target.rows[0]?.credential_kind,
         ...(target.rows[0]?.username ? { username: target.rows[0].username } : {}),
         mustChangePassword: parsed.data.mustChangePassword,
         revokedSessions: revoked.rowCount ?? 0,
-        authorization: authorization.via,
+        authorization: "reauth",
       });
       await client.query("COMMIT");
       return { ok: true, revokedSessions: revoked.rowCount ?? 0 };

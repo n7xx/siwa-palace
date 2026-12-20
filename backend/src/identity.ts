@@ -349,29 +349,41 @@ export type ReauthAction =
   | "delete_admin_user"
   | "permanent_delete_user"
   | "restore_user"
-  | "open_sudo"
   | "revoke_role"
   | "create_user"
   | "reset_password"
   | "disable_user"
   | "enable_user"
-  | "change_email";
+  | "change_email"
+  | "revoke_sessions";
 
 export interface ReauthBinding {
   action: ReauthAction;
-  /** Target user id; null only for create_user/open_sudo, which have no target. */
+  /**
+   * Target user id; null only for create_user, which has no target yet
+   * (it also covers creating/resending an admin invitation).
+   */
   subjectId?: string | null;
 }
 
 /**
- * Atomically consume a hashed single-use reauth grant bound to user, purpose,
- * optional provider, and max age. Returns false on any mismatch.
+ * Atomically consume a hashed single-use reauth grant bound to user,
+ * purpose, the exact session that minted it, and max age. Returns
+ * false on any mismatch.
  *
- * Operation binding: when `binding` is given the grant must carry exactly
- * that action and subject, so a confirmation for deleting one user cannot
- * be spent on another user or another admin action. When it is omitted
- * only generic (unbound) grants are accepted, so a bound grant cannot
- * leak into an unrelated endpoint either.
+ * Password-only (0044): grants spent here must be provider-free.
+ * Google/passkey-minted grants no longer exist, and a legacy row with
+ * a provider_id can never authorize a sensitive/admin operation; the
+ * only provider-bound grants are purpose 'link', consumed separately
+ * by the account-linking hook in auth.ts. Session binding means a
+ * grant minted in one session cannot be spent from another session of
+ * the same admin, and legacy grants without a session are refused.
+ *
+ * Operation binding: when `binding` is given the grant must carry
+ * exactly that action and subject, so a confirmation for deleting one
+ * user cannot be spent on another user or another admin action. When
+ * it is omitted only generic (unbound) grants are accepted, so a bound
+ * grant cannot leak into an unrelated endpoint either.
  */
 export async function consumeReauthGrant(
   pool: Pool | PoolClient,
@@ -379,55 +391,49 @@ export async function consumeReauthGrant(
   rawToken: string,
   purpose: string,
   maxAgeSeconds: number,
-  providerId?: string,
+  sessionId: string,
   binding?: ReauthBinding,
 ): Promise<boolean> {
-  return (
-    (await consumeReauthGrantDetailed(
-      pool,
-      userId,
-      rawToken,
-      purpose,
-      maxAgeSeconds,
-      providerId,
-      binding,
-    )) !== null
-  );
-}
-
-/**
- * Same atomic consume, returning how the grant was proven (provider_id
- * 'google' for Google reauth, null for a local password) so sudo open
- * can record its auth method without trusting a client claim.
- */
-export async function consumeReauthGrantDetailed(
-  pool: Pool | PoolClient,
-  userId: string,
-  rawToken: string,
-  purpose: string,
-  maxAgeSeconds: number,
-  providerId?: string,
-  binding?: ReauthBinding,
-): Promise<{ providerId: string | null } | null> {
-  if (!rawToken) return null;
-  const result = await pool.query<{ provider_id: string | null }>(
+  if (!rawToken || !sessionId) return false;
+  const result = await pool.query(
     `UPDATE reauth_grants SET used_at = now()
       WHERE token_hash = $1 AND user_id = $2 AND purpose = $3
+        AND provider_id IS NULL
+        AND session_id = $4
         AND used_at IS NULL AND expires_at > now()
-        AND created_at > now() - ($4 || ' seconds')::interval
-        AND ($5::text IS NULL OR provider_id = $5)
+        AND created_at > now() - ($5 || ' seconds')::interval
         AND action IS NOT DISTINCT FROM $6::text
         AND subject_id IS NOT DISTINCT FROM $7::text
-      RETURNING id, provider_id`,
+      RETURNING id`,
     [
       hashToken(rawToken),
       userId,
       purpose,
+      sessionId,
       String(maxAgeSeconds),
-      providerId ?? null,
       binding?.action ?? null,
       binding?.subjectId ?? null,
     ],
   );
-  return result.rowCount === 1 ? { providerId: result.rows[0]?.provider_id ?? null } : null;
+  return result.rowCount === 1;
+}
+
+/**
+ * Delete every unused reauth proof for a user: password grants plus
+ * the dormant Google/passkey challenge rows (0044 retired both
+ * flows; the tables stay for rollback, the rows must not survive a
+ * password set/change, disable, trash or session revocation).
+ * Callers run this inside their transaction.
+ */
+export async function deleteUnusedReauthProofs(
+  db: Pool | PoolClient,
+  userId: string,
+): Promise<void> {
+  await db.query(`DELETE FROM reauth_grants WHERE user_id = $1 AND used_at IS NULL`, [userId]);
+  await db.query(`DELETE FROM google_reauth_challenges WHERE user_id = $1 AND used_at IS NULL`, [
+    userId,
+  ]);
+  await db.query(`DELETE FROM passkey_stepup_challenges WHERE user_id = $1 AND used_at IS NULL`, [
+    userId,
+  ]);
 }
