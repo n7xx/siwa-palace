@@ -61,28 +61,31 @@ export function SelectAllToggle({
   );
 }
 
-// Legend dots and day cells share one explicit status palette so what the
-// legend promises is exactly what appears on the calendar, in both themes:
-// available green, partial orange, booked red, closed gray, out of service dark.
-const STATUS_DOT: Record<CalendarDayStatus, string> = {
-  available: "bg-emerald-500 ring-emerald-700/50 dark:bg-emerald-400 dark:ring-emerald-200/60",
-  partial: "bg-orange-500 ring-orange-700/50 dark:bg-orange-400 dark:ring-orange-200/60",
-  booked: "bg-red-500 ring-red-700/50 dark:bg-red-400 dark:ring-red-200/60",
-  closed: "bg-zinc-500 ring-zinc-700/50 dark:bg-zinc-400 dark:ring-zinc-200/60",
-  out_of_service: "bg-zinc-900 ring-zinc-500 dark:bg-zinc-950 dark:ring-zinc-300",
+// Legend dots and day cells share one explicit inline status palette.
+// Inline styles are deliberate: dashboard utility CSS has failed to reach
+// these classes in production, leaving hollow legend dots and uncolored
+// days. Available green, partial orange, booked red, closed gray, dark
+// out of service, identical in the legend and on every day cell.
+const STATUS_STYLE: Record<
+  CalendarDayStatus,
+  { backgroundColor: string; borderColor: string; color: string }
+> = {
+  available: { backgroundColor: "#bbf7d0", borderColor: "#16a34a", color: "#052e16" },
+  partial: { backgroundColor: "#fed7aa", borderColor: "#ea580c", color: "#431407" },
+  booked: { backgroundColor: "#fecaca", borderColor: "#dc2626", color: "#450a0a" },
+  closed: { backgroundColor: "#d4d4d8", borderColor: "#71717a", color: "#18181b" },
+  out_of_service: { backgroundColor: "#27272a", borderColor: "#52525b", color: "#fafafa" },
 };
 
-const STATUS_CELL: Record<CalendarDayStatus, string> = {
-  available:
-    "[&_button]:rounded-lg [&_button]:border [&_button]:border-emerald-600/60 [&_button]:bg-emerald-500/20 [&_button]:text-emerald-950 [&_button]:hover:bg-emerald-500/35 dark:[&_button]:border-emerald-400/70 dark:[&_button]:bg-emerald-400/25 dark:[&_button]:text-emerald-50 dark:[&_button]:hover:bg-emerald-400/40",
-  partial:
-    "[&_button]:rounded-lg [&_button]:border [&_button]:border-orange-600/70 [&_button]:bg-orange-500/25 [&_button]:text-orange-950 [&_button]:hover:bg-orange-500/40 dark:[&_button]:border-orange-400/80 dark:[&_button]:bg-orange-400/30 dark:[&_button]:text-orange-50 dark:[&_button]:hover:bg-orange-400/45",
-  booked:
-    "[&_button]:rounded-lg [&_button]:border [&_button]:border-red-600/60 [&_button]:bg-red-500/20 [&_button]:text-red-950 [&_button]:hover:bg-red-500/35 [&_button]:disabled:opacity-100 dark:[&_button]:border-red-400/70 dark:[&_button]:bg-red-400/25 dark:[&_button]:text-red-50 dark:[&_button]:hover:bg-red-400/40",
-  closed:
-    "[&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-500/70 [&_button]:bg-zinc-500/25 [&_button]:text-zinc-900 [&_button]:hover:bg-zinc-500/40 dark:[&_button]:border-zinc-400/80 dark:[&_button]:bg-zinc-400/30 dark:[&_button]:text-zinc-50 dark:[&_button]:hover:bg-zinc-400/45",
-  out_of_service:
-    "[&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-700 [&_button]:bg-zinc-800 [&_button]:text-zinc-50 [&_button]:line-through [&_button]:opacity-90 [&_button]:hover:bg-zinc-700 dark:[&_button]:border-zinc-300/70 dark:[&_button]:bg-zinc-950 dark:[&_button]:text-zinc-100 dark:[&_button]:hover:bg-zinc-900",
+const STATUS_DOT_STYLE: Record<
+  CalendarDayStatus,
+  { backgroundColor: string; borderColor: string }
+> = {
+  available: { backgroundColor: "#22c55e", borderColor: "#15803d" },
+  partial: { backgroundColor: "#f97316", borderColor: "#c2410c" },
+  booked: { backgroundColor: "#ef4444", borderColor: "#b91c1c" },
+  closed: { backgroundColor: "#a1a1aa", borderColor: "#52525b" },
+  out_of_service: { backgroundColor: "#18181b", borderColor: "#a1a1aa" },
 };
 
 /**
@@ -492,7 +495,8 @@ export function AvailabilityCalendar({
             <span
               aria-hidden
               data-status-dot={status}
-              className={`size-2.5 shrink-0 rounded-full ring-1 ${STATUS_DOT[status]}`}
+              style={STATUS_DOT_STYLE[status]}
+              className="size-3 shrink-0 rounded-full border-2"
             />
             {statusLabel(status)}
           </span>
@@ -516,8 +520,10 @@ export function AvailabilityCalendar({
           className="mx-auto w-full max-w-xl bg-transparent p-1 [--cell-size:2.9rem] min-[420px]:[--cell-size:3.4rem] sm:p-2 sm:[--cell-size:3.8rem]"
           classNames={{
             caption_label: "text-base font-semibold tracking-tight",
-            weekday: "pb-2 text-xs font-medium text-muted-foreground",
-            week: "mt-1 flex w-full gap-1",
+            weekdays: "grid w-full grid-cols-7 gap-1",
+            weekday: "min-w-0 pb-2 text-center text-xs font-medium text-muted-foreground",
+            week: "mt-1 grid w-full grid-cols-7 gap-1",
+            day: "min-w-0 w-full p-0 text-center",
             today: "[&_button]:font-bold [&_button]:text-copper",
             outside: "text-muted-foreground opacity-40",
             selected:
@@ -529,13 +535,6 @@ export function AvailabilityCalendar({
             booked: hasStatus("booked"),
             closed: hasStatus("closed"),
             outOfService: hasStatus("out_of_service"),
-          }}
-          modifiersClassNames={{
-            available: STATUS_CELL.available,
-            partial: STATUS_CELL.partial,
-            booked: STATUS_CELL.booked,
-            closed: STATUS_CELL.closed,
-            outOfService: STATUS_CELL.out_of_service,
           }}
           components={{
             DayButton: (props) => {
@@ -551,6 +550,19 @@ export function AvailabilityCalendar({
               return (
                 <CalendarDayButton
                   {...props}
+                  className="min-w-0 rounded-lg border"
+                  style={
+                    day && !props.modifiers["selected"]
+                      ? {
+                          ...STATUS_STYLE[day.status],
+                          borderWidth: 1,
+                          borderStyle: "solid",
+                          ...(day.status === "out_of_service"
+                            ? { textDecoration: "line-through" as const }
+                            : {}),
+                        }
+                      : undefined
+                  }
                   aria-label={label}
                   title={label}
                   data-status={day?.status}
