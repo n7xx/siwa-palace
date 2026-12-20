@@ -154,15 +154,14 @@ describe("Instinct new items 72, 73, 74, 75, 77", () => {
     const calendar = source("src/components/admin/AvailabilityCalendar.tsx");
     expect(calendar).toContain("calendarFreeDays");
     expect(calendar).toContain("onCloseRooms");
-    // Dashboard uses the exact shared website /book date-picker shell:
-    // one compact month, DayPicker weekday row and 2.5rem cells. The
-    // two-month grid overlapped inside the dashboard panel on staging.
-    expect(calendar).toContain('from "@/components/ui/calendar"');
-    expect(calendar).toContain("numberOfMonths={1}");
-    expect(calendar).toContain(
-      "[--cell-size:2.9rem] min-[420px]:[--cell-size:3.4rem] sm:p-2 sm:[--cell-size:3.8rem]",
-    );
-    expect(calendar).toContain('caption_label: "text-base font-semibold tracking-tight"');
+    // Dashboard calendar is a hand-built one-month grid with explicit
+    // inline seven-column layout: the DayPicker table stacked its
+    // weekday headers full-width when dashboard CSS did not reach it.
+    expect(calendar).toContain("AvailabilityMonthGrid");
+    expect(calendar).toContain('const GRID_COLUMNS = "repeat(7, minmax(0, 1fr))"');
+    expect(calendar).toContain("gridTemplateColumns: GRID_COLUMNS");
+    expect(calendar).toContain("minHeight: 54");
+    expect(calendar).not.toContain('from "@/components/ui/calendar"');
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
     expect(calendar).not.toContain("md:grid-cols-2");
     expect(calendar).not.toContain("max-w-[760px]");
