@@ -375,9 +375,9 @@ function AdminOverview() {
                 <li key={a.to}>
                   <Link
                     to={a.to}
-                    className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary"
+                    className="group flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper/15 text-copper">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
                       <a.icon size={17} />
                     </span>
                     <span className="min-w-0 flex-1">{a.label}</span>
@@ -497,10 +497,12 @@ function AdminOverview() {
           ].map((s, i) => (
             <div
               key={s.label}
-              className={`rounded-xl p-4 ${i === 1 ? "bg-primary/10" : "bg-secondary/50"}`}
+              className={`relative overflow-hidden rounded-[1.25rem] border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${i === 1 ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
             >
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className="mt-2 text-xl font-semibold tabular-nums">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {s.label}
+              </p>
+              <p className="mt-2 text-2xl font-extrabold tabular-nums">
                 <bdi className="tabular-nums">{price(s.value)}</bdi>
               </p>
             </div>
@@ -534,16 +536,18 @@ function AdminOverview() {
           ].map((s) => {
             const row = (
               <>
-                <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
+                <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-copper text-primary-foreground shadow-md">
                   <s.icon size={17} />
                 </span>
                 <span>{s.label}</span>
-                <span className="ms-auto font-semibold tabular-nums">{s.value}</span>
+                <span className="ms-auto rounded-full border border-border/70 bg-card px-3 py-1 font-extrabold tabular-nums shadow-sm">
+                  {s.value}
+                </span>
                 {role.isAdmin && <ArrowUpRight size={15} className="text-muted-foreground" />}
               </>
             );
             const cls =
-              "flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-secondary";
+              "flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-copper/30 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper";
             // #56: rooms/gallery are admin-only pages; staff/viewer see
             // the counts without a link into the forbidden page.
             return role.isAdmin ? (
@@ -568,9 +572,12 @@ function AdminOverview() {
                 .map((a) => (
                   <li
                     key={a.id}
-                    className="flex gap-3 border-b border-border py-3 text-sm last:border-0"
+                    className="flex gap-3 border-b border-border/70 py-3.5 text-sm font-medium last:border-0"
                   >
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+                    <span
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-gradient-to-br from-primary to-copper shadow ring-4 ring-copper/15"
+                      aria-hidden
+                    />
                     <div className="min-w-0">
                       <p className="truncate">
                         {a.action.startsWith("status_")
@@ -655,7 +662,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
         </div>
       </div>
 
-      <p className="mt-4 text-sm font-medium">
+      <p className="mt-5 inline-flex rounded-full border border-copper/30 bg-copper/10 px-4 py-2 text-sm font-extrabold">
         {formatDateTime(lang, day + "T12:00:00Z", {
           weekday: "long",
           month: "long",
@@ -668,10 +675,14 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
         {tiles.map((tile) => (
           <div
             key={tile.label}
-            className={`rounded-xl p-4 ${tile.hero ? "bg-primary/10" : "bg-secondary/50"}`}
+            className={`relative overflow-hidden rounded-[1.25rem] border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${tile.hero ? "border-primary/30 bg-gradient-to-br from-primary/15 to-copper/10" : "border-border/70 bg-gradient-to-br from-card to-secondary/60"}`}
           >
-            <p className="text-xs text-muted-foreground">{tile.label}</p>
-            <p className={`mt-2 font-semibold tabular-nums ${tile.hero ? "text-3xl" : "text-xl"}`}>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              {tile.label}
+            </p>
+            <p
+              className={`mt-2 font-extrabold tabular-nums ${tile.hero ? "text-3xl" : "text-2xl"}`}
+            >
               {tile.value}
             </p>
           </div>
@@ -692,7 +703,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
 
       <div className="mt-6 grid min-w-0 max-w-full gap-6 xl:grid-cols-2">
         <div className="min-w-0 max-w-full">
-          <h3 className="text-sm font-medium">{dc("createdPerDay")}</h3>
+          <h3 className="text-sm font-extrabold tracking-tight">{dc("createdPerDay")}</h3>
           <div
             className="mt-2 h-36 w-full min-w-0 max-w-full overflow-hidden sm:h-44"
             role="img"
@@ -753,13 +764,16 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
             {dc("bookingsCreated")} · {formatDate(day, lang)}
           </h3>
           {summary.created.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-secondary/50 px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="mt-2 rounded-[1.25rem] border border-dashed border-border bg-gradient-to-br from-card to-secondary/50 px-4 py-8 text-center text-sm font-semibold text-muted-foreground">
               {dc("noBookingsThatDay")}
             </p>
           ) : (
             <ul className="mt-2 divide-y divide-border">
               {summary.created.slice(0, 6).map((r) => (
-                <li key={r.id} className="flex items-center gap-3 py-2.5">
+                <li
+                  key={r.id}
+                  className="flex min-h-14 items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-secondary/60"
+                >
                   <Initials name={r.guest.name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{r.guest.name}</p>
@@ -806,7 +820,10 @@ function DayList({
       ) : (
         <ul>
           {list.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5">
+            <li
+              key={r.id}
+              className="flex min-h-14 items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-copper/25 hover:bg-gradient-to-br hover:from-copper/10 hover:to-secondary/50 hover:shadow-sm"
+            >
               <Initials name={r.guest.name} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{r.guest.name}</p>
