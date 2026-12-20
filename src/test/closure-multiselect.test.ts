@@ -55,19 +55,29 @@ describe("multi-select room closures", () => {
     expect(calendar).toContain("el.indeterminate = indeterminate");
     expect(calendar).toContain('aria-checked={indeterminate ? "mixed" : checked}');
     expect(calendar).toContain("checked ? clearLabel : selectLabel");
-    expect(calendar).toContain("partiallySelected");
-    expect(calendar).toContain("toggleSelectAll");
+    expect(calendar).toContain("modePartiallySelected");
+    expect(calendar).toContain("toggleModeSelectAll");
     expect(inventory).toContain("<SelectAllToggle");
     expect(inventory).not.toContain("onClick={() => setSelectedBlocks(new Set())}");
   });
 
-  it("calendar days, count badge, legend and selected day are clear", () => {
+  it("room selector is a compact dropdown with checkboxes and select-all toggle inside", () => {
+    expect(calendar).toContain("PopoverTrigger");
+    expect(calendar).toContain("PopoverContent");
+    expect(calendar).toContain("ChevronDown");
+    expect(calendar).toContain('dc("closureSelectedCount")');
+    expect(calendar).toContain("modeChecked.size");
+    expect(calendar).not.toContain("grid max-h-56 gap-2 overflow-y-auto");
+    expect(calendar).not.toContain("min-h-11 cursor-pointer");
+  });
+
+  it("calendar days are clean with plain available/total text and subtle status colors", () => {
     expect(calendar).toContain('dc("calendarCountHint")');
-    expect(calendar).toContain("5/5");
-    expect(calendar).toContain("text-base font-extrabold");
-    expect(calendar).toContain("rounded-full border border-current/30");
-    expect(calendar).toContain("rounded-full border border-border bg-card px-2.5 py-1");
-    expect(calendar).toContain("ring-copper");
+    expect(calendar).not.toContain("rounded-full border border-current/30");
+    expect(calendar).toContain("text-sm font-semibold leading-none tabular-nums");
+    expect(calendar).toContain("text-[11px] font-medium leading-none tabular-nums opacity-75");
+    expect(calendar).toContain("bg-primary/[0.06]");
+    expect(calendar).toContain("[&_button]:!bg-primary");
     expect(calendar).toContain('dir={lang === "ar" ? "rtl" : "ltr"}');
   });
 
