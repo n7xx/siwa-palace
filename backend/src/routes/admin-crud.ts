@@ -89,7 +89,7 @@ export const roomCategorySchema = z
       ),
     description: localizedMax(300).default({}),
     maxOccupancy: z.number().int().min(1).max(20).default(2),
-    minOccupancy: z.number().int().min(1).max(20).default(1),
+    minOccupancy: z.number().int().min(1).max(20).optional(),
     beds: shortText(200).default(""),
     amenities: z.array(shortText(120)).max(100).default([]),
     photos: z.array(mediaRef).max(100).default([]),
@@ -126,7 +126,7 @@ export const roomCategorySchema = z
       return (
         kind !== null &&
         value.maxOccupancy === CANONICAL_ROOM_CATEGORIES[kind] &&
-        value.minOccupancy === (kind === "triple" ? 2 : 1)
+        (value.minOccupancy ?? (kind === "triple" ? 2 : 1)) === (kind === "triple" ? 2 : 1)
       );
     },
     {
@@ -137,7 +137,12 @@ export const roomCategorySchema = z
   .refine((value) => !value.archived || !value.active, {
     message: "An archived room category cannot be active.",
     path: ["archived"],
-  });
+  })
+  .transform((value) => ({
+    ...value,
+    minOccupancy:
+      value.minOccupancy ?? (canonicalRoomCategory(value.name) === "triple" ? 2 : 1),
+  }));
 
 export const physicalRoomSchema = z
   .object({
