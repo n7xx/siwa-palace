@@ -1941,6 +1941,7 @@ function CategoryModal({
               {dc("discountStart")}
               <input
                 type="date"
+                lang="ar-EG"
                 className={inputCls + " mt-1.5"}
                 value={c.discountStartDate ?? ""}
                 onChange={(e) => setC({ ...c, discountStartDate: e.target.value || null })}
@@ -1950,6 +1951,7 @@ function CategoryModal({
               {dc("discountEnd")}
               <input
                 type="date"
+                lang="ar-EG"
                 className={inputCls + " mt-1.5"}
                 value={c.discountEndDate ?? ""}
                 onChange={(e) => setC({ ...c, discountEndDate: e.target.value || null })}
@@ -3043,6 +3045,7 @@ function BlockModal({
               {dc("closedFrom")}
               <input
                 type="date"
+                lang="ar-EG"
                 className={inputCls + " mt-1.5"}
                 value={b.start}
                 onChange={(e) => {
@@ -3056,6 +3059,7 @@ function BlockModal({
               {dc("reopenDate")}
               <input
                 type="date"
+                lang="ar-EG"
                 className={inputCls + " mt-1.5"}
                 value={b.end}
                 onChange={(e) => {

@@ -301,6 +301,7 @@ export function AdminExportButtons({
                   <span className="block whitespace-nowrap leading-5">{c.from}</span>
                   <input
                     type="date"
+                    lang="ar-EG"
                     className={`${inputCls} mt-1 block min-w-0 max-w-full rounded-xl px-2.5 text-[13px] font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
                     value={range.from}
                     max={range.to || undefined}
@@ -311,6 +312,7 @@ export function AdminExportButtons({
                   <span className="block whitespace-nowrap leading-5">{c.to}</span>
                   <input
                     type="date"
+                    lang="ar-EG"
                     className={`${inputCls} mt-1 block min-w-0 max-w-full rounded-xl px-2.5 text-[13px] font-semibold shadow-sm focus:border-copper focus:ring-copper/40`}
                     value={range.to}
                     min={range.from || undefined}

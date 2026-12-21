@@ -374,6 +374,8 @@ function ManagePage() {
                   autoCapitalize="characters"
                   autoComplete="off"
                   required
+                  onInvalid={(e) => e.currentTarget.setCustomValidity("اكتب رقم مرجع الحجز")}
+                  onInput={(e) => e.currentTarget.setCustomValidity("")}
                   value={ref}
                   onChange={(e) => {
                     setRef(e.target.value);
@@ -431,6 +433,8 @@ function ManagePage() {
                     autoComplete="email"
                     maxLength={254}
                     required
+                    onInvalid={(e) => e.currentTarget.setCustomValidity("اكتب بريد الحجز")}
+                    onInput={(e) => e.currentTarget.setCustomValidity("")}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -460,6 +464,10 @@ function ManagePage() {
                     pattern="[0-9]{4}"
                     maxLength={4}
                     required
+                    onInvalid={(e) =>
+                      e.currentTarget.setCustomValidity("اكتب آخر 4 أرقام من رقم الهاتف")
+                    }
+                    onInput={(e) => e.currentTarget.setCustomValidity("")}
                     value={phoneLast4}
                     onChange={(e) => {
                       setPhoneLast4(e.target.value.replace(/\D/g, "").slice(0, 4));
@@ -668,6 +676,7 @@ function ManagePage() {
                       <input
                         id="m-new-in"
                         type="date"
+                        lang="ar-EG"
                         value={newCheckIn}
                         onChange={(e) => {
                           setNewCheckIn(e.target.value);
@@ -685,6 +694,7 @@ function ManagePage() {
                       <input
                         id="m-new-out"
                         type="date"
+                        lang="ar-EG"
                         value={newCheckOut}
                         min={newCheckIn || undefined}
                         onChange={(e) => {

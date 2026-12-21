@@ -528,10 +528,10 @@ function AdminShell({
               {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
             <div className="min-w-0">
-              <p className="truncate text-[11px] text-muted-foreground">
+              <p className="hidden truncate text-xs text-muted-foreground sm:block">
                 {ui("Siwa Palace")} / {dc("workspace")}
               </p>
-              <p className="truncate text-sm font-semibold">
+              <p className="truncate text-[15px] font-bold sm:text-sm">
                 {active ? navLabel(active) : t("admin.title")}
               </p>
             </div>

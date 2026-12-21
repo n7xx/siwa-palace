@@ -561,6 +561,7 @@ export function ManualBookingModal({
           <input
             id="manual-booking-checkIn"
             type="date"
+            lang="ar-EG"
             required
             value={f.checkIn}
             onChange={(e) => set("checkIn", e.target.value)}
@@ -577,6 +578,7 @@ export function ManualBookingModal({
           <input
             id="manual-booking-checkOut"
             type="date"
+            lang="ar-EG"
             required
             min={f.checkIn}
             value={f.checkOut}
@@ -820,6 +822,7 @@ export function ManualBookingModal({
           {o("arrivalTime")}
           <input
             type="time"
+            lang="ar-EG"
             autoComplete="off"
             value={f.arrivalTime}
             onChange={(e) => set("arrivalTime", e.target.value)}

@@ -216,7 +216,7 @@ function MessagesPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={dc("search")}
+            placeholder={lang === "ar" ? "ابحث في الرسائل بالاسم أو رقم الحجز" : dc("search")}
             className="h-10 w-full rounded-full border border-border bg-background ps-11 pe-4 text-sm font-semibold outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/30"
           />
         </label>
@@ -267,8 +267,21 @@ function MessagesPage() {
                 <div>
                   <Inbox aria-hidden className="mx-auto text-copper" size={30} />
                   <p className="mt-3 text-sm font-semibold text-muted-foreground">
-                    {o("noMessages")}
+                    {query.trim()
+                      ? lang === "ar"
+                        ? `لا توجد نتائج لبحث «${query.trim()}»`
+                        : o("noMessages")
+                      : o("noMessages")}
                   </p>
+                  {query.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      className="mt-3 min-h-11 rounded-full border border-border px-4 text-sm font-bold"
+                    >
+                      {lang === "ar" ? "امسح البحث" : "Clear search"}
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -340,7 +353,7 @@ function MessagesPage() {
           >
             {!selected ? (
               <div className="grid min-h-44 place-items-center text-center text-sm font-semibold text-muted-foreground">
-                {o("noMessages")}
+                {list.length === 0 ? null : o("noMessages")}
               </div>
             ) : (
               <div className="mx-auto max-w-none">

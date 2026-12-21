@@ -138,8 +138,17 @@ function PaymentsPage() {
             <h1 className="mt-3 break-words text-4xl font-extrabold leading-none tracking-tight text-foreground sm:text-5xl">
               {bc("adm.pay.title")}
             </h1>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="mt-3 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-bold print:hidden"
+            >
+              {lang === "ar" ? "طباعة" : "Print"}
+            </button>
             <p className="mt-3 text-sm font-bold text-muted-foreground">
-              {cc("base")} · {currency}
+              {currency === cc("base") || lang === "ar"
+                ? cc("base")
+                : `${cc("base")} · ${currency}`}
             </p>
           </div>
           <div className="min-w-0 lg:text-end">
@@ -239,7 +248,9 @@ function PaymentsPage() {
           <section aria-label={cc("base")} className="min-w-0">
             <h2 className="flex items-center gap-3 text-base font-extrabold tracking-tight text-foreground">
               <span aria-hidden className="h-6 w-1 shrink-0 rounded-full bg-copper" />
-              {cc("base")} · {currency}
+              {currency === cc("base") || lang === "ar"
+                ? cc("base")
+                : `${cc("base")} · ${currency}`}
             </h2>
             <div className="mt-4 overflow-hidden rounded-[1.75rem] border border-border bg-border shadow-[0_24px_55px_-38px_rgba(0,0,0,0.85)]">
               <div className="grid grid-cols-2 gap-px xl:grid-cols-4">
@@ -553,7 +564,11 @@ function PaymentsPage() {
                   <span className="grid size-16 place-items-center rounded-full border border-border bg-card text-copper">
                     <ReceiptText size={28} aria-hidden />
                   </span>
-                  <p className="mt-4 text-base font-extrabold">{bc("adm.pay.empty")}</p>
+                  <p className="mt-4 text-base font-extrabold">
+                    {kind === "refund" && lang === "ar"
+                      ? "لا توجد استردادات في هذه الفترة"
+                      : bc("adm.pay.empty")}
+                  </p>
                   {filtersActive && (
                     <button
                       type="button"

@@ -970,6 +970,7 @@ function RatesPage() {
                 <span className={premiumFieldLabel}>{ui("Check-in")}</span>
                 <input
                   type="time"
+                  lang="ar-EG"
                   dir="ltr"
                   className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
                   value={s.checkInTime}
@@ -985,6 +986,7 @@ function RatesPage() {
                 <span className={premiumFieldLabel}>{ui("Check-out")}</span>
                 <input
                   type="time"
+                  lang="ar-EG"
                   dir="ltr"
                   className={premiumInput + " mt-2 text-left text-base font-extrabold tabular-nums"}
                   value={s.checkOutTime}
@@ -1871,6 +1873,7 @@ function PlanModal({
                       <span className={premiumFieldLabel}>{o("from")}</span>
                       <input
                         type="date"
+                        lang="ar-EG"
                         dir="ltr"
                         className={premiumInput + " mt-2 text-left tabular-nums"}
                         value={x.start}
@@ -1890,6 +1893,7 @@ function PlanModal({
                       <span className={premiumFieldLabel}>{o("until")}</span>
                       <input
                         type="date"
+                        lang="ar-EG"
                         dir="ltr"
                         className={premiumInput + " mt-2 text-left tabular-nums"}
                         value={x.end}

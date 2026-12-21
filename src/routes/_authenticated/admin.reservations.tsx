@@ -1707,6 +1707,13 @@ function ReservationDetail({
 
   return (
     <Modal title={`${bc("adm.res.detail")} — ${res.reference}`} onClose={onClose}>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="mb-4 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-bold print:hidden"
+      >
+        {lang === "ar" ? "طباعة" : "Print"}
+      </button>
       <section
         aria-label={bc("adm.res.detail")}
         className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border text-sm [&>div]:bg-card [&>div]:px-4 [&>div]:py-3.5 lg:grid-cols-4"
@@ -1981,6 +1988,7 @@ function ReservationDetail({
               {o("checkIn")}
               <input
                 type="date"
+                lang="ar-EG"
                 value={newIn}
                 onChange={(e) => {
                   setNewIn(e.target.value);
@@ -1994,6 +2002,7 @@ function ReservationDetail({
               {o("checkOut")}
               <input
                 type="date"
+                lang="ar-EG"
                 value={newOut}
                 min={newIn}
                 onChange={(e) => {

@@ -1164,6 +1164,7 @@ export function AvailabilityCalendar({
                 {dc("closedFrom")}
                 <input
                   type="date"
+                  lang="ar-EG"
                   className={inputCls + " mt-1.5"}
                   value={closureStart}
                   min={todayISO()}
@@ -1181,6 +1182,7 @@ export function AvailabilityCalendar({
                 {dc("reopenDate")}
                 <input
                   type="date"
+                  lang="ar-EG"
                   className={inputCls + " mt-1.5"}
                   value={closureEnd}
                   min={closureStart || todayISO()}
