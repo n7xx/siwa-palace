@@ -554,7 +554,7 @@ export const dashboardData = {
   pickDay: "اختار يوم",
   previousDay: "اليوم اللي قبله",
   nextDay: "اليوم اللي بعده",
-  goToday: "النهارده",
+  goToday: "اليوم",
   noBookingsThatDay: "مفيش حجوزات اتعملت في اليوم ده.",
   arrivalsOnDay: "وصول",
   departuresOnDay: "مغادرة",

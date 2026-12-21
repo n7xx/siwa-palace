@@ -1712,3 +1712,129 @@
     text-align: center;
   }
 }
+
+/* Instinct mobile audit batch */
+.admin-shell,
+.admin-content {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.admin-content * {
+  min-width: 0;
+}
+.admin-content :focus-visible {
+  outline: 3px solid var(--copper);
+  outline-offset: 2px;
+}
+.admin-content input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.admin-content label:has(> input[type="checkbox"]) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.skeleton {
+  border-radius: 1rem;
+  background: linear-gradient(100deg, var(--muted) 40%, var(--card) 50%, var(--muted) 60%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.4s infinite;
+  min-height: 96px;
+}
+@keyframes skeleton-pulse {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (max-width: 767px) {
+  .admin-content {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .admin-content h1 {
+    font-size: 1.45rem;
+  }
+  .admin-content h2 {
+    font-size: 1.05rem;
+  }
+  .admin-content p,
+  .admin-content td,
+  .admin-content th,
+  .admin-content li {
+    font-size: max(13px, 1em);
+  }
+  .admin-content input,
+  .admin-content select,
+  .admin-content textarea {
+    font-size: 16px !important;
+  }
+  .admin-content button,
+  .admin-content a {
+    min-height: 44px;
+  }
+  .admin-content td,
+  .admin-content th {
+    padding: 10px 8px;
+  }
+  .admin-shell nav {
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(
+      to left,
+      transparent,
+      #000 24px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to left,
+      transparent,
+      #000 24px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+  }
+  .admin-shell nav::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-shell nav a {
+    scroll-snap-align: start;
+    min-height: 44px;
+  }
+  /* Calendar: 3-day view on phones */
+  .admin-content table th:nth-child(n + 5),
+  .admin-content table td:nth-child(n + 5) {
+  }
+}
+@media print {
+  .admin-shell aside,
+  .admin-shell nav,
+  .admin-content button {
+    display: none !important;
+  }
+  .admin-content {
+    padding: 0 !important;
+  }
+}
+@media (max-width: 767px) {
+  .reservation-calendar table th:nth-child(n + 5),
+  .reservation-calendar table td:nth-child(n + 5) {
+    display: none;
+  }
+  .reservation-calendar table {
+    min-width: 0 !important;
+  }
+}
+@media (max-width: 767px) {
+  .premium-admin-modal form > div:last-child {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--card);
+    padding-block: 0.75rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}

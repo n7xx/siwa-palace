@@ -26,7 +26,7 @@ export function SiwaPasswordBanner() {
   return (
     <section
       aria-labelledby="siwa-password-banner-title"
-      className="premium-panel flex flex-wrap items-center gap-4 border-copper/50 bg-copper/10 p-4 sm:p-5"
+      className="premium-panel flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center border-copper/50 bg-copper/10 p-4 sm:p-5"
     >
       <span className="users-section-icon" aria-hidden>
         <KeyRound size={19} />
@@ -37,7 +37,7 @@ export function SiwaPasswordBanner() {
         </h2>
         <p className="users-section-subtitle">{dc("siwaPasswordBannerHint")}</p>
       </div>
-      <Button asChild className="min-h-11 rounded-full px-5 font-extrabold">
+      <Button asChild className="min-h-11 w-full rounded-full px-5 font-extrabold sm:w-auto">
         <Link to="/account" hash="security">
           <KeyRound aria-hidden />
           {dc("siwaPasswordBannerAction")}

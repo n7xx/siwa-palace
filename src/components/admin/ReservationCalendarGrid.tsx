@@ -110,7 +110,7 @@ export function ReservationCalendarGrid({
     "min-h-11 rounded-xl border border-copper/40 bg-gradient-to-b from-amber-50 to-card px-3 font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper dark:from-card";
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-copper/30 bg-card shadow-sm">
+    <section className="reservation-calendar overflow-hidden rounded-3xl border border-copper/30 bg-card shadow-sm">
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-secondary/40 p-4">
         <h2 className="flex items-center gap-2 text-lg font-extrabold">
           <CalendarDays className="text-copper" aria-hidden />

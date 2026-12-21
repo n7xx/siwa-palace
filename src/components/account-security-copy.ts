@@ -346,7 +346,7 @@ const copy = {
   ],
   siwaPasswordCreate: [
     "Create my Siwa password",
-    "اعمل كلمة سر Siwa بتاعتي",
+    "أنشئ كلمة المرور",
     "Créer mon mot de passe Siwa",
     "Mein Siwa-Passwort erstellen",
     "Crea la mia password Siwa",
