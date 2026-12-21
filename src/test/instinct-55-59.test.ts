@@ -80,8 +80,8 @@ describe("Instinct #56 notifications never route to forbidden pages", () => {
     expect(visibleNotifications(stored, ["staff"]).map((n) => n.id)).toEqual(["2"]);
   });
 
-  it("overview readiness rows link only for admin", () => {
-    expect(read("src/routes/_authenticated/admin.index.tsx")).toContain("role.isAdmin ? (");
+  it("overview has no readiness rows", () => {
+    expect(read("src/routes/_authenticated/admin.index.tsx")).not.toContain('dc("readiness")');
   });
 });
 
