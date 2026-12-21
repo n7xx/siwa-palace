@@ -311,6 +311,7 @@ async function apiMyReservationsPage(
       payment_link_url: optionalString(row, "payment_link_url") || null,
       payment_link_issued_at: optionalString(row, "payment_link_issued_at") || null,
       payment_link_sent_at: optionalString(row, "payment_link_sent_at") || null,
+      payment_link_seen_at: optionalString(row, "payment_link_seen_at") || null,
     };
   });
   const total = Number(value["total"]) || items.length;
