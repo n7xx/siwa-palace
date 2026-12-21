@@ -36,6 +36,7 @@ import {
   YAxis,
 } from "recharts";
 import { useI18n, pickAdminName } from "@/lib/i18n";
+import { SubTabs } from "@/components/admin/SubTabs";
 import { loadErrorMessage } from "@/lib/load-errors";
 import { useStaffRole } from "@/lib/backend/roles";
 import { useStore } from "@/lib/store-context";
@@ -185,6 +186,7 @@ function occupancyForecast(bk: BookingData, start: string, days: number) {
 }
 
 function AdminOverview() {
+  const [tab, setTab] = useState<"today" | "occupancy" | "finance" | "activity">("today");
   const { price, currency } = usePriceDisplay();
   const { t, lang } = useI18n();
   const bc = useBc();
@@ -301,6 +303,16 @@ function AdminOverview() {
           </Button>
         </div>
       </header>
+      <SubTabs
+        tabs={[
+          { id: "today", label: lang === "ar" ? "اليوم" : "Today" },
+          { id: "occupancy", label: lang === "ar" ? "الإشغال والحجوزات" : "Occupancy" },
+          { id: "finance", label: lang === "ar" ? "الحسابات والعملات" : "Finance" },
+          { id: "activity", label: lang === "ar" ? "النشاط" : "Activity" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -353,361 +365,372 @@ function AdminOverview() {
         ))}
       </div>
 
-      <DayAnalyticsPanel bk={bk} today={today} />
+      {tab === "occupancy" && <DayAnalyticsPanel bk={bk} today={today} />}
 
-      <div className="grid min-w-0 max-w-full gap-6 xl:grid-cols-3">
-        <FlatPanel
-          title={dc("forecast")}
-          icon={CalendarRange}
-          className="min-w-0 max-w-full xl:col-span-2"
-          bodyClassName="px-3 pb-5 pt-3 sm:px-5 sm:pb-6"
-        >
-          {sellable === 0 ? (
-            <FlatEmpty
-              icon={BedDouble}
-              title={dc("noRoomsYet")}
-              action={
-                <Button asChild variant="outline" size="sm">
-                  <Link to="/admin/inventory">{bc("adm.inv.title")}</Link>
-                </Button>
-              }
-            />
-          ) : (
-            <div
-              className="h-48 w-full min-w-0 max-w-full overflow-hidden sm:h-64"
-              role="img"
-              aria-label={dc("forecast")}
-            >
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <BarChart
-                  data={forecast}
-                  margin={{ top: 4, right: 8, left: -18, bottom: 0 }}
-                  barCategoryGap="22%"
+      {tab === "occupancy" && (
+        <div className="grid min-w-0 max-w-full gap-6 xl:grid-cols-3">
+          <FlatPanel
+            title={dc("forecast")}
+            icon={CalendarRange}
+            className="min-w-0 max-w-full xl:col-span-2"
+            bodyClassName="px-3 pb-5 pt-3 sm:px-5 sm:pb-6"
+          >
+            {sellable === 0 ? (
+              <FlatEmpty
+                icon={BedDouble}
+                title={dc("noRoomsYet")}
+                action={
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/admin/inventory">{bc("adm.inv.title")}</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              <div
+                className="h-48 w-full min-w-0 max-w-full overflow-hidden sm:h-64"
+                role="img"
+                aria-label={dc("forecast")}
+              >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <BarChart
+                    data={forecast}
+                    margin={{ top: 4, right: 8, left: -18, bottom: 0 }}
+                    barCategoryGap="22%"
+                  >
+                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="date"
+                      tickFormatter={dayLabel}
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                      interval={0}
+                      angle={-35}
+                      textAnchor="end"
+                      height={52}
+                      tickMargin={8}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      domain={[0, Math.max(1, sellable)]}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+                      labelFormatter={(d) => formatDate(String(d), lang)}
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        boxShadow: "none",
+                        color: "var(--foreground)",
+                        fontSize: 12,
+                      }}
+                      formatter={(v, name) => [
+                        v as number,
+                        name === "booked" ? dc("bookedRooms") : dc("freeRooms"),
+                      ]}
+                    />
+                    <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 3, 3]} />
+                    <Bar dataKey="free" stackId="a" fill="var(--muted)" radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+                <table className="sr-only">
+                  <caption>{dc("forecast")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{bc("adm.res.dates")}</th>
+                      <th scope="col">{dc("bookedRooms")}</th>
+                      <th scope="col">{dc("freeRooms")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {forecast.map((d) => (
+                      <tr key={d.date}>
+                        <th scope="row">{formatDate(d.date, lang)}</th>
+                        <td>{d.booked}</td>
+                        <td>{d.free}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {sellable > 0 && (
+              <div className="mt-3 flex gap-5 border-t border-border px-2 pt-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-sm bg-primary" />
+                  {dc("bookedRooms")}
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-sm border border-border bg-muted" />
+                  {dc("freeRooms")}
+                </span>
+              </div>
+            )}
+          </FlatPanel>
+
+          <FlatPanel title={dc("needsAttention")} icon={BellRing} bodyClassName="px-2 pb-2 pt-2">
+            {newMessagesQuery.isError ? (
+              <div className="px-3 py-6 text-center">
+                <p className="text-sm text-muted-foreground" role="alert">
+                  {loadErrorMessage(lang, newMessagesQuery.error)}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 shadow-none!"
+                  onClick={() => void newMessagesQuery.refetch()}
                 >
-                  <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={dayLabel}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                    interval={0}
-                    angle={-35}
-                    textAnchor="end"
-                    height={52}
-                    tickMargin={8}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    domain={[0, Math.max(1, sellable)]}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "var(--muted)", opacity: 0.35 }}
-                    labelFormatter={(d) => formatDate(String(d), lang)}
-                    contentStyle={{
-                      background: "var(--popover)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      boxShadow: "none",
-                      color: "var(--foreground)",
-                      fontSize: 12,
-                    }}
-                    formatter={(v, name) => [
-                      v as number,
-                      name === "booked" ? dc("bookedRooms") : dc("freeRooms"),
-                    ]}
-                  />
-                  <Bar dataKey="booked" stackId="a" fill="var(--primary)" radius={[0, 0, 3, 3]} />
-                  <Bar dataKey="free" stackId="a" fill="var(--muted)" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-              <table className="sr-only">
-                <caption>{dc("forecast")}</caption>
+                  {o("retry")}
+                </Button>
+              </div>
+            ) : attention.length === 0 ? (
+              <FlatEmpty icon={CheckCircle2} title={dc("allClear")} />
+            ) : (
+              <ul>
+                {attention.map((a) => (
+                  <li key={a.to}>
+                    <Link
+                      to={a.to}
+                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <a.icon size={17} className="shrink-0 text-copper" aria-hidden />
+                      <span className="min-w-0 flex-1 font-medium">{a.label}</span>
+                      <span className="text-sm font-semibold tabular-nums">
+                        <bdi>{formatNumber(lang, a.count)}</bdi>
+                      </span>
+                      <ArrowUpRight
+                        size={15}
+                        className="shrink-0 text-muted-foreground rtl:-scale-x-100"
+                        aria-hidden
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FlatPanel>
+        </div>
+      )}
+      {tab === "today" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DayList
+            title={dc("arrivingToday")}
+            icon={LogIn}
+            list={arrivals}
+            catName={catName}
+            empty={dc("nothingToday")}
+          />
+          <DayList
+            title={dc("leavingToday")}
+            icon={LogOut}
+            list={departures}
+            catName={catName}
+            empty={dc("nothingToday")}
+          />
+        </div>
+      )}
+      {tab === "occupancy" && (
+        <FlatPanel
+          title={dc("recent")}
+          icon={Clock}
+          bodyClassName="p-0"
+          divided
+          action={
+            <Button asChild variant="ghost" size="sm" className="shadow-none!">
+              <Link to="/admin/reservations">
+                {dc("all")}
+                <ArrowUpRight className="rtl:-scale-x-100" />
+              </Link>
+            </Button>
+          }
+        >
+          {recent.length === 0 ? (
+            <FlatEmpty icon={CalendarCheck} title={bc("adm.res.empty")} hint={dc("emptyHint")} />
+          ) : (
+            <div className="admin-scroll overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr>
+                    <th scope="col">{bc("adm.res.guest")}</th>
                     <th scope="col">{bc("adm.res.dates")}</th>
-                    <th scope="col">{dc("bookedRooms")}</th>
-                    <th scope="col">{dc("freeRooms")}</th>
+                    <th scope="col">{bc("adm.res.filterStatus")}</th>
+                    <th scope="col" className="text-end">
+                      {bc("adm.res.total")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {forecast.map((d) => (
-                    <tr key={d.date}>
-                      <th scope="row">{formatDate(d.date, lang)}</th>
-                      <td>{d.booked}</td>
-                      <td>{d.free}</td>
+                  {recent.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <FlatInitials name={r.guest.name} />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{r.guest.name}</p>
+                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                              {r.reference}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <p>
+                          {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {catName(r.categoryId)} ·{" "}
+                          {bookingCount(lang, r.nights, "bk.results.nights")}
+                        </p>
+                      </td>
+                      <td>
+                        <Badge tone={statusTone(r.status)} dot>
+                          {bc(`bk.status.${r.status}`)}
+                        </Badge>
+                      </td>
+                      <td className="text-end font-semibold tabular-nums">
+                        <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-          {sellable > 0 && (
-            <div className="mt-3 flex gap-5 border-t border-border px-2 pt-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <span className="size-2.5 rounded-sm bg-primary" />
-                {dc("bookedRooms")}
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="size-2.5 rounded-sm border border-border bg-muted" />
-                {dc("freeRooms")}
-              </span>
-            </div>
-          )}
         </FlatPanel>
-
-        <FlatPanel title={dc("needsAttention")} icon={BellRing} bodyClassName="px-2 pb-2 pt-2">
-          {newMessagesQuery.isError ? (
-            <div className="px-3 py-6 text-center">
-              <p className="text-sm text-muted-foreground" role="alert">
-                {loadErrorMessage(lang, newMessagesQuery.error)}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 shadow-none!"
-                onClick={() => void newMessagesQuery.refetch()}
-              >
-                {o("retry")}
+      )}
+      {tab === "finance" && (
+        <>
+          <FlatPanel
+            title={dc("finance")}
+            icon={Wallet}
+            action={
+              <Button asChild variant="ghost" size="sm" className="shadow-none!">
+                <Link to="/admin/payments">
+                  {dc("ledger")}
+                  <ArrowUpRight className="rtl:-scale-x-100" />
+                </Link>
               </Button>
+            }
+          >
+            <p className="mb-4 text-xs text-muted-foreground">
+              {cc("base")} · {currency}
+            </p>
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border xl:grid-cols-4">
+              {[
+                { label: bc("adm.dash.bookedValue"), value: finance.booked },
+                { label: dc("net"), value: finance.net },
+                { label: dc("balance"), value: finance.outstanding },
+                { label: dc("refunds"), value: finance.refunded },
+              ].map((s, i) => (
+                <div key={s.label} className={`px-4 py-4 ${i === 1 ? "bg-primary/5" : "bg-card"}`}>
+                  <p className={labelCls}>{s.label}</p>
+                  <p className="mt-2.5 text-xl font-semibold tracking-tight tabular-nums">
+                    <bdi className="tabular-nums">{price(s.value)}</bdi>
+                  </p>
+                </div>
+              ))}
             </div>
-          ) : attention.length === 0 ? (
-            <FlatEmpty icon={CheckCircle2} title={dc("allClear")} />
-          ) : (
-            <ul>
-              {attention.map((a) => (
-                <li key={a.to}>
-                  <Link
-                    to={a.to}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <a.icon size={17} className="shrink-0 text-copper" aria-hidden />
-                    <span className="min-w-0 flex-1 font-medium">{a.label}</span>
-                    <span className="text-sm font-semibold tabular-nums">
-                      <bdi>{formatNumber(lang, a.count)}</bdi>
-                    </span>
+          </FlatPanel>
+
+          {/* Shared converter card carries a gradient + heavy shadow; flatten
+          only that surface so the overview stays border-only. */}
+          <div className="[&>section]:rounded-2xl! [&>section]:bg-none! [&>section]:shadow-none! [&>section>div:last-child]:rounded-xl! [&>section>div:last-child]:shadow-none!">
+            <CurrencyAccounts data={bk} />
+          </div>
+        </>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        {false && (
+          <FlatPanel title={dc("readiness")} icon={FileText} bodyClassName="px-2 pb-2 pt-2">
+            {[
+              {
+                label: t("admin.rooms"),
+                value: data.rooms.length,
+                to: "/admin/inventory" as const,
+                icon: Hotel,
+              },
+              {
+                label: t("admin.gallery"),
+                value: data.gallery.filter((g) => g.visible && !g.isPlaceholder).length,
+                to: "/admin/gallery" as const,
+                icon: Images,
+              },
+              {
+                label: t("common.placeholderPhoto"),
+                value: data.gallery.filter((g) => g.visible && g.isPlaceholder).length,
+                to: "/admin/gallery" as const,
+                icon: Images,
+              },
+            ].map((s) => {
+              const row = (
+                <>
+                  <s.icon size={17} className="shrink-0 text-copper" aria-hidden />
+                  <span className="font-medium">{s.label}</span>
+                  <span className="ms-auto font-semibold tabular-nums">
+                    <bdi>{formatNumber(lang, s.value)}</bdi>
+                  </span>
+                  {role.isAdmin && (
                     <ArrowUpRight
                       size={15}
                       className="shrink-0 text-muted-foreground rtl:-scale-x-100"
                       aria-hidden
                     />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </FlatPanel>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <DayList
-          title={dc("arrivingToday")}
-          icon={LogIn}
-          list={arrivals}
-          catName={catName}
-          empty={dc("nothingToday")}
-        />
-        <DayList
-          title={dc("leavingToday")}
-          icon={LogOut}
-          list={departures}
-          catName={catName}
-          empty={dc("nothingToday")}
-        />
-      </div>
-
-      <FlatPanel
-        title={dc("recent")}
-        icon={Clock}
-        bodyClassName="p-0"
-        divided
-        action={
-          <Button asChild variant="ghost" size="sm" className="shadow-none!">
-            <Link to="/admin/reservations">
-              {dc("all")}
-              <ArrowUpRight className="rtl:-scale-x-100" />
-            </Link>
-          </Button>
-        }
-      >
-        {recent.length === 0 ? (
-          <FlatEmpty icon={CalendarCheck} title={bc("adm.res.empty")} hint={dc("emptyHint")} />
-        ) : (
-          <div className="admin-scroll overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr>
-                  <th scope="col">{bc("adm.res.guest")}</th>
-                  <th scope="col">{bc("adm.res.dates")}</th>
-                  <th scope="col">{bc("adm.res.filterStatus")}</th>
-                  <th scope="col" className="text-end">
-                    {bc("adm.res.total")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <FlatInitials name={r.guest.name} />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{r.guest.name}</p>
-                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                            {r.reference}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <p>
-                        {formatDate(r.checkIn, lang)} → {formatDate(r.checkOut, lang)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {catName(r.categoryId)} ·{" "}
-                        {bookingCount(lang, r.nights, "bk.results.nights")}
-                      </p>
-                    </td>
-                    <td>
-                      <Badge tone={statusTone(r.status)} dot>
-                        {bc(`bk.status.${r.status}`)}
-                      </Badge>
-                    </td>
-                    <td className="text-end font-semibold tabular-nums">
-                      <bdi className="tabular-nums">{price(r.price.totalMinor)}</bdi>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </>
+              );
+              const cls =
+                "flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+              // #56: rooms/gallery are admin-only pages; staff/viewer see
+              // the counts without a link into the forbidden page.
+              return role.isAdmin ? (
+                <Link key={`${s.to}-${s.label}`} to={s.to} className={cls}>
+                  {row}
+                </Link>
+              ) : (
+                <div key={`${s.to}-${s.label}`} className={cls}>
+                  {row}
+                </div>
+              );
+            })}
+          </FlatPanel>
         )}
-      </FlatPanel>
-
-      <FlatPanel
-        title={dc("finance")}
-        icon={Wallet}
-        action={
-          <Button asChild variant="ghost" size="sm" className="shadow-none!">
-            <Link to="/admin/payments">
-              {dc("ledger")}
-              <ArrowUpRight className="rtl:-scale-x-100" />
-            </Link>
-          </Button>
-        }
-      >
-        <p className="mb-4 text-xs text-muted-foreground">
-          {cc("base")} · {currency}
-        </p>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border xl:grid-cols-4">
-          {[
-            { label: bc("adm.dash.bookedValue"), value: finance.booked },
-            { label: dc("net"), value: finance.net },
-            { label: dc("balance"), value: finance.outstanding },
-            { label: dc("refunds"), value: finance.refunded },
-          ].map((s, i) => (
-            <div key={s.label} className={`px-4 py-4 ${i === 1 ? "bg-primary/5" : "bg-card"}`}>
-              <p className={labelCls}>{s.label}</p>
-              <p className="mt-2.5 text-xl font-semibold tracking-tight tabular-nums">
-                <bdi className="tabular-nums">{price(s.value)}</bdi>
-              </p>
-            </div>
-          ))}
-        </div>
-      </FlatPanel>
-
-      {/* Shared converter card carries a gradient + heavy shadow; flatten
-          only that surface so the overview stays border-only. */}
-      <div className="[&>section]:rounded-2xl! [&>section]:bg-none! [&>section]:shadow-none! [&>section>div:last-child]:rounded-xl! [&>section>div:last-child]:shadow-none!">
-        <CurrencyAccounts data={bk} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <FlatPanel title={dc("readiness")} icon={FileText} bodyClassName="px-2 pb-2 pt-2">
-          {[
-            {
-              label: t("admin.rooms"),
-              value: data.rooms.length,
-              to: "/admin/inventory" as const,
-              icon: Hotel,
-            },
-            {
-              label: t("admin.gallery"),
-              value: data.gallery.filter((g) => g.visible && !g.isPlaceholder).length,
-              to: "/admin/gallery" as const,
-              icon: Images,
-            },
-            {
-              label: t("common.placeholderPhoto"),
-              value: data.gallery.filter((g) => g.visible && g.isPlaceholder).length,
-              to: "/admin/gallery" as const,
-              icon: Images,
-            },
-          ].map((s) => {
-            const row = (
-              <>
-                <s.icon size={17} className="shrink-0 text-copper" aria-hidden />
-                <span className="font-medium">{s.label}</span>
-                <span className="ms-auto font-semibold tabular-nums">
-                  <bdi>{formatNumber(lang, s.value)}</bdi>
-                </span>
-                {role.isAdmin && (
-                  <ArrowUpRight
-                    size={15}
-                    className="shrink-0 text-muted-foreground rtl:-scale-x-100"
-                    aria-hidden
-                  />
-                )}
-              </>
-            );
-            const cls =
-              "flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-            // #56: rooms/gallery are admin-only pages; staff/viewer see
-            // the counts without a link into the forbidden page.
-            return role.isAdmin ? (
-              <Link key={`${s.to}-${s.label}`} to={s.to} className={cls}>
-                {row}
-              </Link>
+        {tab === "activity" && (
+          <FlatPanel title={dc("activity")} icon={Activity} bodyClassName="px-5 pb-3 pt-2 sm:px-6">
+            {bk.audit.length === 0 ? (
+              <FlatEmpty icon={Activity} title={dc("nothingToday")} />
             ) : (
-              <div key={`${s.to}-${s.label}`} className={cls}>
-                {row}
-              </div>
-            );
-          })}
-        </FlatPanel>
-        <FlatPanel title={dc("activity")} icon={Activity} bodyClassName="px-5 pb-3 pt-2 sm:px-6">
-          {bk.audit.length === 0 ? (
-            <FlatEmpty icon={Activity} title={dc("nothingToday")} />
-          ) : (
-            <ol className="relative ms-1 border-s border-border">
-              {[...bk.audit]
-                .sort((a, b) => b.at.localeCompare(a.at))
-                .slice(0, 6)
-                .map((a) => (
-                  <li key={a.id} className="relative flex gap-3 py-3 ps-5 text-sm">
-                    <span
-                      className="absolute -start-[4.5px] top-[18px] size-2 shrink-0 rounded-full border border-card bg-copper"
-                      aria-hidden
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {a.action.startsWith("status_")
-                          ? bc(`bk.status.${a.action.slice(7)}`)
-                          : activityLabel(dc, a.action)}
-                        {/^SP-/.test(a.detail) ? ` · ${a.detail}` : ""}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {formatDateTime(lang, a.at, { timeZone: "Africa/Cairo" })}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-            </ol>
-          )}
-        </FlatPanel>
+              <ol className="relative ms-1 border-s border-border">
+                {[...bk.audit]
+                  .sort((a, b) => b.at.localeCompare(a.at))
+                  .slice(0, 6)
+                  .map((a) => (
+                    <li key={a.id} className="relative flex gap-3 py-3 ps-5 text-sm">
+                      <span
+                        className="absolute -start-[4.5px] top-[18px] size-2 shrink-0 rounded-full border border-card bg-copper"
+                        aria-hidden
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">
+                          {a.action.startsWith("status_")
+                            ? bc(`bk.status.${a.action.slice(7)}`)
+                            : activityLabel(dc, a.action)}
+                          {/^SP-/.test(a.detail) ? ` · ${a.detail}` : ""}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {formatDateTime(lang, a.at, { timeZone: "Africa/Cairo" })}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+              </ol>
+            )}
+          </FlatPanel>
+        )}
       </div>
     </div>
   );

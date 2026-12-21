@@ -398,6 +398,7 @@ function AdminSettings() {
           />
           <section
             id="settings-operations"
+            hidden={activeSection !== "settings-operations"}
             aria-labelledby="settings-operations-title"
             className="scroll-mt-36 p-5 sm:p-7 lg:scroll-mt-24"
           >
@@ -541,6 +542,7 @@ function AdminSettings() {
 
           <section
             id="settings-contact"
+            hidden={activeSection !== "settings-contact"}
             aria-labelledby="settings-contact-title"
             className="scroll-mt-36 border-t border-border/80 p-5 sm:p-7 lg:scroll-mt-24"
           >
@@ -631,6 +633,7 @@ function AdminSettings() {
 
           <section
             id="settings-policy"
+            hidden={activeSection !== "settings-policy"}
             aria-labelledby="settings-policy-title"
             className="scroll-mt-36 border-t border-border/80 p-5 sm:p-7 lg:scroll-mt-24"
           >
