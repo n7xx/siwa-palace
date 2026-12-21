@@ -88,6 +88,17 @@ export function ReservationCalendarGrid({
         ),
     ).length;
 
+  const freeOn = (date: string, categoryId?: string) =>
+    data.rooms.filter(
+      (room) =>
+        room.active &&
+        (!categoryId || room.categoryId === categoryId) &&
+        !reservationOn(room.id, date) &&
+        !blockedOn(room.id, room.categoryId, date),
+    ).length;
+  const totalOn = (categoryId?: string) =>
+    data.rooms.filter((r) => r.active && (!categoryId || r.categoryId === categoryId)).length;
+
   const clickCell = (roomId: string, date: string) => {
     if (!canWrite) return;
     const next =
@@ -213,6 +224,12 @@ export function ReservationCalendarGrid({
                   })}
                   <span className="block text-sm font-extrabold text-foreground">
                     {d.slice(8)}/{d.slice(5, 7)}
+                  </span>
+                  <span className="mt-0.5 block whitespace-nowrap rounded-full bg-emerald-500/15 px-1 py-0.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200" dir="ltr">
+                    {freeOn(d)}/{totalOn()} {ar ? "فاضية" : "free"}
+                  </span>
+                  <span className="mt-0.5 block whitespace-nowrap text-[10px] font-bold text-muted-foreground" dir="ltr">
+                    {categories.map((c) => `${(c.name.en ?? c.id).slice(0, 1)} ${freeOn(d, c.id)}/${totalOn(c.id)}`).join(" · ")}
                   </span>
                 </th>
               ))}
