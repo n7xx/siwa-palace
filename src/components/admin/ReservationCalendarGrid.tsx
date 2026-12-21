@@ -205,7 +205,7 @@ export function ReservationCalendarGrid({
       </div>
 
       <div className="overflow-x-auto p-4" dir="ltr">
-        <table className="w-full min-w-[880px] border-separate border-spacing-0 text-center text-xs">
+        <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-center text-xs">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 min-w-36 bg-card p-2 text-start font-extrabold">
@@ -215,7 +215,7 @@ export function ReservationCalendarGrid({
                 <th
                   key={d}
                   className={
-                    "border-b border-border p-1.5 font-bold " +
+                    "min-w-20 border-b border-border p-1.5 font-bold " +
                     (d === today ? "text-copper" : "text-muted-foreground")
                   }
                 >
