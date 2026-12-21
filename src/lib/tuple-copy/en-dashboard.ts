@@ -809,6 +809,7 @@ export const dashboardData = {
   roomInternalNotes: "Internal notes (not shown on the website)",
   physicalRoomDetails: "Photos & details",
   categoryPhotos: "Category photo URLs (one per line)",
+  dangerZone: "Danger zone",
   deleteRoom: "Delete room",
   deleteCategory: "Delete room type",
   deleteRoomConfirm: "Delete this physical room permanently? Its closed dates are removed too.",

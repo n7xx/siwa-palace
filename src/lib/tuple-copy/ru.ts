@@ -1252,6 +1252,7 @@ export const dashboardData = {
   roomInternalNotes: "Внутренние заметки (не показываются на сайте)",
   physicalRoomDetails: "Фотографии и детали",
   categoryPhotos: "URL фотографий категории (по одному в строке)",
+  dangerZone: "Опасная зона",
   deleteRoom: "Удалить номер",
   deleteCategory: "Удалить тип номера",
   deleteRoomConfirm: "Удалить этот номер навсегда? Его закрытые даты тоже будут удалены.",

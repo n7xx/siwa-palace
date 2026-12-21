@@ -1195,6 +1195,7 @@ export const dashboardData = {
   roomInternalNotes: "ملاحظات داخلية (مش بتظهر على الويبسايت)",
   physicalRoomDetails: "الصور والتفاصيل",
   categoryPhotos: "روابط صور الفئة (رابط في كل سطر)",
+  dangerZone: "منطقة الخطر",
   deleteRoom: "حذف الغرفة",
   deleteCategory: "حذف نوع الغرفة",
   deleteRoomConfirm: "تحذف الغرفة دي نهائيا؟ تواريخ إغلاقها هتتمسح معاها.",
