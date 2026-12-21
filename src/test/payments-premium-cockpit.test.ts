@@ -51,7 +51,7 @@ describe("premium payments finance cockpit", () => {
     expect(source).toContain('"siwa-palace-financial-ledger.csv"');
     expect(source).toContain("paymentBaseMinor(p)");
     expect(source).toContain("<TabLedgerPanel />");
-    expect(source).toContain("<CurrencyAccounts data={data} />");
+    expect(source).not.toContain("<CurrencyAccounts");
     expect(source).toContain('p.currency === "USD"');
   });
 });
