@@ -1,4 +1,5 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
+import { DepositsPage } from "./admin.deposits";
 import { formatDate } from "@/lib/currency";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { usePriceDisplay } from "@/lib/use-price-display";
@@ -239,7 +240,7 @@ function ReservationsPage() {
   const [detailPaymentMode, setDetailPaymentMode] = useState<"full" | "tab" | "manual">("full");
   const [creating, setCreating] = useState(false);
   const [calendarPick, setCalendarPick] = useState<CalendarBookingPick | null>(null);
-  const [pageTab, setPageTab] = useState<"calendar" | "details">("calendar");
+  const [pageTab, setPageTab] = useState<"calendar" | "details" | "deposits">("calendar");
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const statusBusyRef = useRef(false);
   const [pendingListStatus, setPendingListStatus] = useState<{
@@ -563,13 +564,14 @@ function ReservationsPage() {
       </header>
 
       <div
-        className="grid grid-cols-2 gap-1 rounded-full border border-copper/35 bg-card p-1"
+        className="grid grid-cols-3 gap-1 rounded-full border border-copper/35 bg-card p-1"
         role="tablist"
       >
         {(
           [
             ["calendar", lang === "ar" ? "التقويم والبحث" : "Calendar & search"],
             ["details", lang === "ar" ? "تفاصيل الحجوزات" : "Booking details"],
+            ["deposits", lang === "ar" ? "العربون والمتبقي" : "Deposits & balance"],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -606,6 +608,7 @@ function ReservationsPage() {
           onPickChange={setCalendarPick}
         />
       )}
+      {pageTab === "deposits" && <DepositsPage embedded />}
       {pageTab === "details" && (
         <>
           <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">

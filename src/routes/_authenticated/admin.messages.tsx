@@ -1,4 +1,5 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
+import { InboxTabs } from "@/components/admin/InboxTabs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,6 +145,7 @@ function MessagesPage() {
       data-deep-premium="messages"
       className="messages-compact-page mx-auto w-full max-w-[1320px] space-y-3"
     >
+      <InboxTabs active="messages" />
       <header className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[1.5rem] border border-copper/30 bg-gradient-to-br from-card via-card to-secondary/55 px-4 py-4 sm:px-5">
         <span
           aria-hidden

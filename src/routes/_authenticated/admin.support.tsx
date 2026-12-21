@@ -1,4 +1,5 @@
 import { brandImageMetadata } from "@/lib/social-metadata";
+import { InboxTabs } from "@/components/admin/InboxTabs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -491,6 +492,7 @@ function SupportInboxPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1500px]">
+      <InboxTabs active="support" />
       <div
         data-support-premium="true"
         data-support-command-header="true"
