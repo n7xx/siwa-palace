@@ -1870,3 +1870,8 @@
 .admin-content label {
   overflow: visible;
 }
+.premium-switch-grid input[type="checkbox"],
+.premium-switch-row input[type="checkbox"] {
+  margin-inline-end: 1rem !important;
+  min-width: 2.75rem;
+}
