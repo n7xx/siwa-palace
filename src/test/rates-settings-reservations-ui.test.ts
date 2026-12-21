@@ -49,7 +49,12 @@ describe("rates settings reservations RTL UI", () => {
     expect(rates).toContain("visibleCategories.map");
     expect(rates).toContain("visiblePlans.map");
     expect(rates).toContain("<MoreHorizontal");
-    expect(rates).toContain("<details className={`${premiumPanel} group p-5 sm:p-6`}>");
+    expect(rates).toContain("<SubTabs");
+    expect(rates).toContain('useSubTab<"plans" | "deposit" | "tax" | "cancellation">("plans")');
+    expect(rates).toContain('tab === "plans"');
+    expect(rates).toContain('tab === "deposit"');
+    expect(rates).toContain('tab === "tax"');
+    expect(rates).toContain('tab === "cancellation"');
     const settings = read("src/routes/_authenticated/admin.settings.tsx");
     expect(settings).toContain(
       'className="mx-auto w-full max-w-5xl space-y-5 pb-32 [&>section]:scroll-mb-36"',
