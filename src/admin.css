@@ -1855,3 +1855,18 @@
 .premium-switch-row input[type="checkbox"] {
   margin-inline-end: 0.25rem;
 }
+
+/* Toggle rows everywhere: label text never clipped by the switch */
+.premium-switch-row,
+.premium-switch-grid > label {
+  flex-wrap: nowrap;
+}
+.premium-switch-row > span,
+.premium-switch-grid > label > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.admin-content label {
+  overflow: visible;
+}
