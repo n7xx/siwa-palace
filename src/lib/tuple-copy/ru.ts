@@ -1308,6 +1308,8 @@ export const dashboardData = {
   galleryNoCategories:
     "Категорий галереи пока нет. Создайте первую категорию и назначьте ей фотографии.",
   galleryItems: "Элементы галереи",
+  galleryFeaturedHidden: "Избранные и скрытые",
+  galleryHidden: "Скрытые",
   addGalleryItem: "Добавить элемент",
   galleryCategoryAssign: "Назначить категорию",
   saveFieldSlug: "Слаг",

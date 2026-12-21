@@ -1328,6 +1328,8 @@ export const dashboardData = {
   galleryNoCategories:
     "Aucune catégorie de galerie pour le moment. Créez la première, puis attribuez-lui des photos.",
   galleryItems: "Éléments de la galerie",
+  galleryFeaturedHidden: "À la une et masqués",
+  galleryHidden: "Masqués",
   addGalleryItem: "Ajouter un élément",
   galleryCategoryAssign: "Attribuer une catégorie",
   saveFieldSlug: "Slug de la catégorie",

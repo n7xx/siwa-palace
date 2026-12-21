@@ -1245,6 +1245,8 @@ export const dashboardData = {
   galleryCategorySlugDuplicate: "في تصنيف تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
   galleryNoCategories: "لسه مفيش تصنيفات للمعرض. اعمل أول تصنيف وبعدين اربط الصور بيه.",
   galleryItems: "عناصر المعرض",
+  galleryFeaturedHidden: "المميزة والمخفية",
+  galleryHidden: "المخفية",
   addGalleryItem: "إضافة عنصر",
   galleryCategoryAssign: "تعيين التصنيف",
   saveFieldSlug: "المعرّف الثابت",
