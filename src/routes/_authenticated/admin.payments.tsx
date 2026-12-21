@@ -23,7 +23,6 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { formatMinor, useBc } from "@/lib/booking/copy";
 import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/AdminUI";
-import { CurrencyAccounts } from "@/components/admin/CurrencyAccounts";
 import { useCurrencyCopy } from "@/lib/booking/currency-copy";
 import { paymentBaseMinor } from "@/lib/booking/payment-currency";
 import { TabLedgerPanel } from "@/components/admin/TabLedgerPanel";
@@ -244,7 +243,6 @@ function PaymentsPage() {
         </div>
       ) : (
         <div className="space-y-6 pt-6">
-          <CurrencyAccounts data={data} />
           <section aria-label={cc("base")} className="min-w-0">
             <h2 className="flex items-center gap-3 text-base font-extrabold tracking-tight text-foreground">
               <span aria-hidden className="h-6 w-1 shrink-0 rounded-full bg-copper" />
