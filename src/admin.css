@@ -1820,12 +1820,14 @@
   }
 }
 @media (max-width: 767px) {
-  .reservation-calendar table th:nth-child(n + 5),
-  .reservation-calendar table td:nth-child(n + 5) {
-    display: none;
+  .reservation-calendar .overflow-x-auto {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
   }
   .reservation-calendar table {
-    min-width: 0 !important;
+    min-width: 880px !important;
   }
 }
 @media (max-width: 767px) {
