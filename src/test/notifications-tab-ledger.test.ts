@@ -202,7 +202,7 @@ describe("admin notifications", () => {
     expect(notificationTone("money")).not.toEqual(notificationTone("bookings"));
     expect(notificationCopy("ar", "newBooking")).toContain("حجز");
     expect(notificationCopy("ar", "newMoney")).toContain("فلوس");
-    expect(tabLedgerCopy("ar", "tabTab")).toContain("Tab");
+    expect(tabLedgerCopy("ar", "tabTab")).toBe("دفعات تاب");
   });
   it("wires bell, sound, SSE and Tab ledger tab", () => {
     const admin = readFileSync("src/routes/_authenticated/admin.tsx", "utf8");
