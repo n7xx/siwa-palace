@@ -36,4 +36,13 @@ describe("rate plan edit prefill", () => {
     expect(rates).toContain("checked={p.active}");
     expect(rates).toContain("!(!p.active && base === 0)");
   });
+
+  it("clears per-person and occupancy amounts when switching to per-room pricing", () => {
+    const rates = readFileSync("src/routes/_authenticated/admin.rates.tsx", "utf8");
+    expect(rates).toContain('setOccupancyUsd({ "1": "", "2": "", "3": "" })');
+    expect(rates).toContain('occupancyRates: p.pricingMode === "per_person" ? occupancyRates : {}');
+    expect(rates).toContain(
+      'perPersonRateMinor: p.pricingMode === "per_person" ? perPersonRateMinor : 0',
+    );
+  });
 });

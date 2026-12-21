@@ -1225,13 +1225,16 @@ function PlanModal({
   const [confirmHighRate, setConfirmHighRate] = useState(false);
   const initialUsd = existing || plan.nightlyRateMinor ? String(plan.nightlyRateMinor / 100) : "";
   const [usd, setUsd] = useState(initialUsd);
-  const initialPerPersonUsd = plan.perPersonRateMinor ? String(plan.perPersonRateMinor / 100) : "";
+  const storedPerPersonUsd = plan.perPersonRateMinor ? String(plan.perPersonRateMinor / 100) : "";
+  const initialPerPersonUsd = plan.pricingMode === "per_person" ? storedPerPersonUsd : "";
   const [perPersonUsd, setPerPersonUsd] = useState(initialPerPersonUsd);
-  const initialOccupancyUsd = {
+  const storedOccupancyUsd = {
     "1": plan.occupancyRates?.["1"] ? String(plan.occupancyRates["1"] / 100) : "",
     "2": plan.occupancyRates?.["2"] ? String(plan.occupancyRates["2"] / 100) : "",
     "3": plan.occupancyRates?.["3"] ? String(plan.occupancyRates["3"] / 100) : "",
   };
+  const initialOccupancyUsd =
+    plan.pricingMode === "per_person" ? storedOccupancyUsd : { "1": "", "2": "", "3": "" };
   const [occupancyUsd, setOccupancyUsd] = useState(initialOccupancyUsd);
   const [seasons, setSeasons] = useState<
     {
@@ -1325,8 +1328,8 @@ function PlanModal({
     {
       p: plan,
       usd: initialUsd,
-      perPersonUsd: initialPerPersonUsd,
-      occupancyUsd: initialOccupancyUsd,
+      perPersonUsd: storedPerPersonUsd,
+      occupancyUsd: storedOccupancyUsd,
       seasons: (plan.seasonalRates ?? []).map((x) => ({
         start: x.start,
         end: x.end,
@@ -1402,8 +1405,10 @@ function PlanModal({
         maxNights: max,
         nightlyRateMinor: priceResult.ok ? Math.round(base * 100) : 0,
         pricingMode: p.pricingMode ?? "room",
-        perPersonRateMinor,
-        occupancyRates,
+        // Per-room pricing is the whole price: stale per-person and
+        // occupancy amounts must not survive the switch and override it.
+        perPersonRateMinor: p.pricingMode === "per_person" ? perPersonRateMinor : 0,
+        occupancyRates: p.pricingMode === "per_person" ? occupancyRates : {},
         seasonalRates: [...parsedSeasons].sort((a, b) => a.start.localeCompare(b.start)),
       });
       if (result && !result.ok) setErrors(result.error.fieldErrors);
@@ -1548,12 +1553,14 @@ function PlanModal({
                 <select
                   className={premiumInput + " appearance-none pe-11"}
                   value={p.pricingMode ?? "room"}
-                  onChange={(e) =>
-                    setP({
-                      ...p,
-                      pricingMode: e.target.value as NonNullable<RatePlan["pricingMode"]>,
-                    })
-                  }
+                  onChange={(e) => {
+                    const pricingMode = e.target.value as NonNullable<RatePlan["pricingMode"]>;
+                    setP({ ...p, pricingMode });
+                    if (pricingMode === "room") {
+                      setPerPersonUsd("");
+                      setOccupancyUsd({ "1": "", "2": "", "3": "" });
+                    }
+                  }}
                 >
                   <option value="room">{bc("adm.rates.roomPricing")}</option>
                   <option value="per_person">{bc("adm.rates.perPersonPricing")}</option>
