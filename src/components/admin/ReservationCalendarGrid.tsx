@@ -215,7 +215,7 @@ export function ReservationCalendarGrid({
                 <th
                   key={d}
                   className={
-                    min-w-20 border-b border-border p-1.5 font-bold " +
+                    "min-w-20 border-b border-border p-1.5 font-bold " +
                     (d === today ? "text-copper" : "text-muted-foreground")
                   }
                 >
