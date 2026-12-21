@@ -33,11 +33,12 @@ describe("Instinct 30-34 strict gaps", () => {
     expect(manage).toContain("const token = search.t");
   });
 
-  it("#33 rooms show a human name and a labelled delete button", () => {
+  it("#33 rooms show a human name and a labelled delete button in the edit modal danger zone", () => {
     const rooms = read("src/routes/_authenticated/admin.inventory.tsx");
     expect(rooms).toContain('dc("unnamedRoom")');
     expect(rooms).toContain('dc("deleteCategory")');
-    expect(rooms.match(/dc\("deleteRoom"\)/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(rooms).toContain('buttonLabel={dc("deleteRoom")}');
+    expect(rooms).toContain('dc("dangerZone")');
     expect(rooms).not.toContain(">x<");
   });
 
