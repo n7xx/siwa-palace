@@ -280,7 +280,7 @@ function EmailsPage() {
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
             />
-            {o("emailsEnabled")}
+            <span className="min-w-0 flex-1">{o("emailsEnabled")}</span>
           </label>
           <div className="premium-switch-grid mt-3">
             {TOGGLES.map((k) => (
@@ -291,7 +291,7 @@ function EmailsPage() {
                   checked={form[k]}
                   onChange={(e) => setForm({ ...form, [k]: e.target.checked })}
                 />
-                {o(`kind_${k.slice(5)}` as OpsKey)}
+                <span className="min-w-0 flex-1">{o(`kind_${k.slice(5)}` as OpsKey)}</span>
               </label>
             ))}
           </div>

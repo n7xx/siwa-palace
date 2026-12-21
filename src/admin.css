@@ -1846,3 +1846,12 @@
     position: static !important;
   }
 }
+
+.premium-switch-grid > label,
+.premium-switch-row {
+  overflow: visible;
+}
+.premium-switch-grid input[type="checkbox"],
+.premium-switch-row input[type="checkbox"] {
+  margin-inline-end: 0.25rem;
+}
