@@ -173,7 +173,7 @@ function AdminSettings() {
   const sections = [
     {
       id: "settings-operations",
-      label: t("admin.taxAndTimes"),
+      label: lang === "ar" ? "العربون والإشغال" : "Deposit and occupancy",
       icon: Percent,
       done: doneOf(operationsChecks),
       total: operationsChecks.length,
@@ -413,7 +413,7 @@ function AdminSettings() {
           >
             <SectionHeader
               icon={<Percent aria-hidden size={19} />}
-              title={t("admin.taxAndTimes")}
+              title={lang === "ar" ? "العربون والإشغال" : "Deposit and occupancy"}
               titleId="settings-operations-title"
               count={countLabel(sections[0]!.done, sections[0]!.total)}
               complete={sections[0]!.done === sections[0]!.total}
