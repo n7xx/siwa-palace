@@ -154,6 +154,7 @@ export interface ApiMyReservation {
   payment_link_url?: string | null;
   payment_link_issued_at?: string | null;
   payment_link_sent_at?: string | null;
+  payment_link_seen_at?: string | null;
 }
 
 /** Guest-safe reservation view rows from lookup (raw DB columns). */
