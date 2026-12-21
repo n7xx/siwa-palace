@@ -13,6 +13,7 @@ import {
   useToast,
   Toast,
 } from "@/components/admin/AdminUI";
+import { SubTabs } from "@/components/admin/SubTabs";
 import { useOpsCopy, type OpsKey } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
 import { formatDateTime, formatNumber } from "@/lib/locales";
@@ -122,6 +123,7 @@ function EmailsPage() {
   // erase sender/reply-to edits in progress.
   const [form, setForm, , markClean] = useSyncedForm<Settings | null>(settingsQ.data ?? null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"settings" | "preview" | "log">("settings");
   const busyRef = useRef(false);
   const [previewTo, setPreviewTo] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -264,244 +266,282 @@ function EmailsPage() {
         </p>
       )}
 
-      {settingsQ.isLoading && <AdminDataGate state="loading" />}
-      {settingsQ.isError && (
-        <AdminDataGate state="error" onRetry={() => settingsQ.refetch()} error={settingsQ.error} />
-      )}
-      {form && (
-        <form
-          onSubmit={(e) => void save(e)}
-          className="premium-panel premium-email-settings p-5 sm:p-7"
-        >
-          <h2 className="text-base font-semibold">{o("emailSettings")}</h2>
-          <label className="premium-switch-row mt-5 text-sm">
-            <input
-              type="checkbox"
-              checked={form.enabled}
-              onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+      <SubTabs
+        tabs={[
+          { id: "settings", label: lang === "ar" ? "الإعدادات" : "Settings" },
+          { id: "preview", label: lang === "ar" ? "المعاينة" : "Preview" },
+          { id: "log", label: lang === "ar" ? "سجل الإرسال" : "Send log" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "settings" && (
+        <>
+          {settingsQ.isLoading && <AdminDataGate state="loading" />}
+          {settingsQ.isError && (
+            <AdminDataGate
+              state="error"
+              onRetry={() => settingsQ.refetch()}
+              error={settingsQ.error}
             />
-            <span className="min-w-0 flex-1">{o("emailsEnabled")}</span>
-          </label>
-          <div className="premium-switch-grid mt-3">
-            {TOGGLES.map((k) => (
-              <label key={k} className="flex items-center gap-2 text-sm">
+          )}
+          {form && (
+            <form
+              onSubmit={(e) => void save(e)}
+              className="premium-panel premium-email-settings p-5 sm:p-7"
+            >
+              <h2 className="text-base font-semibold">{o("emailSettings")}</h2>
+              <label className="premium-switch-row mt-5 text-sm">
                 <input
                   type="checkbox"
-                  disabled={!form.enabled}
-                  checked={form[k]}
-                  onChange={(e) => setForm({ ...form, [k]: e.target.checked })}
+                  checked={form.enabled}
+                  onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
                 />
-                <span className="min-w-0 flex-1">{o(`kind_${k.slice(5)}` as OpsKey)}</span>
+                <span className="min-w-0 flex-1">{o("emailsEnabled")}</span>
               </label>
-            ))}
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <label className="text-sm">
-              {o("senderName")}
-              <input
-                className={inputCls + " mt-1"}
-                maxLength={80}
-                value={form.sender_name}
-                onChange={(e) => setForm({ ...form, sender_name: e.target.value })}
-                aria-invalid={errors["senderName"] ? true : undefined}
-                aria-describedby={errors["senderName"] ? "email-sender-error" : undefined}
-              />
-              <FieldError id="email-sender-error" message={errors["senderName"]} />
-            </label>
-            <label className="text-sm">
-              {o("replyTo")}
-              <input
-                type="email"
-                autoComplete="off"
-                className={inputCls + " mt-1"}
-                maxLength={254}
-                value={form.reply_to}
-                onChange={(e) => setForm({ ...form, reply_to: e.target.value })}
-                aria-invalid={errors["replyTo"] ? true : undefined}
-                aria-describedby={errors["replyTo"] ? "email-reply-error" : undefined}
-              />
-              <FieldError id="email-reply-error" message={errors["replyTo"]} />
-            </label>
-            <label className="text-sm">
-              {o("staffAlert")}
-              <input
-                type="email"
-                autoComplete="off"
-                className={inputCls + " mt-1"}
-                maxLength={254}
-                value={form.staff_alert_email}
-                onChange={(e) => setForm({ ...form, staff_alert_email: e.target.value })}
-                aria-invalid={errors["staffAlertEmail"] ? true : undefined}
-                aria-describedby={errors["staffAlertEmail"] ? "email-staff-error" : undefined}
-              />
-              <FieldError id="email-staff-error" message={errors["staffAlertEmail"]} />
-            </label>
-          </div>
-          <Button type="submit" variant="ghost" disabled={busy} className={btnPrimary + " mt-4"}>
-            {o("save")}
-          </Button>
-        </form>
+              <div className="premium-switch-grid mt-3">
+                {TOGGLES.map((k) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={!form.enabled}
+                      checked={form[k]}
+                      onChange={(e) => setForm({ ...form, [k]: e.target.checked })}
+                    />
+                    <span className="min-w-0 flex-1">{o(`kind_${k.slice(5)}` as OpsKey)}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <label className="text-sm">
+                  {o("senderName")}
+                  <input
+                    className={inputCls + " mt-1"}
+                    maxLength={80}
+                    value={form.sender_name}
+                    onChange={(e) => setForm({ ...form, sender_name: e.target.value })}
+                    aria-invalid={errors["senderName"] ? true : undefined}
+                    aria-describedby={errors["senderName"] ? "email-sender-error" : undefined}
+                  />
+                  <FieldError id="email-sender-error" message={errors["senderName"]} />
+                </label>
+                <label className="text-sm">
+                  {o("replyTo")}
+                  <input
+                    type="email"
+                    autoComplete="off"
+                    className={inputCls + " mt-1"}
+                    maxLength={254}
+                    value={form.reply_to}
+                    onChange={(e) => setForm({ ...form, reply_to: e.target.value })}
+                    aria-invalid={errors["replyTo"] ? true : undefined}
+                    aria-describedby={errors["replyTo"] ? "email-reply-error" : undefined}
+                  />
+                  <FieldError id="email-reply-error" message={errors["replyTo"]} />
+                </label>
+                <label className="text-sm">
+                  {o("staffAlert")}
+                  <input
+                    type="email"
+                    autoComplete="off"
+                    className={inputCls + " mt-1"}
+                    maxLength={254}
+                    value={form.staff_alert_email}
+                    onChange={(e) => setForm({ ...form, staff_alert_email: e.target.value })}
+                    aria-invalid={errors["staffAlertEmail"] ? true : undefined}
+                    aria-describedby={errors["staffAlertEmail"] ? "email-staff-error" : undefined}
+                  />
+                  <FieldError id="email-staff-error" message={errors["staffAlertEmail"]} />
+                </label>
+              </div>
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={busy}
+                className={btnPrimary + " mt-4"}
+              >
+                {o("save")}
+              </Button>
+            </form>
+          )}
+        </>
       )}
-
-      <form
-        className="premium-panel premium-email-preview p-5 sm:p-7"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busyRef.current) return;
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(previewTo.trim())) {
-            setErrors({
-              previewEmail: clientSaveError(lang, "invalid_email_preview_request", "email")
-                .fieldErrors["email"]!,
-            });
-            return;
-          }
-          busyRef.current = true;
-          setBusy(true);
-          try {
-            await apiSendEmailPreview(previewTo.trim());
-            setErrors((prev) => ({ ...prev, previewEmail: "" }));
-            show(o("emailPreviewSent"));
-            await after();
-          } catch (error) {
-            const info = showSaveErrorToast(error, lang, {
-              context: "email-preview",
-              fieldPath: "email",
-            });
-            setErrors((prev) => ({
-              ...prev,
-              previewEmail: info.fieldErrors["email"] ?? info.message,
-            }));
-          } finally {
-            busyRef.current = false;
-            setBusy(false);
-          }
-        }}
-      >
-        <h2 className="text-base font-semibold">{o("emailPreviewTitle")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{o("emailPreviewHint")}</p>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="min-w-64 flex-1 text-sm">
-            {o("emailPreviewAddress")}
-            <input
-              type="email"
-              required
-              className={inputCls + " mt-1"}
-              maxLength={254}
-              value={previewTo}
-              onChange={(e) => setPreviewTo(e.target.value)}
-              placeholder="you@example.com"
-              aria-invalid={errors["previewEmail"] ? true : undefined}
-              aria-describedby={errors["previewEmail"] ? "email-preview-error" : undefined}
-            />
-            <FieldError id="email-preview-error" message={errors["previewEmail"]} />
-          </label>
-          <Button
-            type="submit"
-            variant="ghost"
-            disabled={busy || !previewTo.trim()}
-            className={btnPrimary}
+      {tab === "preview" && (
+        <>
+          <form
+            className="premium-panel premium-email-preview p-5 sm:p-7"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busyRef.current) return;
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(previewTo.trim())) {
+                setErrors({
+                  previewEmail: clientSaveError(lang, "invalid_email_preview_request", "email")
+                    .fieldErrors["email"]!,
+                });
+                return;
+              }
+              busyRef.current = true;
+              setBusy(true);
+              try {
+                await apiSendEmailPreview(previewTo.trim());
+                setErrors((prev) => ({ ...prev, previewEmail: "" }));
+                show(o("emailPreviewSent"));
+                await after();
+              } catch (error) {
+                const info = showSaveErrorToast(error, lang, {
+                  context: "email-preview",
+                  fieldPath: "email",
+                });
+                setErrors((prev) => ({
+                  ...prev,
+                  previewEmail: info.fieldErrors["email"] ?? info.message,
+                }));
+              } finally {
+                busyRef.current = false;
+                setBusy(false);
+              }
+            }}
           >
-            {o("emailPreviewSend")}
-          </Button>
-        </div>
-      </form>
-
-      <div className="premium-panel premium-email-log-head flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
-        <h2 className="text-base font-semibold">{o("emailLog")}</h2>
-        <Button
-          variant="ghost"
-          className={btnOutline}
-          disabled={busy}
-          onClick={async () => {
-            if (busyRef.current) return;
-            busyRef.current = true;
-            setBusy(true);
-            try {
-              await apiFlushEmailOutbox();
-            } catch (error) {
-              showSaveErrorToast(error, lang, { context: "email-flush" });
-            }
-            busyRef.current = false;
-            setBusy(false);
-            await after();
-          }}
-        >
-          {o("sendNow")}
-        </Button>
-      </div>
-      {log.isLoading && <AdminDataGate state="loading" />}
-      {log.isError && (
-        <AdminDataGate state="error" onRetry={() => log.refetch()} error={log.error} />
+            <h2 className="text-base font-semibold">{o("emailPreviewTitle")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{o("emailPreviewHint")}</p>
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <label className="min-w-64 flex-1 text-sm">
+                {o("emailPreviewAddress")}
+                <input
+                  type="email"
+                  required
+                  className={inputCls + " mt-1"}
+                  maxLength={254}
+                  value={previewTo}
+                  onChange={(e) => setPreviewTo(e.target.value)}
+                  placeholder="you@example.com"
+                  aria-invalid={errors["previewEmail"] ? true : undefined}
+                  aria-describedby={errors["previewEmail"] ? "email-preview-error" : undefined}
+                />
+                <FieldError id="email-preview-error" message={errors["previewEmail"]} />
+              </label>
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={busy || !previewTo.trim()}
+                className={btnPrimary}
+              >
+                {o("emailPreviewSend")}
+              </Button>
+            </div>
+          </form>
+        </>
       )}
-      {log.isSuccess && log.data.length === 0 && (
-        <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
-          {o("noEmails")}
-        </p>
-      )}
-      {!!log.data?.length && (
-        <div className="premium-table-wrap premium-email-log">
-          <table className="w-full text-sm">
-            <thead className="bg-secondary">
-              <tr>
-                <th className="px-3 py-2 text-start">{o("emails")}</th>
-                <th className="px-3 py-2 text-start">{o("guestEmail")}</th>
-                <th className="px-3 py-2 text-start">{o("status")}</th>
-                <th className="px-3 py-2 text-start">{o("attempts")}</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {log.data.map((r) => (
-                <tr
-                  key={r.id}
-                  data-status={r.status}
-                  className="email-delivery-card border-t border-border align-top"
-                >
-                  <td className="px-3 py-2">
-                    {kindLabel(r.kind)}
-                    <span className="block font-mono text-xs text-muted-foreground">
-                      {(r.payload as { reference?: string })?.reference ?? ""} ·{" "}
-                      {formatDateTime(lang, r.created_at)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 break-all">{r.to_email}</td>
-                  <td className="px-3 py-2">
-                    {o(`em_${r.status}` as OpsKey)}
-                    {r.last_error && r.status !== "sent" && (
-                      <span className="block text-xs text-muted-foreground">{r.last_error}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{formatNumber(lang, r.attempts)}</td>
-                  <td className="px-3 py-2 text-end">
-                    {(r.status === "failed" || r.status === "skipped") && (
-                      <Button
-                        variant="ghost"
-                        className={btnOutline}
-                        disabled={busy}
-                        onClick={async () => {
-                          if (busyRef.current) return;
-                          busyRef.current = true;
-                          setBusy(true);
-                          try {
-                            await apiRetryEmailOutbox(r.id);
-                          } catch (error) {
-                            showSaveErrorToast(error, lang, { context: "email-retry" });
-                          } finally {
-                            busyRef.current = false;
-                            setBusy(false);
-                          }
-                          await after();
-                        }}
-                      >
-                        {o("retry")}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {tab === "log" && (
+        <>
+          <div className="premium-panel premium-email-log-head flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+            <h2 className="text-base font-semibold">{o("emailLog")}</h2>
+            <Button
+              variant="ghost"
+              className={btnOutline}
+              disabled={busy}
+              onClick={async () => {
+                if (busyRef.current) return;
+                busyRef.current = true;
+                setBusy(true);
+                try {
+                  if (
+                    !window.confirm(
+                      lang === "ar"
+                        ? "إرسال كل الإيميلات المنتظرة دلوقتي؟"
+                        : "Send all queued emails now?",
+                    )
+                  )
+                    return;
+                  await apiFlushEmailOutbox();
+                } catch (error) {
+                  showSaveErrorToast(error, lang, { context: "email-flush" });
+                }
+                busyRef.current = false;
+                setBusy(false);
+                await after();
+              }}
+            >
+              {o("sendNow")}
+            </Button>
+          </div>
+          {log.isLoading && <AdminDataGate state="loading" />}
+          {log.isError && (
+            <AdminDataGate state="error" onRetry={() => log.refetch()} error={log.error} />
+          )}
+          {log.isSuccess && log.data.length === 0 && (
+            <p className="mt-3 rounded-[1.5rem] border border-dashed border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
+              {o("noEmails")}
+            </p>
+          )}
+          {!!log.data?.length && (
+            <div className="premium-table-wrap premium-email-log">
+              <table className="w-full text-sm">
+                <thead className="bg-secondary">
+                  <tr>
+                    <th className="px-3 py-2 text-start">{o("emails")}</th>
+                    <th className="px-3 py-2 text-start">{o("guestEmail")}</th>
+                    <th className="px-3 py-2 text-start">{o("status")}</th>
+                    <th className="px-3 py-2 text-start">{o("attempts")}</th>
+                    <th className="px-3 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {log.data.map((r) => (
+                    <tr
+                      key={r.id}
+                      data-status={r.status}
+                      className="email-delivery-card border-t border-border align-top"
+                    >
+                      <td className="px-3 py-2">
+                        {kindLabel(r.kind)}
+                        <span className="block font-mono text-xs text-muted-foreground">
+                          {(r.payload as { reference?: string })?.reference ?? ""} ·{" "}
+                          {formatDateTime(lang, r.created_at)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 break-all">{r.to_email}</td>
+                      <td className="px-3 py-2">
+                        {o(`em_${r.status}` as OpsKey)}
+                        {r.last_error && r.status !== "sent" && (
+                          <span className="block text-xs text-muted-foreground">
+                            {r.last_error}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">{formatNumber(lang, r.attempts)}</td>
+                      <td className="px-3 py-2 text-end">
+                        {(r.status === "failed" || r.status === "skipped") && (
+                          <Button
+                            variant="ghost"
+                            className={btnOutline}
+                            disabled={busy}
+                            onClick={async () => {
+                              if (busyRef.current) return;
+                              busyRef.current = true;
+                              setBusy(true);
+                              try {
+                                await apiRetryEmailOutbox(r.id);
+                              } catch (error) {
+                                showSaveErrorToast(error, lang, { context: "email-retry" });
+                              } finally {
+                                busyRef.current = false;
+                                setBusy(false);
+                              }
+                              await after();
+                            }}
+                          >
+                            {o("retry")}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
       <Toast message={msg} />
     </div>

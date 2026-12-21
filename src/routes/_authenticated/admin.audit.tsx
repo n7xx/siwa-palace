@@ -241,8 +241,8 @@ function AuditPage() {
                       ? "النظام"
                       : "System");
               return (
-                <article key={row.id} className="audit-event premium-panel p-5 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <details key={row.id} className="audit-event premium-panel p-5 sm:p-6">
+                  <summary className="flex cursor-pointer flex-wrap items-start justify-between gap-2">
                     <h2 className="text-base font-semibold leading-7">
                       {lang === "ar" || lang === "en"
                         ? plainAuditAction(row.action, lang)
@@ -261,7 +261,7 @@ function AuditPage() {
                         })}
                       </bdi>
                     </time>
-                  </div>
+                  </summary>
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
                     <div className="rounded-xl bg-muted/40 p-3">
                       <dt className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -324,7 +324,7 @@ function AuditPage() {
                       </div>
                     ))}
                   </dl>
-                </article>
+                </details>
               );
             })}
             {q.data.items.length === 0 && (
