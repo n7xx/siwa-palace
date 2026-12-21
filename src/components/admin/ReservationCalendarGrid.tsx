@@ -225,11 +225,22 @@ export function ReservationCalendarGrid({
                   <span className="block text-sm font-extrabold text-foreground">
                     {d.slice(8)}/{d.slice(5, 7)}
                   </span>
-                  <span className="mt-0.5 block whitespace-nowrap rounded-full bg-emerald-500/15 px-1 py-0.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200" dir="ltr">
+                  <span
+                    className="mt-0.5 block whitespace-nowrap rounded-full bg-emerald-500/15 px-1 py-0.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200"
+                    dir="ltr"
+                  >
                     {freeOn(d)}/{totalOn()} {ar ? "فاضية" : "free"}
                   </span>
-                  <span className="mt-0.5 block whitespace-nowrap text-[10px] font-bold text-muted-foreground" dir="ltr">
-                    {categories.map((c) => `${(c.name.en ?? c.id).slice(0, 1)} ${freeOn(d, c.id)}/${totalOn(c.id)}`).join(" · ")}
+                  <span
+                    className="mt-0.5 block whitespace-nowrap text-[10px] font-bold text-muted-foreground"
+                    dir="ltr"
+                  >
+                    {categories
+                      .map(
+                        (c) =>
+                          `${(c.name.en ?? c.id).slice(0, 1)} ${freeOn(d, c.id)}/${totalOn(c.id)}`,
+                      )
+                      .join(" · ")}
                   </span>
                 </th>
               ))}
