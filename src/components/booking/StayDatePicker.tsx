@@ -6,6 +6,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
 import { useCalendarLocale } from "@/lib/booking/calendar-copy";
+import { useBooking } from "@/lib/booking/db";
+import { calendarAvailability } from "@/lib/booking/engine";
 
 export function StayDatePicker({
   id,
@@ -27,6 +29,13 @@ export function StayDatePicker({
   const [open, setOpen] = useState(false);
   const { lang } = useI18n();
   const locale = useCalendarLocale();
+  const { data } = useBooking();
+  const full = (day: Date) => {
+    const date = format(day, "yyyy-MM-dd");
+    return data.categories
+      .filter((c) => c.active)
+      .every((c) => calendarAvailability(data, c.id, date, Date.now()) < 1);
+  };
   const selected = value ? parseISO(value) : undefined;
   const earliest = min ? parseISO(min) : undefined;
   const initialMonth = selected ?? earliest;
@@ -71,7 +80,7 @@ export function StayDatePicker({
           locale={locale}
           dir={lang === "ar" ? "rtl" : "ltr"}
           autoFocus
-          {...(earliest ? { disabled: { before: earliest } } : {})}
+          disabled={(day) => (!!earliest && day < earliest) || full(day)}
           onSelect={(date) => {
             if (date) {
               onChange(format(date, "yyyy-MM-dd"));
@@ -82,10 +91,16 @@ export function StayDatePicker({
           classNames={{
             caption_label: "text-base font-medium",
             today: "rounded-md bg-secondary text-copper ring-1 ring-inset ring-copper/40",
-            disabled: "text-muted-foreground opacity-35",
+            disabled:
+              "text-muted-foreground opacity-35 line-through decoration-destructive/70 decoration-2",
             outside: "text-muted-foreground opacity-50",
           }}
         />
+        <p className="border-t border-border px-5 py-2.5 text-xs font-semibold text-muted-foreground">
+          {lang === "ar"
+            ? "الأيام المشطوبة كاملة أو مقفولة ومش متاحة للحجز"
+            : "Crossed days are full or closed"}
+        </p>
       </PopoverContent>
     </Popover>
   );

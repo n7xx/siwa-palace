@@ -419,68 +419,6 @@ function AdminSettings() {
               complete={sections[0]!.done === sections[0]!.total}
             />
             <div className="divide-y divide-border/70">
-              <SettingRow label={t("admin.taxPercent")}>
-                <span dir="ltr" className="relative block">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="0.01"
-                    inputMode="decimal"
-                    dir="ltr"
-                    data-save-field="taxPercent"
-                    aria-invalid={errors["taxPercent"] ? true : undefined}
-                    aria-describedby={errors["taxPercent"] ? "settings-tax-error" : undefined}
-                    className={inputCls + " pe-10 text-left tabular-nums"}
-                    value={s.taxPercent}
-                    onChange={(e) => {
-                      clearError("taxPercent");
-                      setS({ ...s, taxPercent: num(e.target.value) });
-                    }}
-                  />
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 right-4 grid place-items-center text-sm font-extrabold text-copper"
-                  >
-                    %
-                  </span>
-                </span>
-                <FieldError id="settings-tax-error" message={errors["taxPercent"]} />
-              </SettingRow>
-              <SettingRow label={t("admin.checkInTime")}>
-                <input
-                  type="time"
-                  lang="ar-EG"
-                  dir="ltr"
-                  data-save-field="checkInTime"
-                  aria-invalid={errors["checkInTime"] ? true : undefined}
-                  aria-describedby={errors["checkInTime"] ? "settings-checkin-error" : undefined}
-                  className={inputCls + " text-left tabular-nums"}
-                  value={s.checkInTime}
-                  onChange={(e) => {
-                    clearError("checkInTime");
-                    setS({ ...s, checkInTime: e.target.value });
-                  }}
-                />
-                <FieldError id="settings-checkin-error" message={errors["checkInTime"]} />
-              </SettingRow>
-              <SettingRow label={t("admin.checkOutTime")}>
-                <input
-                  type="time"
-                  lang="ar-EG"
-                  dir="ltr"
-                  data-save-field="checkOutTime"
-                  aria-invalid={errors["checkOutTime"] ? true : undefined}
-                  aria-describedby={errors["checkOutTime"] ? "settings-checkout-error" : undefined}
-                  className={inputCls + " text-left tabular-nums"}
-                  value={s.checkOutTime}
-                  onChange={(e) => {
-                    clearError("checkOutTime");
-                    setS({ ...s, checkOutTime: e.target.value });
-                  }}
-                />
-                <FieldError id="settings-checkout-error" message={errors["checkOutTime"]} />
-              </SettingRow>
               <div className="grid gap-2 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
                 <div>
                   <p className="text-sm font-bold">{dc("saveFieldDepositPercent")}</p>

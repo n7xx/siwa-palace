@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest";
 const decimalSurfaces: Record<string, number> = {
   // tax, service fee, plan and room deposit percent, room/per-person/occupancy/season USD rate fields
   "src/routes/_authenticated/admin.rates.tsx": 8,
-  // tax percent (deposit percent lives only in Rates, Instinct #41)
-  "src/routes/_authenticated/admin.settings.tsx": 1,
+  // tax and deposit percent live only in Rates
+  "src/routes/_authenticated/admin.settings.tsx": 0,
   // category discount percent and physical room size
   "src/routes/_authenticated/admin.inventory.tsx": 2,
   // converter amount
