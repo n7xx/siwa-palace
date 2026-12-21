@@ -512,7 +512,7 @@ function RatesPage() {
                       disabled={busy}
                       className={
                         premiumInput +
-                        " min-h-14 pe-12 text-left text-2xl font-extrabold tabular-nums"
+                        " min-h-14 ps-14 pe-4 text-left text-2xl font-extrabold tabular-nums"
                       }
                       defaultValue={c.depositPercent ?? 0}
                       key={`${c.id}-${c.depositPercent ?? 0}`}
