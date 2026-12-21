@@ -8,7 +8,7 @@ describe("Instinct 87-88", () => {
     const users = read("src/routes/_authenticated/admin.users.tsx");
     const teamSection = users.slice(
       users.indexOf('dc("teamProfiles")'),
-      users.indexOf("{editingProfile && ("),
+      users.indexOf("registered-guests-panel"),
     );
 
     expect(teamSection).toContain("<table");
