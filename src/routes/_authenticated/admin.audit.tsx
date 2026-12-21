@@ -187,7 +187,7 @@ function AuditPage() {
         </p>
       )}
       <form
-        className="premium-toolbar grid sm:grid-cols-2 lg:grid-cols-4"
+        className="premium-toolbar audit-toolbar grid sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply();

@@ -93,7 +93,7 @@ function FlatEmpty({
   );
 }
 
-function DepositsPage() {
+export function DepositsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const bc = useBc();
   const dc = useDashboardCopy();
   const { lang } = useI18n();
@@ -144,28 +144,30 @@ function DepositsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{bc("adm.dep.title")}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
-            {bc("adm.dep.description")}
-          </p>
-        </div>
-        <AdminExportButtons
-          section="deposits"
-          title={bc("adm.dep.title")}
-          filename="siwa-palace-deposits"
-          sheets={(range) => [
-            reservationSheet(
-              data,
-              rows.map((row) => row.reservation),
-              lang,
-              range,
-              bc("adm.dep.title"),
-            ),
-          ]}
-        />
-      </header>
+      {!embedded && (
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-semibold tracking-tight">{bc("adm.dep.title")}</h1>
+            <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+              {bc("adm.dep.description")}
+            </p>
+          </div>
+          <AdminExportButtons
+            section="deposits"
+            title={bc("adm.dep.title")}
+            filename="siwa-palace-deposits"
+            sheets={(range) => [
+              reservationSheet(
+                data,
+                rows.map((row) => row.reservation),
+                lang,
+                range,
+                bc("adm.dep.title"),
+              ),
+            ]}
+          />
+        </header>
+      )}
 
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
         {[

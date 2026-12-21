@@ -145,6 +145,7 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
   const [roomStatusFilter, setRoomStatusFilter] = useState("all");
   const [roomSort, setRoomSort] = useState<"name" | "category" | "status">("name");
   const [showLegacyRooms, setShowLegacyRooms] = useState(false);
+  const [closuresTab, setClosuresTab] = useSubTab<"current" | "calendar">("current");
   const [inventoryTab, setInventoryTab] = useSubTab<"categories" | "rooms" | "archive">(
     "categories",
   );
@@ -710,7 +711,24 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             />
           </div>
 
-          <section id="room-closures" className="scroll-mt-24" aria-label={dc("roomClosures")}>
+          <SubTabs
+            tabs={[
+              {
+                id: "current",
+                label: lang === "ar" ? "الإغلاقات الحالية" : "Current closures",
+                count: sortedBlocks.length,
+              },
+              { id: "calendar", label: lang === "ar" ? "تقويم التوفر" : "Availability calendar" },
+            ]}
+            value={closuresTab}
+            onChange={setClosuresTab}
+          />
+          <section
+            hidden={closuresTab !== "current"}
+            id="room-closures"
+            className="scroll-mt-24"
+            aria-label={dc("roomClosures")}
+          >
             <Panel title={dc("roomClosures")} icon={CalendarOff} bodyClassName="p-4 sm:p-5">
               <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
                 {dc("roomClosuresHint")}
@@ -894,7 +912,9 @@ export function InventoryPage({ mode = "inventory" }: { mode?: "inventory" | "cl
             </Panel>
           </section>
 
-          <AvailabilityCalendar canWrite={canWrite} onCloseRooms={closeFromCalendar} />
+          <div hidden={closuresTab !== "calendar"}>
+            <AvailabilityCalendar canWrite={canWrite} onCloseRooms={closeFromCalendar} />
+          </div>
         </>
       )}
 

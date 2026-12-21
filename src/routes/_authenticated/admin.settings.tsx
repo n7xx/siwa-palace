@@ -17,7 +17,7 @@ import {
   btnPrimary,
 } from "@/components/admin/AdminUI";
 import { clientSaveError, showSaveErrorToast } from "@/lib/save-errors";
-import { Check, Download, FileText, Percent, Phone, Save, TriangleAlert } from "lucide-react";
+import { Check, Download, FileText, Percent, Phone, Plug, Save, TriangleAlert } from "lucide-react";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { canonicalRoomCategories } from "@/lib/room-categories";
@@ -366,6 +366,15 @@ function AdminSettings() {
                 );
               })}
             </div>
+            <a
+              href="/admin/integrations"
+              className="mt-2 flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-bold text-foreground transition hover:bg-secondary focus-visible:ring-4 focus-visible:ring-copper/25"
+            >
+              <Plug aria-hidden size={17} className="text-copper" />
+              <span className="whitespace-nowrap lg:min-w-0 lg:flex-1 lg:whitespace-normal">
+                {t("admin.integrations")}
+              </span>
+            </a>
             <div className="mt-2 hidden border-t border-border/70 px-3 pb-2 pt-3 lg:block">
               <div className="flex items-center justify-between gap-2 text-xs font-bold">
                 <span className="text-muted-foreground">{completionLabel}</span>
