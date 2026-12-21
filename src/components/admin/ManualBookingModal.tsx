@@ -1030,7 +1030,7 @@ export function ManualBookingModal({
             {error}
           </p>
         )}
-        <div className="sm:col-span-2">
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-card/95 px-4 py-3 backdrop-blur sm:col-span-2 sm:-mx-6 sm:px-6">
           <Button
             type="submit"
             variant="ghost"
