@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   BadgeCheck,
   CalendarDays,
+  TriangleAlert,
 } from "lucide-react";
 import { brandImageMetadata } from "@/lib/social-metadata";
 import { useDashboardCopy } from "@/lib/dashboard-copy";
@@ -60,6 +61,9 @@ import {
 } from "@/lib/api/contracts";
 import { AdminExportButtons } from "@/components/admin/AdminExportButtons";
 import { TrashUsersSection } from "@/components/admin/UserTrashSection";
+import { SubTabs, useSubTab } from "@/components/admin/SubTabs";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { apiListTrashUsers } from "@/lib/api/user-management";
 import { SiwaPasswordBanner } from "@/components/admin/SiwaPasswordBanner";
 import { inExportRange } from "@/lib/admin-export";
 import { apiJson } from "@/lib/api/client";
@@ -475,6 +479,16 @@ function UsersPage() {
     name: string;
     identifier: string;
   } | null>(null);
+  const [usersTab, setUsersTab] = useSubTab<"team" | "invites" | "add" | "guests" | "trash">(
+    "team",
+  );
+  // Same query key TrashUsersSection uses, so the trash tab badge
+  // shares its cache instead of fetching twice.
+  const trashCountQuery = useQuery({
+    queryKey: ["admin-users", "trash"],
+    enabled: role.isAdmin,
+    queryFn: apiListTrashUsers,
+  });
 
   const q = useQuery({
     queryKey: ["admin-users", "api", role.isAdmin],
@@ -791,9 +805,12 @@ function UsersPage() {
         `${dc("userCreated")} ${created.name || createName.trim()} (${createdIdentifier})`,
       );
       await refresh();
-      document
-        .getElementById(`team-profile-${created.id}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setUsersTab("team");
+      requestAnimationFrame(() => {
+        document
+          .getElementById(`team-profile-${created.id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
     } catch (error) {
       const info = saveErrorInfo(error, lang, { context: "users" });
       const identifierMessage = info.fieldErrors["email"] ?? info.fieldErrors["username"];
@@ -1308,6 +1325,19 @@ function UsersPage() {
       </section>
       {role.isAdmin && <SiwaPasswordBanner />}
       {role.isAdmin && (
+        <SubTabs
+          value={usersTab}
+          onChange={setUsersTab}
+          tabs={[
+            { id: "team", label: dc("teamProfiles"), count: teamAll.length },
+            { id: "invites", label: dc("pendingInvites"), count: pendingAll.length },
+            { id: "add", label: dc("createTeamUser") },
+            { id: "guests", label: dc("guests"), count: guestsAll.length },
+            { id: "trash", label: dc("trashTitle"), count: trashCountQuery.data?.length ?? 0 },
+          ]}
+        />
+      )}
+      {role.isAdmin && usersTab === "add" && (
         <form
           onSubmit={createTeamUser}
           className="premium-panel grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5"
@@ -1484,7 +1514,7 @@ function UsersPage() {
           )}
         </form>
       )}
-      {role.isAdmin && (
+      {role.isAdmin && usersTab === "invites" && (
         <form
           onSubmit={invite}
           className="premium-panel grid gap-3.5 p-4 sm:grid-cols-[1fr_260px_auto] sm:items-start sm:p-5"
@@ -1754,88 +1784,116 @@ function UsersPage() {
         </form>
       )}
       {pendingDelete && (
-        <form
-          key={pendingDelete.userId}
-          autoComplete="off"
-          onSubmit={confirmDelete}
-          className="users-action-panel is-danger grid gap-3.5"
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) {
+              setPendingDelete(null);
+              setDeleteConfirm("");
+              setReauthPassword("");
+            }
+          }}
         >
-          <p className="users-section-title">
-            {dc("moveUserToTrash")}: <span dir="ltr">{pendingDelete.label}</span>
-          </p>
-          <p className="text-sm text-muted-foreground">{dc("deleteUserWarning")}</p>
-          <p className="text-xs font-semibold leading-5 text-muted-foreground">
-            {dc("deleteConfirmHint")}
-          </p>
-          <label className="users-field">
-            {dc("deleteUserTypeEmail")}
-            <input
-              id="delete-confirm-email"
-              name="delete-user-confirmation"
-              type="text"
-              inputMode="email"
+          <DialogContent
+            role="alertdialog"
+            className="admin-shell max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto bg-card bg-none shadow-none ring-0 sm:max-h-[calc(100dvh-2rem)]"
+          >
+            <form
+              key={pendingDelete.userId}
               autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              data-lpignore="true"
-              data-1p-ignore="true"
-              dir="ltr"
-              placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}
-              className={inputCls + " mt-1"}
-              value={deleteConfirm}
-              aria-invalid={errors["deleteConfirm"] ? true : undefined}
-              aria-describedby={errors["deleteConfirm"] ? "delete-confirm-error" : undefined}
-              onChange={(e) => setDeleteConfirm(e.target.value)}
-              required
-            />
-            <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
-          </label>
-          <label className="users-field">
-            {dc("passwordConfirm")}
-            <input
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-              className={inputCls + " mt-1"}
-              value={reauthPassword}
-              aria-invalid={errors["password"] ? true : undefined}
-              aria-describedby={errors["password"] ? "delete-password-error" : undefined}
-              onChange={(e) => {
-                setReauthPassword(e.target.value);
-                setErrors((prev) => clearFieldErrors(prev, ["password"]));
-              }}
-              required
-            />
-            <FieldError id="delete-password-error" message={errors["password"]} />
-          </label>
-          <p className="text-xs text-muted-foreground">{dc("passwordConfirmHint")}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={
-                busy ||
-                !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers) ||
-                !reauthPassword
-              }
+              onSubmit={confirmDelete}
+              className="grid gap-3.5"
             >
-              {dc("moveUserToTrash")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setPendingDelete(null);
-                setDeleteConfirm("");
-                setReauthPassword("");
-              }}
-            >
-              {dc("cancel")}
-            </Button>
-          </div>
-        </form>
+              <div className="flex items-start gap-3 pe-10">
+                <span
+                  aria-hidden
+                  className="grid size-11 shrink-0 place-items-center rounded-2xl border border-destructive/45 bg-destructive/10 text-destructive"
+                >
+                  <TriangleAlert size={20} />
+                </span>
+                <div className="min-w-0">
+                  <DialogTitle>
+                    {dc("moveUserToTrash")}: <span dir="ltr">{pendingDelete.label}</span>
+                  </DialogTitle>
+                  <DialogDescription className="mt-1.5 font-semibold">
+                    {dc("deleteUserWarning")}
+                  </DialogDescription>
+                </div>
+              </div>
+              <p className="text-xs font-semibold leading-5 text-muted-foreground">
+                {dc("deleteConfirmHint")}
+              </p>
+              <label className="users-field">
+                {dc("deleteUserTypeEmail")}
+                <input
+                  id="delete-confirm-email"
+                  name="delete-user-confirmation"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  dir="ltr"
+                  placeholder={pendingDelete.identifiers[0] ?? pendingDelete.label}
+                  className={inputCls + " mt-1"}
+                  value={deleteConfirm}
+                  aria-invalid={errors["deleteConfirm"] ? true : undefined}
+                  aria-describedby={errors["deleteConfirm"] ? "delete-confirm-error" : undefined}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  required
+                />
+                <FieldError id="delete-confirm-error" message={errors["deleteConfirm"]} />
+              </label>
+              <label className="users-field">
+                {dc("passwordConfirm")}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  maxLength={128}
+                  className={inputCls + " mt-1"}
+                  value={reauthPassword}
+                  aria-invalid={errors["password"] ? true : undefined}
+                  aria-describedby={errors["password"] ? "delete-password-error" : undefined}
+                  onChange={(e) => {
+                    setReauthPassword(e.target.value);
+                    setErrors((prev) => clearFieldErrors(prev, ["password"]));
+                  }}
+                  required
+                />
+                <FieldError id="delete-password-error" message={errors["password"]} />
+              </label>
+              <p className="text-xs text-muted-foreground">{dc("passwordConfirmHint")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={
+                    busy ||
+                    !matchesDeleteConfirmation(deleteConfirm, pendingDelete.identifiers) ||
+                    !reauthPassword
+                  }
+                >
+                  {dc("moveUserToTrash")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setPendingDelete(null);
+                    setDeleteConfirm("");
+                    setReauthPassword("");
+                  }}
+                >
+                  {dc("cancel")}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       )}
       {pendingReset && (
         <form
@@ -1967,90 +2025,95 @@ function UsersPage() {
           </div>
         </form>
       )}
-      <div className="premium-toolbar">
-        <span className="users-section-icon mb-0.5" aria-hidden>
-          <SlidersHorizontal size={18} />
-        </span>
-        <label className="users-field min-w-64 flex-1">
-          {dc("usersSearch")}
-          <span className="relative mt-1 block">
-            <Search
-              aria-hidden
-              size={16}
-              className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              id="users-search"
-              type="search"
-              value={userSearch}
-              placeholder={dc("usersSearchPlaceholder")}
-              aria-label={dc("usersSearch")}
-              onChange={(e) => setUserSearch(e.target.value)}
-              className={inputCls + " ps-10"}
-              autoComplete="off"
-            />
+      {(!role.isAdmin ||
+        usersTab === "team" ||
+        usersTab === "invites" ||
+        usersTab === "guests") && (
+        <div className="premium-toolbar">
+          <span className="users-section-icon mb-0.5" aria-hidden>
+            <SlidersHorizontal size={18} />
           </span>
-        </label>
-        {userSearch && (
-          <Button type="button" variant="outline" onClick={() => setUserSearch("")}>
-            {dc("usersSearchClear")}
-          </Button>
-        )}
-        <label className="users-field">
-          {dc("usersSort")}
-          <select
-            id="users-sort"
-            value={userSortField}
-            aria-label={dc("usersSort")}
-            onChange={(e) => setUserSortField(e.target.value as UsersSortField)}
-            className={inputCls + " mt-1 min-w-44"}
-          >
-            <option value="name">{dc("usersSortName")}</option>
-            <option value="email">{dc("usersSortEmail")}</option>
-            <option value="status">{dc("usersSortStatus")}</option>
-            <option value="role">{dc("usersSortRole")}</option>
-            <option value="created">{dc("usersSortCreated")}</option>
-          </select>
-        </label>
-        <label className="users-field">
-          {dc("usersSortDirection")}
-          <select
-            id="users-sort-direction"
-            value={userSortDirection}
-            aria-label={dc("usersSortDirection")}
-            onChange={(e) => setUserSortDirection(e.target.value as UsersSortDirection)}
-            className={inputCls + " mt-1 min-w-40"}
-          >
-            <option value="asc">{dc("usersSortAscending")}</option>
-            <option value="desc">{dc("usersSortDescending")}</option>
-          </select>
-        </label>
-        <label className="users-field">
-          {dc("accountStatus")}
-          <select
-            id="account-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as "all" | ApiAccountStatus)}
-            className={inputCls + " mt-1 min-w-52"}
-          >
-            <option value="all">{dc("accountStatusAll")}</option>
-            <option value="active">{dc("accountStatusActive")}</option>
-            <option value="disabled">{dc("accountStatusDisabled")}</option>
-            {role.isAdmin && (
-              <>
-                <option value="must_change_password">
-                  {dc("accountStatusMustChangePassword")}
-                </option>
-                <option value="unverified">{dc("accountStatusUnverified")}</option>
-              </>
-            )}
-          </select>
-        </label>
-        <p className="users-count-pill mb-1.5" role="status" aria-live="polite">
-          {dc("usersResultsLabel")}: {team.length + guests.length + pending.length}
-        </p>
-      </div>
-      {pendingAll.length > 0 && statusFilter === "all" && (
+          <label className="users-field min-w-64 flex-1">
+            {dc("usersSearch")}
+            <span className="relative mt-1 block">
+              <Search
+                aria-hidden
+                size={16}
+                className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                id="users-search"
+                type="search"
+                value={userSearch}
+                placeholder={dc("usersSearchPlaceholder")}
+                aria-label={dc("usersSearch")}
+                onChange={(e) => setUserSearch(e.target.value)}
+                className={inputCls + " ps-10"}
+                autoComplete="off"
+              />
+            </span>
+          </label>
+          {userSearch && (
+            <Button type="button" variant="outline" onClick={() => setUserSearch("")}>
+              {dc("usersSearchClear")}
+            </Button>
+          )}
+          <label className="users-field">
+            {dc("usersSort")}
+            <select
+              id="users-sort"
+              value={userSortField}
+              aria-label={dc("usersSort")}
+              onChange={(e) => setUserSortField(e.target.value as UsersSortField)}
+              className={inputCls + " mt-1 min-w-44"}
+            >
+              <option value="name">{dc("usersSortName")}</option>
+              <option value="email">{dc("usersSortEmail")}</option>
+              <option value="status">{dc("usersSortStatus")}</option>
+              <option value="role">{dc("usersSortRole")}</option>
+              <option value="created">{dc("usersSortCreated")}</option>
+            </select>
+          </label>
+          <label className="users-field">
+            {dc("usersSortDirection")}
+            <select
+              id="users-sort-direction"
+              value={userSortDirection}
+              aria-label={dc("usersSortDirection")}
+              onChange={(e) => setUserSortDirection(e.target.value as UsersSortDirection)}
+              className={inputCls + " mt-1 min-w-40"}
+            >
+              <option value="asc">{dc("usersSortAscending")}</option>
+              <option value="desc">{dc("usersSortDescending")}</option>
+            </select>
+          </label>
+          <label className="users-field">
+            {dc("accountStatus")}
+            <select
+              id="account-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "all" | ApiAccountStatus)}
+              className={inputCls + " mt-1 min-w-52"}
+            >
+              <option value="all">{dc("accountStatusAll")}</option>
+              <option value="active">{dc("accountStatusActive")}</option>
+              <option value="disabled">{dc("accountStatusDisabled")}</option>
+              {role.isAdmin && (
+                <>
+                  <option value="must_change_password">
+                    {dc("accountStatusMustChangePassword")}
+                  </option>
+                  <option value="unverified">{dc("accountStatusUnverified")}</option>
+                </>
+              )}
+            </select>
+          </label>
+          <p className="users-count-pill mb-1.5" role="status" aria-live="polite">
+            {dc("usersResultsLabel")}: {team.length + guests.length + pending.length}
+          </p>
+        </div>
+      )}
+      {usersTab === "invites" && pendingAll.length > 0 && statusFilter === "all" && (
         <section className="premium-panel p-4 sm:p-5">
           <div className="users-section-head">
             <span className="users-section-icon" aria-hidden>
@@ -2138,261 +2201,263 @@ function UsersPage() {
           </ul>
         </section>
       )}
-      <section className="premium-panel team-profiles-panel p-4 sm:p-5">
-        <div className="users-section-head">
-          <span className="users-section-icon" aria-hidden>
-            <BadgeCheck size={19} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="users-section-title">{dc("teamProfiles")}</h2>
-            <p className="users-section-subtitle">{dc("teamProfilesHint")}</p>
+      {usersTab === "team" && (
+        <section className="premium-panel team-profiles-panel p-4 sm:p-5">
+          <div className="users-section-head">
+            <span className="users-section-icon" aria-hidden>
+              <BadgeCheck size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="users-section-title">{dc("teamProfiles")}</h2>
+              <p className="users-section-subtitle">{dc("teamProfilesHint")}</p>
+            </div>
+            <span className="users-count-pill ms-auto">{formatNumber(lang, team.length)}</span>
           </div>
-          <span className="users-count-pill ms-auto">{formatNumber(lang, team.length)}</span>
-        </div>
-        <div className="premium-table-wrap team-profiles-wrap mt-3.5">
-          <table className="team-profiles-table w-full border-collapse text-sm">
-            <caption className="sr-only">{dc("teamProfiles")}</caption>
-            <thead className="bg-muted/50 text-start">
-              <tr>
-                <th scope="col">{dc("profileDetails")}</th>
-                <th scope="col">
-                  {dc("role")} · {dc("permissions")}
-                </th>
-                <th scope="col">
-                  {dc("phone")} · {dc("country")}
-                </th>
-                <th scope="col">{dc("accountStatus")}</th>
-                <th scope="col">
-                  <span className="sr-only">{dc("editProfile")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {team.map((profile) => {
-                const identifier = teamProfileIdentifier(profile);
-                const displayName = profile.fullName || profile.name || identifier;
-                const initials = displayName
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((part) => part[0]?.toUpperCase())
-                  .join("");
-                const canEdit = role.isAdmin || (role.canWrite && profile.id === role.userId);
-                return (
-                  <tr
-                    key={profile.id}
-                    id={`team-profile-${profile.id}`}
-                    data-newly-created={profile.id === createdUser?.id || undefined}
-                    className={`team-profile-row ${profile.id === createdUser?.id ? "is-new" : ""}`}
-                  >
-                    <th scope="row" className="team-profile-member">
-                      <div className="flex items-center gap-3">
-                        {profile.avatarDisplayUrl ? (
-                          <img
-                            src={profile.avatarDisplayUrl}
-                            alt={displayName}
-                            className="users-avatar object-cover"
-                          />
-                        ) : (
-                          <span aria-hidden className="users-avatar">
-                            {initials || "SP"}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <p className="flex flex-wrap items-center gap-2 font-extrabold">
-                            <span>{displayName}</span>
-                            {profile.id === createdUser?.id && (
-                              <span className="shrink-0 rounded-full bg-copper px-2 py-0.5 text-[11px] font-bold text-copper-foreground">
-                                {dc("newlyCreated")}
-                              </span>
+          <div className="premium-table-wrap team-profiles-wrap mt-3.5">
+            <table className="team-profiles-table w-full border-collapse text-sm">
+              <caption className="sr-only">{dc("teamProfiles")}</caption>
+              <thead className="bg-muted/50 text-start">
+                <tr>
+                  <th scope="col">{dc("profileDetails")}</th>
+                  <th scope="col">
+                    {dc("role")} · {dc("permissions")}
+                  </th>
+                  <th scope="col">
+                    {dc("phone")} · {dc("country")}
+                  </th>
+                  <th scope="col">{dc("accountStatus")}</th>
+                  <th scope="col">
+                    <span className="sr-only">{dc("editProfile")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {team.map((profile) => {
+                  const identifier = teamProfileIdentifier(profile);
+                  const displayName = profile.fullName || profile.name || identifier;
+                  const initials = displayName
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((part) => part[0]?.toUpperCase())
+                    .join("");
+                  const canEdit = role.isAdmin || (role.canWrite && profile.id === role.userId);
+                  return (
+                    <tr
+                      key={profile.id}
+                      id={`team-profile-${profile.id}`}
+                      data-newly-created={profile.id === createdUser?.id || undefined}
+                      className={`team-profile-row ${profile.id === createdUser?.id ? "is-new" : ""}`}
+                    >
+                      <th scope="row" className="team-profile-member">
+                        <div className="flex items-center gap-3">
+                          {profile.avatarDisplayUrl ? (
+                            <img
+                              src={profile.avatarDisplayUrl}
+                              alt={displayName}
+                              className="users-avatar object-cover"
+                            />
+                          ) : (
+                            <span aria-hidden className="users-avatar">
+                              {initials || "SP"}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-2 font-extrabold">
+                              <span>{displayName}</span>
+                              {profile.id === createdUser?.id && (
+                                <span className="shrink-0 rounded-full bg-copper px-2 py-0.5 text-[11px] font-bold text-copper-foreground">
+                                  {dc("newlyCreated")}
+                                </span>
+                              )}
+                            </p>
+                            {[profile.jobTitle, profile.department].filter(Boolean).length > 0 && (
+                              <p className="team-profile-meta">
+                                {[profile.jobTitle, profile.department].filter(Boolean).join(" · ")}
+                              </p>
                             )}
-                          </p>
-                          {[profile.jobTitle, profile.department].filter(Boolean).length > 0 && (
-                            <p className="team-profile-meta">
-                              {[profile.jobTitle, profile.department].filter(Boolean).join(" · ")}
+                            <p className="team-profile-identifier" dir="ltr">
+                              {profile.username ? `@${profile.username}` : profile.email || "—"}
                             </p>
-                          )}
-                          <p className="team-profile-identifier" dir="ltr">
-                            {profile.username ? `@${profile.username}` : profile.email || "—"}
-                          </p>
-                          {role.isAdmin && (
-                            <p className="team-profile-signin">
-                              {profile.providers.length ? profile.providers.join(" · ") : "—"}
-                              {" · "}
-                              {profile.credentialKind === "username"
-                                ? dc("usernameLogin")
-                                : profile.emailVerified
-                                  ? dc("emailVerified")
-                                  : dc("emailNotVerified")}
-                              {profile.mustChangePassword
-                                ? ` · ${dc("mustChangePasswordPending")}`
-                                : ""}
-                            </p>
-                          )}
-                          {profile.bio && <p className="team-profile-bio">{profile.bio}</p>}
+                            {role.isAdmin && (
+                              <p className="team-profile-signin">
+                                {profile.providers.length ? profile.providers.join(" · ") : "—"}
+                                {" · "}
+                                {profile.credentialKind === "username"
+                                  ? dc("usernameLogin")
+                                  : profile.emailVerified
+                                    ? dc("emailVerified")
+                                    : dc("emailNotVerified")}
+                                {profile.mustChangePassword
+                                  ? ` · ${dc("mustChangePasswordPending")}`
+                                  : ""}
+                              </p>
+                            )}
+                            {profile.bio && <p className="team-profile-bio">{profile.bio}</p>}
+                          </div>
                         </div>
-                      </div>
-                    </th>
-                    <td className="team-profile-access">
-                      <div className="flex flex-wrap gap-1.5">
-                        {profile.roles.map((profileRole) => (
-                          <span key={profileRole} className="users-role-pill">
-                            {dc(profileRole)}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="team-profile-permissions">
-                        {profile.roles.includes("admin")
-                          ? dc("adminPermissions")
-                          : profile.roles.includes("staff")
-                            ? dc("staffPermissions")
-                            : dc("viewerPermissions")}
-                      </p>
-                    </td>
-                    <td className="team-profile-contact">
-                      <span dir="ltr">{profile.phone || "—"}</span>
-                      <span>{profile.country || "—"}</span>
-                    </td>
-                    <td className="team-profile-status">{statusBadge(profile.accountStatus)}</td>
-                    <td className="team-profile-actions-cell">
-                      <div className="team-profile-actions">
-                        {canEdit && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="team-profile-action is-edit"
-                            disabled={busy}
-                            onClick={() => openProfileEditor(profile)}
-                          >
-                            <Pencil /> {dc("editProfile")}
-                          </Button>
-                        )}
-                        {role.isAdmin && profile.credentialKind && profile.id !== role.userId && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="team-profile-action"
-                            disabled={busy}
-                            onClick={() => {
-                              setPendingReset({
-                                userId: profile.id,
-                                identifier,
-                                targetIsAdmin: profile.roles.includes("admin"),
-                              });
-                              setResetPassword("");
-                              setReauthPassword("");
-                            }}
-                          >
-                            {dc("resetPassword")}
-                          </Button>
-                        )}
-                        {role.isAdmin && profile.id !== role.userId && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className={`team-profile-action ${profile.accountStatus === "disabled" ? "is-enable" : "is-disable"}`}
-                            disabled={busy}
-                            onClick={() => {
-                              setPendingStatusChange({
-                                userId: profile.id,
-                                email: identifier,
-                                disabled: profile.accountStatus !== "disabled",
-                                targetIsAdmin: profile.roles.includes("admin"),
-                              });
-                              setReauthPassword("");
-                            }}
-                          >
-                            {profile.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
-                            {dc(
-                              profile.accountStatus === "disabled"
-                                ? "enableAccount"
-                                : "disableAccount",
-                            )}
-                          </Button>
-                        )}
-                        {role.isAdmin && profile.id !== role.userId && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="team-profile-action"
-                            disabled={busy}
-                            onClick={() => {
-                              setPendingRevokeSessions({
-                                userId: profile.id,
-                                label: identifier,
-                              });
-                              setReauthPassword("");
-                            }}
-                          >
-                            {dc("revokeSessions")}
-                          </Button>
-                        )}
-                        {role.isAdmin &&
-                          profile.roles.map((profileRole) => (
+                      </th>
+                      <td className="team-profile-access">
+                        <div className="flex flex-wrap gap-1.5">
+                          {profile.roles.map((profileRole) => (
+                            <span key={profileRole} className="users-role-pill">
+                              {dc(profileRole)}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="team-profile-permissions">
+                          {profile.roles.includes("admin")
+                            ? dc("adminPermissions")
+                            : profile.roles.includes("staff")
+                              ? dc("staffPermissions")
+                              : dc("viewerPermissions")}
+                        </p>
+                      </td>
+                      <td className="team-profile-contact">
+                        <span dir="ltr">{profile.phone || "—"}</span>
+                        <span>{profile.country || "—"}</span>
+                      </td>
+                      <td className="team-profile-status">{statusBadge(profile.accountStatus)}</td>
+                      <td className="team-profile-actions-cell">
+                        <div className="team-profile-actions">
+                          {canEdit && (
                             <Button
-                              key={profileRole}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="team-profile-action is-edit"
+                              disabled={busy}
+                              onClick={() => openProfileEditor(profile)}
+                            >
+                              <Pencil /> {dc("editProfile")}
+                            </Button>
+                          )}
+                          {role.isAdmin && profile.credentialKind && profile.id !== role.userId && (
+                            <Button
                               type="button"
                               size="sm"
                               variant="outline"
                               className="team-profile-action"
                               disabled={busy}
-                              aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}
                               onClick={() => {
-                                setPendingRevoke({
+                                setPendingReset({
                                   userId: profile.id,
-                                  role: profileRole,
+                                  identifier,
+                                  targetIsAdmin: profile.roles.includes("admin"),
+                                });
+                                setResetPassword("");
+                                setReauthPassword("");
+                              }}
+                            >
+                              {dc("resetPassword")}
+                            </Button>
+                          )}
+                          {role.isAdmin && profile.id !== role.userId && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className={`team-profile-action ${profile.accountStatus === "disabled" ? "is-enable" : "is-disable"}`}
+                              disabled={busy}
+                              onClick={() => {
+                                setPendingStatusChange({
+                                  userId: profile.id,
+                                  email: identifier,
+                                  disabled: profile.accountStatus !== "disabled",
                                   targetIsAdmin: profile.roles.includes("admin"),
                                 });
                                 setReauthPassword("");
                               }}
                             >
-                              {dc("revoke")} {dc(profileRole)}
+                              {profile.accountStatus === "disabled" ? <UserCheck /> : <UserX />}
+                              {dc(
+                                profile.accountStatus === "disabled"
+                                  ? "enableAccount"
+                                  : "disableAccount",
+                              )}
                             </Button>
-                          ))}
-                        {role.isAdmin && profile.id !== role.userId && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="team-profile-action is-delete"
-                            disabled={busy}
-                            onClick={() => {
-                              setPendingDelete({
-                                userId: profile.id,
-                                label: profile.username ?? profile.email,
-                                identifiers: deleteConfirmationIdentifiers(
-                                  profile.username,
-                                  profile.email,
-                                ),
-                                targetIsAdmin: profile.roles.includes("admin"),
-                              });
-                              setDeleteConfirm("");
-                              setReauthPassword("");
-                            }}
-                          >
-                            {dc("moveUserToTrash")}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!q.isLoading && team.length === 0 && (
-          <p className="users-empty mt-3.5">
-            {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
-          </p>
-        )}
-        {q.isLoading && <AdminDataGate state="loading" />}
-      </section>
-      {editingProfile && (
+                          )}
+                          {role.isAdmin && profile.id !== role.userId && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="team-profile-action"
+                              disabled={busy}
+                              onClick={() => {
+                                setPendingRevokeSessions({
+                                  userId: profile.id,
+                                  label: identifier,
+                                });
+                                setReauthPassword("");
+                              }}
+                            >
+                              {dc("revokeSessions")}
+                            </Button>
+                          )}
+                          {role.isAdmin &&
+                            profile.roles.map((profileRole) => (
+                              <Button
+                                key={profileRole}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="team-profile-action"
+                                disabled={busy}
+                                aria-label={`${dc("revoke")} ${dc(profileRole)}: ${displayName}`}
+                                onClick={() => {
+                                  setPendingRevoke({
+                                    userId: profile.id,
+                                    role: profileRole,
+                                    targetIsAdmin: profile.roles.includes("admin"),
+                                  });
+                                  setReauthPassword("");
+                                }}
+                              >
+                                {dc("revoke")} {dc(profileRole)}
+                              </Button>
+                            ))}
+                          {role.isAdmin && profile.id !== role.userId && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="team-profile-action is-delete"
+                              disabled={busy}
+                              onClick={() => {
+                                setPendingDelete({
+                                  userId: profile.id,
+                                  label: profile.username ?? profile.email,
+                                  identifiers: deleteConfirmationIdentifiers(
+                                    profile.username,
+                                    profile.email,
+                                  ),
+                                  targetIsAdmin: profile.roles.includes("admin"),
+                                });
+                                setDeleteConfirm("");
+                                setReauthPassword("");
+                              }}
+                            >
+                              {dc("moveUserToTrash")}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {!q.isLoading && team.length === 0 && (
+            <p className="users-empty mt-3.5">
+              {dc(searchQuery ? "usersSearchNoResults" : "noAccountsForStatus")}
+            </p>
+          )}
+          {q.isLoading && <AdminDataGate state="loading" />}
+        </section>
+      )}
+      {usersTab === "team" && editingProfile && (
         <form
           onSubmit={saveProfile}
           className="premium-panel grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5"
@@ -2593,7 +2658,7 @@ function UsersPage() {
           </div>
         </form>
       )}
-      {role.isAdmin && (
+      {role.isAdmin && usersTab === "guests" && (
         <section className="premium-panel registered-guests-panel p-4 sm:p-5">
           <div className="users-section-head">
             <span className="users-section-icon" aria-hidden>
@@ -2678,7 +2743,10 @@ function UsersPage() {
                               size="sm"
                               className="team-profile-action is-edit registered-guest-invite"
                               disabled={busy || !p.email || p.accountStatus === "disabled"}
-                              onClick={() => void createInvitation(p.email, "staff")}
+                              onClick={() => {
+                                setUsersTab("invites");
+                                void createInvitation(p.email, "staff");
+                              }}
                             >
                               <UserPlus /> {dc("invite")}
                             </Button>
@@ -2746,7 +2814,7 @@ function UsersPage() {
           )}
         </section>
       )}
-      {role.isAdmin && <TrashUsersSection />}
+      {role.isAdmin && usersTab === "trash" && <TrashUsersSection />}
       {confirmResendAll && (
         <ConfirmDialog
           message={dc("resendAllInvitesConfirm")}
