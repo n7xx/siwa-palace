@@ -645,60 +645,6 @@ function AdminOverview() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        {false && (
-          <FlatPanel title={dc("readiness")} icon={FileText} bodyClassName="px-2 pb-2 pt-2">
-            {[
-              {
-                label: t("admin.rooms"),
-                value: data.rooms.length,
-                to: "/admin/inventory" as const,
-                icon: Hotel,
-              },
-              {
-                label: t("admin.gallery"),
-                value: data.gallery.filter((g) => g.visible && !g.isPlaceholder).length,
-                to: "/admin/gallery" as const,
-                icon: Images,
-              },
-              {
-                label: t("common.placeholderPhoto"),
-                value: data.gallery.filter((g) => g.visible && g.isPlaceholder).length,
-                to: "/admin/gallery" as const,
-                icon: Images,
-              },
-            ].map((s) => {
-              const row = (
-                <>
-                  <s.icon size={17} className="shrink-0 text-copper" aria-hidden />
-                  <span className="font-medium">{s.label}</span>
-                  <span className="ms-auto font-semibold tabular-nums">
-                    <bdi>{formatNumber(lang, s.value)}</bdi>
-                  </span>
-                  {role.isAdmin && (
-                    <ArrowUpRight
-                      size={15}
-                      className="shrink-0 text-muted-foreground rtl:-scale-x-100"
-                      aria-hidden
-                    />
-                  )}
-                </>
-              );
-              const cls =
-                "flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-              // #56: rooms/gallery are admin-only pages; staff/viewer see
-              // the counts without a link into the forbidden page.
-              return role.isAdmin ? (
-                <Link key={`${s.to}-${s.label}`} to={s.to} className={cls}>
-                  {row}
-                </Link>
-              ) : (
-                <div key={`${s.to}-${s.label}`} className={cls}>
-                  {row}
-                </div>
-              );
-            })}
-          </FlatPanel>
-        )}
         {tab === "activity" && (
           <FlatPanel title={dc("activity")} icon={Activity} bodyClassName="px-5 pb-3 pt-2 sm:px-6">
             {bk.audit.length === 0 ? (
