@@ -568,7 +568,7 @@ function ReservationsPage() {
       >
         {(
           [
-            ["calendar", lang === "ar" ? "الكاليندر والسيرش" : "Calendar & search"],
+            ["calendar", lang === "ar" ? "التقويم والبحث" : "Calendar & search"],
             ["details", lang === "ar" ? "تفاصيل الحجوزات" : "Booking details"],
           ] as const
         ).map(([value, label]) => (

@@ -116,7 +116,9 @@ function PhotoSlider({
           className="absolute bottom-3 left-3 rounded-full bg-background/95 px-3 py-1.5 text-xs font-medium tabular-nums"
           aria-live="polite"
         >
-          {index + 1} / {photos.length}
+          <span dir="ltr" className="tabular-nums">
+            {index + 1} / {photos.length}
+          </span>
         </span>
         {onEnlarge && (
           <Button

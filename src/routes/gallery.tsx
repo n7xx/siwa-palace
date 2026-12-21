@@ -370,7 +370,9 @@ function GalleryPage() {
               className="shrink-0 tabular-nums text-ink-foreground/75"
               aria-live={playing ? "off" : "polite"}
             >
-              {(open ?? 0) + 1} / {items.length}
+              <span dir="ltr" className="tabular-nums">
+                {(open ?? 0) + 1} / {items.length}
+              </span>
             </span>
             <div className="flex min-w-0 items-center gap-2">
               <Button

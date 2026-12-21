@@ -198,7 +198,7 @@ function BookPage() {
     return {
       checkIn,
       checkOut: s.checkOut ?? addCalendarDays(checkIn, 1),
-      adults: s.adults ?? 2,
+      adults: s.adults ?? 1,
       children: s.children ?? 0,
       rooms: s.rooms ?? 1,
     };

@@ -1359,3 +1359,80 @@ html[dir="rtl"] * {
     aspect-ratio: 4/3;
   }
 }
+
+/* Instinct mobile audit batch */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-nav-label {
+    font-size: 12px;
+  }
+  footer a,
+  footer button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .support-floating {
+    width: 52px;
+    height: 52px;
+  }
+  h1 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
+  }
+  p,
+  li,
+  td,
+  th {
+    font-size: max(13px, 1em);
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}
+.money,
+[data-money] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media print {
+  header,
+  footer,
+  nav,
+  .mobile-bottom-nav,
+  .support-floating,
+  button {
+    display: none !important;
+  }
+  body {
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    max-width: 100% !important;
+  }
+}
+@media (max-width: 640px) {
+  .journey-label {
+    font-size: 12px;
+    min-height: 1.4em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .booking-journey ol {
+    padding-block: 14px;
+  }
+}
