@@ -45,7 +45,9 @@ export function RoomPriceSummary({
         className="mb-4 self-start"
       />
       {room.baseRateUSD > 0 ? (
-        <p className={detail ? "mb-4" : "room-price-row mb-4 text-sm"}>
+        <p
+          className={detail ? "mb-4" : "room-price-row mb-4 whitespace-nowrap text-sm tabular-nums"}
+        >
           {detail ? (
             <span className="text-muted-foreground">{c("stay.from")} </span>
           ) : (

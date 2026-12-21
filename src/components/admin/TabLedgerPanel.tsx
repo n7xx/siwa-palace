@@ -255,6 +255,7 @@ export function TabLedgerPanel() {
             <input
               className={inputCls + " mt-1"}
               type="date"
+              lang="ar-EG"
               value={receivedOn}
               onChange={(e) => setReceivedOn(e.target.value)}
               required

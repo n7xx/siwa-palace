@@ -238,7 +238,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
         <Link to="/" className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-12 w-12 lg:h-14 lg:w-14" />
           <span className="flex min-w-0 flex-col leading-none">
-            <span className="truncate font-display text-2xl font-semibold">
+            <span className="whitespace-nowrap font-display text-lg font-semibold min-[380px]:text-2xl">
               {ui("Siwa Palace")}
             </span>
             <span className="mt-1 truncate text-[10px] uppercase opacity-70">

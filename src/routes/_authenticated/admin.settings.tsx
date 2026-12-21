@@ -440,6 +440,7 @@ function AdminSettings() {
               <SettingRow label={t("admin.checkInTime")}>
                 <input
                   type="time"
+                  lang="ar-EG"
                   dir="ltr"
                   data-save-field="checkInTime"
                   aria-invalid={errors["checkInTime"] ? true : undefined}
@@ -456,6 +457,7 @@ function AdminSettings() {
               <SettingRow label={t("admin.checkOutTime")}>
                 <input
                   type="time"
+                  lang="ar-EG"
                   dir="ltr"
                   data-save-field="checkOutTime"
                   aria-invalid={errors["checkOutTime"] ? true : undefined}

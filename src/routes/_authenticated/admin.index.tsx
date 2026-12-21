@@ -745,6 +745,7 @@ function DayAnalyticsPanel({ bk, today }: { bk: BookingData; today: string }) {
             <span className="sr-only">{dc("pickDay")}</span>
             <input
               type="date"
+              lang="ar-EG"
               value={day}
               aria-label={dc("pickDay")}
               onChange={(e) => e.target.value && setDay(e.target.value)}

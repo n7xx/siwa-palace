@@ -97,7 +97,7 @@ const en: Record<TabLedgerCopyKey, string> = {
 };
 const ar: Record<TabLedgerCopyKey, string> = {
   paymentsTab: "دفعات الضيوف",
-  tabTab: "الفلوس المستلمة من Tab",
+  tabTab: "دفعات تاب",
   title: "سجل فلوس Tab المستلمة",
   hint: "سجل المبالغ التي وصلت فعليا من Tab بالدولار. هذا لا ينشئ دفعة ضيف ثانية.",
   verified: "دفعات Tab المتحقق منها",

@@ -114,13 +114,14 @@ export function ReservationCalendarGrid({
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-secondary/40 p-4">
         <h2 className="flex items-center gap-2 text-lg font-extrabold">
           <CalendarDays className="text-copper" aria-hidden />
-          {ar ? "كاليندر الحجوزات" : "Reservation calendar"}
+          {ar ? "تقويم الحجوزات" : "Reservation calendar"}
         </h2>
         <div className="ms-auto flex flex-wrap items-end gap-2">
           <label className="text-xs font-bold text-muted-foreground">
             {ar ? "من يوم" : "From"}
             <input
               type="date"
+              lang="ar-EG"
               value={from}
               onChange={(e) => {
                 if (!validDate(e.target.value)) return;
@@ -134,6 +135,7 @@ export function ReservationCalendarGrid({
             {ar ? "ليوم" : "To"}
             <input
               type="date"
+              lang="ar-EG"
               value={to}
               min={addDays(from, 1)}
               onChange={(e) => validDate(e.target.value) && setTo(e.target.value)}
