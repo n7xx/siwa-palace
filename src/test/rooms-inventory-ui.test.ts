@@ -35,7 +35,8 @@ describe("rooms and inventory UI", () => {
   it("exposes a clear rooms and categories archive with safe restore actions", () => {
     expect(inventory).toContain('id="rooms-categories-archive"');
     expect(inventory).toContain('dc("archiveRoomsCategories")');
-    expect(inventory).toContain('dc(showArchive ? "hideArchive" : "showArchive")');
+    expect(inventory).toContain('hidden={inventoryTab !== "archive"}');
+    expect(inventory).toContain("<SubTabs");
     expect(inventory).toContain("archivedCategories.map");
     expect(inventory).toContain("archivedRooms.map");
     expect(inventory).toContain('dc("restoreCategory")');

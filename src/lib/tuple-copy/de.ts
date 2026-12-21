@@ -1270,6 +1270,7 @@ export const dashboardData = {
   roomInternalNotes: "Interne Notizen (nicht auf der Website sichtbar)",
   physicalRoomDetails: "Fotos und Details",
   categoryPhotos: "Foto-URLs der Kategorie (eine pro Zeile)",
+  dangerZone: "Gefahrenzone",
   deleteRoom: "Zimmer löschen",
   deleteCategory: "Zimmertyp löschen",
   deleteRoomConfirm:
