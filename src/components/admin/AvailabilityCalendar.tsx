@@ -446,7 +446,12 @@ export function AvailabilityMonthGrid({
                 cursor: isPast ? "not-allowed" : "pointer",
                 touchAction: selectable && !isPast ? "none" : undefined,
                 userSelect: selectable ? "none" : undefined,
-                opacity: isPast ? 0.65 : inMonth ? 1 : 0.55,
+                opacity:
+                  isPast || (rangeStart && !rangeEnd && iso < rangeStart)
+                    ? 0.4
+                    : inMonth
+                      ? 1
+                      : 0.55,
                 fontWeight: selected || inRange || iso === today ? 800 : 600,
                 textDecoration:
                   !isPast && day?.status === "out_of_service"
@@ -702,7 +707,7 @@ export function AvailabilityCalendar({
     setRangeDragging(true);
   };
   const extendRange = (date: string) => {
-    if (!rangeDraggingRef.current || date < todayISO()) return;
+    if (!rangeDraggingRef.current || date < todayISO() || date < rangeAnchor) return;
     setSelectedDate(date);
     setRangeFocus(date);
   };
@@ -727,7 +732,7 @@ export function AvailabilityCalendar({
     setSelectedDate(date);
     if (!date.startsWith(monthKey)) setMonth(parseISO(`${date.slice(0, 7)}-01`));
     if (!canWrite) return;
-    if (awaitingRangeEnd && rangeAnchor) {
+    if (awaitingRangeEnd && rangeAnchor && date >= rangeAnchor) {
       setAwaitingRangeEnd(false);
       openClosureForRange(rangeAnchor, date);
     } else {
