@@ -512,7 +512,7 @@ function RatesPage() {
                       disabled={busy}
                       className={
                         premiumInput +
-                        " min-h-14 ps-14 pe-4 text-left text-2xl font-extrabold tabular-nums"
+                        " min-h-14 pe-14 text-left text-2xl font-extrabold tabular-nums"
                       }
                       defaultValue={c.depositPercent ?? 0}
                       key={`${c.id}-${c.depositPercent ?? 0}`}
@@ -524,7 +524,7 @@ function RatesPage() {
                     />
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-copper"
+                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-copper"
                     >
                       %
                     </span>
@@ -921,7 +921,7 @@ function RatesPage() {
                   <Percent
                     size={16}
                     aria-hidden
-                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                   />
                 </span>
                 <FieldError id="rates-tax-error" message={settingsErrors["taxPercent"]} />
@@ -949,7 +949,7 @@ function RatesPage() {
                   />
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
                   >
                     USD
                   </span>
@@ -1496,7 +1496,7 @@ function PlanModal({
                 <ChevronDown
                   size={17}
                   aria-hidden
-                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                 />
               </span>
               <FieldError id="plan-category-error" message={errors["categoryId"]} />
@@ -1539,7 +1539,7 @@ function PlanModal({
               />
               <span
                 aria-hidden
-                className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
               >
                 USD
               </span>
@@ -1568,7 +1568,7 @@ function PlanModal({
                 <ChevronDown
                   size={17}
                   aria-hidden
-                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                 />
               </span>
             </label>
@@ -1597,7 +1597,7 @@ function PlanModal({
                 />
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
                 >
                   USD
                 </span>
@@ -1635,7 +1635,7 @@ function PlanModal({
                       />
                       <span
                         aria-hidden
-                        className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                        className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
                       >
                         USD
                       </span>
@@ -1713,7 +1713,7 @@ function PlanModal({
                 <ChevronDown
                   size={17}
                   aria-hidden
-                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                 />
               </span>
             </label>
@@ -1732,7 +1732,7 @@ function PlanModal({
                 <ChevronDown
                   size={17}
                   aria-hidden
-                  className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                 />
               </span>
             </label>
@@ -1762,7 +1762,7 @@ function PlanModal({
                   <Percent
                     size={16}
                     aria-hidden
-                    className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-copper"
+                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-copper"
                   />
                 </span>
               </label>
@@ -1943,7 +1943,7 @@ function PlanModal({
                         />
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
+                          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-copper"
                         >
                           USD
                         </span>
