@@ -25,7 +25,7 @@ describe("messages, gallery and settings premium UI", () => {
   it("gives settings premium panels, deposit chips and a sticky save bar", () => {
     expect(settings).toContain("rounded-[1.75rem]");
     expect(settings).toContain('t("admin.unsavedChanges")');
-    expect(settings).toContain('العربون والإشغال');
+    expect(settings).toContain("العربون والإشغال");
     expect(settings).toContain("sticky bottom-3");
     expect(settings).toContain("pb-32");
     expect(settings).toContain("#dcfce7");
