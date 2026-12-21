@@ -10,6 +10,7 @@ import { useDashboardCopy } from "@/lib/dashboard-copy";
 import { uploadSiteMedia } from "@/lib/backend/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { GalleryMediaPreview } from "@/components/admin/GalleryMediaPreview";
+import { SubTabs, useSubTab } from "@/components/admin/SubTabs";
 import type { GalleryCategory, GalleryItem } from "@/lib/types";
 import {
   GALLERY_CATEGORY_SLUG_PATTERN,
@@ -61,6 +62,7 @@ function AdminGallery() {
   const { data, update } = useStore();
   const toast = useToast();
   const dc = useDashboardCopy();
+  const [tab, setTab] = useSubTab<"categories" | "photos" | "visibility">("photos");
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [editingInitial, setEditingInitial] = useState<GalleryItem | null>(null);
   const [categoryInitial, setCategoryInitial] = useState<GalleryCategory | null>(null);
@@ -107,12 +109,35 @@ function AdminGallery() {
     items.filter((item) => (categoryOf(item)?.id ?? null) === categoryId);
   // Dashboard groups mirror the website structure, plus inactive categories
   // and a trailing uncategorized group so nothing is ever unreachable.
-  const groups: { category: GalleryCategory | null; items: GalleryItem[] }[] = [
-    ...categories.map((category) => ({ category, items: itemsIn(category.id) })),
-    ...(itemsIn(null).length > 0 ? [{ category: null, items: itemsIn(null) }] : []),
-  ];
   const categoryName = (category: GalleryCategory) =>
     pickAdminName(category.name, lang, galleryCategoryLabel(category, lang));
+  // Photos tab groups by category; the featured & hidden tab groups the same
+  // cards by visibility (visible items are the ones featured on the website,
+  // there is no separate featured flag), so every card action stays identical.
+  const groups: { category: GalleryCategory | null; title: string; items: GalleryItem[] }[] =
+    tab === "visibility"
+      ? [
+          {
+            category: null,
+            title: t("admin.visible"),
+            items: items.filter((item) => item.visible),
+          },
+          {
+            category: null,
+            title: dc("galleryHidden"),
+            items: items.filter((item) => !item.visible),
+          },
+        ]
+      : [
+          ...categories.map((category) => ({
+            category,
+            title: categoryName(category),
+            items: itemsIn(category.id),
+          })),
+          ...(itemsIn(null).length > 0
+            ? [{ category: null, title: dc("galleryUncategorized"), items: itemsIn(null) }]
+            : []),
+        ];
   const itemCountLabel = (count: number) =>
     dc("galleryCategoryItemCount").replace("{count}", String(count));
 
@@ -420,415 +445,424 @@ function AdminGallery() {
         </div>
       </header>
 
-      <section
-        aria-labelledby="gallery-categories-heading"
-        className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="gallery-categories-heading" className="font-display text-xl font-semibold">
-                {dc("galleryCategories")}
-              </h2>
-              <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-bold tabular-nums">
-                {categories.filter((category) => category.active).length}/{categories.length} ·{" "}
-                {dc("galleryCategoryActive")}
-              </span>
+      <SubTabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "categories", label: dc("galleryCategories"), count: categories.length },
+          { id: "photos", label: dc("galleryItems"), count: items.length },
+          { id: "visibility", label: dc("galleryFeaturedHidden") },
+        ]}
+      />
+
+      {tab === "categories" && (
+        <section
+          aria-labelledby="gallery-categories-heading"
+          className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="max-w-2xl min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="gallery-categories-heading" className="font-display text-xl font-semibold">
+                  {dc("galleryCategories")}
+                </h2>
+                <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                  {categories.filter((category) => category.active).length}/{categories.length} ·{" "}
+                  {dc("galleryCategoryActive")}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">{dc("galleryCategoriesHint")}</p>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">{dc("galleryCategoriesHint")}</p>
+            <Button
+              variant="ghost"
+              className={`${btnPrimary} min-h-11 shrink-0 rounded-full px-5 font-bold shadow`}
+              onClick={openNewCategory}
+            >
+              <Plus aria-hidden size={17} /> {dc("newGalleryCategory")}
+            </Button>
           </div>
-          <Button
-            variant="ghost"
-            className={`${btnPrimary} min-h-11 shrink-0 rounded-full px-5 font-bold shadow`}
-            onClick={openNewCategory}
-          >
-            <Plus aria-hidden size={17} /> {dc("newGalleryCategory")}
-          </Button>
-        </div>
-        {categories.length === 0 ? (
-          <div className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-7 text-center">
-            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-copper shadow">
-              <FolderOpen size={22} aria-hidden />
-            </span>
-            <p className="mt-3 text-sm font-medium text-muted-foreground">
-              {dc("galleryNoCategories")}
-            </p>
-          </div>
-        ) : (
-          <ol className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {categories.map((category, index) => (
-              <li
-                key={category.id}
-                className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-border/80 bg-secondary/30 p-4 shadow-sm transition hover:-translate-y-px hover:border-copper/50 hover:shadow-md focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <span
-                  aria-hidden
-                  className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-copper to-primary"
-                />
-                <div className="flex items-start justify-between gap-3">
+          {categories.length === 0 ? (
+            <div className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-7 text-center">
+              <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-copper shadow">
+                <FolderOpen size={22} aria-hidden />
+              </span>
+              <p className="mt-3 text-sm font-medium text-muted-foreground">
+                {dc("galleryNoCategories")}
+              </p>
+            </div>
+          ) : (
+            <ol className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {categories.map((category, index) => (
+                <li
+                  key={category.id}
+                  className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-border/80 bg-secondary/30 p-4 shadow-sm transition hover:-translate-y-px hover:border-copper/50 hover:shadow-md focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                >
                   <span
                     aria-hidden
-                    className="font-display text-3xl font-semibold leading-none tabular-nums text-copper"
+                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-copper to-primary"
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <span
+                      aria-hidden
+                      className="font-display text-3xl font-semibold leading-none tabular-nums text-copper"
+                    >
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      style={
+                        category.active
+                          ? {
+                              backgroundColor: "#dcfce7",
+                              borderColor: "#16a34a",
+                              color: "#14532d",
+                            }
+                          : {
+                              backgroundColor: "#e5e7eb",
+                              borderColor: "#9ca3af",
+                              color: "#374151",
+                            }
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                    >
+                      {category.active
+                        ? dc("galleryCategoryActive")
+                        : dc("galleryCategoryInactive")}
+                    </span>
+                  </div>
+                  <div
+                    className="mb-3 mt-3 min-w-0"
+                    title={`${dc("galleryCategorySlug")}: ${category.slug}`}
                   >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    style={
-                      category.active
-                        ? {
-                            backgroundColor: "#dcfce7",
-                            borderColor: "#16a34a",
-                            color: "#14532d",
-                          }
-                        : {
-                            backgroundColor: "#e5e7eb",
-                            borderColor: "#9ca3af",
-                            color: "#374151",
-                          }
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
-                  >
-                    {category.active ? dc("galleryCategoryActive") : dc("galleryCategoryInactive")}
-                  </span>
-                </div>
-                <div
-                  className="mb-3 mt-3 min-w-0"
-                  title={`${dc("galleryCategorySlug")}: ${category.slug}`}
-                >
-                  <p className="truncate text-base font-extrabold">{categoryName(category)}</p>
-                  <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-0.5 text-xs font-bold tabular-nums text-muted-foreground shadow-sm">
-                    <Images aria-hidden size={13} className="text-copper" />
-                    {itemCountLabel(itemsIn(category.id).length)}
-                  </p>
-                  {pick(category.description, lang) && (
-                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                      {pick(category.description, lang)}
+                    <p className="truncate text-base font-extrabold">{categoryName(category)}</p>
+                    <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-0.5 text-xs font-bold tabular-nums text-muted-foreground shadow-sm">
+                      <Images aria-hidden size={13} className="text-copper" />
+                      {itemCountLabel(itemsIn(category.id).length)}
                     </p>
-                  )}
-                </div>
-                <div className="mt-auto flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
-                  <Button
-                    variant="ghost"
-                    className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
-                    disabled={busy || index === 0}
-                    onClick={() => moveCategory(category.id, -1)}
-                    aria-label={`${ui("Move up")}: ${categoryName(category)}`}
-                  >
-                    <ArrowUp aria-hidden size={16} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
-                    disabled={busy || index === categories.length - 1}
-                    onClick={() => moveCategory(category.id, 1)}
-                    aria-label={`${ui("Move down")}: ${categoryName(category)}`}
-                  >
-                    <ArrowDown aria-hidden size={16} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
-                    disabled={busy}
-                    aria-pressed={category.active}
-                    aria-label={`${dc(category.active ? "deactivate" : "activate")}: ${categoryName(category)}`}
-                    onClick={() =>
-                      void guarded(
-                        () =>
-                          update((d) => ({
-                            ...d,
-                            galleryCategories: d.galleryCategories.map((c) =>
-                              c.id === category.id ? { ...c, active: !c.active } : c,
-                            ),
-                          })),
-                        undefined,
-                        "gallery-category-active",
-                      )
-                    }
-                  >
-                    {dc(category.active ? "deactivate" : "activate")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
-                    aria-label={`${t("common.edit")}: ${categoryName(category)}`}
-                    onClick={() => {
-                      setEditingCategory(structuredClone(category));
-                      setCategoryInitial(structuredClone(category));
-                      setCategoryIsNew(false);
-                      setCategorySlugTouched(true);
-                      setCategoryFieldErrors({});
-                    }}
-                  >
-                    {t("common.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className={`${btnDanger} min-h-11 rounded-full px-3.5 font-bold`}
-                    aria-label={`${t("common.delete")}: ${categoryName(category)}`}
-                    onClick={() => setCategoryToDelete(category)}
-                  >
-                    {t("common.delete")}
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+                    {pick(category.description, lang) && (
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        {pick(category.description, lang)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mt-auto flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
+                    <Button
+                      variant="ghost"
+                      className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
+                      disabled={busy || index === 0}
+                      onClick={() => moveCategory(category.id, -1)}
+                      aria-label={`${ui("Move up")}: ${categoryName(category)}`}
+                    >
+                      <ArrowUp aria-hidden size={16} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
+                      disabled={busy || index === categories.length - 1}
+                      onClick={() => moveCategory(category.id, 1)}
+                      aria-label={`${ui("Move down")}: ${categoryName(category)}`}
+                    >
+                      <ArrowDown aria-hidden size={16} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                      disabled={busy}
+                      aria-pressed={category.active}
+                      aria-label={`${dc(category.active ? "deactivate" : "activate")}: ${categoryName(category)}`}
+                      onClick={() =>
+                        void guarded(
+                          () =>
+                            update((d) => ({
+                              ...d,
+                              galleryCategories: d.galleryCategories.map((c) =>
+                                c.id === category.id ? { ...c, active: !c.active } : c,
+                              ),
+                            })),
+                          undefined,
+                          "gallery-category-active",
+                        )
+                      }
+                    >
+                      {dc(category.active ? "deactivate" : "activate")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                      aria-label={`${t("common.edit")}: ${categoryName(category)}`}
+                      onClick={() => {
+                        setEditingCategory(structuredClone(category));
+                        setCategoryInitial(structuredClone(category));
+                        setCategoryIsNew(false);
+                        setCategorySlugTouched(true);
+                        setCategoryFieldErrors({});
+                      }}
+                    >
+                      {t("common.edit")}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
-      <section
-        aria-labelledby="gallery-items-heading"
-        className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="gallery-items-heading" className="font-display text-xl font-semibold">
-            {dc("galleryItems")}
-          </h2>
-          <p className="text-xs font-bold tabular-nums text-muted-foreground">
-            {itemCountLabel(items.length)} · {t("admin.visible")}{" "}
-            {items.filter((item) => item.visible).length}/{items.length}
-          </p>
-        </div>
-        {groups.map((group, groupIndex) => (
-          <div
-            key={group.category?.id ?? "uncategorized"}
-            className="mt-6 border-t border-border/70 pt-5 first:mt-4 first:border-t-0 first:pt-1"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-baseline gap-3">
-                <span
-                  aria-hidden
-                  className="font-display text-2xl font-semibold leading-none tabular-nums text-copper"
-                >
-                  {String(groupIndex + 1).padStart(2, "0")}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="truncate text-lg font-extrabold">
-                    {group.category ? categoryName(group.category) : dc("galleryUncategorized")}
-                  </h3>
-                  <p className="mt-0.5 text-xs font-bold tabular-nums text-muted-foreground">
-                    {itemCountLabel(group.items.length)}
-                    {group.category && !group.category.active
-                      ? ` · ${dc("galleryCategoryInactive")}`
-                      : ""}
+      {tab !== "categories" && (
+        <section
+          aria-labelledby="gallery-items-heading"
+          className="rounded-[1.75rem] border border-border/80 bg-card p-4 shadow-[0_22px_60px_-34px_rgba(0,0,0,0.65)] sm:p-5"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 id="gallery-items-heading" className="font-display text-xl font-semibold">
+              {tab === "visibility" ? dc("galleryFeaturedHidden") : dc("galleryItems")}
+            </h2>
+            <p className="text-xs font-bold tabular-nums text-muted-foreground">
+              {itemCountLabel(items.length)} · {t("admin.visible")}{" "}
+              {items.filter((item) => item.visible).length}/{items.length}
+            </p>
+          </div>
+          {groups.map((group, groupIndex) => (
+            <div
+              key={group.category?.id ?? group.title}
+              className="mt-6 border-t border-border/70 pt-5 first:mt-4 first:border-t-0 first:pt-1"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-baseline gap-3">
+                  <span
+                    aria-hidden
+                    className="font-display text-2xl font-semibold leading-none tabular-nums text-copper"
+                  >
+                    {String(groupIndex + 1).padStart(2, "0")}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-lg font-extrabold">{group.title}</h3>
+                    <p className="mt-0.5 text-xs font-bold tabular-nums text-muted-foreground">
+                      {itemCountLabel(group.items.length)}
+                      {group.category && !group.category.active
+                        ? ` · ${dc("galleryCategoryInactive")}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+                {group.category && (
+                  <Button
+                    variant="ghost"
+                    className={`${btnOutline} min-h-11 shrink-0 rounded-full px-4 font-bold`}
+                    onClick={() => openNewItem(group.category?.id)}
+                  >
+                    <Plus aria-hidden size={16} className="text-copper" /> {dc("addGalleryItem")}
+                  </Button>
+                )}
+              </div>
+              {group.category && pick(group.category.description, lang) && (
+                <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                  {pick(group.category.description, lang)}
+                </p>
+              )}
+              {group.items.length === 0 ? (
+                <div className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-7 text-center">
+                  <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-copper shadow">
+                    <Images size={22} aria-hidden />
+                  </span>
+                  <p className="mt-3 text-sm font-medium text-muted-foreground">
+                    {itemCountLabel(0)}
                   </p>
                 </div>
-              </div>
-              {group.category && (
-                <Button
-                  variant="ghost"
-                  className={`${btnOutline} min-h-11 shrink-0 rounded-full px-4 font-bold`}
-                  onClick={() => openNewItem(group.category?.id)}
-                >
-                  <Plus aria-hidden size={16} className="text-copper" /> {dc("addGalleryItem")}
-                </Button>
+              ) : (
+                <div className="mt-4 columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
+                  {group.items.map((g, index) => (
+                    <article
+                      key={g.id}
+                      aria-labelledby={`gallery-item-${g.id}-caption`}
+                      className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_26px_55px_-30px_rgba(0,0,0,0.7)] focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    >
+                      <div
+                        className={`relative overflow-hidden bg-secondary/50 ${
+                          g.type === "video"
+                            ? "aspect-video"
+                            : index % 4 === 0
+                              ? "aspect-[4/5]"
+                              : index % 4 === 1
+                                ? "aspect-[4/3]"
+                                : index % 4 === 2
+                                  ? "aspect-[3/4]"
+                                  : "aspect-[16/11]"
+                        }`}
+                      >
+                        {g.url && !g.isPlaceholder ? (
+                          <GalleryMediaPreview
+                            url={g.url}
+                            type={g.type}
+                            alt={importedText(g.caption, lang)}
+                            placeholderLabel={pick(g.caption, lang)}
+                            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                            placeholderClassName="h-full w-full"
+                          />
+                        ) : (
+                          <PlaceholderImage
+                            className="h-full w-full"
+                            label={pick(g.caption, lang)}
+                          />
+                        )}
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent"
+                        />
+                        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+                          <span className="inline-flex min-h-8 items-center rounded-full bg-ink/75 px-2.5 py-1 text-xs font-extrabold tabular-nums text-ink-foreground shadow backdrop-blur-sm">
+                            #{index + 1}
+                          </span>
+                          <span
+                            style={
+                              g.visible
+                                ? {
+                                    backgroundColor: "#dcfce7",
+                                    borderColor: "#16a34a",
+                                    color: "#14532d",
+                                  }
+                                : {
+                                    backgroundColor: "#e5e7eb",
+                                    borderColor: "#9ca3af",
+                                    color: "#374151",
+                                  }
+                            }
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold shadow"
+                          >
+                            {g.visible ? (
+                              <Eye aria-hidden size={13} />
+                            ) : (
+                              <EyeOff aria-hidden size={13} />
+                            )}
+                            {g.visible ? t("admin.visible") : dc("hideItem")}
+                          </span>
+                        </div>
+                        <div className="absolute inset-x-0 bottom-0 p-4 pt-10 text-ink-foreground">
+                          {g.isPlaceholder && (
+                            <span
+                              style={{
+                                backgroundColor: "#fef3c7",
+                                borderColor: "#f59e0b",
+                                color: "#92400e",
+                              }}
+                              className="mb-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                            >
+                              {t("common.placeholderPhoto")}
+                            </span>
+                          )}
+                          <p
+                            id={`gallery-item-${g.id}-caption`}
+                            className="line-clamp-2 text-base font-extrabold leading-snug drop-shadow"
+                          >
+                            {importedText(g.caption, lang) || "—"}
+                          </p>
+                          <p className="mt-1 text-xs font-bold tabular-nums text-ink-foreground/85">
+                            {categoryOf(g)
+                              ? categoryName(categoryOf(g)!)
+                              : dc("galleryUncategorized")}{" "}
+                            · #{index + 1}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-3 bg-card p-3.5 transition group-hover:bg-secondary/50 group-focus-within:bg-secondary/50 motion-reduce:transition-none">
+                        <label className="block text-xs font-bold text-muted-foreground">
+                          {dc("galleryCategoryAssign")}
+                          <select
+                            className={inputCls + " mt-1.5 min-h-11"}
+                            disabled={busy}
+                            value={categoryOf(g)?.id ?? ""}
+                            aria-label={`${dc("galleryCategoryAssign")}: ${importedText(g.caption, lang) || g.id}`}
+                            onChange={(e) =>
+                              void guarded(
+                                () =>
+                                  update((d) => ({
+                                    ...d,
+                                    gallery: d.gallery.map((x) =>
+                                      x.id === g.id ? assignItem(x, e.target.value || null) : x,
+                                    ),
+                                  })),
+                                undefined,
+                                "gallery-assign-category",
+                              )
+                            }
+                          >
+                            {categoryOptions(categoryOf(g)?.id ?? null)}
+                          </select>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
+                          <Button
+                            variant="ghost"
+                            className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
+                            disabled={busy || index === 0}
+                            onClick={() => moveItem(group.items, g.id, -1)}
+                            aria-label={`${ui("Move up")}: ${importedText(g.caption, lang) || g.id}`}
+                          >
+                            <ArrowUp aria-hidden size={16} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
+                            disabled={busy || index === group.items.length - 1}
+                            onClick={() => moveItem(group.items, g.id, 1)}
+                            aria-label={`${ui("Move down")}: ${importedText(g.caption, lang) || g.id}`}
+                          >
+                            <ArrowDown aria-hidden size={16} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
+                            disabled={busy}
+                            aria-pressed={g.visible}
+                            aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
+                            title={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
+                            onClick={() =>
+                              void guarded(
+                                () =>
+                                  update((d) => ({
+                                    ...d,
+                                    gallery: d.gallery.map((x) =>
+                                      x.id === g.id ? { ...x, visible: !x.visible } : x,
+                                    ),
+                                  })),
+                                undefined,
+                                "gallery-visibility",
+                              )
+                            }
+                          >
+                            {g.visible ? (
+                              <Eye aria-hidden size={16} />
+                            ) : (
+                              <EyeOff aria-hidden size={16} />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                            aria-label={`${t("common.edit")}: ${importedText(g.caption, lang) || g.id}`}
+                            onClick={() => openEditItem(g)}
+                          >
+                            {t("common.edit")}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className={`${btnDanger} min-h-11 rounded-full px-3.5 font-bold`}
+                            aria-label={`${t("common.delete")}: ${importedText(g.caption, lang) || g.id}`}
+                            onClick={() => setToDelete(g)}
+                          >
+                            {t("common.delete")}
+                          </Button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               )}
             </div>
-            {group.category && pick(group.category.description, lang) && (
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                {pick(group.category.description, lang)}
-              </p>
-            )}
-            {group.items.length === 0 ? (
-              <div className="mt-4 rounded-[1.5rem] border border-dashed border-border bg-secondary/30 p-7 text-center">
-                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-copper shadow">
-                  <Images size={22} aria-hidden />
-                </span>
-                <p className="mt-3 text-sm font-medium text-muted-foreground">
-                  {itemCountLabel(0)}
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
-                {group.items.map((g, index) => (
-                  <article
-                    key={g.id}
-                    aria-labelledby={`gallery-item-${g.id}-caption`}
-                    className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[1.5rem] border border-border/80 bg-card shadow-[0_18px_45px_-30px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 hover:border-copper/50 hover:shadow-[0_26px_55px_-30px_rgba(0,0,0,0.7)] focus-within:border-copper/60 focus-within:ring-4 focus-within:ring-copper/15 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-                  >
-                    <div
-                      className={`relative overflow-hidden bg-secondary/50 ${
-                        g.type === "video"
-                          ? "aspect-video"
-                          : index % 4 === 0
-                            ? "aspect-[4/5]"
-                            : index % 4 === 1
-                              ? "aspect-[4/3]"
-                              : index % 4 === 2
-                                ? "aspect-[3/4]"
-                                : "aspect-[16/11]"
-                      }`}
-                    >
-                      {g.url && !g.isPlaceholder ? (
-                        <GalleryMediaPreview
-                          url={g.url}
-                          type={g.type}
-                          alt={importedText(g.caption, lang)}
-                          placeholderLabel={pick(g.caption, lang)}
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                          placeholderClassName="h-full w-full"
-                        />
-                      ) : (
-                        <PlaceholderImage className="h-full w-full" label={pick(g.caption, lang)} />
-                      )}
-                      <div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent"
-                      />
-                      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-                        <span className="inline-flex min-h-8 items-center rounded-full bg-ink/75 px-2.5 py-1 text-xs font-extrabold tabular-nums text-ink-foreground shadow backdrop-blur-sm">
-                          #{index + 1}
-                        </span>
-                        <span
-                          style={
-                            g.visible
-                              ? {
-                                  backgroundColor: "#dcfce7",
-                                  borderColor: "#16a34a",
-                                  color: "#14532d",
-                                }
-                              : {
-                                  backgroundColor: "#e5e7eb",
-                                  borderColor: "#9ca3af",
-                                  color: "#374151",
-                                }
-                          }
-                          className="inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold shadow"
-                        >
-                          {g.visible ? (
-                            <Eye aria-hidden size={13} />
-                          ) : (
-                            <EyeOff aria-hidden size={13} />
-                          )}
-                          {g.visible ? t("admin.visible") : dc("hideItem")}
-                        </span>
-                      </div>
-                      <div className="absolute inset-x-0 bottom-0 p-4 pt-10 text-ink-foreground">
-                        {g.isPlaceholder && (
-                          <span
-                            style={{
-                              backgroundColor: "#fef3c7",
-                              borderColor: "#f59e0b",
-                              color: "#92400e",
-                            }}
-                            className="mb-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold"
-                          >
-                            {t("common.placeholderPhoto")}
-                          </span>
-                        )}
-                        <p
-                          id={`gallery-item-${g.id}-caption`}
-                          className="line-clamp-2 text-base font-extrabold leading-snug drop-shadow"
-                        >
-                          {importedText(g.caption, lang) || "—"}
-                        </p>
-                        <p className="mt-1 text-xs font-bold tabular-nums text-ink-foreground/85">
-                          {group.category
-                            ? categoryName(group.category)
-                            : dc("galleryUncategorized")}{" "}
-                          · #{index + 1}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 bg-card p-3.5 transition group-hover:bg-secondary/50 group-focus-within:bg-secondary/50 motion-reduce:transition-none">
-                      <label className="block text-xs font-bold text-muted-foreground">
-                        {dc("galleryCategoryAssign")}
-                        <select
-                          className={inputCls + " mt-1.5 min-h-11"}
-                          disabled={busy}
-                          value={categoryOf(g)?.id ?? ""}
-                          aria-label={`${dc("galleryCategoryAssign")}: ${importedText(g.caption, lang) || g.id}`}
-                          onChange={(e) =>
-                            void guarded(
-                              () =>
-                                update((d) => ({
-                                  ...d,
-                                  gallery: d.gallery.map((x) =>
-                                    x.id === g.id ? assignItem(x, e.target.value || null) : x,
-                                  ),
-                                })),
-                              undefined,
-                              "gallery-assign-category",
-                            )
-                          }
-                        >
-                          {categoryOptions(categoryOf(g)?.id ?? null)}
-                        </select>
-                      </label>
-                      <div className="flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
-                        <Button
-                          variant="ghost"
-                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
-                          disabled={busy || index === 0}
-                          onClick={() => moveItem(group.items, g.id, -1)}
-                          aria-label={`${ui("Move up")}: ${importedText(g.caption, lang) || g.id}`}
-                        >
-                          <ArrowUp aria-hidden size={16} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
-                          disabled={busy || index === group.items.length - 1}
-                          onClick={() => moveItem(group.items, g.id, 1)}
-                          aria-label={`${ui("Move down")}: ${importedText(g.caption, lang) || g.id}`}
-                        >
-                          <ArrowDown aria-hidden size={16} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className={`${btnOutline} min-h-11 min-w-11 rounded-full px-3 font-bold`}
-                          disabled={busy}
-                          aria-pressed={g.visible}
-                          aria-label={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
-                          title={`${dc(g.visible ? "hideItem" : "showItem")}: ${importedText(g.caption, lang) || g.id}`}
-                          onClick={() =>
-                            void guarded(
-                              () =>
-                                update((d) => ({
-                                  ...d,
-                                  gallery: d.gallery.map((x) =>
-                                    x.id === g.id ? { ...x, visible: !x.visible } : x,
-                                  ),
-                                })),
-                              undefined,
-                              "gallery-visibility",
-                            )
-                          }
-                        >
-                          {g.visible ? (
-                            <Eye aria-hidden size={16} />
-                          ) : (
-                            <EyeOff aria-hidden size={16} />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
-                          aria-label={`${t("common.edit")}: ${importedText(g.caption, lang) || g.id}`}
-                          onClick={() => openEditItem(g)}
-                        >
-                          {t("common.edit")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className={`${btnDanger} min-h-11 rounded-full px-3.5 font-bold`}
-                          aria-label={`${t("common.delete")}: ${importedText(g.caption, lang) || g.id}`}
-                          onClick={() => setToDelete(g)}
-                        >
-                          {t("common.delete")}
-                        </Button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        {items.length === 0 && categories.length > 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">{itemCountLabel(0)}</p>
-        )}
-      </section>
+          ))}
+          {items.length === 0 && categories.length > 0 && (
+            <p className="mt-4 text-sm text-muted-foreground">{itemCountLabel(0)}</p>
+          )}
+        </section>
+      )}
 
       {editingCategory && (
         <Modal
@@ -932,10 +966,26 @@ function AdminGallery() {
                 {dc("galleryCategoryActive")}
               </label>
             </div>
-            <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              {!categoryIsNew && (
+                <Button
+                  variant="ghost"
+                  className={`${btnDanger} me-auto min-h-11 rounded-full px-3.5 font-bold`}
+                  aria-label={`${t("common.delete")}: ${categoryName(editingCategory)}`}
+                  onClick={() => {
+                    // Confirm against the stored category, not unsaved edits.
+                    setCategoryToDelete(
+                      categories.find((c) => c.id === editingCategory.id) ?? editingCategory,
+                    );
+                    setEditingCategory(null);
+                  }}
+                >
+                  {t("common.delete")}
+                </Button>
+              )}
               <Button
                 variant="ghost"
-                className={`${btnOutline} min-h-11 rounded-full px-3.5 font-bold`}
+                className={`${btnOutline} ms-auto min-h-11 rounded-full px-3.5 font-bold`}
                 onClick={() => setEditingCategory(null)}
               >
                 {t("common.cancel")}

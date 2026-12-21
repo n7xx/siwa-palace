@@ -1328,6 +1328,8 @@ export const dashboardData = {
   galleryNoCategories:
     "Noch keine Galeriekategorien. Erstellen Sie die erste Kategorie und ordnen Sie ihr Fotos zu.",
   galleryItems: "Galerieelemente",
+  galleryFeaturedHidden: "Hervorgehoben & versteckt",
+  galleryHidden: "Versteckt",
   addGalleryItem: "Element hinzufügen",
   galleryCategoryAssign: "Kategorie zuordnen",
   saveFieldSlug: "Kategorie-Slug",

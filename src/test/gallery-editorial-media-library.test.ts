@@ -27,7 +27,10 @@ describe("gallery editorial media library", () => {
     expect(categoryList).toContain("aria-pressed={category.active}");
     expect(categoryList).toContain('"gallery-category-active"');
     expect(categoryList).toContain("setEditingCategory(structuredClone(category))");
-    expect(categoryList).toContain("setCategoryToDelete(category)");
+    // Category deletion lives inside the edit modal, not on the card.
+    expect(categoryList).not.toContain("setCategoryToDelete");
+    expect(gallery).toContain("setCategoryToDelete(");
+    expect(gallery).toContain("categories.find((c) => c.id === editingCategory.id)");
     expect(categoryList).toContain('title={`${dc("galleryCategorySlug")}: ${category.slug}`}');
     expect(categoryList).not.toContain('className="font-mono"');
     expect(gallery).toContain("onClick={openNewCategory}");
@@ -63,6 +66,18 @@ describe("gallery editorial media library", () => {
     expect(gallery).toContain("onClick={() => setToDelete(g)}");
     expect(gallery).toContain('"gallery-delete"');
     expect(gallery.match(/min-h-11/g)?.length ?? 0).toBeGreaterThan(10);
+  });
+
+  it("splits categories, photos and featured & hidden into sub-tabs", () => {
+    expect(gallery).toContain('import { SubTabs, useSubTab } from "@/components/admin/SubTabs"');
+    expect(gallery).toContain('useSubTab<"categories" | "photos" | "visibility">("photos")');
+    expect(gallery).toContain('{ id: "categories", label: dc("galleryCategories")');
+    expect(gallery).toContain('{ id: "photos", label: dc("galleryItems")');
+    expect(gallery).toContain('{ id: "visibility", label: dc("galleryFeaturedHidden") }');
+    expect(gallery).toContain('{tab === "categories" && (');
+    expect(gallery).toContain('{tab !== "categories" && (');
+    expect(gallery).toContain("items.filter((item) => item.visible)");
+    expect(gallery).toContain("items.filter((item) => !item.visible)");
   });
 
   it("stays responsive, theme-aware and RTL-safe", () => {

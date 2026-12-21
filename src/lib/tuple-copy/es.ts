@@ -1316,6 +1316,8 @@ export const dashboardData = {
   galleryCategorySlugDuplicate: "Otra categoría ya usa este slug. Elige uno distinto.",
   galleryNoCategories: "Aún no hay categorías de galería. Crea la primera y asigna fotos a ella.",
   galleryItems: "Elementos de la galería",
+  galleryFeaturedHidden: "Destacados y ocultos",
+  galleryHidden: "Ocultos",
   addGalleryItem: "Añadir elemento",
   galleryCategoryAssign: "Asignar categoría",
   saveFieldSlug: "Slug de la categoría",

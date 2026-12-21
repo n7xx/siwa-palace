@@ -866,6 +866,8 @@ export const dashboardData = {
   galleryNoCategories:
     "No gallery categories yet. Create the first category, then assign photographs to it.",
   galleryItems: "Gallery items",
+  galleryFeaturedHidden: "Featured & hidden",
+  galleryHidden: "Hidden",
   addGalleryItem: "Add item",
   galleryCategoryAssign: "Assign category",
   saveFieldSlug: "Slug",

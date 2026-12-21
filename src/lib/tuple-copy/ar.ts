@@ -1244,12 +1244,13 @@ export const dashboardData = {
   galleryCategorySlugDuplicate: "في تصنيف تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
   galleryNoCategories: "لسه مفيش تصنيفات للمعرض. اعمل أول تصنيف وبعدين اربط الصور بيه.",
   galleryItems: "عناصر المعرض",
+  galleryFeaturedHidden: "المميزة والمخفية",
+  galleryHidden: "المخفية",
   addGalleryItem: "إضافة عنصر",
   galleryCategoryAssign: "تعيين التصنيف",
   saveFieldSlug: "المعرّف الثابت",
   saveErrorGalleryCategoryNotFound: "التصنيف المختار مبقاش موجود. حدّث الصفحة واختار تصنيف تاني.",
-  saveErrorGalleryCategorySlugDuplicate:
-    "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
+  saveErrorGalleryCategorySlugDuplicate: "في تصنيف معرض تاني بيستخدم المعرّف ده. اختار معرّف مختلف.",
   saveErrorGalleryCategoryNameDuplicate: "في تصنيف معرض تاني بيستخدم الاسم ده. اختار اسم مختلف.",
   saveErrorGalleryCategorySlugImmutable:
     "معرّف تصنيف المعرض مش بيتغير بعد الإنشاء. اعمل تصنيف جديد بدل كده.",
