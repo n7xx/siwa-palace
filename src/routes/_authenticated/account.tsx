@@ -138,7 +138,7 @@ function AccountPage() {
     <PageShell footerBookingCta={false}>
       <section className="relative isolate overflow-hidden bg-ink text-ink-foreground">
         <GuestPropertyBackdrop />
-        <div className="relative mx-auto max-w-6xl px-5 py-10 lg:px-8 lg:py-14">
+        <div className="relative mx-auto max-w-6xl px-5 py-5 lg:px-8 lg:py-6">
           <p className="mb-5 text-xs leading-relaxed text-sand">{c("hero.eyebrow")}</p>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-5">
             <div className="flex min-w-0 items-center gap-4">
