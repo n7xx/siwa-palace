@@ -2384,12 +2384,19 @@ async function guestView(
        FROM payments WHERE reservation_id = $1 ORDER BY created_at, id`,
     [reservation.id],
   );
+  const tabLink = await db.query<{ url: string }>(
+    `SELECT url FROM reservation_payment_links WHERE reservation_id = $1`,
+    [reservation.id],
+  );
   const category = await db.query<{ id: string; name: unknown; photos: string[] }>(
     `SELECT id, name, photos FROM room_categories WHERE id = $1`,
     [reservation.category_id],
   );
   return {
-    reservation: presentGuestRow(reservation, proof),
+    reservation: {
+      ...presentGuestRow(reservation, proof),
+      tab_payment_link_url: tabLink.rows[0]?.url ?? null,
+    },
     payments: payments.rows as Record<string, unknown>[],
     category: category.rows[0] ?? null,
     // Phone last-4 is view-only: change requests still need the email

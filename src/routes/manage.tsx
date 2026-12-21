@@ -550,6 +550,22 @@ function ManagePage() {
                 </div>
               </dl>
 
+              {res.tabPaymentLinkUrl && (
+                <div
+                  role="alert"
+                  className="mt-6 rounded-lg border-2 border-primary/50 bg-primary/5 p-4"
+                >
+                  <p className="font-semibold">🔔 Your Tab payment link is ready</p>
+                  <a
+                    href={res.tabPaymentLinkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 font-bold text-primary-foreground"
+                  >
+                    Complete payment on Tab ↗
+                  </a>
+                </div>
+              )}
               <h3 className="mt-6 text-xs font-medium text-muted-foreground">
                 {bc("bk.manage.payments")}
               </h3>
