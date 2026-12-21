@@ -305,7 +305,7 @@ export function ReservationCalendarGrid({
                                 res ? onOpenReservation(res.id) : clickCell(room.id, d)
                               }
                               className={
-                                "h-11 w-full min-w-11 sm:h-9 rounded-md text-[10px] font-extrabold transition " +
+                                "flex h-11 w-full min-w-11 items-center justify-center rounded-lg text-sm font-extrabold tabular-nums transition sm:h-10 " +
                                 (res
                                   ? "text-white shadow-sm hover:brightness-110"
                                   : blocked
@@ -320,7 +320,11 @@ export function ReservationCalendarGrid({
                                   : undefined
                               }
                             >
-                              {res ? res.guest.name.split(" ")[0] : blocked ? "✕" : ""}
+                              {res
+                                ? res.guest.name.split(" ")[0]
+                                : blocked
+                                  ? "✕"
+                                  : Number(d.slice(8))}
                             </button>
                           </td>
                         );
