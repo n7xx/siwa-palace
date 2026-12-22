@@ -32,6 +32,7 @@ import { useTheme } from "@/lib/theme";
 import { useListingCopy } from "@/lib/booking-listing-copy";
 import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 import { AccountControl } from "@/components/AccountControl";
+import { GuestNotificationBell } from "@/components/GuestNotificationBell";
 import { BookingJourney } from "@/components/booking/BookingJourney";
 
 const selectCls =
@@ -216,6 +217,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
             <span className="truncate">{c("hero.eyebrow")}</span>
           </span>
           <div className="flex shrink-0 items-center gap-1">
+            <GuestNotificationBell />
             <AccountControl />
             <Button
               asChild
@@ -284,6 +286,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          <GuestNotificationBell />
           <AccountControl compact />
           <ThemeToggle />
           <Button

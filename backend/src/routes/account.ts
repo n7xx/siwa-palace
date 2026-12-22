@@ -215,6 +215,7 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: RouteContext): 
                    THEN link.url ELSE NULL END AS payment_link_url,
               link.attached_at AS payment_link_issued_at,
               link.last_sent_at AS payment_link_sent_at,
+              link.account_seen_at AS payment_link_seen_at,
               jsonb_build_object(
                 'collectedMinor', pay.collected,
                 'refundedMinor', pay.refunded,
