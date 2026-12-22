@@ -413,7 +413,7 @@ export const siteData = {
     "Choisissez les dates et voyageurs, une chambre et un tarif disponibles, puis envoyez vos coordonnées. Le système enregistre la réservation et affiche une référence et un statut. En attente ou En attente de paiement ne vaut pas confirmation ; Confirmée signifie que le séjour est confirmé.",
   "faq.q2": "Comment payer ?",
   "faq.a2":
-    "Vous ne saisissez aucune carte sur ce site. Le tarif choisi indique paiement sur place, acompte ou prépaiement total. Si un paiement anticipé est requis, l’hôtel envoie un lien de paiement Tab Advance Booking pour votre réservation ; payez sur Tab avant l’échéance affichée, utilisez seulement un lien reçu de l’hôtel et gardez votre référence et votre reçu. La réservation n’est confirmée qu’après vérification du paiement dans Tab par l’hôtel. Tous les prix et paiements sont uniquement en USD.",
+    "Vous ne saisissez pas de coordonnées de carte sur ce site. Le tarif choisi indique paiement sur place, acompte ou prépaiement intégral. Si un paiement anticipé est requis, l’hôtel envoie un lien Tab Advance Booking ; payez le montant dû maintenant avant l’échéance, utilisez uniquement un lien reçu de l’hôtel et conservez la référence et le reçu. La réservation est confirmée après vérification du montant dû maintenant dans Tab ; tout solde restant est dû sur place. Tous les prix et paiements uniquement en USD.",
   "faq.q3": "Comment voir ou annuler ma réservation ?",
   "faq.a3":
     "Ouvrez Gérer votre réservation et saisissez la référence et l’e-mail utilisés. Vous y verrez le statut et les détails. L’annulation n’est possible que si cette page la propose pour votre réservation, selon les conditions affichées.",
@@ -1006,7 +1006,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "le total de la réservation est invalide ou nul. Corrigez le tarif et le prix avant d’enregistrer le paiement.",
   saveErrorPaymentRequired:
-    "Le solde complet doit être réglé avant de confirmer cette réservation. Enregistrez et vérifiez le paiement jusqu’à ce que le solde soit nul.",
+    "Le montant dû maintenant doit être réglé avant de confirmer cette réservation. Enregistrez et vérifiez l’acompte requis ou le paiement intégral.",
   saveErrorRefundLedger:
     "un remboursement terminé doit être enregistré avant d’utiliser ce statut. Enregistrez d’abord le remboursement.",
   saveErrorStorageObject:
@@ -1481,13 +1481,12 @@ export const opsData = {
   payUnpaid: "Rien pour le moment",
   payDeposit: "Acompte payé",
   payFull: "Payé en totalité",
-  confirmBlockedBalance:
-    "Cette politique de paiement exige un solde nul avant confirmation. Reste dû : {amount}.",
+  confirmBlockedBalance: "Reste dû avant confirmation : {amount}.",
   confirmedBalanceWarning:
     "Réservation confirmée existante avec un solde dû : {amount}. Elle n’a pas été modifiée automatiquement ; encaissez le solde ou vérifiez-la.",
   confirmedBalanceReview: "Confirmée avec solde",
   confirmPayAtPropertyBalance:
-    "Paiement sur place : cette réservation hors ligne peut être confirmée avec {amount} encore dû sur place.",
+    "Cette réservation peut être confirmée avec {amount} encore dû sur place.",
   offlineHoldHint:
     "Les réservations hors ligne en attente bloquent la chambre {hours} heures. Sans confirmation, elles sont annulées automatiquement et la chambre est libérée.",
   offlineHoldUntil:
@@ -1659,7 +1658,7 @@ export const opsData = {
   tabAmount: "Montant Tab",
   tabCurrency: "Devise (USD uniquement)",
   tabEgpEquivalent: "Montant USD",
-  tabVerify: "Vérifier le paiement Tab ; confirmer seulement avec un solde nul",
+  tabVerify: "Vérifier le paiement Tab",
   tabStaffNote:
     "Le personnel peut préparer et envoyer le lien Tab. Un administrateur enregistre le paiement vérifié.",
   tabIncomplete: "Complétez la référence Tab, les montants et chaque vérification.",
@@ -1694,7 +1693,7 @@ export const opsData = {
     "Copiez la référence et le montant débité exactement comme Tab les affiche. Un administrateur enregistre ensuite le paiement dans Siwa Palace.",
   tabWhatHappensTitle: "Ce qui se passe après l’envoi",
   tabWhatHappensBody:
-    "Siwa Palace enregistre le paiement et l’historique d’audit, met l’e-mail de paiement en file et confirme seulement lorsque le total complet est réglé et le solde est nul. Un acompte ou un paiement partiel reste en Paiement en attente. La même référence Tab ne peut pas être enregistrée deux fois.",
+    "Siwa Palace enregistre le paiement et l’historique d’audit, met l’e-mail de paiement en file et confirme dès que le montant dû maintenant est réglé. Pour une réservation avec acompte, le reste est dû sur place. La même référence Tab ne peut pas être enregistrée deux fois.",
   tabVerifyReady: "Tout est complet. Vous pouvez enregistrer le paiement vérifié.",
   tabVerifyBlockedTitle: "Avant d’activer le bouton, complétez :",
   tabNeedDeadline: "passer la réservation en attente de paiement pour fixer le délai",

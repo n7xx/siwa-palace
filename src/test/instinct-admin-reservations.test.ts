@@ -101,7 +101,7 @@ describe("Instinct admin reservations batch", () => {
     expect(modal).toContain("onCreated(created.id)");
     // A second booking must not replay the first idempotency key.
     expect(modal).toContain("setRequestId(crypto.randomUUID())");
-    // Confirming still requires a zero balance in the offline form.
+    // Confirming still requires the policy target in the offline form.
     expect(modal).toContain("disabled={confirmUnavailable}");
   });
 

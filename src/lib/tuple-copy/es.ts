@@ -412,7 +412,7 @@ export const siteData = {
     "Elige fechas y huéspedes, una habitación y tarifa disponibles, y envía tus datos. El sistema guarda la reserva y muestra referencia y estado. Pendiente o Esperando pago no es confirmación; Confirmada significa estancia confirmada.",
   "faq.q2": "¿Cómo pago?",
   "faq.a2":
-    "No introduces datos de tarjeta en esta web. La tarifa elegida indica pago en el alojamiento, depósito o pago anticipado total. Si se requiere pago anticipado, el hotel envía un enlace de pago Tab Advance Booking para tu reserva; paga en Tab antes del plazo mostrado, usa solo un enlace recibido del hotel y guarda tu referencia y recibo. La reserva se confirma solo después de que el hotel verifique el pago en Tab. Todos los precios y pagos son solo en USD.",
+    "No introduces datos de tarjeta en este sitio. La tarifa elegida indica pago en el alojamiento, depósito o pago completo por adelantado. Si se requiere pago anticipado, el hotel envía un enlace Tab Advance Booking; paga el importe debido ahora antes del plazo, usa solo un enlace recibido del hotel y guarda la referencia y el recibo. La reserva se confirma tras verificar el importe debido ahora en Tab; cualquier saldo restante se paga en el alojamiento. Todos los precios y pagos solo en USD.",
   "faq.q3": "¿Cómo veo o cancelo mi reserva?",
   "faq.a3":
     "Abre Gestionar tu reserva e introduce la referencia y el correo usados. Allí verás estado y detalles. La cancelación solo está disponible si esa página la ofrece para tu reserva y según las condiciones mostradas.",
@@ -997,7 +997,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "el total de la reserva no es válido o es cero. Corrige la tarifa y el precio antes de registrar el pago.",
   saveErrorPaymentRequired:
-    "El saldo completo debe saldarse antes de confirmar esta reserva. Registra y verifica el pago hasta que el saldo sea cero.",
+    "El importe debido ahora debe pagarse antes de confirmar esta reserva. Registra y verifica el depósito requerido o el pago completo.",
   saveErrorRefundLedger:
     "se requiere un reembolso completado registrado antes de usar este estado. Registra primero el reembolso.",
   saveErrorStorageObject:
@@ -1468,13 +1468,12 @@ export const opsData = {
   payUnpaid: "Nada todavía",
   payDeposit: "Depósito pagado",
   payFull: "Pagado por completo",
-  confirmBlockedBalance:
-    "Esta política de pago exige saldo cero antes de confirmar. Pendiente: {amount}.",
+  confirmBlockedBalance: "Pendiente antes de confirmar: {amount}.",
   confirmedBalanceWarning:
     "Reserva confirmada existente con saldo pendiente: {amount}. No se cambió automáticamente; cobra el saldo o revísala.",
   confirmedBalanceReview: "Confirmada con saldo",
   confirmPayAtPropertyBalance:
-    "Pago en el alojamiento: esta reserva offline puede confirmarse con {amount} pendiente de pago al llegar.",
+    "Esta reserva puede confirmarse con {amount} pendiente de pago en el alojamiento.",
   offlineHoldHint:
     "Las reservas offline pendientes retienen la habitación {hours} horas. Si no se confirman, se cancelan automáticamente y la habitación queda libre.",
   offlineHoldUntil:
@@ -1643,7 +1642,7 @@ export const opsData = {
   tabAmount: "Importe Tab",
   tabCurrency: "Moneda (solo USD)",
   tabEgpEquivalent: "Importe en USD",
-  tabVerify: "Verificar el pago Tab; confirmar solo con saldo cero",
+  tabVerify: "Verificar el pago Tab",
   tabStaffNote:
     "El personal puede preparar y enviar el enlace Tab. Un administrador registra el pago verificado.",
   tabIncomplete: "Completa la referencia Tab, los importes y cada verificación.",
@@ -1677,7 +1676,7 @@ export const opsData = {
     "Copia la referencia y el importe cobrado exactamente como los muestra Tab. Un administrador registra luego el pago en Siwa Palace.",
   tabWhatHappensTitle: "Qué pasa después de enviar",
   tabWhatHappensBody:
-    "Siwa Palace registra el pago y el historial de auditoría, pone en cola el correo de pago y confirma solo cuando el total completo está saldado y el saldo es cero. Un depósito o pago parcial permanece en Pago pendiente. La misma referencia Tab no puede registrarse dos veces.",
+    "Siwa Palace registra el pago y el historial de auditoría, pone en cola el correo de pago y confirma cuando se paga el importe debido ahora. En una reserva con depósito, el resto se paga en el alojamiento. La misma referencia Tab no puede registrarse dos veces.",
   tabVerifyReady: "Todo está completo. Ya puedes registrar el pago verificado.",
   tabVerifyBlockedTitle: "Antes de activar el botón, completa:",
   tabNeedDeadline: "pasar la reserva a esperando pago para fijar el plazo",

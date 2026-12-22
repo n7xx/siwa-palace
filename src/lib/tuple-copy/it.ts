@@ -411,7 +411,7 @@ export const siteData = {
     "Scegli date e ospiti, una camera e tariffa disponibili, poi invia i dati. Il sistema salva la prenotazione e mostra riferimento e stato. In attesa o In attesa di pagamento non è una conferma; Confermata significa soggiorno confermato.",
   "faq.q2": "Come pago?",
   "faq.a2":
-    "Non inserisci dati carta su questo sito. La tariffa scelta indica pagamento in struttura, acconto o pagamento anticipato totale. Se serve pagamento anticipato, l’hotel invia un link di pagamento Tab Advance Booking per la tua prenotazione; paga su Tab entro la scadenza mostrata, usa solo un link ricevuto dall’hotel e conserva riferimento e ricevuta. La prenotazione è confermata solo dopo la verifica del pagamento in Tab da parte dell’hotel. Tutti i prezzi e pagamenti sono solo in USD.",
+    "Non inserisci dati della carta su questo sito. La tariffa scelta indica pagamento in struttura, deposito o pagamento completo anticipato. Se è richiesto un pagamento anticipato, l’hotel invia un link Tab Advance Booking; paga l’importo dovuto ora entro la scadenza, usa solo un link ricevuto dall’hotel e conserva riferimento e ricevuta. La prenotazione è confermata dopo la verifica dell’importo dovuto ora in Tab; l’eventuale saldo restante è dovuto in struttura. Tutti i prezzi e pagamenti solo in USD.",
   "faq.q3": "Come vedo o cancello la prenotazione?",
   "faq.a3":
     "Apri Gestisci la prenotazione e inserisci riferimento ed email usati. Lì vedi stato e dettagli. La cancellazione è disponibile solo se quella pagina la offre per la tua prenotazione e alle condizioni mostrate.",
@@ -999,7 +999,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "il totale della prenotazione non è valido o è zero. Correggi tariffa e prezzo prima di registrare il pagamento.",
   saveErrorPaymentRequired:
-    "Il saldo completo deve essere saldato prima di confermare questa prenotazione. Registra e verifica il pagamento finché il saldo è zero.",
+    "L’importo dovuto ora deve essere pagato prima di confermare questa prenotazione. Registra e verifica il deposito richiesto o il pagamento completo.",
   saveErrorRefundLedger:
     "è richiesto un rimborso completato registrato prima di usare questo stato. Registra prima il rimborso.",
   saveErrorStorageObject:
@@ -1470,13 +1470,12 @@ export const opsData = {
   payUnpaid: "Ancora nulla",
   payDeposit: "Caparra pagata",
   payFull: "Pagato per intero",
-  confirmBlockedBalance:
-    "Questa politica di pagamento richiede saldo zero prima della conferma. Ancora dovuto: {amount}.",
+  confirmBlockedBalance: "Ancora dovuto prima della conferma: {amount}.",
   confirmedBalanceWarning:
     "Prenotazione confermata esistente con saldo dovuto: {amount}. Non è stata modificata automaticamente; incassa il saldo o controllala.",
   confirmedBalanceReview: "Confermata con saldo",
   confirmPayAtPropertyBalance:
-    "Pagamento in struttura: questa prenotazione offline può essere confermata con {amount} ancora dovuto in struttura.",
+    "Questa prenotazione può essere confermata con {amount} ancora dovuto in struttura.",
   offlineHoldHint:
     "Le prenotazioni offline in attesa tengono la camera per {hours} ore. Se non confermate, vengono annullate automaticamente e la camera si libera.",
   offlineHoldUntil:
@@ -1648,7 +1647,7 @@ export const opsData = {
   tabAmount: "Importo Tab",
   tabCurrency: "Valuta (solo USD)",
   tabEgpEquivalent: "Importo USD",
-  tabVerify: "Verifica il pagamento Tab; conferma solo con saldo zero",
+  tabVerify: "Verifica il pagamento Tab",
   tabStaffNote:
     "Lo staff può preparare e inviare il link Tab. Un amministratore registra il pagamento verificato.",
   tabIncomplete: "Completa riferimento Tab, importi e ogni verifica.",
@@ -1682,7 +1681,7 @@ export const opsData = {
     "Copia riferimento e importo addebitato esattamente come li mostra Tab. Un amministratore registra poi il pagamento in Siwa Palace.",
   tabWhatHappensTitle: "Cosa succede dopo l’invio",
   tabWhatHappensBody:
-    "Siwa Palace registra il pagamento e la cronologia di audit, accoda l’e-mail di pagamento e conferma solo quando il totale completo è saldato e il saldo è zero. Una caparra o un pagamento parziale resta in Pagamento in attesa. Lo stesso riferimento Tab non può essere registrato due volte.",
+    "Siwa Palace registra il pagamento e la cronologia di audit, accoda l’e-mail di pagamento e conferma appena l’importo dovuto ora è pagato. Per una prenotazione con deposito, il resto è dovuto in struttura. Lo stesso riferimento Tab non può essere registrato due volte.",
   tabVerifyReady: "Tutto è completo. Puoi registrare il pagamento verificato.",
   tabVerifyBlockedTitle: "Prima che il pulsante funzioni, completa:",
   tabNeedDeadline: "passa la prenotazione ad attesa di pagamento per fissare la scadenza",

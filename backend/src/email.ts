@@ -326,15 +326,15 @@ const GUEST_COPY: Record<
     eyebrow: "Payment requested",
     title: "Complete your reservation payment",
     intro:
-      "Your Tab payment link is ready and also appears in your Siwa Palace account. Payment is completed securely on Tab. Your reservation is not confirmed until Siwa Palace verifies the full total inside Tab and the balance is zero.",
+      "Your Tab payment link is ready and also appears in your Siwa Palace account. Payment is completed securely on Tab. Your reservation is not confirmed until Siwa Palace verifies the amount due now inside Tab. Any remaining balance is due at the property.",
     arabic:
-      "رابط دفع Tab جاهز وظهر أيضا في حسابك على Siwa Palace. الدفع يتم بأمان داخل Tab، ولن يتأكد الحجز إلا بعد تحقق Siwa Palace من سداد الإجمالي كله داخل Tab وأن الباقي أصبح صفرا.",
+      "رابط دفع Tab جاهز وظهر أيضا في حسابك على Siwa Palace. الدفع يتم بأمان داخل Tab، ولن يتأكد الحجز إلا بعد تحقق Siwa Palace من سداد المبلغ المستحق الآن داخل Tab. أي باقي يتدفع في الفندق.",
     arabicTitle: "أكمل دفع الحجز",
     status: "Awaiting payment · not confirmed yet",
     next: [
       "Open the secure Tab payment link before the deadline.",
       "Keep the Tab receipt after paying.",
-      "Siwa Palace confirms only after the full total is verified inside Tab and the balance is zero.",
+      "Siwa Palace confirms after the amount due now is verified inside Tab; any remaining balance is due at the property.",
     ],
   },
   payment_received: {

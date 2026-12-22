@@ -117,7 +117,7 @@ export const dict: Record<string, string> = {
   "bk.conf.reference": "Buchungsreferenz",
   "bk.conf.status": "Status",
   "bk.conf.devNote":
-    "Ihre Reservierung wartet auf die Zahlung und ist noch nicht bestätigt. Unser Team sendet einen sicheren Tab-Zahlungslink an Ihre registrierte E-Mail-Adresse und fügt ihn unter Meine Reservierungen hinzu. Bitte zahlen Sie vor der angegebenen Frist. Wir bestätigen Ihre Reservierung erst, wenn der Gesamtbetrag in Tab geprüft ist und der Restbetrag null ist. Falls der Link nicht ankommt, kontaktieren Sie das Hotel. Wir antworten Ihnen in weniger als 30 Minuten.",
+    "Ihre Reservierung wartet auf Zahlung und ist noch nicht bestätigt. Unser Team sendet einen sicheren Tab-Zahlungslink an Ihre registrierte E-Mail-Adresse und fügt ihn zu Meine Reservierungen hinzu. Bitte zahlen Sie den jetzt fälligen Betrag vor der angezeigten Frist. Wir bestätigen Ihre Reservierung nach Prüfung dieses Betrags in Tab; ein Restbetrag ist vor Ort fällig. Wenn der Link nicht ankommt, kontaktieren Sie das Hotel. Wir antworten innerhalb von weniger als 30 Minuten.",
   "bk.conf.print": "Bestätigung drucken",
   "bk.conf.manage": "Buchung verwalten",
   "bk.conf.home": "Zur Startseite",

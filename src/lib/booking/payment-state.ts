@@ -47,26 +47,65 @@ export function reservationPaymentState(data: BookingData, reservation: Reservat
 }
 
 /**
- * Instinct #76, mirrored by the backend gate: only an offline
- * (staff-created) reservation whose frozen policy is pay-at-property may
- * be confirmed while a balance is still due. Deposit, full-prepay and
- * website reservations need a zero balance first.
+ * A reservation may be confirmed with a balance still due at the
+ * property when its frozen policy is offline pay-at-property, or when a
+ * deposit policy's required deposit has been settled in full. Full
+ * prepay still requires the whole total. Mirrors the backend gate.
  */
 export function canConfirmWithBalance(
   source: string | null | undefined,
   payment: PaymentKind | string | null | undefined,
+  paidMinor = 0,
+  depositMinor = 0,
 ): boolean {
-  return payment === "deposit" || (source === "staff" && payment === "pay_at_property");
+  if (source === "staff" && payment === "pay_at_property") return true;
+  return (
+    payment === "deposit" &&
+    Number.isSafeInteger(paidMinor) &&
+    Number.isSafeInteger(depositMinor) &&
+    depositMinor > 0 &&
+    paidMinor >= depositMinor
+  );
+}
+
+export function confirmationTargetMinor(input: {
+  source: string | null | undefined;
+  payment: PaymentKind | string | null | undefined;
+  totalMinor: number;
+  depositMinor: number;
+}): number {
+  if (input.payment === "deposit") return input.depositMinor;
+  if (input.payment === "pay_at_property" && input.source === "staff") return 0;
+  return input.totalMinor;
+}
+
+export function confirmationDueMinor(input: {
+  source: string | null | undefined;
+  payment: PaymentKind | string | null | undefined;
+  totalMinor: number;
+  depositMinor: number;
+  paidMinor: number;
+}): number {
+  return Math.max(0, confirmationTargetMinor(input) - input.paidMinor);
 }
 
 export function confirmBlockedByBalance(input: {
   source: string | null | undefined;
   payment: PaymentKind | string | null | undefined;
   balanceMinor: number;
-  dueNowMinor?: number;
+  totalMinor?: number;
+  depositMinor?: number;
+  paidMinor?: number;
 }): boolean {
-  if (input.payment === "deposit") return (input.dueNowMinor ?? input.balanceMinor) > 0;
-  return input.balanceMinor > 0 && !canConfirmWithBalance(input.source, input.payment);
+  const totalMinor = input.totalMinor ?? input.balanceMinor + (input.paidMinor ?? 0);
+  const paidMinor = input.paidMinor ?? Math.max(0, totalMinor - input.balanceMinor);
+  const targetMinor = confirmationTargetMinor({
+    source: input.source,
+    payment: input.payment,
+    totalMinor,
+    depositMinor: input.depositMinor ?? 0,
+  });
+  return paidMinor < targetMinor;
 }
 
 /** Instinct #98: a pending offline reservation is a temporary hold. */

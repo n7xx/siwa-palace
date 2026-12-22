@@ -259,10 +259,12 @@ test("pricing: category discount applies only to nights inside the inclusive win
   );
 });
 
-test("Instinct #76: only offline pay-at-property may confirm with a balance", () => {
+test("deposit settled or offline pay-at-property may confirm with a balance", () => {
   assert.equal(confirmWithBalanceAllowed("staff", "pay_at_property"), true);
+  assert.equal(confirmWithBalanceAllowed("website", "deposit", 7695, 7695), true);
+  assert.equal(confirmWithBalanceAllowed("website", "deposit", 7694, 7695), false);
   assert.equal(confirmWithBalanceAllowed("staff", "deposit"), false);
-  assert.equal(confirmWithBalanceAllowed("staff", "full_prepay"), false);
+  assert.equal(confirmWithBalanceAllowed("staff", "full_prepay", 7695, 7695), false);
   assert.equal(confirmWithBalanceAllowed("website", "pay_at_property"), false);
   assert.equal(confirmWithBalanceAllowed(null, "pay_at_property"), false);
   assert.equal(confirmWithBalanceAllowed("staff", null), false);

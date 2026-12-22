@@ -13,11 +13,7 @@ import {
   requireStaff,
   type Identity,
 } from "../identity.js";
-import {
-  RESERVATION_TRANSITIONS,
-  confirmWithBalanceAllowed,
-  enqueueReservationEmails,
-} from "../booking.js";
+import { RESERVATION_TRANSITIONS, enqueueReservationEmails } from "../booking.js";
 import {
   USER_TRASH_RETENTION_DAYS,
   authorizeUserManagement,
@@ -1208,13 +1204,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         await client.query("ROLLBACK");
         return deny(reply, 409, "invalid_status_transition");
       }
-      // Confirmation gate: settled net must cover the full total, so the
-      // balance is zero, except an offline (staff) reservation whose own
-      // frozen policy is pay-at-property, which may confirm with the
-      // balance due at the property (Instinct #76). Deposit, full-prepay
-      // and website reservations keep the zero-balance rule. This also
-      // refuses re-setting confirmed on a legacy confirmed row outside
-      // that exception, without altering that existing row.
+      // Confirmation gate: settled net must cover the frozen policy
+      // target. Deposit bookings confirm once the deposit is settled and
+      // keep the remainder due at the property; full prepay needs the
+      // total; offline pay-at-property needs nothing up front. This also
+      // refuses re-setting confirmed on a legacy confirmed row that has
+      // not met its policy target, without altering that existing row.
       const paymentPolicy =
         row.rate_plan_snapshot && typeof row.rate_plan_snapshot === "object"
           ? (row.rate_plan_snapshot as { payment?: unknown }).payment
@@ -1222,24 +1217,20 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       let confirmedWithOutstandingBalance = false;
       let outstandingMinor = 0;
       if (next === "confirmed") {
-        const dueMinor =
-          paymentPolicy === "deposit"
-            ? Number(row.price.depositMinor ?? 0)
-            : confirmationDueMinor(row.price);
+        const dueMinor = confirmationDueMinor(
+          row.price,
+          typeof paymentPolicy === "string" ? paymentPolicy : null,
+          row.source,
+        );
         if (dueMinor === null) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "reservation_price_invalid");
         }
         const totals = await ledgerTotals(client, id);
-        outstandingMinor = Math.max(0, dueMinor - totals.netBase);
+        const totalMinor = Number(row.price?.totalMinor ?? 0);
+        outstandingMinor = Math.max(0, totalMinor - totals.netBase);
         confirmedWithOutstandingBalance = outstandingMinor > 0;
-        if (
-          confirmedWithOutstandingBalance &&
-          !confirmWithBalanceAllowed(
-            row.source,
-            typeof paymentPolicy === "string" ? paymentPolicy : null,
-          )
-        ) {
+        if (totals.netBase < dueMinor) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "payment_required_before_confirmation");
         }
@@ -1647,10 +1638,19 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
         return deny(reply, 409, "payment_deadline_passed");
       }
       const totalMinor = Number(row.price?.totalMinor ?? 0);
-      // A verified Tab deposit is recorded, but it never confirms by
-      // itself: auto-confirmation requires the full total settled.
-      const dueMinor = totalMinor;
-      if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0 || dueMinor <= 0) {
+      // A verified Tab payment confirms once the frozen policy target is
+      // settled: the deposit for deposit bookings (remainder due at the
+      // property), or the full total for full prepay.
+      const tabPaymentPolicy =
+        row.rate_plan_snapshot && typeof row.rate_plan_snapshot === "object"
+          ? (row.rate_plan_snapshot as { payment?: unknown }).payment
+          : undefined;
+      const dueMinor = confirmationDueMinor(
+        row.price,
+        typeof tabPaymentPolicy === "string" ? tabPaymentPolicy : null,
+        row.source,
+      );
+      if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0 || dueMinor === null) {
         await client.query("ROLLBACK");
         return deny(reply, 409, "reservation_price_invalid");
       }

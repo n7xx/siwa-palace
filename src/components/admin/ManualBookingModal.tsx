@@ -14,7 +14,11 @@ import { independentApiEnabled } from "@/lib/api/config";
 import { apiCreateStaffReservation } from "@/lib/api/contracts";
 import { ApiError, apiJson } from "@/lib/api/client";
 import { mapReservationError } from "@/lib/booking/reservation-rules";
-import { canConfirmWithBalance } from "@/lib/booking/payment-state";
+import {
+  canConfirmWithBalance,
+  confirmBlockedByBalance,
+  confirmationDueMinor,
+} from "@/lib/booking/payment-state";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import { CountryPicker } from "@/components/CountryPicker";
 import { canonicalRoomCategories } from "@/lib/room-categories";
@@ -182,8 +186,9 @@ export function ManualBookingModal({
   const balanceMinor = Math.max(0, totalMinor - paidMinor);
   // Mirror the server snapshot policy: a partial payment becomes a
   // deposit policy, full payment becomes full-prepay, and an unpaid
-  // deposit plan stays deposit. Only a pay-at-property policy may start
-  // confirmed with a balance (Instinct #76).
+  // deposit plan stays deposit. A booking may start confirmed with a
+  // balance once its policy target is settled: the deposit for deposit
+  // bookings, or nothing up front for offline pay-at-property.
   const effectivePaymentPolicy =
     paidMinor > 0 && paidMinor < totalMinor
       ? "deposit"
@@ -192,10 +197,35 @@ export function ManualBookingModal({
         : depositMinor > 0 && depositMinor < totalMinor
           ? "deposit"
           : plan?.payment;
-  const confirmWithBalance = canConfirmWithBalance("staff", effectivePaymentPolicy);
-  const confirmUnavailable = totalMinor > 0 && balanceMinor > 0 && !confirmWithBalance;
+  const confirmWithBalance = canConfirmWithBalance(
+    "staff",
+    effectivePaymentPolicy,
+    paidMinor,
+    depositMinor,
+  );
+  const confirmUnavailable =
+    totalMinor > 0 &&
+    confirmBlockedByBalance({
+      source: "staff",
+      payment: effectivePaymentPolicy,
+      balanceMinor,
+      totalMinor,
+      depositMinor,
+      paidMinor,
+    });
   const confirmBlocked = f.status === "confirmed" && confirmUnavailable;
-  const confirmBlockedMessage = o("confirmBlockedBalance").replace("{amount}", price(balanceMinor));
+  const confirmBlockedMessage = o("confirmBlockedBalance").replace(
+    "{amount}",
+    price(
+      confirmationDueMinor({
+        source: "staff",
+        payment: effectivePaymentPolicy,
+        totalMinor,
+        depositMinor,
+        paidMinor,
+      }),
+    ),
+  );
   const confirmPayAtPropertyMessage = o("confirmPayAtPropertyBalance").replace(
     "{amount}",
     price(balanceMinor),

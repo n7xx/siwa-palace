@@ -82,18 +82,27 @@ export const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
 export type PaymentChoice = "deposit" | "full";
 
 /**
- * Instinct #76: an offline (staff-created) reservation may be confirmed
- * with a balance still due only when its own frozen payment policy is
- * pay-at-property. Deposit and full-prepay policies, and every website
- * reservation, still require a zero balance before confirmation. The
- * policy is read from the reservation snapshot, never from the live rate
- * plan, so editing a plan cannot retroactively open confirmation.
+ * A reservation may be confirmed with a balance still due at the
+ * property when its frozen policy is offline pay-at-property, or when a
+ * deposit policy's required deposit has been settled in full. Full
+ * prepay still requires the whole total. The policy and deposit are read
+ * from the reservation snapshot/price, never from the live rate plan, so
+ * editing a plan cannot retroactively open confirmation.
  */
 export function confirmWithBalanceAllowed(
   source: string | null | undefined,
   paymentPolicy: string | null | undefined,
+  paidMinor = 0,
+  depositMinor = 0,
 ): boolean {
-  return paymentPolicy === "deposit" || (source === "staff" && paymentPolicy === "pay_at_property");
+  if (source === "staff" && paymentPolicy === "pay_at_property") return true;
+  return (
+    paymentPolicy === "deposit" &&
+    Number.isSafeInteger(paidMinor) &&
+    Number.isSafeInteger(depositMinor) &&
+    depositMinor > 0 &&
+    paidMinor >= depositMinor
+  );
 }
 
 /**
@@ -1944,25 +1953,6 @@ export async function createReservation(
     if (input.initialPayment && input.initialPayment.amountMinor > price.totalMinor) {
       fail(400, "payment_amount_exceeds_total");
     }
-    // Confirmation with money outstanding is allowed only for an offline
-    // booking whose own policy is pay-at-property (Instinct #76). Deposit
-    // and full-prepay entries stay pending until the balance is zero.
-    const confirmedWithBalance =
-      input.status === "confirmed" && (input.initialPayment?.amountMinor ?? 0) < price.totalMinor;
-    if (
-      input.source === "staff" &&
-      confirmedWithBalance &&
-      !confirmWithBalanceAllowed(input.source, snapshot.payment)
-    ) {
-      fail(409, "payment_required_before_confirmation");
-    }
-    // A pending offline booking holds its room only until this deadline
-    // (Instinct #98); the maintenance expiry then cancels it and frees
-    // availability. Confirmed and website bookings carry no such deadline.
-    const paymentDueAt =
-      input.source === "staff" && input.status === "pending"
-        ? new Date(Date.now() + holdHours * 3_600_000)
-        : null;
     if (input.source === "staff" && input.paymentChoice === "deposit") {
       const configuredDeposit = price.depositMinor;
       const depositMinor =
@@ -1990,6 +1980,30 @@ export async function createReservation(
       price = { ...price, depositMinor: price.totalMinor, balanceMinor: 0 };
       snapshot = { ...snapshot, payment: "full_prepay", paymentChoice: "full" };
     }
+    // Confirmation requires the frozen policy target: the deposit for a
+    // deposit booking (remainder due at the property), the full total
+    // for full prepay, and nothing up front for offline pay-at-property.
+    const confirmedWithBalance =
+      input.status === "confirmed" && (input.initialPayment?.amountMinor ?? 0) < price.totalMinor;
+    if (
+      input.source === "staff" &&
+      input.status === "confirmed" &&
+      (input.initialPayment?.amountMinor ?? 0) <
+        (snapshot.payment === "deposit"
+          ? price.depositMinor
+          : snapshot.payment === "pay_at_property"
+            ? 0
+            : price.totalMinor)
+    ) {
+      fail(409, "payment_required_before_confirmation");
+    }
+    // A pending offline booking holds its room only until this deadline
+    // (Instinct #98); the maintenance expiry then cancels it and frees
+    // availability. Confirmed and website bookings carry no such deadline.
+    const paymentDueAt =
+      input.source === "staff" && input.status === "pending"
+        ? new Date(Date.now() + holdHours * 3_600_000)
+        : null;
 
     const available = await availableRoomsForStay(
       client,
