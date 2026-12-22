@@ -93,7 +93,7 @@ export function confirmWithBalanceAllowed(
   source: string | null | undefined,
   paymentPolicy: string | null | undefined,
 ): boolean {
-  return source === "staff" && paymentPolicy === "pay_at_property";
+  return paymentPolicy === "deposit" || (source === "staff" && paymentPolicy === "pay_at_property");
 }
 
 /**

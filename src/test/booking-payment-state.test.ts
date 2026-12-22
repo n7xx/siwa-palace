@@ -165,14 +165,27 @@ describe("Payment total versus online due for a two-night stay", () => {
 describe("Instinct #76 and #98 dashboard rules", () => {
   it("allows confirming with a balance only for offline pay-at-property", () => {
     expect(canConfirmWithBalance("staff", "pay_at_property")).toBe(true);
-    expect(canConfirmWithBalance("staff", "deposit")).toBe(false);
+    expect(canConfirmWithBalance("staff", "deposit")).toBe(true);
     expect(canConfirmWithBalance("staff", "full_prepay")).toBe(false);
     expect(canConfirmWithBalance("website", "pay_at_property")).toBe(false);
     expect(
       confirmBlockedByBalance({ source: "staff", payment: "pay_at_property", balanceMinor: 500 }),
     ).toBe(false);
     expect(
-      confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 500 }),
+      confirmBlockedByBalance({
+        source: "website",
+        payment: "deposit",
+        balanceMinor: 500,
+        dueNowMinor: 0,
+      }),
+    ).toBe(false);
+    expect(
+      confirmBlockedByBalance({
+        source: "website",
+        payment: "deposit",
+        balanceMinor: 500,
+        dueNowMinor: 100,
+      }),
     ).toBe(true);
     expect(confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 0 })).toBe(
       false,

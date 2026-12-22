@@ -56,14 +56,16 @@ export function canConfirmWithBalance(
   source: string | null | undefined,
   payment: PaymentKind | string | null | undefined,
 ): boolean {
-  return source === "staff" && payment === "pay_at_property";
+  return payment === "deposit" || (source === "staff" && payment === "pay_at_property");
 }
 
 export function confirmBlockedByBalance(input: {
   source: string | null | undefined;
   payment: PaymentKind | string | null | undefined;
   balanceMinor: number;
+  dueNowMinor?: number;
 }): boolean {
+  if (input.payment === "deposit") return (input.dueNowMinor ?? input.balanceMinor) > 0;
   return input.balanceMinor > 0 && !canConfirmWithBalance(input.source, input.payment);
 }
 

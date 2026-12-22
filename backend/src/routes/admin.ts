@@ -1222,7 +1222,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       let confirmedWithOutstandingBalance = false;
       let outstandingMinor = 0;
       if (next === "confirmed") {
-        const dueMinor = confirmationDueMinor(row.price);
+        const dueMinor =
+          paymentPolicy === "deposit"
+            ? Number(row.price.depositMinor ?? 0)
+            : confirmationDueMinor(row.price);
         if (dueMinor === null) {
           await client.query("ROLLBACK");
           return deny(reply, 409, "reservation_price_invalid");

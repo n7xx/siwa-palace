@@ -784,6 +784,7 @@ function ReservationsPage() {
                       source: r.source,
                       payment: r.ratePlanSnapshot.payment,
                       balanceMinor,
+                      dueNowMinor: Math.max(0, r.price.depositMinor - finance.settledNet),
                     });
                   const confirmBlockedMessage = o("confirmBlockedBalance").replace(
                     "{amount}",
@@ -1292,6 +1293,7 @@ function ReservationDetail({
     source: res.source,
     payment: res.ratePlanSnapshot.payment,
     balanceMinor: financial.balanceMinor,
+    dueNowMinor: Math.max(0, res.price.depositMinor - financial.settledNet),
   });
   const confirmPayAtProperty =
     financial.balanceMinor > 0 && canConfirmWithBalance(res.source, res.ratePlanSnapshot.payment);
