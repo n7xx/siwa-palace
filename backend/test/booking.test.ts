@@ -2322,7 +2322,10 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     return { id: row.rows[0].id as string, price: row.rows[0].price };
   };
 
-  const first = await create(150, "tab-first@siwa.test", {});
+  const first = await create(150, "tab-first@siwa.test", {
+    ratePlanId: "plan-nonref",
+    paymentChoice: "full",
+  });
   let r = await req("PATCH", `/api/admin/reservations/${first.id}/status`, {
     cookie: staffCookie,
     body: { status: "awaiting_payment", paymentDueHours: 24 },
@@ -2330,7 +2333,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.ok(r.json.paymentDueAt);
 
-  const due = (first.price.depositMinor || first.price.totalMinor) as number;
+  const due = 50000;
   const tabBody = {
     tabReference: "TAB-SYNTHETIC-1",
     amountMinor: due,
