@@ -899,7 +899,7 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     '{"totalMinor":200000,"depositMinor":50000}',
     '{"payment":"deposit"}',
   );
-  // Deposit plan cannot be confirmed before the full total is settled.
+  // Deposit plan cannot be confirmed before the deposit is settled.
   let r = await req("PATCH", "/api/admin/reservations/res-ledger/status", {
     cookie: staffCookie,
     body: { status: "confirmed" },
@@ -946,8 +946,8 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     exchangeRate: 1,
   });
   assert.equal(r.status, 400, r.body);
-  // Exact USD deposit is recorded, but confirmation stays closed while a
-  // balance remains.
+  // Exact USD deposit is recorded and confirmation opens with the
+  // remainder due at the property.
   r = await pay({
     reservationId: "res-ledger",
     kind: "payment",
@@ -962,8 +962,51 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     cookie: staffCookie,
     body: { status: "confirmed" },
   });
-  assert.equal(r.status, 409, r.body);
+  assert.equal(r.status, 200, r.body);
+
+  // Pending money does not count toward the deposit target.
+  await insertReservation(
+    "res-pending-deposit",
+    "pending",
+    '{"totalMinor":200000,"depositMinor":50000}',
+    '{"payment":"deposit"}',
+  );
+  r = await pay({
+    reservationId: "res-pending-deposit",
+    kind: "payment",
+    amountMinor: 40000,
+    currency: "USD",
+    baseAmountMinor: 40000,
+    exchangeRate: 1,
+  });
+  assert.equal(r.status, 201, r.body);
+  r = await pay({
+    reservationId: "res-pending-deposit",
+    kind: "payment",
+    amountMinor: 10000,
+    currency: "USD",
+    baseAmountMinor: 10000,
+    exchangeRate: 1,
+    status: "pending",
+  });
+  assert.equal(r.status, 201, r.body);
+  const pendingDepositId = r.json.item.id;
+  r = await req("PATCH", "/api/admin/reservations/res-pending-deposit/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 409, "pending money is not settled");
   assert.equal(r.json.error, "payment_required_before_confirmation");
+  r = await req("PATCH", `/api/admin/payments/${pendingDepositId}`, {
+    cookie: adminCookie,
+    body: { status: "succeeded" },
+  });
+  assert.equal(r.status, 200, r.body);
+  r = await req("PATCH", "/api/admin/reservations/res-pending-deposit/status", {
+    cookie: staffCookie,
+    body: { status: "confirmed" },
+  });
+  assert.equal(r.status, 200, r.body);
 
   // externalReference is an idempotency key for duplicate retries.
   const cashBody = {
@@ -1017,7 +1060,8 @@ test("payment ledger invariants, status gates, uuid/boolean filters, partial pat
     cookie: adminCookie,
     body: { status: "confirmed" },
   });
-  assert.equal(r.status, 409, "pending money is not settled");
+  assert.equal(r.status, 200, "already confirmed after settled deposit; replay is a no-op");
+  assert.equal(r.json.replay, true);
   r = await req("PATCH", `/api/admin/payments/${pendingId}`, {
     cookie: adminCookie,
     body: { status: "succeeded" },

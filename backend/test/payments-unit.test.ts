@@ -60,13 +60,17 @@ test("conversion: USD exact only, non-USD and copied base rejected", () => {
   assert.equal(refundRateMatchesOriginal(1, 1), true);
 });
 
-test("confirmation due is always the full total, every plan and channel", () => {
-  const price = { totalMinor: 200000, depositMinor: 50000 };
-  assert.equal(confirmationDueMinor(price), 200000);
-  assert.equal(confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }), 200000);
-  assert.equal(confirmationDueMinor({ totalMinor: 200000 }), 200000);
-  assert.equal(confirmationDueMinor({ totalMinor: 0 }), null);
-  assert.equal(confirmationDueMinor({}), null);
+test("confirmation due follows the frozen payment policy", () => {
+  const price = { totalMinor: 30780, depositMinor: 7695 };
+  assert.equal(confirmationDueMinor(price, "deposit", "website"), 7695);
+  assert.equal(confirmationDueMinor(price, "full_prepay", "website"), 30780);
+  assert.equal(confirmationDueMinor(price, "pay_at_property", "staff"), 0);
+  assert.equal(confirmationDueMinor(price, "pay_at_property", "website"), 30780);
+  assert.equal(confirmationDueMinor(price), 30780);
+  assert.equal(confirmationDueMinor({ totalMinor: 200000, depositMinor: 0 }, "deposit"), null);
+  assert.equal(confirmationDueMinor({ totalMinor: 200000 }, "deposit"), null);
+  assert.equal(confirmationDueMinor({ totalMinor: 0 }, "deposit"), null);
+  assert.equal(confirmationDueMinor({}, "deposit"), null);
   assert.equal(reservationTotalMinor({ totalMinor: "200000" }), 200000);
   assert.equal(reservationTotalMinor({}), null);
   assert.equal(reservationTotalMinor(null), null);

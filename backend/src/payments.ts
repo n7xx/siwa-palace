@@ -113,14 +113,26 @@ export function reservationTotalMinor(price: unknown): number | null {
 }
 
 /**
- * Full total a reservation must settle before confirmation, unless the
- * caller applies the Instinct #76 exception: an offline reservation whose
- * frozen policy is pay-at-property may confirm with that balance due at
- * the property (see confirmWithBalanceAllowed in booking.ts). Deposit,
- * full-prepay and website reservations always need this full amount.
+ * Amount that must be settled before confirmation under the frozen
+ * payment policy. A deposit booking confirms once the deposit is paid;
+ * the remainder stays due at the property. Full prepay needs the total.
+ * Pay-at-property needs nothing up front for an offline booking, while a
+ * website booking on that legacy policy still needs the total before a
+ * manual confirmation. Unknown policies fail closed to the total.
  */
-export function confirmationDueMinor(price: unknown): number | null {
-  return reservationTotalMinor(price);
+export function confirmationDueMinor(
+  price: unknown,
+  paymentPolicy?: string | null,
+  source?: string | null,
+): number | null {
+  const total = reservationTotalMinor(price);
+  if (total === null) return null;
+  if (paymentPolicy === "deposit") {
+    const deposit = Number((price as { depositMinor?: unknown } | null)?.depositMinor ?? 0);
+    return Number.isSafeInteger(deposit) && deposit > 0 && deposit <= total ? deposit : null;
+  }
+  if (paymentPolicy === "pay_at_property" && source === "staff") return 0;
+  return total;
 }
 
 /**

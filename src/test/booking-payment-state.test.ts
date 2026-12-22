@@ -163,20 +163,48 @@ describe("Payment total versus online due for a two-night stay", () => {
 });
 
 describe("Instinct #76 and #98 dashboard rules", () => {
-  it("allows confirming with a balance only for offline pay-at-property", () => {
+  it("confirms deposit bookings once the deposit is settled, remainder at the property", () => {
     expect(canConfirmWithBalance("staff", "pay_at_property")).toBe(true);
-    expect(canConfirmWithBalance("staff", "deposit")).toBe(false);
-    expect(canConfirmWithBalance("staff", "full_prepay")).toBe(false);
+    expect(canConfirmWithBalance("website", "deposit", 7695, 7695)).toBe(true);
+    expect(canConfirmWithBalance("website", "deposit", 7694, 7695)).toBe(false);
+    expect(canConfirmWithBalance("staff", "deposit", 7695, 7695)).toBe(true);
+    expect(canConfirmWithBalance("staff", "full_prepay", 7695, 7695)).toBe(false);
     expect(canConfirmWithBalance("website", "pay_at_property")).toBe(false);
     expect(
       confirmBlockedByBalance({ source: "staff", payment: "pay_at_property", balanceMinor: 500 }),
     ).toBe(false);
+    // SP-X4UF33 shape: total 307.80, 25% deposit 76.95 paid, 230.85 due
+    // at the property. Confirmation must be available.
     expect(
-      confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 500 }),
+      confirmBlockedByBalance({
+        source: "website",
+        payment: "deposit",
+        balanceMinor: 23085,
+        totalMinor: 30780,
+        depositMinor: 7695,
+        paidMinor: 7695,
+      }),
+    ).toBe(false);
+    expect(
+      confirmBlockedByBalance({
+        source: "website",
+        payment: "deposit",
+        balanceMinor: 23086,
+        totalMinor: 30780,
+        depositMinor: 7695,
+        paidMinor: 7694,
+      }),
     ).toBe(true);
-    expect(confirmBlockedByBalance({ source: "staff", payment: "deposit", balanceMinor: 0 })).toBe(
-      false,
-    );
+    expect(
+      confirmBlockedByBalance({
+        source: "website",
+        payment: "full_prepay",
+        balanceMinor: 23085,
+        totalMinor: 30780,
+        depositMinor: 7695,
+        paidMinor: 7695,
+      }),
+    ).toBe(true);
   });
 
   it("recognizes a pending offline reservation with a deadline as a temporary hold", () => {

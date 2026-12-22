@@ -411,7 +411,7 @@ export const siteData = {
     "Wählen Sie Daten und Gäste, ein verfügbares Zimmer und einen Tarif und senden Sie Ihre Daten. Das System speichert die Reservierung und zeigt Referenz und Status. Ausstehend oder Zahlung ausstehend ist keine Bestätigung; Bestätigt bedeutet, dass der Aufenthalt bestätigt ist.",
   "faq.q2": "Wie bezahle ich?",
   "faq.a2":
-    "Auf dieser Website geben Sie keine Kartendaten ein. Der gewählte Tarif zeigt Zahlung vor Ort, Anzahlung oder vollständige Vorauszahlung. Ist Vorauszahlung nötig, sendet das Hotel einen Tab Advance Booking Zahlungslink für Ihre Reservierung; zahlen Sie auf Tab vor der angezeigten Frist, nutzen Sie nur einen Link vom Hotel und bewahren Sie Referenz und Beleg auf. Die Reservierung wird erst nach Prüfung der Zahlung in Tab durch das Hotel bestätigt. Alle Preise und Zahlungen nur in USD.",
+    "Sie geben auf dieser Website keine Kartendaten ein. Der gewählte Tarif zeigt, ob Zahlung vor Ort, eine Anzahlung oder vollständige Vorauszahlung gilt. Wenn Vorauszahlung erforderlich ist, sendet das Hotel einen Tab Advance Booking Zahlungslink; zahlen Sie den jetzt fälligen Betrag vor der Frist, verwenden Sie nur einen Link vom Hotel und behalten Sie Referenz und Beleg. Die Reservierung wird bestätigt, nachdem das Hotel den jetzt fälligen Betrag in Tab geprüft hat; ein Restbetrag ist vor Ort fällig. Alle Preise und Zahlungen nur in USD.",
   "faq.q3": "Wie sehe oder storniere ich meine Reservierung?",
   "faq.a3":
     "Öffnen Sie Buchung verwalten und geben Sie Referenz und die bei der Buchung verwendete E-Mail ein. Dort sehen Sie Status und Details. Stornierung ist nur möglich, wenn diese Seite sie für Ihre Reservierung und zu den gezeigten Bedingungen anbietet.",
@@ -1009,7 +1009,7 @@ export const dashboardData = {
   saveErrorReservationPrice:
     "die Reservierungssumme ist ungültig oder null. Korrigieren Sie Zimmertarif und Reservierungspreis vor der Zahlung.",
   saveErrorPaymentRequired:
-    "Der gesamte Restbetrag muss beglichen sein, bevor diese Reservierung bestätigt werden kann. Zahlung aufzeichnen und prüfen, bis der Restbetrag null ist.",
+    "Der jetzt fällige Betrag muss vor der Bestätigung beglichen sein. Erfassen und prüfen Sie die erforderliche Anzahlung oder vollständige Zahlung.",
   saveErrorRefundLedger:
     "vor Verwendung dieses Status ist eine abgeschlossene Rückerstattung erforderlich. Zeichnen Sie zuerst die Rückerstattung auf.",
   saveErrorStorageObject:
@@ -1481,13 +1481,12 @@ export const opsData = {
   payUnpaid: "Noch nichts",
   payDeposit: "Anzahlung bezahlt",
   payFull: "Vollständig bezahlt",
-  confirmBlockedBalance:
-    "Diese Zahlungsregel verlangt einen Nullsaldo vor der Bestätigung. Noch offen: {amount}.",
+  confirmBlockedBalance: "Vor der Bestätigung noch offen: {amount}.",
   confirmedBalanceWarning:
     "Bestehende bestätigte Reservierung mit offenem Restbetrag: {amount}. Sie wurde nicht automatisch geändert; Restbetrag einziehen oder prüfen.",
   confirmedBalanceReview: "Bestätigt mit Restbetrag",
   confirmPayAtPropertyBalance:
-    "Zahlung vor Ort: Diese Offline-Buchung kann mit {amount} Restbetrag vor Ort bestätigt werden.",
+    "Diese Buchung kann mit {amount} Restbetrag vor Ort bestätigt werden.",
   offlineHoldHint:
     "Offene Offline-Buchungen halten das Zimmer {hours} Stunden. Ohne Bestätigung werden sie automatisch storniert und das Zimmer wird frei.",
   offlineHoldUntil:
@@ -1658,7 +1657,7 @@ export const opsData = {
   tabAmount: "Tab-Betrag",
   tabCurrency: "Währung (nur USD)",
   tabEgpEquivalent: "USD-Betrag",
-  tabVerify: "Tab-Zahlung prüfen; Bestätigung nur bei null Restbetrag",
+  tabVerify: "Tab-Zahlung prüfen",
   tabStaffNote:
     "Mitarbeiter können den Tab-Link vorbereiten und senden. Ein Admin trägt die geprüfte Zahlung ein.",
   tabIncomplete: "Vervollständigen Sie Tab-Referenz, Beträge und jede Prüfung.",
@@ -1693,7 +1692,7 @@ export const opsData = {
     "Referenz und belasteten Betrag genau wie in Tab kopieren. Ein Admin trägt die Zahlung dann in Siwa Palace ein.",
   tabWhatHappensTitle: "Was nach dem Absenden passiert",
   tabWhatHappensBody:
-    "Siwa Palace zeichnet Zahlung und Auditverlauf auf, stellt die Zahlungs-E-Mail in die Warteschlange und bestätigt nur, wenn der Gesamtbetrag beglichen und der Restbetrag null ist. Eine Anzahlung oder Teilzahlung bleibt in Zahlung ausstehend. Dieselbe Tab-Referenz kann nicht zweimal aufgezeichnet werden.",
+    "Siwa Palace erfasst Zahlung und Prüfverlauf, stellt die Zahlungs-E-Mail in die Warteschlange und bestätigt, sobald der jetzt fällige Betrag beglichen ist. Bei einer Anzahlung bleibt der Rest vor Ort fällig. Dieselbe Tab-Referenz kann nicht zweimal erfasst werden.",
   tabVerifyReady: "Alles ist vollständig. Die geprüfte Zahlung kann jetzt eingetragen werden.",
   tabVerifyBlockedTitle: "Vor Aktivierung des Buttons abschließen:",
   tabNeedDeadline: "Reservierung auf Zahlung ausstehend setzen, damit die Frist steht",

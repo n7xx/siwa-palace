@@ -116,7 +116,7 @@ export const dict: Record<string, string> = {
   "bk.conf.reference": "Riferimento prenotazione",
   "bk.conf.status": "Stato",
   "bk.conf.devNote":
-    "La tua prenotazione è in attesa di pagamento e non è ancora confermata. Il nostro team invierà un link di pagamento Tab sicuro alla tua e-mail registrata e lo aggiungerà a Le mie prenotazioni. Paga entro la scadenza indicata. Confermeremo la prenotazione solo quando il totale completo sarà verificato in Tab e il saldo sarà zero. Se il link non arriva, contatta l’hotel. Le risponderemo entro meno di 30 minuti.",
+    "La tua prenotazione è in attesa di pagamento e non è ancora confermata. Il nostro team invierà un link di pagamento Tab sicuro alla tua e-mail registrata e lo aggiungerà a Le mie prenotazioni. Paga l’importo dovuto ora entro la scadenza indicata. Confermeremo la prenotazione dopo aver verificato tale importo in Tab; l’eventuale saldo restante è dovuto in struttura. Se il link non arriva, contatta l’hotel. Risponderemo entro meno di 30 minuti.",
   "bk.conf.print": "Stampa conferma",
   "bk.conf.manage": "Gestisci prenotazione",
   "bk.conf.home": "Torna alla home",

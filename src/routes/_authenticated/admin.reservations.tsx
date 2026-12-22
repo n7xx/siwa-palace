@@ -45,6 +45,7 @@ import { reservationFinance } from "@/lib/booking/finance";
 import {
   canConfirmWithBalance,
   confirmBlockedByBalance,
+  confirmationDueMinor,
   isOfflinePendingHold,
 } from "@/lib/booking/payment-state";
 import {
@@ -493,6 +494,9 @@ function ReservationsPage() {
         source: reservation.source,
         payment: reservation.ratePlanSnapshot.payment,
         balanceMinor: reservationFinance(data, reservation).balanceMinor,
+        totalMinor: reservation.price.totalMinor,
+        depositMinor: reservation.price.depositMinor,
+        paidMinor: reservationFinance(data, reservation).settledNet,
       })
     )
       return;
@@ -515,6 +519,9 @@ function ReservationsPage() {
         source: reservation.source,
         payment: reservation.ratePlanSnapshot.payment,
         balanceMinor: reservationFinance(data, reservation).balanceMinor,
+        totalMinor: reservation.price.totalMinor,
+        depositMinor: reservation.price.depositMinor,
+        paidMinor: reservationFinance(data, reservation).settledNet,
       })
     )
       return;
@@ -784,15 +791,31 @@ function ReservationsPage() {
                       source: r.source,
                       payment: r.ratePlanSnapshot.payment,
                       balanceMinor,
+                      totalMinor: r.price.totalMinor,
+                      depositMinor: r.price.depositMinor,
+                      paidMinor: finance.settledNet,
                     });
                   const confirmBlockedMessage = o("confirmBlockedBalance").replace(
                     "{amount}",
-                    price(balanceMinor),
+                    price(
+                      confirmationDueMinor({
+                        source: r.source,
+                        payment: r.ratePlanSnapshot.payment,
+                        totalMinor: r.price.totalMinor,
+                        depositMinor: r.price.depositMinor,
+                        paidMinor: finance.settledNet,
+                      }),
+                    ),
                   );
                   const existingConfirmedBalance =
                     r.status === "confirmed" &&
                     balanceMinor > 0 &&
-                    !canConfirmWithBalance(r.source, r.ratePlanSnapshot.payment);
+                    !canConfirmWithBalance(
+                      r.source,
+                      r.ratePlanSnapshot.payment,
+                      finance.settledNet,
+                      r.price.depositMinor,
+                    );
                   const offlineHold = isOfflinePendingHold(r);
                   const offlineHoldEnded =
                     offlineHold && new Date(r.paymentDueAt as string).getTime() <= Date.now();
@@ -1292,20 +1315,42 @@ function ReservationDetail({
     source: res.source,
     payment: res.ratePlanSnapshot.payment,
     balanceMinor: financial.balanceMinor,
+    totalMinor: res.price.totalMinor,
+    depositMinor: res.price.depositMinor,
+    paidMinor: financial.settledNet,
   });
   const confirmPayAtProperty =
-    financial.balanceMinor > 0 && canConfirmWithBalance(res.source, res.ratePlanSnapshot.payment);
+    financial.balanceMinor > 0 &&
+    canConfirmWithBalance(
+      res.source,
+      res.ratePlanSnapshot.payment,
+      financial.settledNet,
+      res.price.depositMinor,
+    );
   const offlineHold = isOfflinePendingHold(res);
   const offlineHoldEnded =
     offlineHold && new Date(res.paymentDueAt as string).getTime() <= Date.now();
   const confirmBlockedMessage = o("confirmBlockedBalance").replace(
     "{amount}",
-    price(financial.balanceMinor),
+    price(
+      confirmationDueMinor({
+        source: res.source,
+        payment: res.ratePlanSnapshot.payment,
+        totalMinor: res.price.totalMinor,
+        depositMinor: res.price.depositMinor,
+        paidMinor: financial.settledNet,
+      }),
+    ),
   );
   const existingConfirmedBalance =
     res.status === "confirmed" &&
     financial.balanceMinor > 0 &&
-    !canConfirmWithBalance(res.source, res.ratePlanSnapshot.payment);
+    !canConfirmWithBalance(
+      res.source,
+      res.ratePlanSnapshot.payment,
+      financial.settledNet,
+      res.price.depositMinor,
+    );
   const existingConfirmedMessage = o("confirmedBalanceWarning").replace(
     "{amount}",
     price(financial.balanceMinor),

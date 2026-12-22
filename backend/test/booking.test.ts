@@ -1236,8 +1236,9 @@ test("staff creation requires verified staff role; room assignment guarded", asy
     ip: nextIp(),
   });
   assert.equal(pending.status, 201);
-  // plan-flex is a deposit plan: staff cannot confirm until the full
-  // total is settled in the ledger, deposit alone is not enough.
+  // plan-flex is a deposit plan: staff cannot confirm before the deposit
+  // is settled, but the settled deposit confirms with the remainder due
+  // at the property.
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
     cookie: staffCookie,
@@ -1256,23 +1257,12 @@ test("staff creation requires verified staff role; room assignment guarded", asy
      VALUES ($1, 'payment', $2, 'USD', 'succeeded', $2, 1)`,
     [pending.json.id, priced.rows[0].deposit],
   );
+  assert.ok(Number(priced.rows[0].deposit) < Number(priced.rows[0].total));
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
     cookie: staffCookie,
   });
-  assert.equal(r.status, 409, "deposit paid but balance remains");
-  assert.equal(r.json.error, "payment_required_before_confirmation");
-  await built.pool.query(
-    `INSERT INTO payments (reservation_id, kind, amount_minor, currency, status,
-                           base_amount_minor, exchange_rate)
-     VALUES ($1, 'payment', $2, 'USD', 'succeeded', $2, 1)`,
-    [pending.json.id, Number(priced.rows[0].total) - Number(priced.rows[0].deposit)],
-  );
-  r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
-    body: { status: "confirmed" },
-    cookie: staffCookie,
-  });
-  assert.equal(r.status, 200);
+  assert.equal(r.status, 200, "deposit paid, remainder due at the property");
   r = await req("PATCH", `/api/admin/reservations/${pending.json.id}/status`, {
     body: { status: "confirmed" },
     cookie: staffCookie,
@@ -1317,8 +1307,9 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     [staffRow.rows[0].id],
   );
 
-  // WhatsApp guest with no email: a deposit cannot start confirmed on any
-  // channel. The pending entry records the deposit atomically, the exact
+  // WhatsApp guest with no email: an incomplete deposit cannot start
+  // confirmed, but the full required deposit can, with the remainder due
+  // at the property. The entry records the deposit atomically, the exact
   // room is blocked, and the remaining balance stays in the same ledger.
   const whatsappBody = {
     ...stay(300, 2, { paymentChoice: "deposit" }),
@@ -1340,17 +1331,21 @@ test("offline channels share exact inventory, accounts, and duplicate guards", a
     notes: "Synthetic WhatsApp",
   };
   let r = await req("POST", "/api/admin/reservations", {
-    body: whatsappBody,
+    body: {
+      ...whatsappBody,
+      clientRequestId: randomUUID(),
+      initialPayment: { amountMinor: 57249, method: "bank_transfer", note: "Short deposit" },
+    },
     cookie: staffCookie,
   });
   assert.equal(r.status, 409, JSON.stringify(r.json));
   assert.equal(r.json.error, "payment_required_before_confirmation");
-  whatsappBody.status = "pending";
   r = await req("POST", "/api/admin/reservations", {
     body: whatsappBody,
     cookie: staffCookie,
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed");
   assert.equal(r.json.sourceChannel, "whatsapp");
   assert.equal(r.json.email, "");
   assert.equal(r.json.paidMinor, 57250);
@@ -2327,7 +2322,10 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     return { id: row.rows[0].id as string, price: row.rows[0].price };
   };
 
-  const first = await create(150, "tab-first@siwa.test", {});
+  const first = await create(150, "tab-first@siwa.test", {
+    ratePlanId: "plan-nonref",
+    paymentChoice: "full",
+  });
   let r = await req("PATCH", `/api/admin/reservations/${first.id}/status`, {
     cookie: staffCookie,
     body: { status: "awaiting_payment", paymentDueHours: 24 },
@@ -2335,7 +2333,7 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.ok(r.json.paymentDueAt);
 
-  const due = (first.price.depositMinor || first.price.totalMinor) as number;
+  const due = 50000;
   const tabBody = {
     tabReference: "TAB-SYNTHETIC-1",
     amountMinor: due,
@@ -2354,7 +2352,11 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     body: tabBody,
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  assert.equal(r.json.status, "awaiting_payment", "Tab deposit alone does not confirm");
+  assert.equal(
+    r.json.status,
+    "awaiting_payment",
+    "partial Tab payment below policy target does not confirm",
+  );
   assert.equal(r.json.confirmed, false);
 
   const duplicate = await Promise.all(
@@ -2409,6 +2411,34 @@ test("Tab Semi Auto verified payment is atomic, idempotent, and deadline-safe", 
     { kind: "confirmed", n: 1 },
     { kind: "payment_received", n: 2 },
   ]);
+
+  // A verified Tab deposit confirms a deposit-policy booking by itself;
+  // the remainder stays due at the property.
+  const depositBooking = await create(170, "tab-deposit@siwa.test", {
+    categoryId: "cat-book",
+    ratePlanId: "plan-flex",
+    paymentChoice: "deposit",
+  });
+  await req("PATCH", `/api/admin/reservations/${depositBooking.id}/status`, {
+    cookie: staffCookie,
+    body: { status: "awaiting_payment", paymentDueHours: 24 },
+  });
+  assert.ok(depositBooking.price.depositMinor > 0);
+  assert.ok(depositBooking.price.depositMinor < depositBooking.price.totalMinor);
+  r = await req("POST", `/api/admin/reservations/${depositBooking.id}/tab-payment-verified`, {
+    cookie: adminCookie,
+    body: {
+      tabReference: "TAB-SYNTHETIC-DEPOSIT",
+      amountMinor: depositBooking.price.depositMinor,
+      currency: "USD",
+      baseAmountMinor: depositBooking.price.depositMinor,
+      exchangeRate: 1,
+    },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.status, "confirmed", "verified deposit confirms, remainder at property");
+  assert.equal(r.json.confirmed, true);
+  assert.equal(r.json.dueMinor, depositBooking.price.depositMinor);
 
   // Same reference with a different amount or reservation conflicts.
   r = await req("POST", `/api/admin/reservations/${first.id}/tab-payment-verified`, {
@@ -2670,8 +2700,7 @@ test("Instinct #76/#98: offline pay-at-property confirms with balance; pending h
   assert.equal(auditRows.rows[0].detail.confirmedWithOutstandingBalance, true);
   assert.equal(auditRows.rows[0].detail.outstandingMinor, r.json.balanceMinor);
 
-  // Full-prepay and deposit policies still refuse confirmation with a
-  // balance, on create and later from pending.
+  // Full-prepay still refuses confirmation before the total is settled.
   r = await createOffline({
     ...stay(410, 2, { ratePlanId: "plan-nonref" }),
     clientRequestId: randomUUID(),

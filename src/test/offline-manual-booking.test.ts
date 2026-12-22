@@ -31,11 +31,12 @@ describe("offline manual booking", () => {
     );
   });
 
-  it("confirms with a balance only for offline pay-at-property, from the list too", () => {
+  it("confirms with a property balance after the policy target, from the list too", () => {
     const modal = read("src/components/admin/ManualBookingModal.tsx");
     const page = read("src/routes/_authenticated/admin.reservations.tsx");
-    // Form: deposit/full-prepay stay blocked with a clear message, while a
-    // pay-at-property policy can start confirmed with the balance due.
+    // Form: confirmation stays blocked until the policy target is settled;
+    // a paid deposit or offline pay-at-property can start confirmed with
+    // the remainder due at the property.
     expect(modal).toContain("confirmBlocked");
     expect(modal).toContain('o("confirmBlockedBalance")');
     expect(modal).toContain('o("confirmPayAtPropertyBalance")');
@@ -57,7 +58,7 @@ describe("offline manual booking", () => {
     expect(page).toContain('"offlineHoldUntil"');
     expect(page).toContain('"offlineHoldEnded"');
     expect(page).toContain('o("noStatusChange")');
-    // Existing confirmed rows outside the pay-at-property exception are
+    // Existing confirmed rows that have not met their policy target are
     // reported, not rewritten.
     expect(page).toContain("confirmedBalanceReservations");
     expect(page).toContain('o("confirmedBalanceWarning")');
@@ -66,12 +67,11 @@ describe("offline manual booking", () => {
     // Backend enforces the same rule on create and on status change, and
     // audits a confirmation that still carries a balance.
     const statusRoute = read("backend/src/routes/admin.ts");
-    expect(statusRoute).toContain("confirmationDueMinor(row.price)");
-    expect(statusRoute).toContain("confirmWithBalanceAllowed(");
+    expect(statusRoute).toContain("confirmationDueMinor(");
     expect(statusRoute).toContain("confirmedWithOutstandingBalance");
     const create = read("backend/src/booking.ts");
     expect(create).toContain('fail(409, "payment_required_before_confirmation")');
-    expect(create).toContain("confirmWithBalanceAllowed(input.source, snapshot.payment)");
+    expect(create).toContain('snapshot.payment === "deposit"');
     expect(create).toContain("confirmedWithOutstandingBalance: confirmedWithBalance");
     expect(create).not.toContain(
       'sourceChannel === "booking_com" || sourceChannel === "expedia") &&\n      (input.initialPayment',
