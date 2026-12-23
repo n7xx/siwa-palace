@@ -78,7 +78,7 @@ jobs:
           node scripts/ops/lighthouse-summary.mjs lighthouse-1.json lighthouse-2.json lighthouse-3.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload raw reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-reports
           path: lighthouse-*.json
