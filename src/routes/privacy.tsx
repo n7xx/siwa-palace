@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -8,10 +9,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/LegalPage";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/privacy").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/privacy", headLang(ctx?.match ?? {})).meta,
       { title: "Privacy Policy | Siwa Palace Ecolodges Houses" },
       {
         name: "description",
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/privacy")({
         "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
       ),
     ],
-    links: canonicalMetadata("/privacy").links,
+    links: canonicalMetadata("/privacy", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/privacy", "Privacy Policy")],
   }),
   component: () => <LegalPage kind="privacy" />,

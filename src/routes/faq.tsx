@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   jsonLdScript,
@@ -16,13 +17,19 @@ import { useI18n } from "@/lib/i18n";
 import { importedText } from "@/lib/booking-listing-copy";
 import { FaqGroup } from "@/components/FaqGroup";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
+import { factsFaq } from "@/lib/seo-facts";
 
 export const Route = createFileRoute("/faq")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/faq").meta,
-      { title: "Siwa Palace FAQ | Booking, Rooms & Stay in Siwa Oasis" },
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/faq", headLang(ctx?.match ?? {})).meta,
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "أسئلة سيوة بالاس: الحجز والغرف والأسعار"
+            : "Siwa Palace FAQ: Booking, Rooms & Prices",
+      },
       {
         name: "description",
         content:
@@ -33,7 +40,7 @@ export const Route = createFileRoute("/faq")({
         "Planning a stay at Siwa Palace in Siwa Oasis.",
       ),
     ],
-    links: canonicalMetadata("/faq").links,
+    links: canonicalMetadata("/faq", headLang(ctx?.match ?? {})).links,
     scripts: [
       breadcrumbJsonLd("/faq", "FAQ"),
       jsonLdScript({
@@ -41,21 +48,13 @@ export const Route = createFileRoute("/faq")({
         "@type": "FAQPage",
         "@id": `${siteOrigin()}/faq#faq`,
         url: `${siteOrigin()}/faq`,
-        inLanguage: "en",
+        inLanguage: headLang(ctx?.match ?? {}),
         isPartOf: { "@id": `${siteOrigin()}/#website` },
         about: { "@id": `${siteOrigin()}/#lodging` },
-        mainEntity: (
-          [
-            ["faq.q1", "faq.a1"],
-            ["faq.q2", "faq.a2"],
-            ["faq.q3", "faq.a3"],
-            ["faq.q4", "faq.a4"],
-            ["faq.q5", "faq.a5"],
-          ] as [CopyKey, CopyKey][]
-        ).map(([question, answer]) => ({
+        mainEntity: factsFaq(headLang(ctx?.match ?? {})).map((entry) => ({
           "@type": "Question",
-          name: copyFor("en", question),
-          acceptedAnswer: { "@type": "Answer", text: copyFor("en", answer) },
+          name: entry.question,
+          acceptedAnswer: { "@type": "Answer", text: entry.answer },
         })),
       }),
     ],
@@ -78,6 +77,16 @@ function FaqPage() {
   const owner = data.faqs.filter((f) => f.status === "published" && !f.id.startsWith("listing-"));
   const photo = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const topics = [
+    {
+      id: "faq-facts",
+      title: lang === "ar" ? "حقائق الحجز المباشر" : "Direct booking facts",
+      icon: Hotel,
+      entries: factsFaq(lang).map((entry, i) => ({
+        id: `facts-${i}`,
+        question: entry.question,
+        answer: entry.answer,
+      })),
+    },
     {
       id: "faq-booking",
       title: c("stay.howTitle"),

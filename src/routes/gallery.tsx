@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -22,10 +23,10 @@ import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 export const Route = createFileRoute("/gallery")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/gallery").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/gallery", headLang(ctx?.match ?? {})).meta,
       { title: "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis" },
       {
         name: "description",
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/gallery")({
         "Photographs of Siwa Palace, its rooms and pool, and the Siwa Oasis landscapes around it.",
       ),
     ],
-    links: canonicalMetadata("/gallery").links,
+    links: canonicalMetadata("/gallery", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/gallery", "Gallery")],
   }),
   component: GalleryPage,
@@ -327,7 +328,7 @@ function GalleryPage() {
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           width={it.w}
                           height={it.h}
-                          alt={it.alt}
+                          alt={it.alt || "Siwa Palace, Siwa Oasis"}
                           // The PageIntro hero is this page's LCP image and the
                           // grid starts below it, so eager grid photos only
                           // compete with the hero for bandwidth on slow links.
@@ -428,7 +429,7 @@ function GalleryPage() {
             ) : (
               <img
                 src={cur.src}
-                alt={cur.alt}
+                alt={cur.alt || "Siwa Palace, Siwa Oasis"}
                 onError={() => {
                   onImageError(cur);
                   setOpen(null);

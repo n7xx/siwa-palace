@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -16,6 +17,7 @@ import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { BedDouble, ArrowUpRight } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { ListedRoomCard } from "@/components/BookingProperty";
+import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { useI18n } from "@/lib/i18n";
@@ -29,22 +31,33 @@ import {
 } from "@/lib/media";
 
 export const Route = createFileRoute("/rooms/")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/rooms").meta,
-      { title: "Rooms — Siwa Palace, Siwa Oasis" },
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/rooms", headLang(ctx?.match ?? {})).meta,
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "غرف سيوة بالاس وأسعارها | واحة سيوة"
+            : "Siwa Palace Rooms & Prices | Siwa Oasis",
+      },
       {
         name: "description",
         content:
-          "Explore 15 rooms at Siwa Palace in Siwa Oasis: single rooms for 1 guest, double rooms for 1 to 2, and triple rooms for 2 to 3 guests.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "15 غرفة في سيوة بالاس بواحة سيوة: 5 فردية لضيف واحد، و5 مزدوجة لضيف أو ضيفين، و5 ثلاثية لضيفين أو ثلاثة. الأسعار من 39.90 إلى 62.70 دولارا لليلة شاملة ضريبة 14%."
+            : "15 rooms at Siwa Palace in Siwa Oasis: 5 single for 1 guest, 5 double for 1 to 2, 5 triple for 2 to 3 guests. Prices USD 39.90 to 62.70 per night including 14% tax.",
       },
       ...pageSocialMetadata(
-        "Rooms — Siwa Palace",
-        "Request a stay at Siwa Palace Ecolodges Houses, Siwa Oasis.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "غرف سيوة بالاس وأسعارها"
+          : "Siwa Palace Rooms & Prices",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "احجز مباشرة من الموقع الرسمي لسيوة بالاس في واحة سيوة."
+          : "Book direct at the official Siwa Palace website in Siwa Oasis.",
       ),
     ],
-    links: canonicalMetadata("/rooms").links,
+    links: canonicalMetadata("/rooms", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/rooms", "Rooms"), roomCategoriesJsonLd()],
   }),
   component: StayPage,
@@ -93,6 +106,8 @@ function StayPage() {
       <p className="border-b border-border photo-disclosure-strip px-5 py-3 text-center text-xs">
         {photograph ? l("photos") : ""}
       </p>
+
+      <HotelFactsSection />
 
       {rooms.length === 0 && (
         <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">

@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -28,10 +29,15 @@ import {
 } from "@/lib/booking-listing-copy";
 
 export const Route = createFileRoute("/rooms/$roomId")({
-  head: ({ params }) => ({
+  head: ({ params, match } = { params: { roomId: "" }, match: undefined } as never) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata(`/rooms/${params.roomId}`).meta,
+      ...brandImageMetadata(headLang(match ?? {})),
+      ...canonicalMetadata(`/rooms/${params.roomId}`, headLang(match ?? {})).meta,
+      // Physical-room UUID pages are thin duplicates of their room
+      // type; only the type pages are indexable.
+      ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.roomId)
+        ? [{ name: "robots", content: "noindex, follow" }]
+        : []),
       {
         title: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace, Siwa Oasis`,
       },
@@ -48,7 +54,7 @@ export const Route = createFileRoute("/rooms/$roomId")({
           : "Room details at Siwa Palace, Siwa Oasis.",
       ),
     ],
-    links: canonicalMetadata(`/rooms/${params.roomId}`).links,
+    links: canonicalMetadata(`/rooms/${params.roomId}`, headLang(match ?? {})).links,
     scripts: [
       breadcrumbJsonLd(`/rooms/${params.roomId}`, "Room", {
         path: "/rooms",

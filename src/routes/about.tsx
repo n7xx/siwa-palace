@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -24,10 +25,10 @@ import { Button } from "@/components/ui/button";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
 export const Route = createFileRoute("/about")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/about").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/about", headLang(ctx?.match ?? {})).meta,
       { title: "About Siwa Palace | Eco Lodge in Siwa Oasis, Egypt" },
       {
         name: "description",
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/about")({
       },
       ...pageSocialMetadata("About Siwa Palace", "A lodge in Siwa Oasis, Egypt."),
     ],
-    links: canonicalMetadata("/about").links,
+    links: canonicalMetadata("/about", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/about", "About")],
   }),
   component: AboutPage,

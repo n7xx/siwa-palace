@@ -92,8 +92,14 @@ function readStored<T extends string>(key: string, valid: readonly T[], fallback
   return fallback;
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<SiteLang>("en");
+export function I18nProvider({
+  children,
+  initialLang = "en",
+}: {
+  children: ReactNode;
+  initialLang?: SiteLang;
+}) {
+  const [lang, setLangState] = useState<SiteLang>(initialLang);
 
   useEffect(() => {
     const queryLang = new URLSearchParams(window.location.search).get("lang");
