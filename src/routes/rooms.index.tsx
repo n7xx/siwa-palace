@@ -49,7 +49,9 @@ export const Route = createFileRoute("/rooms/")({
             : "15 rooms at Siwa Palace in Siwa Oasis: 5 single for 1 guest, 5 double for 1 to 2, 5 triple for 2 to 3 guests. Prices USD 39.90 to 62.70 per night including 14% tax.",
       },
       ...pageSocialMetadata(
-        headLang(ctx?.match ?? {}) === "ar" ? "غرف سيوة بالاس وأسعارها" : "Siwa Palace Rooms & Prices",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "غرف سيوة بالاس وأسعارها"
+          : "Siwa Palace Rooms & Prices",
         headLang(ctx?.match ?? {}) === "ar"
           ? "احجز مباشرة من الموقع الرسمي لسيوة بالاس في واحة سيوة."
           : "Book direct at the official Siwa Palace website in Siwa Oasis.",
