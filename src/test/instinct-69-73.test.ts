@@ -56,7 +56,7 @@ describe("Instinct #69-#73 (current numbering)", () => {
     expect(gallery).toContain('alt: importedText(room.name, lang) || c("room.photos")');
     expect(gallery).not.toContain("alt: c(photo.altKey)");
     expect(gallery).not.toContain("alt: c(d.caption)");
-    expect(gallery).toContain("alt={it.alt || \"Siwa Palace, Siwa Oasis\"}");
+    expect(gallery).toContain('alt={it.alt || "Siwa Palace, Siwa Oasis"}');
     expect(gallery).toContain('alt={cur.alt || "Siwa Palace, Siwa Oasis"}');
     const destination = source("src/routes/destination.tsx");
     expect(destination).toContain("alt={text(`${place.id}.name`)}");
