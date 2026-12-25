@@ -21,7 +21,7 @@ describe("Instinct batch 3 public content", () => {
     expect(copyFor("en", "home.stayCta")).toBe("View rooms");
     expect(copyFor("en", "stay.back")).toBe("Back to rooms");
     const rooms = source("src/routes/rooms.index.tsx");
-    expect(rooms).toContain('"Rooms — Siwa Palace, Siwa Oasis"');
+    expect(rooms).toContain('"Siwa Palace Rooms & Prices | Siwa Oasis"');
     expect(rooms).not.toContain("Accommodation");
     expect(source("src/lib/tuple-copy/en-listing.ts")).toContain('rooms: "Rooms"');
   });

@@ -37,7 +37,7 @@ describe("Instinct 27-29 strict verification", () => {
     expect(chrome).toContain('{ to: "/rooms", key: "nav.stay", icon: BedDouble }');
     expect(chrome).not.toContain("Rooms & beds");
     const rooms = source("src/routes/rooms.index.tsx");
-    expect(rooms).toContain('"Rooms — Siwa Palace, Siwa Oasis"');
+    expect(rooms).toContain('"Siwa Palace Rooms & Prices | Siwa Oasis"');
     expect(rooms).toContain('title={l("rooms")}');
   });
 
