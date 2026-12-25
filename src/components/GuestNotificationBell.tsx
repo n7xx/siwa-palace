@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { useGuestAuth } from "@/lib/auth-context";
 import { apiMyReservations } from "@/lib/api/contracts";
+import { apiMySupportUnreadCount } from "@/lib/api/support-chat";
 
 export function GuestNotificationBell() {
   const { user } = useGuestAuth();
@@ -11,12 +12,17 @@ export function GuestNotificationBell() {
     if (!user) return;
     let alive = true;
     const load = () =>
-      apiMyReservations()
-        .then((rows) => {
-          if (alive)
-            setCount(rows.filter((r) => r.payment_link_url && !r.payment_link_seen_at).length);
-        })
-        .catch(() => undefined);
+      Promise.allSettled([apiMyReservations(), apiMySupportUnreadCount()]).then(
+        ([rows, unread]) => {
+          if (!alive) return;
+          const links =
+            rows.status === "fulfilled"
+              ? rows.value.filter((r) => r.payment_link_url && !r.payment_link_seen_at).length
+              : 0;
+          const messages = unread.status === "fulfilled" ? unread.value : 0;
+          setCount(links + messages);
+        },
+      );
     void load();
     const timer = setInterval(load, 30000);
     return () => {

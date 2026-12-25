@@ -506,6 +506,9 @@ export const supportMessages = pgTable("support_messages", {
   senderUserId: text("sender_user_id").references(() => user.id, { onDelete: "cascade" }),
   senderRole: text("sender_role").notNull(),
   body: text("body").notNull(),
+  reservationId: text("reservation_id").references(() => reservations.id, {
+    onDelete: "set null",
+  }),
   clientRequestId: uuid("client_request_id"),
   createdAt: ts("created_at"),
 });

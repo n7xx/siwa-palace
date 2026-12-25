@@ -161,6 +161,9 @@ describe("support chat proxy allowlist", () => {
     expect(isAllowedApiRoute("GET", "/api/support-chat/guest")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/support-chat/guest/messages")).toBe(true);
     expect(isAllowedApiRoute("POST", "/api/support-chat/guest/read")).toBe(true);
+    expect(isAllowedApiRoute("GET", "/api/admin/reservations/SP-BKMSG1/messages")).toBe(true);
+    expect(isAllowedApiRoute("POST", "/api/admin/reservations/SP-BKMSG1/messages")).toBe(true);
+    expect(isAllowedApiRoute("DELETE", "/api/admin/reservations/SP-BKMSG1/messages")).toBe(false);
     expect(isAllowedApiRoute("DELETE", "/api/me/support-chat")).toBe(false);
     expect(isAllowedApiRoute("DELETE", "/api/admin/support-chat/conversations/abc-123")).toBe(true);
   });
